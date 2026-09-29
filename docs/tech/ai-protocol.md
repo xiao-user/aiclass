@@ -23,6 +23,8 @@
 | POST | `/v1/tutor/sessions` | 开始讲题 | SSE：第一轮 AI 回复 |
 | POST | `/v1/tutor/sessions/{sessionId}/turns` | 发送学生输入 | SSE：这一轮 AI 回复 |
 | POST | `/v1/tutor/sessions/{sessionId}/cancel` | 停止正在生成的回复 | 204 |
+| POST | `/v1/tutor/sessions/{sessionId}/restore` | 恢复会话：网关没有这个会话时（重启、缓存过期），按历史输入重建 | 204 |
+| GET | `/v1/files/{fileId}` | 识题时裁出的图形（几何图、函数图），7 天内有效 | 图片 |
 | GET | `/v1/tutor/sessions/{sessionId}` | 会话快照（换设备恢复，M2） | JSON |
 | POST | `/v1/problems/{problemId}/variants` | 生成变式题（复习用，M2） | JSON |
 
@@ -32,8 +34,9 @@
 
 | 字段 | 说明 |
 |---|---|
-| `image` | 设备端矫正、压缩后的 JPEG（长边 ≤ 2048 px，< 800 KB） |
-| `mode` | `single`（单题）或 `page`（整页，M2） |
+| `image` | 设备端矫正、压缩后的 JPEG（单题：长边 ≤ 2048 px，< 800 KB；整页：长边 ≤ 3000 px，< 2 MB） |
+| `mode` | `single`（单题：只包含学生框选的区域）或 `page`（整页：一页多题，网关负责切题） |
+| `grade` | 可选，学生年级（如 `grade7`），帮助判断知识点 |
 
 **响应**
 
@@ -47,15 +50,31 @@
       "type": "solve",
       "stem": "某商店将进价为 80 元的商品按标价的八折出售，仍可获利 $20\\%$。求该商品的标价是多少元？",
       "options": [],
-      "figures": [{"id": "fig1", "url": "https://.../fig1.png", "caption": null}],
+      "figures": [{"id": "fig1", "url": "/v1/files/fig_3b9e.png", "caption": null}],
       "knowledgePointIds": ["m7a-linear-eq-app"],
-      "bankHit": true
+      "bankHit": true,
+      "recognition": {
+        "label": "5",
+        "section": "二、填空题",
+        "region": {"x": 0.07, "y": 0.52, "width": 0.86, "height": 0.07},
+        "confidence": 0.94
+      }
     }
-  ]
+  ],
+  "page": {"url": "/v1/files/pg_7c1d.jpg", "width": 1674, "height": 2191}
 }
 ```
 
+- `type`：`choice` 选择题 / `fill` 填空题 / `solve` 解答题；选择题的 `options` 形如 `{"key": "a", "text": "$-2$"}`，key 用小写字母
+- `figures[].url`：从原图裁出的图形；以 `/` 开头时是相对网关地址的路径，下载时同样要带令牌
+- `recognition`：识别过程的信息，不属于题目本身
+  - `label`：印刷的题号，如 `"5"`；整页模式下用于"第 5 题"这样的提示
+  - `section`：所在的大题标题，没有时省略
+  - `region`：这道题在上传图片中的位置，取值是相对图片宽高的 0～1。整页模式下，客户端据此在原图上框出每道题供学生选择，并在本地裁出题目图片存入错题本
+  - `confidence`：识别置信度 0～1。低于 0.8 时，确认页提醒学生核对题目
+- `page`：整页模式下，网关做了方向和弯曲矫正时返回矫正后的整页图片。此时 `region` 相对于这张图；选题页显示它，错题本的题目图片也从它裁出。没有 `page` 时，`region` 相对于上传的图片
 - 没有识别出题目：返回空数组，客户端提示重拍
+- 图片无法解码：`422`，`error.code = "invalid_input"`
 - 图片内容不合规：`403`，`error.code = "content_blocked"`
 - **标准答案不下发**：命中题库时，答案只留在网关内部，用于引导和校验
 
@@ -210,7 +229,14 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 - 学生没看到的提示不算用过，下次请求提示还是这一级，不会跳级；也不会因此多记提示次数、误加入错题本
 - 学生答对后回复被打断，重新发送同样的答案，仍然按这一步来判，不会被当成下一步的回答
 
-恢复会话时，客户端只把得到完整回复的输入算作历史（`TutorSession.inputHistory`）；模拟服务按它重放。
+恢复会话时，客户端只把得到完整回复的输入算作历史（`TutorSession.inputHistory`），调用 `restore`：
+
+```json
+POST /v1/tutor/sessions/{sessionId}/restore
+{ "problem": { "...": "题目" }, "context": { "...": "同开始讲题" }, "history": [ { "type": "choice", "key": "b" } ] }
+```
+
+网关已有这个会话时直接返回 204；没有时按历史输入重放，重建到同样的状态。模拟服务的 `restore` 做同样的事。
 
 ## 5. 错误
 
@@ -232,6 +258,8 @@ HTTP 错误的响应体：
 流式过程中出错时发送 `error` 事件，客户端保留已显示的内容，把这一轮标记为"被中断"并提供「重试」（重发上一次输入）。这一轮不生效，见 4.8。
 
 ## 6. 网关内部职责（参考）
+
+网关的实现（通用 AI 运行时、讲题引擎、识题流水线）见 [ai-gateway.md](ai-gateway.md)。
 
 | 模块 | 职责 |
 |---|---|

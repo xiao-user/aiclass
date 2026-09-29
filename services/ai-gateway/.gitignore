@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+# 运行时数据：识别图片、裁出的图形、追踪日志
+data/

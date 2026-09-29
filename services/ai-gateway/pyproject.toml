@@ -1,0 +1,75 @@
+[project]
+name = "aiclass-ai-gateway"
+version = "0.1.0"
+description = "AI 学习机的 AI 网关：通用 AI 运行时（harness）、引导讲题、题目识别"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "python-multipart>=0.0.9",
+    "openai>=1.40",
+    "numpy>=1.26",
+    "opencv-python-headless>=4.10",
+    "pillow>=10.4",
+    "sympy>=1.13",
+]
+
+[project.optional-dependencies]
+# 识题引擎：PaddleOCR 3.x（版面、文字、公式、弯曲矫正）。体积较大，按需安装：make setup OCR=1
+ocr = [
+    "paddlepaddle==3.3.1",
+    "paddleocr[doc-parser]==3.7.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aigateway"]
+
+# 国内镜像；PaddlePaddle 只从官方源获取
+[[tool.uv.index]]
+name = "aliyun"
+url = "https://mirrors.aliyun.com/pypi/simple/"
+default = true
+
+[[tool.uv.index]]
+name = "paddle"
+url = "https://www.paddlepaddle.org.cn/packages/stable/cpu/"
+explicit = true
+
+[tool.uv.sources]
+paddlepaddle = { index = "paddle" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC"]
+ignore = [
+    "RUF001", # 中文全角标点是有意为之
+    "RUF002",
+    "RUF003",
+    "E501",   # 代码行宽由 ruff format 控制；剩下的长行是中文字符串和注释（一个汉字按两格算）
+    "RUF012", # Pydantic 模型的列表默认值会被复制，可以直接写 []
+]

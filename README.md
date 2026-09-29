@@ -12,10 +12,12 @@ aiclass/
 ├── docs/                 产品方案、Pad 交互规范、各功能落地方案、技术架构、AI 协议、鸿蒙适配
 ├── apps/
 │   └── pad/              学生使用的 Pad App（Flutter，iPad / 安卓平板，M2 起支持鸿蒙）
+├── services/
+│   └── ai-gateway/       AI 网关（Python）：通用 AI 运行时、引导讲题、题目识别
 └── CLAUDE.md             给 AI 编程助手的项目约定
 ```
 
-以后新增的部分：`services/ai-gateway/`（AI 网关）、`apps/parent/`（家长手机端）。
+以后新增的部分：`apps/parent/`（家长手机端）。
 
 ## 快速开始
 
@@ -62,7 +64,21 @@ cd apps/pad && flutter run --dart-define=APP_ENV=dev
 | `make check` | 静态检查 + 全部测试（提交前必跑） |
 | `make run-remote API_BASE_URL=...` | 连接真实 AI 网关 |
 
-### 3. 当前默认决策
+### 3. 连接真实的 AI 网关（可选）
+
+网关的安装与配置见 [services/ai-gateway/README.md](services/ai-gateway/README.md)。启动后让 App 连接它：
+
+```bash
+cd services/ai-gateway && make dev
+```
+
+```bash
+cd apps/pad && make run-remote API_BASE_URL=http://localhost:8787
+```
+
+不配置模型密钥也能跑：示例题按讲题脚本讲，其他题只讲"读懂题意"。
+
+### 4. 当前默认决策
 
 | 问题 | 决策 |
 |---|---|

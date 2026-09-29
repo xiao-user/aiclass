@@ -1,0 +1,120 @@
+"""AI 回复的结构化内容块（ai-protocol.md 4.4），与客户端 tutor_block.dart 一一对应。"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import Field, TypeAdapter
+
+from .base import FeedbackTone, Wire
+from .problem import Problem
+
+
+class TextBlock(Wire):
+    type: Literal["text"] = "text"
+    id: str
+    markdown: str
+
+
+class MathBlock(Wire):
+    type: Literal["math"] = "math"
+    id: str
+    latex: str
+
+
+class StepsBlock(Wire):
+    type: Literal["steps"] = "steps"
+    id: str
+    title: str | None = None
+    items: list[str]
+
+
+class QuestionBlock(Wire):
+    type: Literal["question"] = "question"
+    id: str
+    markdown: str
+
+
+class HintBlock(Wire):
+    type: Literal["hint"] = "hint"
+    id: str
+    level: int
+    markdown: str
+
+
+class FeedbackBlock(Wire):
+    type: Literal["feedback"] = "feedback"
+    id: str
+    tone: FeedbackTone
+    markdown: str
+
+
+class PlotSeries(Wire):
+    expression: str
+    label: str | None = None
+
+
+class PlotPoint(Wire):
+    x: float
+    y: float
+    label: str | None = None
+
+
+class FunctionPlotBlock(Wire):
+    type: Literal["function_plot"] = "function_plot"
+    id: str
+    series: list[PlotSeries]
+    x_min: float = -5.0
+    x_max: float = 5.0
+    y_min: float | None = None
+    y_max: float | None = None
+    points: list[PlotPoint] = []
+    caption: str | None = None
+
+
+class InteractiveBlock(Wire):
+    type: Literal["interactive"] = "interactive"
+    id: str
+    html: str
+    height: float = 320.0
+    title: str | None = None
+
+
+class SummaryBlock(Wire):
+    type: Literal["summary"] = "summary"
+    id: str
+    title: str
+    points: list[str]
+
+
+class VariantBlock(Wire):
+    type: Literal["variant"] = "variant"
+    id: str
+    problem: Problem
+
+
+TutorBlock = Annotated[
+    TextBlock
+    | MathBlock
+    | StepsBlock
+    | QuestionBlock
+    | HintBlock
+    | FeedbackBlock
+    | FunctionPlotBlock
+    | InteractiveBlock
+    | SummaryBlock
+    | VariantBlock,
+    Field(discriminator="type"),
+]
+
+TUTOR_BLOCK = TypeAdapter(TutorBlock)
+
+# 可以边生成边显示的块；其余类型整块下发
+STREAMABLE_TYPES = frozenset({"text", "question", "hint", "feedback"})
+
+
+def block_text(block: object) -> str | None:
+    """可流式块的正文；其他块返回 None。"""
+    if isinstance(block, TextBlock | QuestionBlock | HintBlock | FeedbackBlock):
+        return block.markdown
+    return None

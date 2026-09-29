@@ -39,3 +39,11 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
     - 颜色传语气 `AppTone`，不写 `Colors.xxx` / `Color(0x…)`；动画用 `AppMotion` 的时长和曲线，不写 `Curves.xxx`；字号用 `context.textStyles`，不写 `fontSize`
     - 一屏只有一个主按钮；答错用 `corrective`（珊瑚橙），红色只给不可恢复的操作；激励只做掌握度和里程碑，不做积分、排行、连续打卡
     - `test/design_system/design_rules_test.dart` 会检查这些规则；确实需要例外时，先想是不是该补令牌或组件
+
+## AI 网关（services/ai-gateway）
+
+- 设计见 `docs/tech/ai-gateway.md`。改接口先改 `docs/tech/ai-protocol.md`，再同时改网关、客户端远程实现、客户端模拟服务三处
+- Python 3.12，依赖用 uv 管理。命令（在 `services/ai-gateway` 下）：`make setup`（加 `OCR=1` 安装识题引擎）、`make dev`、`make check`（ruff + pytest，每次改完都要跑）
+- **新增 AI 能力 = 新增一个技能**（`harness/skill.py`）：声明档位、工具、输出结构、策略，交给 `Harness` 运行，不在业务代码里直接调模型；学生写的内容用 `student_content()` 包起来
+- 讲题规则（提示阶梯、答案判定、讲题引擎）与客户端 `hint_policy.dart`、`answer_matcher.dart`、`mock_tutor_engine.dart` 保持一致：改一边就改另一边，测试用例同步
+- 模型密钥只放本地 `.env`（不提交）；测试用 `ScriptedModel`，不调用真实模型

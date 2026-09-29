@@ -1,0 +1,28 @@
+"""测试与演示用的引擎：返回预设的版面。"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from ..layout import LayoutBlock, PageLayout
+from .base import blocks_from_paddle
+
+
+class FakeEngine:
+    name = "fake"
+
+    def __init__(self, blocks: list[LayoutBlock] | None = None) -> None:
+        self.blocks = blocks or []
+        self.calls: list[bool] = []
+
+    @classmethod
+    def from_paddle_fixture(cls, path: Path) -> FakeEngine:
+        data = json.loads(path.read_text("utf-8"))
+        return cls(blocks_from_paddle(data["blocks"]))
+
+    async def analyze(self, image: np.ndarray, *, rectify: bool) -> PageLayout:
+        self.calls.append(rectify)
+        return PageLayout(image=image, blocks=list(self.blocks), engine=self.name)

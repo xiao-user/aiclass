@@ -1,0 +1,46 @@
+"""讲题接口（ai-protocol.md §4）。"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Annotated
+
+from fastapi import APIRouter, Depends, Response
+from fastapi.responses import StreamingResponse
+
+from ..protocol.tutor import RestoreSessionRequest, SendInputRequest, StartSessionRequest
+from .deps import get_container, require_auth
+from .sse import sse_response
+
+if TYPE_CHECKING:
+    from ..main import Container
+
+router = APIRouter(prefix="/v1/tutor/sessions", dependencies=[Depends(require_auth)])
+ContainerDep = Annotated["Container", Depends(get_container)]
+
+
+@router.post("")
+async def start_session(body: StartSessionRequest, container: ContainerDep) -> StreamingResponse:
+    return sse_response(container.tutor.start(body), container.settings.heartbeat_s)
+
+
+@router.post("/{session_id}/turns")
+async def send_input(
+    session_id: str, body: SendInputRequest, container: ContainerDep
+) -> StreamingResponse:
+    return sse_response(
+        container.tutor.send(session_id, body.input), container.settings.heartbeat_s
+    )
+
+
+@router.post("/{session_id}/cancel", status_code=204)
+async def cancel(session_id: str, container: ContainerDep) -> Response:
+    await container.tutor.cancel(session_id)
+    return Response(status_code=204)
+
+
+@router.post("/{session_id}/restore", status_code=204)
+async def restore(
+    session_id: str, body: RestoreSessionRequest, container: ContainerDep
+) -> Response:
+    await container.tutor.restore(session_id, body)
+    return Response(status_code=204)

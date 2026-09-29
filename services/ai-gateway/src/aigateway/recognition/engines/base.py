@@ -1,0 +1,60 @@
+"""识别引擎接口（docs/tech/ai-gateway.md 6.3）。"""
+
+from __future__ import annotations
+
+from typing import Any, Protocol
+
+import numpy as np
+
+from ..layout import BlockKind, LayoutBlock, PageLayout
+
+
+class DocumentEngine(Protocol):
+    """版面级引擎：找出区域并识别文字、公式。切题由网关的规则完成。"""
+
+    name: str
+
+    async def analyze(self, image: np.ndarray, *, rectify: bool) -> PageLayout: ...
+
+
+class EngineUnavailableError(RuntimeError):
+    pass
+
+
+# PP-StructureV3 的版面类别 → 网关的区域类型
+_PADDLE_KINDS: dict[str, BlockKind] = {
+    "paragraph_title": "title",
+    "doc_title": "title",
+    "text": "text",
+    "abstract": "text",
+    "content": "text",
+    "reference": "text",
+    "reference_content": "text",
+    "algorithm": "text",
+    "aside_text": "text",
+    "figure_title": "text",
+    "footnote": "text",
+    "formula": "formula",
+    "display_formula": "formula",
+    "image": "figure",
+    "figure": "figure",
+    "chart": "figure",
+    "table": "table",
+}
+
+
+def blocks_from_paddle(parsing_res_list: list[dict[str, Any]]) -> list[LayoutBlock]:
+    blocks: list[LayoutBlock] = []
+    for item in parsing_res_list:
+        label = item.get("block_label") or item.get("label") or ""
+        bbox = item.get("block_bbox") or item.get("bbox")
+        content = item.get("block_content") or item.get("content") or ""
+        if not bbox:
+            continue
+        kind = _PADDLE_KINDS.get(label, "other")
+        if kind == "formula" and content and not content.strip().startswith("$"):
+            content = f"$${content.strip()}$$"
+        blocks.append(
+            LayoutBlock(kind=kind, bbox=tuple(float(v) for v in bbox[:4]), text=content.strip())
+        )
+    return blocks

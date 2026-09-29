@@ -1,0 +1,285 @@
+"""识题流水线（docs/tech/ai-gateway.md §6）：
+解码 → 版面与文字（引擎）→ 切题 → 结构化 → 知识点 → 题库 → 裁图 → 响应。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import secrets
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal, Protocol
+
+import numpy as np
+from pydantic import BaseModel, Field
+
+from ..bank import QuestionBank
+from ..content import KnowledgePoint
+from ..harness import Harness, Trace
+from ..harness.models.base import ChatMessage, ModelUnavailableError, Tier
+from ..harness.runtime import SkillError
+from ..harness.skill import Skill, student_content
+from ..protocol.base import Grade
+from ..protocol.problem import (
+    PageImage,
+    ProblemOption,
+    RecognitionInfo,
+    RecognitionResponse,
+    RecognizedProblem,
+    Region,
+)
+from ..protocol.problem import ProblemFigure as Figure
+from .engines.base import DocumentEngine, EngineUnavailableError
+from .engines.vlm import READ_SKILL, ReadInput, drafts_from_read
+from .files import FileStore
+from .imaging import crop, data_url, decode, encode_jpeg, encode_png, limit
+from .layout import Extraction, QuestionDraft
+from .segmenter import segment
+from .structurer import structure
+
+log = logging.getLogger(__name__)
+
+Mode = Literal["single", "page"]
+MAX_SIDE = {"single": 2048, "page": 3000}
+
+
+class Extractor(Protocol):
+    name: str
+
+    async def extract(self, image: np.ndarray, *, mode: Mode) -> Extraction: ...
+
+
+class LayoutExtractor:
+    """版面引擎 + 网关的切题、结构化规则。"""
+
+    def __init__(self, engine: DocumentEngine) -> None:
+        self._engine = engine
+        self.name = engine.name
+
+    async def extract(self, image: np.ndarray, *, mode: Mode) -> Extraction:
+        layout = await self._engine.analyze(image, rectify=mode == "page")
+        drafts = [structure(r) for r in segment(layout, single=mode == "single")]
+        return Extraction(drafts, layout.image, layout.rectified, self.name)
+
+
+class VlmExtractor:
+    """视觉大模型直接读题。"""
+
+    name = "vlm"
+
+    def __init__(self, harness: Harness) -> None:
+        self._harness = harness
+
+    @property
+    def available(self) -> bool:
+        return self._harness.available(Tier.vision)
+
+    async def extract(self, image: np.ndarray, *, mode: Mode) -> Extraction:
+        result = await self._harness.run(
+            READ_SKILL, ReadInput(data_url(image), mode), trace=Trace("recognition.read")
+        )
+        height, width = image.shape[:2]
+        return Extraction(drafts_from_read(result, width, height), image, False, self.name)
+
+
+class AutoExtractor:
+    """版面引擎为主，视觉大模型兜底：没切出题，或平均置信度低于阈值时改用视觉大模型。"""
+
+    name = "auto"
+
+    def __init__(
+        self,
+        primary: LayoutExtractor | None,
+        fallback: VlmExtractor | None,
+        threshold: float = 0.75,
+    ) -> None:
+        self._primary = primary
+        self._fallback = fallback
+        self._threshold = threshold
+
+    async def extract(self, image: np.ndarray, *, mode: Mode) -> Extraction:
+        result: Extraction | None = None
+        if self._primary is not None:
+            try:
+                result = await self._primary.extract(image, mode=mode)
+            except EngineUnavailableError as error:
+                log.warning("layout engine unavailable: %s", error)
+        if (
+            self._fallback is not None
+            and self._fallback.available
+            and _weak(result, self._threshold)
+        ):
+            # 版面引擎矫正过整页时，在矫正后的图上读题，坐标才能对上
+            source = result.page if result is not None else image
+            try:
+                read = await self._fallback.extract(source, mode=mode)
+                if read.drafts:
+                    rectified = result.rectified if result is not None else False
+                    return Extraction(read.drafts, source, rectified, "vlm")
+            except (SkillError, ModelUnavailableError) as error:
+                log.warning("vlm fallback failed: %s", error)
+        if result is None:
+            raise EngineUnavailableError("no recognition engine available")
+        return result
+
+
+def _weak(result: Extraction | None, threshold: float) -> bool:
+    if result is None or not result.drafts:
+        return True
+    return sum(d.confidence for d in result.drafts) / len(result.drafts) < threshold
+
+
+# ---------------------------------------------------------------- 知识点
+
+
+class ClassifyResult(BaseModel):
+    items: list[list[str]] = Field(description="与输入题目一一对应，每道题 1～3 个知识点 ID")
+
+
+@dataclass(frozen=True)
+class ClassifyInput:
+    stems: list[str]
+    catalog: str
+
+
+CLASSIFY_SKILL = Skill[ClassifyInput, ClassifyResult](
+    name="problem.classify",
+    tier=Tier.light,
+    instructions="为每道初中数学题选出 1～3 个知识点。只能从给出的知识点目录中选 ID，按相关程度排序。",
+    build_messages=lambda data: [
+        ChatMessage.user(
+            f"知识点目录：\n{data.catalog}\n\n"
+            + "\n".join(
+                student_content(f"第 {i + 1} 题", stem) for i, stem in enumerate(data.stems)
+            )
+        )
+    ],
+    output=ClassifyResult,
+    temperature=0.0,
+    max_tokens=800,
+    max_steps=2,
+)
+
+
+class RecognitionService:
+    def __init__(
+        self,
+        *,
+        extractor: Extractor,
+        bank: QuestionBank,
+        files: FileStore,
+        harness: Harness,
+        knowledge: Sequence[KnowledgePoint],
+    ) -> None:
+        self._extractor = extractor
+        self._bank = bank
+        self._files = files
+        self._harness = harness
+        self._knowledge = list(knowledge)
+        self._knowledge_ids = {p.id for p in self._knowledge}
+
+    async def recognize(
+        self, data: bytes, *, mode: Mode, grade: Grade | None = None
+    ) -> RecognitionResponse:
+        image = limit(decode(data), MAX_SIDE[mode])
+        extraction = await self._extractor.extract(image, mode=mode)
+        page = extraction.page
+        height, width = page.shape[:2]
+        page_info = None
+        if extraction.rectified:
+            file_id = self._files.save(encode_jpeg(page), prefix="pg", suffix="jpg")
+            page_info = PageImage(url=FileStore.url(file_id), width=width, height=height)
+
+        drafts = extraction.drafts
+        knowledge = await self._classify([d.stem for d in drafts])
+        problems = [
+            self._to_problem(draft, page, grade, ids)
+            for draft, ids in zip(drafts, knowledge, strict=True)
+        ]
+        log.info(
+            "recognized %d problems (engine=%s, mode=%s, rectified=%s)",
+            len(problems),
+            extraction.engine,
+            mode,
+            extraction.rectified,
+        )
+        return RecognitionResponse(problems=problems, page=page_info)
+
+    def _to_problem(
+        self, draft: QuestionDraft, page: np.ndarray, grade: Grade | None, knowledge: list[str]
+    ) -> RecognizedProblem:
+        height, width = page.shape[:2]
+        figures = [
+            Figure(
+                id=f"fig{i + 1}",
+                url=FileStore.url(
+                    self._files.save(encode_png(crop(page, box)), prefix="fig", suffix="png")
+                ),
+            )
+            for i, box in enumerate(draft.figure_boxes)
+        ]
+        region = None
+        if draft.bbox is not None:
+            x0, y0, x1, y1 = draft.bbox
+            region = Region(
+                x=_clamp(x0 / width),
+                y=_clamp(y0 / height),
+                width=_clamp((x1 - x0) / width),
+                height=_clamp((y1 - y0) / height),
+            )
+        info = RecognitionInfo(
+            label=draft.label, section=draft.section, region=region, confidence=draft.confidence
+        )
+        match = self._bank.search(draft.stem)
+        if match is not None:
+            # 命中题库：用教研校对过的题干和答案讲解
+            base = match.entry.problem
+            return RecognizedProblem(
+                **base.model_dump(exclude={"figures", "bank_hit", "grade"}),
+                grade=base.grade or grade,
+                figures=figures or base.figures,
+                bank_hit=True,
+                recognition=info,
+            )
+        return RecognizedProblem(
+            id=f"prb_{secrets.token_hex(6)}",
+            grade=grade,
+            type=draft.type,
+            stem=draft.stem,
+            options=[ProblemOption(key=k, text=t) for k, t in draft.options],
+            figures=figures,
+            knowledge_point_ids=knowledge,
+            recognition=info,
+        )
+
+    async def _classify(self, stems: list[str]) -> list[list[str]]:
+        if not stems:
+            return []
+        if self._harness.available(Tier.light):
+            catalog = "\n".join(f"{p.id}：{p.name}" for p in self._knowledge)
+            try:
+                result = await asyncio.wait_for(
+                    self._harness.run(CLASSIFY_SKILL, ClassifyInput(stems, catalog)), timeout=10
+                )
+                if len(result.items) == len(stems):
+                    return [
+                        [k for k in ids if k in self._knowledge_ids][:3] for ids in result.items
+                    ]
+            except (TimeoutError, SkillError, ModelUnavailableError) as error:
+                log.info("classify fell back to keywords: %s", error)
+        return [self._keywords(stem) for stem in stems]
+
+    def _keywords(self, stem: str) -> list[str]:
+        """离线时的简单匹配：知识点名称（或其中较长的核心词）出现在题干里。"""
+        found: list[str] = []
+        for point in self._knowledge:
+            words = [point.name, *re.split(r"[的与和及、]", point.name)]
+            if any(len(w) >= 3 and w in stem for w in words):
+                found.append(point.id)
+        return found[:3]
+
+
+def _clamp(value: float) -> float:
+    return round(min(1.0, max(0.0, value)), 4)

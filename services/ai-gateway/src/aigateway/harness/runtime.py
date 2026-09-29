@@ -1,0 +1,194 @@
+"""Harness：运行技能的统一入口。
+
+- run()：结构化输出。模型可以调用技能声明的工具；输出按 Pydantic 模型校验，不合格时把错误告诉模型让它修一次
+- stream_blocks()：内容块流。边生成边解析，按句过策略后才放出
+所有运行都留下追踪记录。
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from collections.abc import AsyncIterator
+from typing import TypeVar
+
+from pydantic import BaseModel, ValidationError
+
+from .blocks import BlockEvent, BlockStreamParser, GuardHit, SentenceGate
+from .guards import GuardContext
+from .models.base import (
+    ChatMessage,
+    ChatModel,
+    ChatRequest,
+    ModelUnavailableError,
+    TextDelta,
+    Tier,
+    ToolCall,
+    ToolCallsReady,
+    Usage,
+)
+from .models.router import ModelRouter
+from .skill import Skill
+from .tools.base import ToolRegistry
+from .tracing import Trace
+
+log = logging.getLogger(__name__)
+
+In = TypeVar("In")
+Out = TypeVar("Out", bound=BaseModel)
+
+_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+
+
+class SkillError(Exception):
+    """技能没能给出合格的结果（模型不可用、多次输出不合格、超出步数）。"""
+
+
+class Harness:
+    def __init__(self, router: ModelRouter, tools: ToolRegistry) -> None:
+        self.router = router
+        self.tools = tools
+
+    def available(self, tier: Tier) -> bool:
+        return self.router.available(tier)
+
+    # ------------------------------------------------------------ 结构化输出
+
+    async def run(self, skill: Skill[In, Out], data: In, *, trace: Trace | None = None) -> Out:
+        assert skill.output is not None, f"{skill.name} 没有声明输出结构"
+        trace = trace or Trace(skill.name)
+        model = self._model(skill, trace)
+        schema = json.dumps(skill.output.model_json_schema(), ensure_ascii=False)
+        messages = [
+            ChatMessage.system(
+                f"{skill.system_prompt()}\n\n只输出一个 JSON 对象，符合以下 JSON Schema：\n{schema}"
+            ),
+            *skill.build_messages(data),
+        ]
+        tools = self.tools.specs(skill.tools) if skill.tools else None
+        repaired = False
+        try:
+            for step in range(skill.max_steps):
+                text, calls = await self._complete(model, messages, tools, skill, trace, step)
+                if calls:
+                    messages.append(ChatMessage(role="assistant", tool_calls=calls))
+                    for call in calls:
+                        with trace.span("tool", call.name, arguments=call.arguments) as span:
+                            result = await self.tools.call(call.name, call.arguments)
+                            span.attrs["result"] = result[:500]
+                        messages.append(
+                            ChatMessage(role="tool", content=result, tool_call_id=call.id)
+                        )
+                    continue
+                try:
+                    output = skill.output.model_validate_json(_strip_fence(text))
+                except ValidationError as error:
+                    trace.event("step", "invalid_output", errors=str(error)[:500])
+                    if repaired:
+                        raise SkillError(f"{skill.name}: invalid output") from error
+                    repaired = True
+                    messages.append(ChatMessage(role="assistant", content=text))
+                    messages.append(
+                        ChatMessage.user(
+                            f"上面的输出不符合要求：{error.errors(include_url=False)}。"
+                            "请只输出修正后的 JSON。"
+                        )
+                    )
+                    continue
+                trace.finish()
+                return output
+            raise SkillError(f"{skill.name}: exceeded {skill.max_steps} steps")
+        except Exception as error:
+            trace.finish(f"error: {error}")
+            if isinstance(error, SkillError):
+                raise
+            raise SkillError(f"{skill.name}: {error}") from error
+
+    # ------------------------------------------------------------ 内容块流
+
+    async def stream_blocks(
+        self,
+        skill: Skill[In, BaseModel],
+        data: In,
+        *,
+        id_prefix: str,
+        guard_context: GuardContext,
+        trace: Trace | None = None,
+    ) -> AsyncIterator[BlockEvent]:
+        """产出 BlockOpened / BlockText / BlockClosed / BlockRejected。策略命中记录在追踪里。"""
+        trace = trace or Trace(skill.name)
+        model = self._model(skill, trace)
+        messages = [ChatMessage.system(skill.system_prompt()), *skill.build_messages(data)]
+        parser = BlockStreamParser(id_prefix)
+        gate = SentenceGate(skill.guards, guard_context)
+        request = ChatRequest(
+            messages=messages, temperature=skill.temperature, max_tokens=skill.max_tokens
+        )
+        try:
+            with trace.span("model", model.name) as span:
+                async for chunk in model.stream(request):
+                    if isinstance(chunk, TextDelta):
+                        for event in parser.feed(chunk.text):
+                            for out in gate.process(event):
+                                if isinstance(out, GuardHit):
+                                    trace.event("guard", out.guard, reason=out.reason)
+                                else:
+                                    yield out
+                    elif isinstance(chunk, Usage):
+                        span.attrs["tokens"] = [chunk.prompt_tokens, chunk.completion_tokens]
+                for event in parser.close():
+                    for out in gate.process(event):
+                        if isinstance(out, GuardHit):
+                            trace.event("guard", out.guard, reason=out.reason)
+                        else:
+                            yield out
+            trace.finish()
+        except BaseException as error:
+            trace.finish(f"error: {error!r}")
+            raise
+
+    # ------------------------------------------------------------ 内部
+
+    def _model(self, skill: Skill, trace: Trace) -> ChatModel:
+        try:
+            return self.router.get(skill.tier)
+        except ModelUnavailableError:
+            trace.finish("model unavailable")
+            raise
+
+    async def _complete(
+        self,
+        model: ChatModel,
+        messages: list[ChatMessage],
+        tools: list[dict] | None,
+        skill: Skill,
+        trace: Trace,
+        step: int,
+    ) -> tuple[str, list[ToolCall]]:
+        request = ChatRequest(
+            messages=messages,
+            tools=tools,
+            temperature=skill.temperature,
+            max_tokens=skill.max_tokens,
+            json_mode=tools is None,
+        )
+        parts: list[str] = []
+        calls: list[ToolCall] = []
+        with trace.span("model", model.name, step=step) as span:
+            async for chunk in model.stream(request):
+                if isinstance(chunk, TextDelta):
+                    parts.append(chunk.text)
+                elif isinstance(chunk, ToolCallsReady):
+                    calls.extend(chunk.calls)
+                elif isinstance(chunk, Usage):
+                    span.attrs["tokens"] = [chunk.prompt_tokens, chunk.completion_tokens]
+            span.attrs["model"] = model.name
+        return "".join(parts), calls
+
+
+def _strip_fence(text: str) -> str:
+    """模型有时会把 JSON 包在 ``` 代码块里。"""
+    stripped = _FENCE.sub("", text.strip()).strip()
+    start, end = stripped.find("{"), stripped.rfind("}")
+    return stripped[start : end + 1] if start >= 0 and end > start else stripped

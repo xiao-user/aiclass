@@ -1,0 +1,68 @@
+"""识题接口：用预设版面（真实 PP-StructureV3 输出）走完整流水线。"""
+
+from pathlib import Path
+
+from aigateway.harness.models import ModelRouter
+from aigateway.main import create_app
+from aigateway.recognition.engines import FakeEngine
+
+from .helpers import client_for
+
+FIXTURES = Path(__file__).parents[1] / "fixtures"
+
+
+def exam_app(settings):
+    engine = FakeEngine.from_paddle_fixture(FIXTURES / "paddle_page_exam.json")
+    return create_app(settings, router=ModelRouter({}), engine=engine)
+
+
+async def upload(client, mode="page", data=None):
+    image = data if data is not None else (FIXTURES / "page_exam.png").read_bytes()
+    return await client.post(
+        "/v1/recognitions",
+        files={"image": ("page.png", image, "image/png")},
+        data={"mode": mode, "grade": "grade7"},
+    )
+
+
+async def test_page_is_split_into_problems_with_regions_and_figures(settings):
+    async with client_for(exam_app(settings)) as client:
+        response = await upload(client)
+        assert response.status_code == 200
+        problems = response.json()["problems"]
+        assert [p["recognition"]["label"] for p in problems] == list("1234567")
+
+        first = problems[0]
+        assert first["type"] == "choice" and len(first["options"]) == 4
+        region = first["recognition"]["region"]
+        assert 0 < region["x"] < 0.2 and 0 < region["width"] <= 1
+
+        # 第 5 题与题库里的示例题是同一道：用题库的题干和 ID，讲题时用教研脚本
+        fifth = problems[4]
+        assert fifth["bankHit"] is True and fifth["id"] == "demo-discount"
+
+        sixth = problems[5]
+        assert len(sixth["figures"]) == 1
+        figure = await client.get(sixth["figures"][0]["url"])
+        assert figure.status_code == 200 and figure.headers["content-type"] == "image/png"
+        assert figure.content[:4] == b"\x89PNG"
+
+
+async def test_files_endpoint_rejects_unknown_or_malicious_ids(settings):
+    async with client_for(exam_app(settings)) as client:
+        assert (await client.get("/v1/files/../../etc/passwd")).status_code == 404
+        assert (await client.get("/v1/files/fig_0000.png")).status_code == 404
+
+
+async def test_invalid_image_is_422(settings):
+    async with client_for(exam_app(settings)) as client:
+        response = await upload(client, data=b"not an image")
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_input"
+
+
+async def test_single_mode_does_not_ask_engine_to_rectify(settings):
+    app = exam_app(settings)
+    async with client_for(app) as client:
+        await upload(client, mode="single")
+    assert app.state.container.engine.calls == [False]
