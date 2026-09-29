@@ -1,0 +1,79 @@
+import 'package:flutter/material.dart';
+
+/// 字号表。阅读距离比手机远，整体比 Material 默认大一档；正文行高放宽，公式混排时不挤。
+/// 各角色的用途见 docs/product/03-design-system.md 第 2.2 节。
+///
+/// 页面里只用 `context.textStyles.<角色>`，不写 `fontSize`。
+abstract final class AppFontSizes {
+  static const double displaySmall = 34;
+  static const double headlineMedium = 30;
+  static const double headlineSmall = 26;
+  static const double titleLarge = 22;
+  static const double titleMedium = 18;
+  static const double titleSmall = 16;
+  static const double bodyLarge = 18;
+  static const double bodyMedium = 16;
+  static const double bodySmall = 14;
+  static const double labelLarge = 16;
+  static const double labelMedium = 14;
+
+  /// 只用于徽标（如"AI 生成"），功能性文字不小于 [labelMedium]。
+  static const double labelSmall = 13;
+}
+
+abstract final class AppTypography {
+  static TextTheme textTheme(TextTheme base, ColorScheme scheme) {
+    return base
+        .copyWith(
+          displaySmall: base.displaySmall?.copyWith(
+            fontSize: AppFontSizes.displaySmall,
+            fontWeight: FontWeight.w700,
+          ),
+          headlineMedium: base.headlineMedium?.copyWith(
+            fontSize: AppFontSizes.headlineMedium,
+            fontWeight: FontWeight.w700,
+          ),
+          headlineSmall: base.headlineSmall?.copyWith(
+            fontSize: AppFontSizes.headlineSmall,
+            fontWeight: FontWeight.w700,
+          ),
+          titleLarge: base.titleLarge?.copyWith(
+            fontSize: AppFontSizes.titleLarge,
+            fontWeight: FontWeight.w600,
+          ),
+          titleMedium: base.titleMedium?.copyWith(
+            fontSize: AppFontSizes.titleMedium,
+            fontWeight: FontWeight.w600,
+          ),
+          titleSmall: base.titleSmall?.copyWith(
+            fontSize: AppFontSizes.titleSmall,
+            fontWeight: FontWeight.w600,
+          ),
+          bodyLarge: base.bodyLarge?.copyWith(
+            fontSize: AppFontSizes.bodyLarge,
+            height: 1.6,
+          ),
+          bodyMedium: base.bodyMedium?.copyWith(
+            fontSize: AppFontSizes.bodyMedium,
+            height: 1.55,
+          ),
+          bodySmall: base.bodySmall?.copyWith(
+            fontSize: AppFontSizes.bodySmall,
+            height: 1.5,
+          ),
+          labelLarge: base.labelLarge?.copyWith(
+            fontSize: AppFontSizes.labelLarge,
+            fontWeight: FontWeight.w600,
+          ),
+          labelMedium: base.labelMedium?.copyWith(
+            fontSize: AppFontSizes.labelMedium,
+            fontWeight: FontWeight.w500,
+          ),
+          labelSmall: base.labelSmall?.copyWith(
+            fontSize: AppFontSizes.labelSmall,
+            fontWeight: FontWeight.w500,
+          ),
+        )
+        .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
+  }
+}

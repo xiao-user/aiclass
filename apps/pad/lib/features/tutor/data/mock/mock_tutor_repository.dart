@@ -1,0 +1,108 @@
+import '../../../../core/utils/clock.dart';
+import '../../../../shared/demo/demo_content.dart';
+import '../../../../shared/domain/problem.dart';
+import '../../domain/hint_policy.dart';
+import '../../domain/tutor_protocol.dart';
+import '../../domain/tutor_repositories.dart';
+import '../../domain/tutor_session.dart';
+import 'mock_tutor_engine.dart';
+import 'tutor_script.dart';
+
+/// 模拟讲题服务：示例题按脚本讲解，其他题目使用通用脚本。
+class MockTutorRepository implements TutorRepository {
+  MockTutorRepository({
+    required Future<DemoContent> Function() loadDemo,
+    required Clock clock,
+    MockTiming timing = const MockTiming(),
+  }) : _loadDemo = loadDemo,
+       _clock = clock,
+       _timing = timing;
+
+  final Future<DemoContent> Function() _loadDemo;
+  final Clock _clock;
+  final MockTiming _timing;
+  final Map<String, MockTutorEngine> _engines = {};
+
+  /// 每个会话还没完整发出的一轮，以及丢弃它的方法（ai-protocol.md 4.8）。
+  final Map<String, ({String turnId, void Function() discard})> _pending = {};
+
+  @override
+  Stream<TutorEvent> startSession({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) async* {
+    final engine = await _createEngine(sessionId, problem, context);
+    yield* engine.stream(engine.planStart());
+  }
+
+  @override
+  Stream<TutorEvent> sendInput({
+    required String sessionId,
+    required StudentInput input,
+  }) async* {
+    final engine = _engines[sessionId];
+    if (engine == null) {
+      yield const TutorEvent.error(
+        code: 'session_not_found',
+        message: 'mock session is not loaded',
+      );
+      return;
+    }
+    // 上一轮没发完就来了新输入：上一轮不生效
+    _discardPending(sessionId);
+    final discard = engine.checkpoint();
+    final plan = engine.plan(input);
+    _pending[sessionId] = (turnId: plan.turnId, discard: discard);
+    await for (final event in engine.stream(plan)) {
+      // 发出 turn_completed，这一轮才生效
+      if (event is TurnCompleted &&
+          _pending[sessionId]?.turnId == plan.turnId) {
+        _pending.remove(sessionId);
+      }
+      yield event;
+    }
+  }
+
+  @override
+  Future<void> restore({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+    required List<StudentInput> history,
+  }) async {
+    if (_engines.containsKey(sessionId)) return;
+    final engine = await _createEngine(sessionId, problem, context)
+      ..planStart();
+    for (final input in history) {
+      engine.plan(input);
+    }
+  }
+
+  @override
+  Future<void> cancel(String sessionId) async => _discardPending(sessionId);
+
+  void _discardPending(String sessionId) =>
+      _pending.remove(sessionId)?.discard();
+
+  Future<MockTutorEngine> _createEngine(
+    String sessionId,
+    Problem problem,
+    TutorContext context,
+  ) async {
+    final demo = (await _loadDemo()).byId(problem.id);
+    final engine = MockTutorEngine(
+      sessionId: sessionId,
+      problem: problem,
+      script: demo == null
+          ? TutorScript.generic()
+          : TutorScript.fromJson(demo.script),
+      policy: HintPolicy(context.hintStrictness),
+      clock: _clock,
+      timing: _timing,
+    );
+    _engines[sessionId] = engine;
+    _pending.remove(sessionId);
+    return engine;
+  }
+}

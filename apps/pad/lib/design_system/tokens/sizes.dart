@@ -1,0 +1,64 @@
+/// 尺寸。Pad 阅读距离远，触控尺寸比手机规范大一档，见 docs/product/02-pad-experience.md。
+/// 各项的用途见 docs/product/03-design-system.md 第 2.5 节。
+abstract final class AppSizes {
+  /// 任何可点元素的最小触控区域。
+  static const double minTouchTarget = 48;
+
+  /// 按钮高度：主按钮和并列按钮 / 弹窗与工具栏 / 紧凑卡片里（触控区域仍补足到 48）。
+  static const double buttonLarge = 56;
+  static const double buttonMedium = 48;
+  static const double buttonSmall = 40;
+  static const double buttonMinWidth = 64;
+
+  static const double chipHeight = 40;
+
+  /// 首页主操作卡的最小高度。
+  static const double heroActionHeight = 128;
+
+  /// 侧边栏顶部的大号拍题按钮（侧边栏宽 96，两边各留 8）。
+  static const double fabLarge = 80;
+
+  /// 护眼休息的倒计时圆环。
+  static const double countdownRing = 120;
+
+  static const double shutterButton = 72;
+  static const double pinKey = 76;
+  static const double pinDot = 16;
+  static const double avatar = 56;
+
+  /// 步骤列表里的序号圆点，与一行正文等高。
+  static const double stepBadge = 28;
+  static const double railWidth = 96;
+
+  /// 线宽：普通描边 / 选中态描边。
+  static const double borderThin = 1;
+  static const double borderStrong = 2;
+
+  static const double progressBarHeight = 8;
+
+  /// 内容最大宽度：仪表盘类 / 报告类 / 表单与设置。
+  static const double contentMaxWidth = 1200;
+  static const double contentMedium = 960;
+  static const double contentNarrow = 720;
+
+  /// 弹窗宽度：确认类 / 表单类。
+  static const double dialogNarrow = 480;
+  static const double dialogWide = 640;
+
+  static const double toastMaxWidth = 560;
+
+  /// 讲题对话里 AI 卡片、学生气泡的最大宽度。
+  static const double aiCardMaxWidth = 760;
+  static const double studentBubbleMaxWidth = 520;
+}
+
+/// 图标尺寸：标签内 / 标签页与选项 / 默认 / 图标按钮与大图标 / 弹窗 / 空状态 / 欢迎页。
+abstract final class AppIconSizes {
+  static const double xs = 16;
+  static const double s = 20;
+  static const double m = 24;
+  static const double l = 32;
+  static const double xl = 48;
+  static const double xxl = 64;
+  static const double hero = 96;
+}

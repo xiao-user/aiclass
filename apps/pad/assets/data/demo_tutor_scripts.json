@@ -1,0 +1,575 @@
+{
+  "version": 1,
+  "description": "模拟服务使用的示例题与讲题脚本。格式说明见 lib/features/tutor/data/mock/tutor_script.dart。",
+  "problems": [
+    {
+      "problem": {
+        "id": "demo-discount",
+        "subject": "math",
+        "grade": "grade7",
+        "type": "solve",
+        "stem": "某商店将进价为 80 元的商品按标价的八折出售，仍可获利 $20\\%$。求该商品的标价是多少元？",
+        "knowledgePointIds": ["m7a-linear-eq-app"]
+      },
+      "tutor": {
+        "intro": [
+          {"type": "text", "markdown": "我们一起来做这道题。我不会直接告诉你答案，但会一步步陪你做出来。"}
+        ],
+        "steps": [
+          {
+            "id": "s1",
+            "phase": "understand",
+            "ask": [
+              {"type": "question", "markdown": "先读题。「获利 $20\\%$」是和哪个价格比出来的？"}
+            ],
+            "awaiting": {
+              "kind": "choice",
+              "choices": [
+                {"key": "a", "text": "标价"},
+                {"key": "b", "text": "进价"},
+                {"key": "c", "text": "售价"}
+              ]
+            },
+            "accept": {"choice": "b"},
+            "mistakes": [
+              {"match": {"choice": "a"}, "feedback": "标价只是贴出来的价格，不是商店的成本。赚没赚钱，要和**买进来花的钱**比。"},
+              {"match": {"choice": "c"}, "feedback": "售价是卖出去的价格。「获利多少」是拿售价和另一个价格比出来的，是哪个呢？"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "对！利润率是相对**进价**算的，这是这类题最容易弄错的地方。"}
+            ],
+            "hints": [
+              "利润 = 售价 − 进价。想一想：「获利 $20\\%$」说的是利润占哪个价格的 $20\\%$？",
+              "商店的成本是进价，「获利 $20\\%$」就是：利润 = 进价 × $20\\%$。",
+              "所以要选和「进价」有关的那个选项。",
+              "答案是 B（进价）：利润率 = 利润 ÷ 进价。"
+            ]
+          },
+          {
+            "id": "s2",
+            "phase": "strategy",
+            "ask": [
+              {"type": "question", "markdown": "先不管标价。这件商品实际**卖出去的价格**（售价）是多少元？"}
+            ],
+            "awaiting": {"kind": "number", "unit": "元", "placeholder": "输入售价"},
+            "accept": {"number": 96, "tolerance": 0.001},
+            "mistakes": [
+              {"match": {"number": 16}, "feedback": "16 元是利润。题目问的是售价：售价 = 进价 + 利润。"},
+              {"match": {"number": 64}, "feedback": "$80 \\times 0.8 = 64$ 是把八折用在了进价上。八折是对**标价**打的，这一步先别管折扣。"},
+              {"match": {"number": 100}, "feedback": "获利 $20\\%$ 是 $80 \\times 20\\% = 16$ 元，不是 20 元哦。"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "没错！"},
+              {"type": "math", "latex": "80 \\times (1 + 20\\%) = 96"}
+            ],
+            "hints": [
+              "售价 = 进价 + 利润。",
+              "利润是进价的 $20\\%$，也就是 $80 \\times 20\\% = 16$ 元。",
+              "售价 $= 80 + 16 = ?$",
+              "售价 $= 80 \\times (1 + 20\\%) = 96$ 元。把 96 填进去吧。"
+            ]
+          },
+          {
+            "id": "s3",
+            "phase": "solve",
+            "ask": [
+              {"type": "question", "markdown": "设标价为 $x$ 元。按标价的**八折**出售，售价用 $x$ 怎么表示？"}
+            ],
+            "awaiting": {
+              "kind": "choice",
+              "choices": [
+                {"key": "a", "text": "$0.8x$"},
+                {"key": "b", "text": "$0.2x$"},
+                {"key": "c", "text": "$x - 0.8$"},
+                {"key": "d", "text": "$8x$"}
+              ]
+            },
+            "accept": {"choice": "a"},
+            "mistakes": [
+              {"match": {"choice": "b"}, "feedback": "八折是按标价的 $80\\%$ 卖，便宜的那 $20\\%$ 是折掉的部分。"},
+              {"match": {"choice": "c"}, "feedback": "打折是按比例便宜，不是减去一个固定的数。"},
+              {"match": {"choice": "d"}, "feedback": "「八折」的「八」是十分之八，也就是 $0.8$。"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "对，八折就是标价的 $80\\%$，即 $0.8x$。"}
+            ],
+            "hints": [
+              "「打八折」就是按原价的十分之八卖。",
+              "十分之八写成小数是 $0.8$。",
+              "标价是 $x$，打八折后是 $x$ 的 $0.8$ 倍。",
+              "售价 $= 0.8x$，选 A。"
+            ]
+          },
+          {
+            "id": "s4",
+            "phase": "answer",
+            "ask": [
+              {"type": "question", "markdown": "现在售价有两种表示：$0.8x$ 和 96。列出方程并解出 $x$，标价是多少元？"}
+            ],
+            "awaiting": {"kind": "number", "unit": "元", "placeholder": "输入标价"},
+            "accept": {"number": 120, "tolerance": 0.001},
+            "mistakes": [
+              {"match": {"number": 76.8}, "feedback": "$96 \\times 0.8 = 76.8$，方程列反了。售价是标价的 $0.8$ 倍：$0.8x = 96$。"},
+              {"match": {"number": 100}, "feedback": "代回去检查一下：$100 \\times 0.8 = 80$，刚好是成本，没有获利。"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "完全正确！标价是 **120 元**。"},
+              {"type": "math", "latex": "0.8x = 96 \\;\\Rightarrow\\; x = 120"},
+              {"type": "text", "markdown": "检验：$120 \\times 0.8 = 96$，$96 - 80 = 16$，$16 \\div 80 = 20\\%$。对上了！"}
+            ],
+            "hints": [
+              "同一个售价的两种表示是相等的：$0.8x = 96$。",
+              "解方程：两边同时除以 $0.8$。",
+              "$x = 96 \\div 0.8$，算一算。",
+              "$x = 96 \\div 0.8 = 120$，标价是 120 元。"
+            ]
+          }
+        ],
+        "summary": {
+          "title": "打折利润题怎么想",
+          "points": [
+            "利润率是相对**进价**算的：售价 = 进价 × (1 + 利润率)",
+            "打几折是对**标价**打的：售价 = 标价 × 折扣",
+            "用「售价」把两个关系连起来，列方程求解",
+            "做完代回去检验：利润 ÷ 进价，是不是题目说的利润率"
+          ],
+          "finalAnswer": "标价是 120 元",
+          "suggestedErrorCause": "method"
+        },
+        "variant": {
+          "problem": {
+            "id": "demo-discount-variant",
+            "grade": "grade7",
+            "stem": "某商品进价 150 元，按标价的九折出售，可获利 $20\\%$。这件商品的标价是多少元？",
+            "knowledgePointIds": ["m7a-linear-eq-app"]
+          },
+          "step": {
+            "id": "v1",
+            "phase": "variant",
+            "ask": [
+              {"type": "question", "markdown": "试试这道同类题，这次尽量不用提示。标价是多少元？"}
+            ],
+            "awaiting": {"kind": "number", "unit": "元", "placeholder": "输入标价"},
+            "accept": {"number": 200, "tolerance": 0.001},
+            "mistakes": [
+              {"match": {"number": 162}, "feedback": "$180 \\times 0.9 = 162$，方程列反了：应该是 $0.9x = 180$。"},
+              {"match": {"number": 180}, "feedback": "180 元是售价，还差最后一步：它是标价打九折后的价格。"}
+            ],
+            "hints": [
+              "先算售价：进价 × (1 + 利润率)。",
+              "售价 $= 150 \\times 1.2 = 180$ 元，再列方程 $0.9x = 180$。"
+            ]
+          },
+          "solution": [
+            {
+              "type": "steps",
+              "title": "这道题的解法",
+              "items": [
+                "售价 $= 150 \\times (1 + 20\\%) = 180$ 元",
+                "设标价为 $x$ 元，$0.9x = 180$",
+                "$x = 200$，标价是 200 元"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "problem": {
+        "id": "demo-quadratic",
+        "subject": "math",
+        "grade": "grade9",
+        "type": "solve",
+        "stem": "已知二次函数 $y = x^2 - 4x + 3$。（1）求它的顶点坐标；（2）求它的图像与 $x$ 轴的交点坐标。",
+        "knowledgePointIds": ["m9a-quadratic-function", "m9a-quadratic-eq"]
+      },
+      "tutor": {
+        "intro": [
+          {"type": "text", "markdown": "这道题有两问，我们一问一问来。"}
+        ],
+        "steps": [
+          {
+            "id": "s1",
+            "phase": "understand",
+            "ask": [
+              {"type": "question", "markdown": "要求顶点坐标，最常用的方法是？"}
+            ],
+            "awaiting": {
+              "kind": "choice",
+              "choices": [
+                {"key": "a", "text": "配方"},
+                {"key": "b", "text": "令 $x = 0$"},
+                {"key": "c", "text": "描很多点画出图像"}
+              ]
+            },
+            "accept": {"choice": "a"},
+            "mistakes": [
+              {"match": {"choice": "b"}, "feedback": "令 $x = 0$ 求出的是图像和 $y$ 轴的交点，不是顶点。"},
+              {"match": {"choice": "c"}, "feedback": "描点能大概看出顶点在哪，但不精确。有没有能直接算出来的方法？"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "对！配方成 $y = (x - h)^2 + k$ 的形式，顶点就是 $(h, k)$。"}
+            ],
+            "hints": [
+              "顶点式是 $y = a(x - h)^2 + k$。哪种方法能把原式变成这个样子？",
+              "把 $x^2 - 4x$ 凑成一个完全平方式。",
+              "凑完全平方的方法，叫「配方」。",
+              "选 A：配方。"
+            ]
+          },
+          {
+            "id": "s2",
+            "phase": "solve",
+            "ask": [
+              {"type": "question", "markdown": "开始配方：$x^2 - 4x + 3 = (x - \\square)^2 + \\triangle$。方框 $\\square$ 里填几？"}
+            ],
+            "awaiting": {"kind": "number", "placeholder": "方框里的数"},
+            "accept": {"number": 2},
+            "mistakes": [
+              {"match": {"number": 4}, "feedback": "一次项系数是 $-4$，要取它的**一半**。"},
+              {"match": {"number": -2}, "feedback": "注意符号：$(x - 2)^2 = x^2 - 4x + 4$，括号里已经是减号，方框里填正数。"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "对，$(x - 2)^2 = x^2 - 4x + 4$。"}
+            ],
+            "hints": [
+              "$(x - a)^2 = x^2 - 2ax + a^2$，和 $x^2 - 4x$ 对比一下。",
+              "$2a = 4$，$a$ 是多少？",
+              "方框里的数是 $4 \\div 2$。",
+              "方框里填 2。"
+            ]
+          },
+          {
+            "id": "s3",
+            "phase": "solve",
+            "ask": [
+              {"type": "question", "markdown": "那么常数 $\\triangle$ 是多少？"}
+            ],
+            "awaiting": {"kind": "number", "placeholder": "三角形里的数"},
+            "accept": {"number": -1},
+            "mistakes": [
+              {"match": {"number": 3}, "feedback": "$(x - 2)^2$ 展开后多出了一个 4，要把它减掉：$3 - 4 = ?$"},
+              {"match": {"number": 7}, "feedback": "多出来的 4 要**减掉**，不是加上。"},
+              {"match": {"number": 1}, "feedback": "注意符号：$3 - 4$ 是负数。"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "对！配方完成："},
+              {"type": "math", "latex": "y = x^2 - 4x + 3 = (x - 2)^2 - 1"}
+            ],
+            "hints": [
+              "$(x - 2)^2 = x^2 - 4x + 4$，比原式的常数项多了多少？",
+              "原式常数项是 3，配方后多出了 4，要减掉：$3 - 4$。",
+              "$\\triangle = 3 - 4$。",
+              "$\\triangle = -1$，所以 $y = (x - 2)^2 - 1$。"
+            ]
+          },
+          {
+            "id": "s4",
+            "phase": "answer",
+            "ask": [
+              {"type": "question", "markdown": "所以顶点坐标是？"}
+            ],
+            "awaiting": {
+              "kind": "choice",
+              "choices": [
+                {"key": "a", "text": "$(2, -1)$"},
+                {"key": "b", "text": "$(-2, -1)$"},
+                {"key": "c", "text": "$(2, 1)$"},
+                {"key": "d", "text": "$(-1, 2)$"}
+              ]
+            },
+            "accept": {"choice": "a"},
+            "mistakes": [
+              {"match": {"choice": "b"}, "feedback": "顶点式里是 $x - h$。$x - 2$ 对应的 $h$ 是正 2。"},
+              {"match": {"choice": "c"}, "feedback": "$k$ 是 $-1$，别漏了负号。"},
+              {"match": {"choice": "d"}, "feedback": "横纵坐标写反了，顶点是 $(h, k)$。"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "第（1）问完成！看看图像："},
+              {
+                "type": "function_plot",
+                "series": [{"expression": "x^2 - 4*x + 3"}],
+                "xMin": -1,
+                "xMax": 5,
+                "yMin": -2,
+                "yMax": 6,
+                "points": [{"x": 2, "y": -1, "label": "顶点 (2, −1)"}]
+              }
+            ],
+            "hints": [
+              "$y = (x - h)^2 + k$ 的顶点是 $(h, k)$。",
+              "对照 $y = (x - 2)^2 - 1$：$h = 2$，$k = ?$",
+              "$h = 2$，$k = -1$。",
+              "顶点坐标是 $(2, -1)$，选 A。"
+            ]
+          },
+          {
+            "id": "s5",
+            "phase": "solve",
+            "ask": [
+              {"type": "question", "markdown": "第（2）问：图像和 $x$ 轴相交时 $y = 0$。解方程 $x^2 - 4x + 3 = 0$，两个根中**较小**的是？"}
+            ],
+            "awaiting": {"kind": "number", "placeholder": "较小的根"},
+            "accept": {"number": 1},
+            "mistakes": [
+              {"match": {"number": 3}, "feedback": "3 也是一个根，不过先告诉我较小的那个。"},
+              {"match": {"number": -1}, "feedback": "代回去试试：$(-1)^2 - 4 \\times (-1) + 3 = 8 \\neq 0$。因式分解时注意符号。"},
+              {"match": {"number": -3}, "feedback": "代回去试试：$(-3)^2 - 4 \\times (-3) + 3 = 24 \\neq 0$。因式分解时注意符号。"}
+            ],
+            "hints": [
+              "试试因式分解：找两个数，乘积是 3，和是 $-4$。",
+              "这两个数是 $-1$ 和 $-3$：$(x - 1)(x - 3) = 0$。",
+              "所以 $x - 1 = 0$ 或 $x - 3 = 0$。",
+              "两个根是 1 和 3，较小的是 1。"
+            ]
+          },
+          {
+            "id": "s6",
+            "phase": "answer",
+            "ask": [
+              {"type": "question", "markdown": "较大的根是？"}
+            ],
+            "awaiting": {"kind": "number", "placeholder": "较大的根"},
+            "accept": {"number": 3},
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "完全正确！所以交点坐标是 $(1, 0)$ 和 $(3, 0)$。"}
+            ],
+            "hints": [
+              "由 $(x - 1)(x - 3) = 0$……",
+              "另一个因式 $x - 3 = 0$。",
+              "$x = 3$。",
+              "较大的根是 3。"
+            ]
+          }
+        ],
+        "summary": {
+          "title": "二次函数这类题怎么想",
+          "points": [
+            "求顶点：配方成 $y = a(x - h)^2 + k$，顶点是 $(h, k)$",
+            "求与 $x$ 轴的交点：令 $y = 0$，解一元二次方程",
+            "检查：顶点的横坐标正好在两个交点的正中间"
+          ],
+          "finalAnswer": "顶点 $(2, -1)$；与 $x$ 轴交点 $(1, 0)$、$(3, 0)$",
+          "suggestedErrorCause": "calculation",
+          "extra": [
+            {
+              "type": "function_plot",
+              "series": [{"expression": "x^2 - 4*x + 3"}],
+              "xMin": -1,
+              "xMax": 5,
+              "yMin": -2,
+              "yMax": 6,
+              "points": [
+                {"x": 2, "y": -1, "label": "顶点"},
+                {"x": 1, "y": 0, "label": "(1, 0)"},
+                {"x": 3, "y": 0, "label": "(3, 0)"}
+              ],
+              "caption": "顶点在两个交点的正中间：$x = 2$ 正好是 1 和 3 的中点。"
+            }
+          ]
+        },
+        "variant": {
+          "problem": {
+            "id": "demo-quadratic-variant",
+            "grade": "grade9",
+            "stem": "二次函数 $y = x^2 - 6x + 5$ 的顶点坐标是 $(h, k)$，求 $k$ 的值。",
+            "knowledgePointIds": ["m9a-quadratic-function"]
+          },
+          "step": {
+            "id": "v1",
+            "phase": "variant",
+            "ask": [
+              {"type": "question", "markdown": "用刚才的方法试试这道：$k$ 是多少？"}
+            ],
+            "awaiting": {"kind": "number", "placeholder": "k 的值"},
+            "accept": {"number": -4},
+            "mistakes": [
+              {"match": {"number": 5}, "feedback": "配方时多出来的 9 要减掉：$5 - 9$。"},
+              {"match": {"number": 4}, "feedback": "注意符号：$5 - 9$ 是负数。"},
+              {"match": {"number": 3}, "feedback": "3 是 $h$，题目问的是 $k$。"}
+            ],
+            "hints": [
+              "配方：$x^2 - 6x = (x - 3)^2 - 9$。",
+              "$k = 5 - 9$。"
+            ]
+          },
+          "solution": [
+            {
+              "type": "steps",
+              "title": "这道题的解法",
+              "items": [
+                "$y = x^2 - 6x + 5 = (x - 3)^2 - 9 + 5$",
+                "$= (x - 3)^2 - 4$",
+                "所以 $k = -4$，顶点是 $(3, -4)$"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "problem": {
+        "id": "demo-right-triangle",
+        "subject": "math",
+        "grade": "grade8",
+        "type": "solve",
+        "stem": "在 $\\triangle ABC$ 中，$\\angle C = 90^\\circ$，$AC = 6$，$BC = 8$。求斜边 $AB$ 上的高 $CD$ 的长。",
+        "knowledgePointIds": ["m8b-pythagorean", "m8a-triangle"]
+      },
+      "tutor": {
+        "intro": [
+          {"type": "text", "markdown": "求高的题，关键是找到一个能把「高」放进去的等式。我们先准备材料。"}
+        ],
+        "steps": [
+          {
+            "id": "s1",
+            "phase": "understand",
+            "ask": [
+              {"type": "question", "markdown": "要求斜边上的高，先得知道斜边 $AB$ 的长。可以用哪个定理？"}
+            ],
+            "awaiting": {
+              "kind": "choice",
+              "choices": [
+                {"key": "a", "text": "勾股定理"},
+                {"key": "b", "text": "三角形内角和定理"},
+                {"key": "c", "text": "三角形全等"}
+              ]
+            },
+            "accept": {"choice": "a"},
+            "mistakes": [
+              {"match": {"choice": "b"}, "feedback": "内角和定理讲的是角之间的关系，这里要求的是边长。"},
+              {"match": {"choice": "c"}, "feedback": "这里只有一个三角形，还用不到全等。"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "对，在直角三角形里：$AB^2 = AC^2 + BC^2$。"}
+            ],
+            "hints": [
+              "已知两条直角边，要求斜边。",
+              "直角三角形三条边之间的关系是哪个定理？",
+              "勾股定理：两直角边的平方和等于斜边的平方。",
+              "选 A：勾股定理。"
+            ]
+          },
+          {
+            "id": "s2",
+            "phase": "solve",
+            "ask": [
+              {"type": "question", "markdown": "斜边 $AB$ 等于多少？"}
+            ],
+            "awaiting": {"kind": "number", "placeholder": "AB 的长"},
+            "accept": {"number": 10},
+            "mistakes": [
+              {"match": {"number": 14}, "feedback": "不是两条边直接相加，要用 $AB^2 = AC^2 + BC^2$。"},
+              {"match": {"number": 100}, "feedback": "100 是 $AB^2$，还要开平方。"},
+              {"match": {"number": 2}, "feedback": "勾股定理是平方之间的关系，不是边长直接相减。"}
+            ],
+            "onCorrect": [
+              {"type": "math", "latex": "AB = \\sqrt{6^2 + 8^2} = \\sqrt{100} = 10"}
+            ],
+            "hints": [
+              "$AB^2 = 6^2 + 8^2$。",
+              "$AB^2 = 36 + 64 = 100$。",
+              "$AB = \\sqrt{100}$。",
+              "$AB = 10$。"
+            ]
+          },
+          {
+            "id": "s3",
+            "phase": "strategy",
+            "ask": [
+              {
+                "type": "interactive",
+                "title": "点按钮看看：同一个面积，两种算法",
+                "height": 320,
+                "html": "<svg viewBox='0 0 320 230' width='100%' height='230'><polygon points='40,200 280,200 40,20' fill='var(--fill)' stroke='var(--ink)' stroke-width='2'/><text x='20' y='218'>C</text><text x='286' y='218'>B</text><text x='22' y='18'>A</text><text x='140' y='222'>BC = 8</text><text x='-2' y='112'>AC = 6</text><line id='h' x1='40' y1='200' x2='126.4' y2='84.8' stroke='var(--accent)' stroke-width='3' stroke-dasharray='6 4' visibility='hidden'/><text id='hl' x='92' y='158' fill='var(--accent)' visibility='hidden'>CD</text></svg><p id='f'>面积 = ½ × AC × BC = ½ × 6 × 8</p><button onclick='t()'>换一种算法</button><script>var s=false;function t(){s=!s;var v=s?'visible':'hidden';document.getElementById('h').setAttribute('visibility',v);document.getElementById('hl').setAttribute('visibility',v);document.getElementById('f').textContent=s?'面积 = ½ × AB × CD = ½ × 10 × CD':'面积 = ½ × AC × BC = ½ × 6 × 8';}</script>"
+              },
+              {"type": "question", "markdown": "同一个三角形的面积可以用两种方法算。先用两条直角边算：面积是多少？"}
+            ],
+            "awaiting": {"kind": "number", "placeholder": "面积"},
+            "accept": {"number": 24},
+            "mistakes": [
+              {"match": {"number": 48}, "feedback": "三角形的面积要除以 2：$\\frac{1}{2} \\times 6 \\times 8$。"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "对！面积是 24。"}
+            ],
+            "hints": [
+              "两条直角边互相垂直，可以一条当底、一条当高。",
+              "面积 $= \\frac{1}{2} \\times AC \\times BC$。",
+              "$\\frac{1}{2} \\times 6 \\times 8 = ?$",
+              "面积是 24。"
+            ]
+          },
+          {
+            "id": "s4",
+            "phase": "answer",
+            "ask": [
+              {"type": "question", "markdown": "再用斜边和高表示同一个面积：$\\frac{1}{2} \\times 10 \\times CD = 24$。$CD$ 是多少？"}
+            ],
+            "awaiting": {"kind": "number", "placeholder": "CD 的长"},
+            "accept": {"number": 4.8, "tolerance": 0.001},
+            "mistakes": [
+              {"match": {"number": 2.4}, "feedback": "别忘了左边有 $\\frac{1}{2}$：$5 \\times CD = 24$。"},
+              {"match": {"number": 9.6}, "feedback": "$\\frac{1}{2} \\times 10 = 5$，所以 $CD = 24 \\div 5$。"}
+            ],
+            "onCorrect": [
+              {"type": "feedback", "tone": "positive", "markdown": "完全正确！$CD = 4.8$。"},
+              {"type": "math", "latex": "\\tfrac{1}{2} \\cdot AC \\cdot BC = \\tfrac{1}{2} \\cdot AB \\cdot CD \\;\\Rightarrow\\; CD = \\dfrac{AC \\cdot BC}{AB} = \\dfrac{6 \\times 8}{10} = 4.8"}
+            ],
+            "hints": [
+              "$\\frac{1}{2} \\times 10 \\times CD = 5 \\times CD$。",
+              "$5 \\times CD = 24$。",
+              "$CD = 24 \\div 5$。",
+              "$CD = 4.8$。"
+            ]
+          }
+        ],
+        "summary": {
+          "title": "直角三角形斜边上的高",
+          "points": [
+            "先用勾股定理求斜边：$AB = \\sqrt{AC^2 + BC^2}$",
+            "**等面积法**：同一个面积用两种方法表示，列出等式",
+            "结论可以记住：$CD = \\dfrac{AC \\cdot BC}{AB}$"
+          ],
+          "finalAnswer": "$CD = 4.8$",
+          "suggestedErrorCause": "method"
+        },
+        "variant": {
+          "problem": {
+            "id": "demo-right-triangle-variant",
+            "grade": "grade8",
+            "stem": "直角三角形的两条直角边分别是 5 和 12，求斜边上的高。（结果保留两位小数）",
+            "knowledgePointIds": ["m8b-pythagorean"]
+          },
+          "step": {
+            "id": "v1",
+            "phase": "variant",
+            "ask": [
+              {"type": "question", "markdown": "同样的方法，斜边上的高是多少？"}
+            ],
+            "awaiting": {"kind": "number", "placeholder": "保留两位小数"},
+            "accept": {"number": 4.615, "tolerance": 0.01},
+            "mistakes": [
+              {"match": {"number": 30}, "feedback": "30 是面积，还要用斜边再算一次。"},
+              {"match": {"number": 13}, "feedback": "13 是斜边，还差一步：高 $= \\frac{5 \\times 12}{13}$。"}
+            ],
+            "hints": [
+              "斜边 $= \\sqrt{5^2 + 12^2} = 13$。",
+              "高 $= \\frac{5 \\times 12}{13}$。"
+            ]
+          },
+          "solution": [
+            {
+              "type": "steps",
+              "title": "这道题的解法",
+              "items": [
+                "斜边 $= \\sqrt{25 + 144} = 13$",
+                "高 $= \\dfrac{5 \\times 12}{13} = \\dfrac{60}{13} \\approx 4.62$"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+import '../../../core/utils/ids.dart';
+import '../../review/domain/review_scheduler.dart';
+import '../../tutor/domain/tutor_protocol.dart';
+import '../../tutor/domain/tutor_session.dart';
+import 'mistake_entry.dart';
+
+/// 错题自动入本的规则，见 docs/product/features/mistakes.md。
+abstract final class MistakeRules {
+  /// 用到 L3 及以上提示、答错过、没做出来、或者变式题没做对，都要加入错题本。
+  static bool shouldRecord(SessionOutcome outcome) =>
+      !outcome.solved ||
+      outcome.maxHintLevel >= 3 ||
+      outcome.wrongAttempts > 0 ||
+      outcome.variantCorrect == false;
+
+  static MistakeEntry fromSession(
+    TutorSession session,
+    SessionOutcome outcome, {
+    required DateTime now,
+    ReviewScheduler scheduler = const ReviewScheduler(),
+  }) {
+    return MistakeEntry(
+      id: newId(),
+      problem: session.problem,
+      source: MistakeSource.tutor,
+      sessionId: session.id,
+      knowledgePointIds: outcome.knowledgePointIds.isNotEmpty
+          ? outcome.knowledgePointIds
+          : session.problem.knowledgePointIds,
+      errorCause: outcome.suggestedErrorCause,
+      finalAnswer: outcome.finalAnswer,
+      methodPoints: outcome.methodPoints,
+      createdAt: now,
+      review: scheduler.initial(now),
+    );
+  }
+}

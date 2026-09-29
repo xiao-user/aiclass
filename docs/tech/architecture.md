@@ -1,0 +1,276 @@
+# 客户端架构（apps/pad）
+
+## 1. 技术栈
+
+| 类别 | 选型 | 版本 | 说明 |
+|---|---|---|---|
+| 框架 | Flutter / Dart | 3.35.7 / 3.9.2 | 与 Flutter-OH（鸿蒙版）基线一致，见 [harmonyos.md](harmonyos.md) |
+| 状态管理 | flutter_riverpod | 3.3 | 手写 Provider，不用 riverpod_generator |
+| 路由 | go_router | 17.2 | `StatefulShellRoute` 保留各标签页的状态 |
+| 数据模型 | freezed + json_serializable | 3.2 / 6.11 | 不可变模型、联合类型（sealed）、JSON |
+| 网络 | dio | 5.11 | SSE 流式解析在 `core/network/sse.dart` |
+| 本地存储 | sembast | 3.8 | 纯 Dart 文档数据库，鸿蒙可直接用 |
+| 敏感数据 | flutter_secure_storage | 10.3 | 家长 PIN 摘要、登录令牌 |
+| 公式 | flutter_math_fork | 0.7 | 原生渲染 LaTeX |
+| 函数图 | math_expressions | 3.2 | 解析 `x^2 - 4*x + 3` 这类表达式 |
+| 互动内容 | webview_flutter | 4.13 | 只用于"互动内容块" |
+| 拍题 | camera / image_picker / image | 0.12 / 1.2 / 4.10 | 图片处理是纯 Dart，在 isolate 中运行 |
+
+## 2. 目录结构
+
+```
+apps/pad/
+├── lib/
+│   ├── main.dart                 入口 → bootstrap()
+│   ├── bootstrap.dart            配置、日志、全局错误处理、数据库、启动状态注入
+│   ├── app/                      组合层：只有这里可以把各功能拼在一起
+│   │   ├── app.dart              MaterialApp：主题、文案、字号、暖色护眼、护眼浮层
+│   │   ├── router/               路由表与守卫（app_router.dart）、路由常量（app_routes.dart）
+│   │   ├── shell/                自适应主框架：侧边栏 / 底部导航 + 拍题按钮 + 离线横幅
+│   │   ├── app_lifecycle_host.dart  前后台切换：暂停护眼计时、锁定家长模式
+│   │   └── demo_seeder.dart      开发环境示例数据
+│   ├── core/                     与业务无关的基础设施
+│   │   ├── config/               AppConfig（--dart-define）、模拟 / 远程服务切换
+│   │   ├── network/              Dio 与拦截器、SSE 客户端
+│   │   ├── storage/              sembast 数据库、安全存储、键值设置
+│   │   ├── error/                AppException 异常体系
+│   │   ├── analytics/            埋点接口
+│   │   ├── connectivity/         网络状态
+│   │   ├── logging/              日志（含内存环形缓冲，开发者选项可查看）
+│   │   └── utils/                Clock（可替换时间源）、ID
+│   ├── design_system/            设计令牌、主题、窗口尺寸分级、通用组件、公式文字
+│   ├── shared/                   跨功能共享的业务模块
+│   │   ├── domain/               题目、知识点、学生档案、家长设置、偏好设置
+│   │   ├── data/                 档案、设置、家长 PIN、知识点目录、题目图片存储
+│   │   ├── ink/                  手写画布（草稿纸、手写提问）
+│   │   ├── eye_care/             护眼计时与提醒浮层、每日时长
+│   │   ├── demo/                 示例题与讲题脚本的加载
+│   │   └── widgets/              题目展示 ProblemView
+│   ├── features/                 按功能划分，每个功能内部再分三层
+│   │   ├── onboarding/           首次使用引导
+│   │   ├── home/                 首页
+│   │   ├── capture/              拍题：相机、框题、图片处理、识别、确认、手写提问
+│   │   ├── tutor/                引导讲题：协议模型、事件组装、提示规则、模拟引擎、界面
+│   │   ├── mistakes/             错题本
+│   │   ├── review/               间隔复习：调度规则、复习队列、复习界面
+│   │   ├── parent/               家长模式：PIN 验证、周报、设置
+│   │   ├── settings/             我的与设置、开发者选项
+│   │   └── diagnosis/            知识诊断（M2，当前为占位页）
+│   └── l10n/                     文案：arb/app_zh.arb → generated/；labels.dart 枚举与异常文案
+├── assets/
+│   ├── data/                     知识点目录、示例讲题脚本
+│   └── web/                      互动内容的 WebView 外壳
+└── test/                         单元测试与界面冒烟测试
+```
+
+每个功能内部：
+
+| 层 | 放什么 | 约束 |
+|---|---|---|
+| `domain/` | 实体、仓库接口、纯规则（调度、提示阶梯、周报计算） | 不依赖界面；规则都要有单元测试 |
+| `data/` | 仓库实现（本地 / 远程 / 模拟）、Provider 组装 | 实现 domain 接口；把底层错误转换成 `AppException` |
+| `presentation/` | 页面、控制器（Notifier）、组件 | 通过 Provider 使用数据层，不直接 new 仓库 |
+
+## 3. 依赖规则
+
+```
+app  →  features  →  shared  →  design_system / core
+```
+
+- `core` 不依赖任何业务代码
+- 功能之间只能通过对方的**公开出口**（`features/<名字>/<名字>.dart`）或 `domain/` 互相引用，**不能**引用对方的 `data/` 实现或 `presentation/`
+  - 例如错题本通过 `features/tutor/tutor.dart` 创建讲题会话
+- 所有功能都可以引用 `app/router/app_routes.dart`（只有路由常量）
+- 唯一的例外：设置页的开发者选项引用 `app/demo_seeder.dart`
+- 需要被多个功能共用的界面组件，放到 `shared/` 或 `design_system/`（例如草稿纸 `shared/ink/scratchpad_card.dart`）
+
+## 4. 状态管理约定（Riverpod 3）
+
+- Provider 写在它所依赖的类的同一个文件底部，按"名词 + Provider"命名
+- 页面状态用 `Notifier` / `AsyncNotifier`；family 参数通过**构造函数**传入（Riverpod 3 的写法）：
+  ```dart
+  final tutorControllerProvider = NotifierProvider.autoDispose
+      .family<TutorController, TutorViewState, String>(TutorController.new);
+  ```
+- 启动期就确定的依赖（`AppConfig`、`AppDatabase`、档案、设置）在 `bootstrap.dart` 中 override 注入，路由守卫和首屏因此不需要等待
+- `ProviderScope(retry: (_, _) => null)` 关闭了 Riverpod 3 的自动重试：失败交给界面上的「重试」
+- **Notifier 销毁前后，`ref` 和 `state` 的使用有限制**（违反时 Riverpod 3 在调试模式下报断言错误）：
+  - `onDispose` 里不能使用 `ref`，也不能读写 `state`。需要的依赖在 `build()` 中先取好存成字段；离开页面时还要保存的数据，也单独存成字段（见 `TutorController` 的 `_pendingSave`、`EyeCareController`）
+  - 异步方法在 `await` 之前把依赖都取好：`await` 期间页面可能已经关闭。`await` 之后先判断 `ref.mounted`，再修改 `state`（见 `ReviewSessionController.answer`）
+  - `Timer` 回调、事件流回调里，同样先判断 `ref.mounted`
+- 模拟服务 / 远程网关由 `serviceModeProvider` 决定，各仓库 Provider 据此返回不同实现
+
+## 5. 路由
+
+| 路径 | 页面 | 导航器 |
+|---|---|---|
+| `/onboarding` | 首次引导 | 根 |
+| `/home` | 首页 | 标签 0 |
+| `/home/capture`（`?source=gallery`） | 相机 | 根（全屏） |
+| `/home/crop`、`/home/confirm` | 框题、确认 | 根（全屏） |
+| `/home/handwrite` | 手写提问 | 根（全屏） |
+| `/home/tutor/:sessionId` | 引导讲题 | 根（全屏） |
+| `/home/diagnosis` | 知识诊断 | 根（全屏） |
+| `/mistakes`、`/mistakes/:id` | 错题本、错题详情（窄窗） | 标签 1 |
+| `/review`、`/review/session` | 复习、复习进行中 | 标签 2 / 根 |
+| `/me`、`/me/parent-gate`、`/me/parent` | 我的、家长 PIN、家长模式 | 标签 3 / 根 |
+
+- 全屏流程挂在所属标签下，但 `parentNavigatorKey` 指向根导航器：盖住导航栏，返回时回到原来的标签
+- 流程内部前进用 `push`（保留返回路径）；流程结束用 `go`（例如确认页 → 讲题，返回直接回首页）
+- 守卫（`app_router.dart` 的 `redirect`）：没有学生档案 → 首次引导；家长模式未验证 → PIN 页。档案和家长验证状态变化时通过 `refreshListenable` 重新执行守卫
+
+## 6. 数据流：以引导讲题为例
+
+1. 确认页调用 `TutorSessionRepository.create(problem)`，在本地建一个空会话，然后 `go('/home/tutor/<id>')`
+2. `TutorController` 读取会话：
+   - 没有任何回合 → `TutorRepository.startSession()`
+   - 已有回合（退出后回来） → `restore()`，界面直接显示保存的对话
+3. 仓库返回 `Stream<TutorEvent>`。远程实现来自网关的 SSE；模拟实现由 `MockTutorEngine` 按脚本生成**同样的事件**
+4. 每个事件经过纯函数 `TurnAssembler.apply()` 折叠进 `TutorSession`，界面随之刷新；流式输出期间每 600 ms 最多保存一次，回合结束立即保存
+5. 学生输入 → `TutorController.send()`：先追加学生回合，再请求下一轮（如果 AI 还在输出，先打断）
+6. `turn_completed` 带有 `outcome` 时讲题结束：按 `MistakeRules` 决定是否写入错题本 → sembast 的查询流通知错题本、复习、首页自动更新
+
+```
+确认页 ──create──▶ 本地会话 ──▶ TutorController ──startSession / sendInput──▶ TutorRepository
+                                   ▲                                             │
+                                   └──── TurnAssembler.apply ◀── Stream<TutorEvent>
+                                   │
+                            outcome ▼
+                    MistakeRules → MistakeRepository → 错题本 / 复习 / 首页
+```
+
+## 7. AI 内容渲染
+
+- 网关返回结构化内容块（协议见 [ai-protocol.md](ai-protocol.md)），`TutorBlockView` 按类型渲染：
+  - 文字、提问、提示、反馈：`MathText`（支持 `**加粗**`、`$行内公式$`、`$$独立公式$$`），可流式输出，未闭合的公式显示为占位符
+  - 简单的行内公式（只含数字、字母、`+ − = ( ) %` 等，如 `20\%`、`0.8x`）直接按文字排版、字母斜体：与中文一起正常断行，不会把句号挤到下一行行首；含 `^`、`\frac` 等的公式才用公式组件
+  - 公式块：`MathDisplay`，可横向滚动
+  - 函数图：`FunctionPlotView` 原生绘制
+  - 互动内容：`InteractiveBlockView`，在 WebView 中运行，**禁止跳转任何外部链接**，通过 `AiClass.postMessage` 回报高度
+  - 未知类型：解析为 `UnsupportedBlock`，提示升级，不崩溃
+- 每张 AI 卡片带"AI 生成"标识（生成合成内容标识要求）
+- 新增块类型的步骤：更新协议文档 → `TutorBlock` 加一个工厂 → `TutorBlockView` 加一个分支 → `dart run build_runner build`
+
+## 8. 平台能力与替换点
+
+| 能力 | 当前实现 | 以后替换 |
+|---|---|---|
+| 手写 | `shared/ink`：Flutter 绘制，压力感应、防误触、撤销重做 | M2 换原生组件（PencilKit / Jetpack Ink / 鸿蒙 Pen Kit），保留 `InkController` 接口 |
+| 拍照 | `camera` 插件；无相机时走相册，开发环境可用示例图片 | M2 加实时边缘检测与自动拍摄 |
+| 图片处理 | `ImagePipeline`：纯 Dart（`image` 包），isolate 中完成矫正、质量检查、增强、压缩 | 去阴影、曲面矫正可换原生实现，接口不变 |
+| 题目识别 | `RecognitionRepository`：远程网关 / 模拟 | — |
+| 讲题 | `TutorRepository`：远程 SSE / 模拟引擎 | — |
+| 安全存储 | `SecureStore` 接口 | 鸿蒙需确认插件或另写实现 |
+| 网络状态 | `connectivity_plus` | — |
+
+## 9. 本地存储
+
+| Store | 内容 | Key |
+|---|---|---|
+| `profiles` | 学生档案 | `current` |
+| `settings` | 偏好设置、家长设置、引导草稿、示例数据标记 | 设置名 |
+| `mistakes` | 错题（含复习状态） | 错题 ID |
+| `tutor_sessions` | 讲题会话（完整对话） | 会话 ID |
+| `scratchpads` | 草稿纸笔迹（坐标压平存储） | 会话 ID |
+| `usage` | 每日学习秒数 | `yyyy-MM-dd` |
+
+- 题目图片存在 App 文档目录的 `problems/` 下，数据库里只存**相对路径**（iOS 升级后沙盒绝对路径会变）
+- 数据结构变化时提升 `AppDatabase.schemaVersion`，在 `_migrate` 中逐级迁移
+- 排序字段（`_startedAtMs`、`_createdAtMs`）由仓库在写入时附加，模型里没有
+
+## 10. 网络与错误处理
+
+- `dioProvider` 统一配置超时和拦截器：请求 ID、App 版本、平台、登录令牌；非正式环境打印日志
+- App **不持有任何模型密钥**，所有 AI 请求都经过自建网关
+- 数据层把一切错误转换成 `AppException`（网络、超时、内容拦截、限流、识别失败……），界面层用 `context.l10n.errorMessage(e)` 转成给学生看的话
+
+## 11. 配置与环境
+
+通过 `--dart-define` 传入（`core/config/app_config.dart`）：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `APP_ENV` | `dev` | `dev` / `staging` / `prod` |
+| `API_BASE_URL` | 占位地址 | AI 网关地址 |
+| `USE_MOCK` | dev 为 true | 是否使用模拟服务 |
+| `SEED_DEMO` | dev 为 true | 首次启动填充示例数据 |
+| `APP_VERSION` | `0.1.0` | 随请求上报 |
+
+开发环境的「我的 → 开发者选项」可以随时切换模拟 / 远程服务、重新填充示例数据、清空数据、查看日志。
+
+## 12. 设计系统
+
+设计规范（色彩、字号、圆角、间距、动效、组件目录、激励）见 [../product/03-design-system.md](../product/03-design-system.md)，这里只说代码组织：
+
+```
+design_system/
+├── design_system.dart     统一出口：页面只 import 这一个文件
+├── tokens/                令牌（tokens.dart 统一导出）
+│   ├── spacing.dart       AppSpacing（4 dp 格）、AppInsets
+│   ├── radii.dart         AppRadii
+│   ├── sizes.dart         AppSizes（触控、按钮、内容宽度）、AppIconSizes
+│   ├── motion.dart        AppMotion（时长、曲线、减少动态效果、页面过渡）
+│   ├── typography.dart    AppTypography（字号表，AppTheme 据此生成 TextTheme）
+│   └── palette.dart       AppPalette（原始色值，仅设计系统内部使用）、AppCameraColors
+├── app_colors.dart        AppColors：学习语义色，浅色 / 深色各一套；context.appColors
+├── app_tone.dart          AppTone：语气（neutral / brand / success / hint / corrective / summary / danger）
+├── app_theme.dart         Material 3 主题，所有 Material 组件的外观在这里统一
+├── window_size.dart       按窗口宽度分四级（compact / medium / expanded / large），**布局判断一律用它**，不判断设备型号
+├── layout/                PageBody、AppActionBar、AppBottomPanel
+└── widgets/               组件：按钮、弹窗、提示条、卡片、标签、统计块、进度、里程碑、状态视图、公式文字……
+```
+
+- 页面里**不直接使用** Material 的 `FilledButton` / `OutlinedButton` / `TextButton` / `IconButton`、`showDialog` / `AlertDialog` / `showModalBottomSheet` / `SnackBar`，改用 `AppButton`、`AppIconButton`、`showAppConfirm` / `showAppDialog`、`showAppSheet`、`showAppToast`
+- 页面里不写 `Colors.xxx`、`Color(0x…)`、`Curves.xxx`、`fontSize`、圆角和间距的数字；颜色传 `AppTone`，动画用 `AppMotion`
+- 这些规则由 `test/design_system/design_rules_test.dart` 检查（`design_system/` 自身、示例照片合成等少数文件有豁免，清单写在测试里）
+- 页面过渡在 `app_theme.dart` 的 `pageTransitionsTheme` 中统一配置（iOS 保留系统滑动返回）
+
+## 13. 文案与多语言
+
+- 所有界面文案在 `lib/l10n/arb/app_zh.arb`，代码中用 `context.l10n.xxx`，**不在代码里写中文字符串**
+- 枚举和异常到文案的映射集中在 `lib/l10n/labels.dart`（功能自己的枚举放在该功能里，例如 `review_labels.dart`）
+- AI 输出、示例脚本属于"内容"，不走 ARB
+- 以后出海：新增 `app_en.arb` 即可
+
+## 14. 测试
+
+| 文件 | 覆盖 |
+|---|---|
+| `test/core/sse_test.dart` | SSE 解析：分帧、多行 data、心跳、CRLF、提前断开 |
+| `test/design_system/rich_text_parser_test.dart` | 文字与公式混排解析、流式未闭合公式 |
+| `test/design_system/tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长范围、触控尺寸、字号下限 |
+| `test/design_system/color_contrast_test.dart` | 每个语气配色在浅色 / 深色下的对比度（文字 4.5、图标 3） |
+| `test/design_system/app_button_test.dart` | 按钮各种类、尺寸、禁用、加载、图标按钮必须有 tooltip |
+| `test/design_system/app_dialog_test.dart` | 确认弹窗返回值、危险确认、自定义弹窗、提示条、底部面板 |
+| `test/design_system/milestone_test.dart` | 里程碑徽章和进度组件：入场动画、减少动态效果、掌握度段数 |
+| `test/design_system/design_rules_test.dart` | 页面代码不绕过设计系统（原生按钮、弹窗、原始颜色 / 曲线 / 字号 / 圆角 / 间距） |
+| `test/features/tutor/turn_assembler_test.dart` | 事件折叠、会话完成、打断、未知事件兼容 |
+| `test/features/tutor/hint_policy_test.dart` | 三种严格度下的提示解锁规则 |
+| `test/features/tutor/answer_matcher_test.dart` | 学生数字输入解析（全角、分数、单位） |
+| `test/features/tutor/mock_tutor_engine_test.dart` | 用真实示例脚本走完整讲题流程 |
+| `test/features/review/review_scheduler_test.dart` | 间隔调度、每日上限、交错、7 天预测 |
+| `test/features/mistakes/mistake_rules_test.dart` | 错题自动入本规则 |
+| `test/features/parent/weekly_report_test.dart` | 周报统计与建议 |
+| `test/app_smoke_test.dart` | 以 iPad 横屏尺寸启动整个 App：引导、首页、错题本 |
+
+运行：`make test`；提交前：`make check`（analyze + test）。
+
+## 15. 新增一个功能的步骤
+
+1. 先写 `docs/product/features/<功能>.md`：目标、流程、页面结构、交互、异常、验收标准、埋点
+2. 建目录 `lib/features/<功能>/{domain,data,presentation}`
+3. domain：实体（freezed）、仓库接口、纯规则 + 单元测试
+4. data：仓库实现（本地 / 远程 / 模拟）与 Provider
+5. presentation：页面与控制器；在 `app/router/` 注册路由
+6. 文案写进 `app_zh.arb`；埋点事件名与文档一致
+7. 需要被别的功能使用的内容，放进 `features/<功能>/<功能>.dart` 公开出口
+8. `make gen && make check`
+
+## 16. 代码约定
+
+- 界面尺寸、颜色只用设计令牌，不写魔法数字
+- 所有页面都要处理五种状态：加载、空、错误、离线、内容被拦截
+- 纯逻辑（调度、规则、解析）放在 domain，写单元测试
+- 时间一律从 `clockProvider` 取，便于测试
+- 生成的代码（`*.freezed.dart`、`*.g.dart`、`l10n/generated/`）提交到仓库，新拉代码无需先生成就能编译；修改模型后运行 `make gen`
+- lint 规则见 `analysis_options.yaml`（strict-casts / strict-inference 等），`flutter analyze` 必须零问题

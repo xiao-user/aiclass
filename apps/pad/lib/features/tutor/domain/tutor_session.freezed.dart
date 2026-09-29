@@ -1,0 +1,984 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'tutor_session.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// dart format off
+T _$identity<T>(T value) => value;
+
+/// @nodoc
+mixin _$TutorTurn {
+
+ String get id; TurnRole get role; List<TutorBlock> get blocks; StudentInput? get input;/// 学生这一轮在界面上显示的文字（例如选项的完整内容）。
+ String? get displayText; bool get streaming;/// 回复中途被打断（断网、退出 App）。
+ bool get interrupted;
+/// Create a copy of TutorTurn
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TutorTurnCopyWith<TutorTurn> get copyWith => _$TutorTurnCopyWithImpl<TutorTurn>(this as TutorTurn, _$identity);
+
+  /// Serializes this TutorTurn to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorTurn&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&const DeepCollectionEquality().equals(other.blocks, blocks)&&(identical(other.input, input) || other.input == input)&&(identical(other.displayText, displayText) || other.displayText == displayText)&&(identical(other.streaming, streaming) || other.streaming == streaming)&&(identical(other.interrupted, interrupted) || other.interrupted == interrupted));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,id,role,const DeepCollectionEquality().hash(blocks),input,displayText,streaming,interrupted);
+
+@override
+String toString() {
+  return 'TutorTurn(id: $id, role: $role, blocks: $blocks, input: $input, displayText: $displayText, streaming: $streaming, interrupted: $interrupted)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TutorTurnCopyWith<$Res>  {
+  factory $TutorTurnCopyWith(TutorTurn value, $Res Function(TutorTurn) _then) = _$TutorTurnCopyWithImpl;
+@useResult
+$Res call({
+ String id, TurnRole role, List<TutorBlock> blocks, StudentInput? input, String? displayText, bool streaming, bool interrupted
+});
+
+
+$StudentInputCopyWith<$Res>? get input;
+
+}
+/// @nodoc
+class _$TutorTurnCopyWithImpl<$Res>
+    implements $TutorTurnCopyWith<$Res> {
+  _$TutorTurnCopyWithImpl(this._self, this._then);
+
+  final TutorTurn _self;
+  final $Res Function(TutorTurn) _then;
+
+/// Create a copy of TutorTurn
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? role = null,Object? blocks = null,Object? input = freezed,Object? displayText = freezed,Object? streaming = null,Object? interrupted = null,}) {
+  return _then(_self.copyWith(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
+as TurnRole,blocks: null == blocks ? _self.blocks : blocks // ignore: cast_nullable_to_non_nullable
+as List<TutorBlock>,input: freezed == input ? _self.input : input // ignore: cast_nullable_to_non_nullable
+as StudentInput?,displayText: freezed == displayText ? _self.displayText : displayText // ignore: cast_nullable_to_non_nullable
+as String?,streaming: null == streaming ? _self.streaming : streaming // ignore: cast_nullable_to_non_nullable
+as bool,interrupted: null == interrupted ? _self.interrupted : interrupted // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+/// Create a copy of TutorTurn
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$StudentInputCopyWith<$Res>? get input {
+    if (_self.input == null) {
+    return null;
+  }
+
+  return $StudentInputCopyWith<$Res>(_self.input!, (value) {
+    return _then(_self.copyWith(input: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [TutorTurn].
+extension TutorTurnPatterns on TutorTurn {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _TutorTurn value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _TutorTurn() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _TutorTurn value)  $default,){
+final _that = this;
+switch (_that) {
+case _TutorTurn():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _TutorTurn value)?  $default,){
+final _that = this;
+switch (_that) {
+case _TutorTurn() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  TurnRole role,  List<TutorBlock> blocks,  StudentInput? input,  String? displayText,  bool streaming,  bool interrupted)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _TutorTurn() when $default != null:
+return $default(_that.id,_that.role,_that.blocks,_that.input,_that.displayText,_that.streaming,_that.interrupted);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  TurnRole role,  List<TutorBlock> blocks,  StudentInput? input,  String? displayText,  bool streaming,  bool interrupted)  $default,) {final _that = this;
+switch (_that) {
+case _TutorTurn():
+return $default(_that.id,_that.role,_that.blocks,_that.input,_that.displayText,_that.streaming,_that.interrupted);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  TurnRole role,  List<TutorBlock> blocks,  StudentInput? input,  String? displayText,  bool streaming,  bool interrupted)?  $default,) {final _that = this;
+switch (_that) {
+case _TutorTurn() when $default != null:
+return $default(_that.id,_that.role,_that.blocks,_that.input,_that.displayText,_that.streaming,_that.interrupted);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _TutorTurn implements TutorTurn {
+  const _TutorTurn({required this.id, required this.role, final  List<TutorBlock> blocks = const <TutorBlock>[], this.input, this.displayText, this.streaming = false, this.interrupted = false}): _blocks = blocks;
+  factory _TutorTurn.fromJson(Map<String, dynamic> json) => _$TutorTurnFromJson(json);
+
+@override final  String id;
+@override final  TurnRole role;
+ final  List<TutorBlock> _blocks;
+@override@JsonKey() List<TutorBlock> get blocks {
+  if (_blocks is EqualUnmodifiableListView) return _blocks;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_blocks);
+}
+
+@override final  StudentInput? input;
+/// 学生这一轮在界面上显示的文字（例如选项的完整内容）。
+@override final  String? displayText;
+@override@JsonKey() final  bool streaming;
+/// 回复中途被打断（断网、退出 App）。
+@override@JsonKey() final  bool interrupted;
+
+/// Create a copy of TutorTurn
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$TutorTurnCopyWith<_TutorTurn> get copyWith => __$TutorTurnCopyWithImpl<_TutorTurn>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$TutorTurnToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorTurn&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&const DeepCollectionEquality().equals(other._blocks, _blocks)&&(identical(other.input, input) || other.input == input)&&(identical(other.displayText, displayText) || other.displayText == displayText)&&(identical(other.streaming, streaming) || other.streaming == streaming)&&(identical(other.interrupted, interrupted) || other.interrupted == interrupted));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,id,role,const DeepCollectionEquality().hash(_blocks),input,displayText,streaming,interrupted);
+
+@override
+String toString() {
+  return 'TutorTurn(id: $id, role: $role, blocks: $blocks, input: $input, displayText: $displayText, streaming: $streaming, interrupted: $interrupted)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$TutorTurnCopyWith<$Res> implements $TutorTurnCopyWith<$Res> {
+  factory _$TutorTurnCopyWith(_TutorTurn value, $Res Function(_TutorTurn) _then) = __$TutorTurnCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, TurnRole role, List<TutorBlock> blocks, StudentInput? input, String? displayText, bool streaming, bool interrupted
+});
+
+
+@override $StudentInputCopyWith<$Res>? get input;
+
+}
+/// @nodoc
+class __$TutorTurnCopyWithImpl<$Res>
+    implements _$TutorTurnCopyWith<$Res> {
+  __$TutorTurnCopyWithImpl(this._self, this._then);
+
+  final _TutorTurn _self;
+  final $Res Function(_TutorTurn) _then;
+
+/// Create a copy of TutorTurn
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? role = null,Object? blocks = null,Object? input = freezed,Object? displayText = freezed,Object? streaming = null,Object? interrupted = null,}) {
+  return _then(_TutorTurn(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
+as TurnRole,blocks: null == blocks ? _self._blocks : blocks // ignore: cast_nullable_to_non_nullable
+as List<TutorBlock>,input: freezed == input ? _self.input : input // ignore: cast_nullable_to_non_nullable
+as StudentInput?,displayText: freezed == displayText ? _self.displayText : displayText // ignore: cast_nullable_to_non_nullable
+as String?,streaming: null == streaming ? _self.streaming : streaming // ignore: cast_nullable_to_non_nullable
+as bool,interrupted: null == interrupted ? _self.interrupted : interrupted // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+/// Create a copy of TutorTurn
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$StudentInputCopyWith<$Res>? get input {
+    if (_self.input == null) {
+    return null;
+  }
+
+  return $StudentInputCopyWith<$Res>(_self.input!, (value) {
+    return _then(_self.copyWith(input: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$TutorSession {
+
+ String get id; Problem get problem; List<TutorTurn> get turns; TutorPhase get phase; AwaitingInput get awaiting; HintState get hint; SessionOutcome? get outcome; DateTime get startedAt; DateTime? get updatedAt; DateTime? get completedAt; bool get abandoned;
+/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TutorSessionCopyWith<TutorSession> get copyWith => _$TutorSessionCopyWithImpl<TutorSession>(this as TutorSession, _$identity);
+
+  /// Serializes this TutorSession to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorSession&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&const DeepCollectionEquality().equals(other.turns, turns)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.abandoned, abandoned) || other.abandoned == abandoned));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,id,problem,const DeepCollectionEquality().hash(turns),phase,awaiting,hint,outcome,startedAt,updatedAt,completedAt,abandoned);
+
+@override
+String toString() {
+  return 'TutorSession(id: $id, problem: $problem, turns: $turns, phase: $phase, awaiting: $awaiting, hint: $hint, outcome: $outcome, startedAt: $startedAt, updatedAt: $updatedAt, completedAt: $completedAt, abandoned: $abandoned)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TutorSessionCopyWith<$Res>  {
+  factory $TutorSessionCopyWith(TutorSession value, $Res Function(TutorSession) _then) = _$TutorSessionCopyWithImpl;
+@useResult
+$Res call({
+ String id, Problem problem, List<TutorTurn> turns, TutorPhase phase, AwaitingInput awaiting, HintState hint, SessionOutcome? outcome, DateTime startedAt, DateTime? updatedAt, DateTime? completedAt, bool abandoned
+});
+
+
+$ProblemCopyWith<$Res> get problem;$AwaitingInputCopyWith<$Res> get awaiting;$HintStateCopyWith<$Res> get hint;$SessionOutcomeCopyWith<$Res>? get outcome;
+
+}
+/// @nodoc
+class _$TutorSessionCopyWithImpl<$Res>
+    implements $TutorSessionCopyWith<$Res> {
+  _$TutorSessionCopyWithImpl(this._self, this._then);
+
+  final TutorSession _self;
+  final $Res Function(TutorSession) _then;
+
+/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? problem = null,Object? turns = null,Object? phase = null,Object? awaiting = null,Object? hint = null,Object? outcome = freezed,Object? startedAt = null,Object? updatedAt = freezed,Object? completedAt = freezed,Object? abandoned = null,}) {
+  return _then(_self.copyWith(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
+as Problem,turns: null == turns ? _self.turns : turns // ignore: cast_nullable_to_non_nullable
+as List<TutorTurn>,phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
+as TutorPhase,awaiting: null == awaiting ? _self.awaiting : awaiting // ignore: cast_nullable_to_non_nullable
+as AwaitingInput,hint: null == hint ? _self.hint : hint // ignore: cast_nullable_to_non_nullable
+as HintState,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as SessionOutcome?,startedAt: null == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
+as DateTime,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,completedAt: freezed == completedAt ? _self.completedAt : completedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,abandoned: null == abandoned ? _self.abandoned : abandoned // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ProblemCopyWith<$Res> get problem {
+  
+  return $ProblemCopyWith<$Res>(_self.problem, (value) {
+    return _then(_self.copyWith(problem: value));
+  });
+}/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AwaitingInputCopyWith<$Res> get awaiting {
+  
+  return $AwaitingInputCopyWith<$Res>(_self.awaiting, (value) {
+    return _then(_self.copyWith(awaiting: value));
+  });
+}/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$HintStateCopyWith<$Res> get hint {
+  
+  return $HintStateCopyWith<$Res>(_self.hint, (value) {
+    return _then(_self.copyWith(hint: value));
+  });
+}/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SessionOutcomeCopyWith<$Res>? get outcome {
+    if (_self.outcome == null) {
+    return null;
+  }
+
+  return $SessionOutcomeCopyWith<$Res>(_self.outcome!, (value) {
+    return _then(_self.copyWith(outcome: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [TutorSession].
+extension TutorSessionPatterns on TutorSession {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _TutorSession value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _TutorSession() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _TutorSession value)  $default,){
+final _that = this;
+switch (_that) {
+case _TutorSession():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _TutorSession value)?  $default,){
+final _that = this;
+switch (_that) {
+case _TutorSession() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  Problem problem,  List<TutorTurn> turns,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome,  DateTime startedAt,  DateTime? updatedAt,  DateTime? completedAt,  bool abandoned)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _TutorSession() when $default != null:
+return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_that.hint,_that.outcome,_that.startedAt,_that.updatedAt,_that.completedAt,_that.abandoned);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  Problem problem,  List<TutorTurn> turns,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome,  DateTime startedAt,  DateTime? updatedAt,  DateTime? completedAt,  bool abandoned)  $default,) {final _that = this;
+switch (_that) {
+case _TutorSession():
+return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_that.hint,_that.outcome,_that.startedAt,_that.updatedAt,_that.completedAt,_that.abandoned);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  Problem problem,  List<TutorTurn> turns,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome,  DateTime startedAt,  DateTime? updatedAt,  DateTime? completedAt,  bool abandoned)?  $default,) {final _that = this;
+switch (_that) {
+case _TutorSession() when $default != null:
+return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_that.hint,_that.outcome,_that.startedAt,_that.updatedAt,_that.completedAt,_that.abandoned);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _TutorSession extends TutorSession {
+  const _TutorSession({required this.id, required this.problem, final  List<TutorTurn> turns = const <TutorTurn>[], this.phase = TutorPhase.understand, this.awaiting = const AwaitingInput(), this.hint = const HintState(), this.outcome, required this.startedAt, this.updatedAt, this.completedAt, this.abandoned = false}): _turns = turns,super._();
+  factory _TutorSession.fromJson(Map<String, dynamic> json) => _$TutorSessionFromJson(json);
+
+@override final  String id;
+@override final  Problem problem;
+ final  List<TutorTurn> _turns;
+@override@JsonKey() List<TutorTurn> get turns {
+  if (_turns is EqualUnmodifiableListView) return _turns;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_turns);
+}
+
+@override@JsonKey() final  TutorPhase phase;
+@override@JsonKey() final  AwaitingInput awaiting;
+@override@JsonKey() final  HintState hint;
+@override final  SessionOutcome? outcome;
+@override final  DateTime startedAt;
+@override final  DateTime? updatedAt;
+@override final  DateTime? completedAt;
+@override@JsonKey() final  bool abandoned;
+
+/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$TutorSessionCopyWith<_TutorSession> get copyWith => __$TutorSessionCopyWithImpl<_TutorSession>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$TutorSessionToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorSession&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&const DeepCollectionEquality().equals(other._turns, _turns)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.abandoned, abandoned) || other.abandoned == abandoned));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,id,problem,const DeepCollectionEquality().hash(_turns),phase,awaiting,hint,outcome,startedAt,updatedAt,completedAt,abandoned);
+
+@override
+String toString() {
+  return 'TutorSession(id: $id, problem: $problem, turns: $turns, phase: $phase, awaiting: $awaiting, hint: $hint, outcome: $outcome, startedAt: $startedAt, updatedAt: $updatedAt, completedAt: $completedAt, abandoned: $abandoned)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$TutorSessionCopyWith<$Res> implements $TutorSessionCopyWith<$Res> {
+  factory _$TutorSessionCopyWith(_TutorSession value, $Res Function(_TutorSession) _then) = __$TutorSessionCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, Problem problem, List<TutorTurn> turns, TutorPhase phase, AwaitingInput awaiting, HintState hint, SessionOutcome? outcome, DateTime startedAt, DateTime? updatedAt, DateTime? completedAt, bool abandoned
+});
+
+
+@override $ProblemCopyWith<$Res> get problem;@override $AwaitingInputCopyWith<$Res> get awaiting;@override $HintStateCopyWith<$Res> get hint;@override $SessionOutcomeCopyWith<$Res>? get outcome;
+
+}
+/// @nodoc
+class __$TutorSessionCopyWithImpl<$Res>
+    implements _$TutorSessionCopyWith<$Res> {
+  __$TutorSessionCopyWithImpl(this._self, this._then);
+
+  final _TutorSession _self;
+  final $Res Function(_TutorSession) _then;
+
+/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? problem = null,Object? turns = null,Object? phase = null,Object? awaiting = null,Object? hint = null,Object? outcome = freezed,Object? startedAt = null,Object? updatedAt = freezed,Object? completedAt = freezed,Object? abandoned = null,}) {
+  return _then(_TutorSession(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
+as Problem,turns: null == turns ? _self._turns : turns // ignore: cast_nullable_to_non_nullable
+as List<TutorTurn>,phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
+as TutorPhase,awaiting: null == awaiting ? _self.awaiting : awaiting // ignore: cast_nullable_to_non_nullable
+as AwaitingInput,hint: null == hint ? _self.hint : hint // ignore: cast_nullable_to_non_nullable
+as HintState,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as SessionOutcome?,startedAt: null == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
+as DateTime,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,completedAt: freezed == completedAt ? _self.completedAt : completedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,abandoned: null == abandoned ? _self.abandoned : abandoned // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ProblemCopyWith<$Res> get problem {
+  
+  return $ProblemCopyWith<$Res>(_self.problem, (value) {
+    return _then(_self.copyWith(problem: value));
+  });
+}/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AwaitingInputCopyWith<$Res> get awaiting {
+  
+  return $AwaitingInputCopyWith<$Res>(_self.awaiting, (value) {
+    return _then(_self.copyWith(awaiting: value));
+  });
+}/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$HintStateCopyWith<$Res> get hint {
+  
+  return $HintStateCopyWith<$Res>(_self.hint, (value) {
+    return _then(_self.copyWith(hint: value));
+  });
+}/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SessionOutcomeCopyWith<$Res>? get outcome {
+    if (_self.outcome == null) {
+    return null;
+  }
+
+  return $SessionOutcomeCopyWith<$Res>(_self.outcome!, (value) {
+    return _then(_self.copyWith(outcome: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$TutorContext {
+
+ Grade get grade; TextbookEdition get textbook; HintStrictness get hintStrictness; List<String> get weakKnowledgePointIds;
+/// Create a copy of TutorContext
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TutorContextCopyWith<TutorContext> get copyWith => _$TutorContextCopyWithImpl<TutorContext>(this as TutorContext, _$identity);
+
+  /// Serializes this TutorContext to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorContext&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness)&&const DeepCollectionEquality().equals(other.weakKnowledgePointIds, weakKnowledgePointIds));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,grade,textbook,hintStrictness,const DeepCollectionEquality().hash(weakKnowledgePointIds));
+
+@override
+String toString() {
+  return 'TutorContext(grade: $grade, textbook: $textbook, hintStrictness: $hintStrictness, weakKnowledgePointIds: $weakKnowledgePointIds)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TutorContextCopyWith<$Res>  {
+  factory $TutorContextCopyWith(TutorContext value, $Res Function(TutorContext) _then) = _$TutorContextCopyWithImpl;
+@useResult
+$Res call({
+ Grade grade, TextbookEdition textbook, HintStrictness hintStrictness, List<String> weakKnowledgePointIds
+});
+
+
+
+
+}
+/// @nodoc
+class _$TutorContextCopyWithImpl<$Res>
+    implements $TutorContextCopyWith<$Res> {
+  _$TutorContextCopyWithImpl(this._self, this._then);
+
+  final TutorContext _self;
+  final $Res Function(TutorContext) _then;
+
+/// Create a copy of TutorContext
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? grade = null,Object? textbook = null,Object? hintStrictness = null,Object? weakKnowledgePointIds = null,}) {
+  return _then(_self.copyWith(
+grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
+as Grade,textbook: null == textbook ? _self.textbook : textbook // ignore: cast_nullable_to_non_nullable
+as TextbookEdition,hintStrictness: null == hintStrictness ? _self.hintStrictness : hintStrictness // ignore: cast_nullable_to_non_nullable
+as HintStrictness,weakKnowledgePointIds: null == weakKnowledgePointIds ? _self.weakKnowledgePointIds : weakKnowledgePointIds // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [TutorContext].
+extension TutorContextPatterns on TutorContext {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _TutorContext value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _TutorContext() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _TutorContext value)  $default,){
+final _that = this;
+switch (_that) {
+case _TutorContext():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _TutorContext value)?  $default,){
+final _that = this;
+switch (_that) {
+case _TutorContext() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Grade grade,  TextbookEdition textbook,  HintStrictness hintStrictness,  List<String> weakKnowledgePointIds)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _TutorContext() when $default != null:
+return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowledgePointIds);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Grade grade,  TextbookEdition textbook,  HintStrictness hintStrictness,  List<String> weakKnowledgePointIds)  $default,) {final _that = this;
+switch (_that) {
+case _TutorContext():
+return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowledgePointIds);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Grade grade,  TextbookEdition textbook,  HintStrictness hintStrictness,  List<String> weakKnowledgePointIds)?  $default,) {final _that = this;
+switch (_that) {
+case _TutorContext() when $default != null:
+return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowledgePointIds);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _TutorContext implements TutorContext {
+  const _TutorContext({required this.grade, required this.textbook, required this.hintStrictness, final  List<String> weakKnowledgePointIds = const <String>[]}): _weakKnowledgePointIds = weakKnowledgePointIds;
+  factory _TutorContext.fromJson(Map<String, dynamic> json) => _$TutorContextFromJson(json);
+
+@override final  Grade grade;
+@override final  TextbookEdition textbook;
+@override final  HintStrictness hintStrictness;
+ final  List<String> _weakKnowledgePointIds;
+@override@JsonKey() List<String> get weakKnowledgePointIds {
+  if (_weakKnowledgePointIds is EqualUnmodifiableListView) return _weakKnowledgePointIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_weakKnowledgePointIds);
+}
+
+
+/// Create a copy of TutorContext
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$TutorContextCopyWith<_TutorContext> get copyWith => __$TutorContextCopyWithImpl<_TutorContext>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$TutorContextToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorContext&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness)&&const DeepCollectionEquality().equals(other._weakKnowledgePointIds, _weakKnowledgePointIds));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,grade,textbook,hintStrictness,const DeepCollectionEquality().hash(_weakKnowledgePointIds));
+
+@override
+String toString() {
+  return 'TutorContext(grade: $grade, textbook: $textbook, hintStrictness: $hintStrictness, weakKnowledgePointIds: $weakKnowledgePointIds)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$TutorContextCopyWith<$Res> implements $TutorContextCopyWith<$Res> {
+  factory _$TutorContextCopyWith(_TutorContext value, $Res Function(_TutorContext) _then) = __$TutorContextCopyWithImpl;
+@override @useResult
+$Res call({
+ Grade grade, TextbookEdition textbook, HintStrictness hintStrictness, List<String> weakKnowledgePointIds
+});
+
+
+
+
+}
+/// @nodoc
+class __$TutorContextCopyWithImpl<$Res>
+    implements _$TutorContextCopyWith<$Res> {
+  __$TutorContextCopyWithImpl(this._self, this._then);
+
+  final _TutorContext _self;
+  final $Res Function(_TutorContext) _then;
+
+/// Create a copy of TutorContext
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? grade = null,Object? textbook = null,Object? hintStrictness = null,Object? weakKnowledgePointIds = null,}) {
+  return _then(_TutorContext(
+grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
+as Grade,textbook: null == textbook ? _self.textbook : textbook // ignore: cast_nullable_to_non_nullable
+as TextbookEdition,hintStrictness: null == hintStrictness ? _self.hintStrictness : hintStrictness // ignore: cast_nullable_to_non_nullable
+as HintStrictness,weakKnowledgePointIds: null == weakKnowledgePointIds ? _self._weakKnowledgePointIds : weakKnowledgePointIds // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+
+}
+
+// dart format on

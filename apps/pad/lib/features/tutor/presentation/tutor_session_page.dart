@@ -1,0 +1,249 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router/app_routes.dart';
+import '../../../design_system/design_system.dart';
+import '../../../l10n/l10n.dart';
+import '../../../shared/ink/ink_controller.dart';
+import '../../../shared/ink/scratchpad_card.dart';
+import '../data/tutor_providers.dart';
+import '../domain/tutor_repositories.dart';
+import 'tutor_controller.dart';
+import 'widgets/dialogue_view.dart';
+import 'widgets/problem_panel.dart';
+import 'widgets/session_complete_card.dart';
+import 'widgets/tutor_input_bar.dart';
+
+/// 引导讲题页（docs/product/features/tutor.md）。
+///
+/// 横屏：左题目 + 草稿纸，右对话；竖屏 / 窄窗：题目在上可折叠，草稿纸从底部拉起。
+class TutorSessionPage extends ConsumerStatefulWidget {
+  const TutorSessionPage({super.key, required this.sessionId});
+
+  final String sessionId;
+
+  @override
+  ConsumerState<TutorSessionPage> createState() => _TutorSessionPageState();
+}
+
+class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
+  final _scratch = InkController();
+  late final TutorSessionRepository _sessions = ref.read(
+    tutorSessionRepositoryProvider,
+  );
+  Timer? _scratchSave;
+  bool _problemCollapsed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadScratch());
+  }
+
+  Future<void> _loadScratch() async {
+    final strokes = await _sessions.loadScratch(widget.sessionId);
+    if (!mounted) return;
+    _scratch
+      ..load(strokes)
+      ..onCommitted = () {
+        _scratchSave?.cancel();
+        _scratchSave = Timer(const Duration(milliseconds: 800), _saveScratch);
+      };
+  }
+
+  void _saveScratch() =>
+      unawaited(_sessions.saveScratch(widget.sessionId, _scratch.strokes));
+
+  @override
+  void dispose() {
+    if (_scratchSave?.isActive ?? false) _saveScratch();
+    _scratchSave?.cancel();
+    _scratch.dispose();
+    super.dispose();
+  }
+
+  void _exit() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.home);
+    }
+  }
+
+  Future<void> _confirmAbandon() async {
+    final l10n = context.l10n;
+    // 「继续讲」是主按钮：不拦着学生退出，但让"继续"更容易点到
+    final ok = await showAppDialog<bool>(
+      context: context,
+      builder: (context) => AppDialog(
+        title: l10n.tutorEndConfirmTitle,
+        message: l10n.tutorEndConfirmMessage,
+        actions: [
+          AppButton.text(
+            label: l10n.tutorEnd,
+            onPressed: () => Navigator.pop(context, true),
+          ),
+          AppButton.primary(
+            label: l10n.tutorKeepGoing,
+            size: AppButtonSize.medium,
+            onPressed: () => Navigator.pop(context, false),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ref
+        .read(tutorControllerProvider(widget.sessionId).notifier)
+        .abandon();
+    if (mounted) _exit();
+  }
+
+  void _openScratchpad() {
+    unawaited(
+      showAppSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        enableDrag: false,
+        builder: (context) => SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.85,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.m),
+            child: ScratchpadCard(
+              controller: _scratch,
+              onClose: () => Navigator.pop(context),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final provider = tutorControllerProvider(widget.sessionId);
+    final vm = ref.watch(provider);
+    final controller = ref.read(provider.notifier);
+    final session = vm.session;
+
+    if (vm.loading) return const Scaffold(body: LoadingView());
+    if (session == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: ErrorView(
+          message: l10n.errorMessage(vm.error ?? Exception()),
+          retryLabel: l10n.tutorBackHome,
+          onRetry: () => context.go(AppRoutes.home),
+        ),
+      );
+    }
+
+    final wide = context.windowSize.atLeastExpanded;
+    final outcome = session.outcome;
+
+    final dialogue = Column(
+      children: [
+        Expanded(
+          child: DialogueView(turns: session.turns, statusText: vm.statusText),
+        ),
+        if (vm.error != null)
+          AppCallout.banner(
+            tone: AppTone.hint,
+            icon: Icons.wifi_off_rounded,
+            message: l10n.errorMessage(vm.error!),
+            actionLabel: l10n.commonRetry,
+            onAction: controller.retry,
+          ),
+        if (vm.resumeInterrupted)
+          AppCallout.banner(
+            tone: AppTone.hint,
+            icon: Icons.replay_rounded,
+            message: l10n.tutorResumeInterrupted,
+            actionLabel: l10n.commonRetry,
+            onAction: controller.retry,
+          ),
+        if (vm.idleNudge)
+          AppCallout.banner(
+            tone: AppTone.hint,
+            icon: Icons.waving_hand_outlined,
+            message: l10n.tutorIdleNudge,
+          ),
+        if (outcome != null)
+          SessionCompleteCard(
+            session: session,
+            outcome: outcome,
+            recordedMistake: vm.recordedMistake,
+            onHome: () => context.go(AppRoutes.home),
+            onNextProblem: () => context.go(AppRoutes.capture),
+          )
+        else
+          TutorInputBar(
+            awaiting: session.awaiting,
+            hint: session.hint,
+            responding: vm.responding,
+            onOpenScratchpad: wide ? null : _openScratchpad,
+            onSend: (input, display) =>
+                controller.send(input, displayText: display),
+          ),
+      ],
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: AppIconButton(
+          tooltip: l10n.commonBack,
+          onPressed: _exit,
+          icon: Icons.arrow_back_rounded,
+        ),
+        title: Text(l10n.tutorTitle),
+        actions: [
+          if (vm.responding)
+            AppButton.text(
+              onPressed: controller.stop,
+              icon: Icons.stop_circle_outlined,
+              label: l10n.tutorStop,
+            ),
+          if (outcome == null)
+            AppButton.text(onPressed: _confirmAbandon, label: l10n.tutorEnd),
+        ],
+      ),
+      body: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: MediaQuery.sizeOf(context).width * 0.45,
+                  child: ProblemPanel(
+                    problem: session.problem,
+                    scratch: _scratch,
+                  ),
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: dialogue),
+              ],
+            )
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.l,
+                    AppSpacing.s,
+                    AppSpacing.l,
+                    0,
+                  ),
+                  child: ProblemCard(
+                    problem: session.problem,
+                    collapsed: _problemCollapsed,
+                    onToggle: () =>
+                        setState(() => _problemCollapsed = !_problemCollapsed),
+                  ),
+                ),
+                Expanded(child: dialogue),
+              ],
+            ),
+    );
+  }
+}

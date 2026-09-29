@@ -1,0 +1,94 @@
+import 'package:flutter/material.dart';
+
+import '../app_colors.dart';
+import '../app_tone.dart';
+import '../tokens.dart';
+
+/// 小标签：知识点、错因、状态等。按 [tone] 着色，默认中性灰。
+class TagChip extends StatelessWidget {
+  const TagChip({
+    super.key,
+    required this.label,
+    this.icon,
+    this.tone = AppTone.neutral,
+  });
+
+  final String label;
+  final IconData? icon;
+  final AppTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.tone(tone);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.container,
+        borderRadius: AppRadii.pill,
+      ),
+      child: Padding(
+        padding: AppInsets.tag,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: AppIconSizes.xs, color: colors.onContainer),
+              const SizedBox(width: AppSpacing.xs),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                style: context.textStyles.labelMedium?.copyWith(
+                  color: colors.onContainer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 区块标题，可带右侧操作。
+class SectionHeader extends StatelessWidget {
+  const SectionHeader({super.key, required this.title, this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.m),
+      child: Row(
+        children: [
+          Expanded(child: Text(title, style: context.textStyles.titleLarge)),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// "AI 生成"标识：所有 AI 输出的内容卡片都要带上（生成合成内容标识要求）。
+class AiBadge extends StatelessWidget {
+  const AiBadge({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.appColors.aiBadge;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.auto_awesome_rounded, size: AppIconSizes.xs, color: color),
+        const SizedBox(width: AppSpacing.xs),
+        Text(
+          label,
+          style: context.textStyles.labelSmall?.copyWith(color: color),
+        ),
+      ],
+    );
+  }
+}

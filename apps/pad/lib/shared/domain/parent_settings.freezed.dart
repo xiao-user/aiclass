@@ -1,0 +1,285 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'parent_settings.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// dart format off
+T _$identity<T>(T value) => value;
+
+/// @nodoc
+mixin _$ParentSettings {
+
+/// 每日使用上限（分钟），0 表示不限。
+ int get dailyLimitMinutes; int get breakIntervalMinutes; HintStrictness get hintStrictness;
+/// Create a copy of ParentSettings
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ParentSettingsCopyWith<ParentSettings> get copyWith => _$ParentSettingsCopyWithImpl<ParentSettings>(this as ParentSettings, _$identity);
+
+  /// Serializes this ParentSettings to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ParentSettings&&(identical(other.dailyLimitMinutes, dailyLimitMinutes) || other.dailyLimitMinutes == dailyLimitMinutes)&&(identical(other.breakIntervalMinutes, breakIntervalMinutes) || other.breakIntervalMinutes == breakIntervalMinutes)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,dailyLimitMinutes,breakIntervalMinutes,hintStrictness);
+
+@override
+String toString() {
+  return 'ParentSettings(dailyLimitMinutes: $dailyLimitMinutes, breakIntervalMinutes: $breakIntervalMinutes, hintStrictness: $hintStrictness)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ParentSettingsCopyWith<$Res>  {
+  factory $ParentSettingsCopyWith(ParentSettings value, $Res Function(ParentSettings) _then) = _$ParentSettingsCopyWithImpl;
+@useResult
+$Res call({
+ int dailyLimitMinutes, int breakIntervalMinutes, HintStrictness hintStrictness
+});
+
+
+
+
+}
+/// @nodoc
+class _$ParentSettingsCopyWithImpl<$Res>
+    implements $ParentSettingsCopyWith<$Res> {
+  _$ParentSettingsCopyWithImpl(this._self, this._then);
+
+  final ParentSettings _self;
+  final $Res Function(ParentSettings) _then;
+
+/// Create a copy of ParentSettings
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? dailyLimitMinutes = null,Object? breakIntervalMinutes = null,Object? hintStrictness = null,}) {
+  return _then(_self.copyWith(
+dailyLimitMinutes: null == dailyLimitMinutes ? _self.dailyLimitMinutes : dailyLimitMinutes // ignore: cast_nullable_to_non_nullable
+as int,breakIntervalMinutes: null == breakIntervalMinutes ? _self.breakIntervalMinutes : breakIntervalMinutes // ignore: cast_nullable_to_non_nullable
+as int,hintStrictness: null == hintStrictness ? _self.hintStrictness : hintStrictness // ignore: cast_nullable_to_non_nullable
+as HintStrictness,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [ParentSettings].
+extension ParentSettingsPatterns on ParentSettings {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ParentSettings value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ParentSettings() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ParentSettings value)  $default,){
+final _that = this;
+switch (_that) {
+case _ParentSettings():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ParentSettings value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ParentSettings() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int dailyLimitMinutes,  int breakIntervalMinutes,  HintStrictness hintStrictness)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ParentSettings() when $default != null:
+return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStrictness);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int dailyLimitMinutes,  int breakIntervalMinutes,  HintStrictness hintStrictness)  $default,) {final _that = this;
+switch (_that) {
+case _ParentSettings():
+return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStrictness);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int dailyLimitMinutes,  int breakIntervalMinutes,  HintStrictness hintStrictness)?  $default,) {final _that = this;
+switch (_that) {
+case _ParentSettings() when $default != null:
+return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStrictness);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _ParentSettings implements ParentSettings {
+  const _ParentSettings({this.dailyLimitMinutes = 90, this.breakIntervalMinutes = 30, this.hintStrictness = HintStrictness.standard});
+  factory _ParentSettings.fromJson(Map<String, dynamic> json) => _$ParentSettingsFromJson(json);
+
+/// 每日使用上限（分钟），0 表示不限。
+@override@JsonKey() final  int dailyLimitMinutes;
+@override@JsonKey() final  int breakIntervalMinutes;
+@override@JsonKey() final  HintStrictness hintStrictness;
+
+/// Create a copy of ParentSettings
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ParentSettingsCopyWith<_ParentSettings> get copyWith => __$ParentSettingsCopyWithImpl<_ParentSettings>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ParentSettingsToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ParentSettings&&(identical(other.dailyLimitMinutes, dailyLimitMinutes) || other.dailyLimitMinutes == dailyLimitMinutes)&&(identical(other.breakIntervalMinutes, breakIntervalMinutes) || other.breakIntervalMinutes == breakIntervalMinutes)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,dailyLimitMinutes,breakIntervalMinutes,hintStrictness);
+
+@override
+String toString() {
+  return 'ParentSettings(dailyLimitMinutes: $dailyLimitMinutes, breakIntervalMinutes: $breakIntervalMinutes, hintStrictness: $hintStrictness)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ParentSettingsCopyWith<$Res> implements $ParentSettingsCopyWith<$Res> {
+  factory _$ParentSettingsCopyWith(_ParentSettings value, $Res Function(_ParentSettings) _then) = __$ParentSettingsCopyWithImpl;
+@override @useResult
+$Res call({
+ int dailyLimitMinutes, int breakIntervalMinutes, HintStrictness hintStrictness
+});
+
+
+
+
+}
+/// @nodoc
+class __$ParentSettingsCopyWithImpl<$Res>
+    implements _$ParentSettingsCopyWith<$Res> {
+  __$ParentSettingsCopyWithImpl(this._self, this._then);
+
+  final _ParentSettings _self;
+  final $Res Function(_ParentSettings) _then;
+
+/// Create a copy of ParentSettings
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? dailyLimitMinutes = null,Object? breakIntervalMinutes = null,Object? hintStrictness = null,}) {
+  return _then(_ParentSettings(
+dailyLimitMinutes: null == dailyLimitMinutes ? _self.dailyLimitMinutes : dailyLimitMinutes // ignore: cast_nullable_to_non_nullable
+as int,breakIntervalMinutes: null == breakIntervalMinutes ? _self.breakIntervalMinutes : breakIntervalMinutes // ignore: cast_nullable_to_non_nullable
+as int,hintStrictness: null == hintStrictness ? _self.hintStrictness : hintStrictness // ignore: cast_nullable_to_non_nullable
+as HintStrictness,
+  ));
+}
+
+
+}
+
+// dart format on

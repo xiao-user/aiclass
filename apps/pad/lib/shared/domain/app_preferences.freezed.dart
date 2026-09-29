@@ -1,0 +1,291 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'app_preferences.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// dart format off
+T _$identity<T>(T value) => value;
+
+/// @nodoc
+mixin _$AppPreferences {
+
+ bool get warmFilter; TextScaleOption get textScale; bool get soundEnabled; bool get saveProblemImages;/// 首页「试一试」卡片：完成一次讲题后不再显示。
+ bool get demoTried;
+/// Create a copy of AppPreferences
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AppPreferencesCopyWith<AppPreferences> get copyWith => _$AppPreferencesCopyWithImpl<AppPreferences>(this as AppPreferences, _$identity);
+
+  /// Serializes this AppPreferences to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppPreferences&&(identical(other.warmFilter, warmFilter) || other.warmFilter == warmFilter)&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.soundEnabled, soundEnabled) || other.soundEnabled == soundEnabled)&&(identical(other.saveProblemImages, saveProblemImages) || other.saveProblemImages == saveProblemImages)&&(identical(other.demoTried, demoTried) || other.demoTried == demoTried));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,warmFilter,textScale,soundEnabled,saveProblemImages,demoTried);
+
+@override
+String toString() {
+  return 'AppPreferences(warmFilter: $warmFilter, textScale: $textScale, soundEnabled: $soundEnabled, saveProblemImages: $saveProblemImages, demoTried: $demoTried)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AppPreferencesCopyWith<$Res>  {
+  factory $AppPreferencesCopyWith(AppPreferences value, $Res Function(AppPreferences) _then) = _$AppPreferencesCopyWithImpl;
+@useResult
+$Res call({
+ bool warmFilter, TextScaleOption textScale, bool soundEnabled, bool saveProblemImages, bool demoTried
+});
+
+
+
+
+}
+/// @nodoc
+class _$AppPreferencesCopyWithImpl<$Res>
+    implements $AppPreferencesCopyWith<$Res> {
+  _$AppPreferencesCopyWithImpl(this._self, this._then);
+
+  final AppPreferences _self;
+  final $Res Function(AppPreferences) _then;
+
+/// Create a copy of AppPreferences
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? warmFilter = null,Object? textScale = null,Object? soundEnabled = null,Object? saveProblemImages = null,Object? demoTried = null,}) {
+  return _then(_self.copyWith(
+warmFilter: null == warmFilter ? _self.warmFilter : warmFilter // ignore: cast_nullable_to_non_nullable
+as bool,textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
+as TextScaleOption,soundEnabled: null == soundEnabled ? _self.soundEnabled : soundEnabled // ignore: cast_nullable_to_non_nullable
+as bool,saveProblemImages: null == saveProblemImages ? _self.saveProblemImages : saveProblemImages // ignore: cast_nullable_to_non_nullable
+as bool,demoTried: null == demoTried ? _self.demoTried : demoTried // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [AppPreferences].
+extension AppPreferencesPatterns on AppPreferences {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _AppPreferences value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _AppPreferences() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _AppPreferences value)  $default,){
+final _that = this;
+switch (_that) {
+case _AppPreferences():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _AppPreferences value)?  $default,){
+final _that = this;
+switch (_that) {
+case _AppPreferences() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool warmFilter,  TextScaleOption textScale,  bool soundEnabled,  bool saveProblemImages,  bool demoTried)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _AppPreferences() when $default != null:
+return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.saveProblemImages,_that.demoTried);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool warmFilter,  TextScaleOption textScale,  bool soundEnabled,  bool saveProblemImages,  bool demoTried)  $default,) {final _that = this;
+switch (_that) {
+case _AppPreferences():
+return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.saveProblemImages,_that.demoTried);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool warmFilter,  TextScaleOption textScale,  bool soundEnabled,  bool saveProblemImages,  bool demoTried)?  $default,) {final _that = this;
+switch (_that) {
+case _AppPreferences() when $default != null:
+return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.saveProblemImages,_that.demoTried);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _AppPreferences implements AppPreferences {
+  const _AppPreferences({this.warmFilter = false, this.textScale = TextScaleOption.standard, this.soundEnabled = true, this.saveProblemImages = true, this.demoTried = false});
+  factory _AppPreferences.fromJson(Map<String, dynamic> json) => _$AppPreferencesFromJson(json);
+
+@override@JsonKey() final  bool warmFilter;
+@override@JsonKey() final  TextScaleOption textScale;
+@override@JsonKey() final  bool soundEnabled;
+@override@JsonKey() final  bool saveProblemImages;
+/// 首页「试一试」卡片：完成一次讲题后不再显示。
+@override@JsonKey() final  bool demoTried;
+
+/// Create a copy of AppPreferences
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$AppPreferencesCopyWith<_AppPreferences> get copyWith => __$AppPreferencesCopyWithImpl<_AppPreferences>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$AppPreferencesToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppPreferences&&(identical(other.warmFilter, warmFilter) || other.warmFilter == warmFilter)&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.soundEnabled, soundEnabled) || other.soundEnabled == soundEnabled)&&(identical(other.saveProblemImages, saveProblemImages) || other.saveProblemImages == saveProblemImages)&&(identical(other.demoTried, demoTried) || other.demoTried == demoTried));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,warmFilter,textScale,soundEnabled,saveProblemImages,demoTried);
+
+@override
+String toString() {
+  return 'AppPreferences(warmFilter: $warmFilter, textScale: $textScale, soundEnabled: $soundEnabled, saveProblemImages: $saveProblemImages, demoTried: $demoTried)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$AppPreferencesCopyWith<$Res> implements $AppPreferencesCopyWith<$Res> {
+  factory _$AppPreferencesCopyWith(_AppPreferences value, $Res Function(_AppPreferences) _then) = __$AppPreferencesCopyWithImpl;
+@override @useResult
+$Res call({
+ bool warmFilter, TextScaleOption textScale, bool soundEnabled, bool saveProblemImages, bool demoTried
+});
+
+
+
+
+}
+/// @nodoc
+class __$AppPreferencesCopyWithImpl<$Res>
+    implements _$AppPreferencesCopyWith<$Res> {
+  __$AppPreferencesCopyWithImpl(this._self, this._then);
+
+  final _AppPreferences _self;
+  final $Res Function(_AppPreferences) _then;
+
+/// Create a copy of AppPreferences
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? warmFilter = null,Object? textScale = null,Object? soundEnabled = null,Object? saveProblemImages = null,Object? demoTried = null,}) {
+  return _then(_AppPreferences(
+warmFilter: null == warmFilter ? _self.warmFilter : warmFilter // ignore: cast_nullable_to_non_nullable
+as bool,textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
+as TextScaleOption,soundEnabled: null == soundEnabled ? _self.soundEnabled : soundEnabled // ignore: cast_nullable_to_non_nullable
+as bool,saveProblemImages: null == saveProblemImages ? _self.saveProblemImages : saveProblemImages // ignore: cast_nullable_to_non_nullable
+as bool,demoTried: null == demoTried ? _self.demoTried : demoTried // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+// dart format on

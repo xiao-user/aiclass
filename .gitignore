@@ -1,0 +1,10 @@
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.iml
+
+# 本地密钥与环境配置：只提交 .env.example
+.env
+.env.*
+!.env.example

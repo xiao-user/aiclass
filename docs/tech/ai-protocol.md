@@ -1,0 +1,244 @@
+# AI 网关接口与流式协议
+
+客户端只和自建的 AI 网关通信；网关负责模型路由、内容安全、题库检索、计算校验、提示阶梯、学生画像注入。客户端的模拟服务（`MockTutorEngine`）严格按本协议输出，换成真实网关时界面代码不需要改。
+
+## 1. 通用约定
+
+| 项 | 约定 |
+|---|---|
+| 协议 | HTTPS；流式接口使用 Server-Sent Events（`text/event-stream`） |
+| 鉴权 | `Authorization: Bearer <token>`（学生账号令牌，**不是模型密钥**） |
+| 追踪 | 每个请求带 `X-Request-Id`、`X-App-Version`、`X-Platform`，网关日志据此串联 |
+| 字段命名 | JSON 字段用 camelCase；枚举值用 snake_case（如 `hint_request`） |
+| 时间 | ISO 8601 |
+| 心跳 | SSE 连接空闲时每 15 秒发一行注释 `: ping`，客户端超过 45 秒无数据视为断开 |
+| 内容安全 | 学生输入和模型输出**都**先过审核再发出；文字块按句缓冲审核后再推送 |
+| AI 生成内容标识 | 所有 AI 内容块由客户端显示"AI 生成"；网关在响应头加 `X-AIGC: 1` 作为隐式标识 |
+
+## 2. 接口列表
+
+| 方法 | 路径 | 说明 | 响应 |
+|---|---|---|---|
+| POST | `/v1/recognitions` | 题目识别（multipart 上传图片） | JSON |
+| POST | `/v1/tutor/sessions` | 开始讲题 | SSE：第一轮 AI 回复 |
+| POST | `/v1/tutor/sessions/{sessionId}/turns` | 发送学生输入 | SSE：这一轮 AI 回复 |
+| POST | `/v1/tutor/sessions/{sessionId}/cancel` | 停止正在生成的回复 | 204 |
+| GET | `/v1/tutor/sessions/{sessionId}` | 会话快照（换设备恢复，M2） | JSON |
+| POST | `/v1/problems/{problemId}/variants` | 生成变式题（复习用，M2） | JSON |
+
+## 3. 题目识别
+
+**请求**：`multipart/form-data`
+
+| 字段 | 说明 |
+|---|---|
+| `image` | 设备端矫正、压缩后的 JPEG（长边 ≤ 2048 px，< 800 KB） |
+| `mode` | `single`（单题）或 `page`（整页，M2） |
+
+**响应**
+
+```json
+{
+  "problems": [
+    {
+      "id": "prb_8f2c",
+      "subject": "math",
+      "grade": "grade7",
+      "type": "solve",
+      "stem": "某商店将进价为 80 元的商品按标价的八折出售，仍可获利 $20\\%$。求该商品的标价是多少元？",
+      "options": [],
+      "figures": [{"id": "fig1", "url": "https://.../fig1.png", "caption": null}],
+      "knowledgePointIds": ["m7a-linear-eq-app"],
+      "bankHit": true
+    }
+  ]
+}
+```
+
+- 没有识别出题目：返回空数组，客户端提示重拍
+- 图片内容不合规：`403`，`error.code = "content_blocked"`
+- **标准答案不下发**：命中题库时，答案只留在网关内部，用于引导和校验
+
+## 4. 讲题
+
+### 4.1 开始讲题
+
+```json
+POST /v1/tutor/sessions
+{
+  "sessionId": "客户端生成的 UUID",
+  "problem": { "...": "识别结果中的题目对象（学生可能修改过题干）" },
+  "context": {
+    "grade": "grade8",
+    "textbook": "pep",
+    "hintStrictness": "standard",
+    "weakKnowledgePointIds": ["m7a-linear-eq-app"]
+  }
+}
+```
+
+### 4.2 发送学生输入
+
+```json
+POST /v1/tutor/sessions/{sessionId}/turns
+{ "input": { "type": "number", "value": "96元" } }
+```
+
+学生输入的类型：
+
+| type | 字段 | 说明 |
+|---|---|---|
+| `text` | `text` | 自由文字 |
+| `number` | `value` | 原样上传（可能是 `3/4`、`96元`、全角数字），网关负责解析 |
+| `choice` | `key` | 选项 key，如 `b` |
+| `hint_request` | `level` | 请求下一级提示；是否给出由网关按规则判断 |
+| `command` | `command` | `dont_understand` / `rephrase` / `i_solved_it` / `skip_variant` |
+
+### 4.3 SSE 事件
+
+一轮回复的事件顺序：
+
+```
+turn_started → [status] → (block_started → block_delta* → block_completed | block_completed)* → turn_completed
+```
+
+| 事件 | data 字段 | 说明 |
+|---|---|---|
+| `turn_started` | `turnId`，`phase?`，`status?` | 新的一轮开始；`status` 是给学生看的进度，如"正在看题…" |
+| `status` | `turnId`，`text` | 更新进度说明 |
+| `block_started` | `turnId`，`blockId`，`blockType`，`level?`，`tone?` | 可流式的块开始（text / question / hint / feedback） |
+| `block_delta` | `turnId`，`blockId`，`delta` | 追加文字 |
+| `block_completed` | `turnId`，`block` | 块的最终内容（以它为准）；不可流式的块只发这一个事件 |
+| `turn_completed` | `turnId`，`phase`，`awaiting`，`hint`，`outcome?` | 本轮结束；带 `outcome` 表示讲题结束 |
+| `error` | `code`，`message`，`retryable` | 本轮失败 |
+
+示例：
+
+```
+event: turn_started
+data: {"turnId":"t3","phase":"strategy","status":"正在检查你的这一步…"}
+
+event: block_started
+data: {"turnId":"t3","blockId":"b7","blockType":"feedback","tone":"corrective"}
+
+event: block_delta
+data: {"turnId":"t3","blockId":"b7","delta":"$80 \\times 0.8 = 64$ 是把八折"}
+
+event: block_completed
+data: {"turnId":"t3","block":{"type":"feedback","id":"b7","tone":"corrective","markdown":"$80 \\times 0.8 = 64$ 是把八折用在了进价上……"}}
+
+event: turn_completed
+data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"},"hint":{"usedLevel":0,"nextLevel":1,"available":true}}
+```
+
+### 4.4 内容块
+
+所有块都有 `type` 和 `id`。文字字段支持 `**加粗**`、`$行内公式$`、`$$独立公式$$`，不支持其他 Markdown（列表、表格、图片请用对应的块）。
+
+| type | 字段 | 说明 |
+|---|---|---|
+| `text` | `markdown` | 讲解文字 |
+| `math` | `latex` | 独立一行的公式 |
+| `steps` | `title?`，`items[]` | 有序步骤 |
+| `question` | `markdown` | AI 向学生提问 |
+| `hint` | `level`（1～4），`markdown` | 提示阶梯中的一级 |
+| `feedback` | `tone`（positive / neutral / corrective），`markdown` | 对作答的反馈 |
+| `function_plot` | `series[{expression, label?}]`，`xMin`，`xMax`，`yMin?`，`yMax?`，`points[{x, y, label?}]`，`caption?` | 函数图像；表达式以 `x` 为自变量，乘号必须写 `*` |
+| `interactive` | `html`，`height`，`title?` | 互动内容；只能内嵌，不能引用外部资源或跳转链接；可调用 `AiClass.postMessage(高度)` |
+| `summary` | `title`，`points[]` | 方法总结 |
+| `variant` | `problem` | 变式题 |
+
+**向前兼容**：客户端不认识的 `type` 显示为"需要升级 App"，不会崩溃；网关新增块类型时应同时考虑老版本的显示效果。
+
+### 4.5 等待输入 `awaiting`
+
+```json
+{"kind": "choice", "choices": [{"key": "a", "text": "标价"}, {"key": "b", "text": "进价"}]}
+{"kind": "number", "unit": "元", "placeholder": "输入售价"}
+{"kind": "text", "placeholder": "例如：已知……，要求……"}
+{"kind": "none"}
+```
+
+### 4.6 提示状态 `hint`
+
+```json
+{
+  "usedLevel": 1,
+  "nextLevel": 2,
+  "available": false,
+  "lockedReason": "try_first",
+  "attemptsNeeded": null,
+  "unlockAfterSeconds": 42
+}
+```
+
+- `lockedReason`：`try_first`（先尝试一次）/ `need_attempts`（完整讲解需要更多尝试）/ `max_reached`（已全部给出）
+- `unlockAfterSeconds`：停留过久自动解锁的倒计时，客户端到时间后把按钮变为可用，点击时网关再次校验
+- 解锁规则见 [../product/features/tutor.md](../product/features/tutor.md)「提示阶梯」，客户端的参照实现是 `lib/features/tutor/domain/hint_policy.dart`（有单元测试），网关必须保持一致
+
+### 4.7 讲题结果 `outcome`
+
+```json
+{
+  "solved": true,
+  "hintsUsed": 2,
+  "maxHintLevel": 2,
+  "wrongAttempts": 1,
+  "variantCorrect": true,
+  "finalAnswer": "标价是 120 元",
+  "methodPoints": ["利润率是相对**进价**算的", "打几折是对**标价**打的"],
+  "knowledgePointIds": ["m7a-linear-eq-app"],
+  "suggestedErrorCause": "method"
+}
+```
+
+讲题结束后才下发 `finalAnswer` 和 `methodPoints`，客户端写入错题本，供复习对照。
+
+### 4.8 被打断的一轮不生效
+
+网关发出 `turn_completed`，这一轮才生效。在这之前被打断的，网关**丢弃这一轮对教学状态的全部改动**：提示级别、尝试次数、讲到第几步、`hintsUsed` 等统计，都回到这一轮开始前的样子。被打断包括以下情况：
+
+- 学生点「停止」，客户端调用 `/cancel`
+- 学生在回复过程中发了新的输入
+- 连接在 `turn_completed` 之前断开（离开讲题页、退出 App、断网）
+- 本轮发出了 `error` 事件
+
+客户端保留已经显示的内容，把这一轮标记为"被中断"。「重试」重发同一个输入，网关从同样的状态重新生成回复。
+
+这样客户端显示的状态（在等什么输入、提示按钮）和网关的教学状态始终一致：
+
+- 学生没看到的提示不算用过，下次请求提示还是这一级，不会跳级；也不会因此多记提示次数、误加入错题本
+- 学生答对后回复被打断，重新发送同样的答案，仍然按这一步来判，不会被当成下一步的回答
+
+恢复会话时，客户端只把得到完整回复的输入算作历史（`TutorSession.inputHistory`）；模拟服务按它重放。
+
+## 5. 错误
+
+HTTP 错误的响应体：
+
+```json
+{"error": {"code": "content_blocked", "message": "…"}}
+```
+
+| HTTP | code | 客户端处理 |
+|---|---|---|
+| 401 | `unauthorized` | 重新登录 |
+| 403 | `content_blocked` | "这个问题我帮不了你，我们回到学习上吧" |
+| 409 | `session_ended` | 会话已结束，回到首页 |
+| 422 | `invalid_input` | 提示检查输入 |
+| 429 | `rate_limited` | 按 `Retry-After` 稍后重试 |
+| 5xx | `upstream_unavailable` | 提供「重试」 |
+
+流式过程中出错时发送 `error` 事件，客户端保留已显示的内容，把这一轮标记为"被中断"并提供「重试」（重发上一次输入）。这一轮不生效，见 4.8。
+
+## 6. 网关内部职责（参考）
+
+| 模块 | 职责 |
+|---|---|
+| 识题 | 多模态模型 / 题目与公式 OCR → 结构化题目；题库检索（命中则带标准答案与解析） |
+| 教学编排 | 教学状态机、提示阶梯、防泄露答案检查、按学段调整语言 |
+| 正确性 | 优先使用题库答案；否则推理模型多次求解交叉验证，数值计算交给程序（Python / SymPy）；置信度低时明确告知并转人工复核 |
+| 个性化 | 注入学生画像：年级、教材、知识点掌握度、常见错因 |
+| 安全 | 输入输出双向内容审核、防越狱、未成年人规则、AI 生成内容标识 |
+| 成本 | 同一道题的识别与讲解结果缓存；简单轮次用轻量模型，难题再用推理模型 |
+| 可观测 | 每轮记录模型、延迟、token、是否泄露答案（抽检）、学生是否完成 |

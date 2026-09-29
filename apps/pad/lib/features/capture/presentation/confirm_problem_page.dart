@@ -1,0 +1,229 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router/app_routes.dart';
+import '../../../core/analytics/analytics.dart';
+import '../../../core/utils/clock.dart';
+import '../../../core/utils/ids.dart';
+import '../../../design_system/design_system.dart';
+import '../../../l10n/l10n.dart';
+import '../../../shared/domain/problem.dart';
+import '../../../shared/widgets/problem_view.dart';
+import '../../mistakes/mistakes.dart';
+import '../../review/review.dart';
+import '../../tutor/tutor.dart';
+import 'capture_flow_controller.dart';
+
+/// 识别确认页：对照原图检查识别结果，可以修改文字、在多道题中选择。
+class ConfirmProblemPage extends ConsumerStatefulWidget {
+  const ConfirmProblemPage({super.key});
+
+  @override
+  ConsumerState<ConfirmProblemPage> createState() => _ConfirmProblemPageState();
+}
+
+class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
+  bool _working = false;
+
+  Future<void> _startTutor(Problem problem) async {
+    setState(() => _working = true);
+    final session = await ref
+        .read(tutorSessionRepositoryProvider)
+        .create(problem);
+    ref.read(analyticsProvider).track('capture_to_tutor', {
+      'problem_id': problem.id,
+    });
+    ref.read(captureFlowProvider.notifier).reset();
+    if (mounted) context.go(AppRoutes.tutor(session.id));
+  }
+
+  Future<void> _saveOnly(Problem problem) async {
+    setState(() => _working = true);
+    final now = ref.read(clockProvider).now();
+    await ref
+        .read(mistakeRepositoryProvider)
+        .save(
+          MistakeEntry(
+            id: newId(),
+            problem: problem,
+            source: MistakeSource.manual,
+            knowledgePointIds: problem.knowledgePointIds,
+            createdAt: now,
+            review: const ReviewScheduler().initial(now),
+          ),
+        );
+    ref.read(analyticsProvider).track('mistake_add', {'source': 'manual'});
+    ref.read(captureFlowProvider.notifier).reset();
+    if (!mounted) return;
+    // 先取好 messenger 和文案再跳转：跳转后这个页面的 context 就不能用了
+    final messenger = ScaffoldMessenger.of(context);
+    final message = context.l10n.confirmSavedToMistakes;
+    context.go(AppRoutes.mistakes);
+    showAppToastOn(messenger, message, tone: AppTone.success);
+  }
+
+  Future<void> _edit(Problem problem) async {
+    final l10n = context.l10n;
+    final controller = TextEditingController(text: problem.stem);
+    final result = await showAppDialog<String>(
+      context: context,
+      builder: (context) => AppDialog(
+        title: l10n.confirmEditTitle,
+        maxWidth: AppSizes.dialogWide,
+        content: TextField(
+          controller: controller,
+          maxLines: 8,
+          minLines: 4,
+          autofocus: true,
+          decoration: InputDecoration(helperText: l10n.confirmEditHelper),
+        ),
+        actions: [
+          AppButton.text(
+            onPressed: () => Navigator.pop(context),
+            label: l10n.commonCancel,
+          ),
+          AppButton.primary(
+            size: AppButtonSize.medium,
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            label: l10n.commonSave,
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result != null && result.isNotEmpty) {
+      ref.read(captureFlowProvider.notifier).editSelectedStem(result);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final state = ref.watch(captureFlowProvider);
+    final problem = state.selectedProblem;
+    final processed = state.processed;
+    final wide = context.windowSize.atLeastExpanded;
+
+    // 离开页面前流程已被重置：保持加载状态，避免闪一下"没有识别到题目"
+    if (problem == null && _working) return const Scaffold(body: LoadingView());
+    if (problem == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: EmptyView(
+          icon: Icons.image_search_rounded,
+          title: l10n.errorRecognitionFailed,
+          actionLabel: l10n.cropRetake,
+          onAction: () => context.go(AppRoutes.capture),
+        ),
+      );
+    }
+
+    final image = processed == null
+        ? const SizedBox.shrink()
+        : AppCard(
+            padding: EdgeInsets.zero,
+            child: InteractiveViewer(
+              maxScale: 4,
+              child: Image.memory(processed.bytes, fit: BoxFit.contain),
+            ),
+          );
+
+    final details = ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        if (state.problems.length > 1) ...[
+          Text(
+            l10n.confirmMultipleProblems(state.problems.length),
+            style: context.textStyles.titleMedium,
+          ),
+          const SizedBox(height: AppSpacing.m),
+          for (var i = 0; i < state.problems.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.s),
+              child: ChoiceTile(
+                title: MathText(state.problems[i].stem, maxLines: 2),
+                selected: i == state.selectedIndex,
+                onTap: () => ref.read(captureFlowProvider.notifier).select(i),
+              ),
+            ),
+          const SizedBox(height: AppSpacing.l),
+        ],
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    l10n.confirmRecognized,
+                    style: context.textStyles.titleMedium,
+                  ),
+                  const SizedBox(width: AppSpacing.s),
+                  if (problem.bankHit)
+                    TagChip(
+                      label: l10n.confirmBankHit,
+                      icon: Icons.verified_rounded,
+                      tone: AppTone.success,
+                    ),
+                  const Spacer(),
+                  AppButton.text(
+                    onPressed: () => _edit(problem),
+                    size: AppButtonSize.small,
+                    icon: Icons.edit_outlined,
+                    label: l10n.confirmEdit,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.m),
+              ProblemView(problem: problem),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.m),
+        Text(
+          l10n.confirmCheckHint,
+          style: context.textStyles.bodyMedium?.copyWith(
+            color: context.colors.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.confirmTitle)),
+      body: PageBody(
+        child: wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: image),
+                  const SizedBox(width: AppSpacing.xl),
+                  Expanded(child: details),
+                ],
+              )
+            : Column(
+                children: [
+                  SizedBox(height: 220, child: image),
+                  const SizedBox(height: AppSpacing.l),
+                  Expanded(child: details),
+                ],
+              ),
+      ),
+      bottomNavigationBar: AppActionBar(
+        actions: [
+          AppButton.outline(
+            onPressed: _working ? null : () => _saveOnly(problem),
+            label: l10n.confirmSaveOnly,
+          ),
+          AppButton.primary(
+            onPressed: () => _startTutor(problem),
+            loading: _working,
+            icon: Icons.school_outlined,
+            label: l10n.confirmStartTutor,
+          ),
+        ],
+      ),
+    );
+  }
+}

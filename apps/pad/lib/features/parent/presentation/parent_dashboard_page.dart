@@ -1,0 +1,395 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/analytics/analytics.dart';
+import '../../../core/storage/app_database.dart';
+import '../../../core/utils/clock.dart';
+import '../../../design_system/design_system.dart';
+import '../../../l10n/l10n.dart';
+import '../../../shared/data/knowledge_catalog.dart';
+import '../../../shared/data/parent_pin_service.dart';
+import '../../../shared/data/problem_image_store.dart';
+import '../../../shared/data/settings_providers.dart';
+import '../../../shared/domain/enums.dart';
+import '../../../shared/domain/parent_settings.dart';
+import '../../../shared/eye_care/usage_repository.dart';
+import '../../mistakes/mistakes.dart';
+import '../../tutor/tutor.dart';
+import '../domain/weekly_report.dart';
+import 'parent_gate_controller.dart';
+
+final weeklyReportProvider = FutureProvider.autoDispose<WeeklyReport>((
+  ref,
+) async {
+  final now = ref.read(clockProvider).now();
+  final sessions = await ref
+      .read(tutorSessionRepositoryProvider)
+      .startedSince(now.startOfWeek.addDays(-7));
+  final mistakes = await ref.read(mistakeRepositoryProvider).getAll();
+  final usage = await ref.read(usageRepositoryProvider).since(now.startOfWeek);
+  return const WeeklyReportBuilder().build(
+    now: now,
+    sessions: sessions,
+    mistakes: mistakes,
+    usageByDay: usage,
+  );
+});
+
+/// 家长模式：周报 + 设置（docs/product/features/parent.md）。
+class ParentDashboardPage extends ConsumerStatefulWidget {
+  const ParentDashboardPage({super.key});
+
+  @override
+  ConsumerState<ParentDashboardPage> createState() =>
+      _ParentDashboardPageState();
+}
+
+class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
+  @override
+  void initState() {
+    super.initState();
+    ref.read(analyticsProvider).track('parent_report_view');
+  }
+
+  void _exit() {
+    ref.read(parentGateProvider.notifier).lock();
+    context.pop();
+  }
+
+  Future<void> _update(
+    ParentSettings Function(ParentSettings) change,
+    String key,
+  ) async {
+    await ref.read(parentSettingsProvider.notifier).update(change);
+    ref.read(analyticsProvider).track('parent_setting_change', {'key': key});
+  }
+
+  Future<void> _changePin() async {
+    final l10n = context.l10n;
+    final padKey = GlobalKey<PinPadState>();
+    String? first;
+    String? error;
+    final newPin = await showAppDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AppDialog(
+          title: first == null ? l10n.pinSetTitle : l10n.pinConfirmTitle,
+          content: Center(
+            child: PinPad(
+              key: padKey,
+              errorText: error,
+              backspaceLabel: l10n.commonDelete,
+              onCompleted: (pin) {
+                if (first == null) {
+                  setState(() => first = pin);
+                  padKey.currentState?.clear();
+                } else if (first == pin) {
+                  Navigator.pop(context, pin);
+                } else {
+                  setState(() {
+                    first = null;
+                    error = l10n.pinMismatch;
+                  });
+                  padKey.currentState?.clear();
+                }
+              },
+            ),
+          ),
+          actions: [
+            AppButton.text(
+              onPressed: () => Navigator.pop(context),
+              label: l10n.commonCancel,
+            ),
+          ],
+        ),
+      ),
+    );
+    if (newPin == null) return;
+    await ref.read(parentPinServiceProvider).setPin(newPin);
+    if (mounted) showAppToast(context, l10n.pinChanged, tone: AppTone.success);
+  }
+
+  Future<void> _clearData() async {
+    final l10n = context.l10n;
+    final ok = await showAppConfirm(
+      context: context,
+      title: l10n.parentClearDataTitle,
+      message: l10n.parentClearDataMessage,
+      confirmLabel: l10n.parentClearDataConfirm,
+      cancelLabel: l10n.commonCancel,
+      destructive: true,
+    );
+    if (!ok) return;
+    await ref.read(appDatabaseProvider).clearLearningData();
+    await ref.read(problemImageStoreProvider).deleteAll();
+    ref.invalidate(weeklyReportProvider);
+    if (mounted) {
+      showAppToast(context, l10n.parentDataCleared, tone: AppTone.success);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final report = ref.watch(weeklyReportProvider);
+    final settings = ref.watch(parentSettingsProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.parentTitle),
+        automaticallyImplyLeading: false,
+        actions: [
+          AppButton.text(
+            onPressed: _exit,
+            icon: Icons.logout_rounded,
+            label: l10n.parentExit,
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        child: PageBody(
+          maxWidth: AppSizes.contentMedium,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionHeader(title: l10n.parentReportTitle),
+              switch (report) {
+                AsyncData(:final value) => _ReportView(report: value),
+                AsyncError(:final error) => ErrorView(
+                  message: l10n.errorMessage(error),
+                ),
+                _ => const SizedBox(height: 200, child: LoadingView()),
+              },
+              const SizedBox(height: AppSpacing.xxl),
+              SectionHeader(title: l10n.parentSettingsTitle),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SettingLabel(l10n.parentDailyLimit),
+                    Wrap(
+                      spacing: AppSpacing.s,
+                      runSpacing: AppSpacing.s,
+                      children: [
+                        for (final minutes in ParentSettings.dailyLimitOptions)
+                          ChoiceChip(
+                            label: Text(l10n.dailyLimitLabel(minutes)),
+                            selected: settings.dailyLimitMinutes == minutes,
+                            onSelected: (_) => _update(
+                              (s) => s.copyWith(dailyLimitMinutes: minutes),
+                              'daily_limit',
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.l),
+                    _SettingLabel(l10n.parentBreakInterval),
+                    Wrap(
+                      spacing: AppSpacing.s,
+                      runSpacing: AppSpacing.s,
+                      children: [
+                        for (final minutes
+                            in ParentSettings.breakIntervalOptions)
+                          ChoiceChip(
+                            label: Text(l10n.minutesValue(minutes)),
+                            selected: settings.breakIntervalMinutes == minutes,
+                            onSelected: (_) => _update(
+                              (s) => s.copyWith(breakIntervalMinutes: minutes),
+                              'break_interval',
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.l),
+                    _SettingLabel(l10n.parentStrictness),
+                    SegmentedButton<HintStrictness>(
+                      segments: [
+                        for (final s in HintStrictness.values)
+                          ButtonSegment(
+                            value: s,
+                            label: Text(l10n.strictnessLabel(s)),
+                          ),
+                      ],
+                      selected: {settings.hintStrictness},
+                      onSelectionChanged: (value) => _update(
+                        (s) => s.copyWith(hintStrictness: value.first),
+                        'hint_strictness',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.s),
+                    Text(
+                      l10n.strictnessDescription(settings.hintStrictness),
+                      style: context.textStyles.bodyMedium?.copyWith(
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const Divider(height: AppSpacing.xxl),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.pin_outlined),
+                      title: Text(l10n.parentChangePin),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: _changePin,
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.delete_forever_outlined,
+                        color: context.tone(AppTone.danger).accent,
+                      ),
+                      title: Text(l10n.parentClearData),
+                      subtitle: Text(l10n.parentClearDataSubtitle),
+                      onTap: _clearData,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingLabel extends StatelessWidget {
+  const _SettingLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.s),
+    child: Text(text, style: context.textStyles.titleMedium),
+  );
+}
+
+class _ReportView extends ConsumerWidget {
+  const _ReportView({required this.report});
+
+  final WeeklyReport report;
+
+  String _percent(double? rate) =>
+      rate == null ? '—' : '${(rate * 100).round()}%';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final catalog = ref.watch(knowledgeCatalogProvider).value;
+    String name(String id) => catalog?.nameOf(id) ?? id;
+
+    final stats = [
+      StatTile(
+        icon: Icons.calendar_month_outlined,
+        value: '${report.studyDays}',
+        label: l10n.parentStatDays,
+      ),
+      StatTile(
+        icon: Icons.timer_outlined,
+        value: '${report.totalMinutes}',
+        label: l10n.parentStatMinutes,
+      ),
+      StatTile(
+        icon: Icons.school_outlined,
+        value: '${report.sessionsCompleted}',
+        label: l10n.parentStatSessions,
+      ),
+      StatTile(
+        icon: Icons.star_outline_rounded,
+        value: _percent(report.independentRate),
+        label: l10n.parentStatIndependent,
+      ),
+      StatTile(
+        icon: Icons.event_repeat_rounded,
+        value: '${report.reviewsDone}',
+        label: l10n.parentStatReviews,
+      ),
+      // 北极星指标：新掌握的题数，有了就用成功语气突出
+      StatTile(
+        icon: Icons.emoji_events_outlined,
+        value: '${report.newlyMastered}',
+        label: l10n.parentStatMastered,
+        tone: AppTone.success,
+        highlight: report.newlyMastered > 0,
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth > 700 ? 3 : 2;
+            final width =
+                (constraints.maxWidth - AppSpacing.m * (columns - 1)) / columns;
+            return Wrap(
+              spacing: AppSpacing.m,
+              runSpacing: AppSpacing.m,
+              children: [
+                for (final tile in stats) SizedBox(width: width, child: tile),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: AppSpacing.l),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.parentWeakPoints,
+                style: context.textStyles.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.s),
+              if (report.weakPoints.isEmpty)
+                Text(l10n.parentNoWeakPoints)
+              else
+                for (final point in report.weakPoints)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.account_tree_outlined),
+                    title: Text(name(point.knowledgePointId)),
+                    trailing: Text(l10n.parentWeakPointCount(point.count)),
+                  ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.l),
+        AppCard(
+          tone: AppTone.brand,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.parentSuggestions,
+                style: context.textStyles.titleMedium?.copyWith(
+                  color: context.tone(AppTone.brand).onContainer,
+                ),
+              ),
+              for (final suggestion in report.suggestions)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.s),
+                  child: Text(
+                    switch (suggestion) {
+                      FocusOnWeakPoint(:final knowledgePointId) =>
+                        l10n.parentSuggestWeakPoint(name(knowledgePointId)),
+                      PraiseIndependence(:final percent) =>
+                        l10n.parentSuggestPraise(percent),
+                      ReviewBacklog(:final dueCount) =>
+                        l10n.parentSuggestBacklog(dueCount),
+                      StartUsing() => l10n.parentSuggestStart,
+                      KeepGoing() => l10n.parentSuggestKeepGoing,
+                    },
+                    style: context.textStyles.bodyLarge?.copyWith(
+                      color: context.tone(AppTone.brand).onContainer,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

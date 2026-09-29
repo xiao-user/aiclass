@@ -1,0 +1,41 @@
+# 项目约定（给 AI 编程助手）
+
+AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导而不直接给答案"+ 错题闭环。
+
+## 先读文档
+
+- 改功能前先读对应的 `docs/product/features/<功能>.md`（目标、交互、验收标准都在里面）；**先改文档，再改代码**
+- 架构、目录、分层规则：`docs/tech/architecture.md`
+- 界面样式、组件、激励方式：`docs/product/03-design-system.md`（改任何界面前先读）
+- AI 网关接口与流式协议：`docs/tech/ai-protocol.md`
+
+## 环境
+
+- Flutter **3.35.7 / Dart 3.9.2**，路径 `~/development/flutter/bin`。不要升级 Flutter，也不要抬高 `pubspec.yaml` 里的 SDK 下限：鸿蒙版 Flutter 的基线是 3.35（见 `docs/tech/harmonyos.md`）
+- 不要使用 Dart 3.10 及以后的语言特性（例如点号简写 `.center`）
+- 新增依赖必须能在 Dart 3.9 下解析，并且是纯 Dart 包或有 OpenHarmony 适配版本
+- 国内镜像：`PUB_HOSTED_URL=https://pub.flutter-io.cn`、`FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn`
+
+## 命令（在 apps/pad 下）
+
+- `make gen`：改了 freezed / json 模型后运行
+- `make l10n`：改了 `lib/l10n/arb/app_zh.arb` 后运行
+- `make check`：`flutter analyze`（必须零问题）+ `flutter test`，每次改完都要跑
+
+## 必须遵守的规则
+
+1. **分层**：`app → features → shared → design_system / core`。功能之间只能通过对方的公开出口 `features/<名字>/<名字>.dart` 或 `domain/` 引用，不能引用对方的 `data/` 实现和 `presentation/`
+2. **文案**：界面文字一律写进 `app_zh.arb`，代码中用 `context.l10n.xxx`；枚举到文案的映射放 `lib/l10n/labels.dart`
+3. **布局**：用 `context.windowSize`（compact / medium / expanded / large）判断布局，不判断设备型号；间距、圆角、尺寸用 `design_system/tokens/` 里的令牌，不写数字
+4. **Riverpod 3**：family 参数通过构造函数传入；`onDispose` 里不能用 `ref`、不能读写 `state`，依赖在 `build()` 中先取好；异步方法在 `await` 前取好依赖，`await` 之后和计时器回调里先判断 `ref.mounted` 再改 `state`（详见 `docs/tech/architecture.md` 第 4 节）
+5. **AI 内容**：AI 回复是结构化内容块（`TutorBlock`）。新增块类型：协议文档 → `tutor_block.dart` → `block_views.dart` → `make gen`
+6. **模拟服务**与远程网关输出同一套事件，界面只有一条代码路径；新增 AI 能力时两边都要实现
+7. **时间**从 `clockProvider` 取；纯逻辑放 `domain/` 并写单元测试
+8. **错误**：数据层把错误转换成 `AppException`，界面用 `l10n.errorMessage(e)` 展示
+9. **产品底线**：不直接给答案；AI 卡片带"AI 生成"标识；不在客户端保存模型密钥；题目标准答案只在讲题结束后下发
+10. 生成的代码（`*.freezed.dart`、`*.g.dart`、`lib/l10n/generated/`）要提交
+11. **设计系统**：页面只用 `design_system` 的组件和令牌（详见 `docs/product/03-design-system.md`）：
+    - 按钮用 `AppButton` / `AppIconButton`；弹窗用 `showAppConfirm` / `showAppDialog` / `showAppSheet`；提示条用 `showAppToast`；不直接用 Material 的对应组件
+    - 颜色传语气 `AppTone`，不写 `Colors.xxx` / `Color(0x…)`；动画用 `AppMotion` 的时长和曲线，不写 `Curves.xxx`；字号用 `context.textStyles`，不写 `fontSize`
+    - 一屏只有一个主按钮；答错用 `corrective`（珊瑚橙），红色只给不可恢复的操作；激励只做掌握度和里程碑，不做积分、排行、连续打卡
+    - `test/design_system/design_rules_test.dart` 会检查这些规则；确实需要例外时，先想是不是该补令牌或组件

@@ -1,0 +1,207 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'tutor_block.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+TextBlock _$TextBlockFromJson(Map<String, dynamic> json) => TextBlock(
+  id: json['id'] as String,
+  markdown: json['markdown'] as String,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$TextBlockToJson(TextBlock instance) => <String, dynamic>{
+  'id': instance.id,
+  'markdown': instance.markdown,
+  'type': instance.$type,
+};
+
+MathBlock _$MathBlockFromJson(Map<String, dynamic> json) => MathBlock(
+  id: json['id'] as String,
+  latex: json['latex'] as String,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$MathBlockToJson(MathBlock instance) => <String, dynamic>{
+  'id': instance.id,
+  'latex': instance.latex,
+  'type': instance.$type,
+};
+
+StepsBlock _$StepsBlockFromJson(Map<String, dynamic> json) => StepsBlock(
+  id: json['id'] as String,
+  title: json['title'] as String?,
+  items: (json['items'] as List<dynamic>).map((e) => e as String).toList(),
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$StepsBlockToJson(StepsBlock instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'title': ?instance.title,
+      'items': instance.items,
+      'type': instance.$type,
+    };
+
+QuestionBlock _$QuestionBlockFromJson(Map<String, dynamic> json) =>
+    QuestionBlock(
+      id: json['id'] as String,
+      markdown: json['markdown'] as String,
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$QuestionBlockToJson(QuestionBlock instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'markdown': instance.markdown,
+      'type': instance.$type,
+    };
+
+HintBlock _$HintBlockFromJson(Map<String, dynamic> json) => HintBlock(
+  id: json['id'] as String,
+  level: (json['level'] as num).toInt(),
+  markdown: json['markdown'] as String,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$HintBlockToJson(HintBlock instance) => <String, dynamic>{
+  'id': instance.id,
+  'level': instance.level,
+  'markdown': instance.markdown,
+  'type': instance.$type,
+};
+
+FeedbackBlock _$FeedbackBlockFromJson(Map<String, dynamic> json) =>
+    FeedbackBlock(
+      id: json['id'] as String,
+      tone: $enumDecode(_$FeedbackToneEnumMap, json['tone']),
+      markdown: json['markdown'] as String,
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$FeedbackBlockToJson(FeedbackBlock instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'tone': _$FeedbackToneEnumMap[instance.tone]!,
+      'markdown': instance.markdown,
+      'type': instance.$type,
+    };
+
+const _$FeedbackToneEnumMap = {
+  FeedbackTone.positive: 'positive',
+  FeedbackTone.neutral: 'neutral',
+  FeedbackTone.corrective: 'corrective',
+};
+
+FunctionPlotBlock _$FunctionPlotBlockFromJson(Map<String, dynamic> json) =>
+    FunctionPlotBlock(
+      id: json['id'] as String,
+      series: (json['series'] as List<dynamic>)
+          .map((e) => PlotSeries.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      xMin: (json['xMin'] as num?)?.toDouble() ?? -5.0,
+      xMax: (json['xMax'] as num?)?.toDouble() ?? 5.0,
+      yMin: (json['yMin'] as num?)?.toDouble(),
+      yMax: (json['yMax'] as num?)?.toDouble(),
+      points:
+          (json['points'] as List<dynamic>?)
+              ?.map((e) => PlotPoint.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const <PlotPoint>[],
+      caption: json['caption'] as String?,
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$FunctionPlotBlockToJson(FunctionPlotBlock instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'series': instance.series.map((e) => e.toJson()).toList(),
+      'xMin': instance.xMin,
+      'xMax': instance.xMax,
+      'yMin': ?instance.yMin,
+      'yMax': ?instance.yMax,
+      'points': instance.points.map((e) => e.toJson()).toList(),
+      'caption': ?instance.caption,
+      'type': instance.$type,
+    };
+
+InteractiveBlock _$InteractiveBlockFromJson(Map<String, dynamic> json) =>
+    InteractiveBlock(
+      id: json['id'] as String,
+      html: json['html'] as String,
+      height: (json['height'] as num?)?.toDouble() ?? 320.0,
+      title: json['title'] as String?,
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$InteractiveBlockToJson(InteractiveBlock instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'html': instance.html,
+      'height': instance.height,
+      'title': ?instance.title,
+      'type': instance.$type,
+    };
+
+SummaryBlock _$SummaryBlockFromJson(Map<String, dynamic> json) => SummaryBlock(
+  id: json['id'] as String,
+  title: json['title'] as String,
+  points: (json['points'] as List<dynamic>).map((e) => e as String).toList(),
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$SummaryBlockToJson(SummaryBlock instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'title': instance.title,
+      'points': instance.points,
+      'type': instance.$type,
+    };
+
+VariantBlock _$VariantBlockFromJson(Map<String, dynamic> json) => VariantBlock(
+  id: json['id'] as String,
+  problem: Problem.fromJson(json['problem'] as Map<String, dynamic>),
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$VariantBlockToJson(VariantBlock instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'problem': instance.problem.toJson(),
+      'type': instance.$type,
+    };
+
+UnsupportedBlock _$UnsupportedBlockFromJson(Map<String, dynamic> json) =>
+    UnsupportedBlock(
+      id: json['id'] as String? ?? '',
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$UnsupportedBlockToJson(UnsupportedBlock instance) =>
+    <String, dynamic>{'id': instance.id, 'type': instance.$type};
+
+_PlotSeries _$PlotSeriesFromJson(Map<String, dynamic> json) => _PlotSeries(
+  expression: json['expression'] as String,
+  label: json['label'] as String?,
+);
+
+Map<String, dynamic> _$PlotSeriesToJson(_PlotSeries instance) =>
+    <String, dynamic>{
+      'expression': instance.expression,
+      'label': ?instance.label,
+    };
+
+_PlotPoint _$PlotPointFromJson(Map<String, dynamic> json) => _PlotPoint(
+  x: (json['x'] as num).toDouble(),
+  y: (json['y'] as num).toDouble(),
+  label: json['label'] as String?,
+);
+
+Map<String, dynamic> _$PlotPointToJson(_PlotPoint instance) =>
+    <String, dynamic>{
+      'x': instance.x,
+      'y': instance.y,
+      'label': ?instance.label,
+    };

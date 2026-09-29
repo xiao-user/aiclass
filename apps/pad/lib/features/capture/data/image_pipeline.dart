@@ -1,0 +1,167 @@
+import 'dart:isolate';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' show Offset;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image/image.dart' as img;
+
+import '../../../core/error/app_exception.dart';
+import '../domain/capture_models.dart';
+
+/// 设备端图片处理（docs/product/features/capture.md「设备端处理」）。
+///
+/// 纯 Dart 实现，所有平台（含鸿蒙）行为一致；每一步都放进后台 isolate，界面不卡顿。
+/// M2 可以把边缘检测、去阴影换成原生实现，接口不变。
+class ImagePipeline {
+  const ImagePipeline();
+
+  /// 框题前的预缩放上限：再大只会让处理变慢，对识别没有帮助。
+  static const int prepareMaxSide = 2400;
+  static const int uploadMaxSide = 2048;
+  static const int uploadJpegQuality = 85;
+
+  /// 质量阈值，在长边 800 px 的灰度图上计算。需要用真机照片持续校准。
+  static const double blurThreshold = 60;
+  static const double darkThreshold = 70;
+  static const double overexposedThreshold = 235;
+
+  /// 解码、按拍摄方向摆正、预缩放。
+  Future<PreparedImage> prepare(Uint8List raw) =>
+      Isolate.run(() => _prepare(raw));
+
+  Future<PreparedImage> rotateClockwise(PreparedImage image) =>
+      Isolate.run(() => _rotate(image.bytes));
+
+  /// 透视矫正 + 质量检查 + 增强 + 压缩。
+  Future<ProcessedImage> process(
+    PreparedImage image,
+    Quad quad, {
+    bool enhance = true,
+  }) => Isolate.run(() => _process(image.bytes, quad, enhance));
+
+  static PreparedImage _prepare(Uint8List raw) {
+    final decoded = img.decodeImage(raw);
+    if (decoded == null) {
+      throw const UnknownException('unsupported image format');
+    }
+    final image = _limit(img.bakeOrientation(decoded), prepareMaxSide);
+    return PreparedImage(
+      bytes: img.encodeJpg(image, quality: 92),
+      width: image.width,
+      height: image.height,
+    );
+  }
+
+  static PreparedImage _rotate(Uint8List bytes) {
+    final image = img.copyRotate(img.decodeJpg(bytes)!, angle: 90);
+    return PreparedImage(
+      bytes: img.encodeJpg(image, quality: 92),
+      width: image.width,
+      height: image.height,
+    );
+  }
+
+  static ProcessedImage _process(Uint8List bytes, Quad quad, bool enhance) {
+    final source = img.decodeJpg(bytes)!;
+    final w = source.width.toDouble();
+    final h = source.height.toDouble();
+    final p = [for (final c in quad.corners) Offset(c.dx * w, c.dy * h)];
+
+    // 输出尺寸取两组对边中较长的那条，尽量不丢细节
+    final outWidth = math
+        .max((p[0] - p[1]).distance, (p[3] - p[2]).distance)
+        .round();
+    final outHeight = math
+        .max((p[0] - p[3]).distance, (p[1] - p[2]).distance)
+        .round();
+
+    var image = img.copyRectify(
+      source,
+      topLeft: img.Point(p[0].dx, p[0].dy),
+      topRight: img.Point(p[1].dx, p[1].dy),
+      bottomRight: img.Point(p[2].dx, p[2].dy),
+      bottomLeft: img.Point(p[3].dx, p[3].dy),
+      interpolation: img.Interpolation.linear,
+      toImage: img.Image(
+        width: outWidth.clamp(32, 4096),
+        height: outHeight.clamp(32, 4096),
+        numChannels: source.numChannels,
+      ),
+    );
+
+    final quality = measureQuality(image);
+    if (enhance) {
+      image = img.contrast(img.grayscale(image), contrast: 125);
+    }
+    image = _limit(image, uploadMaxSide);
+    return ProcessedImage(
+      bytes: img.encodeJpg(image, quality: uploadJpegQuality),
+      width: image.width,
+      height: image.height,
+      quality: quality,
+    );
+  }
+
+  /// 清晰度用拉普拉斯方差衡量（边缘越锐利方差越大），亮度用平均灰度。
+  static ImageQuality measureQuality(img.Image image) {
+    final small = _limit(image, 800);
+    final w = small.width;
+    final h = small.height;
+    final luminance = Float64List(w * h);
+    var sum = 0.0;
+    for (final pixel in small) {
+      final v = pixel.luminance.toDouble();
+      luminance[pixel.y * w + pixel.x] = v;
+      sum += v;
+    }
+    final mean = sum / (w * h);
+
+    var lapSum = 0.0;
+    var lapSquares = 0.0;
+    var count = 0;
+    for (var y = 1; y < h - 1; y++) {
+      for (var x = 1; x < w - 1; x++) {
+        final i = y * w + x;
+        final v =
+            luminance[i - w] +
+            luminance[i + w] +
+            luminance[i - 1] +
+            luminance[i + 1] -
+            4 * luminance[i];
+        lapSum += v;
+        lapSquares += v * v;
+        count++;
+      }
+    }
+    final lapMean = count == 0 ? 0.0 : lapSum / count;
+    final variance = count == 0 ? 0.0 : lapSquares / count - lapMean * lapMean;
+
+    return ImageQuality(
+      sharpness: variance,
+      brightness: mean,
+      isBlurry: variance < blurThreshold,
+      isDark: mean < darkThreshold,
+      isOverexposed: mean > overexposedThreshold,
+    );
+  }
+
+  static img.Image _limit(img.Image image, int maxSide) {
+    if (math.max(image.width, image.height) <= maxSide) return image;
+    return image.width >= image.height
+        ? img.copyResize(
+            image,
+            width: maxSide,
+            interpolation: img.Interpolation.average,
+          )
+        : img.copyResize(
+            image,
+            height: maxSide,
+            interpolation: img.Interpolation.average,
+          );
+  }
+}
+
+final imagePipelineProvider = Provider<ImagePipeline>(
+  (ref) => const ImagePipeline(),
+);

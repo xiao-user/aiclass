@@ -1,0 +1,2012 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_zh.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[Locale('zh')];
+
+  /// No description provided for @appName.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 学习机'**
+  String get appName;
+
+  /// No description provided for @aiGeneratedLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 生成'**
+  String get aiGeneratedLabel;
+
+  /// No description provided for @comingSoon.
+  ///
+  /// In zh, this message translates to:
+  /// **'即将上线'**
+  String get comingSoon;
+
+  /// No description provided for @offlineBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络已断开，错题本和复习可以继续使用'**
+  String get offlineBanner;
+
+  /// No description provided for @navLearn.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习'**
+  String get navLearn;
+
+  /// No description provided for @navMistakes.
+  ///
+  /// In zh, this message translates to:
+  /// **'错题本'**
+  String get navMistakes;
+
+  /// No description provided for @navReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'复习'**
+  String get navReview;
+
+  /// No description provided for @navMe.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的'**
+  String get navMe;
+
+  /// No description provided for @navCapture.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍题'**
+  String get navCapture;
+
+  /// No description provided for @commonBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回'**
+  String get commonBack;
+
+  /// No description provided for @commonCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get commonCancel;
+
+  /// No description provided for @commonClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get commonClose;
+
+  /// No description provided for @commonCollapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起'**
+  String get commonCollapse;
+
+  /// No description provided for @commonDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get commonDelete;
+
+  /// No description provided for @commonDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get commonDone;
+
+  /// No description provided for @commonExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开'**
+  String get commonExpand;
+
+  /// No description provided for @commonNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一步'**
+  String get commonNext;
+
+  /// No description provided for @commonReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除筛选'**
+  String get commonReset;
+
+  /// No description provided for @commonRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get commonRetry;
+
+  /// No description provided for @commonSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get commonSave;
+
+  /// No description provided for @commonSeeAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看全部'**
+  String get commonSeeAll;
+
+  /// No description provided for @commonUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销'**
+  String get commonUndo;
+
+  /// No description provided for @errorNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络好像断了，检查一下网络再试试'**
+  String get errorNetwork;
+
+  /// No description provided for @errorTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'等得有点久，再试一次吧'**
+  String get errorTimeout;
+
+  /// No description provided for @errorContentBlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个问题我帮不了你，我们回到学习上吧'**
+  String get errorContentBlocked;
+
+  /// No description provided for @errorRateLimited.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求有点多，稍等一会儿再试'**
+  String get errorRateLimited;
+
+  /// No description provided for @errorUnauthorized.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录状态失效了，请重新登录'**
+  String get errorUnauthorized;
+
+  /// No description provided for @errorRecognitionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'这张图里好像没有找到题目，换个角度重拍试试'**
+  String get errorRecognitionFailed;
+
+  /// No description provided for @errorCameraUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'相机暂时用不了，可以从相册选择图片'**
+  String get errorCameraUnavailable;
+
+  /// No description provided for @errorPermissionDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要相应的权限，可以在系统设置里开启'**
+  String get errorPermissionDenied;
+
+  /// No description provided for @errorGeneric.
+  ///
+  /// In zh, this message translates to:
+  /// **'出了点问题，再试一次吧'**
+  String get errorGeneric;
+
+  /// No description provided for @gradeSeven.
+  ///
+  /// In zh, this message translates to:
+  /// **'七年级'**
+  String get gradeSeven;
+
+  /// No description provided for @gradeEight.
+  ///
+  /// In zh, this message translates to:
+  /// **'八年级'**
+  String get gradeEight;
+
+  /// No description provided for @gradeNine.
+  ///
+  /// In zh, this message translates to:
+  /// **'九年级'**
+  String get gradeNine;
+
+  /// No description provided for @textbookPep.
+  ///
+  /// In zh, this message translates to:
+  /// **'人教版'**
+  String get textbookPep;
+
+  /// No description provided for @textbookBnu.
+  ///
+  /// In zh, this message translates to:
+  /// **'北师大版'**
+  String get textbookBnu;
+
+  /// No description provided for @textbookEcnu.
+  ///
+  /// In zh, this message translates to:
+  /// **'华师大版'**
+  String get textbookEcnu;
+
+  /// No description provided for @textbookJsp.
+  ///
+  /// In zh, this message translates to:
+  /// **'苏科版'**
+  String get textbookJsp;
+
+  /// No description provided for @textbookZjep.
+  ///
+  /// In zh, this message translates to:
+  /// **'浙教版'**
+  String get textbookZjep;
+
+  /// No description provided for @textbookHkp.
+  ///
+  /// In zh, this message translates to:
+  /// **'沪科版'**
+  String get textbookHkp;
+
+  /// No description provided for @textbookOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他'**
+  String get textbookOther;
+
+  /// No description provided for @errorCauseMisread.
+  ///
+  /// In zh, this message translates to:
+  /// **'审题不清'**
+  String get errorCauseMisread;
+
+  /// No description provided for @errorCauseConcept.
+  ///
+  /// In zh, this message translates to:
+  /// **'概念不清'**
+  String get errorCauseConcept;
+
+  /// No description provided for @errorCauseMethod.
+  ///
+  /// In zh, this message translates to:
+  /// **'方法不会'**
+  String get errorCauseMethod;
+
+  /// No description provided for @errorCauseCalculation.
+  ///
+  /// In zh, this message translates to:
+  /// **'计算失误'**
+  String get errorCauseCalculation;
+
+  /// No description provided for @errorCauseCareless.
+  ///
+  /// In zh, this message translates to:
+  /// **'粗心'**
+  String get errorCauseCareless;
+
+  /// No description provided for @strictnessLenient.
+  ///
+  /// In zh, this message translates to:
+  /// **'宽松'**
+  String get strictnessLenient;
+
+  /// No description provided for @strictnessStandard.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准'**
+  String get strictnessStandard;
+
+  /// No description provided for @strictnessStrict.
+  ///
+  /// In zh, this message translates to:
+  /// **'严格'**
+  String get strictnessStrict;
+
+  /// No description provided for @strictnessLenientDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'任何级别的提示随时可以看。适合刚开始使用、容易有挫败感的孩子。'**
+  String get strictnessLenientDesc;
+
+  /// No description provided for @strictnessStandardDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'推荐。先自己试一次，才能看下一级提示；完整讲解要自己尝试 2 次以后才能看。'**
+  String get strictnessStandardDesc;
+
+  /// No description provided for @strictnessStrictDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整讲解要自己尝试 3 次以后才能看。适合基础较好、需要多动脑的孩子。'**
+  String get strictnessStrictDesc;
+
+  /// No description provided for @dueToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天'**
+  String get dueToday;
+
+  /// No description provided for @dueTomorrow.
+  ///
+  /// In zh, this message translates to:
+  /// **'明天'**
+  String get dueTomorrow;
+
+  /// No description provided for @dueInDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'{days} 天后'**
+  String dueInDays(int days);
+
+  /// No description provided for @monthDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'{month}月{day}日'**
+  String monthDay(int month, int day);
+
+  /// No description provided for @weekdayMon.
+  ///
+  /// In zh, this message translates to:
+  /// **'周一'**
+  String get weekdayMon;
+
+  /// No description provided for @weekdayTue.
+  ///
+  /// In zh, this message translates to:
+  /// **'周二'**
+  String get weekdayTue;
+
+  /// No description provided for @weekdayWed.
+  ///
+  /// In zh, this message translates to:
+  /// **'周三'**
+  String get weekdayWed;
+
+  /// No description provided for @weekdayThu.
+  ///
+  /// In zh, this message translates to:
+  /// **'周四'**
+  String get weekdayThu;
+
+  /// No description provided for @weekdayFri.
+  ///
+  /// In zh, this message translates to:
+  /// **'周五'**
+  String get weekdayFri;
+
+  /// No description provided for @weekdaySat.
+  ///
+  /// In zh, this message translates to:
+  /// **'周六'**
+  String get weekdaySat;
+
+  /// No description provided for @weekdaySun.
+  ///
+  /// In zh, this message translates to:
+  /// **'周日'**
+  String get weekdaySun;
+
+  /// No description provided for @minutesValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{minutes} 分钟'**
+  String minutesValue(int minutes);
+
+  /// No description provided for @greetingMorning.
+  ///
+  /// In zh, this message translates to:
+  /// **'早上好'**
+  String get greetingMorning;
+
+  /// No description provided for @greetingNoon.
+  ///
+  /// In zh, this message translates to:
+  /// **'中午好'**
+  String get greetingNoon;
+
+  /// No description provided for @greetingAfternoon.
+  ///
+  /// In zh, this message translates to:
+  /// **'下午好'**
+  String get greetingAfternoon;
+
+  /// No description provided for @greetingEvening.
+  ///
+  /// In zh, this message translates to:
+  /// **'晚上好'**
+  String get greetingEvening;
+
+  /// No description provided for @homeGreeting.
+  ///
+  /// In zh, this message translates to:
+  /// **'{greeting}，{name}'**
+  String homeGreeting(String greeting, String name);
+
+  /// No description provided for @homeTodayMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天已学 {minutes} 分钟'**
+  String homeTodayMinutes(int minutes);
+
+  /// No description provided for @homeCaptureTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍题问 AI'**
+  String get homeCaptureTitle;
+
+  /// No description provided for @homeCaptureSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'卡住的题拍下来，一步步带你做出来'**
+  String get homeCaptureSubtitle;
+
+  /// No description provided for @homeHandwrite.
+  ///
+  /// In zh, this message translates to:
+  /// **'手写提问'**
+  String get homeHandwrite;
+
+  /// No description provided for @homeGallery.
+  ///
+  /// In zh, this message translates to:
+  /// **'从相册导入'**
+  String get homeGallery;
+
+  /// No description provided for @homeContinueTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续上次的讲题'**
+  String get homeContinueTitle;
+
+  /// No description provided for @homeContinueAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续'**
+  String get homeContinueAction;
+
+  /// No description provided for @homeRecentMistakes.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近的错题'**
+  String get homeRecentMistakes;
+
+  /// No description provided for @homeTodayTask.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日任务'**
+  String get homeTodayTask;
+
+  /// No description provided for @homeWeeklyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本周进步'**
+  String get homeWeeklyTitle;
+
+  /// No description provided for @homeWeeklySessions.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲完的题'**
+  String get homeWeeklySessions;
+
+  /// No description provided for @homeWeeklyIndependent.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立完成'**
+  String get homeWeeklyIndependent;
+
+  /// No description provided for @homeWeeklyMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'新掌握'**
+  String get homeWeeklyMastered;
+
+  /// No description provided for @homeTryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'试一试引导讲题'**
+  String get homeTryTitle;
+
+  /// No description provided for @homeTrySubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'用一道示例题，体验 AI 怎么带你把题做出来'**
+  String get homeTrySubtitle;
+
+  /// No description provided for @captureHintFrame.
+  ///
+  /// In zh, this message translates to:
+  /// **'把一道题放进框里'**
+  String get captureHintFrame;
+
+  /// No description provided for @captureShutter.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍照'**
+  String get captureShutter;
+
+  /// No description provided for @captureTorch.
+  ///
+  /// In zh, this message translates to:
+  /// **'补光'**
+  String get captureTorch;
+
+  /// No description provided for @captureFromGallery.
+  ///
+  /// In zh, this message translates to:
+  /// **'从相册选择'**
+  String get captureFromGallery;
+
+  /// No description provided for @captureUseSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用示例题目（演示）'**
+  String get captureUseSample;
+
+  /// No description provided for @captureProcessing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在处理图片…'**
+  String get captureProcessing;
+
+  /// No description provided for @captureRecognizing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在识别题目…'**
+  String get captureRecognizing;
+
+  /// No description provided for @captureRecognizingSlow.
+  ///
+  /// In zh, this message translates to:
+  /// **'题目有点长，马上就好…'**
+  String get captureRecognizingSlow;
+
+  /// No description provided for @cameraPermissionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要相机权限'**
+  String get cameraPermissionTitle;
+
+  /// No description provided for @cameraPermissionMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍题需要使用相机，照片只用来识别题目。可以在系统设置中开启，或者先从相册选择图片。'**
+  String get cameraPermissionMessage;
+
+  /// No description provided for @cameraUnavailableTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前设备没有可用的相机'**
+  String get cameraUnavailableTitle;
+
+  /// No description provided for @cameraUnavailableMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'可以从相册选择题目图片，识别效果一样。'**
+  String get cameraUnavailableMessage;
+
+  /// No description provided for @cropTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'框出这道题'**
+  String get cropTitle;
+
+  /// No description provided for @cropHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动四个角，把题目框进来'**
+  String get cropHint;
+
+  /// No description provided for @cropRotate.
+  ///
+  /// In zh, this message translates to:
+  /// **'旋转'**
+  String get cropRotate;
+
+  /// No description provided for @cropRetake.
+  ///
+  /// In zh, this message translates to:
+  /// **'重拍'**
+  String get cropRetake;
+
+  /// No description provided for @cropConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认'**
+  String get cropConfirm;
+
+  /// No description provided for @qualityBlurryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'照片有点糊'**
+  String get qualityBlurryTitle;
+
+  /// No description provided for @qualityLightingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'光线不太好'**
+  String get qualityLightingTitle;
+
+  /// No description provided for @qualityMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'重拍一张会识别得更准。也可以先用这张试试。'**
+  String get qualityMessage;
+
+  /// No description provided for @qualityRetake.
+  ///
+  /// In zh, this message translates to:
+  /// **'重拍'**
+  String get qualityRetake;
+
+  /// No description provided for @qualityUseAnyway.
+  ///
+  /// In zh, this message translates to:
+  /// **'仍然使用'**
+  String get qualityUseAnyway;
+
+  /// No description provided for @confirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认题目'**
+  String get confirmTitle;
+
+  /// No description provided for @confirmRecognized.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别结果'**
+  String get confirmRecognized;
+
+  /// No description provided for @confirmBankHit.
+  ///
+  /// In zh, this message translates to:
+  /// **'已找到这道题'**
+  String get confirmBankHit;
+
+  /// No description provided for @confirmEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改文字'**
+  String get confirmEdit;
+
+  /// No description provided for @confirmEditTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改题目文字'**
+  String get confirmEditTitle;
+
+  /// No description provided for @confirmEditHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'公式写在两个 \$ 之间，例如 \$x^2 + 1\$'**
+  String get confirmEditHelper;
+
+  /// No description provided for @confirmCheckHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'对照原图检查一下，识别错的地方可以修改。'**
+  String get confirmCheckHint;
+
+  /// No description provided for @confirmMultipleProblems.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍到了 {count} 道题，选择要问的那一道'**
+  String confirmMultipleProblems(int count);
+
+  /// No description provided for @confirmSaveOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'只保存到错题本'**
+  String get confirmSaveOnly;
+
+  /// No description provided for @confirmStartTutor.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始讲题'**
+  String get confirmStartTutor;
+
+  /// No description provided for @confirmSavedToMistakes.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存到错题本'**
+  String get confirmSavedToMistakes;
+
+  /// No description provided for @handwriteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'手写提问'**
+  String get handwriteTitle;
+
+  /// No description provided for @handwriteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'把题目写在下面，写完点「识别」。'**
+  String get handwriteHint;
+
+  /// No description provided for @handwriteRecognize.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别'**
+  String get handwriteRecognize;
+
+  /// No description provided for @inkColorDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'黑色'**
+  String get inkColorDefault;
+
+  /// No description provided for @inkColorBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'蓝色'**
+  String get inkColorBlue;
+
+  /// No description provided for @inkColorRed.
+  ///
+  /// In zh, this message translates to:
+  /// **'红色'**
+  String get inkColorRed;
+
+  /// No description provided for @inkEraser.
+  ///
+  /// In zh, this message translates to:
+  /// **'橡皮'**
+  String get inkEraser;
+
+  /// No description provided for @inkUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销'**
+  String get inkUndo;
+
+  /// No description provided for @inkRedo.
+  ///
+  /// In zh, this message translates to:
+  /// **'重做'**
+  String get inkRedo;
+
+  /// No description provided for @inkClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get inkClear;
+
+  /// No description provided for @inkClearConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空草稿纸？'**
+  String get inkClearConfirmTitle;
+
+  /// No description provided for @inkStylusOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'只用笔书写'**
+  String get inkStylusOnly;
+
+  /// No description provided for @tutorTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'引导讲题'**
+  String get tutorTitle;
+
+  /// No description provided for @tutorProblemTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'题目'**
+  String get tutorProblemTitle;
+
+  /// No description provided for @tutorScratchpad.
+  ///
+  /// In zh, this message translates to:
+  /// **'草稿纸'**
+  String get tutorScratchpad;
+
+  /// No description provided for @tutorStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止'**
+  String get tutorStop;
+
+  /// No description provided for @tutorEnd.
+  ///
+  /// In zh, this message translates to:
+  /// **'结束讲题'**
+  String get tutorEnd;
+
+  /// No description provided for @tutorEndConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'现在结束讲题？'**
+  String get tutorEndConfirmTitle;
+
+  /// No description provided for @tutorEndConfirmMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题还没讲完。结束后可以在错题本里重新做。'**
+  String get tutorEndConfirmMessage;
+
+  /// No description provided for @tutorKeepGoing.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续讲'**
+  String get tutorKeepGoing;
+
+  /// No description provided for @tutorBackHome.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到首页'**
+  String get tutorBackHome;
+
+  /// No description provided for @tutorNextProblem.
+  ///
+  /// In zh, this message translates to:
+  /// **'再拍一道'**
+  String get tutorNextProblem;
+
+  /// No description provided for @tutorBackToLatest.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到最新'**
+  String get tutorBackToLatest;
+
+  /// No description provided for @tutorInterrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'回复被中断了'**
+  String get tutorInterrupted;
+
+  /// No description provided for @tutorResumeInterrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次的回复被中断了'**
+  String get tutorResumeInterrupted;
+
+  /// No description provided for @tutorIdleNudge.
+  ///
+  /// In zh, this message translates to:
+  /// **'还在吗？卡住了可以点「给我提示」。'**
+  String get tutorIdleNudge;
+
+  /// No description provided for @tutorInputHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入你的答案或想法'**
+  String get tutorInputHint;
+
+  /// No description provided for @tutorInputChoiceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'也可以打字说说你的想法'**
+  String get tutorInputChoiceHint;
+
+  /// No description provided for @tutorSend.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送'**
+  String get tutorSend;
+
+  /// No description provided for @tutorHintButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'给我提示 · L{level}'**
+  String tutorHintButton(int level);
+
+  /// No description provided for @tutorHintLevel.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示 L{level}'**
+  String tutorHintLevel(int level);
+
+  /// No description provided for @tutorAskHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'给我一个提示（L{level}）'**
+  String tutorAskHint(int level);
+
+  /// No description provided for @tutorHintLockedTryFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'先试一次，再看下一级提示'**
+  String get tutorHintLockedTryFirst;
+
+  /// No description provided for @tutorHintLockedAttempts.
+  ///
+  /// In zh, this message translates to:
+  /// **'再自己试 {count} 次，就能看完整讲解'**
+  String tutorHintLockedAttempts(int count);
+
+  /// No description provided for @tutorHintLockedMax.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示已经全部给出'**
+  String get tutorHintLockedMax;
+
+  /// No description provided for @tutorQuickDontUnderstand.
+  ///
+  /// In zh, this message translates to:
+  /// **'我不懂这一步'**
+  String get tutorQuickDontUnderstand;
+
+  /// No description provided for @tutorQuickRephrase.
+  ///
+  /// In zh, this message translates to:
+  /// **'换个说法'**
+  String get tutorQuickRephrase;
+
+  /// No description provided for @tutorQuickSolved.
+  ///
+  /// In zh, this message translates to:
+  /// **'我已经做出来了'**
+  String get tutorQuickSolved;
+
+  /// No description provided for @tutorVariantTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'同类题'**
+  String get tutorVariantTitle;
+
+  /// No description provided for @tutorUnsupportedBlock.
+  ///
+  /// In zh, this message translates to:
+  /// **'这部分内容需要升级 App 后才能查看'**
+  String get tutorUnsupportedBlock;
+
+  /// No description provided for @tutorInteractiveUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前环境不支持互动内容'**
+  String get tutorInteractiveUnavailable;
+
+  /// No description provided for @tutorCompleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题讲完啦！'**
+  String get tutorCompleteTitle;
+
+  /// No description provided for @tutorCompleteMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'用时 {minutes} 分钟'**
+  String tutorCompleteMinutes(int minutes);
+
+  /// No description provided for @tutorCompleteNoHints.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有用提示'**
+  String get tutorCompleteNoHints;
+
+  /// No description provided for @tutorCompleteHints.
+  ///
+  /// In zh, this message translates to:
+  /// **'用了 {count} 次提示（最高 L{level}）'**
+  String tutorCompleteHints(int count, int level);
+
+  /// No description provided for @tutorCompleteIndependent.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立完成'**
+  String get tutorCompleteIndependent;
+
+  /// No description provided for @tutorCompleteAddedToReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加入错题本和复习计划'**
+  String get tutorCompleteAddedToReview;
+
+  /// No description provided for @tutorCompleteEncourageNoHints.
+  ///
+  /// In zh, this message translates to:
+  /// **'一个提示都没用，全靠自己想出来的。'**
+  String get tutorCompleteEncourageNoHints;
+
+  /// No description provided for @tutorCompleteEncourageLightHints.
+  ///
+  /// In zh, this message translates to:
+  /// **'只借了一点提示，关键的步骤是你自己走完的。'**
+  String get tutorCompleteEncourageLightHints;
+
+  /// No description provided for @tutorCompleteEncourageHelped.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题有点难，能把解法讲通就是收获。过几天再来试试，会比今天顺。'**
+  String get tutorCompleteEncourageHelped;
+
+  /// No description provided for @tutorCompleteEncourageUnsolved.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题先到这里也没关系。过几天再来试试，会比今天顺。'**
+  String get tutorCompleteEncourageUnsolved;
+
+  /// No description provided for @mistakesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'错题本'**
+  String get mistakesTitle;
+
+  /// No description provided for @mistakesEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有错题'**
+  String get mistakesEmptyTitle;
+
+  /// No description provided for @mistakesEmptyMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍一道不会的题试试？讲题时用过大提示或做错过的题，会自动收进这里。'**
+  String get mistakesEmptyMessage;
+
+  /// No description provided for @mistakesSelectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'从左边选择一道错题'**
+  String get mistakesSelectHint;
+
+  /// No description provided for @mistakesNoMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有符合条件的错题'**
+  String get mistakesNoMatch;
+
+  /// No description provided for @mistakesFilterAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get mistakesFilterAll;
+
+  /// No description provided for @mistakesFilterDue.
+  ///
+  /// In zh, this message translates to:
+  /// **'待复习'**
+  String get mistakesFilterDue;
+
+  /// No description provided for @mistakesFilterMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握'**
+  String get mistakesFilterMastered;
+
+  /// No description provided for @mistakesFilterCause.
+  ///
+  /// In zh, this message translates to:
+  /// **'错因'**
+  String get mistakesFilterCause;
+
+  /// No description provided for @mistakesFilterAllCauses.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部错因'**
+  String get mistakesFilterAllCauses;
+
+  /// No description provided for @mistakesFilterKnowledge.
+  ///
+  /// In zh, this message translates to:
+  /// **'知识点'**
+  String get mistakesFilterKnowledge;
+
+  /// No description provided for @mistakesFilterAllKnowledge.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部知识点'**
+  String get mistakesFilterAllKnowledge;
+
+  /// No description provided for @mistakesStatusMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握'**
+  String get mistakesStatusMastered;
+
+  /// No description provided for @mistakesMastery.
+  ///
+  /// In zh, this message translates to:
+  /// **'掌握进度'**
+  String get mistakesMastery;
+
+  /// No description provided for @mistakesMasteryStep.
+  ///
+  /// In zh, this message translates to:
+  /// **'{level} / {total}'**
+  String mistakesMasteryStep(int level, int total);
+
+  /// No description provided for @mistakesDetailTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'错题详情'**
+  String get mistakesDetailTitle;
+
+  /// No description provided for @mistakesNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道错题已经不存在了'**
+  String get mistakesNotFound;
+
+  /// No description provided for @mistakesChangeCause.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改错因'**
+  String get mistakesChangeCause;
+
+  /// No description provided for @mistakesSetCause.
+  ///
+  /// In zh, this message translates to:
+  /// **'标记错因'**
+  String get mistakesSetCause;
+
+  /// No description provided for @mistakesReveal.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看'**
+  String get mistakesReveal;
+
+  /// No description provided for @mistakesRevealHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'答案和方法先遮住，自己想一想再看'**
+  String get mistakesRevealHint;
+
+  /// No description provided for @mistakesAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'答案'**
+  String get mistakesAnswer;
+
+  /// No description provided for @mistakesMethod.
+  ///
+  /// In zh, this message translates to:
+  /// **'方法'**
+  String get mistakesMethod;
+
+  /// No description provided for @mistakesNoAnswerYet.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有讲解记录。点「重做一遍」，讲完就会有答案和方法。'**
+  String get mistakesNoAnswerYet;
+
+  /// No description provided for @mistakesHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'复习记录'**
+  String get mistakesHistory;
+
+  /// No description provided for @mistakesRedo.
+  ///
+  /// In zh, this message translates to:
+  /// **'重做一遍'**
+  String get mistakesRedo;
+
+  /// No description provided for @mistakesMarkMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'标记为已掌握'**
+  String get mistakesMarkMastered;
+
+  /// No description provided for @mistakesUnmarkMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消已掌握'**
+  String get mistakesUnmarkMastered;
+
+  /// No description provided for @mistakesMarkedMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题已掌握，不会再出现在复习里'**
+  String get mistakesMarkedMastered;
+
+  /// No description provided for @mistakesDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除这道错题？'**
+  String get mistakesDeleteTitle;
+
+  /// No description provided for @mistakesDeleteMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除后复习记录也会一起删除，无法恢复。'**
+  String get mistakesDeleteMessage;
+
+  /// No description provided for @reviewTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'复习'**
+  String get reviewTitle;
+
+  /// No description provided for @reviewTodayCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天要复习 {count} 道'**
+  String reviewTodayCount(int count);
+
+  /// No description provided for @reviewEstimate.
+  ///
+  /// In zh, this message translates to:
+  /// **'大约 {minutes} 分钟'**
+  String reviewEstimate(int minutes);
+
+  /// No description provided for @reviewStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始复习'**
+  String get reviewStart;
+
+  /// No description provided for @reviewAllDoneTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天的复习完成了'**
+  String get reviewAllDoneTitle;
+
+  /// No description provided for @reviewAllDoneMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'明天再来，快忘的题会准时出现。'**
+  String get reviewAllDoneMessage;
+
+  /// No description provided for @reviewForecastTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'未来 7 天'**
+  String get reviewForecastTitle;
+
+  /// No description provided for @reviewMasteredTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握'**
+  String get reviewMasteredTotal;
+
+  /// No description provided for @reviewActiveTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'复习中'**
+  String get reviewActiveTotal;
+
+  /// No description provided for @reviewMasteredShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握 {mastered} / {total} 道'**
+  String reviewMasteredShare(int mastered, int total);
+
+  /// No description provided for @reviewExplanation.
+  ///
+  /// In zh, this message translates to:
+  /// **'每道错题会在「快要忘记」的时候再出现：1 天、2 天、4 天、7 天、15 天、30 天。自己做对就进入下一轮，30 天后还能做对，才算真正掌握。'**
+  String get reviewExplanation;
+
+  /// No description provided for @reviewProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {current} / {total} 题'**
+  String reviewProgress(int current, int total);
+
+  /// No description provided for @reviewDoItFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'先在纸上或草稿纸上做一做。做好了，再看答案。'**
+  String get reviewDoItFirst;
+
+  /// No description provided for @reviewReveal.
+  ///
+  /// In zh, this message translates to:
+  /// **'我做好了，看答案'**
+  String get reviewReveal;
+
+  /// No description provided for @reviewSelfAssess.
+  ///
+  /// In zh, this message translates to:
+  /// **'你这次做得怎么样？'**
+  String get reviewSelfAssess;
+
+  /// No description provided for @reviewOutcomeIndependent.
+  ///
+  /// In zh, this message translates to:
+  /// **'做对了'**
+  String get reviewOutcomeIndependent;
+
+  /// No description provided for @reviewOutcomeWithHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'看了答案才会'**
+  String get reviewOutcomeWithHelp;
+
+  /// No description provided for @reviewOutcomeWrong.
+  ///
+  /// In zh, this message translates to:
+  /// **'做错了'**
+  String get reviewOutcomeWrong;
+
+  /// No description provided for @reviewFinishedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'复习完成：{count} 道'**
+  String reviewFinishedTitle(int count);
+
+  /// No description provided for @reviewFinishedPromoted.
+  ///
+  /// In zh, this message translates to:
+  /// **'进入下一轮'**
+  String get reviewFinishedPromoted;
+
+  /// No description provided for @reviewFinishedMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经掌握'**
+  String get reviewFinishedMastered;
+
+  /// No description provided for @reviewFinishedTomorrow.
+  ///
+  /// In zh, this message translates to:
+  /// **'明天到期'**
+  String get reviewFinishedTomorrow;
+
+  /// No description provided for @eyeRestTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'休息一下眼睛吧'**
+  String get eyeRestTitle;
+
+  /// No description provided for @eyeRestMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'看看远处（6 米以外）20 秒，让眼睛放松一下。'**
+  String get eyeRestMessage;
+
+  /// No description provided for @eyeRestSnooze.
+  ///
+  /// In zh, this message translates to:
+  /// **'再学 5 分钟'**
+  String get eyeRestSnooze;
+
+  /// No description provided for @eyeRestContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续学习'**
+  String get eyeRestContinue;
+
+  /// No description provided for @eyeLimitTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天的学习时间到了'**
+  String get eyeLimitTitle;
+
+  /// No description provided for @eyeLimitMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天已经学习 {minutes} 分钟，达到了家长设置的时长。可以把手上这道题做完。'**
+  String eyeLimitMessage(int minutes);
+
+  /// No description provided for @eyeLimitDismiss.
+  ///
+  /// In zh, this message translates to:
+  /// **'我知道了'**
+  String get eyeLimitDismiss;
+
+  /// No description provided for @parentTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'家长模式'**
+  String get parentTitle;
+
+  /// No description provided for @parentExit.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出家长模式'**
+  String get parentExit;
+
+  /// No description provided for @parentReportTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本周学习报告'**
+  String get parentReportTitle;
+
+  /// No description provided for @parentStatDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习天数'**
+  String get parentStatDays;
+
+  /// No description provided for @parentStatMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习分钟'**
+  String get parentStatMinutes;
+
+  /// No description provided for @parentStatSessions.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲题数'**
+  String get parentStatSessions;
+
+  /// No description provided for @parentStatIndependent.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立完成率'**
+  String get parentStatIndependent;
+
+  /// No description provided for @parentStatReviews.
+  ///
+  /// In zh, this message translates to:
+  /// **'复习次数'**
+  String get parentStatReviews;
+
+  /// No description provided for @parentStatMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'新掌握'**
+  String get parentStatMastered;
+
+  /// No description provided for @parentWeakPoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要加强的知识点'**
+  String get parentWeakPoints;
+
+  /// No description provided for @parentNoWeakPoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'本周没有新增错题，继续保持！'**
+  String get parentNoWeakPoints;
+
+  /// No description provided for @parentWeakPointCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 道错题'**
+  String parentWeakPointCount(int count);
+
+  /// No description provided for @parentSuggestions.
+  ///
+  /// In zh, this message translates to:
+  /// **'给家长的建议'**
+  String get parentSuggestions;
+
+  /// No description provided for @parentSuggestWeakPoint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这周孩子在「{name}」上错得比较多。可以请孩子把错题本里的这类题讲给你听，能讲清楚才是真的会了。'**
+  String parentSuggestWeakPoint(String name);
+
+  /// No description provided for @parentSuggestPraise.
+  ///
+  /// In zh, this message translates to:
+  /// **'本周 {percent}% 的题是孩子独立完成的，值得具体地表扬一下这份坚持。'**
+  String parentSuggestPraise(int percent);
+
+  /// No description provided for @parentSuggestBacklog.
+  ///
+  /// In zh, this message translates to:
+  /// **'有 {count} 道题等待复习。每天 10 分钟就能跟上，可以和孩子约定一个固定的复习时间。'**
+  String parentSuggestBacklog(int count);
+
+  /// No description provided for @parentSuggestStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'这周还没有开始使用。下次写作业卡住时，可以提醒孩子拍题试试。'**
+  String get parentSuggestStart;
+
+  /// No description provided for @parentSuggestKeepGoing.
+  ///
+  /// In zh, this message translates to:
+  /// **'这周状态不错，继续保持现在的节奏。'**
+  String get parentSuggestKeepGoing;
+
+  /// No description provided for @parentSettingsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置'**
+  String get parentSettingsTitle;
+
+  /// No description provided for @parentDailyLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'每日使用上限'**
+  String get parentDailyLimit;
+
+  /// No description provided for @parentDailyLimitUnlimited.
+  ///
+  /// In zh, this message translates to:
+  /// **'不限'**
+  String get parentDailyLimitUnlimited;
+
+  /// No description provided for @parentBreakInterval.
+  ///
+  /// In zh, this message translates to:
+  /// **'休息提醒间隔'**
+  String get parentBreakInterval;
+
+  /// No description provided for @parentStrictness.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示严格度'**
+  String get parentStrictness;
+
+  /// No description provided for @parentChangePin.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改家长 PIN'**
+  String get parentChangePin;
+
+  /// No description provided for @parentClearData.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除本设备上的学习数据'**
+  String get parentClearData;
+
+  /// No description provided for @parentClearDataSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'错题、讲题记录、学习时长；保留档案和设置'**
+  String get parentClearDataSubtitle;
+
+  /// No description provided for @parentClearDataTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定清除学习数据？'**
+  String get parentClearDataTitle;
+
+  /// No description provided for @parentClearDataMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'错题本、讲题记录和学习时长都会被删除，无法恢复。'**
+  String get parentClearDataMessage;
+
+  /// No description provided for @parentClearDataConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除'**
+  String get parentClearDataConfirm;
+
+  /// No description provided for @parentDataCleared.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习数据已清除'**
+  String get parentDataCleared;
+
+  /// No description provided for @pinEnterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'请家长输入 PIN'**
+  String get pinEnterTitle;
+
+  /// No description provided for @pinSetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置 4 位家长 PIN'**
+  String get pinSetTitle;
+
+  /// No description provided for @pinConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'再输入一次确认'**
+  String get pinConfirmTitle;
+
+  /// No description provided for @pinSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'家长模式可以查看学习报告、修改使用设置'**
+  String get pinSubtitle;
+
+  /// No description provided for @pinMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'两次输入不一致，请重新设置'**
+  String get pinMismatch;
+
+  /// No description provided for @pinWrong.
+  ///
+  /// In zh, this message translates to:
+  /// **'PIN 不正确，还可以尝试 {remaining} 次'**
+  String pinWrong(int remaining);
+
+  /// No description provided for @pinLockedOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'错误次数太多，请 1 分钟后再试'**
+  String get pinLockedOut;
+
+  /// No description provided for @pinChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'家长 PIN 已修改'**
+  String get pinChanged;
+
+  /// No description provided for @onboardingStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始'**
+  String get onboardingStart;
+
+  /// No description provided for @onboardingEnter.
+  ///
+  /// In zh, this message translates to:
+  /// **'进入学习'**
+  String get onboardingEnter;
+
+  /// No description provided for @onboardingWelcomeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'你好，我是你的 AI 学习伙伴'**
+  String get onboardingWelcomeTitle;
+
+  /// No description provided for @onboardingWelcomeMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'卡住的题拍给我。我不会直接给答案，但一定陪你一步步做出来。做错的题我会帮你记着，在快忘的时候提醒你复习。'**
+  String get onboardingWelcomeMessage;
+
+  /// No description provided for @onboardingProfileTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'先认识一下你'**
+  String get onboardingProfileTitle;
+
+  /// No description provided for @onboardingNickname.
+  ///
+  /// In zh, this message translates to:
+  /// **'昵称'**
+  String get onboardingNickname;
+
+  /// No description provided for @onboardingGrade.
+  ///
+  /// In zh, this message translates to:
+  /// **'年级'**
+  String get onboardingGrade;
+
+  /// No description provided for @onboardingTextbook.
+  ///
+  /// In zh, this message translates to:
+  /// **'数学教材版本'**
+  String get onboardingTextbook;
+
+  /// No description provided for @onboardingParentTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'请家长来完成这一步'**
+  String get onboardingParentTitle;
+
+  /// No description provided for @onboardingParentMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置一个 4 位家长 PIN，用来进入家长模式查看学习报告、调整使用时长。'**
+  String get onboardingParentMessage;
+
+  /// No description provided for @onboardingPinDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'家长 PIN 已设置'**
+  String get onboardingPinDone;
+
+  /// No description provided for @onboardingConsent.
+  ///
+  /// In zh, this message translates to:
+  /// **'我是孩子的家长或监护人，已阅读并同意《用户协议》《隐私政策》和《儿童个人信息保护规则》'**
+  String get onboardingConsent;
+
+  /// No description provided for @onboardingConsentDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'14 岁以下儿童的个人信息，须经监护人同意后才能处理。'**
+  String get onboardingConsentDetail;
+
+  /// No description provided for @onboardingDoneTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'准备好了！'**
+  String get onboardingDoneTitle;
+
+  /// No description provided for @onboardingDoneMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页有一道示例题，先试试 AI 是怎么带你做题的吧。'**
+  String get onboardingDoneMessage;
+
+  /// No description provided for @defaultNickname.
+  ///
+  /// In zh, this message translates to:
+  /// **'同学'**
+  String get defaultNickname;
+
+  /// No description provided for @settingsEyeCare.
+  ///
+  /// In zh, this message translates to:
+  /// **'护眼与显示'**
+  String get settingsEyeCare;
+
+  /// No description provided for @settingsWarmFilter.
+  ///
+  /// In zh, this message translates to:
+  /// **'暖色护眼'**
+  String get settingsWarmFilter;
+
+  /// No description provided for @settingsWarmFilterDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'在整个界面上叠加暖色调，晚上看更舒服'**
+  String get settingsWarmFilterDesc;
+
+  /// No description provided for @settingsTextSize.
+  ///
+  /// In zh, this message translates to:
+  /// **'字号'**
+  String get settingsTextSize;
+
+  /// No description provided for @settingsTextStandard.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准'**
+  String get settingsTextStandard;
+
+  /// No description provided for @settingsTextLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'大'**
+  String get settingsTextLarge;
+
+  /// No description provided for @settingsTextExtraLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'特大'**
+  String get settingsTextExtraLarge;
+
+  /// No description provided for @settingsBreakReminder.
+  ///
+  /// In zh, this message translates to:
+  /// **'休息提醒'**
+  String get settingsBreakReminder;
+
+  /// No description provided for @settingsSetByParent.
+  ///
+  /// In zh, this message translates to:
+  /// **'由家长在家长模式中设置'**
+  String get settingsSetByParent;
+
+  /// No description provided for @settingsSoundAndPrivacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'声音与隐私'**
+  String get settingsSoundAndPrivacy;
+
+  /// No description provided for @settingsSound.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示音'**
+  String get settingsSound;
+
+  /// No description provided for @settingsSaveImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'把题目图片保存到错题本'**
+  String get settingsSaveImages;
+
+  /// No description provided for @settingsSaveImagesDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭后只保存识别出的文字'**
+  String get settingsSaveImagesDesc;
+
+  /// No description provided for @settingsParentVisibility.
+  ///
+  /// In zh, this message translates to:
+  /// **'家长可以在家长模式中看到你的学习报告'**
+  String get settingsParentVisibility;
+
+  /// No description provided for @settingsEnterParent.
+  ///
+  /// In zh, this message translates to:
+  /// **'进入家长模式'**
+  String get settingsEnterParent;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In zh, this message translates to:
+  /// **'关于'**
+  String get settingsAbout;
+
+  /// No description provided for @settingsVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'版本'**
+  String get settingsVersion;
+
+  /// No description provided for @settingsAgreements.
+  ///
+  /// In zh, this message translates to:
+  /// **'用户协议与隐私政策'**
+  String get settingsAgreements;
+
+  /// No description provided for @settingsEditProfile.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改档案'**
+  String get settingsEditProfile;
+
+  /// No description provided for @devTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开发者选项'**
+  String get devTitle;
+
+  /// No description provided for @devServiceMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务模式'**
+  String get devServiceMode;
+
+  /// No description provided for @devModeMock.
+  ///
+  /// In zh, this message translates to:
+  /// **'模拟'**
+  String get devModeMock;
+
+  /// No description provided for @devModeRemote.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程网关'**
+  String get devModeRemote;
+
+  /// No description provided for @devSeedDemo.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新填充示例数据'**
+  String get devSeedDemo;
+
+  /// No description provided for @devSeedDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例数据已填充'**
+  String get devSeedDone;
+
+  /// No description provided for @devLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看日志'**
+  String get devLogs;
+
+  /// No description provided for @devReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空全部数据'**
+  String get devReset;
+
+  /// No description provided for @devResetDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'包括档案和设置，回到首次使用状态'**
+  String get devResetDesc;
+
+  /// No description provided for @diagnosisTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'知识诊断'**
+  String get diagnosisTitle;
+
+  /// No description provided for @diagnosisPoint1.
+  ///
+  /// In zh, this message translates to:
+  /// **'20 分钟自适应测验，找出这一章的薄弱知识点'**
+  String get diagnosisPoint1;
+
+  /// No description provided for @diagnosisPoint2.
+  ///
+  /// In zh, this message translates to:
+  /// **'顺着知识点之间的关系往前追，找到真正的漏洞'**
+  String get diagnosisPoint2;
+
+  /// No description provided for @diagnosisPoint3.
+  ///
+  /// In zh, this message translates to:
+  /// **'给出补学顺序：先补哪里，再练哪里'**
+  String get diagnosisPoint3;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['zh'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'zh':
+      return AppLocalizationsZh();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

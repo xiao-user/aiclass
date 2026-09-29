@@ -1,0 +1,71 @@
+# AI 学习机
+
+面向初中生的平板 AI 学习 App：卡题时，AI 一步步引导学生自己做出来（不直接给答案）；错题自动收进错题本，在快忘的时候安排复习。
+
+- 产品与技术文档：[docs/README.md](docs/README.md)
+- Pad 端 App（Flutter）：[apps/pad](apps/pad)
+
+## 仓库结构
+
+```
+aiclass/
+├── docs/                 产品方案、Pad 交互规范、各功能落地方案、技术架构、AI 协议、鸿蒙适配
+├── apps/
+│   └── pad/              学生使用的 Pad App（Flutter，iPad / 安卓平板，M2 起支持鸿蒙）
+└── CLAUDE.md             给 AI 编程助手的项目约定
+```
+
+以后新增的部分：`services/ai-gateway/`（AI 网关）、`apps/parent/`（家长手机端）。
+
+## 快速开始
+
+### 1. 安装 Flutter 3.35.7
+
+版本固定为 3.35.7，与鸿蒙版 Flutter（Flutter-OH）的基线一致，**不要升级**（原因见 [docs/tech/harmonyos.md](docs/tech/harmonyos.md)）。
+
+国内网络建议使用镜像：
+
+```bash
+export PUB_HOSTED_URL=https://pub.flutter-io.cn
+```
+
+```bash
+export FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn
+```
+
+本机已安装在 `~/development/flutter`，把它加入 PATH：
+
+```bash
+echo 'export PATH="$HOME/development/flutter/bin:$PATH"' >> ~/.zshrc
+```
+
+### 2. 运行
+
+```bash
+cd apps/pad && flutter pub get
+```
+
+```bash
+cd apps/pad && flutter run --dart-define=APP_ENV=dev
+```
+
+开发环境默认使用**模拟服务**，不需要后端就能完整体验：拍题（模拟器上点「使用示例题目」）→ 框题 → 识别确认 → 引导讲题 → 错题本 → 复习 → 家长模式。首次启动会填充 3 道示例错题和一些学习记录，方便查看各页面。
+
+平台设置：iOS 只面向 iPad（`TARGETED_DEVICE_FAMILY = 2`），支持分屏和全部方向；安卓最低 7.0（minSdk 24），没有摄像头的平板也能安装。
+
+常用命令（在 `apps/pad` 下）：
+
+| 命令 | 作用 |
+|---|---|
+| `make gen` | 修改 freezed / json 模型后重新生成代码 |
+| `make l10n` | 修改文案（`lib/l10n/arb/app_zh.arb`）后重新生成 |
+| `make check` | 静态检查 + 全部测试（提交前必跑） |
+| `make run-remote API_BASE_URL=...` | 连接真实 AI 网关 |
+
+### 3. 当前默认决策
+
+| 问题 | 决策 |
+|---|---|
+| 形态 | 装在现有平板上的 App（非自有硬件） |
+| 首发 | 初中数学，人教版优先 |
+| 市场 | 国内，使用已备案的国产模型 |

@@ -1,0 +1,49 @@
+import '../../../shared/domain/problem.dart';
+import '../../../shared/ink/ink_models.dart';
+import 'tutor_protocol.dart';
+import 'tutor_session.dart';
+
+/// 与 AI 讲题服务的交互。实现：远程网关（SSE）与模拟服务。
+abstract interface class TutorRepository {
+  /// 开始讲题，返回第一轮 AI 回复的事件流。
+  Stream<TutorEvent> startSession({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  });
+
+  /// 发送学生输入，返回这一轮 AI 回复的事件流。
+  Stream<TutorEvent> sendInput({
+    required String sessionId,
+    required StudentInput input,
+  });
+
+  /// 恢复本地保存的会话（App 重启后）。远程网关自己保存会话状态，可为空操作。
+  Future<void> restore({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+    required List<StudentInput> history,
+  });
+
+  /// 停止正在生成的回复。
+  Future<void> cancel(String sessionId);
+}
+
+/// 讲题会话的本地存储。
+abstract interface class TutorSessionRepository {
+  Future<TutorSession> create(Problem problem);
+
+  Future<TutorSession?> get(String id);
+
+  Future<void> save(TutorSession session);
+
+  /// 最近的会话，按开始时间倒序。
+  Stream<List<TutorSession>> watchRecent({int limit = 30});
+
+  Future<List<TutorSession>> startedSince(DateTime since);
+
+  Future<List<InkStroke>> loadScratch(String sessionId);
+
+  Future<void> saveScratch(String sessionId, List<InkStroke> strokes);
+}

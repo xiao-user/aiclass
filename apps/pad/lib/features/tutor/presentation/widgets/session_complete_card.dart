@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+
+import '../../../../design_system/design_system.dart';
+import '../../../../l10n/l10n.dart';
+import '../../domain/session_encouragement.dart';
+import '../../domain/tutor_protocol.dart';
+import '../../domain/tutor_session.dart';
+import '../tutor_labels.dart';
+
+/// 讲题结束卡：里程碑徽章 + 一句鼓励，用时、提示使用情况、是否独立完成、是否已加入复习计划。
+class SessionCompleteCard extends StatelessWidget {
+  const SessionCompleteCard({
+    super.key,
+    required this.session,
+    required this.outcome,
+    required this.recordedMistake,
+    required this.onNextProblem,
+    required this.onHome,
+  });
+
+  final TutorSession session;
+  final SessionOutcome outcome;
+  final bool? recordedMistake;
+  final VoidCallback onNextProblem;
+  final VoidCallback onHome;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final minutes =
+        ((session.completedAt ?? DateTime.now())
+                    .difference(session.startedAt)
+                    .inSeconds /
+                60)
+            .ceil();
+
+    return AppBottomPanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 里程碑：一道题真的讲完了。徽章入场一次，配一句针对过程的鼓励
+          Row(
+            children: [
+              const MilestoneBadge(diameter: AppIconSizes.xl),
+              const SizedBox(width: AppSpacing.s),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.tutorCompleteTitle,
+                      style: context.textStyles.titleLarge,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      l10n.encouragementLabel(outcome.encouragement),
+                      style: context.textStyles.bodyLarge?.copyWith(
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.m),
+          Wrap(
+            spacing: AppSpacing.s,
+            runSpacing: AppSpacing.s,
+            children: [
+              TagChip(
+                label: l10n.tutorCompleteMinutes(minutes),
+                icon: Icons.timer_outlined,
+              ),
+              TagChip(
+                label: outcome.hintsUsed == 0
+                    ? l10n.tutorCompleteNoHints
+                    : l10n.tutorCompleteHints(
+                        outcome.hintsUsed,
+                        outcome.maxHintLevel,
+                      ),
+                icon: Icons.lightbulb_outline_rounded,
+              ),
+              if (outcome.independent)
+                TagChip(
+                  label: l10n.tutorCompleteIndependent,
+                  icon: Icons.star_rounded,
+                  tone: AppTone.success,
+                ),
+              if (recordedMistake ?? false)
+                TagChip(
+                  label: l10n.tutorCompleteAddedToReview,
+                  icon: Icons.event_repeat_rounded,
+                  tone: AppTone.hint,
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.l),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Wrap(
+              spacing: AppSpacing.m,
+              runSpacing: AppSpacing.s,
+              children: [
+                AppButton.outline(
+                  onPressed: onHome,
+                  label: l10n.tutorBackHome,
+                ),
+                AppButton.primary(
+                  onPressed: onNextProblem,
+                  icon: Icons.photo_camera_outlined,
+                  label: l10n.tutorNextProblem,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,193 @@
+import 'package:aiclass_pad/features/tutor/data/mock/mock_tutor_engine.dart';
+import 'package:aiclass_pad/features/tutor/data/mock/tutor_script.dart';
+import 'package:aiclass_pad/features/tutor/domain/hint_policy.dart';
+import 'package:aiclass_pad/features/tutor/domain/turn_assembler.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_block.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
+import 'package:aiclass_pad/shared/demo/demo_content.dart';
+import 'package:aiclass_pad/shared/domain/enums.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers.dart';
+
+void main() {
+  late DemoContent demo;
+  late FakeClock clock;
+
+  setUpAll(() => demo = loadDemoContent());
+  setUp(() => clock = FakeClock(DateTime(2026, 9, 29, 20)));
+
+  MockTutorEngine engineFor(
+    String problemId, {
+    HintStrictness strictness = HintStrictness.standard,
+  }) {
+    final item = demo.byId(problemId)!;
+    return MockTutorEngine(
+      sessionId: 'session',
+      problem: item.problem,
+      script: TutorScript.fromJson(item.script),
+      policy: HintPolicy(strictness),
+      clock: clock,
+      timing: MockTiming.instant,
+    );
+  }
+
+  const choiceA = StudentInput.choice(key: 'a');
+  const choiceB = StudentInput.choice(key: 'b');
+  StudentInput number(String v) => StudentInput.number(value: v);
+  const hint = StudentInput.hintRequest(level: 0);
+
+  String textOf(TutorBlock block) => switch (block) {
+    TextBlock(:final markdown) ||
+    QuestionBlock(:final markdown) ||
+    HintBlock(:final markdown) ||
+    FeedbackBlock(:final markdown) => markdown,
+    _ => '',
+  };
+
+  test('所有示例脚本都能解析，开场回合包含提问并等待输入', () {
+    for (final item in demo.problems) {
+      final plan = engineFor(item.problem.id).planStart();
+      expect(
+        plan.blocks.whereType<QuestionBlock>(),
+        isNotEmpty,
+        reason: item.problem.id,
+      );
+      expect(
+        plan.awaiting.kind,
+        isNot(AwaitingKind.none),
+        reason: item.problem.id,
+      );
+      expect(plan.hint.available, isTrue);
+    }
+  });
+
+  test('一路答对：主线 → 方法总结 → 变式题 → 独立完成', () {
+    final engine = engineFor('demo-discount')..planStart();
+    expect(engine.plan(choiceB).phase, TutorPhase.strategy);
+    expect(engine.plan(number('96')).phase, TutorPhase.solve);
+    expect(engine.plan(choiceA).phase, TutorPhase.answer);
+
+    final toVariant = engine.plan(number('120元'));
+    expect(toVariant.phase, TutorPhase.variant);
+    expect(toVariant.blocks.whereType<SummaryBlock>(), hasLength(1));
+    expect(toVariant.blocks.whereType<VariantBlock>(), hasLength(1));
+
+    final done = engine.plan(number('200'));
+    expect(done.phase, TutorPhase.completed);
+    final outcome = done.outcome!;
+    expect(outcome.independent, isTrue);
+    expect(outcome.variantCorrect, isTrue);
+    expect(outcome.wrongAttempts, 0);
+    expect(outcome.finalAnswer, isNotEmpty);
+    expect(outcome.suggestedErrorCause, isNull, reason: '没有出错就不给错因');
+  });
+
+  test('常见错误给出针对性反馈，停留在当前这一步', () {
+    final engine = engineFor('demo-discount')
+      ..planStart()
+      ..plan(choiceB);
+    final plan = engine.plan(number('64'));
+    final feedback = plan.blocks.whereType<FeedbackBlock>().first;
+    expect(feedback.tone, FeedbackTone.corrective);
+    expect(feedback.markdown, contains('八折'));
+    expect(plan.awaiting.kind, AwaitingKind.number);
+  });
+
+  test('提示阶梯：L2 要先尝试；学生要答案时拒绝并给出提示', () {
+    final engine = engineFor('demo-discount')..planStart();
+
+    final first = engine.plan(hint);
+    expect(first.blocks.single, isA<HintBlock>());
+    expect((first.blocks.single as HintBlock).level, 1);
+    expect(first.hint.available, isFalse);
+
+    final locked = engine.plan(hint);
+    expect(locked.blocks.single, isA<FeedbackBlock>());
+
+    engine.plan(choiceA); // 尝试一次（答错）
+    final second = engine.plan(hint);
+    expect((second.blocks.single as HintBlock).level, 2);
+
+    engine.plan(const StudentInput.choice(key: 'c'));
+    final asked = engine.plan(const StudentInput.text(text: '直接告诉我答案吧'));
+    expect(textOf(asked.blocks.first), contains('不会直接告诉你答案'));
+    expect(asked.blocks.whereType<HintBlock>().single.level, 3);
+  });
+
+  test('停留超过 60 秒后，下一级提示自动解锁', () {
+    final engine = engineFor('demo-discount')
+      ..planStart()
+      ..plan(hint);
+    expect(engine.plan(hint).blocks.single, isA<FeedbackBlock>());
+    clock.advance(const Duration(seconds: 61));
+    expect(engine.plan(hint).blocks.single, isA<HintBlock>());
+  });
+
+  test('用到 L3 提示后不再算独立完成，并给出错因', () {
+    final engine =
+        engineFor('demo-discount', strictness: HintStrictness.lenient)
+          ..planStart()
+          ..plan(hint)
+          ..plan(hint)
+          ..plan(hint)
+          ..plan(choiceB)
+          ..plan(number('96'))
+          ..plan(choiceA)
+          ..plan(number('120'));
+    final outcome = engine.plan(number('200')).outcome!;
+    expect(outcome.maxHintLevel, 3);
+    expect(outcome.independent, isFalse);
+    expect(outcome.suggestedErrorCause, ErrorCause.method);
+  });
+
+  test('变式题连错两次：展示讲解并结束，记为未通过', () {
+    final engine = engineFor('demo-quadratic')..planStart();
+    for (final input in [
+      choiceA,
+      number('2'),
+      number('-1'),
+      choiceA,
+      number('1'),
+      number('3'),
+    ]) {
+      engine.plan(input);
+    }
+    engine.plan(number('5'));
+    final done = engine.plan(number('7'));
+    expect(done.outcome!.variantCorrect, isFalse);
+    expect(done.blocks.whereType<StepsBlock>(), isNotEmpty);
+  });
+
+  test('「我已经做出来了」直接跳到最后一步', () {
+    final engine = engineFor('demo-right-triangle')..planStart();
+    final jumped = engine.plan(
+      const StudentInput.command(command: TutorCommand.iSolvedIt),
+    );
+    expect(jumped.phase, TutorPhase.answer);
+    expect(engine.plan(number('24/5')).phase, TutorPhase.variant);
+  });
+
+  test('流式事件经 TurnAssembler 还原后与计划内容一致', () async {
+    final engine = engineFor('demo-right-triangle');
+    final plan = engine.planStart();
+    final events = await engine.stream(plan).toList();
+    final session = events.fold(
+      TutorSession(
+        id: 'session',
+        problem: engine.problem,
+        startedAt: clock.now(),
+      ),
+      (s, e) => TurnAssembler.apply(s, e, clock.now()),
+    );
+    final blocks = session.turns.single.blocks;
+    expect(
+      blocks.map((b) => b.runtimeType),
+      plan.blocks.map((b) => b.runtimeType),
+    );
+    expect(blocks.map(textOf), plan.blocks.map(textOf));
+    expect(session.awaiting, plan.awaiting);
+    expect(session.isStreaming, isFalse);
+  });
+}

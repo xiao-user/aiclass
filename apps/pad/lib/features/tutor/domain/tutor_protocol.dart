@@ -1,0 +1,181 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+import '../../../shared/domain/enums.dart';
+import 'tutor_block.dart';
+
+part 'tutor_protocol.freezed.dart';
+part 'tutor_protocol.g.dart';
+
+/// 教学阶段，对应 docs/product/features/tutor.md 中的教学流程。
+enum TutorPhase {
+  understand,
+  strategy,
+  solve,
+  answer,
+  summary,
+  variant,
+  completed,
+}
+
+/// AI 当前在等学生输入什么；输入区据此切换成选项、数字框或文字框。
+@freezed
+abstract class AwaitingInput with _$AwaitingInput {
+  const factory AwaitingInput({
+    @Default(AwaitingKind.none) AwaitingKind kind,
+    @Default(<InputChoice>[]) List<InputChoice> choices,
+    String? placeholder,
+
+    /// 数字答案的单位，例如"元"。
+    String? unit,
+  }) = _AwaitingInput;
+
+  factory AwaitingInput.fromJson(Map<String, dynamic> json) =>
+      _$AwaitingInputFromJson(json);
+}
+
+enum AwaitingKind { none, text, number, choice }
+
+@freezed
+abstract class InputChoice with _$InputChoice {
+  const factory InputChoice({required String key, required String text}) =
+      _InputChoice;
+
+  factory InputChoice.fromJson(Map<String, dynamic> json) =>
+      _$InputChoiceFromJson(json);
+}
+
+/// 提示阶梯的当前状态，由网关按家长设置的严格度计算后下发。
+@freezed
+abstract class HintState with _$HintState {
+  const factory HintState({
+    /// 这一步已经用到的最高级别（0 表示还没用）。
+    @Default(0) int usedLevel,
+    @Default(1) int nextLevel,
+    @Default(true) bool available,
+    HintLockReason? lockedReason,
+
+    /// 还需要再尝试几次才能解锁（L4 完整讲解）。
+    int? attemptsNeeded,
+
+    /// 多少秒后自动解锁（学生停留过久时，L2/L3 会自动解锁）。
+    int? unlockAfterSeconds,
+  }) = _HintState;
+
+  const HintState._();
+
+  factory HintState.fromJson(Map<String, dynamic> json) =>
+      _$HintStateFromJson(json);
+
+  bool get exhausted => lockedReason == HintLockReason.maxReached;
+}
+
+@JsonEnum(fieldRename: FieldRename.snake)
+enum HintLockReason { tryFirst, needAttempts, maxReached }
+
+/// 讲题结束时的结果，用于错题入本、复习调度和家长周报。
+@freezed
+abstract class SessionOutcome with _$SessionOutcome {
+  const factory SessionOutcome({
+    required bool solved,
+    required int hintsUsed,
+    required int maxHintLevel,
+    required int wrongAttempts,
+    bool? variantCorrect,
+
+    /// 讲题结束后才下发的标准答案与方法要点。
+    String? finalAnswer,
+    @Default(<String>[]) List<String> methodPoints,
+    @Default(<String>[]) List<String> knowledgePointIds,
+    ErrorCause? suggestedErrorCause,
+  }) = _SessionOutcome;
+
+  const SessionOutcome._();
+
+  factory SessionOutcome.fromJson(Map<String, dynamic> json) =>
+      _$SessionOutcomeFromJson(json);
+
+  /// 独立完成：做出来了，且没有用到 L3 / L4 提示。
+  bool get independent => solved && maxHintLevel < 3;
+}
+
+/// 学生的一次输入。
+@Freezed(unionKey: 'type', unionValueCase: FreezedUnionCase.snake)
+sealed class StudentInput with _$StudentInput {
+  const factory StudentInput.text({required String text}) = TextInput;
+
+  /// 保留学生输入的原样（如 `3/4`、`96元`），由网关解析。
+  const factory StudentInput.number({required String value}) = NumberInput;
+
+  const factory StudentInput.choice({required String key}) = ChoiceInput;
+
+  const factory StudentInput.hintRequest({required int level}) =
+      HintRequestInput;
+
+  const factory StudentInput.command({required TutorCommand command}) =
+      CommandInput;
+
+  factory StudentInput.fromJson(Map<String, dynamic> json) =>
+      _$StudentInputFromJson(json);
+}
+
+@JsonEnum(fieldRename: FieldRename.snake)
+enum TutorCommand { dontUnderstand, rephrase, iSolvedIt, skipVariant }
+
+/// 网关以 SSE 推送的事件。`event` 字段来自 SSE 的 event 行。
+@Freezed(
+  unionKey: 'event',
+  unionValueCase: FreezedUnionCase.snake,
+  fallbackUnion: 'unknown',
+)
+sealed class TutorEvent with _$TutorEvent {
+  const factory TutorEvent.turnStarted({
+    required String turnId,
+    TutorPhase? phase,
+
+    /// 给学生看的进度说明，例如"正在看题…"。
+    String? status,
+  }) = TurnStarted;
+
+  const factory TutorEvent.status({
+    required String turnId,
+    required String text,
+  }) = StatusEvent;
+
+  const factory TutorEvent.blockStarted({
+    required String turnId,
+    required String blockId,
+    required String blockType,
+    int? level,
+    FeedbackTone? tone,
+  }) = BlockStarted;
+
+  const factory TutorEvent.blockDelta({
+    required String turnId,
+    required String blockId,
+    required String delta,
+  }) = BlockDelta;
+
+  const factory TutorEvent.blockCompleted({
+    required String turnId,
+    required TutorBlock block,
+  }) = BlockCompleted;
+
+  const factory TutorEvent.turnCompleted({
+    required String turnId,
+    required TutorPhase phase,
+    required AwaitingInput awaiting,
+    required HintState hint,
+    SessionOutcome? outcome,
+  }) = TurnCompleted;
+
+  const factory TutorEvent.error({
+    required String code,
+    required String message,
+    @Default(false) bool retryable,
+  }) = TutorErrorEvent;
+
+  const factory TutorEvent.unknown() = UnknownTutorEvent;
+
+  factory TutorEvent.fromJson(Map<String, dynamic> json) =>
+      _$TutorEventFromJson(json);
+}

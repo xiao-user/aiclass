@@ -1,0 +1,109 @@
+import 'package:aiclass_pad/features/tutor/domain/turn_assembler.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_block.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
+import 'package:aiclass_pad/shared/domain/problem.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final now = DateTime(2026, 9, 29, 20);
+  final empty = TutorSession(
+    id: 's1',
+    problem: const Problem(id: 'p1', stem: '题目'),
+    startedAt: now,
+  );
+
+  TutorSession applyAll(List<TutorEvent> events) =>
+      events.fold(empty, (s, e) => TurnAssembler.apply(s, e, now));
+
+  test('流式文字块逐段拼接，结束后以完整块为准', () {
+    final session = applyAll(const [
+      TutorEvent.turnStarted(turnId: 't1', phase: TutorPhase.understand),
+      TutorEvent.blockStarted(turnId: 't1', blockId: 'b1', blockType: 'text'),
+      TutorEvent.blockDelta(turnId: 't1', blockId: 'b1', delta: '先读'),
+      TutorEvent.blockDelta(turnId: 't1', blockId: 'b1', delta: '题。'),
+    ]);
+    expect(session.isStreaming, isTrue);
+    expect((session.turns.single.blocks.single as TextBlock).markdown, '先读题。');
+
+    final completed = TurnAssembler.apply(
+      session,
+      const TutorEvent.blockCompleted(
+        turnId: 't1',
+        block: TutorBlock.text(id: 'b1', markdown: '先读题目。'),
+      ),
+      now,
+    );
+    expect(
+      (completed.turns.single.blocks.single as TextBlock).markdown,
+      '先读题目。',
+    );
+  });
+
+  test('非流式块整块追加；回合结束更新阶段、等待输入和提示状态', () {
+    final session = applyAll(const [
+      TutorEvent.turnStarted(turnId: 't1'),
+      TutorEvent.blockCompleted(
+        turnId: 't1',
+        block: TutorBlock.math(id: 'm1', latex: 'x = 1'),
+      ),
+      TutorEvent.turnCompleted(
+        turnId: 't1',
+        phase: TutorPhase.solve,
+        awaiting: AwaitingInput(kind: AwaitingKind.number, unit: '元'),
+        hint: HintState(usedLevel: 1, nextLevel: 2, available: false),
+      ),
+    ]);
+    expect(session.turns.single.blocks.single, isA<MathBlock>());
+    expect(session.isStreaming, isFalse);
+    expect(session.phase, TutorPhase.solve);
+    expect(session.awaiting.unit, '元');
+    expect(session.hint.nextLevel, 2);
+  });
+
+  test('带结果的回合结束后会话完成', () {
+    final session = applyAll(const [
+      TutorEvent.turnStarted(turnId: 't1'),
+      TutorEvent.turnCompleted(
+        turnId: 't1',
+        phase: TutorPhase.completed,
+        awaiting: AwaitingInput(),
+        hint: HintState(),
+        outcome: SessionOutcome(
+          solved: true,
+          hintsUsed: 0,
+          maxHintLevel: 0,
+          wrongAttempts: 0,
+        ),
+      ),
+    ]);
+    expect(session.isCompleted, isTrue);
+    expect(session.completedAt, now);
+    expect(session.outcome!.independent, isTrue);
+  });
+
+  test('被打断的回合标记为 interrupted', () {
+    final session = applyAll(const [TutorEvent.turnStarted(turnId: 't1')]);
+    final interrupted = TurnAssembler.markInterrupted(session);
+    expect(interrupted.isStreaming, isFalse);
+    expect(interrupted.turns.single.interrupted, isTrue);
+  });
+
+  test('事件 JSON 可以解析，未知事件类型不会报错', () {
+    final event = TutorEvent.fromJson({
+      'event': 'block_delta',
+      'turnId': 't1',
+      'blockId': 'b1',
+      'delta': '你好',
+    });
+    expect(event, isA<BlockDelta>());
+    expect(
+      TutorEvent.fromJson({'event': 'something_new'}),
+      isA<UnknownTutorEvent>(),
+    );
+    expect(
+      TutorBlock.fromJson({'type': 'hologram', 'id': 'x'}),
+      isA<UnsupportedBlock>(),
+    );
+  });
+}
