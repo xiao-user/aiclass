@@ -10,6 +10,7 @@ import '../../../l10n/l10n.dart';
 import '../../../shared/ink/ink_controller.dart';
 import '../../../shared/ink/scratchpad_card.dart';
 import '../data/tutor_providers.dart';
+import '../domain/tutor_protocol.dart';
 import '../domain/tutor_repositories.dart';
 import 'tutor_controller.dart';
 import 'widgets/dialogue_view.dart';
@@ -181,7 +182,8 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
           )
         else
           TutorInputBar(
-            awaiting: session.awaiting,
+            // AI 回复期间先收起上一步的选项；回复被打断时，仍按上一步等待输入
+            awaiting: vm.responding ? const AwaitingInput() : session.awaiting,
             hint: session.hint,
             responding: vm.responding,
             onOpenScratchpad: wide ? null : _openScratchpad,

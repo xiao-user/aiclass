@@ -172,7 +172,6 @@ class TutorController extends Notifier<TutorViewState> {
           displayText: displayText,
         ),
       ],
-      awaiting: const AwaitingInput(),
       updatedAt: _now,
     );
     state = state.copyWith(

@@ -15,16 +15,20 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 由测试手动推送事件的讲题服务。
 class _ScriptedTutor implements TutorRepository {
-  final events = StreamController<TutorEvent>();
+  /// 最近一次请求的事件流：每次开始讲题或发送输入都换一个新的。
+  var events = StreamController<TutorEvent>();
   final sent = <StudentInput>[];
   List<StudentInput>? restoredHistory;
+
+  Stream<TutorEvent> _next() =>
+      (events = StreamController<TutorEvent>()).stream;
 
   @override
   Stream<TutorEvent> startSession({
     required String sessionId,
     required Problem problem,
     required TutorContext context,
-  }) => events.stream;
+  }) => _next();
 
   @override
   Stream<TutorEvent> sendInput({
@@ -32,7 +36,7 @@ class _ScriptedTutor implements TutorRepository {
     required StudentInput input,
   }) {
     sent.add(input);
-    return events.stream;
+    return _next();
   }
 
   @override
@@ -94,6 +98,43 @@ void main() {
     final saved = await store.get(session.id);
     final block = saved!.turns.single.blocks.single as TextBlock;
     expect(block.markdown, '先读题。');
+  });
+
+  test('停止回复后，输入区仍按上一步等待输入（被打断的一轮不生效）', () async {
+    const choices = AwaitingInput(
+      kind: AwaitingKind.choice,
+      choices: [
+        InputChoice(key: 'a', text: '标价'),
+        InputChoice(key: 'b', text: '进价'),
+      ],
+    );
+    final session = await store.create(const Problem(id: 'p1', stem: '题目'));
+    final provider = tutorControllerProvider(session.id);
+    final subscription = container.listen(provider, (_, _) {});
+    addTearDown(subscription.close);
+    await pumpEventQueue();
+    tutor.events
+      ..add(const TutorEvent.turnStarted(turnId: 't1'))
+      ..add(
+        const TutorEvent.turnCompleted(
+          turnId: 't1',
+          phase: TutorPhase.understand,
+          awaiting: choices,
+          hint: HintState(),
+        ),
+      );
+    await pumpEventQueue();
+
+    final controller = container.read(provider.notifier)
+      ..send(const StudentInput.choice(key: 'b'), displayText: 'B. 进价');
+    tutor.events.add(const TutorEvent.turnStarted(turnId: 't2'));
+    await pumpEventQueue();
+    controller.stop();
+
+    final vm = container.read(provider);
+    expect(vm.responding, isFalse);
+    expect(vm.session!.turns.last.interrupted, isTrue);
+    expect(vm.session!.awaiting, choices);
   });
 
   test('恢复时上次的回复被中断：提示重试，重试时重发最后一次输入', () async {

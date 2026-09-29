@@ -19,7 +19,7 @@ abstract final class TurnAssembler {
             TutorTurn(id: turnId, role: TurnRole.tutor, streaming: true),
           ],
           phase: phase ?? session.phase,
-          awaiting: const AwaitingInput(),
+          // awaiting、hint 只在 turn_completed 时更新：被打断的一轮不生效（ai-protocol.md 4.8）
           updatedAt: now,
         );
 
