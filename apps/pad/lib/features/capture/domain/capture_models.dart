@@ -58,6 +58,7 @@ class PreparedImage {
     required this.width,
     required this.height,
     this.document,
+    this.detectMilliseconds,
   });
 
   final Uint8List bytes;
@@ -66,6 +67,9 @@ class PreparedImage {
 
   /// 自动找到的纸张四角（整页模式）；没找到时为 null。
   final Quad? document;
+
+  /// 找纸张四角用了多少毫秒（整页模式才有），上报统计，核对 capture.md 的耗时要求。
+  final int? detectMilliseconds;
 
   double get aspectRatio => width / height;
 }

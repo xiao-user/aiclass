@@ -170,7 +170,10 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
         autoFramed: detected != null,
       );
       if (mode == CaptureMode.page) {
-        _analytics.track('document_detect', {'found': detected != null});
+        _analytics.track('document_detect', {
+          'found': detected != null,
+          'duration_ms': prepared.detectMilliseconds,
+        });
       }
       return true;
     } catch (error, stack) {

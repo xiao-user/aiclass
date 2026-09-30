@@ -49,11 +49,19 @@ class ImagePipeline {
       throw const UnknownException('unsupported image format');
     }
     final image = _limit(img.bakeOrientation(decoded), prepareMaxSide);
+    Quad? document;
+    int? detectMilliseconds;
+    if (detectDocument) {
+      final watch = Stopwatch()..start();
+      document = const DocumentDetector().detect(image);
+      detectMilliseconds = watch.elapsedMilliseconds;
+    }
     return PreparedImage(
       bytes: img.encodeJpg(image, quality: 92),
       width: image.width,
       height: image.height,
-      document: detectDocument ? const DocumentDetector().detect(image) : null,
+      document: document,
+      detectMilliseconds: detectMilliseconds,
     );
   }
 

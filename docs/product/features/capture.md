@@ -57,6 +57,8 @@
 
 - 显示刚拍的照片。单题模式默认框选与取景框对应的区域（只上传这道题，见「隐私」）
 - 整页模式**自动找出纸张的四个角**作为默认框选（设备端完成，< 300 ms），找不到时框选整张照片；自动找到时弹出提示"已自动框出整页，不准的话拖动四个角调整"
+  - 找的是纸的四条边（长直线），不是"最亮的一块"：白纸放在白桌面上、旁边有电脑和杂物、几张纸错开叠放、斜着拍时都要能找准。叠放时框住最上面那张或整叠纸
+  - 只能在设备端做：框选之前的整张照片不能离开设备（见「隐私」）。纯 Dart 实现，各平台（含鸿蒙）结果一致
 - 自动找出单道题的边界需要先检测文字区域，放在后续版本
 - **四个角都可以单独拖动**（触控区域 ≥ 44 dp），框可以是任意四边形而不只是矩形，所以拍歪了也能拉正
 - 拖动角点时，在手指上方显示 2 倍放大镜，方便对准
@@ -149,12 +151,12 @@
 | 拍题成功率（拍照到进入讲题） | ≥ 90% |
 | 无相机 / 拒绝权限 | 能通过相册完成全流程 |
 | 框题 | 四个角都能拖动；拖动时有放大镜 |
-| 自动找边 | 纸张与桌面有明显反差时，自动框选的四个角与纸张四角偏差 < 3%（按图片宽高计）；耗时 < 300 ms |
+| 自动找边 | 自动框选的四个角与纸张四角偏差 < 3%（按图片宽高计），包括白纸放在白桌面上、周围有杂物、几张纸错开叠放、斜着拍；设备端耗时 < 300 ms（埋点 `document_detect.duration_ms`）。回归用例是真机照片（`test/fixtures/paper/`），用户反馈找不准的照片补进去 |
 | 整页切题 | 标准印刷试卷页，题目切分正确率 ≥ 95%（内测集） |
 
 ## 埋点
 
-`capture_open(source)`、`capture_shot(mode)`、`crop_confirm(corner_moves, rotated)`、`quality_warning(type)`、`recognition_result(success, duration_ms, problem_count, bank_hit)`、`confirm_edit(chars_changed)`、`capture_to_tutor(duration_s)`
+`capture_open(source)`、`capture_shot(mode)`、`document_detect(found, duration_ms)`、`crop_confirm(corner_moves, rotated)`、`quality_warning(type)`、`recognition_result(success, duration_ms, problem_count, bank_hit)`、`confirm_edit(chars_changed)`、`capture_to_tutor(duration_s)`
 
 ## M2 规划
 

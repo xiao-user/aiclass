@@ -157,7 +157,7 @@ app  →  features  →  shared  →  design_system / core
 |---|---|---|
 | 手写 | `shared/ink`：`InkSurface` 在 iPad / 安卓平板上用原生低延迟组件（`packages/native_ink`：PencilKit / Jetpack Ink），其他平台和原生出错时用 Flutter 绘制；笔迹数据、撤销重做、橡皮、防误触都在 `InkController`（[native-ink.md](native-ink.md)） | 鸿蒙 Pen Kit（M2） |
 | 拍照 | `camera` 插件；无相机时走相册，开发环境可用示例图片 | M2 加实时边缘检测与自动拍摄 |
-| 图片处理 | `ImagePipeline`：纯 Dart（`image` 包），isolate 中完成矫正、质量检查、增强、压缩 | 去阴影、曲面矫正可换原生实现，接口不变 |
+| 图片处理 | `ImagePipeline`：纯 Dart（`image` 包），isolate 中完成找纸张四角（`DocumentDetector`：找四条边，白纸白桌也能找）、矫正、质量检查、增强、压缩 | 去阴影、曲面矫正可换原生实现，接口不变 |
 | 题目识别 | `RecognitionRepository`：远程网关 / 模拟 | — |
 | 讲题 | `TutorRepository`：远程 SSE / 模拟引擎 | — |
 | 安全存储 | `SecureStore` 接口 | 鸿蒙需确认插件或另写实现 |

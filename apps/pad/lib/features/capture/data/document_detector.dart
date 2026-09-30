@@ -5,17 +5,22 @@ import 'dart:ui' show Offset;
 import 'package:image/image.dart' as img;
 
 import '../domain/capture_models.dart';
+import 'paper_edge_finder.dart';
 
 /// 在照片里找出纸张的四个角，作为整页模式的默认框选（capture.md「框题页」）。
 ///
-/// 纯 Dart 实现，各平台（含鸿蒙）行为一致。思路：纸张通常比桌面亮——
-/// 缩小 → 灰度 → 模糊 → Otsu 自动阈值 → 最大的亮色连通区域（纸张）→
-/// 每行最左、最右点的凸包 → 四个方向上的极值点作为四个角 → 检查形状像不像一张纸。
-/// 纸张与桌面反差不够、纸张占满整张照片时返回 null，由调用方用默认框。
+/// 纯 Dart 实现，各平台（含鸿蒙）行为一致。两种方法：
+/// 1. 找边（[PaperEdgeFinder]）：纸的四条边是四条长直线。白纸放在白桌面上、
+///    周围有其他东西、几张纸叠在一起时也能找到
+/// 2. 找亮区（找边失败时）：纸张比桌面亮时，取最大的亮色区域——
+///    灰度 → 模糊 → Otsu 自动阈值 → 最大的亮色连通区域 → 每行最左、最右点的凸包 →
+///    四个方向上的极值点作为四个角 → 检查形状像不像一张纸
+///
+/// 都找不到（纸张占满整张照片、照片里没有纸）时返回 null，由调用方用默认框。
 class DocumentDetector {
-  const DocumentDetector({this.workingSize = 320});
+  const DocumentDetector({this.workingSize = 512});
 
-  /// 在这个尺寸（长边）上检测：角点误差约 1～2 px，也就是 0.5% 以内，速度足够快。
+  /// 在这个尺寸（长边）上检测：角点误差 1 像素左右，也就是 0.2% 左右，速度足够快。
   final int workingSize;
 
   Quad? detect(img.Image image) {
@@ -28,6 +33,26 @@ class DocumentDetector {
             interpolation: img.Interpolation.average,
           )
         : image;
+    final corners =
+        const PaperEdgeFinder().find(small) ?? _brightRegionCorners(small);
+    if (corners == null) return null;
+
+    final w = small.width;
+    final h = small.height;
+    Offset normalized(Offset p) => Offset(
+      ((p.dx + 0.5) / w).clamp(0.0, 1.0),
+      ((p.dy + 0.5) / h).clamp(0.0, 1.0),
+    );
+    return Quad(
+      normalized(corners[0]),
+      normalized(corners[1]),
+      normalized(corners[2]),
+      normalized(corners[3]),
+    );
+  }
+
+  /// 找亮区：纸张比桌面亮时，最大的亮色区域就是纸。返回左上、右上、右下、左下（像素坐标）。
+  static List<Offset>? _brightRegionCorners(img.Image small) {
     final w = small.width;
     final h = small.height;
     final gray = _blur(_luminance(small), w, h);
@@ -47,18 +72,7 @@ class DocumentDetector {
       _extreme(hull, (p) => p.dx + p.dy), // 右下
       _extreme(hull, (p) => p.dy - p.dx), // 左下
     ];
-    if (!_looksLikePaper(corners, paper.area)) return null;
-
-    Offset normalized(Offset p) => Offset(
-      ((p.dx + 0.5) / w).clamp(0.0, 1.0),
-      ((p.dy + 0.5) / h).clamp(0.0, 1.0),
-    );
-    return Quad(
-      normalized(corners[0]),
-      normalized(corners[1]),
-      normalized(corners[2]),
-      normalized(corners[3]),
-    );
+    return _looksLikePaper(corners, paper.area) ? corners : null;
   }
 
   static Uint8List _luminance(img.Image image) {
