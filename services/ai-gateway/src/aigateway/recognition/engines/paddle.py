@@ -19,15 +19,18 @@ from .base import EngineUnavailableError, blocks_from_paddle
 
 log = logging.getLogger(__name__)
 
-# mobile：开发机 CPU 上也能用；server：更准，适合 GPU 或 x86 服务器
+# mobile：CPU 上也能用；server：更准，适合 GPU 或 x86 服务器。
+# 公式模型是最慢的一环：实测 plus-S 整页 30 秒、plus-L 83 秒（M1 Pro CPU），识别结果基本相同
 _MODELS = {
     "mobile": {
         "text_detection_model_name": "PP-OCRv5_mobile_det",
         "text_recognition_model_name": "PP-OCRv5_mobile_rec",
+        "formula_recognition_model_name": "PP-FormulaNet_plus-S",
     },
     "server": {
         "text_detection_model_name": "PP-OCRv5_server_det",
         "text_recognition_model_name": "PP-OCRv5_server_rec",
+        "formula_recognition_model_name": "PP-FormulaNet_plus-L",
     },
 }
 
