@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
@@ -203,6 +204,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final showSample = ref.watch(serviceModeProvider) == ServiceMode.mock;
+    final mode = ref.watch(captureFlowProvider.select((s) => s.mode));
     final controller = _controller;
 
     // 取景界面是深色专属界面：整页用深色主题，文字、按钮、加载提示都自动取深色配色
@@ -222,8 +224,10 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                 onSample: showSample ? _useSample : null,
               ),
             if (_status == _CameraStatus.ready)
-              const IgnorePointer(
-                child: CustomPaint(painter: _FramePainter()),
+              IgnorePointer(
+                child: CustomPaint(
+                  painter: _FramePainter(page: mode == CaptureMode.page),
+                ),
               ),
             SafeArea(
               child: Padding(
@@ -240,13 +244,34 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                         ),
                         Expanded(
                           child: Center(
-                            child: _HintPill(text: l10n.captureHintFrame),
+                            child: _HintPill(
+                              text: mode == CaptureMode.page
+                                  ? l10n.captureHintPage
+                                  : l10n.captureHintFrame,
+                            ),
                           ),
                         ),
                         const SizedBox(width: AppSizes.minTouchTarget),
                       ],
                     ),
                     const Spacer(),
+                    _ModeSwitch(
+                      mode: mode,
+                      onChanged: _busy
+                          ? null
+                          : ref.read(captureFlowProvider.notifier).setMode,
+                    ),
+                    if (mode == CaptureMode.page)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.s),
+                        child: Text(
+                          l10n.capturePagePrivacy,
+                          style: context.textStyles.bodySmall?.copyWith(
+                            color: AppCameraColors.onBackgroundMuted,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: AppSpacing.l),
                     if (_status == _CameraStatus.ready)
                       _ShutterBar(
                         busy: _busy,
@@ -454,16 +479,82 @@ class _Placeholder extends StatelessWidget {
   }
 }
 
-/// 取景框：框外压暗，四角高亮。
+/// 单题 / 整页切换（capture.md「入口与模式」）。
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({required this.mode, required this.onChanged});
+
+  final CaptureMode mode;
+  final ValueChanged<CaptureMode>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppCameraColors.overlay,
+        borderRadius: AppRadii.pill,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xs),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (value, label) in [
+              (CaptureMode.single, l10n.captureModeSingle),
+              (CaptureMode.page, l10n.captureModePage),
+            ])
+              Semantics(
+                button: true,
+                selected: value == mode,
+                child: GestureDetector(
+                  onTap: onChanged == null ? null : () => onChanged!(value),
+                  child: AnimatedContainer(
+                    duration: context.motion(AppMotion.fast),
+                    curve: AppMotion.standard,
+                    constraints: const BoxConstraints(
+                      minHeight: AppSizes.minTouchTarget,
+                    ),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xl,
+                    ),
+                    decoration: BoxDecoration(
+                      color: value == mode
+                          ? AppCameraColors.onBackground
+                          : null,
+                      borderRadius: AppRadii.pill,
+                    ),
+                    child: Text(
+                      label,
+                      style: context.textStyles.titleSmall?.copyWith(
+                        color: value == mode
+                            ? AppCameraColors.background
+                            : AppCameraColors.onBackgroundMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 取景框：框外压暗，四角高亮。整页模式是 A4 竖版比例。
 class _FramePainter extends CustomPainter {
-  const _FramePainter();
+  const _FramePainter({required this.page});
+
+  final bool page;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final pageHeight = size.height * 0.72;
     final frame = Rect.fromCenter(
       center: size.center(Offset.zero),
-      width: size.width * 0.8,
-      height: size.height * 0.56,
+      width: page ? pageHeight / math.sqrt2 : size.width * 0.8,
+      height: page ? pageHeight : size.height * 0.56,
     );
     final rrect = RRect.fromRectAndRadius(
       frame,
@@ -496,5 +587,5 @@ class _FramePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FramePainter oldDelegate) => false;
+  bool shouldRepaint(_FramePainter oldDelegate) => oldDelegate.page != page;
 }

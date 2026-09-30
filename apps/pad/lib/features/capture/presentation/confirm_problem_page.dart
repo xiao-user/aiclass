@@ -13,6 +13,7 @@ import '../../../shared/widgets/problem_view.dart';
 import '../../mistakes/mistakes.dart';
 import '../../review/review.dart';
 import '../../tutor/tutor.dart';
+import '../domain/capture_models.dart';
 import 'capture_flow_controller.dart';
 
 /// 识别确认页：对照原图检查识别结果，可以修改文字、在多道题中选择。
@@ -102,7 +103,8 @@ class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
     final l10n = context.l10n;
     final state = ref.watch(captureFlowProvider);
     final problem = state.selectedProblem;
-    final processed = state.processed;
+    // 整页模式显示选中这道题裁出来的图，否则显示上传的图
+    final imageBytes = state.preview ?? state.processed?.bytes;
     final wide = context.windowSize.atLeastExpanded;
 
     // 离开页面前流程已被重置：保持加载状态，避免闪一下"没有识别到题目"
@@ -119,20 +121,24 @@ class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
       );
     }
 
-    final image = processed == null
+    final image = imageBytes == null
         ? const SizedBox.shrink()
         : AppCard(
             padding: EdgeInsets.zero,
             child: InteractiveViewer(
               maxScale: 4,
-              child: Image.memory(processed.bytes, fit: BoxFit.contain),
+              child: Image.memory(imageBytes, fit: BoxFit.contain),
             ),
           );
 
     final details = ListView(
       padding: EdgeInsets.zero,
       children: [
-        if (state.problems.length > 1) ...[
+        if (state.selected?.needsReview ?? false) ...[
+          AppCallout(tone: AppTone.hint, message: l10n.confirmNeedsReview),
+          const SizedBox(height: AppSpacing.l),
+        ],
+        if (state.mode == CaptureMode.single && state.problems.length > 1) ...[
           Text(
             l10n.confirmMultipleProblems(state.problems.length),
             style: context.textStyles.titleMedium,

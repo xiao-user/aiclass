@@ -1,13 +1,14 @@
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' show Offset;
+import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 
 import '../../../core/error/app_exception.dart';
 import '../domain/capture_models.dart';
+import 'document_detector.dart';
 
 /// 设备端图片处理（docs/product/features/capture.md「设备端处理」）。
 ///
@@ -27,8 +28,10 @@ class ImagePipeline {
   static const double overexposedThreshold = 235;
 
   /// 解码、按拍摄方向摆正、预缩放。
-  Future<PreparedImage> prepare(Uint8List raw) =>
-      Isolate.run(() => _prepare(raw));
+  ///
+  /// [detectDocument]：顺带找出纸张的四个角（整页模式），结果放在 [PreparedImage.document]。
+  Future<PreparedImage> prepare(Uint8List raw, {bool detectDocument = false}) =>
+      Isolate.run(() => _prepare(raw, detectDocument));
 
   Future<PreparedImage> rotateClockwise(PreparedImage image) =>
       Isolate.run(() => _rotate(image.bytes));
@@ -40,7 +43,7 @@ class ImagePipeline {
     bool enhance = true,
   }) => Isolate.run(() => _process(image.bytes, quad, enhance));
 
-  static PreparedImage _prepare(Uint8List raw) {
+  static PreparedImage _prepare(Uint8List raw, bool detectDocument) {
     final decoded = img.decodeImage(raw);
     if (decoded == null) {
       throw const UnknownException('unsupported image format');
@@ -50,6 +53,7 @@ class ImagePipeline {
       bytes: img.encodeJpg(image, quality: 92),
       width: image.width,
       height: image.height,
+      document: detectDocument ? const DocumentDetector().detect(image) : null,
     );
   }
 
@@ -144,6 +148,39 @@ class ImagePipeline {
       isDark: mean < darkThreshold,
       isOverexposed: mean > overexposedThreshold,
     );
+  }
+
+  /// 按相对位置（0～1）从整页里裁出一道题，存进错题本用（整页模式）。
+  Future<Uint8List> cropRegion(Uint8List page, Rect region) =>
+      Isolate.run(() => _cropRegion(page, region));
+
+  static Uint8List _cropRegion(Uint8List bytes, Rect region) {
+    final page = img.decodeImage(bytes);
+    if (page == null) {
+      throw const UnknownException('unsupported image format');
+    }
+    // 四周留一点边，题号、括号不会被切掉
+    const margin = 0.01;
+    final left = ((region.left - margin) * page.width)
+        .clamp(0, page.width - 1)
+        .round();
+    final top = ((region.top - margin) * page.height)
+        .clamp(0, page.height - 1)
+        .round();
+    final right = ((region.right + margin) * page.width)
+        .clamp(left + 1, page.width)
+        .round();
+    final bottom = ((region.bottom + margin) * page.height)
+        .clamp(top + 1, page.height)
+        .round();
+    final cropped = img.copyCrop(
+      page,
+      x: left,
+      y: top,
+      width: right - left,
+      height: bottom - top,
+    );
+    return img.encodeJpg(cropped, quality: uploadJpegQuality);
   }
 
   static img.Image _limit(img.Image image, int maxSide) {

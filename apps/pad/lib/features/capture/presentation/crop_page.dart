@@ -26,6 +26,21 @@ class _CropPageState extends ConsumerState<CropPage> {
   Timer? _slowTimer;
 
   @override
+  void initState() {
+    super.initState();
+    // 整页模式自动找到了纸张四角：告诉学生"已经帮你框好了"
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !ref.read(captureFlowProvider).autoFramed) return;
+      showAppToast(
+        context,
+        context.l10n.cropAutoFramed,
+        tone: AppTone.brand,
+        icon: Icons.auto_awesome_outlined,
+      );
+    });
+  }
+
+  @override
   void dispose() {
     _slowTimer?.cancel();
     super.dispose();
@@ -86,11 +101,18 @@ class _CropPageState extends ConsumerState<CropPage> {
     _slowTimer?.cancel();
     if (!mounted) return;
     setState(() => _slow = false);
-    if (ok) {
-      await context.push(AppRoutes.confirm);
-    } else {
+    if (!ok) {
       _showError();
+      return;
     }
+    final result = ref.read(captureFlowProvider);
+    if (result.mode == CaptureMode.page && result.recognized.length > 1) {
+      await context.push(AppRoutes.pick);
+      return;
+    }
+    // 整页只认出一道题：跳过选题页，直接裁出这道题
+    if (result.mode == CaptureMode.page) await flow.choose(0);
+    if (mounted) await context.push(AppRoutes.confirm);
   }
 
   void _showError() {
@@ -112,6 +134,7 @@ class _CropPageState extends ConsumerState<CropPage> {
     final flow = ref.read(captureFlowProvider.notifier);
     final prepared = state.prepared;
     final quad = state.quad;
+    final page = state.mode == CaptureMode.page;
 
     return Theme(
       data: AppTheme.dark(),
@@ -119,7 +142,7 @@ class _CropPageState extends ConsumerState<CropPage> {
         backgroundColor: AppCameraColors.background,
         appBar: AppBar(
           backgroundColor: AppCameraColors.background,
-          title: Text(l10n.cropTitle),
+          title: Text(page ? l10n.cropTitlePage : l10n.cropTitle),
           actions: [
             AppIconButton(
               tooltip: l10n.cropRotate,
@@ -147,6 +170,8 @@ class _CropPageState extends ConsumerState<CropPage> {
             if (state.busy)
               BusyOverlay(
                 message: switch (state.stage) {
+                  CaptureStage.recognizing when page =>
+                    l10n.captureRecognizingPage,
                   CaptureStage.recognizing when _slow =>
                     l10n.captureRecognizingSlow,
                   CaptureStage.recognizing => l10n.captureRecognizing,
@@ -158,8 +183,10 @@ class _CropPageState extends ConsumerState<CropPage> {
         bottomNavigationBar: AppActionBar(
           // 用 Builder 取到上面 Theme(dark) 的文字样式，否则会用到外层浅色主题的深色字
           leading: Builder(
-            builder: (context) =>
-                Text(l10n.cropHint, style: context.textStyles.bodyMedium),
+            builder: (context) => Text(
+              page ? l10n.cropHintPage : l10n.cropHint,
+              style: context.textStyles.bodyMedium,
+            ),
           ),
           actions: [
             AppButton.outline(

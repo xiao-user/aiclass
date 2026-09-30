@@ -57,11 +57,15 @@ class PreparedImage {
     required this.bytes,
     required this.width,
     required this.height,
+    this.document,
   });
 
   final Uint8List bytes;
   final int width;
   final int height;
+
+  /// 自动找到的纸张四角（整页模式）；没找到时为 null。
+  final Quad? document;
 
   double get aspectRatio => width / height;
 }
@@ -103,10 +107,62 @@ class ImageQuality {
   bool get acceptable => !isBlurry && !isDark && !isOverexposed;
 }
 
-class RecognitionResult {
-  const RecognitionResult({required this.problems});
+/// 识题结果中的一道题：题目本身，加上识别过程的信息（ai-protocol.md §3 `recognition`）。
+class RecognizedProblem {
+  const RecognizedProblem(
+    this.problem, {
+    this.label,
+    this.section,
+    this.region,
+    this.confidence = 1,
+  });
 
-  final List<Problem> problems;
+  final Problem problem;
+
+  /// 印刷的题号，例如 "5"。
+  final String? label;
+
+  /// 所在的大题标题，例如"二、填空题"。
+  final String? section;
+
+  /// 这道题在整页图片中的位置，取值 0～1。
+  final Rect? region;
+
+  final double confidence;
+
+  /// 识别置信度低于 0.8：确认页提醒学生核对题目（capture.md「异常与边界」）。
+  bool get needsReview => confidence < 0.8;
+
+  RecognizedProblem withProblem(Problem value) => RecognizedProblem(
+    value,
+    label: label,
+    section: section,
+    region: region,
+    confidence: confidence,
+  );
+}
+
+/// 网关矫正后的整页图片（整页模式）。有它时，各题的 [RecognizedProblem.region] 相对于它。
+class RecognizedPage {
+  const RecognizedPage({
+    required this.bytes,
+    required this.width,
+    required this.height,
+  });
+
+  final Uint8List bytes;
+  final int width;
+  final int height;
+}
+
+class RecognitionResult {
+  const RecognitionResult({required this.problems, this.page});
+
+  final List<RecognizedProblem> problems;
+  final RecognizedPage? page;
 }
 
 enum CaptureSource { camera, gallery, handwriting, sample }
+
+/// 单题：只上传框选的这道题；整页：上传整页，由网关切题（capture.md「整页拍题流程」）。
+enum CaptureMode { single, page }

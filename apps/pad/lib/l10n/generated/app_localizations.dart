@@ -646,6 +646,36 @@ abstract class AppLocalizations {
   /// **'题目有点长，马上就好…'**
   String get captureRecognizingSlow;
 
+  /// No description provided for @captureModeSingle.
+  ///
+  /// In zh, this message translates to:
+  /// **'单题'**
+  String get captureModeSingle;
+
+  /// No description provided for @captureModePage.
+  ///
+  /// In zh, this message translates to:
+  /// **'整页'**
+  String get captureModePage;
+
+  /// No description provided for @captureHintPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'把整页放进框里'**
+  String get captureHintPage;
+
+  /// No description provided for @capturePagePrivacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'整页会上传整张照片，用来把题目分开'**
+  String get capturePagePrivacy;
+
+  /// No description provided for @captureRecognizingPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在识别整页，会把每道题分开…'**
+  String get captureRecognizingPage;
+
   /// No description provided for @cameraPermissionTitle.
   ///
   /// In zh, this message translates to:
@@ -681,6 +711,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'拖动四个角，把题目框进来'**
   String get cropHint;
+
+  /// No description provided for @cropTitlePage.
+  ///
+  /// In zh, this message translates to:
+  /// **'框出整页'**
+  String get cropTitlePage;
+
+  /// No description provided for @cropHintPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动四个角，对准纸张的边'**
+  String get cropHintPage;
+
+  /// No description provided for @cropAutoFramed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已自动框出整页，不准的话拖动四个角调整'**
+  String get cropAutoFramed;
 
   /// No description provided for @cropRotate.
   ///
@@ -795,6 +843,42 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已保存到错题本'**
   String get confirmSavedToMistakes;
+
+  /// No description provided for @confirmNeedsReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'有些地方可能没认清，对照原图看一眼题目对不对'**
+  String get confirmNeedsReview;
+
+  /// No description provided for @pickTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选一道题'**
+  String get pickTitle;
+
+  /// No description provided for @pickHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点框里或右边列表中你想问的那道题'**
+  String get pickHint;
+
+  /// No description provided for @pickQuestionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {label} 题'**
+  String pickQuestionLabel(String label);
+
+  /// No description provided for @pickQuestionUnnumbered.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {index} 道'**
+  String pickQuestionUnnumbered(int index);
+
+  /// No description provided for @pickRecropSingle.
+  ///
+  /// In zh, this message translates to:
+  /// **'切得不对？按单题重新框'**
+  String get pickRecropSingle;
 
   /// No description provided for @handwriteTitle.
   ///

@@ -8,6 +8,7 @@ abstract final class AppRoutes {
   static const home = '/home';
   static const capture = '/home/capture';
   static const crop = '/home/crop';
+  static const pick = '/home/pick';
   static const confirm = '/home/confirm';
   static const handwrite = '/home/handwrite';
   static const diagnosis = '/home/diagnosis';

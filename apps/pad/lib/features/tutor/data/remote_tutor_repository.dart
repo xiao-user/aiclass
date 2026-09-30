@@ -36,14 +36,28 @@ class RemoteTutorRepository implements TutorRepository {
     'input': input.toJson(),
   });
 
-  /// 网关自己保存会话状态，客户端恢复时无需重放。
+  /// 网关还有这个会话时什么也不做；没有时（重启、缓存过期）按历史输入重建
+  /// （ai-protocol.md 4.8）。尽力而为：失败时下一次发送会收到 session_not_found。
   @override
   Future<void> restore({
     required String sessionId,
     required Problem problem,
     required TutorContext context,
     required List<StudentInput> history,
-  }) async {}
+  }) async {
+    try {
+      await _dio.post<void>(
+        '/v1/tutor/sessions/$sessionId/restore',
+        data: {
+          'problem': problem.toJson(),
+          'context': context.toJson(),
+          'history': [for (final input in history) input.toJson()],
+        },
+      );
+    } on DioException {
+      // 恢复失败不拦着学生看已有的对话
+    }
+  }
 
   @override
   Future<void> cancel(String sessionId) async {

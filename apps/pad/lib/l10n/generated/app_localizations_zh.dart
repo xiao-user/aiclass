@@ -295,6 +295,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get captureRecognizingSlow => '题目有点长，马上就好…';
 
   @override
+  String get captureModeSingle => '单题';
+
+  @override
+  String get captureModePage => '整页';
+
+  @override
+  String get captureHintPage => '把整页放进框里';
+
+  @override
+  String get capturePagePrivacy => '整页会上传整张照片，用来把题目分开';
+
+  @override
+  String get captureRecognizingPage => '正在识别整页，会把每道题分开…';
+
+  @override
   String get cameraPermissionTitle => '需要相机权限';
 
   @override
@@ -312,6 +327,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cropHint => '拖动四个角，把题目框进来';
+
+  @override
+  String get cropTitlePage => '框出整页';
+
+  @override
+  String get cropHintPage => '拖动四个角，对准纸张的边';
+
+  @override
+  String get cropAutoFramed => '已自动框出整页，不准的话拖动四个角调整';
 
   @override
   String get cropRotate => '旋转';
@@ -371,6 +395,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get confirmSavedToMistakes => '已保存到错题本';
+
+  @override
+  String get confirmNeedsReview => '有些地方可能没认清，对照原图看一眼题目对不对';
+
+  @override
+  String get pickTitle => '选一道题';
+
+  @override
+  String get pickHint => '点框里或右边列表中你想问的那道题';
+
+  @override
+  String pickQuestionLabel(String label) {
+    return '第 $label 题';
+  }
+
+  @override
+  String pickQuestionUnnumbered(int index) {
+    return '第 $index 道';
+  }
+
+  @override
+  String get pickRecropSingle => '切得不对？按单题重新框';
 
   @override
   String get handwriteTitle => '手写提问';
