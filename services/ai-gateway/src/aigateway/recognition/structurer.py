@@ -23,6 +23,8 @@ _PUNCT_IN_FORMULA = re.compile(r"\s*([。．，,；;])\s*$")
 # 选项字母前可以紧跟上一个选项的数字（A.-2B.0），但不能紧跟字母（避免把 △ABC. 里的 C 当成选项）
 _OPTION_MARK = re.compile(r"(?:(?<![A-Za-z])([A-D])\s*[.．、]|[（(]\s*([A-D])\s*[)）])")
 _CHOICE_PAREN = re.compile(r"[（(]\s*[)）]|[（(]\s*$")
+_REPEATED_FORMULA = re.compile(r"(\$[^$]+\$)(?:\s*\1)+")
+_TRAILING_BLANK = re.compile(r"(=\$|=|是|为)\s*([。．.]?)$")
 _BLANK_ARTIFACT = re.compile(r"(?<=\$)\s*[O〇]\s*(?=[。．.，,]|$)")
 _CJK = re.compile(r"[\u4e00-\u9fff（），。：；？！、]")
 
@@ -121,6 +123,9 @@ def structure(region: QuestionRegion) -> QuestionDraft:
     elif "填空" in section or "___" in stem:
         kind = ProblemType.fill
         stem = _BLANK_ARTIFACT.sub(" ____ ", stem)
+        if "___" not in stem:
+            # 横线没认出来：以"="、"是"、"为"结尾的，空就在末尾
+            stem = _TRAILING_BLANK.sub(r"\1 ____\2", stem.rstrip())
     else:
         kind = ProblemType.solve
 
@@ -192,7 +197,10 @@ def _clean(text: str) -> str:
             suffix, body = trailing.group(1), body[: trailing.start()]
         return f"{prefix}${body}${suffix}" if body.strip() else prefix + suffix
 
-    return re.sub(r"[ \t]{2,}", " ", _FORMULA.sub(fix, text))
+    text = _FORMULA.sub(fix, text)
+    # 照片上文字行和公式区域重叠时，同一个公式会被认出两次：$A$ $A$ → $A$
+    text = _REPEATED_FORMULA.sub(r"\1", text)
+    return re.sub(r"[ \t]{2,}", " ", text)
 
 
 def latex_sane(text: str) -> bool:

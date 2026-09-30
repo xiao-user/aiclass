@@ -90,6 +90,29 @@ def test_single_mode_without_numbers_is_one_question():
     assert draft.type == ProblemType.solve
 
 
+def _single(text: str, section: str | None = None):
+    layout = PageLayout(
+        image=np.zeros((200, 800, 3), np.uint8),
+        blocks=[LayoutBlock("text", (0, 0, 800, 40), text)],
+        engine="fake",
+    )
+    region = segment(layout, single=False)[0]
+    region.section = section
+    return structure(region)
+
+
+def test_repeated_formula_from_photo_is_collapsed():
+    # 实测：倾斜照片上 PP-StructureV3 会把同一个行内公式输出两次
+    draft = _single("2.计算$(-3)^{2}$ $(-3)^{2}$ 的结果是（\nA.$x=-2$ $x=-2$B.$x=2$")
+    assert draft.stem == "计算$(-3)^{2}$ 的结果是（　　）"
+    assert draft.options[0] == ("a", "$x=-2$")
+
+
+def test_lost_blank_at_end_of_fill_question_is_restored():
+    assert _single("4.分解因式：$x^{2}-9=$", "二、填空题").stem == "分解因式：$x^{2}-9=$ ____"
+    assert _single("5.则该商品的标价是。", "二、填空题").stem == "则该商品的标价是 ____。"
+
+
 def test_two_questions_merged_in_one_block_are_split():
     layout = PageLayout(
         image=np.zeros((400, 800, 3), np.uint8),
