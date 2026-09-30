@@ -116,6 +116,21 @@ class InkController extends ChangeNotifier {
     _apply(_AddStroke(stroke));
   }
 
+  /// 原生画布写完了一笔：按当前的颜色和粗细记入笔迹，可以撤销（docs/tech/native-ink.md）。
+  InkStroke commitStroke(String id, List<InkPoint> points) {
+    final stroke = InkStroke(
+      id: id,
+      points: List.unmodifiable(points),
+      color: color,
+      width: width,
+    );
+    _apply(_AddStroke(stroke));
+    return stroke;
+  }
+
+  /// 橡皮经过这个位置：擦掉碰到的笔迹，可以撤销。原生画布的橡皮也走这里。
+  void eraseAt(Offset position) => _eraseAt(position);
+
   /// 载入已保存的笔迹（不进入撤销历史，也不触发 [onCommitted]）。
   void load(List<InkStroke> strokes) {
     _strokes

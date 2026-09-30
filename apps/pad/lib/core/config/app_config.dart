@@ -9,6 +9,8 @@ enum AppEnvironment { dev, staging, prod }
 /// - `USE_MOCK`：是否使用模拟服务，默认 dev 为 true，其余为 false
 /// - `SEED_DEMO`：首次启动是否填充示例数据，默认 dev 为 true
 /// - `APP_VERSION`：随请求上报的版本号
+/// - `NATIVE_INK`：是否使用原生低延迟手写，默认 true；设为 false 可以对比、排查问题
+///   （docs/tech/native-ink.md）
 class AppConfig {
   const AppConfig({
     required this.environment,
@@ -16,6 +18,7 @@ class AppConfig {
     required this.useMockServices,
     required this.seedDemoData,
     required this.appVersion,
+    required this.nativeInk,
   });
 
   factory AppConfig.fromEnvironment() {
@@ -41,6 +44,7 @@ class AppConfig {
         'APP_VERSION',
         defaultValue: '0.1.0',
       ),
+      nativeInk: const bool.fromEnvironment('NATIVE_INK', defaultValue: true),
     );
   }
 
@@ -49,6 +53,7 @@ class AppConfig {
   final bool useMockServices;
   final bool seedDemoData;
   final String appVersion;
+  final bool nativeInk;
 
   bool get isProduction => environment == AppEnvironment.prod;
 

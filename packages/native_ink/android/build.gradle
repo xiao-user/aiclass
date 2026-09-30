@@ -1,0 +1,58 @@
+group = "com.aiclass.native_ink"
+version = "1.0-SNAPSHOT"
+
+buildscript {
+    ext.kotlin_version = "2.1.0"
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath("com.android.tools.build:gradle:8.9.1")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version")
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: "com.android.library"
+apply plugin: "kotlin-android"
+
+android {
+    namespace = "com.aiclass.native_ink"
+
+    compileSdk = 36
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_11
+    }
+
+    sourceSets {
+        main.java.srcDirs += "src/main/kotlin"
+    }
+
+    defaultConfig {
+        minSdk = 24
+    }
+
+    dependencies {
+        // Jetpack Ink：正在写的一笔用前缓冲低延迟渲染（安卓 10 及以上），写完的笔迹自绘
+        implementation("androidx.ink:ink-authoring:1.0.0")
+        implementation("androidx.ink:ink-brush:1.0.0")
+        implementation("androidx.ink:ink-rendering:1.0.0")
+        implementation("androidx.ink:ink-strokes:1.0.0")
+        // 运动预测：提前画出笔尖接下来的位置，进一步降低感知延迟
+        implementation("androidx.input:input-motionprediction:1.0.0")
+    }
+}

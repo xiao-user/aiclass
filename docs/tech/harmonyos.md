@@ -28,6 +28,7 @@
 | webview_flutter | 插件 | 有 OpenHarmony 适配版本（基于 ArkWeb），需在适配时验证 |
 | connectivity_plus | 插件 | 需在适配时确认；不可用时 `isOnlineProvider` 会退化为"在线"，不影响主流程 |
 | flutter_secure_storage | 插件 | 需在适配时确认；不可用时为 `SecureStore` 写一个基于鸿蒙关键资产存储（Asset Store Kit）的实现 |
+| native_ink | 同仓库插件（`packages/native_ink`） | 目前没有鸿蒙实现：鸿蒙上 `isAvailable` 返回 false，自动使用 Flutter 版画布，不影响功能；M2 补 Pen Kit 实现（见 [native-ink.md](native-ink.md)） |
 
 "需在适配时验证"指：适配版本存在，但具体版本号与本工程的依赖版本是否匹配，要在 M2 开工时逐个确认。
 
@@ -43,7 +44,7 @@
 
 | 能力 | 用途 |
 |---|---|
-| Pen Kit（手写笔服务） | 替换草稿纸的 Flutter 实现，获得更低的书写延迟 |
+| Pen Kit（手写笔服务） | 给 `packages/native_ink` 补鸿蒙实现，草稿纸和手写提问获得更低的书写延迟（iPad、安卓已用原生组件） |
 | 平行视界 / 分屏 | 布局已按窗口宽度适配，需实测各分屏比例 |
 | 华为账号 | 家长登录（可选） |
 | 健康使用设备 / 儿童模式 | 与系统级的时长管控配合 |

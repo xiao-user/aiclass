@@ -39,6 +39,10 @@ dependencies:
   math_expressions: ^3.2.0
   webview_flutter: ^4.13.1
 
+  # 原生低延迟手写（同仓库的插件，见 docs/tech/native-ink.md）
+  native_ink:
+    path: ../../packages/native_ink
+
   # 基础工具
   crypto: ^3.0.6
   intl: any

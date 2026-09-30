@@ -12,6 +12,8 @@ aiclass/
 ├── docs/                 产品方案、Pad 交互规范、各功能落地方案、技术架构、AI 协议、鸿蒙适配
 ├── apps/
 │   └── pad/              学生使用的 Pad App（Flutter，iPad / 安卓平板，M2 起支持鸿蒙）
+├── packages/
+│   └── native_ink/       原生低延迟手写插件（iPad PencilKit / 安卓 Jetpack Ink），可被其他 Flutter 工程复用
 ├── services/
 │   └── ai-gateway/       AI 网关（Python）：通用 AI 运行时、引导讲题、题目识别
 └── CLAUDE.md             给 AI 编程助手的项目约定

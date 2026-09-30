@@ -14,6 +14,9 @@ import 'ink_models.dart';
 class InkCanvas extends StatefulWidget {
   const InkCanvas({super.key, required this.controller, this.showGrid = true});
 
+  /// 草稿纸网格的间距（原生画布下面的网格也用它）。
+  static const gridStep = 32.0;
+
   final InkController controller;
   final bool showGrid;
 
@@ -206,7 +209,7 @@ class _CommittedPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final grid = gridColor;
     if (grid != null) {
-      const step = 32.0;
+      const step = InkCanvas.gridStep;
       final linePaint = Paint()
         ..color = grid
         ..strokeWidth = 1;

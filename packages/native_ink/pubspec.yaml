@@ -1,0 +1,27 @@
+name: native_ink
+description: 原生低延迟手写画布：iOS 用 PencilKit，安卓用 Jetpack Ink。不依赖 App 的任何代码，笔迹用简单的数据格式交换。
+version: 0.1.0
+publish_to: none
+
+environment:
+  # 与 App 一致：鸿蒙版 Flutter 的基线是 3.35（docs/tech/harmonyos.md）
+  sdk: ">=3.9.0 <4.0.0"
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.aiclass.native_ink
+        pluginClass: NativeInkPlugin
+      ios:
+        pluginClass: NativeInkPlugin

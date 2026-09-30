@@ -155,7 +155,7 @@ app  →  features  →  shared  →  design_system / core
 
 | 能力 | 当前实现 | 以后替换 |
 |---|---|---|
-| 手写 | `shared/ink`：Flutter 绘制，压力感应、防误触、撤销重做 | M2 换原生组件（PencilKit / Jetpack Ink / 鸿蒙 Pen Kit），保留 `InkController` 接口 |
+| 手写 | `shared/ink`：`InkSurface` 在 iPad / 安卓平板上用原生低延迟组件（`packages/native_ink`：PencilKit / Jetpack Ink），其他平台和原生出错时用 Flutter 绘制；笔迹数据、撤销重做、橡皮、防误触都在 `InkController`（[native-ink.md](native-ink.md)） | 鸿蒙 Pen Kit（M2） |
 | 拍照 | `camera` 插件；无相机时走相册，开发环境可用示例图片 | M2 加实时边缘检测与自动拍摄 |
 | 图片处理 | `ImagePipeline`：纯 Dart（`image` 包），isolate 中完成矫正、质量检查、增强、压缩 | 去阴影、曲面矫正可换原生实现，接口不变 |
 | 题目识别 | `RecognitionRepository`：远程网关 / 模拟 | — |

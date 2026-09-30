@@ -749,6 +749,13 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.0.5"
+  native_ink:
+    dependency: "direct main"
+    description:
+      path: "../../packages/native_ink"
+      relative: true
+    source: path
+    version: "0.1.0"
   nested:
     dependency: transitive
     description:

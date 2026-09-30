@@ -9,6 +9,7 @@ import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/ink/ink_canvas.dart';
 import '../../../shared/ink/ink_controller.dart';
+import '../../../shared/ink/ink_surface.dart';
 import '../../../shared/ink/ink_toolbar.dart';
 import '../domain/capture_models.dart';
 import 'capture_flow_controller.dart';
@@ -89,7 +90,7 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
                 Expanded(
                   child: ClipRRect(
                     borderRadius: AppRadii.card,
-                    child: InkCanvas(
+                    child: InkSurface(
                       key: _canvasKey,
                       controller: _ink,
                       showGrid: false,

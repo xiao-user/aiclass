@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 开发包、性能测试包：允许用明文 HTTP 连接开发用的 AI 网关（adb reverse 转发的 localhost，或者局域网地址）。
+     正式包（release）不引用这个文件，仍然只允许 HTTPS。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -59,6 +59,8 @@ InkSurface（按平台选择实现）
 - 防误触：开启"只用笔书写"时 `drawingPolicy = .pencilOnly`
 - 第一次检测到 Apple Pencil 时通知 Dart，自动开启防误触（与 Flutter 版行为一致）
 - 橡皮模式：关闭 PencilKit 的绘制手势，改用自己的手势把位置发给 Dart
+- 已知问题：工具切换是异步到达的，点完橡皮立刻（几十毫秒内）落笔时，这一次触摸可能既不写也不擦，抬笔再擦即可。改进方向是让橡皮手势一直跟踪触摸、只在橡皮模式下上报，待真机验证后再合入
+- 防误触对橡皮同样有效：开启"只用笔书写"后，橡皮只响应笔，手掌碰到画布不会擦掉笔迹
 - 固定浅色外观：PencilKit 默认会在深色模式下反转笔迹颜色，颜色统一由 Dart 按主题决定
 - 笔迹 ID：原生维护一个与 `drawing.strokes` 顺序一致的 ID 数组
 - 压力：用笔迹点的粗细换算成 0～1 保存，载入时按同一公式换算回来，保存前后笔迹一致
@@ -70,6 +72,7 @@ InkSurface（按平台选择实现）
 - `requestUnbufferedDispatch` 获取不经合并的触摸事件
 - 平台视图使用 Hybrid Composition（`initExpensiveAndroidView`）：前缓冲渲染要求视图在真实的窗口层级里
 - 防误触：开启"只用笔书写"时忽略手指触摸
+- 切到橡皮、开启防误触时，取消已经按下、正在写的那一笔（否则它会一直停在"正在写"的图层上）
 
 ### 鸿蒙：Pen Kit（M2）
 
@@ -77,15 +80,16 @@ InkSurface（按平台选择实现）
 
 ## 6. 降级
 
-- 平台不支持时，自动使用 Flutter 版 `InkCanvas`
-- 原生视图创建失败时，自动退回 Flutter 版，并记录日志
-- 开发者选项里可以关闭"原生手写"，方便对比和排查问题
+- 平台不支持（含鸿蒙、测试环境）时，使用 Flutter 版 `InkCanvas`
+- 原生画布出错（安卓上视图创建失败，或者任何一条命令执行失败）时，当场换成 Flutter 版，本次运行不再尝试原生版，并记录日志（`ink` 模块）。已写的笔迹都在 `InkController` 里，不会丢
+- 启动参数 `--dart-define=NATIVE_INK=false` 关闭原生手写，方便对比和排查问题
+- 启动后第一次用到画布时，日志里记录用的是哪一种（`native ink on` / `unavailable` / `off`）
 
 ## 7. 测试
 
 | 层 | 方法 |
 |---|---|
-| Dart | `InkController` 与通道协议的单元测试（假通道） |
-| iOS | 模拟器上用鼠标书写：笔迹、颜色粗细、撤销重做、橡皮、退出再进入后恢复 |
-| 安卓 | 编译通过；延迟和压感在真机上验证 |
+| Dart | 插件：通道协议、命令排队、命令失败上报（`packages/native_ink/test`）；App：`NativeInkCanvas` 与 `InkController` 的同步、出错退回 Flutter 版、启动参数（`test/shared/ink/native_ink_canvas_test.dart`，用假的平台视图代替 PencilKit） |
+| iOS | 模拟器上用触摸书写：笔迹、颜色、撤销重做、橡皮、撤销橡皮、清空 |
+| 安卓 | 编译通过；书写、延迟和压感在真机上验证 |
 | 延迟 | 240 fps 慢动作录像，数笔尖与笔迹末端之间差几帧 |
