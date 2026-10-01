@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -336,12 +337,23 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     });
     try {
       final file = await controller.takePicture();
-      await _load(await file.readAsBytes(), CaptureSource.camera, live: live);
+      final bytes = await file.readAsBytes();
+      // 原始照片不保存（capture.md「隐私」）：相机插件把照片写在缓存目录里，读出来就删掉
+      await _deleteQuietly(file.path);
+      await _load(bytes, CaptureSource.camera, live: live);
     } on CameraException catch (e) {
       _log.warning('takePicture failed: ${e.code}');
       _showError();
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deleteQuietly(String path) async {
+    try {
+      await File(path).delete();
+    } on FileSystemException catch (e) {
+      _log.info('delete photo failed: ${e.message}');
     }
   }
 
