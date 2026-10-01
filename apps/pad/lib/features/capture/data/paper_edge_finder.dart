@@ -486,6 +486,16 @@ class _EdgeMap {
       redGreen[i] = r - g;
       yellowBlue[i] = (r + g) / 2 - b;
     }
+    // 光线暗、对比度低的照片，亮度范围窄，纸边的梯度跟着变小，会低于下面按正常照片
+    // 定的阈值。先把亮度范围拉开到正常照片的水平（颜色通道同样放大）
+    final gain = _contrastGain(lum);
+    if (gain > 1) {
+      for (var i = 0; i < n; i++) {
+        lum[i] *= gain;
+        redGreen[i] *= gain;
+        yellowBlue[i] *= gain;
+      }
+    }
     final channels = [
       for (final c in [lum, redGreen, yellowBlue]) _blur(c, w, h, blurSigma),
     ];
@@ -669,6 +679,18 @@ class _EdgeMap {
     final ratio = worst / 10;
     return 1 / (1 + ratio * ratio * ratio * ratio);
   }
+
+  /// 亮度范围（2% 到 98% 分位）拉到 [_normalSpan] 要放大几倍；正常照片不放大，最多放大 4 倍。
+  /// 真机照片（test/fixtures/paper）的亮度范围都在 200 以上。
+  static double _contrastGain(Float32List lum) {
+    final sample = <double>[for (var i = 0; i < lum.length; i += 7) lum[i]]
+      ..sort();
+    final span =
+        sample[sample.length * 98 ~/ 100] - sample[sample.length * 2 ~/ 100];
+    return (_normalSpan / math.max(span, 1)).clamp(1.0, 4.0);
+  }
+
+  static const double _normalSpan = 180;
 
   static double _median(List<double> values) {
     values.sort();
