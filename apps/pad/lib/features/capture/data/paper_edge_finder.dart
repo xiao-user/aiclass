@@ -49,9 +49,13 @@ class PaperEdgeFinder {
       (1.5 * math.max(width, height) / 512).clamp(0.7, 1.5);
 
   /// 最好的四边形打分低于这个值就当没找到：宁可不框，也不乱框。
-  /// 真机照片（test/fixtures/paper）上框对了的得分都在 0.08 以上；模糊没调好时
-  /// 框错的（拼到桌沿、文字行上）不到 0.01。
-  static const double _minScore = 0.03;
+  /// 真机照片（test/fixtures/paper）和它们调暗、加噪点、弄糊、拉近后，框对了的得分都在
+  /// 0.09 以上；没有纸的画面里，电脑和风扇之间的一块白桌面能拼出 0.05 的四边形。
+  static const double _minScore = 0.06;
+
+  /// 梯度超过噪声水平的几倍才算边缘。取 4 时，照片稍有噪点（晚上台灯下）白纸白桌的
+  /// 淡纸边就断成一截一截的，找不到；取 3 没有多出错框（见 document_detector_test）。
+  static const double _noiseMultiple = 3;
 
   /// 边缘强度达到这个值（每像素变化的灰度级）时投满一票；更淡的边按比例投票。
   /// 取得低一些：白纸白桌的纸边只有 2～4，不能输给对比强烈的文字。
@@ -95,6 +99,10 @@ class PaperEdgeFinder {
   /// 纸张面积占照片的比例范围。
   static const double _minArea = 0.08;
   static const double _maxArea = 0.98;
+
+  /// 长宽比上限（两组对边的平均长度之比）。A4 是 1.41，斜着拍时透视会把它拉长或压扁，
+  /// 真机照片里在 1.0～1.3 之间；电脑掌托、桌沿围出来的长条有 4:1。
+  static const double _maxAspect = 3;
 
   /// 每条边至少这么大比例的长度上有边缘。
   static const double _minSideSupport = 0.35;
@@ -272,6 +280,17 @@ class PaperEdgeFinder {
     if (area == null) return null;
     final fraction = area / (w * h);
     if (fraction < _minArea || fraction > _maxArea) return null;
+    final across =
+        ((corners[1] - corners[0]).distance +
+            (corners[2] - corners[3]).distance) /
+        2;
+    final down =
+        ((corners[3] - corners[0]).distance +
+            (corners[2] - corners[1]).distance) /
+        2;
+    if (math.max(across, down) > _maxAspect * math.min(across, down)) {
+      return null;
+    }
 
     var product = 1.0;
     for (var i = 0; i < 4; i++) {
@@ -545,7 +564,10 @@ class _EdgeMap {
     // 键盘、衣服这类纹理抬高，阈值跟着变高，白纸白桌的淡边就丢了
     final sample = <double>[for (var i = 0; i < n; i += 7) magnitude[i]]
       ..sort();
-    final threshold = math.max(0.6, 4 * sample[sample.length ~/ 4]);
+    final threshold = math.max(
+      0.6,
+      PaperEdgeFinder._noiseMultiple * sample[sample.length ~/ 4],
+    );
 
     // 非极大值抑制：只保留梯度方向上最强的那个像素，边缘细到一像素宽
     const tan22 = 0.4142;

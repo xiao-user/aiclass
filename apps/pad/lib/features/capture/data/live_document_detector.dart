@@ -11,8 +11,7 @@ import 'document_detector.dart';
 import 'frame_sampler.dart';
 
 /// 相机预览里实时找纸张（capture.md「实时找边」）：在后台 isolate 里把预览帧缩成
-/// 长边 256 的小图、找边。和拍照后找边是同一个算法，只是图小、快；找不到就是找不到，
-/// 不退回"找亮区"（那个方法没有打分，没把握时也会给结果，预览里会乱框）。
+/// 长边 256 的小图、找边。和拍照后找边是同一个算法，只是图小、快。
 class LiveDocumentDetector {
   const LiveDocumentDetector();
 
@@ -44,10 +43,7 @@ class LiveDocumentDetector {
       bytes: small.rgb.buffer,
       numChannels: 3,
     );
-    final quad = const DocumentDetector(
-      workingSize: workingSize,
-      brightRegionFallback: false,
-    ).detect(image);
+    final quad = const DocumentDetector(workingSize: workingSize).detect(image);
     return LiveDetection(quad, aspectRatio: small.aspectRatio);
   }
 
