@@ -17,7 +17,8 @@ import 'package:image/image.dart' as img;
 ///    颜色一致（都是纸，不是一边纸一边桌面）、里面亮、面积大
 /// 4. 用每条边附近的边缘点重新拟合直线，求出四个角
 ///
-/// 输入是缩小后的照片（长边 512 像素左右），角点用这张图的像素坐标。
+/// 输入是缩小后的照片：拍照后找边用长边 512 像素，相机预览里实时找边用长边 256 像素。
+/// 角点用这张图的像素坐标。
 class PaperEdgeFinder {
   const PaperEdgeFinder();
 
@@ -26,11 +27,13 @@ class PaperEdgeFinder {
 
   @visibleForTesting
   PaperEdgeResult analyze(img.Image image) {
-    final edges = _EdgeMap.of(image);
+    final edges = _EdgeMap.of(image, _blurSigmaFor(image.width, image.height));
     final lines = _findLines(edges);
     final best = _bestQuad(edges, lines);
     final found = [for (final l in lines) (theta: l.theta, rho: l.rho)];
-    if (best == null) return PaperEdgeResult(lines: found);
+    if (best == null || best.score < _minScore) {
+      return PaperEdgeResult(lines: found, score: best?.score ?? 0);
+    }
     return PaperEdgeResult(
       lines: found,
       corners: _clockwiseFromTopLeft(_refine(edges, best)),
@@ -40,8 +43,15 @@ class PaperEdgeFinder {
 
   // ------------------------------------------------------------------ 参数
 
-  /// 模糊程度：把文字笔画抹平，纸边这种长边缘留下来。
-  static const double _blurSigma = 1.5;
+  /// 模糊程度（像素）：把文字笔画抹平，纸边这种长边缘留下来。长边 512 时取 1.5；
+  /// 图越小，同样的模糊抹掉的范围越大，淡淡的纸边（白纸白桌）会被抹没，所以跟着图缩小。
+  static double _blurSigmaFor(int width, int height) =>
+      (1.5 * math.max(width, height) / 512).clamp(0.7, 1.5);
+
+  /// 最好的四边形打分低于这个值就当没找到：宁可不框，也不乱框。
+  /// 真机照片（test/fixtures/paper）上框对了的得分都在 0.08 以上；模糊没调好时
+  /// 框错的（拼到桌沿、文字行上）不到 0.01。
+  static const double _minScore = 0.03;
 
   /// 边缘强度达到这个值（每像素变化的灰度级）时投满一票；更淡的边按比例投票。
   /// 取得低一些：白纸白桌的纸边只有 2～4，不能输给对比强烈的文字。
@@ -456,7 +466,7 @@ class _EdgeMap {
     this.normal,
   );
 
-  factory _EdgeMap.of(img.Image image) {
+  factory _EdgeMap.of(img.Image image, double blurSigma) {
     final source = image.format == img.Format.uint8 && !image.hasPalette
         ? image
         : image.convert(format: img.Format.uint8, numChannels: 3);
@@ -477,8 +487,7 @@ class _EdgeMap {
       yellowBlue[i] = (r + g) / 2 - b;
     }
     final channels = [
-      for (final c in [lum, redGreen, yellowBlue])
-        _blur(c, w, h, PaperEdgeFinder._blurSigma),
+      for (final c in [lum, redGreen, yellowBlue]) _blur(c, w, h, blurSigma),
     ];
 
     // Sobel + 颜色结构张量：三个通道的变化合在一起算。纸边上亮度的一道淡影子

@@ -27,8 +27,12 @@ abstract final class AppCameraColors {
   /// 半透明遮罩：提示条、加载遮罩、图标按钮底。
   static const Color overlay = Color(0x8A000000);
 
-  /// 取景框外压暗。
-  static const Color viewfinderScrim = Color(0x66000000);
+  /// 预览里实时标出的纸张：边线和角点。画在白纸上，要用饱和的品牌蓝才看得清
+  /// （深色主题的浅蓝在白纸上几乎看不出来）。
+  static const Color detection = AppPalette.brand;
+
+  /// 预览里实时标出的纸张：里面的半透明填充（[detection] 的 20%）。
+  static const Color detectionFill = Color(0x333562E8);
 
   /// 框题时选区外压暗。
   static const Color cropScrim = Color(0x88000000);

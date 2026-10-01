@@ -271,9 +271,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeTrySubtitle => '用一道示例题，体验 AI 怎么带你把题做出来';
 
   @override
-  String get captureHintFrame => '把一道题放进框里';
-
-  @override
   String get captureShutter => '拍照';
 
   @override
@@ -295,13 +292,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get captureRecognizingSlow => '题目有点长，马上就好…';
 
   @override
-  String get captureModeSingle => '单题';
+  String get captureHintPage => '把整页拍进来';
 
   @override
-  String get captureModePage => '整页';
-
-  @override
-  String get captureHintPage => '把整页放进框里';
+  String get captureHintFound => '已对准，可以拍了';
 
   @override
   String get capturePagePrivacy => '整页会上传整张照片，用来把题目分开';

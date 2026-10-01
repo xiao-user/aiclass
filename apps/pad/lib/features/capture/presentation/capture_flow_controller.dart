@@ -29,7 +29,7 @@ enum CaptureStage {
 class CaptureFlowState {
   const CaptureFlowState({
     this.stage = CaptureStage.idle,
-    this.mode = CaptureMode.single,
+    this.mode = CaptureMode.page,
     this.source,
     this.prepared,
     this.quad,
@@ -122,24 +122,23 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
 
   Analytics get _analytics => ref.read(analyticsProvider);
 
-  /// 重新开始拍题；拍题模式保留（学生上次选的是整页，下次还是整页）。
-  void reset() => state = CaptureFlowState(mode: state.mode);
-
-  void setMode(CaptureMode mode) {
-    if (state.busy || mode == state.mode) return;
-    state = CaptureFlowState(mode: mode);
-    _analytics.track('capture_mode', {'mode': mode.name});
-  }
+  /// 重新开始拍题。
+  void reset() => state = const CaptureFlowState();
 
   /// 载入一张原始图片（拍照、相册、手写、演示图片）。
+  ///
+  /// 拍照、相册导入按整页处理（capture.md「入口与模式」）：自动找纸张四角，找不到时
+  /// 用相机预览里最后一次找到的位置 [live]。手写和示例题目是单题。
   Future<bool> load(
     Uint8List raw,
     CaptureSource source, {
     String? sampleProblemId,
+    LiveDocument? live,
   }) async {
-    final mode = source == CaptureSource.handwriting
-        ? CaptureMode.single
-        : state.mode;
+    final mode = switch (source) {
+      CaptureSource.handwriting || CaptureSource.sample => CaptureMode.single,
+      CaptureSource.camera || CaptureSource.gallery => CaptureMode.page,
+    };
     state = CaptureFlowState(
       stage: CaptureStage.preparing,
       mode: mode,
@@ -154,7 +153,9 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
       final prepared = await ref
           .read(imagePipelineProvider)
           .prepare(raw, detectDocument: mode == CaptureMode.page);
-      final detected = prepared.document;
+      final detected =
+          prepared.document ??
+          (live != null && live.fits(prepared.aspectRatio) ? live.quad : null);
       state = state.copyWith(
         stage: CaptureStage.ready,
         prepared: prepared,
@@ -171,8 +172,10 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
       );
       if (mode == CaptureMode.page) {
         _analytics.track('document_detect', {
-          'found': detected != null,
+          'found': prepared.document != null,
           'duration_ms': prepared.detectMilliseconds,
+          // 拍照时预览里已经标出了纸张；found 为 false 而这里为 true 时用的是预览里的位置
+          'live_hint': live != null,
         });
       }
       return true;
@@ -342,13 +345,13 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
     }
   }
 
-  /// 整页切错了：用同一张照片改成单题模式重新框（capture.md「整页拍题流程」）。
+  /// 整页切错了：用同一张照片改成单题模式重新框（capture.md「整页的上传、切题和选题」）。
   void recropAsSingle() {
     final prepared = state.prepared;
     if (prepared == null) return;
-    // mode 取默认值：单题
     state = CaptureFlowState(
       stage: CaptureStage.ready,
+      mode: CaptureMode.single,
       source: state.source,
       prepared: prepared,
       quad: Quad.inset(),

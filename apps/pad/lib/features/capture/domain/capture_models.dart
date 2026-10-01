@@ -7,7 +7,7 @@ import '../../../shared/domain/problem.dart';
 class Quad {
   const Quad(this.topLeft, this.topRight, this.bottomRight, this.bottomLeft);
 
-  /// 默认框：与相机取景框对应的居中区域。
+  /// 默认框：居中的一块区域（按单题重新框、示例题目）。
   factory Quad.inset({double horizontal = 0.08, double vertical = 0.12}) =>
       Quad(
         Offset(horizontal, vertical),
@@ -49,6 +49,21 @@ class Quad {
 
   @override
   int get hashCode => Object.hash(topLeft, topRight, bottomRight, bottomLeft);
+}
+
+/// 相机预览里实时找到的纸张（capture.md「实时找边」）：拍下的照片上找不到纸时用它。
+class LiveDocument {
+  const LiveDocument(this.quad, {required this.aspectRatio});
+
+  final Quad quad;
+
+  /// 找到它的那一帧（转正后）的宽高比。
+  final double aspectRatio;
+
+  /// 能不能用在这张照片上：照片和预览的宽高比不同时，两边的取景范围不一样，
+  /// 同一个归一化坐标对不上。
+  bool fits(double photoAspectRatio) =>
+      (aspectRatio - photoAspectRatio).abs() <= 0.02 * photoAspectRatio;
 }
 
 /// 摆正方向、预缩放后的照片，框题页显示的就是它。
@@ -168,5 +183,6 @@ class RecognitionResult {
 
 enum CaptureSource { camera, gallery, handwriting, sample }
 
-/// 单题：只上传框选的这道题；整页：上传整页，由网关切题（capture.md「整页拍题流程」）。
+/// 整页：上传整页，由网关切题，拍照和相册导入都是整页；单题：只上传框选的这道题，
+/// 用于「按单题重新框」、手写提问和示例题目（capture.md「入口与模式」）。
 enum CaptureMode { single, page }

@@ -598,12 +598,6 @@ abstract class AppLocalizations {
   /// **'用一道示例题，体验 AI 怎么带你把题做出来'**
   String get homeTrySubtitle;
 
-  /// No description provided for @captureHintFrame.
-  ///
-  /// In zh, this message translates to:
-  /// **'把一道题放进框里'**
-  String get captureHintFrame;
-
   /// No description provided for @captureShutter.
   ///
   /// In zh, this message translates to:
@@ -646,23 +640,17 @@ abstract class AppLocalizations {
   /// **'题目有点长，马上就好…'**
   String get captureRecognizingSlow;
 
-  /// No description provided for @captureModeSingle.
-  ///
-  /// In zh, this message translates to:
-  /// **'单题'**
-  String get captureModeSingle;
-
-  /// No description provided for @captureModePage.
-  ///
-  /// In zh, this message translates to:
-  /// **'整页'**
-  String get captureModePage;
-
   /// No description provided for @captureHintPage.
   ///
   /// In zh, this message translates to:
-  /// **'把整页放进框里'**
+  /// **'把整页拍进来'**
   String get captureHintPage;
+
+  /// No description provided for @captureHintFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'已对准，可以拍了'**
+  String get captureHintFound;
 
   /// No description provided for @capturePagePrivacy.
   ///

@@ -18,10 +18,17 @@ import 'paper_edge_finder.dart';
 ///
 /// 都找不到（纸张占满整张照片、照片里没有纸）时返回 null，由调用方用默认框。
 class DocumentDetector {
-  const DocumentDetector({this.workingSize = 512});
+  const DocumentDetector({
+    this.workingSize = 512,
+    this.brightRegionFallback = true,
+  });
 
   /// 在这个尺寸（长边）上检测：角点误差 1 像素左右，也就是 0.2% 左右，速度足够快。
   final int workingSize;
+
+  /// 找边失败时改用找亮区。相机预览里实时找边不用：找亮区没有打分，
+  /// 没把握时也会给出一个结果，预览里会乱框。
+  final bool brightRegionFallback;
 
   Quad? detect(img.Image image) {
     final scale = workingSize / math.max(image.width, image.height);
@@ -34,7 +41,8 @@ class DocumentDetector {
           )
         : image;
     final corners =
-        const PaperEdgeFinder().find(small) ?? _brightRegionCorners(small);
+        const PaperEdgeFinder().find(small) ??
+        (brightRegionFallback ? _brightRegionCorners(small) : null);
     if (corners == null) return null;
 
     final w = small.width;
