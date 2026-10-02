@@ -10,11 +10,28 @@ from openai import AsyncOpenAI
 from ...config import ProviderConfig
 from .base import ChatRequest, Finished, ModelChunk, TextDelta, ToolCall, ToolCallsReady, Usage
 
+# 关闭"深度思考"的请求参数，各家写法不同；没列出的服务商不传，按模型默认。
+# 有的模型不能关（智谱 GLM-5.3 / 5.3-Flash 传了会报错），这类模型别放在 light 档
+THINKING_OFF: dict[str, dict[str, Any]] = {
+    "zhipu": {"thinking": {"type": "disabled"}},
+    "ark": {"thinking": {"type": "disabled"}},
+    "dashscope": {"enable_thinking": False},
+}
+
 
 class OpenAICompatibleModel:
-    def __init__(self, provider: ProviderConfig, model: str, *, timeout_s: float) -> None:
+    def __init__(
+        self,
+        provider: ProviderConfig,
+        model: str,
+        *,
+        timeout_s: float,
+        thinking: bool = True,
+    ) -> None:
         self.name = f"{provider.name}:{model}"
         self._model = model
+        # 新一代模型大多默认先"想"一阵才开始回答。回应学生（light 档）要快，关掉
+        self._extra_body = None if thinking else THINKING_OFF.get(provider.name)
         # 重试由路由层（换备用模型）负责，这里不重试
         self._client = AsyncOpenAI(
             base_url=provider.base_url,
@@ -37,6 +54,8 @@ class OpenAICompatibleModel:
             kwargs["tools"] = request.tools
         if request.json_mode:
             kwargs["response_format"] = {"type": "json_object"}
+        if self._extra_body:
+            kwargs["extra_body"] = self._extra_body
 
         stream = await self._client.chat.completions.create(**kwargs)
         pending: dict[int, dict[str, str]] = {}

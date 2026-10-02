@@ -59,7 +59,13 @@ class ModelRouter:
                     log.warning("skip model %r: provider not configured", item)
                     continue
                 tiers.setdefault(tier, []).append(
-                    OpenAICompatibleModel(provider, model_name, timeout_s=settings.model_timeout_s)
+                    OpenAICompatibleModel(
+                        provider,
+                        model_name,
+                        timeout_s=settings.model_timeout_s,
+                        # light 档回应学生，要快：关闭深度思考
+                        thinking=tier is not Tier.light,
+                    )
                 )
         return cls(tiers)
 

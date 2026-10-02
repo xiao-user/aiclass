@@ -78,11 +78,13 @@ services/ai-gateway/
 
 | 档位 | 用途 | 示例（可配置，按需更换） |
 |---|---|---|
-| `light` | 回应学生、判断开放式回答、知识点分类 | qwen-plus、deepseek-chat、豆包、GLM |
-| `reasoning` | 备课（生成分步讲题脚本）、解题 | qwen3-max / qwq、deepseek-reasoner |
-| `vision` | 读图识题、校对识别结果 | qwen-vl 系列、豆包视觉、GLM-V |
+| `light` | 回应学生、判断开放式回答、知识点分类 | qwen-plus、deepseek-chat、豆包、GLM-4.7-Flash |
+| `reasoning` | 备课（生成分步讲题脚本）、解题 | qwen3-max / qwq、deepseek-reasoner、GLM-5.3 |
+| `vision` | 读图识题、校对识别结果 | qwen-vl 系列、豆包视觉、GLM-5V-Turbo / GLM-4.6V |
 
-每档可以配置一个主模型和若干备用模型。**没有配置任何模型时进入离线模式**：题库题照常按脚本讲，其他题用通用的"读懂题目"脚本，识题只用本地引擎。
+每档可以配置一个主模型和若干备用模型。
+
+**`light` 档关闭深度思考**：新一代模型大多默认先"想"一阵再回答，回应学生时会多等好几秒。网关请求 `light` 档时带上各家关闭思考的参数（智谱、豆包 `thinking.type=disabled`，通义 `enable_thinking=false`；其他服务商不传，选不思考的模型即可）；`reasoning`、`vision` 按模型默认，让它想清楚。有的模型不能关思考（智谱 GLM-5.3 / 5.3-Flash 传了会报错），不要放在 `light` 档。**没有配置任何模型时进入离线模式**：题库题照常按脚本讲，其他题用通用的"读懂题目"脚本，识题只用本地引擎。
 
 ### 4.3 技能一览
 
