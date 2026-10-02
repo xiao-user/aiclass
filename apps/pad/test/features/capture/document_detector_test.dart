@@ -181,17 +181,150 @@ void main() {
             in cases.entries) {
           final quad = detector.detect(image);
           if (mustFind) expect(quad, isNotNull, reason: label);
+          // 偏差 6% 以内：叠放的纸调暗后，下面那张纸露出来的淡边看不清，上面那张纸的边
+          // 又压在纸上（两侧都是纸，不算纸边），框会落到桌沿上，偏 5% 左右
           if (quad != null) {
             expectCorners(
               quad,
               corners,
-              tolerance: const [0.05, 0.05, 0.05, 0.05],
+              tolerance: const [0.06, 0.06, 0.06, 0.06],
               reason: label,
             );
           }
         }
       });
     }
+  });
+
+  group('只拍到纸的一部分（用户给的照片）', () {
+    test('练习册：纸的下边贴着画面底边，左边是书脊', () {
+      final quad = detector.detect(loadPhoto('workbook_bottom_cut'));
+      expect(quad, isNotNull);
+      // 框住整页。左边可以是书脊，也可以是画面左边缘（多带一窄条左页）；
+      // 以前会拿页面中间一行字当下边，只框上半页
+      expectCorners(
+        quad!,
+        const [
+          [Offset(0.08, 0.04), Offset(0, 0.02)],
+          [Offset(0.85, 0.035)],
+          [Offset(1, 0.985)],
+          [Offset(0.03, 0.99)],
+        ],
+        tolerance: const [0.05, 0.05, 0.05, 0.05],
+      );
+    });
+
+    test('试卷两页摊开，右半边在画面外：框出看得到的部分，或者不框', () {
+      final quad = detector.detect(loadPhoto('exam_spread_right_cut'));
+      if (quad == null) return;
+      expectCorners(
+        quad,
+        const [
+          [Offset(0.005, 0.243)],
+          [Offset(1, 0.222)],
+          [Offset(1, 0.865)],
+          [Offset(0, 0.827)],
+        ],
+        tolerance: const [0.05, 0.05, 0.05, 0.05],
+      );
+    });
+
+    test('字帖摊开放在花布上，右边这页的两个角在画面外：框住这页的字，不带左页', () {
+      final quad = detector.detect(loadPhoto('copybook_top_right_cut'));
+      expect(quad, isNotNull);
+      for (final (label, point) in const [
+        ('第一首的题目', Offset(0.60, 0.25)),
+        ('右上的字', Offset(0.85, 0.40)),
+        ('中间的字', Offset(0.55, 0.55)),
+        ('左下的字', Offset(0.30, 0.72)),
+        ('最后一首', Offset(0.50, 0.90)),
+      ]) {
+        expect(_inside(quad!, point), isTrue, reason: '$label $point 要在框里');
+      }
+      expect(
+        _inside(quad!, const Offset(0.12, 0.25)),
+        isFalse,
+        reason: '左页的目录不在框里',
+      );
+    });
+  });
+
+  // 把真机照片裁掉纸的一边、一个角（拿得太近），或者挡住一个角（手指）
+  group('纸没拍全、角被挡住：要么框准，要么不框', () {
+    for (final MapEntry(key: name, value: corners) in _paperCorners.entries) {
+      test('$name 裁掉一边 / 一个角', () {
+        final photo = loadPhoto(name);
+        final truth = [for (final c in corners) c.first];
+        final xs = truth.map((c) => c.dx);
+        final ys = truth.map((c) => c.dy);
+        final (minX, maxX) = (xs.reduce(math.min), xs.reduce(math.max));
+        final (minY, maxY) = (ys.reduce(math.min), ys.reduce(math.max));
+        final (pw, ph) = (maxX - minX, maxY - minY);
+        final cuts = {
+          '下边': (0.0, 0.0, 1.0, maxY - 0.25 * ph),
+          '上边': (0.0, minY + 0.25 * ph, 1.0, 1.0),
+          '左边': (minX + 0.2 * pw, 0.0, 1.0, 1.0),
+          '右边': (0.0, 0.0, maxX - 0.2 * pw, 1.0),
+          '右上角': (0.0, minY + 0.12 * ph, maxX - 0.12 * pw, 1.0),
+          '左下角': (minX + 0.12 * pw, 0.0, 1.0, maxY - 0.12 * ph),
+        };
+        for (final MapEntry(key: label, value: (l, t, r, b)) in cuts.entries) {
+          final crop = img.copyCrop(
+            photo,
+            x: (l * photo.width).round(),
+            y: (t * photo.height).round(),
+            width: ((r - l) * photo.width).round(),
+            height: ((b - t) * photo.height).round(),
+          );
+          final quad = detector.detect(crop);
+          // 深色背景上的纸边最清楚：只裁掉一边时要能框出看得到的部分
+          final mustFind =
+              name == 'dark_background_sideways' && !label.endsWith('角');
+          if (mustFind) expect(quad, isNotNull, reason: '裁掉$label');
+          if (quad == null) continue;
+          // 偏 10% 以内：叠放、斜拍的纸裁掉一边后，框会落在下面那张纸的边上
+          final expected = _cutCorners(truth, l, t, r, b);
+          expectCorners(
+            quad,
+            [
+              for (final c in expected) [c],
+            ],
+            tolerance: const [0.1, 0.1, 0.1, 0.1],
+            reason: '裁掉$label',
+          );
+        }
+      });
+    }
+
+    test('手指挡住一个角：用两条边的延长线交出这个角', () {
+      for (final name in [
+        'white_desk_stack',
+        'white_desk_oblique',
+        'dark_background_sideways',
+      ]) {
+        final photo = loadPhoto(name);
+        final corners = _paperCorners[name]!;
+        for (var k = 0; k < 4; k++) {
+          final image = img.Image.from(photo);
+          final c = corners[k].first;
+          img.fillCircle(
+            image,
+            x: (c.dx * image.width).round(),
+            y: (c.dy * image.height).round(),
+            radius: (0.06 * math.max(image.width, image.height)).round(),
+            color: img.ColorRgb8(224, 172, 140),
+          );
+          final quad = detector.detect(image);
+          expect(quad, isNotNull, reason: '$name 挡住第 ${k + 1} 个角');
+          expectCorners(
+            quad!,
+            corners,
+            tolerance: const [0.06, 0.06, 0.06, 0.06],
+            reason: '$name 挡住第 ${k + 1} 个角',
+          );
+        }
+      }
+    });
   });
 
   test('照片里没有纸：不框', () {
@@ -230,6 +363,66 @@ void main() {
     ]);
     expect(detector.detect(strip), isNull);
   });
+}
+
+/// 纸张四角 [q]（左上、右上、右下、左下）裁到 [l,t,r,b] 以后应该框出的四个角：
+/// 画面外的角沿着从画面里那个相邻角过来的纸边，取它出画面的地方，换到裁后的坐标。
+List<Offset> _cutCorners(
+  List<Offset> q,
+  double l,
+  double t,
+  double r,
+  double b,
+) {
+  bool inside(Offset p) =>
+      p.dx >= l - 1e-9 &&
+      p.dx <= r + 1e-9 &&
+      p.dy >= t - 1e-9 &&
+      p.dy <= b + 1e-9;
+  Offset? exit(Offset from, Offset to) {
+    if (!inside(from)) return null;
+    var lo = 0.0;
+    var hi = 1.0;
+    for (var k = 0; k < 50; k++) {
+      final m = (lo + hi) / 2;
+      if (inside(Offset.lerp(from, to, m)!)) {
+        lo = m;
+      } else {
+        hi = m;
+      }
+    }
+    return Offset.lerp(from, to, lo);
+  }
+
+  return [
+    for (var i = 0; i < 4; i++)
+      () {
+        final c = q[i];
+        final p = inside(c)
+            ? c
+            : exit(q[(i + 3) % 4], c) ??
+                  exit(q[(i + 1) % 4], c) ??
+                  Offset(c.dx.clamp(l, r), c.dy.clamp(t, b));
+        return Offset((p.dx - l) / (r - l), (p.dy - t) / (b - t));
+      }(),
+  ];
+}
+
+/// [point] 在四边形里面（四个角按顺时针或逆时针排列都行）。
+bool _inside(Quad quad, Offset point) {
+  final c = quad.corners;
+  var sign = 0;
+  for (var i = 0; i < 4; i++) {
+    final a = c[i];
+    final b = c[(i + 1) % 4];
+    final cross =
+        (b.dx - a.dx) * (point.dy - a.dy) - (b.dy - a.dy) * (point.dx - a.dx);
+    final s = cross.sign.toInt();
+    if (s == 0) continue;
+    if (sign != 0 && s != sign) return false;
+    sign = s;
+  }
+  return true;
 }
 
 /// 真机照片里纸张四角的真实位置（按宽高归一化）。叠放时给两个位置：

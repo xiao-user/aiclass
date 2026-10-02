@@ -14,31 +14,29 @@ import 'package:image/image.dart' as img;
 ///    文字行、键盘的边缘断断续续
 /// 3. 两两配对成四边形打分：四条边上都要有边缘、四个角上要真的有边（叠放的纸
 ///    错开时，一张纸的边和另一张纸的边的延长线会交出不存在的"角"）、四条边内侧
-///    颜色一致（都是纸，不是一边纸一边桌面）、里面亮、面积大
+///    颜色一致（都是纸，不是一边纸一边桌面）、里面亮、面积大；每条边两侧要是两种
+///    东西（纸上的文字行、折痕，桌缝、电线不能当纸边）
 /// 4. 用每条边附近的边缘点重新拟合直线，求出四个角
+///
+/// 纸只拍到一部分（有角在画面外、一条边整条在画面外）时，先按上面找四角齐全的纸，
+/// 找不到再放宽到"角可以在画面外、一条边用照片边框代替"，但要求更严
+/// （[PaperEdgeSearch.partial]）。
 ///
 /// 输入是缩小后的照片：拍照后找边用长边 512 像素，相机预览里实时找边用长边 256 像素。
 /// 角点用这张图的像素坐标。
 class PaperEdgeFinder {
   const PaperEdgeFinder();
 
-  /// 纸张的四个角（左上、右上、右下、左下）；找不到时返回 null。
-  List<Offset>? find(img.Image image) => analyze(image).corners;
+  /// 纸张的四个角（左上、右上、右下、左下），只找四个角都拍到的纸；找不到时返回 null。
+  List<Offset>? find(img.Image image) => search(image).full().corners;
+
+  /// 求出边缘和候选直线，之后可以分别找四角齐全的纸、只拍到一部分的纸，不用重算。
+  PaperEdgeSearch search(img.Image image) => PaperEdgeSearch._(image);
 
   @visibleForTesting
-  PaperEdgeResult analyze(img.Image image) {
-    final edges = _EdgeMap.of(image, _blurSigmaFor(image.width, image.height));
-    final lines = _findLines(edges);
-    final best = _bestQuad(edges, lines);
-    final found = [for (final l in lines) (theta: l.theta, rho: l.rho)];
-    if (best == null || best.score < _minScore) {
-      return PaperEdgeResult(lines: found, score: best?.score ?? 0);
-    }
-    return PaperEdgeResult(
-      lines: found,
-      corners: _clockwiseFromTopLeft(_refine(edges, best)),
-      score: best.score,
-    );
+  PaperEdgeResult analyze(img.Image image, {bool partial = false}) {
+    final search = this.search(image);
+    return partial ? search.partial() : search.full();
   }
 
   // ------------------------------------------------------------------ 参数
@@ -89,8 +87,28 @@ class PaperEdgeFinder {
   /// 两组对边的方向至少相差多少。
   static const double _minCross = 50 * math.pi / 180;
 
-  /// 四个角允许超出照片多少（按长边的比例），超出部分之后会截到照片边上。
+  /// 角超出照片这么多（按长边的比例）以内，当作拍到了（检测误差）。
   static const double _cornerMargin = 0.03;
+
+  /// 只拍到纸的一部分时，角最多在画面外多远（按长边的比例）。
+  static const double _outsideMargin = 0.25;
+
+  /// 最多几条边用照片边框代替（纸的这一边整条在画面外）。
+  static const int _maxFrameSides = 1;
+
+  /// 纸边在画面里的那一段至少占这条边的多少。
+  static const double _minVisibleSide = 0.3;
+
+  /// 每出一次画面（一个角在画面外、一条边是边框）的折扣：四个角都拍到的框优先。
+  static const double _cutPenalty = 0.8;
+
+  /// 只拍到一部分的纸：看得到的纸边至少这么大比例有边缘、每个看得到的角都要有边、
+  /// 四条边内侧颜色要一致、画面里的面积要够大、得分要够高。
+  static const double _partialSupport = 0.5;
+  static const double _partialCorner = 0.4;
+  static const double _partialConsistency = 0.5;
+  static const double _partialArea = 0.2;
+  static const double _minPartialScore = 0.08;
 
   /// 每个角的角度范围（透视下直角会变形）。
   static const double _minCornerAngle = 45;
@@ -99,6 +117,12 @@ class PaperEdgeFinder {
   /// 纸张面积占照片的比例范围。
   static const double _minArea = 0.08;
   static const double _maxArea = 0.98;
+
+  /// 纸边两侧至少差这么多（亮度差，或者两个颜色通道合起来的颜色差，见
+  /// `_EdgeMap.sideContrast`）。真机照片里纸边两侧：深色背景、电脑亮度差 100 以上，
+  /// 白桌面颜色差 9～17；纸上的文字行、折痕，桌缝、电线两侧亮度差 22 以内、颜色差 3 以内。
+  static const double _materialLuma = 40;
+  static const double _materialChroma = 6;
 
   /// 长宽比上限（两组对边的平均长度之比）。A4 是 1.41，斜着拍时透视会把它拉长或压扁，
   /// 真机照片里在 1.0～1.3 之间；电脑掌托、桌沿围出来的长条有 4:1。
@@ -213,13 +237,24 @@ class PaperEdgeFinder {
 
   // ------------------------------------------------------------------ 四边形
 
-  static _Candidate? _bestQuad(_EdgeMap edges, List<_Line> lines) {
+  /// [best] 是得分最高的（没达到最低分也给出，调参看），[chosen] 是采用的。
+  static ({_Candidate? best, _Candidate? chosen}) _bestQuad(
+    _EdgeMap edges,
+    List<_Line> lines,
+    bool partial,
+  ) {
     final minSide = math.min(edges.width, edges.height);
+    // 照片的四条边框也能当纸的一条边：只拍到纸的一部分时，纸的那一边在画面外
+    final all = [
+      ...lines,
+      if (partial) ..._Line.frameOf(edges.width, edges.height),
+    ];
     final pairs = <_Pair>[];
-    for (var i = 0; i < lines.length; i++) {
-      for (var j = i + 1; j < lines.length; j++) {
-        final a = lines[i];
-        final b = lines[j];
+    for (var i = 0; i < all.length; i++) {
+      for (var j = i + 1; j < all.length; j++) {
+        final a = all[i];
+        final b = all[j];
+        if (a.isFrame && b.isFrame) continue;
         var diff = (a.theta - b.theta).abs();
         final wrapped = diff > math.pi / 2;
         if (wrapped) diff = math.pi - diff;
@@ -242,32 +277,40 @@ class PaperEdgeFinder {
         if (cross > math.pi / 2) cross = math.pi - cross;
         if (cross < _minCross) continue;
         if (first.shares(second)) continue;
-        final candidate = _evaluate(edges, luminance, [
-          first.a,
-          second.b,
-          first.b,
-          second.a,
-        ]);
-        if (candidate != null &&
-            (best == null || candidate.score > best.score)) {
+        final sides = [first.a, second.b, first.b, second.a];
+        if (sides.where((s) => s.isFrame).length > _maxFrameSides) continue;
+        final candidate = _evaluate(edges, luminance, sides, partial);
+        if (candidate == null) continue;
+        // 两侧是不是两种东西算起来慢，只给可能成为最好的那些算
+        if ((best == null || candidate.score > best.score) &&
+            _separatesMaterials(edges, candidate)) {
           best = candidate;
         }
       }
     }
-    return best;
+    final minScore = partial ? _minPartialScore : _minScore;
+    return (
+      best: best,
+      chosen: best != null && best.score >= minScore ? best : null,
+    );
   }
 
   /// [sides] 按顺序首尾相接：第 i 个角是 sides[i-1] 与 sides[i] 的交点。
+  ///
+  /// 纸可以只拍到一部分：角可以在画面外（[_outsideMargin] 以内），某一条边可以是
+  /// 照片的边框。这时只看画面里的部分：纸边在画面里的那一段要有边缘，面积按画面里的
+  /// 部分算；每出一次画面（一个角在画面外、一条边是边框）打一次折扣，四个角都拍到时优先。
   static _Candidate? _evaluate(
     _EdgeMap edges,
     ({double low, double high}) luminance,
     List<_Line> sides,
+    bool partial,
   ) {
     final corners = _corners(sides);
     if (corners == null) return null;
     final w = edges.width;
     final h = edges.height;
-    final margin = _cornerMargin * math.max(w, h);
+    final margin = (partial ? _outsideMargin : _cornerMargin) * math.max(w, h);
     for (final c in corners) {
       if (c.dx < -margin ||
           c.dy < -margin ||
@@ -278,7 +321,11 @@ class PaperEdgeFinder {
     }
     final area = _convexArea(corners);
     if (area == null) return null;
-    final fraction = area / (w * h);
+    // 四个角都在画面里（绝大多数候选）时不用裁剪，省时间
+    final allInside = corners.every((c) => _inFrame(c, w, h));
+    final fraction =
+        (allInside ? area : _polygonArea(_clipToFrame(corners, w, h))) /
+        (w * h);
     if (fraction < _minArea || fraction > _maxArea) return null;
     final across =
         ((corners[1] - corners[0]).distance +
@@ -292,13 +339,61 @@ class PaperEdgeFinder {
       return null;
     }
 
+    final minSide = math.min(w, h);
+    var cuts = 0;
     var product = 1.0;
+    var real = 0;
+    var weakest = 1.0;
     for (var i = 0; i < 4; i++) {
-      final support = sides[i].supportBetween(corners[i], corners[(i + 1) % 4]);
+      final side = sides[i];
+      if (side.isFrame) {
+        cuts++;
+        continue;
+      }
+      final a = corners[i];
+      final b = corners[(i + 1) % 4];
+      final shown = allInside ? (a, b) : _clipSegment(a, b, w, h);
+      if (shown == null) return null;
+      final length = (shown.$2 - shown.$1).distance;
+      if (length < _minVisibleSide * (b - a).distance ||
+          length < _minRun * minSide) {
+        return null;
+      }
+      final support = side.supportBetween(shown.$1, shown.$2);
       if (support < _minSideSupport) return null;
       product *= support;
+      weakest = math.min(weakest, support);
+      real++;
     }
-    final edgeScore = math.sqrt(math.sqrt(product));
+    final tolerance = _cornerMargin * math.max(w, h);
+    for (final c in corners) {
+      if (c.dx < -tolerance ||
+          c.dy < -tolerance ||
+          c.dx > w - 1 + tolerance ||
+          c.dy > h - 1 + tolerance) {
+        cuts++;
+      }
+    }
+    final edgeScore = math.pow(product, 1 / real).toDouble();
+    final (mean: cornerScore, weakest: weakestCorner) = _cornerEvidence(
+      sides,
+      corners,
+      partial ? w : null,
+      partial ? h : null,
+    );
+    final consistency = edges.innerBandConsistency(corners);
+
+    // 只拍到一部分：能用来判断的东西少（少一条边、少一两个角），桌面上随便几条直线加上
+    // 照片边框就能围出一块，所以看得到的每条纸边、每个角都要很清楚，里面颜色要一致。
+    // 四角都在画面里的框在前一轮（partial 为 false）已经找过，这一轮不再要
+    if (partial &&
+        (cuts == 0 ||
+            weakest < _partialSupport ||
+            weakestCorner < _partialCorner ||
+            consistency < _partialConsistency ||
+            fraction < _partialArea)) {
+      return null;
+    }
 
     // 纸一般比周围亮：里面偏暗的四边形（键盘、屏幕）降权
     final inside = edges.meanLuminance(corners);
@@ -310,37 +405,91 @@ class PaperEdgeFinder {
       corners,
       edgeScore *
           edgeScore *
-          _cornerEvidence(sides, corners) *
-          edges.innerBandConsistency(corners) *
+          cornerScore *
+          consistency *
           brightness *
-          math.sqrt(fraction),
+          math.sqrt(fraction) *
+          math.pow(_cutPenalty, cuts),
+      partial: partial,
     );
+  }
+
+  /// 每条纸边两侧是两种东西（纸和桌面、地面、电脑）：亮度差得多（深色背景），或者颜色
+  /// 差得多（白纸放在白桌面上，纸偏蓝、桌面偏暖）。纸上的线（文字行、折痕、对折的中缝）
+  /// 两侧都是纸，桌缝、电线两侧都是桌面，亮度、颜色都差不多——拍到半张纸时，用它们当边
+  /// 会框出半张纸或一块桌面。照片边框当的边不看。
+  static bool _separatesMaterials(_EdgeMap edges, _Candidate candidate) {
+    final corners = candidate.corners;
+    final center = Offset(
+      corners.fold(0.0, (s, c) => s + c.dx) / 4,
+      corners.fold(0.0, (s, c) => s + c.dy) / 4,
+    );
+    final reach = math.max(3.0, 6 * math.max(edges.width, edges.height) / 512);
+    for (var i = 0; i < 4; i++) {
+      if (candidate.sides[i].isFrame) continue;
+      final contrast = edges.sideContrast(
+        corners[i],
+        corners[(i + 1) % 4],
+        center,
+        reach,
+      );
+      if (contrast != null &&
+          contrast.luma < _materialLuma &&
+          contrast.chroma < _materialChroma) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// 角上要真的有边：两条边的边缘都要一直延伸到角上。几张纸错开叠放时，一张纸的边
   /// 和另一张纸的边的延长线会交出一个"虚拟"的角，那里其实有一条边是空的。
-  /// 每个角取两条边靠近角的一小段里较弱的那个，四个角取几何平均。
-  static double _cornerEvidence(List<_Line> sides, List<Offset> corners) {
+  /// 每个角取两条边靠近角的一小段里较弱的那个，取几何平均。一个角被手指、笔袋挡住时
+  /// 那里看不到边，每个角最低按 0.15 算，不至于一票否决（4 张真机照片分别挡住每个角的
+  /// 32 个例子里，找到的从 25 个增加到 28 个，没有多出错框）。只拍到一部分的纸（给了
+  /// 画面大小 [w]、[h]）：画面外的角看不到，不算；边框当边时只看另一条（纸边要一直
+  /// 延伸到画面边上）。
+  static ({double mean, double weakest}) _cornerEvidence(
+    List<_Line> sides,
+    List<Offset> corners,
+    int? w,
+    int? h,
+  ) {
     var product = 1.0;
+    var counted = 0;
+    var weakest = 1.0;
     for (var i = 0; i < 4; i++) {
       final corner = corners[i];
+      if (w != null && h != null && !_inFrame(corner, w, h)) continue;
       Offset near(Offset toward) {
         final length = (toward - corner).distance;
         final reach = math.max(6.0, 0.15 * length);
         return Offset.lerp(corner, toward, math.min(1.0, reach / length))!;
       }
 
-      final outgoing = sides[i].supportBetween(
-        corner,
-        near(corners[(i + 1) % 4]),
-      );
-      final incoming = sides[(i + 3) % 4].supportBetween(
-        near(corners[(i + 3) % 4]),
-        corner,
-      );
-      product *= math.max(0.05, math.min(outgoing, incoming));
+      final outgoing = sides[i];
+      final incoming = sides[(i + 3) % 4];
+      var evidence = 1.0;
+      if (!outgoing.isFrame) {
+        evidence = math.min(
+          evidence,
+          outgoing.supportBetween(corner, near(corners[(i + 1) % 4])),
+        );
+      }
+      if (!incoming.isFrame) {
+        evidence = math.min(
+          evidence,
+          incoming.supportBetween(near(corners[(i + 3) % 4]), corner),
+        );
+      }
+      product *= math.max(0.15, evidence);
+      weakest = math.min(weakest, evidence);
+      counted++;
     }
-    return math.sqrt(math.sqrt(product));
+    return (
+      mean: counted == 0 ? 1.0 : math.pow(product, 1 / counted).toDouble(),
+      weakest: weakest,
+    );
   }
 
   /// 第 i 个角 = sides[i-1] ∩ sides[i]。
@@ -376,21 +525,156 @@ class PaperEdgeFinder {
     return twiceArea.abs() / 2;
   }
 
+  // ------------------------------------------------------------------ 画面边上
+
+  static bool _inFrame(Offset p, int w, int h) =>
+      p.dx >= -0.5 && p.dy >= -0.5 && p.dx <= w - 0.5 && p.dy <= h - 0.5;
+
+  /// 线段在画面里的那一段（Liang–Barsky）；完全在画面外时返回 null。
+  static (Offset, Offset)? _clipSegment(Offset a, Offset b, int w, int h) {
+    var t0 = 0.0;
+    var t1 = 1.0;
+    final dx = b.dx - a.dx;
+    final dy = b.dy - a.dy;
+    for (final (p, q) in [
+      (-dx, a.dx),
+      (dx, w - 1 - a.dx),
+      (-dy, a.dy),
+      (dy, h - 1 - a.dy),
+    ]) {
+      if (p == 0) {
+        if (q < 0) return null;
+        continue;
+      }
+      final r = q / p;
+      if (p < 0) {
+        if (r > t1) return null;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return null;
+        if (r < t1) t1 = r;
+      }
+    }
+    return (
+      Offset(a.dx + t0 * dx, a.dy + t0 * dy),
+      Offset(a.dx + t1 * dx, a.dy + t1 * dy),
+    );
+  }
+
+  /// 多边形在画面里的部分（Sutherland–Hodgman）。
+  static List<Offset> _clipToFrame(List<Offset> polygon, int w, int h) {
+    var points = polygon;
+    final planes = <(bool Function(Offset), Offset Function(Offset, Offset))>[
+      (
+        (p) => p.dx >= 0,
+        (a, b) => Offset(0, a.dy + (b.dy - a.dy) * (0 - a.dx) / (b.dx - a.dx)),
+      ),
+      (
+        (p) => p.dx <= w - 1,
+        (a, b) => Offset(
+          w - 1.0,
+          a.dy + (b.dy - a.dy) * (w - 1 - a.dx) / (b.dx - a.dx),
+        ),
+      ),
+      (
+        (p) => p.dy >= 0,
+        (a, b) => Offset(a.dx + (b.dx - a.dx) * (0 - a.dy) / (b.dy - a.dy), 0),
+      ),
+      (
+        (p) => p.dy <= h - 1,
+        (a, b) => Offset(
+          a.dx + (b.dx - a.dx) * (h - 1 - a.dy) / (b.dy - a.dy),
+          h - 1.0,
+        ),
+      ),
+    ];
+    for (final (inside, cut) in planes) {
+      if (points.isEmpty) break;
+      final next = <Offset>[];
+      for (var i = 0; i < points.length; i++) {
+        final a = points[i];
+        final b = points[(i + 1) % points.length];
+        if (inside(a)) {
+          next.add(a);
+          if (!inside(b)) next.add(cut(a, b));
+        } else if (inside(b)) {
+          next.add(cut(a, b));
+        }
+      }
+      points = next;
+    }
+    return points;
+  }
+
+  static double _polygonArea(List<Offset> points) {
+    var twice = 0.0;
+    for (var i = 0; i < points.length; i++) {
+      final a = points[i];
+      final b = points[(i + 1) % points.length];
+      twice += a.dx * b.dy - b.dx * a.dy;
+    }
+    return twice.abs() / 2;
+  }
+
+  /// 画面外的角拉回画面边上：沿着从画面里那个相邻角过来的纸边，取它出画面的地方
+  /// （两个相邻角都在画面外时直接截到画面边上）。这样框的边沿着纸边或者画面边缘，
+  /// 框题页上四个角都拖得到。
+  static List<Offset> _pullIntoFrame(List<Offset> corners, int w, int h) {
+    Offset clamp(Offset p) => Offset(
+      p.dx.clamp(0.0, w - 1.0).toDouble(),
+      p.dy.clamp(0.0, h - 1.0).toDouble(),
+    );
+    // 只超出一点点（检测误差）时直接截到画面边上：纸边和画面边几乎平行时，
+    // 沿纸边找出画面的地方会跑出很远
+    final tolerance = _cornerMargin * math.max(w, h);
+    bool nearFrame(Offset p) =>
+        p.dx >= -tolerance &&
+        p.dy >= -tolerance &&
+        p.dx <= w - 1 + tolerance &&
+        p.dy <= h - 1 + tolerance;
+    return [
+      for (var i = 0; i < 4; i++)
+        if (nearFrame(corners[i]))
+          clamp(corners[i])
+        else
+          _exitPoint(corners[(i + 3) % 4], corners[i], w, h) ??
+              _exitPoint(corners[(i + 1) % 4], corners[i], w, h) ??
+              clamp(corners[i]),
+    ];
+  }
+
+  /// 从画面里的 [from] 走向画面外的 [to]，出画面的地方；[from] 也在画面外时返回 null。
+  static Offset? _exitPoint(Offset from, Offset to, int w, int h) {
+    if (!_inFrame(from, w, h)) return null;
+    return _clipSegment(from, to, w, h)?.$2;
+  }
+
   // ------------------------------------------------------------------ 精修
 
   /// 霍夫变换的直线只精确到 1° 和 1 像素：用每条边附近、方向一致的边缘点重新拟合。
+  /// 照片边框当的边不动；纸边只用画面里的那一段。
   static List<Offset> _refine(_EdgeMap edges, _Candidate candidate) {
+    final w = edges.width;
+    final h = edges.height;
     final corners = candidate.corners;
-    final refitted = [
-      for (var i = 0; i < 4; i++)
-        _refit(edges, candidate.sides[i], corners[i], corners[(i + 1) % 4]) ??
-            candidate.sides[i],
-    ];
+    final refitted = <_Line>[];
+    for (var i = 0; i < 4; i++) {
+      final side = candidate.sides[i];
+      final shown = side.isFrame
+          ? null
+          : _clipSegment(corners[i], corners[(i + 1) % 4], w, h);
+      refitted.add(
+        (shown == null ? null : _refit(edges, side, shown.$1, shown.$2)) ??
+            side,
+      );
+    }
     final refined = _corners(refitted);
     if (refined == null) return corners;
-    // 拟合被别的边缘带偏时（角点移动太多）不采用
+    // 拟合被别的边缘带偏时（角点移动太多）不采用。画面外的角离得远，直线转一点点
+    // 角就挪很多，放宽一些
     for (var i = 0; i < 4; i++) {
-      if ((refined[i] - corners[i]).distance > 4) return corners;
+      final limit = _inFrame(corners[i], w, h) ? 4.0 : 0.04 * math.max(w, h);
+      if ((refined[i] - corners[i]).distance > limit) return corners;
     }
     return refined;
   }
@@ -462,10 +746,68 @@ class PaperEdgeFinder {
   }
 }
 
+/// 一张图的边缘和候选直线（[PaperEdgeFinder.search]）。
+class PaperEdgeSearch {
+  PaperEdgeSearch._(img.Image image)
+    : _edges = _EdgeMap.of(
+        image,
+        PaperEdgeFinder._blurSigmaFor(image.width, image.height),
+      ) {
+    _lines = PaperEdgeFinder._findLines(_edges);
+  }
+
+  final _EdgeMap _edges;
+  late final List<_Line> _lines;
+
+  /// 找四个角都拍到的纸。
+  PaperEdgeResult full() => _result(partial: false);
+
+  /// 找只拍到一部分的纸：有角在画面外，或者纸的一边整条在画面外（用照片边框代替）。
+  /// 要求更严（见 `PaperEdgeFinder._evaluate`），所以先用 [full]，找不到再用这个。
+  PaperEdgeResult partial() => _result(partial: true);
+
+  PaperEdgeResult _result({required bool partial}) {
+    final edges = _edges;
+    final (:best, :chosen) = PaperEdgeFinder._bestQuad(edges, _lines, partial);
+    final found = [for (final l in _lines) (theta: l.theta, rho: l.rho)];
+    if (chosen == null) {
+      return PaperEdgeResult(
+        lines: found,
+        score: best?.score ?? 0,
+        candidate: best?.corners,
+      );
+    }
+    final corners = PaperEdgeFinder._pullIntoFrame(
+      PaperEdgeFinder._refine(edges, chosen),
+      edges.width,
+      edges.height,
+    );
+    return PaperEdgeResult(
+      lines: found,
+      corners: PaperEdgeFinder._clockwiseFromTopLeft(corners),
+      score: chosen.score,
+      candidate: chosen.corners,
+      partial: chosen.partial,
+    );
+  }
+}
+
 /// [PaperEdgeFinder.analyze] 的结果，测试和调参时查看中间结果用。
 @visibleForTesting
 class PaperEdgeResult {
-  const PaperEdgeResult({required this.lines, this.corners, this.score = 0});
+  const PaperEdgeResult({
+    required this.lines,
+    this.corners,
+    this.score = 0,
+    this.candidate,
+    this.partial = false,
+  });
+
+  /// 只拍到纸的一部分（有角在画面外，或者一条边是照片边框）。
+  final bool partial;
+
+  /// 得分最高的四边形（没达到最低分时也给出），按边的顺序；角可能在画面外。
+  final List<Offset>? candidate;
 
   /// 候选直线：法线角 θ（0～π）和到原点的距离 ρ（像素）。
   final List<({double theta, double rho})> lines;
@@ -714,6 +1056,48 @@ class _EdgeMap {
 
   static const double _normalSpan = 180;
 
+  /// 一条边两侧的差别：亮度差、颜色差（两个颜色通道合起来）。沿边取点，在内侧、外侧
+  /// [offset] 像素处取值，两侧各取中位数再相减。外侧出了照片的点不算，点太少时返回 null。
+  ({double luma, double chroma})? sideContrast(
+    Offset a,
+    Offset b,
+    Offset center,
+    double offset,
+  ) {
+    const samples = 15;
+    final length = (b - a).distance;
+    if (length == 0) return null;
+    var nx = -(b.dy - a.dy) / length;
+    var ny = (b.dx - a.dx) / length;
+    final mid = Offset.lerp(a, b, 0.5)!;
+    if ((center.dx - mid.dx) * nx + (center.dy - mid.dy) * ny < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    final inside = [<double>[], <double>[], <double>[]];
+    final outside = [<double>[], <double>[], <double>[]];
+    for (var k = 1; k <= samples; k++) {
+      final p = Offset.lerp(a, b, k / (samples + 1))!;
+      final xi = (p.dx + nx * offset).round();
+      final yi = (p.dy + ny * offset).round();
+      final xo = (p.dx - nx * offset).round();
+      final yo = (p.dy - ny * offset).round();
+      if (xi < 0 || yi < 0 || xi >= width || yi >= height) continue;
+      if (xo < 0 || yo < 0 || xo >= width || yo >= height) continue;
+      for (var c = 0; c < 3; c++) {
+        inside[c].add(channels[c][yi * width + xi]);
+        outside[c].add(channels[c][yo * width + xo]);
+      }
+    }
+    if (inside[0].length < 5) return null;
+    final d1 = _median(inside[1]) - _median(outside[1]);
+    final d2 = _median(inside[2]) - _median(outside[2]);
+    return (
+      luma: (_median(inside[0]) - _median(outside[0])).abs(),
+      chroma: math.sqrt(d1 * d1 + d2 * d2),
+    );
+  }
+
   static double _median(List<double> values) {
     values.sort();
     return values[values.length ~/ 2];
@@ -761,7 +1145,20 @@ class _EdgeMap {
 
 /// 直线 x·cosθ + y·sinθ = ρ。直线上的点用参数 t 表示：沿法线走 ρ，再沿直线方向走 t。
 class _Line {
-  _Line(this.theta, this.rho) : nx = math.cos(theta), ny = math.sin(theta);
+  _Line(this.theta, this.rho, {this.isFrame = false})
+    : nx = math.cos(theta),
+      ny = math.sin(theta);
+
+  /// 照片的四条边框（左、右、上、下）。
+  static List<_Line> frameOf(int w, int h) => [
+    _Line(0, 0, isFrame: true),
+    _Line(0, w - 1.0, isFrame: true),
+    _Line(math.pi / 2, 0, isFrame: true),
+    _Line(math.pi / 2, h - 1.0, isFrame: true),
+  ];
+
+  /// 照片边框（纸的这一边在画面外）。没有边缘可量，不能调用 [supportBetween]。
+  final bool isFrame;
 
   final double theta;
   final double rho;
@@ -909,7 +1306,10 @@ class _Pair {
 }
 
 class _Candidate {
-  _Candidate(this.sides, this.corners, this.score);
+  _Candidate(this.sides, this.corners, this.score, {this.partial = false});
+
+  /// 只拍到纸的一部分（见 [PaperEdgeResult.partial]）。
+  final bool partial;
 
   /// 四条边，首尾相接：第 i 个角是 sides[i-1] 与 sides[i] 的交点。
   final List<_Line> sides;

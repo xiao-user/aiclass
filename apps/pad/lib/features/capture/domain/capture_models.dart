@@ -74,11 +74,16 @@ class PreparedImage {
     required this.height,
     this.document,
     this.detectMilliseconds,
+    this.focalLength,
   });
 
   final Uint8List bytes;
   final int width;
   final int height;
+
+  /// 相机焦距（这张图的像素），由照片 EXIF 里的等效焦距换算；没有时为 null。
+  /// 矫正时用来算纸张真实的宽高比（见 `Perspective`）。
+  final double? focalLength;
 
   /// 自动找到的纸张四角（整页模式）；没找到时为 null。
   final Quad? document;

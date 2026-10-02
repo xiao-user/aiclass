@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 
 import '../../../core/error/app_exception.dart';
 import '../domain/capture_models.dart';
+import '../domain/perspective.dart';
 import 'document_detector.dart';
 
 /// 设备端图片处理（docs/product/features/capture.md「设备端处理」）。
@@ -33,15 +34,22 @@ class ImagePipeline {
   Future<PreparedImage> prepare(Uint8List raw, {bool detectDocument = false}) =>
       Isolate.run(() => _prepare(raw, detectDocument));
 
-  Future<PreparedImage> rotateClockwise(PreparedImage image) =>
-      Isolate.run(() => _rotate(image.bytes));
+  Future<PreparedImage> rotateClockwise(PreparedImage image) {
+    final bytes = image.bytes;
+    final focalLength = image.focalLength;
+    return Isolate.run(() => _rotate(bytes, focalLength));
+  }
 
   /// 透视矫正 + 质量检查 + 增强 + 压缩。
   Future<ProcessedImage> process(
     PreparedImage image,
     Quad quad, {
     bool enhance = true,
-  }) => Isolate.run(() => _process(image.bytes, quad, enhance));
+  }) {
+    final bytes = image.bytes;
+    final focalLength = image.focalLength;
+    return Isolate.run(() => _process(bytes, quad, enhance, focalLength));
+  }
 
   static PreparedImage _prepare(Uint8List raw, bool detectDocument) {
     final decoded = img.decodeImage(raw);
@@ -49,6 +57,14 @@ class ImagePipeline {
       throw const UnknownException('unsupported image format');
     }
     final image = _limit(img.bakeOrientation(decoded), prepareMaxSide);
+    // 相机的等效焦距（EXIF），矫正时用来算纸张真实的宽高比；截图等没有时为 null
+    final equivalent = decoded.exif.exifIfd[_exifFocal35mm]?.toInt() ?? 0;
+    final focalLength = equivalent > 0
+        ? Perspective.focalLengthFromExif(
+            equivalent.toDouble(),
+            math.max(image.width, image.height),
+          )
+        : null;
     Quad? document;
     int? detectMilliseconds;
     if (detectDocument) {
@@ -62,31 +78,44 @@ class ImagePipeline {
       height: image.height,
       document: document,
       detectMilliseconds: detectMilliseconds,
+      focalLength: focalLength,
     );
   }
 
-  static PreparedImage _rotate(Uint8List bytes) {
+  /// EXIF 里的 35 mm 等效焦距（FocalLengthIn35mmFilm）。
+  static const int _exifFocal35mm = 0xA405;
+
+  static PreparedImage _rotate(Uint8List bytes, double? focalLength) {
     final image = img.copyRotate(img.decodeJpg(bytes)!, angle: 90);
     return PreparedImage(
       bytes: img.encodeJpg(image, quality: 92),
       width: image.width,
       height: image.height,
+      // 转 90° 焦距不变（长边还是那么长）
+      focalLength: focalLength,
     );
   }
 
-  static ProcessedImage _process(Uint8List bytes, Quad quad, bool enhance) {
+  static ProcessedImage _process(
+    Uint8List bytes,
+    Quad quad,
+    bool enhance,
+    double? focalLength,
+  ) {
     final source = img.decodeJpg(bytes)!;
     final w = source.width.toDouble();
     final h = source.height.toDouble();
     final p = [for (final c in quad.corners) Offset(c.dx * w, c.dy * h)];
 
-    // 输出尺寸取两组对边中较长的那条，尽量不丢细节
-    final outWidth = math
-        .max((p[0] - p[1]).distance, (p[3] - p[2]).distance)
-        .round();
-    final outHeight = math
-        .max((p[0] - p[3]).distance, (p[1] - p[2]).distance)
-        .round();
+    // 宽高比按透视算出纸张真实的比例，分辨率按较长的那组对边，尽量不丢细节
+    final size = Perspective.outputSize(
+      p,
+      width: w,
+      height: h,
+      focalLength: focalLength,
+    );
+    final outWidth = size.width.round();
+    final outHeight = size.height.round();
 
     var image = img.copyRectify(
       source,

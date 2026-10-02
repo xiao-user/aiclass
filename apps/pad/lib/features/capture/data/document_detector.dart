@@ -19,7 +19,10 @@ import 'paper_edge_finder.dart';
 /// 框整张照片：宁可不框，也不乱框。以前找边失败时改找"最亮的一块"，白纸放在白桌面上时
 /// 会把整张桌面框进去（离纸张四角差 35%～40%），所以去掉了。
 class DocumentDetector {
-  const DocumentDetector({this.workingSize = 512});
+  const DocumentDetector({this.workingSize = 512, this.allowPartial = true});
+
+  /// 四角齐全的找不到时，再找只拍到一部分的纸。
+  final bool allowPartial;
 
   /// 在这个尺寸（长边）上检测：角点误差 1 像素左右，也就是 0.2% 左右，速度足够快。
   final int workingSize;
@@ -29,12 +32,25 @@ class DocumentDetector {
 
   Quad? detect(img.Image image) {
     final small = _shrink(image, workingSize);
-    final corners = const PaperEdgeFinder().find(small);
-    if (corners != null) return _normalized(corners, small);
-    if (math.max(small.width, small.height) <= retrySize) return null;
-    final smaller = _shrink(small, retrySize);
-    final retry = const PaperEdgeFinder().find(smaller);
-    return retry == null ? null : _normalized(retry, smaller);
+    final bases = [
+      small,
+      if (math.max(small.width, small.height) > retrySize)
+        _shrink(small, retrySize),
+    ];
+    // 先找四个角都拍到的纸，大图、小图都找不到时，再找只拍到一部分的纸（边缘不用重算）
+    final searches = <PaperEdgeSearch>[];
+    for (final basis in bases) {
+      final search = const PaperEdgeFinder().search(basis);
+      final corners = search.full().corners;
+      if (corners != null) return _normalized(corners, basis);
+      searches.add(search);
+    }
+    if (!allowPartial) return null;
+    for (var i = 0; i < bases.length; i++) {
+      final corners = searches[i].partial().corners;
+      if (corners != null) return _normalized(corners, bases[i]);
+    }
+    return null;
   }
 
   static img.Image _shrink(img.Image image, int size) {
