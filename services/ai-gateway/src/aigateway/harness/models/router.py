@@ -65,6 +65,11 @@ class ModelRouter:
                         timeout_s=settings.model_timeout_s,
                         # light 档回应学生，要快：关闭深度思考
                         thinking=tier is not Tier.light,
+                        effort=(
+                            settings.model_reasoning_effort or None
+                            if tier is Tier.reasoning
+                            else None
+                        ),
                     )
                 )
         return cls(tiers)

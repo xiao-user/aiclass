@@ -84,7 +84,9 @@ services/ai-gateway/
 
 每档可以配置一个主模型和若干备用模型。
 
-**`light` 档关闭深度思考**：新一代模型大多默认先"想"一阵再回答，回应学生时会多等好几秒。网关请求 `light` 档时带上各家关闭思考的参数（智谱、豆包 `thinking.type=disabled`，通义 `enable_thinking=false`；其他服务商不传，选不思考的模型即可）；`reasoning`、`vision` 按模型默认，让它想清楚。有的模型不能关思考（智谱 GLM-5.3 / 5.3-Flash 传了会报错），不要放在 `light` 档。**没有配置任何模型时进入离线模式**：题库题照常按脚本讲，其他题用通用的"读懂题目"脚本，识题只用本地引擎。
+**`light` 档关闭深度思考**：新一代模型大多默认先"想"一阵再回答，回应学生时会多等好几秒。网关请求 `light` 档时带上各家关闭思考的参数（智谱、豆包 `thinking.type=disabled`，通义 `enable_thinking=false`；其他服务商不传，选不思考的模型即可）；`reasoning`、`vision` 按模型默认，让它想清楚。有的模型不能关思考（智谱 GLM-5.3 / 5.3-Flash 传了会报错），不要放在 `light` 档。
+
+**`reasoning` 档限制推理程度**：智谱 GLM-5.3 默认 `reasoning_effort=max`，备课时把 4000 个 token 全用来思考，讲题脚本一个字没写出来，每次都失败。`MODEL_REASONING_EFFORT=low` 时（只传给智谱），备课约 30～45 秒、解题约 15 秒，初中题够用，答案另有 SymPy 验算。备课的 `max_tokens` 也从 4000 提到 8000，给思考留余量。**没有配置任何模型时进入离线模式**：题库题照常按脚本讲，其他题用通用的"读懂题目"脚本，识题只用本地引擎。
 
 ### 4.3 技能一览
 
@@ -243,6 +245,7 @@ DocumentEngine.analyze(image) -> PageLayout   # 区域：类型、位置、文�
 | `AUTH_MODE` | `dev`：不校验令牌；`token`：校验 `AUTH_TOKENS` 中的令牌（内测用） |
 | `LLM_<PROVIDER>_BASE_URL` / `LLM_<PROVIDER>_API_KEY` | 各模型服务商的 OpenAI 兼容地址和密钥 |
 | `MODEL_LIGHT` / `MODEL_REASONING` / `MODEL_VISION` | 各档位的模型，写成 `服务商:模型名`，多个用逗号分隔，依次作为备用 |
+| `MODEL_REASONING_EFFORT` | `reasoning` 档的推理程度（智谱 `reasoning_effort`：`max` / `high` / `low`），空着按模型默认 |
 | `OCR_ENGINE` | `paddle` / `vlm` / `auto` / `fake` |
 | `CONTENT_DIR` | 与客户端共用的内容文件目录 |
 | `DATA_DIR` | 识别图片、图形等文件的存放目录 |

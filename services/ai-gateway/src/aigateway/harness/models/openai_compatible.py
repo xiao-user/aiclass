@@ -19,6 +19,10 @@ THINKING_OFF: dict[str, dict[str, Any]] = {
 }
 
 
+# 支持 reasoning_effort（推理程度）参数的服务商；其他服务商不传，免得请求被拒
+REASONING_EFFORT_PROVIDERS = frozenset({"zhipu"})
+
+
 class OpenAICompatibleModel:
     def __init__(
         self,
@@ -27,11 +31,18 @@ class OpenAICompatibleModel:
         *,
         timeout_s: float,
         thinking: bool = True,
+        effort: str | None = None,
     ) -> None:
         self.name = f"{provider.name}:{model}"
         self._model = model
-        # 新一代模型大多默认先"想"一阵才开始回答。回应学生（light 档）要快，关掉
-        self._extra_body = None if thinking else THINKING_OFF.get(provider.name)
+        # 新一代模型大多默认先"想"一阵才开始回答。回应学生（light 档）要快，关掉；
+        # 备课、解题（reasoning 档）要想，但不能想太久（effort）
+        extra: dict[str, Any] = {}
+        if not thinking:
+            extra |= THINKING_OFF.get(provider.name, {})
+        if effort and provider.name in REASONING_EFFORT_PROVIDERS:
+            extra["reasoning_effort"] = effort
+        self._extra_body = extra or None
         # 重试由路由层（换备用模型）负责，这里不重试
         self._client = AsyncOpenAI(
             base_url=provider.base_url,

@@ -48,6 +48,32 @@ async def test_light_tier_turns_off_thinking_on_zhipu(monkeypatch):
     assert "extra_body" not in reasoning
 
 
+async def test_reasoning_effort_only_for_reasoning_tier_on_zhipu(monkeypatch):
+    router = _router(
+        monkeypatch,
+        "zhipu",
+        model_light="zhipu:glm-4.7-flashx",
+        model_reasoning="zhipu:glm-5.3",
+        model_vision="zhipu:glm-4.6v",
+        model_reasoning_effort="low",
+    )
+    reasoning = await _request_kwargs(router._tiers[Tier.reasoning][0])
+    assert reasoning["extra_body"] == {"reasoning_effort": "low"}
+    light = await _request_kwargs(router._tiers[Tier.light][0])
+    assert light["extra_body"] == {"thinking": {"type": "disabled"}}
+    # 视觉模型不一定支持这个参数（GLM-4.6V 不支持），不传
+    vision = await _request_kwargs(router._tiers[Tier.vision][0])
+    assert "extra_body" not in vision
+    # 别的服务商没有这个参数
+    deepseek = _router(
+        monkeypatch,
+        "deepseek",
+        model_reasoning="deepseek:deepseek-reasoner",
+        model_reasoning_effort="low",
+    )
+    assert "extra_body" not in await _request_kwargs(deepseek._tiers[Tier.reasoning][0])
+
+
 async def test_each_provider_has_its_own_switch(monkeypatch):
     dashscope = _router(monkeypatch, "dashscope", model_light="dashscope:qwen-plus")
     kwargs = await _request_kwargs(dashscope._tiers[Tier.light][0])

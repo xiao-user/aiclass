@@ -121,7 +121,8 @@ PLAN_SKILL = Skill[PlanInput, LessonPlan](
     output=LessonPlan,
     tools=("calc", "solve"),
     temperature=0.2,
-    max_tokens=4000,
+    # 讲题脚本本身两三千个 token；会"思考"的模型还要先想一阵，留够余量
+    max_tokens=8000,
     max_steps=6,
 )
 

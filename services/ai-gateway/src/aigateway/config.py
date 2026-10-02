@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     model_light: str = ""
     model_reasoning: str = ""
     model_vision: str = ""
+    # reasoning 档的推理程度（智谱的 reasoning_effort：max / high / low），空着按模型默认。
+    # 智谱 GLM-5.3 默认 max：备课时 4000 个 token 全用来"想"，讲题脚本一个字没写出来
+    model_reasoning_effort: str = ""
     model_timeout_s: float = 60.0
 
     # 识题引擎：paddle / vlm / auto（paddle 为主、vlm 兜底）/ fake（测试）
