@@ -23,9 +23,9 @@ aiclass/
 
 ## 快速开始
 
-### 1. 安装 Flutter 3.35.7
+### 1. 安装 Flutter 3.47.5
 
-版本固定为 3.35.7，与鸿蒙版 Flutter（Flutter-OH）的基线一致，**不要升级**（原因见 [docs/tech/harmonyos.md](docs/tech/harmonyos.md)）。
+版本是 3.47.5（Dart 3.13.4）：界面组件库 forui 要求 Flutter 3.47 以上。它高于鸿蒙版 Flutter（Flutter-OH）的 3.35 基线，鸿蒙适配时再处理（见 [docs/tech/harmonyos.md](docs/tech/harmonyos.md)）。
 
 国内网络建议使用镜像：
 
@@ -55,7 +55,7 @@ cd apps/pad && flutter run --dart-define=APP_ENV=dev
 
 开发环境默认使用**模拟服务**，不需要后端就能完整体验：拍题（模拟器上点「使用示例题目」）→ 框题 → 识别确认 → 引导讲题 → 错题本 → 复习 → 家长模式。首次启动会填充 3 道示例错题和一些学习记录，方便查看各页面。
 
-平台设置：iOS 只面向 iPad（`TARGETED_DEVICE_FAMILY = 2`），支持分屏和全部方向；安卓最低 7.0（minSdk 24），没有摄像头的平板也能安装。
+平台设置：iOS 只面向 iPad（`TARGETED_DEVICE_FAMILY = 2`），最低 iPadOS 15（Flutter 3.47 的要求），支持分屏和全部方向；安卓最低 7.0（minSdk 24），没有摄像头的平板也能安装。
 
 常用命令（在 `apps/pad` 下）：
 

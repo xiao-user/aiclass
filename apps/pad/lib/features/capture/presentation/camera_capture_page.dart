@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -418,7 +418,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       context,
       context.l10n.errorMessage(error ?? Exception()),
       tone: AppTone.hint,
-      icon: Icons.error_outline_rounded,
+      icon: AppIcons.alert,
     );
   }
 
@@ -441,9 +441,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     final controller = _controller;
 
     // 取景界面是深色专属界面：整页用深色主题，文字、按钮、加载提示都自动取深色配色
-    return Theme(
-      data: AppTheme.dark(),
-      child: Scaffold(
+    return AppDarkScope(
+      child: AppScaffold(
+        showHeader: false,
         backgroundColor: AppCameraColors.background,
         body: Stack(
           fit: StackFit.expand,
@@ -473,7 +473,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                           kind: AppIconButtonKind.overlay,
                           tooltip: l10n.commonClose,
                           onPressed: () => context.pop(),
-                          icon: Icons.close_rounded,
+                          icon: AppIcons.close,
                         ),
                         Expanded(
                           child: Center(
@@ -572,7 +572,7 @@ class _ShutterBar extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: AppSpacing.m),
             child: AppButton.text(
               onPressed: onSample,
-              icon: Icons.auto_awesome_outlined,
+              icon: AppIcons.ai,
               label: l10n.captureUseSample,
             ),
           ),
@@ -584,7 +584,7 @@ class _ShutterBar extends StatelessWidget {
               size: AppIconButtonSize.large,
               tooltip: l10n.captureFromGallery,
               onPressed: onGallery,
-              icon: Icons.photo_library_outlined,
+              icon: AppIcons.gallery,
             ),
             Semantics(
               button: true,
@@ -617,8 +617,8 @@ class _ShutterBar extends StatelessWidget {
               tooltip: l10n.captureTorch,
               selected: torchOn,
               onPressed: onTorch,
-              icon: Icons.flashlight_off_outlined,
-              selectedIcon: Icons.flashlight_on,
+              icon: AppIcons.flashlightOff,
+              selectedIcon: AppIcons.flashlightOn,
             ),
           ],
         ),
@@ -643,7 +643,7 @@ class _Placeholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     if (status == _CameraStatus.initializing) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingView();
     }
     final denied = status == _CameraStatus.permissionDenied;
     // 外层整页已经是深色主题
@@ -656,9 +656,7 @@ class _Placeholder extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                denied
-                    ? Icons.no_photography_outlined
-                    : Icons.photo_camera_outlined,
+                denied ? AppIcons.cameraOff : AppIcons.camera,
                 size: AppIconSizes.xxl,
                 color: AppCameraColors.onBackgroundMuted,
               ),
@@ -683,14 +681,14 @@ class _Placeholder extends StatelessWidget {
               const SizedBox(height: AppSpacing.xl),
               AppButton.primary(
                 onPressed: onGallery,
-                icon: Icons.photo_library_outlined,
+                icon: AppIcons.gallery,
                 label: l10n.captureFromGallery,
               ),
               if (onSample != null) ...[
                 const SizedBox(height: AppSpacing.m),
                 AppButton.outline(
                   onPressed: onSample,
-                  icon: Icons.auto_awesome_outlined,
+                  icon: AppIcons.ai,
                   label: l10n.captureUseSample,
                 ),
               ],

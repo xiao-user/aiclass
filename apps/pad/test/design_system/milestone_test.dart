@@ -1,6 +1,8 @@
 import 'package:aiclass_pad/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'design_harness.dart';
 
 Future<void> pumpIn(
   WidgetTester tester,
@@ -8,19 +10,9 @@ Future<void> pumpIn(
   bool disableAnimations = false,
   Brightness brightness = Brightness.light,
 }) {
+  if (disableAnimations) disableAnimationsFor(tester);
   return tester.pumpWidget(
-    MaterialApp(
-      theme: brightness == Brightness.light
-          ? AppTheme.light()
-          : AppTheme.dark(),
-      builder: (context, page) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(disableAnimations: disableAnimations),
-        child: page!,
-      ),
-      home: Scaffold(body: Center(child: child)),
-    ),
+    designApp(Center(child: child), brightness: brightness),
   );
 }
 
@@ -100,11 +92,11 @@ void main() {
       final handle = tester.ensureSemantics();
       await pumpIn(
         tester,
-        const MilestoneBadge(icon: Icons.star_rounded, tone: AppTone.hint),
+        const MilestoneBadge(icon: AppIcons.star, tone: AppTone.hint),
       );
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
-      final icon = tester.widget<Icon>(find.byIcon(Icons.star_rounded));
+      expect(find.byIcon(AppIcons.star), findsOneWidget);
+      final icon = tester.widget<Icon>(find.byIcon(AppIcons.star));
       expect(icon.color, AppColors.light.onHintContainer);
       expect(
         find.descendant(
@@ -163,7 +155,15 @@ void main() {
         tester.getSize(find.byType(AppProgressBar)).height,
         AppSizes.progressBarHeight,
       );
-      expect(tester.getSemantics(find.byType(AppProgressBar)).value, '100%');
+      final node = tester.getSemantics(
+        find
+            .descendant(
+              of: find.byType(AppProgressBar),
+              matching: find.byType(Semantics),
+            )
+            .first,
+      );
+      expect(node.value, '100%');
       handle.dispose();
     });
 
@@ -174,15 +174,7 @@ void main() {
     });
 
     testWidgets('语气决定填充色：品牌蓝 / 成功绿', (tester) async {
-      Color fillOf() {
-        final boxes = tester.widgetList<DecoratedBox>(
-          find.descendant(
-            of: find.byType(FractionallySizedBox),
-            matching: find.byType(DecoratedBox),
-          ),
-        );
-        return (boxes.first.decoration as BoxDecoration).color!;
-      }
+      Color? fillOf() => fillColorOf(tester, find.byType(FractionallySizedBox));
 
       await pumpIn(tester, bar(0.5));
       await tester.pumpAndSettle();
@@ -263,7 +255,7 @@ void main() {
           SizedBox(
             width: 300,
             child: StatTile(
-              icon: Icons.emoji_events_outlined,
+              icon: AppIcons.trophy,
               value: '3',
               label: '新掌握',
               tone: AppTone.success,
@@ -272,15 +264,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final material = tester.widget<Material>(
-          find
-              .descendant(
-                of: find.byType(AppCard),
-                matching: find.byType(Material),
-              )
-              .first,
-        );
-        return material.color;
+        return shapeOf(tester, find.byType(AppCard)).color;
       }
 
       final theme = AppTheme.light();
@@ -292,66 +276,46 @@ void main() {
   });
 
   group('HeroActionCard', () {
-    testWidgets('点击触发；按下时轻微缩小，松开恢复', (tester) async {
+    Widget card({VoidCallback? onTap}) => SizedBox(
+      width: 600,
+      child: HeroActionCard(
+        icon: AppIcons.camera,
+        title: '拍题问 AI',
+        subtitle: '卡住的题拍下来',
+        onTap: onTap ?? () {},
+      ),
+    );
+
+    testWidgets('点击触发；按下时轻微缩小（98%），松开恢复', (tester) async {
       var taps = 0;
-      await pumpIn(
-        tester,
-        SizedBox(
-          width: 600,
-          child: HeroActionCard(
-            icon: Icons.photo_camera_rounded,
-            title: '拍题问 AI',
-            subtitle: '卡住的题拍下来',
-            onTap: () => taps++,
-          ),
-        ),
-      );
-      double scale() =>
-          tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale;
-      expect(scale(), 1);
+      await pumpIn(tester, card(onTap: () => taps++));
+      final target = find.byType(HeroActionCard);
+      expect(pressScaleOf(tester, target), 1);
 
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('拍题问 AI')),
       );
-      await tester.pump(AppMotion.instant);
-      expect(scale(), 0.98);
+      await tester.pumpAndSettle(); // 按住不放：变色计时器走完，缩放动画播完
+      expect(pressScaleOf(tester, target), closeTo(0.98, 1e-6));
       await gesture.up();
-      await tester.pump(AppMotion.instant);
-      expect(scale(), 1);
+      await tester.pumpAndSettle();
+      expect(pressScaleOf(tester, target), 1);
       expect(taps, 1);
     });
 
     testWidgets('至少 128 高、24 圆角、品牌蓝底；文字对比度足够（用 onPrimary，不带透明度）', (
       tester,
     ) async {
-      await pumpIn(
-        tester,
-        SizedBox(
-          width: 600,
-          child: HeroActionCard(
-            icon: Icons.photo_camera_rounded,
-            title: '拍题问 AI',
-            subtitle: '卡住的题拍下来',
-            onTap: () {},
-          ),
-        ),
-      );
+      await pumpIn(tester, card());
       final theme = AppTheme.light();
       expect(
         tester.getSize(find.byType(HeroActionCard)).height,
         greaterThanOrEqualTo(AppSizes.heroActionHeight),
       );
-      final material = tester.widget<Material>(
-        find
-            .descendant(
-              of: find.byType(HeroActionCard),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      expect(material.color, theme.colorScheme.primary);
+      final shape = shapeOf(tester, find.byType(HeroActionCard));
+      expect(shape.color, theme.colorScheme.primary);
       expect(
-        (material.shape! as RoundedRectangleBorder).borderRadius,
+        (shape.shape as RoundedRectangleBorder).borderRadius,
         AppRadii.panel,
       );
       final subtitle = tester.widget<Text>(find.text('卡住的题拍下来'));
@@ -359,55 +323,25 @@ void main() {
     });
 
     testWidgets('深色主题下不用刺眼的亮蓝，改用柔和的品牌容器色（晚上写作业）', (tester) async {
-      await pumpIn(
-        tester,
-        SizedBox(
-          width: 600,
-          child: HeroActionCard(
-            icon: Icons.photo_camera_rounded,
-            title: '拍题问 AI',
-            subtitle: '卡住的题拍下来',
-            onTap: () {},
-          ),
-        ),
-        brightness: Brightness.dark,
-      );
+      await pumpIn(tester, card(), brightness: Brightness.dark);
       final theme = AppTheme.dark();
-      final material = tester.widget<Material>(
-        find
-            .descendant(
-              of: find.byType(HeroActionCard),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      expect(material.color, theme.colorScheme.primaryContainer);
-      expect(material.color, isNot(theme.colorScheme.primary));
+      final shape = shapeOf(tester, find.byType(HeroActionCard));
+      expect(shape.color, theme.colorScheme.primaryContainer);
+      expect(shape.color, isNot(theme.colorScheme.primary));
       final title = tester.widget<Text>(find.text('拍题问 AI'));
       expect(title.style!.color, theme.colorScheme.onPrimaryContainer);
     });
 
     testWidgets('开启"减少动态效果"：按下不缩放', (tester) async {
-      await pumpIn(
-        tester,
-        SizedBox(
-          width: 600,
-          child: HeroActionCard(
-            icon: Icons.photo_camera_rounded,
-            title: '拍题问 AI',
-            subtitle: '卡住的题拍下来',
-            onTap: () {},
-          ),
-        ),
-        disableAnimations: true,
-      );
+      await pumpIn(tester, card(), disableAnimations: true);
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('拍题问 AI')),
       );
-      await tester.pump();
-      // 按下后立即到位（时长为 0），且不会抛出动画相关异常
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(pressScaleOf(tester, find.byType(HeroActionCard)), 1);
       await gesture.up();
+      await tester.pumpAndSettle();
     });
   });
 
@@ -417,7 +351,7 @@ void main() {
       await pumpIn(
         tester,
         EmptyView(
-          icon: Icons.menu_book_outlined,
+          icon: AppIcons.mistakes,
           title: '还没有错题',
           message: '拍一道不会的题试试？',
           actionLabel: '拍题问 AI',
@@ -427,8 +361,9 @@ void main() {
       expect(find.text('还没有错题'), findsOneWidget);
       expect(find.text('拍一道不会的题试试？'), findsOneWidget);
       await tester.tap(find.text('拍题问 AI'));
+      await tester.pumpAndSettle();
       expect(acted, 1);
-      expect(find.byType(FilledButton), findsOneWidget);
+      expect(find.byType(AppButton), findsOneWidget);
     });
 
     testWidgets('错误状态用提示语气（琥珀），不是红色', (tester) async {

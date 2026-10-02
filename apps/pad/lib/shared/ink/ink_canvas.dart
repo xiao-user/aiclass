@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../design_system/design_system.dart';
 import 'ink_controller.dart';
@@ -32,7 +32,7 @@ class InkCanvas extends StatefulWidget {
     List<InkStroke> strokes, {
     required Size size,
     required InkPalette palette,
-    Color background = Colors.white,
+    Color background = const Color(0xFFFFFFFF),
   }) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
@@ -150,7 +150,7 @@ class InkPalette {
 
   /// 导出给识别用的固定配色，不随主题变化。
   static const recognition = InkPalette(
-    primary: Colors.black,
+    primary: Color(0xFF000000),
     blue: Color(0xFF1F4FD0),
     red: Color(0xFFC62828),
   );

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -24,8 +24,8 @@ class ReviewPage extends ConsumerWidget {
     final now = ref.watch(clockProvider).now();
     final doneTone = queue.isEmpty ? AppTone.success : AppTone.brand;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.reviewTitle)),
+    return AppScaffold(
+      title: Text(l10n.reviewTitle),
       body: SingleChildScrollView(
         child: PageBody(
           maxWidth: AppSizes.contentMedium,
@@ -37,9 +37,7 @@ class ReviewPage extends ConsumerWidget {
                 child: Row(
                   children: [
                     Icon(
-                      queue.isEmpty
-                          ? Icons.task_alt_rounded
-                          : Icons.event_repeat_rounded,
+                      queue.isEmpty ? AppIcons.done : AppIcons.review,
                       size: AppIconSizes.xl,
                       color: context.tone(doneTone).accent,
                     ),
@@ -69,7 +67,7 @@ class ReviewPage extends ConsumerWidget {
                     if (queue.isNotEmpty)
                       AppButton.primary(
                         onPressed: () => context.push(AppRoutes.reviewSession),
-                        icon: Icons.play_arrow_rounded,
+                        icon: AppIcons.play,
                         label: l10n.reviewStart,
                       ),
                   ],
@@ -85,7 +83,7 @@ class ReviewPage extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: StatTile(
-                      icon: Icons.emoji_events_outlined,
+                      icon: AppIcons.trophy,
                       value: '$mastered',
                       label: l10n.reviewMasteredTotal,
                       tone: AppTone.success,
@@ -95,7 +93,7 @@ class ReviewPage extends ConsumerWidget {
                   const SizedBox(width: AppSpacing.l),
                   Expanded(
                     child: StatTile(
-                      icon: Icons.menu_book_outlined,
+                      icon: AppIcons.mistakes,
                       value: '${all.length - mastered}',
                       label: l10n.reviewActiveTotal,
                     ),
@@ -128,7 +126,7 @@ class ReviewPage extends ConsumerWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.psychology_outlined),
+                    const Icon(AppIcons.thinking),
                     const SizedBox(width: AppSpacing.m),
                     Expanded(
                       child: Text(

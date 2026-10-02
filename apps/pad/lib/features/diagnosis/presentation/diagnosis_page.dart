@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
@@ -10,8 +10,8 @@ class DiagnosisPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.diagnosisTitle)),
+    return AppScaffold(
+      title: Text(l10n.diagnosisTitle),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppSizes.dialogWide),
@@ -21,7 +21,7 @@ class DiagnosisPage extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.radar_rounded,
+                  AppIcons.diagnosis,
                   size: AppIconSizes.hero,
                   color: context.colors.primary,
                 ),
@@ -33,8 +33,8 @@ class DiagnosisPage extends StatelessWidget {
                   l10n.diagnosisPoint2,
                   l10n.diagnosisPoint3,
                 ])
-                  ListTile(
-                    leading: const Icon(Icons.check_rounded),
+                  AppListTile(
+                    leading: const Icon(AppIcons.check),
                     title: Text(line, style: context.textStyles.bodyLarge),
                   ),
               ],

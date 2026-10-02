@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 动效：让学生看清"发生了什么"，不制造兴奋。
 /// 时长与曲线的用途见 docs/product/03-design-system.md 第 2.6 节；

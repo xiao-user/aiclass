@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'parent_settings.dart';
@@ -9,6 +9,7 @@ part of 'parent_settings.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -29,16 +30,21 @@ $ParentSettingsCopyWith<ParentSettings> get copyWith => _$ParentSettingsCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ParentSettings&&(identical(other.dailyLimitMinutes, dailyLimitMinutes) || other.dailyLimitMinutes == dailyLimitMinutes)&&(identical(other.breakIntervalMinutes, breakIntervalMinutes) || other.breakIntervalMinutes == breakIntervalMinutes)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness));
+  final _this = this as ParentSettings;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ParentSettings&&(identical(other.dailyLimitMinutes, _this.dailyLimitMinutes) || other.dailyLimitMinutes == _this.dailyLimitMinutes)&&(identical(other.breakIntervalMinutes, _this.breakIntervalMinutes) || other.breakIntervalMinutes == _this.breakIntervalMinutes)&&(identical(other.hintStrictness, _this.hintStrictness) || other.hintStrictness == _this.hintStrictness));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,dailyLimitMinutes,breakIntervalMinutes,hintStrictness);
+int get hashCode {
+  final _this = this as ParentSettings;
+  return Object.hash(runtimeType,_this.dailyLimitMinutes,_this.breakIntervalMinutes,_this.hintStrictness);
+}
 
 @override
 String toString() {
-  return 'ParentSettings(dailyLimitMinutes: $dailyLimitMinutes, breakIntervalMinutes: $breakIntervalMinutes, hintStrictness: $hintStrictness)';
+  final _this = this as ParentSettings;
+  return 'ParentSettings(dailyLimitMinutes: ${_this.dailyLimitMinutes}, breakIntervalMinutes: ${_this.breakIntervalMinutes}, hintStrictness: ${_this.hintStrictness})';
 }
 
 
@@ -67,7 +73,7 @@ class _$ParentSettingsCopyWithImpl<$Res>
 /// Create a copy of ParentSettings
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? dailyLimitMinutes = null,Object? breakIntervalMinutes = null,Object? hintStrictness = null,}) {
-  return _then(_self.copyWith(
+  return _then(ParentSettings(
 dailyLimitMinutes: null == dailyLimitMinutes ? _self.dailyLimitMinutes : dailyLimitMinutes // ignore: cast_nullable_to_non_nullable
 as int,breakIntervalMinutes: null == breakIntervalMinutes ? _self.breakIntervalMinutes : breakIntervalMinutes // ignore: cast_nullable_to_non_nullable
 as int,hintStrictness: null == hintStrictness ? _self.hintStrictness : hintStrictness // ignore: cast_nullable_to_non_nullable
@@ -233,16 +239,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ParentSettings&&(identical(other.dailyLimitMinutes, dailyLimitMinutes) || other.dailyLimitMinutes == dailyLimitMinutes)&&(identical(other.breakIntervalMinutes, breakIntervalMinutes) || other.breakIntervalMinutes == breakIntervalMinutes)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ParentSettings&&(identical(other.dailyLimitMinutes, dailyLimitMinutes) || other.dailyLimitMinutes == dailyLimitMinutes)&&(identical(other.breakIntervalMinutes, breakIntervalMinutes) || other.breakIntervalMinutes == breakIntervalMinutes)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,dailyLimitMinutes,breakIntervalMinutes,hintStrictness);
+int get hashCode {
+    return Object.hash(runtimeType,dailyLimitMinutes,breakIntervalMinutes,hintStrictness);
+}
 
 @override
 String toString() {
-  return 'ParentSettings(dailyLimitMinutes: $dailyLimitMinutes, breakIntervalMinutes: $breakIntervalMinutes, hintStrictness: $hintStrictness)';
+    return 'ParentSettings(dailyLimitMinutes: $dailyLimitMinutes, breakIntervalMinutes: $breakIntervalMinutes, hintStrictness: $hintStrictness)';
 }
 
 

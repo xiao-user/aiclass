@@ -18,9 +18,9 @@ class FakeClock extends Clock {
 
 /// 直接从文件读取示例脚本（测试时工作目录是工程根目录）。
 DemoContent loadDemoContent() {
-  final json =
-      jsonDecode(File('assets/data/demo_tutor_scripts.json').readAsStringSync())
-          as Map<String, dynamic>;
+  final json = jsonDecode(
+    File('assets/data/demo_tutor_scripts.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   return DemoContent(
     (json['problems'] as List<dynamic>)
         .cast<Map<String, dynamic>>()

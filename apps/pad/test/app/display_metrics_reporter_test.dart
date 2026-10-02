@@ -2,9 +2,9 @@ import 'package:aiclass_pad/app/display_metrics_reporter.dart';
 import 'package:aiclass_pad/core/analytics/analytics.dart';
 import 'package:aiclass_pad/core/platform/display_info.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _RecordingAnalytics implements Analytics {
   final events = <({String name, Map<String, Object?> props})>[];

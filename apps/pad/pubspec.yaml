@@ -4,15 +4,22 @@ publish_to: 'none'
 version: 0.1.0+1
 
 environment:
-  # 与 Flutter-OH（鸿蒙版 Flutter）3.35 基线保持一致，不要随意抬高，见 docs/tech/harmonyos.md
-  sdk: ">=3.9.0 <4.0.0"
-  flutter: ">=3.35.0"
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+
+  # 界面：Material / Cupertino 已从 Flutter 框架里拆成独立的包；
+  # forui 是设计系统的底层组件库，只在 lib/design_system/ 里使用。
+  # 1.0 之前每个小版本都可能不兼容，所以锁定版本，升级方法见 docs/product/03-design-system.md 第 8 节
+  material_ui: ^1.5.0
+  cupertino_ui: ^1.1.1
+  cupertino_icons: ^1.0.9  # cupertino_ui 里的 CupertinoIcons 用的字体
+  forui: 0.27.3
 
   # 状态管理与路由
   flutter_riverpod: ^3.3.2
@@ -21,12 +28,11 @@ dependencies:
   # 网络、模型与存储
   dio: ^5.11.1
   freezed_annotation: ^3.1.0
-  json_annotation: ^4.9.0
+  json_annotation: ^4.12.0
   sembast: ^3.8.5+2
   path_provider: ^2.1.5
   path: ^1.9.1
-  # 11.x 依赖的 win32 需要 Dart 3.10，受 3.9 基线限制停留在 10.x
-  flutter_secure_storage: ^10.3.4
+  flutter_secure_storage: ^11.2.0
   connectivity_plus: ^7.3.1
 
   # 拍题与图像处理
@@ -54,10 +60,10 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # 代码生成工具链的更新版本需要 Dart 3.10+，这里是 3.9 下可解析的最高版本
-  build_runner: ^2.7.1
-  freezed: ^3.2.3
-  json_serializable: ^6.11.2
+  # freezed 4.x 起不再生成构造函数参数里的 final（Dart 3.13 不再允许这种写法）
+  build_runner: ^2.16.1
+  freezed: ^4.0.2
+  json_serializable: ^6.14.1
   mocktail: ^1.0.5
 
 flutter:

@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
+import '../app_tone.dart';
 import '../tokens.dart';
 import 'app_button.dart';
 
@@ -106,35 +108,44 @@ class PinPadState extends State<PinPad> {
       );
     }
     final isBackspace = key == '<';
-    // 圆形数字键：沿用"浅底"按钮的配色和禁用态，只改形状和字号
-    final keyStyle =
-        AppButtonStyles.resolve(
-          scheme: context.colors,
-          colors: context.appColors,
-          textTheme: context.textStyles,
-          kind: AppButtonKind.tonal,
-          size: AppButtonSize.large,
-        ).copyWith(
-          shape: const WidgetStatePropertyAll(CircleBorder()),
-          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-          minimumSize: const WidgetStatePropertyAll(Size.square(size)),
-          textStyle: WidgetStatePropertyAll(context.textStyles.headlineSmall),
-        );
+    if (isBackspace) {
+      return Padding(
+        padding: const EdgeInsets.all(AppSpacing.s),
+        child: SizedBox.square(
+          dimension: size,
+          child: Center(
+            child: AppIconButton(
+              onPressed: widget.enabled ? _backspace : null,
+              tooltip: widget.backspaceLabel,
+              icon: AppIcons.backspace,
+            ),
+          ),
+        ),
+      );
+    }
+    // 圆形数字键：沿用"浅底"按钮的配色和禁用态，只改形状、尺寸和字号
+    final theme = Theme.of(context);
+    final keyStyle = AppButtonStyles.resolve(
+      forui: context.theme,
+      scheme: theme.colorScheme,
+      colors: theme.extension<AppColors>()!,
+      textStyle: context.textStyles.headlineSmall!,
+      kind: AppButtonKind.tonal,
+      tone: AppTone.brand,
+      constraints: const BoxConstraints.tightFor(width: size, height: size),
+      padding: EdgeInsets.zero,
+      iconSize: AppIconSizes.m,
+      shape: const CircleBorder(),
+    );
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.s),
       child: SizedBox.square(
         dimension: size,
-        child: isBackspace
-            ? IconButton(
-                onPressed: widget.enabled ? _backspace : null,
-                tooltip: widget.backspaceLabel,
-                icon: const Icon(Icons.backspace_outlined),
-              )
-            : FilledButton(
-                onPressed: widget.enabled ? () => _press(key) : null,
-                style: keyStyle,
-                child: Text(key),
-              ),
+        child: FButton(
+          style: keyStyle,
+          onPress: widget.enabled ? () => _press(key) : null,
+          child: Text(key),
+        ),
       ),
     );
   }

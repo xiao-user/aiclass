@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../domain/capture_models.dart';

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'problem.dart';
@@ -9,6 +9,7 @@ part of 'problem.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -31,16 +32,21 @@ $ProblemCopyWith<Problem> get copyWith => _$ProblemCopyWithImpl<Problem>(this as
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Problem&&(identical(other.id, id) || other.id == id)&&(identical(other.subject, subject) || other.subject == subject)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.type, type) || other.type == type)&&(identical(other.stem, stem) || other.stem == stem)&&const DeepCollectionEquality().equals(other.options, options)&&const DeepCollectionEquality().equals(other.figures, figures)&&const DeepCollectionEquality().equals(other.knowledgePointIds, knowledgePointIds)&&(identical(other.imagePath, imagePath) || other.imagePath == imagePath)&&(identical(other.bankHit, bankHit) || other.bankHit == bankHit));
+  final _this = this as Problem;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Problem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.subject, _this.subject) || other.subject == _this.subject)&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.stem, _this.stem) || other.stem == _this.stem)&&const DeepCollectionEquality().equals(other.options, _this.options)&&const DeepCollectionEquality().equals(other.figures, _this.figures)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.imagePath, _this.imagePath) || other.imagePath == _this.imagePath)&&(identical(other.bankHit, _this.bankHit) || other.bankHit == _this.bankHit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,subject,grade,type,stem,const DeepCollectionEquality().hash(options),const DeepCollectionEquality().hash(figures),const DeepCollectionEquality().hash(knowledgePointIds),imagePath,bankHit);
+int get hashCode {
+  final _this = this as Problem;
+  return Object.hash(runtimeType,_this.id,_this.subject,_this.grade,_this.type,_this.stem,const DeepCollectionEquality().hash(_this.options),const DeepCollectionEquality().hash(_this.figures),const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.imagePath,_this.bankHit);
+}
 
 @override
 String toString() {
-  return 'Problem(id: $id, subject: $subject, grade: $grade, type: $type, stem: $stem, options: $options, figures: $figures, knowledgePointIds: $knowledgePointIds, imagePath: $imagePath, bankHit: $bankHit)';
+  final _this = this as Problem;
+  return 'Problem(id: ${_this.id}, subject: ${_this.subject}, grade: ${_this.grade}, type: ${_this.type}, stem: ${_this.stem}, options: ${_this.options}, figures: ${_this.figures}, knowledgePointIds: ${_this.knowledgePointIds}, imagePath: ${_this.imagePath}, bankHit: ${_this.bankHit})';
 }
 
 
@@ -69,7 +75,7 @@ class _$ProblemCopyWithImpl<$Res>
 /// Create a copy of Problem
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? subject = null,Object? grade = freezed,Object? type = null,Object? stem = null,Object? options = null,Object? figures = null,Object? knowledgePointIds = null,Object? imagePath = freezed,Object? bankHit = null,}) {
-  return _then(_self.copyWith(
+  return _then(Problem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,subject: null == subject ? _self.subject : subject // ignore: cast_nullable_to_non_nullable
 as Subject,grade: freezed == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
@@ -221,7 +227,7 @@ return $default(_that.id,_that.subject,_that.grade,_that.type,_that.stem,_that.o
 @JsonSerializable()
 
 class _Problem implements Problem {
-  const _Problem({required this.id, this.subject = Subject.math, this.grade, this.type = ProblemType.solve, required this.stem, final  List<ProblemOption> options = const <ProblemOption>[], final  List<ProblemFigure> figures = const <ProblemFigure>[], final  List<String> knowledgePointIds = const <String>[], this.imagePath, this.bankHit = false}): _options = options,_figures = figures,_knowledgePointIds = knowledgePointIds;
+  const _Problem({required this.id, this.subject = Subject.math, this.grade, this.type = ProblemType.solve, required this.stem,  List<ProblemOption> options = const <ProblemOption>[],  List<ProblemFigure> figures = const <ProblemFigure>[],  List<String> knowledgePointIds = const <String>[], this.imagePath, this.bankHit = false}): _options = options,_figures = figures,_knowledgePointIds = knowledgePointIds;
   factory _Problem.fromJson(Map<String, dynamic> json) => _$ProblemFromJson(json);
 
 @override final  String id;
@@ -269,16 +275,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Problem&&(identical(other.id, id) || other.id == id)&&(identical(other.subject, subject) || other.subject == subject)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.type, type) || other.type == type)&&(identical(other.stem, stem) || other.stem == stem)&&const DeepCollectionEquality().equals(other._options, _options)&&const DeepCollectionEquality().equals(other._figures, _figures)&&const DeepCollectionEquality().equals(other._knowledgePointIds, _knowledgePointIds)&&(identical(other.imagePath, imagePath) || other.imagePath == imagePath)&&(identical(other.bankHit, bankHit) || other.bankHit == bankHit));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Problem&&(identical(other.id, id) || other.id == id)&&(identical(other.subject, subject) || other.subject == subject)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.type, type) || other.type == type)&&(identical(other.stem, stem) || other.stem == stem)&&const DeepCollectionEquality().equals(other.options, _options)&&const DeepCollectionEquality().equals(other.figures, _figures)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.imagePath, imagePath) || other.imagePath == imagePath)&&(identical(other.bankHit, bankHit) || other.bankHit == bankHit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,subject,grade,type,stem,const DeepCollectionEquality().hash(_options),const DeepCollectionEquality().hash(_figures),const DeepCollectionEquality().hash(_knowledgePointIds),imagePath,bankHit);
+int get hashCode {
+    return Object.hash(runtimeType,id,subject,grade,type,stem,const DeepCollectionEquality().hash(_options),const DeepCollectionEquality().hash(_figures),const DeepCollectionEquality().hash(_knowledgePointIds),imagePath,bankHit);
+}
 
 @override
 String toString() {
-  return 'Problem(id: $id, subject: $subject, grade: $grade, type: $type, stem: $stem, options: $options, figures: $figures, knowledgePointIds: $knowledgePointIds, imagePath: $imagePath, bankHit: $bankHit)';
+    return 'Problem(id: $id, subject: $subject, grade: $grade, type: $type, stem: $stem, options: $options, figures: $figures, knowledgePointIds: $knowledgePointIds, imagePath: $imagePath, bankHit: $bankHit)';
 }
 
 
@@ -342,16 +350,21 @@ $ProblemOptionCopyWith<ProblemOption> get copyWith => _$ProblemOptionCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProblemOption&&(identical(other.key, key) || other.key == key)&&(identical(other.text, text) || other.text == text));
+  final _this = this as ProblemOption;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProblemOption&&(identical(other.key, _this.key) || other.key == _this.key)&&(identical(other.text, _this.text) || other.text == _this.text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,key,text);
+int get hashCode {
+  final _this = this as ProblemOption;
+  return Object.hash(runtimeType,_this.key,_this.text);
+}
 
 @override
 String toString() {
-  return 'ProblemOption(key: $key, text: $text)';
+  final _this = this as ProblemOption;
+  return 'ProblemOption(key: ${_this.key}, text: ${_this.text})';
 }
 
 
@@ -380,7 +393,7 @@ class _$ProblemOptionCopyWithImpl<$Res>
 /// Create a copy of ProblemOption
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? key = null,Object? text = null,}) {
-  return _then(_self.copyWith(
+  return _then(ProblemOption(
 key: null == key ? _self.key : key // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,
@@ -543,16 +556,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProblemOption&&(identical(other.key, key) || other.key == key)&&(identical(other.text, text) || other.text == text));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProblemOption&&(identical(other.key, key) || other.key == key)&&(identical(other.text, text) || other.text == text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,key,text);
+int get hashCode {
+    return Object.hash(runtimeType,key,text);
+}
 
 @override
 String toString() {
-  return 'ProblemOption(key: $key, text: $text)';
+    return 'ProblemOption(key: $key, text: $text)';
 }
 
 
@@ -608,16 +623,21 @@ $ProblemFigureCopyWith<ProblemFigure> get copyWith => _$ProblemFigureCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProblemFigure&&(identical(other.id, id) || other.id == id)&&(identical(other.url, url) || other.url == url)&&(identical(other.localPath, localPath) || other.localPath == localPath)&&(identical(other.caption, caption) || other.caption == caption));
+  final _this = this as ProblemFigure;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProblemFigure&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.localPath, _this.localPath) || other.localPath == _this.localPath)&&(identical(other.caption, _this.caption) || other.caption == _this.caption));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,url,localPath,caption);
+int get hashCode {
+  final _this = this as ProblemFigure;
+  return Object.hash(runtimeType,_this.id,_this.url,_this.localPath,_this.caption);
+}
 
 @override
 String toString() {
-  return 'ProblemFigure(id: $id, url: $url, localPath: $localPath, caption: $caption)';
+  final _this = this as ProblemFigure;
+  return 'ProblemFigure(id: ${_this.id}, url: ${_this.url}, localPath: ${_this.localPath}, caption: ${_this.caption})';
 }
 
 
@@ -646,7 +666,7 @@ class _$ProblemFigureCopyWithImpl<$Res>
 /// Create a copy of ProblemFigure
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? url = freezed,Object? localPath = freezed,Object? caption = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(ProblemFigure(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,url: freezed == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String?,localPath: freezed == localPath ? _self.localPath : localPath // ignore: cast_nullable_to_non_nullable
@@ -813,16 +833,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProblemFigure&&(identical(other.id, id) || other.id == id)&&(identical(other.url, url) || other.url == url)&&(identical(other.localPath, localPath) || other.localPath == localPath)&&(identical(other.caption, caption) || other.caption == caption));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProblemFigure&&(identical(other.id, id) || other.id == id)&&(identical(other.url, url) || other.url == url)&&(identical(other.localPath, localPath) || other.localPath == localPath)&&(identical(other.caption, caption) || other.caption == caption));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,url,localPath,caption);
+int get hashCode {
+    return Object.hash(runtimeType,id,url,localPath,caption);
+}
 
 @override
 String toString() {
-  return 'ProblemFigure(id: $id, url: $url, localPath: $localPath, caption: $caption)';
+    return 'ProblemFigure(id: $id, url: $url, localPath: $localPath, caption: $caption)';
 }
 
 

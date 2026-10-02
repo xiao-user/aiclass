@@ -16,9 +16,8 @@ import '../shared/eye_care/usage_repository.dart';
 ///
 /// 属于组合层（app），所以可以直接使用各功能的数据实现。
 class DemoSeeder {
-  DemoSeeder(this._database, {AssetBundle? bundle, Clock clock = const Clock()})
-    : _bundle = bundle ?? rootBundle,
-      _clock = clock;
+  DemoSeeder(this._database, {AssetBundle? bundle, this._clock = const Clock()})
+    : _bundle = bundle ?? rootBundle;
 
   final AppDatabase _database;
   final AssetBundle _bundle;

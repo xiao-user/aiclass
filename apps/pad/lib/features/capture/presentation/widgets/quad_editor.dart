@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../domain/capture_models.dart';
@@ -108,7 +108,7 @@ class _QuadEditorState extends State<QuadEditor> {
                   painter: _QuadPainter(
                     corners: corners,
                     active: _activeCorner,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: context.colors.primary,
                     handleRadius: _handleRadius,
                   ),
                 ),

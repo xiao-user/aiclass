@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'tutor_block.dart';
@@ -9,6 +9,7 @@ part of 'tutor_block.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 TutorBlock _$TutorBlockFromJson(
@@ -80,16 +81,21 @@ $TutorBlockCopyWith<TutorBlock> get copyWith => _$TutorBlockCopyWithImpl<TutorBl
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorBlock&&(identical(other.id, id) || other.id == id));
+  final _this = this as TutorBlock;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorBlock&&(identical(other.id, _this.id) || other.id == _this.id));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id);
+int get hashCode {
+  final _this = this as TutorBlock;
+  return Object.hash(runtimeType,_this.id);
+}
 
 @override
 String toString() {
-  return 'TutorBlock(id: $id)';
+  final _this = this as TutorBlock;
+  return 'TutorBlock(id: ${_this.id})';
 }
 
 
@@ -315,7 +321,7 @@ return unsupported(_that.id);case _:
 @JsonSerializable()
 
 class TextBlock implements TutorBlock {
-  const TextBlock({required this.id, required this.markdown, final  String? $type}): $type = $type ?? 'text';
+  const TextBlock({required this.id, required this.markdown,  String? $type}): $type = $type ?? 'text';
   factory TextBlock.fromJson(Map<String, dynamic> json) => _$TextBlockFromJson(json);
 
 @override final  String id;
@@ -338,16 +344,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TextBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.markdown, markdown) || other.markdown == markdown));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is TextBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.markdown, markdown) || other.markdown == markdown));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,markdown);
+int get hashCode {
+    return Object.hash(runtimeType,id,markdown);
+}
 
 @override
 String toString() {
-  return 'TutorBlock.text(id: $id, markdown: $markdown)';
+    return 'TutorBlock.text(id: $id, markdown: $markdown)';
 }
 
 
@@ -390,7 +398,7 @@ as String,
 @JsonSerializable()
 
 class MathBlock implements TutorBlock {
-  const MathBlock({required this.id, required this.latex, final  String? $type}): $type = $type ?? 'math';
+  const MathBlock({required this.id, required this.latex,  String? $type}): $type = $type ?? 'math';
   factory MathBlock.fromJson(Map<String, dynamic> json) => _$MathBlockFromJson(json);
 
 @override final  String id;
@@ -413,16 +421,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MathBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.latex, latex) || other.latex == latex));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MathBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.latex, latex) || other.latex == latex));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,latex);
+int get hashCode {
+    return Object.hash(runtimeType,id,latex);
+}
 
 @override
 String toString() {
-  return 'TutorBlock.math(id: $id, latex: $latex)';
+    return 'TutorBlock.math(id: $id, latex: $latex)';
 }
 
 
@@ -465,7 +475,7 @@ as String,
 @JsonSerializable()
 
 class StepsBlock implements TutorBlock {
-  const StepsBlock({required this.id, this.title, required final  List<String> items, final  String? $type}): _items = items,$type = $type ?? 'steps';
+  const StepsBlock({required this.id, this.title, required  List<String> items,  String? $type}): _items = items,$type = $type ?? 'steps';
   factory StepsBlock.fromJson(Map<String, dynamic> json) => _$StepsBlockFromJson(json);
 
 @override final  String id;
@@ -495,16 +505,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is StepsBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&const DeepCollectionEquality().equals(other._items, _items));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StepsBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&const DeepCollectionEquality().equals(other.items, _items));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,const DeepCollectionEquality().hash(_items));
+int get hashCode {
+    return Object.hash(runtimeType,id,title,const DeepCollectionEquality().hash(_items));
+}
 
 @override
 String toString() {
-  return 'TutorBlock.steps(id: $id, title: $title, items: $items)';
+    return 'TutorBlock.steps(id: $id, title: $title, items: $items)';
 }
 
 
@@ -548,7 +560,7 @@ as List<String>,
 @JsonSerializable()
 
 class QuestionBlock implements TutorBlock {
-  const QuestionBlock({required this.id, required this.markdown, final  String? $type}): $type = $type ?? 'question';
+  const QuestionBlock({required this.id, required this.markdown,  String? $type}): $type = $type ?? 'question';
   factory QuestionBlock.fromJson(Map<String, dynamic> json) => _$QuestionBlockFromJson(json);
 
 @override final  String id;
@@ -571,16 +583,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.markdown, markdown) || other.markdown == markdown));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.markdown, markdown) || other.markdown == markdown));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,markdown);
+int get hashCode {
+    return Object.hash(runtimeType,id,markdown);
+}
 
 @override
 String toString() {
-  return 'TutorBlock.question(id: $id, markdown: $markdown)';
+    return 'TutorBlock.question(id: $id, markdown: $markdown)';
 }
 
 
@@ -623,7 +637,7 @@ as String,
 @JsonSerializable()
 
 class HintBlock implements TutorBlock {
-  const HintBlock({required this.id, required this.level, required this.markdown, final  String? $type}): $type = $type ?? 'hint';
+  const HintBlock({required this.id, required this.level, required this.markdown,  String? $type}): $type = $type ?? 'hint';
   factory HintBlock.fromJson(Map<String, dynamic> json) => _$HintBlockFromJson(json);
 
 @override final  String id;
@@ -647,16 +661,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HintBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.level, level) || other.level == level)&&(identical(other.markdown, markdown) || other.markdown == markdown));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HintBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.level, level) || other.level == level)&&(identical(other.markdown, markdown) || other.markdown == markdown));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,level,markdown);
+int get hashCode {
+    return Object.hash(runtimeType,id,level,markdown);
+}
 
 @override
 String toString() {
-  return 'TutorBlock.hint(id: $id, level: $level, markdown: $markdown)';
+    return 'TutorBlock.hint(id: $id, level: $level, markdown: $markdown)';
 }
 
 
@@ -700,7 +716,7 @@ as String,
 @JsonSerializable()
 
 class FeedbackBlock implements TutorBlock {
-  const FeedbackBlock({required this.id, required this.tone, required this.markdown, final  String? $type}): $type = $type ?? 'feedback';
+  const FeedbackBlock({required this.id, required this.tone, required this.markdown,  String? $type}): $type = $type ?? 'feedback';
   factory FeedbackBlock.fromJson(Map<String, dynamic> json) => _$FeedbackBlockFromJson(json);
 
 @override final  String id;
@@ -724,16 +740,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedbackBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.tone, tone) || other.tone == tone)&&(identical(other.markdown, markdown) || other.markdown == markdown));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedbackBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.tone, tone) || other.tone == tone)&&(identical(other.markdown, markdown) || other.markdown == markdown));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,tone,markdown);
+int get hashCode {
+    return Object.hash(runtimeType,id,tone,markdown);
+}
 
 @override
 String toString() {
-  return 'TutorBlock.feedback(id: $id, tone: $tone, markdown: $markdown)';
+    return 'TutorBlock.feedback(id: $id, tone: $tone, markdown: $markdown)';
 }
 
 
@@ -777,7 +795,7 @@ as String,
 @JsonSerializable()
 
 class FunctionPlotBlock implements TutorBlock {
-  const FunctionPlotBlock({required this.id, required final  List<PlotSeries> series, this.xMin = -5.0, this.xMax = 5.0, this.yMin, this.yMax, final  List<PlotPoint> points = const <PlotPoint>[], this.caption, final  String? $type}): _series = series,_points = points,$type = $type ?? 'function_plot';
+  const FunctionPlotBlock({required this.id, required  List<PlotSeries> series, this.xMin = -5.0, this.xMax = 5.0, this.yMin, this.yMax,  List<PlotPoint> points = const <PlotPoint>[], this.caption,  String? $type}): _series = series,_points = points,$type = $type ?? 'function_plot';
   factory FunctionPlotBlock.fromJson(Map<String, dynamic> json) => _$FunctionPlotBlockFromJson(json);
 
 @override final  String id;
@@ -818,16 +836,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FunctionPlotBlock&&(identical(other.id, id) || other.id == id)&&const DeepCollectionEquality().equals(other._series, _series)&&(identical(other.xMin, xMin) || other.xMin == xMin)&&(identical(other.xMax, xMax) || other.xMax == xMax)&&(identical(other.yMin, yMin) || other.yMin == yMin)&&(identical(other.yMax, yMax) || other.yMax == yMax)&&const DeepCollectionEquality().equals(other._points, _points)&&(identical(other.caption, caption) || other.caption == caption));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FunctionPlotBlock&&(identical(other.id, id) || other.id == id)&&const DeepCollectionEquality().equals(other.series, _series)&&(identical(other.xMin, xMin) || other.xMin == xMin)&&(identical(other.xMax, xMax) || other.xMax == xMax)&&(identical(other.yMin, yMin) || other.yMin == yMin)&&(identical(other.yMax, yMax) || other.yMax == yMax)&&const DeepCollectionEquality().equals(other.points, _points)&&(identical(other.caption, caption) || other.caption == caption));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,const DeepCollectionEquality().hash(_series),xMin,xMax,yMin,yMax,const DeepCollectionEquality().hash(_points),caption);
+int get hashCode {
+    return Object.hash(runtimeType,id,const DeepCollectionEquality().hash(_series),xMin,xMax,yMin,yMax,const DeepCollectionEquality().hash(_points),caption);
+}
 
 @override
 String toString() {
-  return 'TutorBlock.functionPlot(id: $id, series: $series, xMin: $xMin, xMax: $xMax, yMin: $yMin, yMax: $yMax, points: $points, caption: $caption)';
+    return 'TutorBlock.functionPlot(id: $id, series: $series, xMin: $xMin, xMax: $xMax, yMin: $yMin, yMax: $yMax, points: $points, caption: $caption)';
 }
 
 
@@ -876,7 +896,7 @@ as String?,
 @JsonSerializable()
 
 class InteractiveBlock implements TutorBlock {
-  const InteractiveBlock({required this.id, required this.html, this.height = 320.0, this.title, final  String? $type}): $type = $type ?? 'interactive';
+  const InteractiveBlock({required this.id, required this.html, this.height = 320.0, this.title,  String? $type}): $type = $type ?? 'interactive';
   factory InteractiveBlock.fromJson(Map<String, dynamic> json) => _$InteractiveBlockFromJson(json);
 
 @override final  String id;
@@ -901,16 +921,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is InteractiveBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.html, html) || other.html == html)&&(identical(other.height, height) || other.height == height)&&(identical(other.title, title) || other.title == title));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InteractiveBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.html, html) || other.html == html)&&(identical(other.height, height) || other.height == height)&&(identical(other.title, title) || other.title == title));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,html,height,title);
+int get hashCode {
+    return Object.hash(runtimeType,id,html,height,title);
+}
 
 @override
 String toString() {
-  return 'TutorBlock.interactive(id: $id, html: $html, height: $height, title: $title)';
+    return 'TutorBlock.interactive(id: $id, html: $html, height: $height, title: $title)';
 }
 
 
@@ -955,7 +977,7 @@ as String?,
 @JsonSerializable()
 
 class SummaryBlock implements TutorBlock {
-  const SummaryBlock({required this.id, required this.title, required final  List<String> points, final  String? $type}): _points = points,$type = $type ?? 'summary';
+  const SummaryBlock({required this.id, required this.title, required  List<String> points,  String? $type}): _points = points,$type = $type ?? 'summary';
   factory SummaryBlock.fromJson(Map<String, dynamic> json) => _$SummaryBlockFromJson(json);
 
 @override final  String id;
@@ -985,16 +1007,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SummaryBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&const DeepCollectionEquality().equals(other._points, _points));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SummaryBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&const DeepCollectionEquality().equals(other.points, _points));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,const DeepCollectionEquality().hash(_points));
+int get hashCode {
+    return Object.hash(runtimeType,id,title,const DeepCollectionEquality().hash(_points));
+}
 
 @override
 String toString() {
-  return 'TutorBlock.summary(id: $id, title: $title, points: $points)';
+    return 'TutorBlock.summary(id: $id, title: $title, points: $points)';
 }
 
 
@@ -1038,7 +1062,7 @@ as List<String>,
 @JsonSerializable()
 
 class VariantBlock implements TutorBlock {
-  const VariantBlock({required this.id, required this.problem, final  String? $type}): $type = $type ?? 'variant';
+  const VariantBlock({required this.id, required this.problem,  String? $type}): $type = $type ?? 'variant';
   factory VariantBlock.fromJson(Map<String, dynamic> json) => _$VariantBlockFromJson(json);
 
 @override final  String id;
@@ -1061,16 +1085,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is VariantBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is VariantBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,problem);
+int get hashCode {
+    return Object.hash(runtimeType,id,problem);
+}
 
 @override
 String toString() {
-  return 'TutorBlock.variant(id: $id, problem: $problem)';
+    return 'TutorBlock.variant(id: $id, problem: $problem)';
 }
 
 
@@ -1122,7 +1148,7 @@ $ProblemCopyWith<$Res> get problem {
 @JsonSerializable()
 
 class UnsupportedBlock implements TutorBlock {
-  const UnsupportedBlock({this.id = '', final  String? $type}): $type = $type ?? 'unsupported';
+  const UnsupportedBlock({this.id = '',  String? $type}): $type = $type ?? 'unsupported';
   factory UnsupportedBlock.fromJson(Map<String, dynamic> json) => _$UnsupportedBlockFromJson(json);
 
 @override@JsonKey() final  String id;
@@ -1144,16 +1170,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UnsupportedBlock&&(identical(other.id, id) || other.id == id));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is UnsupportedBlock&&(identical(other.id, id) || other.id == id));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id);
+int get hashCode {
+    return Object.hash(runtimeType,id);
+}
 
 @override
 String toString() {
-  return 'TutorBlock.unsupported(id: $id)';
+    return 'TutorBlock.unsupported(id: $id)';
 }
 
 
@@ -1209,16 +1237,21 @@ $PlotSeriesCopyWith<PlotSeries> get copyWith => _$PlotSeriesCopyWithImpl<PlotSer
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlotSeries&&(identical(other.expression, expression) || other.expression == expression)&&(identical(other.label, label) || other.label == label));
+  final _this = this as PlotSeries;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlotSeries&&(identical(other.expression, _this.expression) || other.expression == _this.expression)&&(identical(other.label, _this.label) || other.label == _this.label));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,expression,label);
+int get hashCode {
+  final _this = this as PlotSeries;
+  return Object.hash(runtimeType,_this.expression,_this.label);
+}
 
 @override
 String toString() {
-  return 'PlotSeries(expression: $expression, label: $label)';
+  final _this = this as PlotSeries;
+  return 'PlotSeries(expression: ${_this.expression}, label: ${_this.label})';
 }
 
 
@@ -1247,7 +1280,7 @@ class _$PlotSeriesCopyWithImpl<$Res>
 /// Create a copy of PlotSeries
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? expression = null,Object? label = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(PlotSeries(
 expression: null == expression ? _self.expression : expression // ignore: cast_nullable_to_non_nullable
 as String,label: freezed == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
 as String?,
@@ -1411,16 +1444,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlotSeries&&(identical(other.expression, expression) || other.expression == expression)&&(identical(other.label, label) || other.label == label));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlotSeries&&(identical(other.expression, expression) || other.expression == expression)&&(identical(other.label, label) || other.label == label));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,expression,label);
+int get hashCode {
+    return Object.hash(runtimeType,expression,label);
+}
 
 @override
 String toString() {
-  return 'PlotSeries(expression: $expression, label: $label)';
+    return 'PlotSeries(expression: $expression, label: $label)';
 }
 
 
@@ -1476,16 +1511,21 @@ $PlotPointCopyWith<PlotPoint> get copyWith => _$PlotPointCopyWithImpl<PlotPoint>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlotPoint&&(identical(other.x, x) || other.x == x)&&(identical(other.y, y) || other.y == y)&&(identical(other.label, label) || other.label == label));
+  final _this = this as PlotPoint;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlotPoint&&(identical(other.x, _this.x) || other.x == _this.x)&&(identical(other.y, _this.y) || other.y == _this.y)&&(identical(other.label, _this.label) || other.label == _this.label));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,x,y,label);
+int get hashCode {
+  final _this = this as PlotPoint;
+  return Object.hash(runtimeType,_this.x,_this.y,_this.label);
+}
 
 @override
 String toString() {
-  return 'PlotPoint(x: $x, y: $y, label: $label)';
+  final _this = this as PlotPoint;
+  return 'PlotPoint(x: ${_this.x}, y: ${_this.y}, label: ${_this.label})';
 }
 
 
@@ -1514,7 +1554,7 @@ class _$PlotPointCopyWithImpl<$Res>
 /// Create a copy of PlotPoint
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? x = null,Object? y = null,Object? label = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(PlotPoint(
 x: null == x ? _self.x : x // ignore: cast_nullable_to_non_nullable
 as double,y: null == y ? _self.y : y // ignore: cast_nullable_to_non_nullable
 as double,label: freezed == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
@@ -1679,16 +1719,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlotPoint&&(identical(other.x, x) || other.x == x)&&(identical(other.y, y) || other.y == y)&&(identical(other.label, label) || other.label == label));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlotPoint&&(identical(other.x, x) || other.x == x)&&(identical(other.y, y) || other.y == y)&&(identical(other.label, label) || other.label == label));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,x,y,label);
+int get hashCode {
+    return Object.hash(runtimeType,x,y,label);
+}
 
 @override
 String toString() {
-  return 'PlotPoint(x: $x, y: $y, label: $label)';
+    return 'PlotPoint(x: $x, y: $y, label: $label)';
 }
 
 

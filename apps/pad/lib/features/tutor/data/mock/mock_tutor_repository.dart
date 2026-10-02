@@ -11,12 +11,10 @@ import 'tutor_script.dart';
 /// 模拟讲题服务：示例题按脚本讲解，其他题目使用通用脚本。
 class MockTutorRepository implements TutorRepository {
   MockTutorRepository({
-    required Future<DemoContent> Function() loadDemo,
-    required Clock clock,
-    MockTiming timing = const MockTiming(),
-  }) : _loadDemo = loadDemo,
-       _clock = clock,
-       _timing = timing;
+    required this._loadDemo,
+    required this._clock,
+    this._timing = const MockTiming(),
+  });
 
   final Future<DemoContent> Function() _loadDemo;
   final Clock _clock;

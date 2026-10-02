@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'mistake_filter.dart';
@@ -9,6 +9,7 @@ part of 'mistake_filter.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $MistakeFilterCopyWith<MistakeFilter> get copyWith => _$MistakeFilterCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MistakeFilter&&(identical(other.status, status) || other.status == status)&&(identical(other.cause, cause) || other.cause == cause)&&(identical(other.knowledgePointId, knowledgePointId) || other.knowledgePointId == knowledgePointId));
+  final _this = this as MistakeFilter;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MistakeFilter&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.cause, _this.cause) || other.cause == _this.cause)&&(identical(other.knowledgePointId, _this.knowledgePointId) || other.knowledgePointId == _this.knowledgePointId));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,status,cause,knowledgePointId);
+int get hashCode {
+  final _this = this as MistakeFilter;
+  return Object.hash(runtimeType,_this.status,_this.cause,_this.knowledgePointId);
+}
 
 @override
 String toString() {
-  return 'MistakeFilter(status: $status, cause: $cause, knowledgePointId: $knowledgePointId)';
+  final _this = this as MistakeFilter;
+  return 'MistakeFilter(status: ${_this.status}, cause: ${_this.cause}, knowledgePointId: ${_this.knowledgePointId})';
 }
 
 
@@ -63,7 +69,7 @@ class _$MistakeFilterCopyWithImpl<$Res>
 /// Create a copy of MistakeFilter
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? cause = freezed,Object? knowledgePointId = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(MistakeFilter(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as MistakeStatusFilter,cause: freezed == cause ? _self.cause : cause // ignore: cast_nullable_to_non_nullable
 as ErrorCause?,knowledgePointId: freezed == knowledgePointId ? _self.knowledgePointId : knowledgePointId // ignore: cast_nullable_to_non_nullable
@@ -225,16 +231,18 @@ _$MistakeFilterCopyWith<_MistakeFilter> get copyWith => __$MistakeFilterCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MistakeFilter&&(identical(other.status, status) || other.status == status)&&(identical(other.cause, cause) || other.cause == cause)&&(identical(other.knowledgePointId, knowledgePointId) || other.knowledgePointId == knowledgePointId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MistakeFilter&&(identical(other.status, status) || other.status == status)&&(identical(other.cause, cause) || other.cause == cause)&&(identical(other.knowledgePointId, knowledgePointId) || other.knowledgePointId == knowledgePointId));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,status,cause,knowledgePointId);
+int get hashCode {
+    return Object.hash(runtimeType,status,cause,knowledgePointId);
+}
 
 @override
 String toString() {
-  return 'MistakeFilter(status: $status, cause: $cause, knowledgePointId: $knowledgePointId)';
+    return 'MistakeFilter(status: $status, cause: $cause, knowledgePointId: $knowledgePointId)';
 }
 
 

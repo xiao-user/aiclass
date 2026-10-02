@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
@@ -119,14 +120,14 @@ class _TutorInputBarState extends State<TutorInputBar> {
                 spacing: AppSpacing.s,
                 children: [
                   for (final key in _mathKeys)
-                    ActionChip(label: Text(key), onPressed: () => _insert(key)),
+                    AppChip(label: key, onPressed: () => _insert(key)),
                 ],
               ),
             ),
           Row(
             children: [
               Expanded(
-                child: TextField(
+                child: AppTextField(
                   controller: _text,
                   focusNode: _focus,
                   textInputAction: TextInputAction.send,
@@ -137,14 +138,14 @@ class _TutorInputBarState extends State<TutorInputBar> {
                           signed: true,
                         )
                       : TextInputType.text,
-                  decoration: InputDecoration(
-                    hintText:
-                        awaiting.placeholder ??
-                        (awaiting.kind == AwaitingKind.choice
-                            ? l10n.tutorInputChoiceHint
-                            : l10n.tutorInputHint),
-                    suffixText: _numeric ? awaiting.unit : null,
-                  ),
+                  hint:
+                      awaiting.placeholder ??
+                      (awaiting.kind == AwaitingKind.choice
+                          ? l10n.tutorInputChoiceHint
+                          : l10n.tutorInputHint),
+                  suffix: _numeric && awaiting.unit != null
+                      ? Text(awaiting.unit!)
+                      : null,
                 ),
               ),
               const SizedBox(width: AppSpacing.s),
@@ -153,7 +154,7 @@ class _TutorInputBarState extends State<TutorInputBar> {
                 kind: AppIconButtonKind.filled,
                 size: AppIconButtonSize.large,
                 onPressed: _submitText,
-                icon: Icons.arrow_upward_rounded,
+                icon: AppIcons.arrowUp,
               ),
             ],
           ),
@@ -175,17 +176,17 @@ class _TutorInputBarState extends State<TutorInputBar> {
                 (TutorCommand.rephrase, l10n.tutorQuickRephrase),
                 (TutorCommand.iSolvedIt, l10n.tutorQuickSolved),
               ])
-                ActionChip(
-                  label: Text(label),
+                AppChip(
+                  label: label,
                   onPressed: () => widget.onSend(
                     StudentInput.command(command: command),
                     label,
                   ),
                 ),
               if (widget.onOpenScratchpad != null)
-                ActionChip(
-                  avatar: const Icon(Icons.draw_outlined),
-                  label: Text(l10n.tutorScratchpad),
+                AppChip(
+                  icon: AppIcons.handwrite,
+                  label: l10n.tutorScratchpad,
                   onPressed: widget.onOpenScratchpad,
                 ),
             ],
@@ -219,7 +220,7 @@ class _HintButton extends StatelessWidget {
       tone: AppTone.hint,
       // 未解锁时也允许点击：网关会回复原因，学生能看到为什么还不能看
       onPressed: hint.exhausted ? null : onPressed,
-      icon: Icons.lightbulb_outline_rounded,
+      icon: AppIcons.hint,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

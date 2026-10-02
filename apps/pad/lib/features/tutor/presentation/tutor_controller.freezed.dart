@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'tutor_controller.dart';
@@ -9,6 +9,7 @@ part of 'tutor_controller.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -31,16 +32,21 @@ $TutorViewStateCopyWith<TutorViewState> get copyWith => _$TutorViewStateCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorViewState&&(identical(other.session, session) || other.session == session)&&(identical(other.loading, loading) || other.loading == loading)&&(identical(other.responding, responding) || other.responding == responding)&&(identical(other.statusText, statusText) || other.statusText == statusText)&&(identical(other.error, error) || other.error == error)&&(identical(other.lastInput, lastInput) || other.lastInput == lastInput)&&(identical(other.idleNudge, idleNudge) || other.idleNudge == idleNudge)&&(identical(other.recordedMistake, recordedMistake) || other.recordedMistake == recordedMistake)&&(identical(other.resumeInterrupted, resumeInterrupted) || other.resumeInterrupted == resumeInterrupted));
+  final _this = this as TutorViewState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorViewState&&(identical(other.session, _this.session) || other.session == _this.session)&&(identical(other.loading, _this.loading) || other.loading == _this.loading)&&(identical(other.responding, _this.responding) || other.responding == _this.responding)&&(identical(other.statusText, _this.statusText) || other.statusText == _this.statusText)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.lastInput, _this.lastInput) || other.lastInput == _this.lastInput)&&(identical(other.idleNudge, _this.idleNudge) || other.idleNudge == _this.idleNudge)&&(identical(other.recordedMistake, _this.recordedMistake) || other.recordedMistake == _this.recordedMistake)&&(identical(other.resumeInterrupted, _this.resumeInterrupted) || other.resumeInterrupted == _this.resumeInterrupted));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,session,loading,responding,statusText,error,lastInput,idleNudge,recordedMistake,resumeInterrupted);
+int get hashCode {
+  final _this = this as TutorViewState;
+  return Object.hash(runtimeType,_this.session,_this.loading,_this.responding,_this.statusText,_this.error,_this.lastInput,_this.idleNudge,_this.recordedMistake,_this.resumeInterrupted);
+}
 
 @override
 String toString() {
-  return 'TutorViewState(session: $session, loading: $loading, responding: $responding, statusText: $statusText, error: $error, lastInput: $lastInput, idleNudge: $idleNudge, recordedMistake: $recordedMistake, resumeInterrupted: $resumeInterrupted)';
+  final _this = this as TutorViewState;
+  return 'TutorViewState(session: ${_this.session}, loading: ${_this.loading}, responding: ${_this.responding}, statusText: ${_this.statusText}, error: ${_this.error}, lastInput: ${_this.lastInput}, idleNudge: ${_this.idleNudge}, recordedMistake: ${_this.recordedMistake}, resumeInterrupted: ${_this.resumeInterrupted})';
 }
 
 
@@ -69,7 +75,7 @@ class _$TutorViewStateCopyWithImpl<$Res>
 /// Create a copy of TutorViewState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? session = freezed,Object? loading = null,Object? responding = null,Object? statusText = freezed,Object? error = freezed,Object? lastInput = freezed,Object? idleNudge = null,Object? recordedMistake = freezed,Object? resumeInterrupted = null,}) {
-  return _then(_self.copyWith(
+  return _then(TutorViewState(
 session: freezed == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
 as TutorSession?,loading: null == loading ? _self.loading : loading // ignore: cast_nullable_to_non_nullable
 as bool,responding: null == responding ? _self.responding : responding // ignore: cast_nullable_to_non_nullable
@@ -273,16 +279,18 @@ _$TutorViewStateCopyWith<_TutorViewState> get copyWith => __$TutorViewStateCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorViewState&&(identical(other.session, session) || other.session == session)&&(identical(other.loading, loading) || other.loading == loading)&&(identical(other.responding, responding) || other.responding == responding)&&(identical(other.statusText, statusText) || other.statusText == statusText)&&(identical(other.error, error) || other.error == error)&&(identical(other.lastInput, lastInput) || other.lastInput == lastInput)&&(identical(other.idleNudge, idleNudge) || other.idleNudge == idleNudge)&&(identical(other.recordedMistake, recordedMistake) || other.recordedMistake == recordedMistake)&&(identical(other.resumeInterrupted, resumeInterrupted) || other.resumeInterrupted == resumeInterrupted));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorViewState&&(identical(other.session, session) || other.session == session)&&(identical(other.loading, loading) || other.loading == loading)&&(identical(other.responding, responding) || other.responding == responding)&&(identical(other.statusText, statusText) || other.statusText == statusText)&&(identical(other.error, error) || other.error == error)&&(identical(other.lastInput, lastInput) || other.lastInput == lastInput)&&(identical(other.idleNudge, idleNudge) || other.idleNudge == idleNudge)&&(identical(other.recordedMistake, recordedMistake) || other.recordedMistake == recordedMistake)&&(identical(other.resumeInterrupted, resumeInterrupted) || other.resumeInterrupted == resumeInterrupted));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,session,loading,responding,statusText,error,lastInput,idleNudge,recordedMistake,resumeInterrupted);
+int get hashCode {
+    return Object.hash(runtimeType,session,loading,responding,statusText,error,lastInput,idleNudge,recordedMistake,resumeInterrupted);
+}
 
 @override
 String toString() {
-  return 'TutorViewState(session: $session, loading: $loading, responding: $responding, statusText: $statusText, error: $error, lastInput: $lastInput, idleNudge: $idleNudge, recordedMistake: $recordedMistake, resumeInterrupted: $resumeInterrupted)';
+    return 'TutorViewState(session: $session, loading: $loading, responding: $responding, statusText: $statusText, error: $error, lastInput: $lastInput, idleNudge: $idleNudge, recordedMistake: $recordedMistake, resumeInterrupted: $resumeInterrupted)';
 }
 
 

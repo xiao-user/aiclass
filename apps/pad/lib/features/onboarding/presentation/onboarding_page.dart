@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/analytics/analytics.dart';
@@ -152,7 +152,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
+    return AppScaffold(
+      showHeader: false,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -241,7 +242,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
-          Icons.school_rounded,
+          AppIcons.learn,
           size: AppIconSizes.hero,
           color: context.colors.primary,
         ),
@@ -280,13 +281,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           style: context.textStyles.headlineSmall,
         ),
         const SizedBox(height: AppSpacing.xl),
-        TextField(
+        AppTextField(
           controller: _nickname,
           maxLength: 12,
-          decoration: InputDecoration(
-            labelText: l10n.onboardingNickname,
-            hintText: l10n.defaultNickname,
-          ),
+          label: l10n.onboardingNickname,
+          hint: l10n.defaultNickname,
         ),
         const SizedBox(height: AppSpacing.l),
         Text(l10n.onboardingGrade, style: context.textStyles.titleMedium),
@@ -345,10 +344,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             ],
           ),
         const SizedBox(height: AppSpacing.l),
-        CheckboxListTile(
+        AppCheckboxTile(
           value: _consent,
-          onChanged: (value) => setState(() => _consent = value ?? false),
-          controlAffinity: ListTileControlAffinity.leading,
+          onChanged: (value) => setState(() => _consent = value),
           title: Text(l10n.onboardingConsent),
           subtitle: Text(l10n.onboardingConsentDetail),
         ),

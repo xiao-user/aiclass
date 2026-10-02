@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -66,7 +66,7 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
         context,
         context.l10n.errorMessage(error ?? Exception()),
         tone: AppTone.hint,
-        icon: Icons.error_outline_rounded,
+        icon: AppIcons.alert,
       );
     }
   }
@@ -75,8 +75,8 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final busy = ref.watch(captureFlowProvider.select((s) => s.busy));
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.handwriteTitle)),
+    return AppScaffold(
+      title: Text(l10n.handwriteTitle),
       body: Stack(
         children: [
           PageBody(
@@ -103,13 +103,13 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
           if (busy) BusyOverlay(message: l10n.captureRecognizing),
         ],
       ),
-      bottomNavigationBar: ListenableBuilder(
+      bottomBar: ListenableBuilder(
         listenable: _ink,
         builder: (context, _) => AppActionBar(
           actions: [
             AppButton.primary(
               onPressed: busy || _ink.strokes.isEmpty ? null : _recognize,
-              icon: Icons.document_scanner_outlined,
+              icon: AppIcons.scanDocument,
               label: l10n.handwriteRecognize,
             ),
           ],

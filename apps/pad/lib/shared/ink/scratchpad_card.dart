@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../design_system/design_system.dart';
 import '../../l10n/l10n.dart';
@@ -39,12 +39,12 @@ class ScratchpadCard extends StatelessWidget {
                   AppIconButton(
                     tooltip: context.l10n.commonClose,
                     onPressed: onClose,
-                    icon: Icons.close_rounded,
+                    icon: AppIcons.close,
                   ),
               ],
             ),
           ),
-          const Divider(),
+          const AppDivider(),
           Expanded(child: InkSurface(controller: controller)),
         ],
       ),

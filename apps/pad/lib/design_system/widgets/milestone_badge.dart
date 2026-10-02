@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_tone.dart';
 import '../tokens.dart';
@@ -11,7 +11,7 @@ import '../tokens.dart';
 class MilestoneBadge extends StatelessWidget {
   const MilestoneBadge({
     super.key,
-    this.icon = Icons.check_rounded,
+    this.icon = AppIcons.check,
     this.tone = AppTone.success,
     this.diameter = AppIconSizes.hero,
   });

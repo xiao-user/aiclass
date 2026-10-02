@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
@@ -31,7 +31,7 @@ class TutorBlockView extends StatelessWidget {
       final StepsBlock b => _StepsView(block: b),
       QuestionBlock(:final markdown) => AppCallout(
         tone: AppTone.brand,
-        icon: Icons.help_outline_rounded,
+        icon: AppIcons.help,
         child: MathText(
           markdown,
           style: context.textStyles.titleMedium?.copyWith(
@@ -59,7 +59,7 @@ class TutorBlockView extends StatelessWidget {
       final SummaryBlock b => _SummaryView(block: b),
       VariantBlock(:final problem) => AppCallout(
         tone: AppTone.brand,
-        icon: Icons.fitness_center_rounded,
+        icon: AppIcons.practice,
         label: context.l10n.tutorVariantTitle,
         child: ProblemView(problem: problem),
       ),
@@ -113,16 +113,7 @@ class _StepsView extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: AppSizes.stepBadge / 2,
-                  backgroundColor: context.colors.primaryContainer,
-                  child: Text(
-                    '${i + 1}',
-                    style: context.textStyles.labelMedium?.copyWith(
-                      color: context.colors.onPrimaryContainer,
-                    ),
-                  ),
-                ),
+                StepNumber(number: i + 1),
                 const SizedBox(width: AppSpacing.s),
                 Expanded(
                   child: MathText(

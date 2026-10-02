@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
@@ -71,7 +71,7 @@ class SessionCompleteCard extends StatelessWidget {
             children: [
               TagChip(
                 label: l10n.tutorCompleteMinutes(minutes),
-                icon: Icons.timer_outlined,
+                icon: AppIcons.timer,
               ),
               TagChip(
                 label: outcome.hintsUsed == 0
@@ -80,18 +80,18 @@ class SessionCompleteCard extends StatelessWidget {
                         outcome.hintsUsed,
                         outcome.maxHintLevel,
                       ),
-                icon: Icons.lightbulb_outline_rounded,
+                icon: AppIcons.hint,
               ),
               if (outcome.independent)
                 TagChip(
                   label: l10n.tutorCompleteIndependent,
-                  icon: Icons.star_rounded,
+                  icon: AppIcons.star,
                   tone: AppTone.success,
                 ),
               if (recordedMistake ?? false)
                 TagChip(
                   label: l10n.tutorCompleteAddedToReview,
-                  icon: Icons.event_repeat_rounded,
+                  icon: AppIcons.review,
                   tone: AppTone.hint,
                 ),
             ],
@@ -106,7 +106,7 @@ class SessionCompleteCard extends StatelessWidget {
                 AppButton.outline(onPressed: onHome, label: l10n.tutorBackHome),
                 AppButton.primary(
                   onPressed: onNextProblem,
-                  icon: Icons.photo_camera_outlined,
+                  icon: AppIcons.camera,
                   label: l10n.tutorNextProblem,
                 ),
               ],

@@ -9,9 +9,7 @@ import '../domain/tutor_session.dart';
 
 /// 连接 AI 网关的讲题服务。接口定义见 docs/tech/ai-protocol.md。
 class RemoteTutorRepository implements TutorRepository {
-  RemoteTutorRepository({required SseClient sse, required Dio dio})
-    : _sse = sse,
-      _dio = dio;
+  RemoteTutorRepository({required this._sse, required this._dio});
 
   final SseClient _sse;
   final Dio _dio;

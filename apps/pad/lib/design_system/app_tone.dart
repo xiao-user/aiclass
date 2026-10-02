@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
+import 'tokens/icons.dart';
 
 /// 语气：组件不接收原始颜色，只接收语气。每个语气对应一组"底色 / 底色上的文字 / 强调色"，
 /// 浅色和深色主题各有一套。用途见 docs/product/03-design-system.md 第 2.1 节。
@@ -30,12 +31,12 @@ enum AppTone {
 extension AppToneIcon on AppTone {
   /// 语气的默认图标：颜色之外再用图形表达含义（对错不只靠颜色）。
   IconData get icon => switch (this) {
-    AppTone.neutral || AppTone.brand => Icons.info_outline_rounded,
-    AppTone.success => Icons.check_circle_rounded,
-    AppTone.hint => Icons.lightbulb_outline_rounded,
-    AppTone.corrective => Icons.replay_circle_filled_rounded,
-    AppTone.summary => Icons.bookmark_rounded,
-    AppTone.danger => Icons.error_outline_rounded,
+    AppTone.neutral || AppTone.brand => AppIcons.info,
+    AppTone.success => AppIcons.success,
+    AppTone.hint => AppIcons.hint,
+    AppTone.corrective => AppIcons.corrective,
+    AppTone.summary => AppIcons.bookmark,
+    AppTone.danger => AppIcons.alert,
   };
 }
 

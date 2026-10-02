@@ -11,9 +11,11 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 
 ## 环境
 
-- Flutter **3.35.7 / Dart 3.9.2**，路径 `~/development/flutter/bin`。不要升级 Flutter，也不要抬高 `pubspec.yaml` 里的 SDK 下限：鸿蒙版 Flutter 的基线是 3.35（见 `docs/tech/harmonyos.md`）
-- 不要使用 Dart 3.10 及以后的语言特性（例如点号简写 `.center`）
-- 新增依赖必须能在 Dart 3.9 下解析，并且是纯 Dart 包或有 OpenHarmony 适配版本
+- Flutter **3.47.5 / Dart 3.13.4**，路径 `~/development/flutter/bin`。升级 Flutter 之前先读 `docs/product/03-design-system.md` 第 8.5 节的升级清单：forui、material_ui 的版本要跟着变
+- 界面底层是 **forui**（**锁定** 0.27.3：它在 1.0 之前几乎每个小版本都有破坏性改动，不要随手升）；Material、Cupertino 来自 Flutter 3.47 拆出的官方包 `material_ui`、`cupertino_ui`。这几个库**只在 `lib/design_system/` 里引入**（`app/app.dart` 要创建 `MaterialApp`，是唯一例外），页面只引入 `package:flutter/widgets.dart` 和 `design_system`
+- Dart 3.13：构造函数参数前不能写 `final`；代码生成器要用 freezed 4 以上、build_runner 2.16 以上（`build_runner` 已没有 `--delete-conflicting-outputs` 参数）
+- 鸿蒙版 Flutter（Flutter-OH）的基线是 3.35，当前版本已经高于它：鸿蒙适配开工时再决定怎么办（见 `docs/tech/harmonyos.md`）
+- 新增依赖前先确认它支持 Dart 3.13 / Flutter 3.47；能用纯 Dart 包就不用插件
 - 国内镜像：`PUB_HOSTED_URL=https://pub.flutter-io.cn`、`FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn`
 
 ## 命令（在 apps/pad 下）
@@ -36,7 +38,9 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 9. **产品底线**：不直接给答案；AI 卡片带"AI 生成"标识；不在客户端保存模型密钥；题目标准答案只在讲题结束后下发
 10. 生成的代码（`*.freezed.dart`、`*.g.dart`、`lib/l10n/generated/`）要提交
 11. **设计系统**：页面只用 `design_system` 的组件和令牌（详见 `docs/product/03-design-system.md`）：
-    - 按钮用 `AppButton` / `AppIconButton`；弹窗用 `showAppConfirm` / `showAppDialog` / `showAppSheet`；提示条用 `showAppToast`；不直接用 Material 的对应组件
+    - 页面骨架用 `AppScaffold`，列表行用 `AppListTile` / `AppSwitchTile`，输入框用 `AppTextField`，筛选 / 快捷回复用 `AppChip`，分段选择用 `AppSegmented`，图标用 `AppIcons`（语义图标目录）
+    - 按钮用 `AppButton` / `AppIconButton`；弹窗用 `showAppConfirm` / `showAppDialog` / `showAppSheet`；提示条用 `showAppToast`
+    - **页面不引入 Material / Cupertino / forui**（只引入 `package:flutter/widgets.dart`）：需要的组件设计系统里还没有，就先在 `design_system/widgets/` 补一个 `AppXxx`，写测试，在 03-design-system 第 3 节登记
     - 颜色传语气 `AppTone`，不写 `Colors.xxx` / `Color(0x…)`；动画用 `AppMotion` 的时长和曲线，不写 `Curves.xxx`；字号用 `context.textStyles`，不写 `fontSize`
     - 一屏只有一个主按钮；答错用 `corrective`（珊瑚橙），红色只给不可恢复的操作（角标也不用红）；激励只做掌握度和里程碑，不做积分、排行、连续打卡
     - 容器里放文字或公式、又要写死宽高时，用 `context.scaled(...)`，字号放大到 130% 才不会溢出（`test/app_text_scale_test.dart` 自动遍历路由表里的所有页面检查，新页面不用登记；只有带路径参数的页面要在该测试里补一行造地址的方法）

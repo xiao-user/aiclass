@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -35,7 +35,7 @@ class _CropPageState extends ConsumerState<CropPage> {
         context,
         context.l10n.cropAutoFramed,
         tone: AppTone.brand,
-        icon: Icons.auto_awesome_outlined,
+        icon: AppIcons.ai,
       );
     });
   }
@@ -68,7 +68,7 @@ class _CropPageState extends ConsumerState<CropPage> {
       final useAnyway = await showAppDialog<bool>(
         context: context,
         builder: (context) => AppDialog(
-          icon: Icons.blur_on_rounded,
+          icon: AppIcons.blur,
           tone: AppTone.hint,
           title: quality.isBlurry
               ? l10n.qualityBlurryTitle
@@ -121,7 +121,7 @@ class _CropPageState extends ConsumerState<CropPage> {
       context,
       context.l10n.errorMessage(error ?? Exception()),
       tone: AppTone.hint,
-      icon: Icons.error_outline_rounded,
+      icon: AppIcons.alert,
       actionLabel: context.l10n.commonRetry,
       onAction: _confirm,
     );
@@ -136,21 +136,17 @@ class _CropPageState extends ConsumerState<CropPage> {
     final quad = state.quad;
     final page = state.mode == CaptureMode.page;
 
-    return Theme(
-      data: AppTheme.dark(),
-      child: Scaffold(
+    return AppDarkScope(
+      child: AppScaffold(
+        title: Text(page ? l10n.cropTitlePage : l10n.cropTitle),
+        actions: [
+          AppIconButton(
+            tooltip: l10n.cropRotate,
+            onPressed: state.busy ? null : flow.rotate,
+            icon: AppIcons.rotate,
+          ),
+        ],
         backgroundColor: AppCameraColors.background,
-        appBar: AppBar(
-          backgroundColor: AppCameraColors.background,
-          title: Text(page ? l10n.cropTitlePage : l10n.cropTitle),
-          actions: [
-            AppIconButton(
-              tooltip: l10n.cropRotate,
-              onPressed: state.busy ? null : flow.rotate,
-              icon: Icons.rotate_90_degrees_cw_outlined,
-            ),
-          ],
-        ),
         body: Stack(
           children: [
             if (prepared != null && quad != null)
@@ -180,7 +176,7 @@ class _CropPageState extends ConsumerState<CropPage> {
               ),
           ],
         ),
-        bottomNavigationBar: AppActionBar(
+        bottomBar: AppActionBar(
           // 用 Builder 取到上面 Theme(dark) 的文字样式，否则会用到外层浅色主题的深色字
           leading: Builder(
             builder: (context) => Text(
@@ -195,7 +191,7 @@ class _CropPageState extends ConsumerState<CropPage> {
             ),
             AppButton.primary(
               onPressed: state.busy ? null : _confirm,
-              icon: Icons.check_rounded,
+              icon: AppIcons.check,
               label: l10n.cropConfirm,
             ),
           ],

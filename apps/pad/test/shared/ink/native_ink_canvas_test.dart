@@ -7,10 +7,10 @@ import 'package:aiclass_pad/shared/ink/ink_controller.dart';
 import 'package:aiclass_pad/shared/ink/ink_models.dart';
 import 'package:aiclass_pad/shared/ink/ink_surface.dart';
 import 'package:aiclass_pad/shared/ink/native_ink_canvas.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 原生手写画布与 InkController 的同步（docs/tech/native-ink.md「分工」）。
 /// 用假的平台视图和通道代替 PencilKit：记录发给原生的命令，模拟原生发来的事件。

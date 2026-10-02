@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../design_system/design_system.dart';
 import '../../l10n/l10n.dart';
@@ -38,7 +38,7 @@ class InkToolbar extends StatelessWidget {
           spacing: AppSpacing.xs,
           children: [
             for (final color in InkColor.values)
-              _ColorSwatch(
+              AppColorSwatch(
                 color: palette.resolve(color),
                 selected: !erasing && controller.color == color,
                 onTap: () => controller.selectColor(color),
@@ -53,84 +53,37 @@ class InkToolbar extends StatelessWidget {
               selected: erasing,
               onPressed: () =>
                   controller.selectTool(erasing ? InkTool.pen : InkTool.eraser),
-              icon: Icons.auto_fix_normal_outlined,
-              selectedIcon: Icons.auto_fix_normal,
+              icon: AppIcons.eraser,
+              selectedIcon: AppIcons.eraser,
             ),
             AppIconButton(
               tooltip: l10n.inkUndo,
               onPressed: controller.canUndo ? controller.undo : null,
-              icon: Icons.undo_rounded,
+              icon: AppIcons.undo,
             ),
             AppIconButton(
               tooltip: l10n.inkRedo,
               onPressed: controller.canRedo ? controller.redo : null,
-              icon: Icons.redo_rounded,
+              icon: AppIcons.redo,
             ),
             AppIconButton(
               tooltip: l10n.inkClear,
               onPressed: controller.isEmpty
                   ? null
                   : () => _confirmClear(context),
-              icon: Icons.delete_sweep_outlined,
+              icon: AppIcons.clear,
             ),
             if (controller.stylusDetected)
-              FilterChip(
-                label: Text(l10n.inkStylusOnly),
+              AppChip(
+                label: l10n.inkStylusOnly,
                 selected: controller.stylusOnly,
-                onSelected: controller.setStylusOnly,
+                onPressed: () =>
+                    controller.setStylusOnly(!controller.stylusOnly),
               ),
             ?trailing,
           ],
         );
       },
-    );
-  }
-}
-
-class _ColorSwatch extends StatelessWidget {
-  const _ColorSwatch({
-    required this.color,
-    required this.selected,
-    required this.onTap,
-    required this.label,
-  });
-
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = selected ? AppIconSizes.m : AppIconSizes.s;
-    return Semantics(
-      label: label,
-      selected: selected,
-      button: true,
-      child: InkResponse(
-        onTap: onTap,
-        radius: AppSizes.minTouchTarget / 2,
-        child: SizedBox.square(
-          dimension: AppSizes.minTouchTarget,
-          child: Center(
-            child: AnimatedContainer(
-              duration: context.motion(AppMotion.fast),
-              curve: AppMotion.standard,
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected ? context.colors.primary : Colors.transparent,
-                  width: AppSpacing.xs,
-                  strokeAlign: BorderSide.strokeAlignOutside,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

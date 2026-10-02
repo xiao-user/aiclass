@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design_system/design_system.dart';
@@ -29,26 +29,15 @@ class EyeCareOverlay extends ConsumerWidget {
     if (resting) {
       return _Scrim(
         child: AppDialogPanel(
-          icon: Icons.visibility_outlined,
+          icon: AppIcons.show,
           title: l10n.eyeRestTitle,
           message: l10n.eyeRestMessage,
           content: Center(
-            child: SizedBox.square(
-              dimension: AppSizes.countdownRing,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CircularProgressIndicator(
-                    value: remaining / EyeCareController.restSeconds,
-                    strokeWidth: AppSpacing.s,
-                  ),
-                  Center(
-                    child: Text(
-                      remaining > 0 ? '$remaining' : '✓',
-                      style: context.textStyles.displaySmall,
-                    ),
-                  ),
-                ],
+            child: AppProgressRing(
+              value: remaining / EyeCareController.restSeconds,
+              child: Text(
+                remaining > 0 ? '$remaining' : '✓',
+                style: context.textStyles.displaySmall,
               ),
             ),
           ),
@@ -70,7 +59,7 @@ class EyeCareOverlay extends ConsumerWidget {
     if (limitReached) {
       return _Scrim(
         child: AppDialogPanel(
-          icon: Icons.bedtime_outlined,
+          icon: AppIcons.rest,
           title: l10n.eyeLimitTitle,
           message: l10n.eyeLimitMessage(minutes),
           actions: [
@@ -101,7 +90,7 @@ class _Scrim extends StatelessWidget {
       curve: AppMotion.enter,
       builder: (context, opacity, child) =>
           Opacity(opacity: opacity, child: child),
-      child: Material(
+      child: ColoredBox(
         color: context.appColors.scrim,
         child: Center(
           child: Padding(padding: AppInsets.dialog, child: child),

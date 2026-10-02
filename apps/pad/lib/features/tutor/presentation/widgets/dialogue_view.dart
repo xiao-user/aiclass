@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
@@ -102,13 +102,13 @@ class _DialogueViewState extends State<DialogueView> {
           Positioned(
             right: AppSpacing.l,
             bottom: AppSpacing.l,
-            child: FloatingActionButton.small(
+            child: AppFab.small(
               tooltip: context.l10n.tutorBackToLatest,
               onPressed: () {
                 setState(() => _follow = true);
                 _jumpToLatest();
               },
-              child: const Icon(Icons.arrow_downward_rounded),
+              icon: AppIcons.arrowDown,
             ),
           ),
       ],
@@ -213,10 +213,7 @@ class _StatusLine extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.s),
       child: Row(
         children: [
-          const SizedBox.square(
-            dimension: AppIconSizes.s,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
+          const AppSpinner(size: AppIconSizes.s),
           const SizedBox(width: AppSpacing.m),
           Text(
             text,

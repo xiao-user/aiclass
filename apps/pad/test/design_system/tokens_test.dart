@@ -1,6 +1,10 @@
 import 'package:aiclass_pad/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoPageTransitionsBuilder;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'design_harness.dart';
 
 /// 曲线在 [0, 1] 上取样得到的最大值（超过 1 就是回弹过冲）。
 double _peak(Curve curve) {
@@ -187,46 +191,6 @@ void main() {
         }
       });
 
-      test('按钮主题：主按钮 56，文字按钮和图标按钮 48', () {
-        double minHeight(ButtonStyle? style) =>
-            style!.minimumSize!.resolve({})!.height;
-        expect(minHeight(theme.filledButtonTheme.style), AppSizes.buttonLarge);
-        expect(
-          minHeight(theme.outlinedButtonTheme.style),
-          AppSizes.buttonLarge,
-        );
-        expect(minHeight(theme.textButtonTheme.style), AppSizes.buttonMedium);
-        expect(
-          theme.iconButtonTheme.style!.minimumSize!.resolve({})!.shortestSide,
-          AppSizes.minTouchTarget,
-        );
-        expect(theme.materialTapTargetSize, MaterialTapTargetSize.padded);
-      });
-
-      test('弹窗、面板、菜单、提示条用统一的圆角', () {
-        expect(
-          (theme.dialogTheme.shape! as RoundedRectangleBorder).borderRadius,
-          AppRadii.panel,
-        );
-        expect(
-          (theme.bottomSheetTheme.shape! as RoundedRectangleBorder)
-              .borderRadius,
-          AppRadii.sheet,
-        );
-        expect(
-          (theme.popupMenuTheme.shape! as RoundedRectangleBorder).borderRadius,
-          AppRadii.control,
-        );
-        expect(
-          (theme.snackBarTheme.shape! as RoundedRectangleBorder).borderRadius,
-          AppRadii.control,
-        );
-        expect(
-          (theme.cardTheme.shape! as RoundedRectangleBorder).borderRadius,
-          AppRadii.card,
-        );
-      });
-
       test('页面过渡：iOS 保留系统滑动返回，其余平台用统一过渡', () {
         final builders = theme.pageTransitionsTheme.builders;
         for (final platform in TargetPlatform.values) {
@@ -243,26 +207,6 @@ void main() {
         expect(builder.reverseTransitionDuration, AppMotion.fast);
       });
 
-      test('数字角标是品牌蓝，不是红色（红色只留给不可恢复的操作）', () {
-        expect(theme.badgeTheme.backgroundColor, theme.colorScheme.primary);
-        expect(
-          theme.badgeTheme.backgroundColor,
-          isNot(theme.colorScheme.error),
-        );
-        expect(theme.badgeTheme.textColor, theme.colorScheme.onPrimary);
-      });
-
-      test('遮罩颜色来自 AppColors', () {
-        expect(
-          theme.dialogTheme.barrierColor,
-          theme.extension<AppColors>()!.scrim,
-        );
-        expect(
-          theme.bottomSheetTheme.modalBarrierColor,
-          theme.extension<AppColors>()!.scrim,
-        );
-      });
-
       test('Material 派生的 tertiary 已被"总结"紫取代（不是粉色）', () {
         final colors = theme.extension<AppColors>()!;
         expect(theme.colorScheme.tertiary, colors.summary);
@@ -271,27 +215,24 @@ void main() {
     });
   }
 
-  testWidgets('标签（筛选块、快捷回复）高度不小于 40', (tester) async {
+  testWidgets('标签（筛选块、快捷回复）高度不小于 40，触控区域不小于 48', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(
-          body: Center(
-            child: Wrap(
-              children: [
-                ChoiceChip(
-                  key: const Key('choice'),
-                  label: const Text('全部'),
-                  selected: true,
-                  onSelected: (_) {},
-                ),
-                ActionChip(
-                  key: const Key('action'),
-                  label: const Text('换个说法'),
-                  onPressed: () {},
-                ),
-              ],
-            ),
+      designApp(
+        Center(
+          child: Wrap(
+            children: [
+              AppChip(
+                key: const Key('choice'),
+                label: '全部',
+                selected: true,
+                onPressed: () {},
+              ),
+              AppChip(
+                key: const Key('action'),
+                label: '换个说法',
+                onPressed: () {},
+              ),
+            ],
           ),
         ),
       ),
@@ -299,9 +240,19 @@ void main() {
     for (final key in const [Key('choice'), Key('action')]) {
       expect(
         tester.getSize(find.byKey(key)).height,
-        greaterThanOrEqualTo(AppSizes.chipHeight),
-        reason: '$key',
+        greaterThanOrEqualTo(AppSizes.minTouchTarget),
+        reason: '$key 的触控区域',
       );
+      final visual = find.descendant(
+        of: find.byKey(key),
+        matching: find.byType(ConstrainedBox),
+      );
+      expect(visual, findsWidgets);
     }
+    expect(
+      shapeOf(tester, find.byKey(const Key('choice'))).color,
+      AppTheme.light().colorScheme.primaryContainer,
+      reason: '选中的标签是品牌浅底',
+    );
   });
 }

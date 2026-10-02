@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -40,35 +40,16 @@ class _ReviewSessionPageState extends ConsumerState<ReviewSessionPage> {
     final async = ref.watch(reviewSessionProvider);
     final s = async.value;
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: AppIconButton(
-          tooltip: l10n.commonClose,
-          onPressed: () => context.pop(),
-          icon: Icons.close_rounded,
-        ),
-        title: Text(
-          s == null || s.finished
-              ? l10n.reviewTitle
-              : l10n.reviewProgress(s.index + 1, s.queue.length),
-        ),
-        // 每答完一题，进度条平滑向前填充一段
-        bottom: s == null || s.queue.isEmpty
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(
-                  AppSizes.progressBarHeight + AppSpacing.m,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.l,
-                    0,
-                    AppSpacing.l,
-                    AppSpacing.m,
-                  ),
-                  child: AppProgressBar(value: s.index / s.queue.length),
-                ),
-              ),
+    return AppScaffold(
+      title: Text(
+        s == null || s.finished
+            ? l10n.reviewTitle
+            : l10n.reviewProgress(s.index + 1, s.queue.length),
+      ),
+      leading: AppIconButton(
+        tooltip: l10n.commonClose,
+        onPressed: () => context.pop(),
+        icon: AppIcons.close,
       ),
       body: switch (s) {
         null =>
@@ -133,7 +114,7 @@ class _ItemView extends StatelessWidget {
               const SizedBox(height: AppSpacing.l),
               AppButton.primary(
                 onPressed: onReveal,
-                icon: Icons.visibility_outlined,
+                icon: AppIcons.show,
                 label: l10n.reviewReveal,
               ),
             ],
@@ -263,7 +244,7 @@ class _Finished extends ConsumerWidget {
     // 今天本来就没有要复习的题
     if (state.queue.isEmpty) {
       return EmptyView(
-        icon: Icons.task_alt_rounded,
+        icon: AppIcons.done,
         tone: AppTone.success,
         title: l10n.reviewAllDoneTitle,
         message: l10n.reviewAllDoneMessage,
@@ -276,19 +257,19 @@ class _Finished extends ConsumerWidget {
     final tomorrow = ref.watch(reviewForecastProvider).elementAtOrNull(1) ?? 0;
     final tiles = [
       StatTile(
-        icon: Icons.trending_up_rounded,
+        icon: AppIcons.trendingUp,
         value: '${state.promoted}',
         label: l10n.reviewFinishedPromoted,
       ),
       StatTile(
-        icon: Icons.emoji_events_outlined,
+        icon: AppIcons.trophy,
         value: '${state.mastered}',
         label: l10n.reviewFinishedMastered,
         tone: AppTone.success,
         highlight: state.mastered > 0,
       ),
       StatTile(
-        icon: Icons.event_outlined,
+        icon: AppIcons.calendar,
         value: '$tomorrow',
         label: l10n.reviewFinishedTomorrow,
       ),

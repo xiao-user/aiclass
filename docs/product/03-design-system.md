@@ -1,6 +1,6 @@
 # 学生端设计规范（设计系统）
 
-本文件规定所有界面共用的**色彩、字号、圆角、间距、动效、组件和激励方式**。代码在 `apps/pad/lib/design_system/`；页面代码只使用这里定义的令牌和组件，不自己写颜色、数字和动画参数。`test/design_system/design_rules_test.dart` 会自动检查，违规时测试失败并提示该用什么。
+本文件规定所有界面共用的**色彩、字号、圆角、间距、动效、组件和激励方式**。代码在 `apps/pad/lib/design_system/`；页面代码只使用这里定义的令牌和组件，不自己写颜色、数字和动画参数，也不直接引入 Material / forui（组件的底层是 forui，见第 8 节）。`test/design_system/design_rules_test.dart` 会自动检查，违规时测试失败并提示该用什么。
 
 全局交互规则（布局分级、输入、页面状态、护眼）见 [02-pad-experience.md](02-pad-experience.md)，本文件是它在视觉和组件上的落地。
 
@@ -24,7 +24,7 @@
 三层，页面只能用后两层：
 
 1. `AppPalette`：原始品牌色值，只有设计系统内部引用
-2. `ColorScheme`（Material 角色）：结构性颜色，用 `context.colors`
+2. `ColorScheme`（Material 角色，只用来给颜色起名，是令牌的来源）：结构性颜色，用 `context.colors`
    - 底与文字：`surface*`、`onSurface`、`onSurfaceVariant`
    - 主色：`primary`、`onPrimary`、`primaryContainer`
    - 线条：`outline`、`outlineVariant`
@@ -161,11 +161,11 @@
 |---|---|
 | 页面 | `surface` |
 | 卡片 | `surfaceContainerLowest` + `outlineVariant` 细边框，无阴影 |
-| 悬浮（弹窗、菜单、提示条、拍题按钮） | 弹窗和面板用 `AppColors.scrim` 遮罩；菜单、提示条、悬浮按钮用 `elevation` 2～3 |
+| 悬浮（弹窗、菜单、提示条、拍题按钮） | 弹窗和面板用 `AppColors.scrim` 遮罩（只压暗，不做模糊：背景的光影不抢注意力）；菜单、提示条、悬浮按钮用 2～3 的轻阴影 |
 
 ## 3. 组件目录
 
-页面里**只用下面的组件**，不直接使用 Material 的按钮、弹窗和提示条。
+页面里**只用下面的组件**，不引入 Material 或 forui（第 8 节）。需要的组件这里没有时，先在 `design_system/widgets/` 补一个 `AppXxx`。
 
 ### 3.1 按钮
 
@@ -187,7 +187,14 @@
 
 **`AppIconButton`**：所有图标按钮。`tooltip` 必填（读屏软件用）。样式：`standard`、`tonal`、`filled`、`overlay`（深色取景界面上）。尺寸：`regular` 48、`large` 56（图标都是 24，大的只是触控区域和视觉分量更大）。
 
-**其他可点元素**：筛选用 `ChoiceChip` / `FilterChip`，快捷回复用 `ActionChip`，分段选择用 `SegmentedButton`——这些直接用 Material 组件，外观由主题统一（高 40、胶囊形）。
+**其他可点元素**：
+
+| 组件 | 用在 |
+|---|---|
+| `AppChip` | 筛选块、选项、快捷回复。胶囊形，视觉高 40、触控区域 48；`selected` 是品牌浅底 + 品牌描边 + 前面的对勾；没传 `onPressed` 时只是展示（放进 `AppMenuButton` 当按钮外观） |
+| `AppSegmented` | 几个互斥选项排成一排（字号档位、服务模式）。每段高 48，选中的一段品牌浅底并带对勾 |
+| `AppFab` | 悬浮操作按钮（全局"拍题"）：`.extended`（图标 + 文字，高 56）、`.large`（侧边栏顶部，80 见方）、`.small`（附属操作，如"回到最新"，48 见方）。品牌蓝实心，悬浮时带轻阴影 |
+| `AppColorSwatch` | 圆形色块选择（草稿纸的笔色），选中的变大并带品牌色描边；触控 48，要给读屏用的文字标签 |
 
 ### 3.2 弹窗、面板、提示条
 
@@ -196,9 +203,9 @@
 | `showAppConfirm` | 确认 / 取消一件事，取消和点遮罩都返回 `false`。`destructive: true` 用于不可恢复的操作：确认是红色实心，取消是文字按钮（在左），确认按钮的文字就是动作（"删除""清空"） |
 | `showAppDialog` + `AppDialog` | 表单、PIN、日志等自定义内容；或需要自己安排按钮的选择。例如结束讲题时「继续讲」是主按钮、「结束讲题」是文字按钮 |
 | `showAppSheet` | 底部面板（草稿纸） |
-| `showAppToast` | 操作结果提示，1～2 行；可带一个操作（如"撤销"）。按语气着色，带图标；同一时间只显示一条。页面即将跳转时，先取 `ScaffoldMessenger`，再用 `showAppToastOn` |
+| `showAppToast` | 操作结果提示，1～2 行；可带一个操作（如"撤销"）。按语气着色，带图标；同一时间只显示一条。提示条的宿主在导航器之上，页面跳转不会让它消失；页面即将跳转、之后 `context` 不能用时，先取 `AppToaster.of(context)`，再用 `showAppToastOn` |
 | `AppCallout` | 页面内的提示块（提示、反馈、方法总结等）和横幅 `AppCallout.banner`（离线、网络出错、还在吗） |
-| `AppMenuButton` | 弹出菜单（筛选、修改错因），触控区域补足到 48 |
+| `AppMenuButton` | 弹出菜单（筛选、修改错因）：`items` 传 `AppMenuItem(value, label, icon)`，`child` 是被点的东西（通常是 `AppChip`），触控区域补足到 48 |
 
 - 弹窗进入：淡入 + 轻微放大（96% → 100%），`normal` + `enter`；退出淡出 `fast` + `exit`
 - 弹窗标题说清"要做什么"，不用"提示""确认"这类空话；按钮文字是动作本身（"结束讲题""删除"），不用"是""否"
@@ -209,15 +216,18 @@
 
 | 组件 | 说明 |
 |---|---|
-| `AppCard` | 通用卡片。`tone` 决定底色（默认白底细边框）；`selected` 表示选中；可点击时带水波纹 |
+| `AppCard` | 通用卡片。`tone` 决定底色（默认白底细边框）；`selected` 表示选中；可点击时按下变色。内容按圆角裁切，描边画在内容上面（草稿纸、图片贴边也不会盖住圆角和边框） |
 | `HeroActionCard` | 首页主操作卡（全 App 最大的可点元素）。浅色下品牌蓝实心；**深色下改用柔和的品牌容器色**（晚上一大块亮蓝会很刺眼）。按压时轻微缩小 |
 | `ChoiceTile` | 大块单选项（年级、教材） |
 | `TagChip` | 小标签，按 `tone` 着色 |
 | `AiBadge` | "AI 生成"标识，所有 AI 卡片必带，对比度 ≥ 4.5 |
 | `SectionHeader` | 分区标题，可带右侧操作 |
 | `StatTile` | 统计块：图标 + 数字 + 说明，可 `highlight` |
-| 输入框 | `TextField` 直接用，外观来自主题：白底（`surfaceContainerLowest`）+ 1 dp `outline` 边框（与描边按钮同色），聚焦时 2 dp 品牌蓝。**输入框必须一眼看出来**——曾经是无边框的浅灰填充，放在同样浅灰的底部输入区里完全看不见 |
-| 数字角标 | `Badge`（如"复习"上的待复习题数）用品牌蓝，**不用红色**：红点会把"有 2 道要复习"变成催促 |
+| `AppTextField` | 输入框（单行、多行、带标签 / 提示 / 说明 / 错误文字 / 后缀）。白底（`surfaceContainerLowest`）+ 1 dp `outline` 边框（与描边按钮同色），聚焦时 2 dp 品牌蓝，出错时红色边框。**输入框必须一眼看出来**——曾经是无边框的浅灰填充，放在同样浅灰的底部输入区里完全看不见 |
+| `AppCountBadge` | 图标右上角的数字角标（如"复习"上的待复习题数）用品牌蓝，**不用红色**：红点会把"有 2 道要复习"变成催促 |
+| `AppListTile` / `AppSwitchTile` / `AppCheckboxTile` | 列表行（左图标、标题、说明、右侧内容，最小高 56，可点）、带开关的行（整行可点）、带复选框的行（同意条款）。一组行放在 `AppCard(padding: 纵向 xs)` 里，行之间用 `AppDivider` 分隔；行放在已经有内边距的卡片里时传 `flush: true`，文字和卡片里其他内容对齐 |
+| `AppDivider` | 1 dp 细线（颜色 `outlineVariant`，自己不带外边距），横竖两种 |
+| `StepNumber` | 步骤序号：28 见方的品牌浅底圆点，里面是数字 |
 | `AppAvatar` | 学生头像：昵称首字，品牌蓝浅底 |
 | `LoadingView` / `EmptyView` / `ErrorView` | 页面状态。空状态：语气色圆底图标 + 一句说明 + 一个行动按钮；错误状态用 `hint` 语气 |
 | `BusyOverlay` | 盖住内容区的"处理中"遮罩（识别题目、处理图片），挡住下面的点击；底色取当前主题的页面底色 |
@@ -227,8 +237,10 @@
 
 | 组件 | 说明 |
 |---|---|
+| `AppScaffold` | 页面骨架：顶栏（返回、标题、操作）+ 内容 + 底部栏。页面能返回时自动出现返回按钮（48 触控）；顶栏最小高 64，标题左对齐、`titleLarge`；`bottom` 放在顶栏下面（复习进度条），`bottomBar` 放页面底部（`AppActionBar`）；`showHeader: false` 没有顶栏（首页、全屏相机）；`backgroundColor` 传取景界面的深色时顶栏文字自动取浅色 |
+| `AppNavRail` / `AppNavBar` | 主导航：medium 及以上是左侧侧边栏（收起宽 96，文字在图标下面；`extended` 宽 256，图标和文字横排；顶部可放"拍题"大按钮），compact 是底部导航栏。选中项是品牌浅底的胶囊，数字角标用 `AppNavDestination.badgeCount` |
 | `PageBody` | 限制最大宽度并居中，按窗口分级给页边距 |
-| `AppActionBar` | 页面底部操作栏：左侧可放说明文字，右侧放按钮；窄窗时按钮撑满 |
+| `AppActionBar` | 页面底部操作栏（放在 `AppScaffold.bottomBar`）：左侧可放说明文字，右侧放按钮；窄窗时按钮撑满 |
 | `AppBottomPanel` | 页面底部的固定面板（讲题输入区、讲题结束卡）：底色 + 顶部细线 + 安全区 |
 
 ### 3.5 进度与激励
@@ -236,6 +248,8 @@
 | 组件 | 说明 |
 |---|---|
 | `AppProgressBar` | 圆角进度条，值变化时平滑填充（`slow`）。用于复习进度、掌握占比 |
+| `AppSpinner` | 转圈的加载指示（不知道要等多久时用），默认品牌蓝，尺寸取 `AppIconSizes`；整页的加载用 `LoadingView` |
+| `AppProgressRing` | 圆环进度（护眼休息的倒计时），中间放内容，值变化时平滑过渡 |
 | `MasteryMeter` | 分段掌握度：每段代表一个复习间隔级别，走完最后一段就是"已掌握" |
 | `MilestoneBadge` | 里程碑徽章，见第 5 节 |
 
@@ -243,7 +257,7 @@
 
 - **一屏一个主按钮**。如果有两个都很重要的动作，一个用 `primary`，另一个用 `secondary`
 - 按钮位置：全屏流程的页面，操作放在底部 `AppActionBar`，右侧为前进；返回和关闭在左上角，都是 `AppIconButton`
-- 图标：强调和状态用圆润实心（`_rounded`），次要操作和未选中用线性（`_outlined`）
+- 图标：全部用 `AppIcons`（线性图标，见 8.4）；状态靠颜色加勾选标记表达，不靠"实心 / 线性"切换
 - 并排的两个按钮，在窄窗或字号放大后放不下时改成上下排（否则标签会被挤成两行）
 - 窄窗下讲题页的题目卡默认折叠成一行，给对话区腾地方
 - 五种页面状态（加载、空、错误、离线、内容被拦截）按 02 第 7 节，使用统一的状态组件
@@ -300,7 +314,8 @@
 ## 6. 扩展设计系统
 
 - **新增颜色**：先想清楚它属于哪个语气；确实需要新语气时，在 `AppColors` 里同时加浅色和深色，并让 `color_contrast_test` 覆盖
-- **新增组件**：放进 `design_system/widgets/`，从 `design_system.dart` 导出；只用令牌；写组件测试；在本文件第 3 节登记
+- **新增组件**：放进 `design_system/widgets/`，从 `design_system.dart` 导出；只用令牌；写组件测试；在本文件第 3 节登记。底层用 forui 或自己画都行，但页面只看得到 `AppXxx`
+- **新增图标**：在 `tokens/icons.dart` 加一行，名字取用途、不取图形（见 8.4）
 - **页面里发现需要一次性的特殊值**：先想是不是该补一个令牌，而不是在页面里写数字
 - 令牌数值变了，同步改本文件对应表格
 
@@ -310,8 +325,70 @@
 
 | 测试 | 检查什么 |
 |---|---|
-| `design_rules_test.dart` | 页面代码里没有 Material 原生按钮和弹窗、没有原始颜色 / 曲线 / 字号 / 圆角 / 间距数字 |
+| `design_rules_test.dart` | 页面代码不引入 Material / Cupertino / forui（只有 `app/app.dart` 例外）、没有原生按钮和弹窗、没有原始颜色 / 曲线 / 字号 / 圆角 / 间距数字 |
 | `color_contrast_test.dart` | 每一组语气配色在浅色和深色下都满足对比度要求 |
-| `tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长在 02 规定范围、触控尺寸达标 |
-| `app_button_test.dart`、`app_dialog_test.dart`、`components_test.dart`、`milestone_test.dart` | 组件行为：尺寸、禁用、加载、返回值、减少动态效果、语气配色、激励组件 |
+| `tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长在 02 规定范围、触控尺寸达标、字号表、页面过渡 |
+| `forui_theme_test.dart` | forui 主题是令牌的忠实翻译：颜色、字号、圆角、尺寸档、按压反馈；浅色 / 深色切换、`AppDarkScope`、提示条宿主在导航器之上 |
+| `app_button_test.dart`、`app_dialog_test.dart`、`components_test.dart`、`milestone_test.dart`、`layout_components_test.dart` | 组件渲染结果：尺寸、颜色、圆角、禁用、加载、返回值、按压缩放、减少动态效果、语气配色、激励组件、页面骨架与导航 |
+| `design_harness.dart` | 测试共用外壳（`designApp` / `pumpDesign`，和真 App 一样带 forui 主题）和读渲染结果的小工具；forui 升级后内部层次变了，只改这里 |
 | `../app_text_scale_test.dart` | "特大"字号下，5 种窗口尺寸里路由表的每个页面都不溢出（自动遍历，新页面无需登记） |
+
+## 8. 底层：forui
+
+设计系统的组件建在 [forui](https://forui.dev) 之上；Material 3 只保留一个角色：`ThemeData` 是令牌的来源（`ColorScheme`、`TextTheme`、`AppColors`）。选 forui 的原因：它有触控尺寸档，也有导航、列表、面板、提示条这些骨架组件；Material 3 的按钮、弹窗、输入框要靠大量主题覆盖才能做成我们的样子，而且 Flutter 3.47 起 Material 已经拆成独立的包，不再随框架走。
+
+### 8.1 用法边界
+
+- forui、`material_ui`、`cupertino_ui` **只在 `lib/design_system/` 里引入**（`app/app.dart` 要创建 `MaterialApp`，是唯一例外）。页面只引入 `package:flutter/widgets.dart` 和 `design_system.dart`，用 `AppXxx` 组件（`design_rules_test.dart` 检查）
+- 页面需要的东西设计系统里没有：先在 `design_system/widgets/` 加一个 `AppXxx`（里面用 forui 或自己画），写测试，在第 3 节登记。这样升级 forui 时只改设计系统，页面不用动
+- forui 的版本**锁定**精确版本（`pubspec.yaml` 里不写 `^`）：它在 1.0 之前几乎每个小版本都有破坏性改动，最低 Flutter 版本也随版本走
+
+### 8.2 令牌怎么变成 forui 主题
+
+令牌仍然是唯一来源，forui 主题只是翻译（`design_system/forui/`）：
+
+```
+tokens/ + AppColors + AppTheme（Material ThemeData）
+        └─ AppForuiTheme.of(themeData) → FThemeData        forui_theme.dart、forui_overlays.dart
+                └─ AppDesignScope（放在 MaterialApp.builder 里，导航器之上）
+                        ├─ FTheme：整棵树取到 forui 主题，Material 主题换了（浅色 ↔ 深色）它跟着换
+                        └─ FToaster：提示条宿主，不属于任何页面，页面跳转不会让提示条消失
+```
+
+| forui 的 | 取自 |
+|---|---|
+| `FColors`（背景、前景、主色、边框、遮罩……） | `ColorScheme` + `AppColors`：`destructive` / `error` 是 `ColorScheme.error`，`border` 是 `outlineVariant`，`barrier` 是 `AppColors.scrim` |
+| `FTypography`（xs … xl8） | `AppFontSizes`（xs 14 / sm 16 / md 18 / xl 22 …） |
+| 圆角、线宽 | `AppRadii`、`AppSizes.borderThin` |
+| 尺寸档（输入框 56 / 48 / 40、列表行 48 / 56） | `AppSizes` |
+| 按压反馈（100 ms，缩到 98%） | `AppMotion.instant` |
+| 弹窗、面板、提示条、进度条、输入框、分隔线 | `forui/forui_overlays.dart` |
+
+深色专属界面（拍题、框题）用 `AppDarkScope` 包起来：Material 主题和 forui 主题要一起换成深色，不能只写 `Theme(data: AppTheme.dark())`。
+
+### 8.3 已知的坑（forui 0.27）
+
+这些都有测试守着，升级时留意它们有没有变：
+
+- `FTappable` 的默认样式取自 `FThemeData.tappableStyle`，不是 `FStyle.tappableStyle`，两处都要设（否则按压缩放是 forui 默认的 97%，大块元素还会少缩）
+- `FDivider` 默认上下 / 左右各留 16 的外边距，颜色用 `secondary`：主题里重新配（`AppForuiOverlays.dividers`）
+- `FItem` 的内容布局不接受"最小高度"约束（会触发布局断言），所以 `AppListTile` 自己画，只借用 `FTappable`
+- 提示条里的内容拿到的高度约束是松的上限：根部要 `IntrinsicHeight`；提示条条目被移除后里面的状态已经释放，不能再碰，所以按宿主记"当前这一条"，消失时清掉
+- 按压缩放、动画开关读平台的无障碍设置，不读 `MediaQuery.disableAnimations`；测试里用 `tester.platformDispatcher.accessibilityFeaturesTestValue`
+- `FThemeData` 没有 `copyWith`：样式要在构造时传进去
+- 描边画在内容下面会被满铺的内容盖住：卡片、分段控件的描边画在前景，卡片内容再按圆角裁切
+
+### 8.4 图标
+
+`AppIcons`（`tokens/icons.dart`）是语义图标目录，图形来自 forui 附带的 Lucide 线性图标。页面用 `AppIcons.mistakes`、`AppIcons.check`，不写 `Icons.xxx`，也不直接写 Lucide 的名字。新增图标在 `icons.dart` 里加一行，**名字取用途、不取图形**（`mistakes`，不是 `bookOpen`），以后换图标只改这一处。图标全部是线性的，选中和完成靠颜色和勾选标记表达。
+
+### 8.5 升级清单
+
+升级 Flutter 或 forui 之前：
+
+1. 读 forui 的 CHANGELOG：从当前版本到目标版本逐条看破坏性改动，确认它要求的最低 Flutter 版本
+2. 改 `pubspec.yaml`（forui 仍然锁定精确版本）→ `flutter pub get`；`dart run build_runner build`（生成器要和 Dart 版本匹配）
+3. 先修 `lib/design_system/` 里的编译错误——页面不应该需要改；需要改页面，说明有 forui 的东西漏到了页面里
+4. `make check`：`forui_theme_test` 查令牌到主题的翻译，组件测试查渲染结果（尺寸、颜色、圆角、按压、减少动态效果），`app_text_scale_test` 在 5 种窗口尺寸下把每个页面走一遍
+5. 把首页、设置、错题本、讲题等页面渲染成图，浅色 / 深色 × 窄窗 / 横屏各看一遍（widget 测试里画 `RepaintBoundary`，字体要先加载）
+6. 安卓、iOS 各打一次包，在真机上看界面大小、触控、手写

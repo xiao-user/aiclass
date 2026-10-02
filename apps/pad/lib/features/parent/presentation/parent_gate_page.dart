@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -79,8 +79,8 @@ class _ParentGatePageState extends ConsumerState<ParentGatePage> {
         ref.read(parentGateProvider.notifier).isLockedOut;
     final settingUp = _hasPin == false;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.parentTitle)),
+    return AppScaffold(
+      title: Text(l10n.parentTitle),
       body: _hasPin == null
           ? const LoadingView()
           : Center(
@@ -89,7 +89,7 @@ class _ParentGatePageState extends ConsumerState<ParentGatePage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.lock_outline_rounded,
+                      AppIcons.lock,
                       size: AppIconSizes.xl,
                       color: context.colors.primary,
                     ),

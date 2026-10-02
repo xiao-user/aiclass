@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'mistake_entry.dart';
@@ -9,6 +9,7 @@ part of 'mistake_entry.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -29,16 +30,21 @@ $MistakeEntryCopyWith<MistakeEntry> get copyWith => _$MistakeEntryCopyWithImpl<M
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MistakeEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&(identical(other.source, source) || other.source == source)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&const DeepCollectionEquality().equals(other.knowledgePointIds, knowledgePointIds)&&(identical(other.errorCause, errorCause) || other.errorCause == errorCause)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, methodPoints)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.masteredAt, masteredAt) || other.masteredAt == masteredAt)&&(identical(other.review, review) || other.review == review));
+  final _this = this as MistakeEntry;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MistakeEntry&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.problem, _this.problem) || other.problem == _this.problem)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.errorCause, _this.errorCause) || other.errorCause == _this.errorCause)&&(identical(other.finalAnswer, _this.finalAnswer) || other.finalAnswer == _this.finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _this.methodPoints)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.masteredAt, _this.masteredAt) || other.masteredAt == _this.masteredAt)&&(identical(other.review, _this.review) || other.review == _this.review));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,problem,source,sessionId,const DeepCollectionEquality().hash(knowledgePointIds),errorCause,finalAnswer,const DeepCollectionEquality().hash(methodPoints),createdAt,masteredAt,review);
+int get hashCode {
+  final _this = this as MistakeEntry;
+  return Object.hash(runtimeType,_this.id,_this.problem,_this.source,_this.sessionId,const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.errorCause,_this.finalAnswer,const DeepCollectionEquality().hash(_this.methodPoints),_this.createdAt,_this.masteredAt,_this.review);
+}
 
 @override
 String toString() {
-  return 'MistakeEntry(id: $id, problem: $problem, source: $source, sessionId: $sessionId, knowledgePointIds: $knowledgePointIds, errorCause: $errorCause, finalAnswer: $finalAnswer, methodPoints: $methodPoints, createdAt: $createdAt, masteredAt: $masteredAt, review: $review)';
+  final _this = this as MistakeEntry;
+  return 'MistakeEntry(id: ${_this.id}, problem: ${_this.problem}, source: ${_this.source}, sessionId: ${_this.sessionId}, knowledgePointIds: ${_this.knowledgePointIds}, errorCause: ${_this.errorCause}, finalAnswer: ${_this.finalAnswer}, methodPoints: ${_this.methodPoints}, createdAt: ${_this.createdAt}, masteredAt: ${_this.masteredAt}, review: ${_this.review})';
 }
 
 
@@ -67,7 +73,7 @@ class _$MistakeEntryCopyWithImpl<$Res>
 /// Create a copy of MistakeEntry
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? problem = null,Object? source = null,Object? sessionId = freezed,Object? knowledgePointIds = null,Object? errorCause = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? createdAt = null,Object? masteredAt = freezed,Object? review = null,}) {
-  return _then(_self.copyWith(
+  return _then(MistakeEntry(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
 as Problem,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
@@ -238,7 +244,7 @@ return $default(_that.id,_that.problem,_that.source,_that.sessionId,_that.knowle
 @JsonSerializable()
 
 class _MistakeEntry extends MistakeEntry {
-  const _MistakeEntry({required this.id, required this.problem, required this.source, this.sessionId, final  List<String> knowledgePointIds = const <String>[], this.errorCause, this.finalAnswer, final  List<String> methodPoints = const <String>[], required this.createdAt, this.masteredAt, required this.review}): _knowledgePointIds = knowledgePointIds,_methodPoints = methodPoints,super._();
+  const _MistakeEntry({required this.id, required this.problem, required this.source, this.sessionId,  List<String> knowledgePointIds = const <String>[], this.errorCause, this.finalAnswer,  List<String> methodPoints = const <String>[], required this.createdAt, this.masteredAt, required this.review}): _knowledgePointIds = knowledgePointIds,_methodPoints = methodPoints,super._();
   factory _MistakeEntry.fromJson(Map<String, dynamic> json) => _$MistakeEntryFromJson(json);
 
 @override final  String id;
@@ -279,16 +285,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MistakeEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&(identical(other.source, source) || other.source == source)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&const DeepCollectionEquality().equals(other._knowledgePointIds, _knowledgePointIds)&&(identical(other.errorCause, errorCause) || other.errorCause == errorCause)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other._methodPoints, _methodPoints)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.masteredAt, masteredAt) || other.masteredAt == masteredAt)&&(identical(other.review, review) || other.review == review));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MistakeEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&(identical(other.source, source) || other.source == source)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.errorCause, errorCause) || other.errorCause == errorCause)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _methodPoints)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.masteredAt, masteredAt) || other.masteredAt == masteredAt)&&(identical(other.review, review) || other.review == review));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,problem,source,sessionId,const DeepCollectionEquality().hash(_knowledgePointIds),errorCause,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),createdAt,masteredAt,review);
+int get hashCode {
+    return Object.hash(runtimeType,id,problem,source,sessionId,const DeepCollectionEquality().hash(_knowledgePointIds),errorCause,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),createdAt,masteredAt,review);
+}
 
 @override
 String toString() {
-  return 'MistakeEntry(id: $id, problem: $problem, source: $source, sessionId: $sessionId, knowledgePointIds: $knowledgePointIds, errorCause: $errorCause, finalAnswer: $finalAnswer, methodPoints: $methodPoints, createdAt: $createdAt, masteredAt: $masteredAt, review: $review)';
+    return 'MistakeEntry(id: $id, problem: $problem, source: $source, sessionId: $sessionId, knowledgePointIds: $knowledgePointIds, errorCause: $errorCause, finalAnswer: $finalAnswer, methodPoints: $methodPoints, createdAt: $createdAt, masteredAt: $masteredAt, review: $review)';
 }
 
 

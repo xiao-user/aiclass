@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'review_state.dart';
@@ -9,6 +9,7 @@ part of 'review_state.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -29,16 +30,21 @@ $ReviewStateCopyWith<ReviewState> get copyWith => _$ReviewStateCopyWithImpl<Revi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReviewState&&(identical(other.level, level) || other.level == level)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&const DeepCollectionEquality().equals(other.history, history));
+  final _this = this as ReviewState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReviewState&&(identical(other.level, _this.level) || other.level == _this.level)&&(identical(other.dueAt, _this.dueAt) || other.dueAt == _this.dueAt)&&const DeepCollectionEquality().equals(other.history, _this.history));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,level,dueAt,const DeepCollectionEquality().hash(history));
+int get hashCode {
+  final _this = this as ReviewState;
+  return Object.hash(runtimeType,_this.level,_this.dueAt,const DeepCollectionEquality().hash(_this.history));
+}
 
 @override
 String toString() {
-  return 'ReviewState(level: $level, dueAt: $dueAt, history: $history)';
+  final _this = this as ReviewState;
+  return 'ReviewState(level: ${_this.level}, dueAt: ${_this.dueAt}, history: ${_this.history})';
 }
 
 
@@ -67,7 +73,7 @@ class _$ReviewStateCopyWithImpl<$Res>
 /// Create a copy of ReviewState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? level = null,Object? dueAt = null,Object? history = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReviewState(
 level: null == level ? _self.level : level // ignore: cast_nullable_to_non_nullable
 as int,dueAt: null == dueAt ? _self.dueAt : dueAt // ignore: cast_nullable_to_non_nullable
 as DateTime,history: null == history ? _self.history : history // ignore: cast_nullable_to_non_nullable
@@ -212,7 +218,7 @@ return $default(_that.level,_that.dueAt,_that.history);case _:
 @JsonSerializable()
 
 class _ReviewState implements ReviewState {
-  const _ReviewState({this.level = 0, required this.dueAt, final  List<ReviewRecord> history = const <ReviewRecord>[]}): _history = history;
+  const _ReviewState({this.level = 0, required this.dueAt,  List<ReviewRecord> history = const <ReviewRecord>[]}): _history = history;
   factory _ReviewState.fromJson(Map<String, dynamic> json) => _$ReviewStateFromJson(json);
 
 /// 当前所在的间隔级别，下标对应 [ReviewScheduler.intervals]。
@@ -239,16 +245,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReviewState&&(identical(other.level, level) || other.level == level)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&const DeepCollectionEquality().equals(other._history, _history));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReviewState&&(identical(other.level, level) || other.level == level)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&const DeepCollectionEquality().equals(other.history, _history));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,level,dueAt,const DeepCollectionEquality().hash(_history));
+int get hashCode {
+    return Object.hash(runtimeType,level,dueAt,const DeepCollectionEquality().hash(_history));
+}
 
 @override
 String toString() {
-  return 'ReviewState(level: $level, dueAt: $dueAt, history: $history)';
+    return 'ReviewState(level: $level, dueAt: $dueAt, history: $history)';
 }
 
 
@@ -305,16 +313,21 @@ $ReviewRecordCopyWith<ReviewRecord> get copyWith => _$ReviewRecordCopyWithImpl<R
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReviewRecord&&(identical(other.at, at) || other.at == at)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.level, level) || other.level == level));
+  final _this = this as ReviewRecord;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReviewRecord&&(identical(other.at, _this.at) || other.at == _this.at)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.level, _this.level) || other.level == _this.level));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,at,outcome,level);
+int get hashCode {
+  final _this = this as ReviewRecord;
+  return Object.hash(runtimeType,_this.at,_this.outcome,_this.level);
+}
 
 @override
 String toString() {
-  return 'ReviewRecord(at: $at, outcome: $outcome, level: $level)';
+  final _this = this as ReviewRecord;
+  return 'ReviewRecord(at: ${_this.at}, outcome: ${_this.outcome}, level: ${_this.level})';
 }
 
 
@@ -343,7 +356,7 @@ class _$ReviewRecordCopyWithImpl<$Res>
 /// Create a copy of ReviewRecord
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? at = null,Object? outcome = null,Object? level = null,}) {
-  return _then(_self.copyWith(
+  return _then(ReviewRecord(
 at: null == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
 as DateTime,outcome: null == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
 as ReviewOutcome,level: null == level ? _self.level : level // ignore: cast_nullable_to_non_nullable
@@ -508,16 +521,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReviewRecord&&(identical(other.at, at) || other.at == at)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.level, level) || other.level == level));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReviewRecord&&(identical(other.at, at) || other.at == at)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.level, level) || other.level == level));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,at,outcome,level);
+int get hashCode {
+    return Object.hash(runtimeType,at,outcome,level);
+}
 
 @override
 String toString() {
-  return 'ReviewRecord(at: $at, outcome: $outcome, level: $level)';
+    return 'ReviewRecord(at: $at, outcome: $outcome, level: $level)';
 }
 
 

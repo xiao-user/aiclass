@@ -9,7 +9,7 @@
 | 产品形态 | 装在现有平板上的 App | M1 支持 iPad、安卓平板，M2 增加鸿蒙 |
 | 首发学段学科 | 初中数学，优先人教版 | 架构上支持多学段、多学科 |
 | 市场 | 国内 | 使用已备案的国产模型；是否出海以后再定 |
-| 客户端框架 | Flutter 3.35.7 / Dart 3.9.2 | 与 Flutter-OH（鸿蒙版 Flutter）的版本基线一致，见 [tech/harmonyos.md](tech/harmonyos.md) |
+| 客户端框架 | Flutter 3.47.5 / Dart 3.13.4；界面组件库 forui（锁定 0.27.3） | 高于 Flutter-OH（鸿蒙版 Flutter）的 3.35 基线，鸿蒙适配时再处理，见 [tech/harmonyos.md](tech/harmonyos.md)；forui 只在设计系统里用，见 [product/03-design-system.md](product/03-design-system.md) 第 8 节 |
 | AI 网关 | Python 3.12 + FastAPI | 识图、OCR、符号计算的生态都在 Python；所有 AI 能力跑在统一的运行时（harness）上，见 [tech/ai-gateway.md](tech/ai-gateway.md) |
 | 题目识别 | PaddleOCR 3.x 为主，视觉大模型兜底 | 开源、可商用、中文和公式效果好；实测结果见 [tech/ai-gateway.md](tech/ai-gateway.md) 6.2 |
 

@@ -4,7 +4,8 @@ version: 0.1.0
 publish_to: none
 
 environment:
-  # 与 App 一致：鸿蒙版 Flutter 的基线是 3.35（docs/tech/harmonyos.md）
+  # 插件本身不需要新版 Flutter，下限保持在 3.35：鸿蒙版 Flutter 的基线是 3.35（docs/tech/harmonyos.md），
+  # 以后给鸿蒙版用时不用改。App 现在用 Flutter 3.47
   sdk: ">=3.9.0 <4.0.0"
   flutter: ">=3.35.0"
 

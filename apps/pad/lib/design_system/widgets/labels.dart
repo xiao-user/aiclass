@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
 import '../app_tone.dart';
@@ -20,12 +21,15 @@ class TagChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.tone(tone);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.container,
-        borderRadius: AppRadii.pill,
+    return FBadge.raw(
+      variant: FBadgeVariant.secondary,
+      style: FBadgeStyleDelta.delta(
+        decoration: DecorationDelta.shapeDelta(
+          color: colors.container,
+          shape: const RoundedRectangleBorder(borderRadius: AppRadii.pill),
+        ),
       ),
-      child: Padding(
+      builder: (context, style) => Padding(
         padding: AppInsets.tag,
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -43,6 +47,35 @@ class TagChip extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 步骤序号：品牌浅底的圆点，里面是数字，与一行正文等高。
+class StepNumber extends StatelessWidget {
+  const StepNumber({super.key, required this.number});
+
+  final int number;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        shape: BoxShape.circle,
+      ),
+      child: SizedBox.square(
+        dimension: AppSizes.stepBadge,
+        child: Center(
+          child: Text(
+            '$number',
+            style: context.textStyles.labelMedium?.copyWith(
+              color: scheme.onPrimaryContainer,
+            ),
+          ),
         ),
       ),
     );
@@ -82,7 +115,7 @@ class AiBadge extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.auto_awesome_rounded, size: AppIconSizes.xs, color: color),
+        Icon(AppIcons.ai, size: AppIconSizes.xs, color: color),
         const SizedBox(width: AppSpacing.xs),
         Text(
           label,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,30 +28,31 @@ class AdaptiveShell extends ConsumerWidget {
     final size = context.windowSize;
     final dueCount = ref.watch(todayReviewQueueProvider).length;
 
-    Widget reviewIcon(IconData icon) => Badge(
-      isLabelVisible: dueCount > 0,
-      label: Text('$dueCount'),
-      child: Icon(icon),
-    );
-
     final destinations = [
-      (
-        const Icon(Icons.school_outlined),
-        const Icon(Icons.school),
-        l10n.navLearn,
+      AppNavDestination(
+        icon: AppIcons.learn,
+        selectedIcon: AppIcons.learn,
+        label: l10n.navLearn,
       ),
-      (
-        const Icon(Icons.menu_book_outlined),
-        const Icon(Icons.menu_book),
-        l10n.navMistakes,
+      AppNavDestination(
+        icon: AppIcons.mistakes,
+        selectedIcon: AppIcons.mistakes,
+        label: l10n.navMistakes,
       ),
-      (
-        reviewIcon(Icons.event_repeat_outlined),
-        reviewIcon(Icons.event_repeat),
-        l10n.navReview,
+      AppNavDestination(
+        icon: AppIcons.review,
+        selectedIcon: AppIcons.review,
+        label: l10n.navReview,
+        badgeCount: dueCount,
       ),
-      (const Icon(Icons.person_outline), const Icon(Icons.person), l10n.navMe),
+      AppNavDestination(
+        icon: AppIcons.me,
+        selectedIcon: AppIcons.me,
+        label: l10n.navMe,
+      ),
     ];
+
+    void capture() => context.push(AppRoutes.capture);
 
     final body = Column(
       children: [
@@ -61,68 +62,54 @@ class AdaptiveShell extends ConsumerWidget {
     );
 
     if (size.isCompact) {
-      return Scaffold(
-        body: body,
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => context.push(AppRoutes.capture),
-          icon: const Icon(Icons.photo_camera_rounded),
-          label: Text(l10n.navCapture),
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: navigationShell.currentIndex,
-          onDestinationSelected: _select,
-          destinations: [
-            for (final (icon, selected, label) in destinations)
-              NavigationDestination(
-                icon: icon,
-                selectedIcon: selected,
-                label: label,
+      return AppScaffold(
+        showHeader: false,
+        body: Stack(
+          children: [
+            body,
+            PositionedDirectional(
+              end: AppSpacing.l,
+              bottom: AppSpacing.l,
+              child: AppFab.extended(
+                icon: AppIcons.camera,
+                label: l10n.navCapture,
+                onPressed: capture,
               ),
+            ),
           ],
+        ),
+        bottomBar: AppNavBar(
+          destinations: destinations,
+          selectedIndex: navigationShell.currentIndex,
+          onSelected: _select,
         ),
       );
     }
 
     final extended = size.isLarge;
-    return Scaffold(
+    return AppScaffold(
+      showHeader: false,
       body: Row(
         children: [
-          NavigationRail(
+          AppNavRail(
             extended: extended,
-            minWidth: AppSizes.railWidth,
-            labelType: extended
-                ? NavigationRailLabelType.none
-                : NavigationRailLabelType.all,
+            destinations: destinations,
             selectedIndex: navigationShell.currentIndex,
-            onDestinationSelected: _select,
-            leading: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.l),
-              child: extended
-                  ? FloatingActionButton.extended(
-                      heroTag: 'capture',
-                      elevation: 0,
-                      onPressed: () => context.push(AppRoutes.capture),
-                      icon: const Icon(Icons.photo_camera_rounded),
-                      label: Text(l10n.navCapture),
-                    )
-                  : FloatingActionButton.large(
-                      heroTag: 'capture',
-                      elevation: 0,
-                      tooltip: l10n.navCapture,
-                      onPressed: () => context.push(AppRoutes.capture),
-                      child: const Icon(Icons.photo_camera_rounded),
-                    ),
-            ),
-            destinations: [
-              for (final (icon, selected, label) in destinations)
-                NavigationRailDestination(
-                  icon: icon,
-                  selectedIcon: selected,
-                  label: Text(label),
-                ),
-            ],
+            onSelected: _select,
+            leading: extended
+                ? AppFab.extended(
+                    icon: AppIcons.camera,
+                    label: l10n.navCapture,
+                    onPressed: capture,
+                    elevated: false,
+                  )
+                : AppFab.large(
+                    icon: AppIcons.camera,
+                    tooltip: l10n.navCapture,
+                    onPressed: capture,
+                  ),
           ),
-          const VerticalDivider(width: 1),
+          const AppDivider(vertical: true),
           Expanded(child: body),
         ],
       ),
@@ -148,7 +135,7 @@ class _OfflineBanner extends ConsumerWidget {
                 bottom: false,
                 child: AppCallout.banner(
                   tone: AppTone.hint,
-                  icon: Icons.wifi_off_rounded,
+                  icon: AppIcons.offline,
                   message: context.l10n.offlineBanner,
                 ),
               ),

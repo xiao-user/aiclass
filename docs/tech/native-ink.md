@@ -73,7 +73,7 @@ InkSurface（按平台选择实现）
 - 平台视图使用 Hybrid Composition（`initExpensiveAndroidView`）：前缓冲渲染要求视图在真实的窗口层级里
 - 防误触：开启"只用笔书写"时忽略手指触摸
 - 切到橡皮、开启防误触时，取消已经按下、正在写的那一笔（否则它会一直停在"正在写"的图层上）
-- 物理像素和逻辑像素的换算，只用传给视图的 `context`（Activity）的 `resources.displayMetrics.density`。`MainActivity` 会按面板真实 ppi 调整 Activity 的 density（[02-pad-experience.md](../product/02-pad-experience.md) 第 3.3 节），Flutter 的像素比取自同一个值，两边才一致；不要用 `Resources.getSystem()` 或 Application 的 density。（Flutter 3.35.7 里平台视图拿到的 `context` 就是 Activity：`PlatformViewsController.attach` 在 `attachToActivity` 时收到的是 Activity；升级 Flutter 后要重新核对）
+- 物理像素和逻辑像素的换算，只用传给视图的 `context`（Activity）的 `resources.displayMetrics.density`。`MainActivity` 会按面板真实 ppi 调整 Activity 的 density（[02-pad-experience.md](../product/02-pad-experience.md) 第 3.3 节），Flutter 的像素比取自同一个值，两边才一致；不要用 `Resources.getSystem()` 或 Application 的 density。（Flutter 3.47.5 里平台视图拿到的 `context` 就是 Activity：`FlutterEngineConnectionRegistry.attachToActivityInternal` 把 Activity 传给 `PlatformViewsControllerDelegator.attach`。升级 Flutter 后要重新核对：对 Gradle 缓存里的 `flutter_embedding_*.jar` 用 `javap -c` 看这个方法）
 
 ### 鸿蒙：Pen Kit（M2）
 

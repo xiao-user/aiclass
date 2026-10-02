@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -37,7 +37,8 @@ class HomePage extends ConsumerWidget {
       const _DiagnosisCard(),
     ];
 
-    return Scaffold(
+    return AppScaffold(
+      showHeader: false,
       body: SafeArea(
         child: SingleChildScrollView(
           child: PageBody(
@@ -118,10 +119,7 @@ class _Header extends ConsumerWidget {
             style: context.textStyles.headlineSmall,
           ),
         ),
-        TagChip(
-          label: l10n.homeTodayMinutes(minutes),
-          icon: Icons.timer_outlined,
-        ),
+        TagChip(label: l10n.homeTodayMinutes(minutes), icon: AppIcons.timer),
       ],
     );
   }
@@ -150,7 +148,7 @@ class _CaptureHero extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         HeroActionCard(
-          icon: Icons.photo_camera_rounded,
+          icon: AppIcons.camera,
           title: l10n.homeCaptureTitle,
           subtitle: l10n.homeCaptureSubtitle,
           onTap: () => _go(context, ref, 'capture', AppRoutes.capture),
@@ -164,7 +162,7 @@ class _CaptureHero extends ConsumerWidget {
               expand: true,
               onPressed: () =>
                   _go(context, ref, 'handwrite', AppRoutes.handwrite),
-              icon: Icons.draw_outlined,
+              icon: AppIcons.handwrite,
               label: l10n.homeHandwrite,
             );
             final gallery = AppButton.outline(
@@ -175,7 +173,7 @@ class _CaptureHero extends ConsumerWidget {
                 'gallery',
                 '${AppRoutes.capture}?source=gallery',
               ),
-              icon: Icons.photo_library_outlined,
+              icon: AppIcons.gallery,
               label: l10n.homeGallery,
             );
             if (constraints.maxWidth < context.scaled(_sideBySideMinWidth)) {
@@ -215,7 +213,7 @@ class _ContinueCard extends ConsumerWidget {
       child: Row(
         children: [
           Icon(
-            Icons.play_circle_outline_rounded,
+            AppIcons.playCircle,
             size: AppIconSizes.l,
             color: context.colors.primary,
           ),
@@ -322,7 +320,7 @@ class _TodayTaskCard extends ConsumerWidget {
             Row(
               children: [
                 Icon(
-                  Icons.task_alt_rounded,
+                  AppIcons.done,
                   color: context.tone(AppTone.success).accent,
                 ),
                 const SizedBox(width: AppSpacing.s),
@@ -349,7 +347,7 @@ class _TodayTaskCard extends ConsumerWidget {
                 });
                 context.push(AppRoutes.reviewSession);
               },
-              icon: Icons.play_arrow_rounded,
+              icon: AppIcons.play,
               label: l10n.reviewStart,
             ),
           ],
@@ -390,20 +388,20 @@ class _WeeklyCard extends ConsumerWidget {
         const SizedBox(height: AppSpacing.s),
         SectionHeader(title: l10n.homeWeeklyTitle),
         StatTile(
-          icon: Icons.school_outlined,
+          icon: AppIcons.learn,
           value: '${sessions.length}',
           label: l10n.homeWeeklySessions,
         ),
         const SizedBox(height: AppSpacing.s),
         StatTile(
-          icon: Icons.star_outline_rounded,
+          icon: AppIcons.star,
           value: '$independent',
           label: l10n.homeWeeklyIndependent,
         ),
         const SizedBox(height: AppSpacing.s),
         // 北极星指标：本周新掌握的题数。有了才突出，没有时不催促
         StatTile(
-          icon: Icons.emoji_events_outlined,
+          icon: AppIcons.trophy,
           value: '$mastered',
           label: l10n.homeWeeklyMastered,
           tone: AppTone.success,
@@ -435,7 +433,7 @@ class _TryDemoCard extends ConsumerWidget {
       onTap: () => _start(context, ref),
       child: Row(
         children: [
-          const Icon(Icons.auto_awesome_rounded),
+          const Icon(AppIcons.ai),
           const SizedBox(width: AppSpacing.m),
           Expanded(
             child: Column(
@@ -473,7 +471,7 @@ class _DiagnosisCard extends StatelessWidget {
       tone: AppTone.neutral,
       child: Row(
         children: [
-          Icon(Icons.radar_rounded, color: context.colors.onSurfaceVariant),
+          Icon(AppIcons.diagnosis, color: context.colors.onSurfaceVariant),
           const SizedBox(width: AppSpacing.m),
           Expanded(
             child: Column(

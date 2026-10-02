@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,8 +28,8 @@ class SettingsPage extends ConsumerWidget {
     final profile = ref.watch(currentProfileProvider);
     final updatePrefs = ref.read(preferencesProvider.notifier).update;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.navMe)),
+    return AppScaffold(
+      title: Text(l10n.navMe),
       body: ListView(
         children: [
           PageBody(
@@ -61,44 +61,43 @@ class SettingsPage extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        const Icon(Icons.edit_outlined),
+                        const Icon(AppIcons.edit),
                       ],
                     ),
                   ),
                 _Section(
                   title: l10n.settingsEyeCare,
                   children: [
-                    SwitchListTile(
+                    AppSwitchTile(
                       value: prefs.warmFilter,
                       onChanged: (v) =>
                           updatePrefs((p) => p.copyWith(warmFilter: v)),
                       title: Text(l10n.settingsWarmFilter),
                       subtitle: Text(l10n.settingsWarmFilterDesc),
                     ),
-                    ListTile(
+                    AppListTile(
                       title: Text(l10n.settingsTextSize),
-                      trailing: SegmentedButton<TextScaleOption>(
-                        showSelectedIcon: false,
+                      trailing: AppSegmented<TextScaleOption>(
                         segments: [
-                          ButtonSegment(
+                          AppSegment(
                             value: TextScaleOption.standard,
-                            label: Text(l10n.settingsTextStandard),
+                            label: l10n.settingsTextStandard,
                           ),
-                          ButtonSegment(
+                          AppSegment(
                             value: TextScaleOption.large,
-                            label: Text(l10n.settingsTextLarge),
+                            label: l10n.settingsTextLarge,
                           ),
-                          ButtonSegment(
+                          AppSegment(
                             value: TextScaleOption.extraLarge,
-                            label: Text(l10n.settingsTextExtraLarge),
+                            label: l10n.settingsTextExtraLarge,
                           ),
                         ],
-                        selected: {prefs.textScale},
-                        onSelectionChanged: (v) =>
-                            updatePrefs((p) => p.copyWith(textScale: v.first)),
+                        selected: prefs.textScale,
+                        onChanged: (v) =>
+                            updatePrefs((p) => p.copyWith(textScale: v)),
                       ),
                     ),
-                    ListTile(
+                    AppListTile(
                       title: Text(l10n.settingsBreakReminder),
                       subtitle: Text(l10n.settingsSetByParent),
                       trailing: Text(
@@ -110,21 +109,21 @@ class SettingsPage extends ConsumerWidget {
                 _Section(
                   title: l10n.settingsSoundAndPrivacy,
                   children: [
-                    SwitchListTile(
+                    AppSwitchTile(
                       value: prefs.soundEnabled,
                       onChanged: (v) =>
                           updatePrefs((p) => p.copyWith(soundEnabled: v)),
                       title: Text(l10n.settingsSound),
                     ),
-                    SwitchListTile(
+                    AppSwitchTile(
                       value: prefs.saveProblemImages,
                       onChanged: (v) =>
                           updatePrefs((p) => p.copyWith(saveProblemImages: v)),
                       title: Text(l10n.settingsSaveImages),
                       subtitle: Text(l10n.settingsSaveImagesDesc),
                     ),
-                    ListTile(
-                      leading: const Icon(Icons.info_outline_rounded),
+                    AppListTile(
+                      leading: const Icon(AppIcons.info),
                       title: Text(l10n.settingsParentVisibility),
                     ),
                   ],
@@ -132,10 +131,10 @@ class SettingsPage extends ConsumerWidget {
                 _Section(
                   title: l10n.parentTitle,
                   children: [
-                    ListTile(
-                      leading: const Icon(Icons.family_restroom_rounded),
+                    AppListTile(
+                      leading: const Icon(AppIcons.family),
                       title: Text(l10n.settingsEnterParent),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                      trailing: const Icon(AppIcons.chevronRight),
                       onTap: () => context.push(AppRoutes.parentGate),
                     ),
                   ],
@@ -143,11 +142,11 @@ class SettingsPage extends ConsumerWidget {
                 _Section(
                   title: l10n.settingsAbout,
                   children: [
-                    ListTile(
+                    AppListTile(
                       title: Text(l10n.settingsVersion),
                       trailing: Text(config.appVersion),
                     ),
-                    ListTile(title: Text(l10n.settingsAgreements)),
+                    AppListTile(title: Text(l10n.settingsAgreements)),
                   ],
                 ),
                 if (config.showDeveloperOptions) const _DeveloperSection(),
@@ -177,31 +176,45 @@ class SettingsPage extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
+                AppTextField(
                   controller: nickname,
                   maxLength: 12,
-                  decoration: InputDecoration(
-                    labelText: l10n.onboardingNickname,
-                  ),
+                  label: l10n.onboardingNickname,
                 ),
-                const SizedBox(height: AppSpacing.m),
-                DropdownMenu<Grade>(
-                  label: Text(l10n.onboardingGrade),
-                  initialSelection: grade,
-                  onSelected: (v) => setState(() => grade = v ?? grade),
-                  dropdownMenuEntries: [
+                const SizedBox(height: AppSpacing.l),
+                Text(
+                  l10n.onboardingGrade,
+                  style: context.textStyles.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.s),
+                Wrap(
+                  spacing: AppSpacing.s,
+                  runSpacing: AppSpacing.s,
+                  children: [
                     for (final g in Grade.values)
-                      DropdownMenuEntry(value: g, label: l10n.gradeLabel(g)),
+                      AppChip(
+                        label: l10n.gradeLabel(g),
+                        selected: grade == g,
+                        onPressed: () => setState(() => grade = g),
+                      ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.m),
-                DropdownMenu<TextbookEdition>(
-                  label: Text(l10n.onboardingTextbook),
-                  initialSelection: textbook,
-                  onSelected: (v) => setState(() => textbook = v ?? textbook),
-                  dropdownMenuEntries: [
+                const SizedBox(height: AppSpacing.l),
+                Text(
+                  l10n.onboardingTextbook,
+                  style: context.textStyles.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.s),
+                Wrap(
+                  spacing: AppSpacing.s,
+                  runSpacing: AppSpacing.s,
+                  children: [
                     for (final t in TextbookEdition.values)
-                      DropdownMenuEntry(value: t, label: l10n.textbookLabel(t)),
+                      AppChip(
+                        label: l10n.textbookLabel(t),
+                        selected: textbook == t,
+                        onPressed: () => setState(() => textbook = t),
+                      ),
                   ],
                 ),
               ],
@@ -277,26 +290,19 @@ class _DeveloperSection extends ConsumerWidget {
     return _Section(
       title: l10n.devTitle,
       children: [
-        ListTile(
+        AppListTile(
           title: Text(l10n.devServiceMode),
-          trailing: SegmentedButton<ServiceMode>(
+          trailing: AppSegmented<ServiceMode>(
             segments: [
-              ButtonSegment(
-                value: ServiceMode.mock,
-                label: Text(l10n.devModeMock),
-              ),
-              ButtonSegment(
-                value: ServiceMode.remote,
-                label: Text(l10n.devModeRemote),
-              ),
+              AppSegment(value: ServiceMode.mock, label: l10n.devModeMock),
+              AppSegment(value: ServiceMode.remote, label: l10n.devModeRemote),
             ],
-            selected: {mode},
-            onSelectionChanged: (v) =>
-                ref.read(serviceModeProvider.notifier).select(v.first),
+            selected: mode,
+            onChanged: (v) => ref.read(serviceModeProvider.notifier).select(v),
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.auto_awesome_outlined),
+        AppListTile(
+          leading: const Icon(AppIcons.ai),
           title: Text(l10n.devSeedDemo),
           onTap: () async {
             await DemoSeeder(ref.read(appDatabaseProvider)).seed(force: true);
@@ -305,8 +311,8 @@ class _DeveloperSection extends ConsumerWidget {
             }
           },
         ),
-        ListTile(
-          leading: const Icon(Icons.article_outlined),
+        AppListTile(
+          leading: const Icon(AppIcons.log),
           title: Text(l10n.devLogs),
           onTap: () => showAppDialog<void>(
             context: context,
@@ -336,9 +342,9 @@ class _DeveloperSection extends ConsumerWidget {
             ),
           ),
         ),
-        ListTile(
+        AppListTile(
           leading: Icon(
-            Icons.restart_alt_rounded,
+            AppIcons.reset,
             color: context.tone(AppTone.danger).accent,
           ),
           title: Text(l10n.devReset),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -57,11 +57,11 @@ class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
     ref.read(analyticsProvider).track('mistake_add', {'source': 'manual'});
     ref.read(captureFlowProvider.notifier).reset();
     if (!mounted) return;
-    // 先取好 messenger 和文案再跳转：跳转后这个页面的 context 就不能用了
-    final messenger = ScaffoldMessenger.of(context);
+    // 先取好 toaster 和文案再跳转：跳转后这个页面的 context 就不能用了
+    final toaster = AppToaster.of(context);
     final message = context.l10n.confirmSavedToMistakes;
     context.go(AppRoutes.mistakes);
-    showAppToastOn(messenger, message, tone: AppTone.success);
+    showAppToastOn(toaster, message, tone: AppTone.success);
   }
 
   Future<void> _edit(Problem problem) async {
@@ -72,12 +72,12 @@ class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
       builder: (context) => AppDialog(
         title: l10n.confirmEditTitle,
         maxWidth: AppSizes.dialogWide,
-        content: TextField(
+        content: AppTextField(
           controller: controller,
           maxLines: 8,
           minLines: 4,
           autofocus: true,
-          decoration: InputDecoration(helperText: l10n.confirmEditHelper),
+          helper: l10n.confirmEditHelper,
         ),
         actions: [
           AppButton.text(
@@ -108,12 +108,13 @@ class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
     final wide = context.windowSize.atLeastExpanded;
 
     // 离开页面前流程已被重置：保持加载状态，避免闪一下"没有识别到题目"
-    if (problem == null && _working) return const Scaffold(body: LoadingView());
+    if (problem == null && _working) {
+      return const AppScaffold(showHeader: false, body: LoadingView());
+    }
     if (problem == null) {
-      return Scaffold(
-        appBar: AppBar(),
+      return AppScaffold(
         body: EmptyView(
-          icon: Icons.image_search_rounded,
+          icon: AppIcons.recognizeFailed,
           title: l10n.errorRecognitionFailed,
           actionLabel: l10n.cropRetake,
           onAction: () => context.go(AppRoutes.capture),
@@ -169,14 +170,14 @@ class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
                   if (problem.bankHit)
                     TagChip(
                       label: l10n.confirmBankHit,
-                      icon: Icons.verified_rounded,
+                      icon: AppIcons.verified,
                       tone: AppTone.success,
                     ),
                   const Spacer(),
                   AppButton.text(
                     onPressed: () => _edit(problem),
                     size: AppButtonSize.small,
-                    icon: Icons.edit_outlined,
+                    icon: AppIcons.edit,
                     label: l10n.confirmEdit,
                   ),
                 ],
@@ -196,8 +197,8 @@ class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
       ],
     );
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.confirmTitle)),
+    return AppScaffold(
+      title: Text(l10n.confirmTitle),
       body: PageBody(
         child: wide
             ? Row(
@@ -216,7 +217,7 @@ class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
                 ],
               ),
       ),
-      bottomNavigationBar: AppActionBar(
+      bottomBar: AppActionBar(
         actions: [
           AppButton.outline(
             onPressed: _working ? null : () => _saveOnly(problem),
@@ -225,7 +226,7 @@ class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
           AppButton.primary(
             onPressed: () => _startTutor(problem),
             loading: _working,
-            icon: Icons.school_outlined,
+            icon: AppIcons.learn,
             label: l10n.confirmStartTutor,
           ),
         ],

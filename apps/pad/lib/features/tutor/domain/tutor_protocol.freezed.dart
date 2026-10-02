@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'tutor_protocol.dart';
@@ -9,6 +9,7 @@ part of 'tutor_protocol.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -29,16 +30,21 @@ $AwaitingInputCopyWith<AwaitingInput> get copyWith => _$AwaitingInputCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AwaitingInput&&(identical(other.kind, kind) || other.kind == kind)&&const DeepCollectionEquality().equals(other.choices, choices)&&(identical(other.placeholder, placeholder) || other.placeholder == placeholder)&&(identical(other.unit, unit) || other.unit == unit));
+  final _this = this as AwaitingInput;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AwaitingInput&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&const DeepCollectionEquality().equals(other.choices, _this.choices)&&(identical(other.placeholder, _this.placeholder) || other.placeholder == _this.placeholder)&&(identical(other.unit, _this.unit) || other.unit == _this.unit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,kind,const DeepCollectionEquality().hash(choices),placeholder,unit);
+int get hashCode {
+  final _this = this as AwaitingInput;
+  return Object.hash(runtimeType,_this.kind,const DeepCollectionEquality().hash(_this.choices),_this.placeholder,_this.unit);
+}
 
 @override
 String toString() {
-  return 'AwaitingInput(kind: $kind, choices: $choices, placeholder: $placeholder, unit: $unit)';
+  final _this = this as AwaitingInput;
+  return 'AwaitingInput(kind: ${_this.kind}, choices: ${_this.choices}, placeholder: ${_this.placeholder}, unit: ${_this.unit})';
 }
 
 
@@ -67,7 +73,7 @@ class _$AwaitingInputCopyWithImpl<$Res>
 /// Create a copy of AwaitingInput
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? choices = null,Object? placeholder = freezed,Object? unit = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(AwaitingInput(
 kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as AwaitingKind,choices: null == choices ? _self.choices : choices // ignore: cast_nullable_to_non_nullable
 as List<InputChoice>,placeholder: freezed == placeholder ? _self.placeholder : placeholder // ignore: cast_nullable_to_non_nullable
@@ -213,7 +219,7 @@ return $default(_that.kind,_that.choices,_that.placeholder,_that.unit);case _:
 @JsonSerializable()
 
 class _AwaitingInput implements AwaitingInput {
-  const _AwaitingInput({this.kind = AwaitingKind.none, final  List<InputChoice> choices = const <InputChoice>[], this.placeholder, this.unit}): _choices = choices;
+  const _AwaitingInput({this.kind = AwaitingKind.none,  List<InputChoice> choices = const <InputChoice>[], this.placeholder, this.unit}): _choices = choices;
   factory _AwaitingInput.fromJson(Map<String, dynamic> json) => _$AwaitingInputFromJson(json);
 
 @override@JsonKey() final  AwaitingKind kind;
@@ -241,16 +247,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AwaitingInput&&(identical(other.kind, kind) || other.kind == kind)&&const DeepCollectionEquality().equals(other._choices, _choices)&&(identical(other.placeholder, placeholder) || other.placeholder == placeholder)&&(identical(other.unit, unit) || other.unit == unit));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AwaitingInput&&(identical(other.kind, kind) || other.kind == kind)&&const DeepCollectionEquality().equals(other.choices, _choices)&&(identical(other.placeholder, placeholder) || other.placeholder == placeholder)&&(identical(other.unit, unit) || other.unit == unit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,kind,const DeepCollectionEquality().hash(_choices),placeholder,unit);
+int get hashCode {
+    return Object.hash(runtimeType,kind,const DeepCollectionEquality().hash(_choices),placeholder,unit);
+}
 
 @override
 String toString() {
-  return 'AwaitingInput(kind: $kind, choices: $choices, placeholder: $placeholder, unit: $unit)';
+    return 'AwaitingInput(kind: $kind, choices: $choices, placeholder: $placeholder, unit: $unit)';
 }
 
 
@@ -308,16 +316,21 @@ $InputChoiceCopyWith<InputChoice> get copyWith => _$InputChoiceCopyWithImpl<Inpu
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is InputChoice&&(identical(other.key, key) || other.key == key)&&(identical(other.text, text) || other.text == text));
+  final _this = this as InputChoice;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is InputChoice&&(identical(other.key, _this.key) || other.key == _this.key)&&(identical(other.text, _this.text) || other.text == _this.text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,key,text);
+int get hashCode {
+  final _this = this as InputChoice;
+  return Object.hash(runtimeType,_this.key,_this.text);
+}
 
 @override
 String toString() {
-  return 'InputChoice(key: $key, text: $text)';
+  final _this = this as InputChoice;
+  return 'InputChoice(key: ${_this.key}, text: ${_this.text})';
 }
 
 
@@ -346,7 +359,7 @@ class _$InputChoiceCopyWithImpl<$Res>
 /// Create a copy of InputChoice
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? key = null,Object? text = null,}) {
-  return _then(_self.copyWith(
+  return _then(InputChoice(
 key: null == key ? _self.key : key // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,
@@ -509,16 +522,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _InputChoice&&(identical(other.key, key) || other.key == key)&&(identical(other.text, text) || other.text == text));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _InputChoice&&(identical(other.key, key) || other.key == key)&&(identical(other.text, text) || other.text == text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,key,text);
+int get hashCode {
+    return Object.hash(runtimeType,key,text);
+}
 
 @override
 String toString() {
-  return 'InputChoice(key: $key, text: $text)';
+    return 'InputChoice(key: $key, text: $text)';
 }
 
 
@@ -577,16 +592,21 @@ $HintStateCopyWith<HintState> get copyWith => _$HintStateCopyWithImpl<HintState>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HintState&&(identical(other.usedLevel, usedLevel) || other.usedLevel == usedLevel)&&(identical(other.nextLevel, nextLevel) || other.nextLevel == nextLevel)&&(identical(other.available, available) || other.available == available)&&(identical(other.lockedReason, lockedReason) || other.lockedReason == lockedReason)&&(identical(other.attemptsNeeded, attemptsNeeded) || other.attemptsNeeded == attemptsNeeded)&&(identical(other.unlockAfterSeconds, unlockAfterSeconds) || other.unlockAfterSeconds == unlockAfterSeconds));
+  final _this = this as HintState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HintState&&(identical(other.usedLevel, _this.usedLevel) || other.usedLevel == _this.usedLevel)&&(identical(other.nextLevel, _this.nextLevel) || other.nextLevel == _this.nextLevel)&&(identical(other.available, _this.available) || other.available == _this.available)&&(identical(other.lockedReason, _this.lockedReason) || other.lockedReason == _this.lockedReason)&&(identical(other.attemptsNeeded, _this.attemptsNeeded) || other.attemptsNeeded == _this.attemptsNeeded)&&(identical(other.unlockAfterSeconds, _this.unlockAfterSeconds) || other.unlockAfterSeconds == _this.unlockAfterSeconds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,usedLevel,nextLevel,available,lockedReason,attemptsNeeded,unlockAfterSeconds);
+int get hashCode {
+  final _this = this as HintState;
+  return Object.hash(runtimeType,_this.usedLevel,_this.nextLevel,_this.available,_this.lockedReason,_this.attemptsNeeded,_this.unlockAfterSeconds);
+}
 
 @override
 String toString() {
-  return 'HintState(usedLevel: $usedLevel, nextLevel: $nextLevel, available: $available, lockedReason: $lockedReason, attemptsNeeded: $attemptsNeeded, unlockAfterSeconds: $unlockAfterSeconds)';
+  final _this = this as HintState;
+  return 'HintState(usedLevel: ${_this.usedLevel}, nextLevel: ${_this.nextLevel}, available: ${_this.available}, lockedReason: ${_this.lockedReason}, attemptsNeeded: ${_this.attemptsNeeded}, unlockAfterSeconds: ${_this.unlockAfterSeconds})';
 }
 
 
@@ -615,7 +635,7 @@ class _$HintStateCopyWithImpl<$Res>
 /// Create a copy of HintState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? usedLevel = null,Object? nextLevel = null,Object? available = null,Object? lockedReason = freezed,Object? attemptsNeeded = freezed,Object? unlockAfterSeconds = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(HintState(
 usedLevel: null == usedLevel ? _self.usedLevel : usedLevel // ignore: cast_nullable_to_non_nullable
 as int,nextLevel: null == nextLevel ? _self.nextLevel : nextLevel // ignore: cast_nullable_to_non_nullable
 as int,available: null == available ? _self.available : available // ignore: cast_nullable_to_non_nullable
@@ -789,16 +809,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _HintState&&(identical(other.usedLevel, usedLevel) || other.usedLevel == usedLevel)&&(identical(other.nextLevel, nextLevel) || other.nextLevel == nextLevel)&&(identical(other.available, available) || other.available == available)&&(identical(other.lockedReason, lockedReason) || other.lockedReason == lockedReason)&&(identical(other.attemptsNeeded, attemptsNeeded) || other.attemptsNeeded == attemptsNeeded)&&(identical(other.unlockAfterSeconds, unlockAfterSeconds) || other.unlockAfterSeconds == unlockAfterSeconds));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HintState&&(identical(other.usedLevel, usedLevel) || other.usedLevel == usedLevel)&&(identical(other.nextLevel, nextLevel) || other.nextLevel == nextLevel)&&(identical(other.available, available) || other.available == available)&&(identical(other.lockedReason, lockedReason) || other.lockedReason == lockedReason)&&(identical(other.attemptsNeeded, attemptsNeeded) || other.attemptsNeeded == attemptsNeeded)&&(identical(other.unlockAfterSeconds, unlockAfterSeconds) || other.unlockAfterSeconds == unlockAfterSeconds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,usedLevel,nextLevel,available,lockedReason,attemptsNeeded,unlockAfterSeconds);
+int get hashCode {
+    return Object.hash(runtimeType,usedLevel,nextLevel,available,lockedReason,attemptsNeeded,unlockAfterSeconds);
+}
 
 @override
 String toString() {
-  return 'HintState(usedLevel: $usedLevel, nextLevel: $nextLevel, available: $available, lockedReason: $lockedReason, attemptsNeeded: $attemptsNeeded, unlockAfterSeconds: $unlockAfterSeconds)';
+    return 'HintState(usedLevel: $usedLevel, nextLevel: $nextLevel, available: $available, lockedReason: $lockedReason, attemptsNeeded: $attemptsNeeded, unlockAfterSeconds: $unlockAfterSeconds)';
 }
 
 
@@ -859,16 +881,21 @@ $SessionOutcomeCopyWith<SessionOutcome> get copyWith => _$SessionOutcomeCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionOutcome&&(identical(other.solved, solved) || other.solved == solved)&&(identical(other.hintsUsed, hintsUsed) || other.hintsUsed == hintsUsed)&&(identical(other.maxHintLevel, maxHintLevel) || other.maxHintLevel == maxHintLevel)&&(identical(other.wrongAttempts, wrongAttempts) || other.wrongAttempts == wrongAttempts)&&(identical(other.variantCorrect, variantCorrect) || other.variantCorrect == variantCorrect)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, knowledgePointIds)&&(identical(other.suggestedErrorCause, suggestedErrorCause) || other.suggestedErrorCause == suggestedErrorCause));
+  final _this = this as SessionOutcome;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionOutcome&&(identical(other.solved, _this.solved) || other.solved == _this.solved)&&(identical(other.hintsUsed, _this.hintsUsed) || other.hintsUsed == _this.hintsUsed)&&(identical(other.maxHintLevel, _this.maxHintLevel) || other.maxHintLevel == _this.maxHintLevel)&&(identical(other.wrongAttempts, _this.wrongAttempts) || other.wrongAttempts == _this.wrongAttempts)&&(identical(other.variantCorrect, _this.variantCorrect) || other.variantCorrect == _this.variantCorrect)&&(identical(other.finalAnswer, _this.finalAnswer) || other.finalAnswer == _this.finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _this.methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.suggestedErrorCause, _this.suggestedErrorCause) || other.suggestedErrorCause == _this.suggestedErrorCause));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,solved,hintsUsed,maxHintLevel,wrongAttempts,variantCorrect,finalAnswer,const DeepCollectionEquality().hash(methodPoints),const DeepCollectionEquality().hash(knowledgePointIds),suggestedErrorCause);
+int get hashCode {
+  final _this = this as SessionOutcome;
+  return Object.hash(runtimeType,_this.solved,_this.hintsUsed,_this.maxHintLevel,_this.wrongAttempts,_this.variantCorrect,_this.finalAnswer,const DeepCollectionEquality().hash(_this.methodPoints),const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.suggestedErrorCause);
+}
 
 @override
 String toString() {
-  return 'SessionOutcome(solved: $solved, hintsUsed: $hintsUsed, maxHintLevel: $maxHintLevel, wrongAttempts: $wrongAttempts, variantCorrect: $variantCorrect, finalAnswer: $finalAnswer, methodPoints: $methodPoints, knowledgePointIds: $knowledgePointIds, suggestedErrorCause: $suggestedErrorCause)';
+  final _this = this as SessionOutcome;
+  return 'SessionOutcome(solved: ${_this.solved}, hintsUsed: ${_this.hintsUsed}, maxHintLevel: ${_this.maxHintLevel}, wrongAttempts: ${_this.wrongAttempts}, variantCorrect: ${_this.variantCorrect}, finalAnswer: ${_this.finalAnswer}, methodPoints: ${_this.methodPoints}, knowledgePointIds: ${_this.knowledgePointIds}, suggestedErrorCause: ${_this.suggestedErrorCause})';
 }
 
 
@@ -897,7 +924,7 @@ class _$SessionOutcomeCopyWithImpl<$Res>
 /// Create a copy of SessionOutcome
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? solved = null,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? variantCorrect = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? knowledgePointIds = null,Object? suggestedErrorCause = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(SessionOutcome(
 solved: null == solved ? _self.solved : solved // ignore: cast_nullable_to_non_nullable
 as bool,hintsUsed: null == hintsUsed ? _self.hintsUsed : hintsUsed // ignore: cast_nullable_to_non_nullable
 as int,maxHintLevel: null == maxHintLevel ? _self.maxHintLevel : maxHintLevel // ignore: cast_nullable_to_non_nullable
@@ -1048,7 +1075,7 @@ return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttem
 @JsonSerializable()
 
 class _SessionOutcome extends SessionOutcome {
-  const _SessionOutcome({required this.solved, required this.hintsUsed, required this.maxHintLevel, required this.wrongAttempts, this.variantCorrect, this.finalAnswer, final  List<String> methodPoints = const <String>[], final  List<String> knowledgePointIds = const <String>[], this.suggestedErrorCause}): _methodPoints = methodPoints,_knowledgePointIds = knowledgePointIds,super._();
+  const _SessionOutcome({required this.solved, required this.hintsUsed, required this.maxHintLevel, required this.wrongAttempts, this.variantCorrect, this.finalAnswer,  List<String> methodPoints = const <String>[],  List<String> knowledgePointIds = const <String>[], this.suggestedErrorCause}): _methodPoints = methodPoints,_knowledgePointIds = knowledgePointIds,super._();
   factory _SessionOutcome.fromJson(Map<String, dynamic> json) => _$SessionOutcomeFromJson(json);
 
 @override final  bool solved;
@@ -1087,16 +1114,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionOutcome&&(identical(other.solved, solved) || other.solved == solved)&&(identical(other.hintsUsed, hintsUsed) || other.hintsUsed == hintsUsed)&&(identical(other.maxHintLevel, maxHintLevel) || other.maxHintLevel == maxHintLevel)&&(identical(other.wrongAttempts, wrongAttempts) || other.wrongAttempts == wrongAttempts)&&(identical(other.variantCorrect, variantCorrect) || other.variantCorrect == variantCorrect)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other._methodPoints, _methodPoints)&&const DeepCollectionEquality().equals(other._knowledgePointIds, _knowledgePointIds)&&(identical(other.suggestedErrorCause, suggestedErrorCause) || other.suggestedErrorCause == suggestedErrorCause));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionOutcome&&(identical(other.solved, solved) || other.solved == solved)&&(identical(other.hintsUsed, hintsUsed) || other.hintsUsed == hintsUsed)&&(identical(other.maxHintLevel, maxHintLevel) || other.maxHintLevel == maxHintLevel)&&(identical(other.wrongAttempts, wrongAttempts) || other.wrongAttempts == wrongAttempts)&&(identical(other.variantCorrect, variantCorrect) || other.variantCorrect == variantCorrect)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.suggestedErrorCause, suggestedErrorCause) || other.suggestedErrorCause == suggestedErrorCause));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,solved,hintsUsed,maxHintLevel,wrongAttempts,variantCorrect,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),const DeepCollectionEquality().hash(_knowledgePointIds),suggestedErrorCause);
+int get hashCode {
+    return Object.hash(runtimeType,solved,hintsUsed,maxHintLevel,wrongAttempts,variantCorrect,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),const DeepCollectionEquality().hash(_knowledgePointIds),suggestedErrorCause);
+}
 
 @override
 String toString() {
-  return 'SessionOutcome(solved: $solved, hintsUsed: $hintsUsed, maxHintLevel: $maxHintLevel, wrongAttempts: $wrongAttempts, variantCorrect: $variantCorrect, finalAnswer: $finalAnswer, methodPoints: $methodPoints, knowledgePointIds: $knowledgePointIds, suggestedErrorCause: $suggestedErrorCause)';
+    return 'SessionOutcome(solved: $solved, hintsUsed: $hintsUsed, maxHintLevel: $maxHintLevel, wrongAttempts: $wrongAttempts, variantCorrect: $variantCorrect, finalAnswer: $finalAnswer, methodPoints: $methodPoints, knowledgePointIds: $knowledgePointIds, suggestedErrorCause: $suggestedErrorCause)';
 }
 
 
@@ -1189,7 +1218,7 @@ mixin _$StudentInput {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is StudentInput);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StudentInput);
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1198,7 +1227,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'StudentInput()';
+    return 'StudentInput()';
 }
 
 
@@ -1362,7 +1391,7 @@ return command(_that.command);case _:
 @JsonSerializable()
 
 class TextInput implements StudentInput {
-  const TextInput({required this.text, final  String? $type}): $type = $type ?? 'text';
+  const TextInput({required this.text,  String? $type}): $type = $type ?? 'text';
   factory TextInput.fromJson(Map<String, dynamic> json) => _$TextInputFromJson(json);
 
  final  String text;
@@ -1384,16 +1413,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TextInput&&(identical(other.text, text) || other.text == text));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is TextInput&&(identical(other.text, text) || other.text == text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,text);
+int get hashCode {
+    return Object.hash(runtimeType,text);
+}
 
 @override
 String toString() {
-  return 'StudentInput.text(text: $text)';
+    return 'StudentInput.text(text: $text)';
 }
 
 
@@ -1435,7 +1466,7 @@ as String,
 @JsonSerializable()
 
 class NumberInput implements StudentInput {
-  const NumberInput({required this.value, final  String? $type}): $type = $type ?? 'number';
+  const NumberInput({required this.value,  String? $type}): $type = $type ?? 'number';
   factory NumberInput.fromJson(Map<String, dynamic> json) => _$NumberInputFromJson(json);
 
  final  String value;
@@ -1457,16 +1488,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is NumberInput&&(identical(other.value, value) || other.value == value));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is NumberInput&&(identical(other.value, value) || other.value == value));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,value);
+int get hashCode {
+    return Object.hash(runtimeType,value);
+}
 
 @override
 String toString() {
-  return 'StudentInput.number(value: $value)';
+    return 'StudentInput.number(value: $value)';
 }
 
 
@@ -1508,7 +1541,7 @@ as String,
 @JsonSerializable()
 
 class ChoiceInput implements StudentInput {
-  const ChoiceInput({required this.key, final  String? $type}): $type = $type ?? 'choice';
+  const ChoiceInput({required this.key,  String? $type}): $type = $type ?? 'choice';
   factory ChoiceInput.fromJson(Map<String, dynamic> json) => _$ChoiceInputFromJson(json);
 
  final  String key;
@@ -1530,16 +1563,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChoiceInput&&(identical(other.key, key) || other.key == key));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ChoiceInput&&(identical(other.key, key) || other.key == key));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,key);
+int get hashCode {
+    return Object.hash(runtimeType,key);
+}
 
 @override
 String toString() {
-  return 'StudentInput.choice(key: $key)';
+    return 'StudentInput.choice(key: $key)';
 }
 
 
@@ -1581,7 +1616,7 @@ as String,
 @JsonSerializable()
 
 class HintRequestInput implements StudentInput {
-  const HintRequestInput({required this.level, final  String? $type}): $type = $type ?? 'hint_request';
+  const HintRequestInput({required this.level,  String? $type}): $type = $type ?? 'hint_request';
   factory HintRequestInput.fromJson(Map<String, dynamic> json) => _$HintRequestInputFromJson(json);
 
  final  int level;
@@ -1603,16 +1638,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HintRequestInput&&(identical(other.level, level) || other.level == level));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HintRequestInput&&(identical(other.level, level) || other.level == level));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,level);
+int get hashCode {
+    return Object.hash(runtimeType,level);
+}
 
 @override
 String toString() {
-  return 'StudentInput.hintRequest(level: $level)';
+    return 'StudentInput.hintRequest(level: $level)';
 }
 
 
@@ -1654,7 +1691,7 @@ as int,
 @JsonSerializable()
 
 class CommandInput implements StudentInput {
-  const CommandInput({required this.command, final  String? $type}): $type = $type ?? 'command';
+  const CommandInput({required this.command,  String? $type}): $type = $type ?? 'command';
   factory CommandInput.fromJson(Map<String, dynamic> json) => _$CommandInputFromJson(json);
 
  final  TutorCommand command;
@@ -1676,16 +1713,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandInput&&(identical(other.command, command) || other.command == command));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandInput&&(identical(other.command, command) || other.command == command));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,command);
+int get hashCode {
+    return Object.hash(runtimeType,command);
+}
 
 @override
 String toString() {
-  return 'StudentInput.command(command: $command)';
+    return 'StudentInput.command(command: $command)';
 }
 
 
@@ -1775,7 +1814,7 @@ mixin _$TutorEvent {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorEvent);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorEvent);
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1784,7 +1823,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'TutorEvent()';
+    return 'TutorEvent()';
 }
 
 
@@ -1966,7 +2005,7 @@ return unknown();case _:
 @JsonSerializable()
 
 class TurnStarted implements TutorEvent {
-  const TurnStarted({required this.turnId, this.phase, this.status, final  String? $type}): $type = $type ?? 'turn_started';
+  const TurnStarted({required this.turnId, this.phase, this.status,  String? $type}): $type = $type ?? 'turn_started';
   factory TurnStarted.fromJson(Map<String, dynamic> json) => _$TurnStartedFromJson(json);
 
  final  String turnId;
@@ -1991,16 +2030,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TurnStarted&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.status, status) || other.status == status));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is TurnStarted&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.status, status) || other.status == status));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,turnId,phase,status);
+int get hashCode {
+    return Object.hash(runtimeType,turnId,phase,status);
+}
 
 @override
 String toString() {
-  return 'TutorEvent.turnStarted(turnId: $turnId, phase: $phase, status: $status)';
+    return 'TutorEvent.turnStarted(turnId: $turnId, phase: $phase, status: $status)';
 }
 
 
@@ -2044,7 +2085,7 @@ as String?,
 @JsonSerializable()
 
 class StatusEvent implements TutorEvent {
-  const StatusEvent({required this.turnId, required this.text, final  String? $type}): $type = $type ?? 'status';
+  const StatusEvent({required this.turnId, required this.text,  String? $type}): $type = $type ?? 'status';
   factory StatusEvent.fromJson(Map<String, dynamic> json) => _$StatusEventFromJson(json);
 
  final  String turnId;
@@ -2067,16 +2108,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is StatusEvent&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.text, text) || other.text == text));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StatusEvent&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.text, text) || other.text == text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,turnId,text);
+int get hashCode {
+    return Object.hash(runtimeType,turnId,text);
+}
 
 @override
 String toString() {
-  return 'TutorEvent.status(turnId: $turnId, text: $text)';
+    return 'TutorEvent.status(turnId: $turnId, text: $text)';
 }
 
 
@@ -2119,7 +2162,7 @@ as String,
 @JsonSerializable()
 
 class BlockStarted implements TutorEvent {
-  const BlockStarted({required this.turnId, required this.blockId, required this.blockType, this.level, this.tone, final  String? $type}): $type = $type ?? 'block_started';
+  const BlockStarted({required this.turnId, required this.blockId, required this.blockType, this.level, this.tone,  String? $type}): $type = $type ?? 'block_started';
   factory BlockStarted.fromJson(Map<String, dynamic> json) => _$BlockStartedFromJson(json);
 
  final  String turnId;
@@ -2145,16 +2188,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BlockStarted&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.blockId, blockId) || other.blockId == blockId)&&(identical(other.blockType, blockType) || other.blockType == blockType)&&(identical(other.level, level) || other.level == level)&&(identical(other.tone, tone) || other.tone == tone));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BlockStarted&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.blockId, blockId) || other.blockId == blockId)&&(identical(other.blockType, blockType) || other.blockType == blockType)&&(identical(other.level, level) || other.level == level)&&(identical(other.tone, tone) || other.tone == tone));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,turnId,blockId,blockType,level,tone);
+int get hashCode {
+    return Object.hash(runtimeType,turnId,blockId,blockType,level,tone);
+}
 
 @override
 String toString() {
-  return 'TutorEvent.blockStarted(turnId: $turnId, blockId: $blockId, blockType: $blockType, level: $level, tone: $tone)';
+    return 'TutorEvent.blockStarted(turnId: $turnId, blockId: $blockId, blockType: $blockType, level: $level, tone: $tone)';
 }
 
 
@@ -2200,7 +2245,7 @@ as FeedbackTone?,
 @JsonSerializable()
 
 class BlockDelta implements TutorEvent {
-  const BlockDelta({required this.turnId, required this.blockId, required this.delta, final  String? $type}): $type = $type ?? 'block_delta';
+  const BlockDelta({required this.turnId, required this.blockId, required this.delta,  String? $type}): $type = $type ?? 'block_delta';
   factory BlockDelta.fromJson(Map<String, dynamic> json) => _$BlockDeltaFromJson(json);
 
  final  String turnId;
@@ -2224,16 +2269,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BlockDelta&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.blockId, blockId) || other.blockId == blockId)&&(identical(other.delta, delta) || other.delta == delta));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BlockDelta&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.blockId, blockId) || other.blockId == blockId)&&(identical(other.delta, delta) || other.delta == delta));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,turnId,blockId,delta);
+int get hashCode {
+    return Object.hash(runtimeType,turnId,blockId,delta);
+}
 
 @override
 String toString() {
-  return 'TutorEvent.blockDelta(turnId: $turnId, blockId: $blockId, delta: $delta)';
+    return 'TutorEvent.blockDelta(turnId: $turnId, blockId: $blockId, delta: $delta)';
 }
 
 
@@ -2277,7 +2324,7 @@ as String,
 @JsonSerializable()
 
 class BlockCompleted implements TutorEvent {
-  const BlockCompleted({required this.turnId, required this.block, final  String? $type}): $type = $type ?? 'block_completed';
+  const BlockCompleted({required this.turnId, required this.block,  String? $type}): $type = $type ?? 'block_completed';
   factory BlockCompleted.fromJson(Map<String, dynamic> json) => _$BlockCompletedFromJson(json);
 
  final  String turnId;
@@ -2300,16 +2347,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BlockCompleted&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.block, block) || other.block == block));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BlockCompleted&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.block, block) || other.block == block));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,turnId,block);
+int get hashCode {
+    return Object.hash(runtimeType,turnId,block);
+}
 
 @override
 String toString() {
-  return 'TutorEvent.blockCompleted(turnId: $turnId, block: $block)';
+    return 'TutorEvent.blockCompleted(turnId: $turnId, block: $block)';
 }
 
 
@@ -2361,7 +2410,7 @@ $TutorBlockCopyWith<$Res> get block {
 @JsonSerializable()
 
 class TurnCompleted implements TutorEvent {
-  const TurnCompleted({required this.turnId, required this.phase, required this.awaiting, required this.hint, this.outcome, final  String? $type}): $type = $type ?? 'turn_completed';
+  const TurnCompleted({required this.turnId, required this.phase, required this.awaiting, required this.hint, this.outcome,  String? $type}): $type = $type ?? 'turn_completed';
   factory TurnCompleted.fromJson(Map<String, dynamic> json) => _$TurnCompletedFromJson(json);
 
  final  String turnId;
@@ -2387,16 +2436,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TurnCompleted&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.outcome, outcome) || other.outcome == outcome));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is TurnCompleted&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.outcome, outcome) || other.outcome == outcome));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,turnId,phase,awaiting,hint,outcome);
+int get hashCode {
+    return Object.hash(runtimeType,turnId,phase,awaiting,hint,outcome);
+}
 
 @override
 String toString() {
-  return 'TutorEvent.turnCompleted(turnId: $turnId, phase: $phase, awaiting: $awaiting, hint: $hint, outcome: $outcome)';
+    return 'TutorEvent.turnCompleted(turnId: $turnId, phase: $phase, awaiting: $awaiting, hint: $hint, outcome: $outcome)';
 }
 
 
@@ -2472,7 +2523,7 @@ $SessionOutcomeCopyWith<$Res>? get outcome {
 @JsonSerializable()
 
 class TutorErrorEvent implements TutorEvent {
-  const TutorErrorEvent({required this.code, required this.message, this.retryable = false, final  String? $type}): $type = $type ?? 'error';
+  const TutorErrorEvent({required this.code, required this.message, this.retryable = false,  String? $type}): $type = $type ?? 'error';
   factory TutorErrorEvent.fromJson(Map<String, dynamic> json) => _$TutorErrorEventFromJson(json);
 
  final  String code;
@@ -2496,16 +2547,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorErrorEvent&&(identical(other.code, code) || other.code == code)&&(identical(other.message, message) || other.message == message)&&(identical(other.retryable, retryable) || other.retryable == retryable));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorErrorEvent&&(identical(other.code, code) || other.code == code)&&(identical(other.message, message) || other.message == message)&&(identical(other.retryable, retryable) || other.retryable == retryable));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,code,message,retryable);
+int get hashCode {
+    return Object.hash(runtimeType,code,message,retryable);
+}
 
 @override
 String toString() {
-  return 'TutorEvent.error(code: $code, message: $message, retryable: $retryable)';
+    return 'TutorEvent.error(code: $code, message: $message, retryable: $retryable)';
 }
 
 
@@ -2549,7 +2602,7 @@ as bool,
 @JsonSerializable()
 
 class UnknownTutorEvent implements TutorEvent {
-  const UnknownTutorEvent({final  String? $type}): $type = $type ?? 'unknown';
+  const UnknownTutorEvent({ String? $type}): $type = $type ?? 'unknown';
   factory UnknownTutorEvent.fromJson(Map<String, dynamic> json) => _$UnknownTutorEventFromJson(json);
 
 
@@ -2566,7 +2619,7 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UnknownTutorEvent);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is UnknownTutorEvent);
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2575,7 +2628,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'TutorEvent.unknown()';
+    return 'TutorEvent.unknown()';
 }
 
 

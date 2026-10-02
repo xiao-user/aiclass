@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'tutor_session.dart';
@@ -9,6 +9,7 @@ part of 'tutor_session.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -30,16 +31,21 @@ $TutorTurnCopyWith<TutorTurn> get copyWith => _$TutorTurnCopyWithImpl<TutorTurn>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorTurn&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&const DeepCollectionEquality().equals(other.blocks, blocks)&&(identical(other.input, input) || other.input == input)&&(identical(other.displayText, displayText) || other.displayText == displayText)&&(identical(other.streaming, streaming) || other.streaming == streaming)&&(identical(other.interrupted, interrupted) || other.interrupted == interrupted));
+  final _this = this as TutorTurn;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorTurn&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.role, _this.role) || other.role == _this.role)&&const DeepCollectionEquality().equals(other.blocks, _this.blocks)&&(identical(other.input, _this.input) || other.input == _this.input)&&(identical(other.displayText, _this.displayText) || other.displayText == _this.displayText)&&(identical(other.streaming, _this.streaming) || other.streaming == _this.streaming)&&(identical(other.interrupted, _this.interrupted) || other.interrupted == _this.interrupted));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,role,const DeepCollectionEquality().hash(blocks),input,displayText,streaming,interrupted);
+int get hashCode {
+  final _this = this as TutorTurn;
+  return Object.hash(runtimeType,_this.id,_this.role,const DeepCollectionEquality().hash(_this.blocks),_this.input,_this.displayText,_this.streaming,_this.interrupted);
+}
 
 @override
 String toString() {
-  return 'TutorTurn(id: $id, role: $role, blocks: $blocks, input: $input, displayText: $displayText, streaming: $streaming, interrupted: $interrupted)';
+  final _this = this as TutorTurn;
+  return 'TutorTurn(id: ${_this.id}, role: ${_this.role}, blocks: ${_this.blocks}, input: ${_this.input}, displayText: ${_this.displayText}, streaming: ${_this.streaming}, interrupted: ${_this.interrupted})';
 }
 
 
@@ -68,7 +74,7 @@ class _$TutorTurnCopyWithImpl<$Res>
 /// Create a copy of TutorTurn
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? role = null,Object? blocks = null,Object? input = freezed,Object? displayText = freezed,Object? streaming = null,Object? interrupted = null,}) {
-  return _then(_self.copyWith(
+  return _then(TutorTurn(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
 as TurnRole,blocks: null == blocks ? _self.blocks : blocks // ignore: cast_nullable_to_non_nullable
@@ -229,7 +235,7 @@ return $default(_that.id,_that.role,_that.blocks,_that.input,_that.displayText,_
 @JsonSerializable()
 
 class _TutorTurn implements TutorTurn {
-  const _TutorTurn({required this.id, required this.role, final  List<TutorBlock> blocks = const <TutorBlock>[], this.input, this.displayText, this.streaming = false, this.interrupted = false}): _blocks = blocks;
+  const _TutorTurn({required this.id, required this.role,  List<TutorBlock> blocks = const <TutorBlock>[], this.input, this.displayText, this.streaming = false, this.interrupted = false}): _blocks = blocks;
   factory _TutorTurn.fromJson(Map<String, dynamic> json) => _$TutorTurnFromJson(json);
 
 @override final  String id;
@@ -261,16 +267,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorTurn&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&const DeepCollectionEquality().equals(other._blocks, _blocks)&&(identical(other.input, input) || other.input == input)&&(identical(other.displayText, displayText) || other.displayText == displayText)&&(identical(other.streaming, streaming) || other.streaming == streaming)&&(identical(other.interrupted, interrupted) || other.interrupted == interrupted));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorTurn&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&const DeepCollectionEquality().equals(other.blocks, _blocks)&&(identical(other.input, input) || other.input == input)&&(identical(other.displayText, displayText) || other.displayText == displayText)&&(identical(other.streaming, streaming) || other.streaming == streaming)&&(identical(other.interrupted, interrupted) || other.interrupted == interrupted));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,role,const DeepCollectionEquality().hash(_blocks),input,displayText,streaming,interrupted);
+int get hashCode {
+    return Object.hash(runtimeType,id,role,const DeepCollectionEquality().hash(_blocks),input,displayText,streaming,interrupted);
+}
 
 @override
 String toString() {
-  return 'TutorTurn(id: $id, role: $role, blocks: $blocks, input: $input, displayText: $displayText, streaming: $streaming, interrupted: $interrupted)';
+    return 'TutorTurn(id: $id, role: $role, blocks: $blocks, input: $input, displayText: $displayText, streaming: $streaming, interrupted: $interrupted)';
 }
 
 
@@ -343,16 +351,21 @@ $TutorSessionCopyWith<TutorSession> get copyWith => _$TutorSessionCopyWithImpl<T
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorSession&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&const DeepCollectionEquality().equals(other.turns, turns)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.abandoned, abandoned) || other.abandoned == abandoned));
+  final _this = this as TutorSession;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorSession&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.problem, _this.problem) || other.problem == _this.problem)&&const DeepCollectionEquality().equals(other.turns, _this.turns)&&(identical(other.phase, _this.phase) || other.phase == _this.phase)&&(identical(other.awaiting, _this.awaiting) || other.awaiting == _this.awaiting)&&(identical(other.hint, _this.hint) || other.hint == _this.hint)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.completedAt, _this.completedAt) || other.completedAt == _this.completedAt)&&(identical(other.abandoned, _this.abandoned) || other.abandoned == _this.abandoned));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,problem,const DeepCollectionEquality().hash(turns),phase,awaiting,hint,outcome,startedAt,updatedAt,completedAt,abandoned);
+int get hashCode {
+  final _this = this as TutorSession;
+  return Object.hash(runtimeType,_this.id,_this.problem,const DeepCollectionEquality().hash(_this.turns),_this.phase,_this.awaiting,_this.hint,_this.outcome,_this.startedAt,_this.updatedAt,_this.completedAt,_this.abandoned);
+}
 
 @override
 String toString() {
-  return 'TutorSession(id: $id, problem: $problem, turns: $turns, phase: $phase, awaiting: $awaiting, hint: $hint, outcome: $outcome, startedAt: $startedAt, updatedAt: $updatedAt, completedAt: $completedAt, abandoned: $abandoned)';
+  final _this = this as TutorSession;
+  return 'TutorSession(id: ${_this.id}, problem: ${_this.problem}, turns: ${_this.turns}, phase: ${_this.phase}, awaiting: ${_this.awaiting}, hint: ${_this.hint}, outcome: ${_this.outcome}, startedAt: ${_this.startedAt}, updatedAt: ${_this.updatedAt}, completedAt: ${_this.completedAt}, abandoned: ${_this.abandoned})';
 }
 
 
@@ -381,7 +394,7 @@ class _$TutorSessionCopyWithImpl<$Res>
 /// Create a copy of TutorSession
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? problem = null,Object? turns = null,Object? phase = null,Object? awaiting = null,Object? hint = null,Object? outcome = freezed,Object? startedAt = null,Object? updatedAt = freezed,Object? completedAt = freezed,Object? abandoned = null,}) {
-  return _then(_self.copyWith(
+  return _then(TutorSession(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
 as Problem,turns: null == turns ? _self.turns : turns // ignore: cast_nullable_to_non_nullable
@@ -573,7 +586,7 @@ return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_t
 @JsonSerializable()
 
 class _TutorSession extends TutorSession {
-  const _TutorSession({required this.id, required this.problem, final  List<TutorTurn> turns = const <TutorTurn>[], this.phase = TutorPhase.understand, this.awaiting = const AwaitingInput(), this.hint = const HintState(), this.outcome, required this.startedAt, this.updatedAt, this.completedAt, this.abandoned = false}): _turns = turns,super._();
+  const _TutorSession({required this.id, required this.problem,  List<TutorTurn> turns = const <TutorTurn>[], this.phase = TutorPhase.understand, this.awaiting = const AwaitingInput(), this.hint = const HintState(), this.outcome, required this.startedAt, this.updatedAt, this.completedAt, this.abandoned = false}): _turns = turns,super._();
   factory _TutorSession.fromJson(Map<String, dynamic> json) => _$TutorSessionFromJson(json);
 
 @override final  String id;
@@ -607,16 +620,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorSession&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&const DeepCollectionEquality().equals(other._turns, _turns)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.abandoned, abandoned) || other.abandoned == abandoned));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorSession&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&const DeepCollectionEquality().equals(other.turns, _turns)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.abandoned, abandoned) || other.abandoned == abandoned));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,problem,const DeepCollectionEquality().hash(_turns),phase,awaiting,hint,outcome,startedAt,updatedAt,completedAt,abandoned);
+int get hashCode {
+    return Object.hash(runtimeType,id,problem,const DeepCollectionEquality().hash(_turns),phase,awaiting,hint,outcome,startedAt,updatedAt,completedAt,abandoned);
+}
 
 @override
 String toString() {
-  return 'TutorSession(id: $id, problem: $problem, turns: $turns, phase: $phase, awaiting: $awaiting, hint: $hint, outcome: $outcome, startedAt: $startedAt, updatedAt: $updatedAt, completedAt: $completedAt, abandoned: $abandoned)';
+    return 'TutorSession(id: $id, problem: $problem, turns: $turns, phase: $phase, awaiting: $awaiting, hint: $hint, outcome: $outcome, startedAt: $startedAt, updatedAt: $updatedAt, completedAt: $completedAt, abandoned: $abandoned)';
 }
 
 
@@ -720,16 +735,21 @@ $TutorContextCopyWith<TutorContext> get copyWith => _$TutorContextCopyWithImpl<T
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorContext&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness)&&const DeepCollectionEquality().equals(other.weakKnowledgePointIds, weakKnowledgePointIds));
+  final _this = this as TutorContext;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorContext&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.textbook, _this.textbook) || other.textbook == _this.textbook)&&(identical(other.hintStrictness, _this.hintStrictness) || other.hintStrictness == _this.hintStrictness)&&const DeepCollectionEquality().equals(other.weakKnowledgePointIds, _this.weakKnowledgePointIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,grade,textbook,hintStrictness,const DeepCollectionEquality().hash(weakKnowledgePointIds));
+int get hashCode {
+  final _this = this as TutorContext;
+  return Object.hash(runtimeType,_this.grade,_this.textbook,_this.hintStrictness,const DeepCollectionEquality().hash(_this.weakKnowledgePointIds));
+}
 
 @override
 String toString() {
-  return 'TutorContext(grade: $grade, textbook: $textbook, hintStrictness: $hintStrictness, weakKnowledgePointIds: $weakKnowledgePointIds)';
+  final _this = this as TutorContext;
+  return 'TutorContext(grade: ${_this.grade}, textbook: ${_this.textbook}, hintStrictness: ${_this.hintStrictness}, weakKnowledgePointIds: ${_this.weakKnowledgePointIds})';
 }
 
 
@@ -758,7 +778,7 @@ class _$TutorContextCopyWithImpl<$Res>
 /// Create a copy of TutorContext
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? grade = null,Object? textbook = null,Object? hintStrictness = null,Object? weakKnowledgePointIds = null,}) {
-  return _then(_self.copyWith(
+  return _then(TutorContext(
 grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
 as Grade,textbook: null == textbook ? _self.textbook : textbook // ignore: cast_nullable_to_non_nullable
 as TextbookEdition,hintStrictness: null == hintStrictness ? _self.hintStrictness : hintStrictness // ignore: cast_nullable_to_non_nullable
@@ -904,7 +924,7 @@ return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowle
 @JsonSerializable()
 
 class _TutorContext implements TutorContext {
-  const _TutorContext({required this.grade, required this.textbook, required this.hintStrictness, final  List<String> weakKnowledgePointIds = const <String>[]}): _weakKnowledgePointIds = weakKnowledgePointIds;
+  const _TutorContext({required this.grade, required this.textbook, required this.hintStrictness,  List<String> weakKnowledgePointIds = const <String>[]}): _weakKnowledgePointIds = weakKnowledgePointIds;
   factory _TutorContext.fromJson(Map<String, dynamic> json) => _$TutorContextFromJson(json);
 
 @override final  Grade grade;
@@ -931,16 +951,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorContext&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness)&&const DeepCollectionEquality().equals(other._weakKnowledgePointIds, _weakKnowledgePointIds));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorContext&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness)&&const DeepCollectionEquality().equals(other.weakKnowledgePointIds, _weakKnowledgePointIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,grade,textbook,hintStrictness,const DeepCollectionEquality().hash(_weakKnowledgePointIds));
+int get hashCode {
+    return Object.hash(runtimeType,grade,textbook,hintStrictness,const DeepCollectionEquality().hash(_weakKnowledgePointIds));
+}
 
 @override
 String toString() {
-  return 'TutorContext(grade: $grade, textbook: $textbook, hintStrictness: $hintStrictness, weakKnowledgePointIds: $weakKnowledgePointIds)';
+    return 'TutorContext(grade: $grade, textbook: $textbook, hintStrictness: $hintStrictness, weakKnowledgePointIds: $weakKnowledgePointIds)';
 }
 
 

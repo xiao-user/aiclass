@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
 import '../tokens.dart';
@@ -12,13 +13,21 @@ class AppAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CircleAvatar(
-      radius: size / 2,
-      backgroundColor: context.colors.primaryContainer,
-      foregroundColor: context.colors.onPrimaryContainer,
+    final scheme = context.colors;
+    return FAvatar.raw(
+      size: size,
+      style: FAvatarStyleDelta.delta(
+        backgroundColor: scheme.primaryContainer,
+        foregroundColor: scheme.onPrimaryContainer,
+        textStyle: TextStyleDelta.value(
+          context.textStyles.titleLarge!.copyWith(
+            color: scheme.onPrimaryContainer,
+          ),
+        ),
+      ),
       child: initial == null || initial!.isEmpty
-          ? const Icon(Icons.person_rounded)
-          : Text(initial!, style: context.textStyles.titleLarge),
+          ? Icon(AppIcons.me, color: scheme.onPrimaryContainer)
+          : Text(initial!),
     );
   }
 }

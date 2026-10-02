@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
@@ -39,9 +39,7 @@ class ProblemCard extends StatelessWidget {
                 AppButton.text(
                   onPressed: onToggle,
                   size: AppButtonSize.small,
-                  icon: collapsed
-                      ? Icons.expand_more_rounded
-                      : Icons.expand_less_rounded,
+                  icon: collapsed ? AppIcons.expandMore : AppIcons.expandLess,
                   label: collapsed ? l10n.commonExpand : l10n.commonCollapse,
                 ),
             ],

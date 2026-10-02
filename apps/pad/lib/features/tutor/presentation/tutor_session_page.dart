@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -133,10 +133,11 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
     final controller = ref.read(provider.notifier);
     final session = vm.session;
 
-    if (vm.loading) return const Scaffold(body: LoadingView());
+    if (vm.loading) {
+      return const AppScaffold(showHeader: false, body: LoadingView());
+    }
     if (session == null) {
-      return Scaffold(
-        appBar: AppBar(),
+      return AppScaffold(
         body: ErrorView(
           message: l10n.errorMessage(vm.error ?? Exception()),
           retryLabel: l10n.tutorBackHome,
@@ -158,7 +159,7 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
         if (vm.error != null)
           AppCallout.banner(
             tone: AppTone.hint,
-            icon: Icons.wifi_off_rounded,
+            icon: AppIcons.offline,
             message: l10n.errorMessage(vm.error!),
             actionLabel: l10n.commonRetry,
             onAction: controller.retry,
@@ -166,7 +167,7 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
         if (vm.resumeInterrupted)
           AppCallout.banner(
             tone: AppTone.hint,
-            icon: Icons.replay_rounded,
+            icon: AppIcons.retry,
             message: l10n.tutorResumeInterrupted,
             actionLabel: l10n.commonRetry,
             onAction: controller.retry,
@@ -174,7 +175,7 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
         if (vm.idleNudge)
           AppCallout.banner(
             tone: AppTone.hint,
-            icon: Icons.waving_hand_outlined,
+            icon: AppIcons.wave,
             message: l10n.tutorIdleNudge,
           ),
         if (outcome != null)
@@ -198,25 +199,23 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
       ],
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: AppIconButton(
-          tooltip: l10n.commonBack,
-          onPressed: _exit,
-          icon: Icons.arrow_back_rounded,
-        ),
-        title: Text(l10n.tutorTitle),
-        actions: [
-          if (vm.responding)
-            AppButton.text(
-              onPressed: controller.stop,
-              icon: Icons.stop_circle_outlined,
-              label: l10n.tutorStop,
-            ),
-          if (outcome == null)
-            AppButton.text(onPressed: _confirmAbandon, label: l10n.tutorEnd),
-        ],
+    return AppScaffold(
+      title: Text(l10n.tutorTitle),
+      leading: AppIconButton(
+        tooltip: l10n.commonBack,
+        onPressed: _exit,
+        icon: AppIcons.arrowBack,
       ),
+      actions: [
+        if (vm.responding)
+          AppButton.text(
+            onPressed: controller.stop,
+            icon: AppIcons.stop,
+            label: l10n.tutorStop,
+          ),
+        if (outcome == null)
+          AppButton.text(onPressed: _confirmAbandon, label: l10n.tutorEnd),
+      ],
       body: wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -228,7 +227,7 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
                     scratch: _scratch,
                   ),
                 ),
-                const VerticalDivider(width: 1),
+                const AppDivider(vertical: true),
                 Expanded(child: dialogue),
               ],
             )

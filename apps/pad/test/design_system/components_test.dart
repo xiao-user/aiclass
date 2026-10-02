@@ -1,6 +1,17 @@
 import 'package:aiclass_pad/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart'
+    show
+        InputBorder,
+        InputDecoration,
+        InputDecorator,
+        OutlineInputBorder,
+        WidgetState,
+        WidgetStateProperty;
+
+import 'design_harness.dart';
 
 Future<void> pumpIn(
   WidgetTester tester,
@@ -16,35 +27,35 @@ Future<void> pumpIn(
     addTearDown(tester.view.reset);
   }
   await tester.pumpWidget(
-    MaterialApp(
-      theme: brightness == Brightness.light
-          ? AppTheme.light()
-          : AppTheme.dark(),
-      home: Scaffold(
+    designApp(
+      AppScaffold(
+        showHeader: false,
         body: Center(child: child),
-        bottomNavigationBar: bottom,
+        bottomBar: bottom,
       ),
+      brightness: brightness,
     ),
   );
 }
-
-Material _cardMaterial(WidgetTester tester) => tester.widget<Material>(
-  find
-      .descendant(of: find.byType(AppCard), matching: find.byType(Material))
-      .first,
-);
 
 void main() {
   group('AppCard', () {
     testWidgets('默认：白底、1 dp 细边框、16 圆角', (tester) async {
       await pumpIn(tester, const AppCard(child: Text('内容')));
       final theme = AppTheme.light();
-      final material = _cardMaterial(tester);
-      expect(material.color, theme.colorScheme.surfaceContainerLowest);
-      final shape = material.shape! as RoundedRectangleBorder;
-      expect(shape.borderRadius, AppRadii.card);
-      expect(shape.side.color, theme.colorScheme.outlineVariant);
-      expect(shape.side.width, 1);
+      final card = shapeOf(tester, find.byType(AppCard));
+      expect(card.color, theme.colorScheme.surfaceContainerLowest);
+      expect(
+        (card.shape as RoundedRectangleBorder).borderRadius,
+        AppRadii.card,
+      );
+      // 描边画在内容上面，不会被满铺的内容盖住
+      final border =
+          borderOf(tester, find.byType(AppCard)).shape
+              as RoundedRectangleBorder;
+      expect(border.borderRadius, AppRadii.card);
+      expect(border.side.color, theme.colorScheme.outlineVariant);
+      expect(border.side.width, 1);
     });
 
     testWidgets('传语气：浅底、无边框，里面的文字和图标默认取该语气的深色', (tester) async {
@@ -54,13 +65,17 @@ void main() {
           tone: AppTone.hint,
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            children: [Icon(Icons.lightbulb_outline_rounded), Text('试一试')],
+            children: [Icon(AppIcons.hint), Text('试一试')],
           ),
         ),
       );
-      final material = _cardMaterial(tester);
-      expect(material.color, AppColors.light.hintContainer);
-      expect((material.shape! as RoundedRectangleBorder).side, BorderSide.none);
+      final card = shapeOf(tester, find.byType(AppCard));
+      expect(card.color, AppColors.light.hintContainer);
+      expect(
+        (borderOf(tester, find.byType(AppCard)).shape as RoundedRectangleBorder)
+            .side,
+        BorderSide.none,
+      );
       final text = tester.widget<RichText>(
         find.descendant(of: find.text('试一试'), matching: find.byType(RichText)),
       );
@@ -74,7 +89,9 @@ void main() {
     testWidgets('选中：边框变成 2 dp 品牌蓝', (tester) async {
       await pumpIn(tester, const AppCard(selected: true, child: Text('内容')));
       final side =
-          (_cardMaterial(tester).shape! as RoundedRectangleBorder).side;
+          (borderOf(tester, find.byType(AppCard)).shape
+                  as RoundedRectangleBorder)
+              .side;
       expect(side.color, AppTheme.light().colorScheme.primary);
       expect(side.width, AppSizes.borderStrong);
     });
@@ -86,7 +103,35 @@ void main() {
         AppCard(onTap: () => taps++, child: const Text('点我')),
       );
       await tester.tap(find.text('点我'));
+      await tester.pumpAndSettle();
       expect(taps, 1);
+    });
+  });
+
+  group('AppCard 里有满铺的内容', () {
+    testWidgets('内容按圆角裁切，边框画在内容上面（草稿纸、图片贴边也不会盖住圆角和边框）', (tester) async {
+      await pumpIn(
+        tester,
+        const SizedBox(
+          width: 300,
+          height: 200,
+          child: AppCard(
+            padding: EdgeInsets.zero,
+            child: ColoredBox(
+              color: Color(0xFFFF0000),
+              child: SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+      final card = find.byType(AppCard);
+      // 满铺的红色底在裁切之内
+      expect(
+        find.descendant(of: card, matching: find.byType(ClipPath)),
+        findsWidgets,
+      );
+      // 前景描边在内容之后绘制：它的 DecoratedBox 是 position: foreground
+      expect(borderOf(tester, card).shape, isA<RoundedRectangleBorder>());
     });
   });
 
@@ -96,36 +141,23 @@ void main() {
         tester,
         const TagChip(
           label: '独立完成',
-          icon: Icons.star_rounded,
+          icon: AppIcons.star,
           tone: AppTone.success,
         ),
       );
-      final box = tester.widget<DecoratedBox>(
-        find
-            .descendant(
-              of: find.byType(TagChip),
-              matching: find.byType(DecoratedBox),
-            )
-            .first,
+      final chip = shapeOf(tester, find.byType(TagChip));
+      expect(chip.color, AppColors.light.successContainer);
+      expect(
+        (chip.shape as RoundedRectangleBorder).borderRadius,
+        AppRadii.pill,
       );
-      final decoration = box.decoration as BoxDecoration;
-      expect(decoration.color, AppColors.light.successContainer);
-      expect(decoration.borderRadius, AppRadii.pill);
       expect(tester.widget<Icon>(find.byType(Icon)).size, AppIconSizes.xs);
     });
 
     testWidgets('默认是中性灰', (tester) async {
       await pumpIn(tester, const TagChip(label: '知识点'));
-      final box = tester.widget<DecoratedBox>(
-        find
-            .descendant(
-              of: find.byType(TagChip),
-              matching: find.byType(DecoratedBox),
-            )
-            .first,
-      );
       expect(
-        (box.decoration as BoxDecoration).color,
+        shapeOf(tester, find.byType(TagChip)).color,
         AppTheme.light().colorScheme.surfaceContainer,
       );
     });
@@ -168,7 +200,7 @@ void main() {
           width: 500,
           child: AppCallout(
             tone: AppTone.hint,
-            icon: Icons.wifi_off_rounded,
+            icon: AppIcons.offline,
             actionLabel: '重试',
             onAction: () => retried++,
             child: const Text('自定义内容'),
@@ -176,9 +208,10 @@ void main() {
         ),
       );
       expect(find.text('自定义内容'), findsOneWidget);
-      expect(find.byIcon(Icons.wifi_off_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.offline), findsOneWidget);
       expect(find.byIcon(AppTone.hint.icon), findsNothing);
       await tester.tap(find.text('重试'));
+      await tester.pumpAndSettle();
       expect(retried, 1);
     });
 
@@ -267,7 +300,7 @@ void main() {
       expect(hint, lessThan(retake));
       expect(retake, lessThan(confirm));
       expect(
-        tester.getTopRight(find.byType(FilledButton)).dx,
+        tester.getTopRight(find.widgetWithText(AppButton, '确认')).dx,
         1000 - AppSpacing.xl,
       );
     });
@@ -279,8 +312,10 @@ void main() {
         bottom: bar(),
         window: const Size(400, 700),
       );
-      final retake = tester.getSize(find.byType(OutlinedButton)).width;
-      final confirm = tester.getSize(find.byType(FilledButton)).width;
+      final retake = tester.getSize(find.widgetWithText(AppButton, '重拍')).width;
+      final confirm = tester
+          .getSize(find.widgetWithText(AppButton, '确认'))
+          .width;
       expect(retake, closeTo(confirm, 0.5));
       expect(
         retake + confirm + AppSpacing.m,
@@ -302,7 +337,7 @@ void main() {
         window: const Size(1000, 700),
       );
       expect(
-        tester.getTopRight(find.byType(FilledButton)).dx,
+        tester.getTopRight(find.widgetWithText(AppButton, '识别')).dx,
         1000 - AppSpacing.xl,
       );
     });
@@ -337,25 +372,22 @@ void main() {
     testWidgets('显示进度说明，挡住下面的点击', (tester) async {
       var taps = 0;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          home: Scaffold(
-            body: Stack(
-              children: [
-                Center(
-                  child: GestureDetector(
-                    onTap: () => taps++,
-                    child: const Text('下面的按钮'),
-                  ),
+        designApp(
+          Stack(
+            children: [
+              Center(
+                child: GestureDetector(
+                  onTap: () => taps++,
+                  child: const Text('下面的按钮'),
                 ),
-                const Positioned.fill(child: BusyOverlay(message: '正在识别题目…')),
-              ],
-            ),
+              ),
+              const Positioned.fill(child: BusyOverlay(message: '正在识别题目…')),
+            ],
           ),
         ),
       );
       expect(find.text('正在识别题目…'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(FCircularProgress), findsOneWidget);
       await tester.tap(find.text('下面的按钮'), warnIfMissed: false);
       expect(taps, 0);
     });
@@ -363,15 +395,11 @@ void main() {
     for (final brightness in Brightness.values) {
       testWidgets('底色取当前主题的页面底色，文字可读（${brightness.name}）', (tester) async {
         await tester.pumpWidget(
-          MaterialApp(
-            theme: brightness == Brightness.light
-                ? AppTheme.light()
-                : AppTheme.dark(),
-            home: const Scaffold(
-              body: Stack(
-                children: [Positioned.fill(child: BusyOverlay(message: '处理中'))],
-              ),
+          designApp(
+            const Stack(
+              children: [Positioned.fill(child: BusyOverlay(message: '处理中'))],
             ),
+            brightness: brightness,
           ),
         );
         final theme = brightness == Brightness.light
@@ -392,6 +420,18 @@ void main() {
   });
 
   group('输入框', () {
+    // forui 的输入框把边框、底色交给 Material 的 InputDecorator 画；
+    // 边框随状态（聚焦、错误）变化，要按状态解析
+    InputDecoration decorationOfField(WidgetTester tester) =>
+        tester.widget<InputDecorator>(find.byType(InputDecorator)).decoration;
+
+    OutlineInputBorder borderIn(
+      InputDecoration decoration, [
+      Set<WidgetState> states = const {},
+    ]) =>
+        WidgetStateProperty.resolveAs<InputBorder?>(decoration.border, states)!
+            as OutlineInputBorder;
+
     for (final brightness in Brightness.values) {
       testWidgets('放在底部输入面板里也看得见：底色和面板不同，并且有边框（${brightness.name}）', (
         tester,
@@ -401,38 +441,72 @@ void main() {
           const SizedBox(),
           brightness: brightness,
           window: const Size(800, 600),
-          bottom: const AppBottomPanel(child: TextField()),
+          bottom: const AppBottomPanel(child: AppTextField()),
         );
         final theme = brightness == Brightness.light
             ? AppTheme.light()
             : AppTheme.dark();
-        final decoration = tester
-            .widget<InputDecorator>(find.byType(InputDecorator))
-            .decoration;
+        final decoration = decorationOfField(tester);
         final panel = theme.colorScheme.surfaceContainerLow;
         // 曾经的问题：输入框填充色和面板同色、又没有边框，完全看不出往哪儿输入
-        expect(
-          decoration.fillColor ?? theme.inputDecorationTheme.fillColor,
-          isNot(panel),
-        );
-        expect(
-          theme.inputDecorationTheme.fillColor,
-          theme.colorScheme.surfaceContainerLowest,
-        );
-        final border =
-            theme.inputDecorationTheme.enabledBorder! as OutlineInputBorder;
+        expect(decoration.filled, isTrue);
+        expect(decoration.fillColor, isNot(panel));
+        expect(decoration.fillColor, theme.colorScheme.surfaceContainerLowest);
+        final border = borderIn(decoration);
         expect(border.borderSide.color, theme.colorScheme.outline);
         expect(border.borderSide.style, BorderStyle.solid);
+        expect(border.borderSide.width, AppSizes.borderThin);
         expect(border.borderRadius, AppRadii.control);
       });
     }
 
-    testWidgets('聚焦时边框变成 2 dp 品牌蓝', (tester) async {
+    testWidgets('聚焦时边框变成 2 dp 品牌蓝；出错时变成红色', (tester) async {
+      await pumpIn(tester, const SizedBox(width: 400, child: AppTextField()));
+      final decoration = decorationOfField(tester);
       final theme = AppTheme.light();
-      final focused =
-          theme.inputDecorationTheme.focusedBorder! as OutlineInputBorder;
+
+      final focused = borderIn(decoration, {WidgetState.focused});
       expect(focused.borderSide.color, theme.colorScheme.primary);
       expect(focused.borderSide.width, AppSizes.borderStrong);
+
+      final error = borderIn(decoration, {WidgetState.error});
+      expect(error.borderSide.color, theme.colorScheme.error);
+
+      // 点一下输入框，焦点真的落进去
+      await tester.tap(find.byType(AppTextField));
+      await tester.pumpAndSettle();
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('能输入文字、显示标签和说明；errorText 显示错误', (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await pumpIn(
+        tester,
+        SizedBox(
+          width: 400,
+          child: AppTextField(
+            controller: controller,
+            label: '昵称',
+            hint: '请输入',
+            helper: '最多 12 个字',
+            maxLength: 12,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('昵称'), findsOneWidget);
+      expect(find.text('最多 12 个字'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), '小明');
+      expect(controller.text, '小明');
+
+      await pumpIn(
+        tester,
+        const SizedBox(width: 400, child: AppTextField(errorText: '不能为空')),
+      );
+      await tester.pump();
+      expect(find.text('不能为空'), findsOneWidget);
     });
   });
 
@@ -441,17 +515,16 @@ void main() {
       await pumpIn(tester, const AppAvatar(initial: '明'));
       expect(find.text('明'), findsOneWidget);
       await pumpIn(tester, const AppAvatar());
-      expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.me), findsOneWidget);
       await pumpIn(tester, const AppAvatar(initial: ''));
-      expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.me), findsOneWidget);
     });
 
     testWidgets('默认 56，品牌蓝浅底', (tester) async {
       await pumpIn(tester, const AppAvatar(initial: '明'));
-      expect(tester.getSize(find.byType(CircleAvatar)), const Size.square(56));
-      final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+      expect(tester.getSize(find.byType(AppAvatar)), const Size.square(56));
       expect(
-        avatar.backgroundColor,
+        fillColorOf(tester, find.byType(AppAvatar)),
         AppTheme.light().colorScheme.primaryContainer,
       );
     });
@@ -469,7 +542,7 @@ void main() {
       for (final digit in ['1', '2', '3']) {
         await tester.tap(find.text(digit));
       }
-      await tester.tap(find.byTooltip('删除')); // 12
+      await tester.tap(find.byIcon(AppIcons.backspace)); // 12
       await tester.tap(find.text('4')); // 124
       expect(entered, isEmpty);
       await tester.tap(find.text('5')); // 1245
@@ -479,31 +552,28 @@ void main() {
       key.currentState!.clear();
       await tester.pump();
       await tester.tap(find.text('9'));
+      await tester.pumpAndSettle();
       expect(entered, ['1245'], reason: '清空后才输了一位，不会再触发');
     });
 
     testWidgets('锁定时数字键不可点，并且外观变灰', (tester) async {
       var completed = 0;
-      await pumpIn(
-        tester,
-        PinPad(
-          enabled: false,
-          onCompleted: (_) => completed++,
-          errorText: '错误次数太多，请 1 分钟后再试',
-        ),
-        window: const Size(800, 900),
+      Widget pad({required bool enabled}) => PinPad(
+        enabled: enabled,
+        onCompleted: (_) => completed++,
+        errorText: enabled ? null : '错误次数太多，请 1 分钟后再试',
       );
+      final key1 = find.widgetWithText(FButton, '1');
+
+      await pumpIn(tester, pad(enabled: true), window: const Size(800, 900));
+      final enabledFill = shapeOf(tester, key1).color;
+
+      await pumpIn(tester, pad(enabled: false), window: const Size(800, 900));
       expect(find.text('错误次数太多，请 1 分钟后再试'), findsOneWidget);
-      final key1 = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, '1'),
-      );
-      expect(key1.onPressed, isNull);
-      final style = key1.style!;
-      expect(
-        style.backgroundColor!.resolve({WidgetState.disabled}),
-        isNot(style.backgroundColor!.resolve({})),
-      );
+      expect(tester.widget<FButton>(key1).onPress, isNull);
+      expect(shapeOf(tester, key1).color, isNot(enabledFill));
       await tester.tap(find.text('1'), warnIfMissed: false);
+      await tester.pumpAndSettle();
       expect(completed, 0);
     });
 
@@ -513,14 +583,9 @@ void main() {
         PinPad(onCompleted: (_) {}),
         window: const Size(800, 900),
       );
-      expect(
-        tester.getSize(find.widgetWithText(FilledButton, '5')),
-        const Size.square(AppSizes.pinKey),
-      );
-      final style = tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, '5'))
-          .style!;
-      expect(style.shape!.resolve({}), isA<CircleBorder>());
+      final key5 = find.widgetWithText(FButton, '5');
+      expect(tester.getSize(key5), const Size.square(AppSizes.pinKey));
+      expect(shapeOf(tester, key5).shape, isA<CircleBorder>());
     });
   });
 }

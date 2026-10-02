@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -135,18 +135,16 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
     final report = ref.watch(weeklyReportProvider);
     final settings = ref.watch(parentSettingsProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.parentTitle),
-        automaticallyImplyLeading: false,
-        actions: [
-          AppButton.text(
-            onPressed: _exit,
-            icon: Icons.logout_rounded,
-            label: l10n.parentExit,
-          ),
-        ],
-      ),
+    return AppScaffold(
+      title: Text(l10n.parentTitle),
+      actions: [
+        AppButton.text(
+          onPressed: _exit,
+          icon: AppIcons.logout,
+          label: l10n.parentExit,
+        ),
+      ],
+      automaticallyImplyLeading: false,
       body: SingleChildScrollView(
         child: PageBody(
           maxWidth: AppSizes.contentMedium,
@@ -173,10 +171,10 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
                       runSpacing: AppSpacing.s,
                       children: [
                         for (final minutes in ParentSettings.dailyLimitOptions)
-                          ChoiceChip(
-                            label: Text(l10n.dailyLimitLabel(minutes)),
+                          AppChip(
+                            label: l10n.dailyLimitLabel(minutes),
                             selected: settings.dailyLimitMinutes == minutes,
-                            onSelected: (_) => _update(
+                            onPressed: () => _update(
                               (s) => s.copyWith(dailyLimitMinutes: minutes),
                               'daily_limit',
                             ),
@@ -191,10 +189,10 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
                       children: [
                         for (final minutes
                             in ParentSettings.breakIntervalOptions)
-                          ChoiceChip(
-                            label: Text(l10n.minutesValue(minutes)),
+                          AppChip(
+                            label: l10n.minutesValue(minutes),
                             selected: settings.breakIntervalMinutes == minutes,
-                            onSelected: (_) => _update(
+                            onPressed: () => _update(
                               (s) => s.copyWith(breakIntervalMinutes: minutes),
                               'break_interval',
                             ),
@@ -203,17 +201,14 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
                     ),
                     const SizedBox(height: AppSpacing.l),
                     _SettingLabel(l10n.parentStrictness),
-                    SegmentedButton<HintStrictness>(
+                    AppSegmented<HintStrictness>(
                       segments: [
                         for (final s in HintStrictness.values)
-                          ButtonSegment(
-                            value: s,
-                            label: Text(l10n.strictnessLabel(s)),
-                          ),
+                          AppSegment(value: s, label: l10n.strictnessLabel(s)),
                       ],
-                      selected: {settings.hintStrictness},
-                      onSelectionChanged: (value) => _update(
-                        (s) => s.copyWith(hintStrictness: value.first),
+                      selected: settings.hintStrictness,
+                      onChanged: (value) => _update(
+                        (s) => s.copyWith(hintStrictness: value),
                         'hint_strictness',
                       ),
                     ),
@@ -224,18 +219,21 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
                         color: context.colors.onSurfaceVariant,
                       ),
                     ),
-                    const Divider(height: AppSpacing.xxl),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.pin_outlined),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSpacing.l),
+                      child: AppDivider(),
+                    ),
+                    AppListTile(
+                      flush: true,
+                      leading: const Icon(AppIcons.pin),
                       title: Text(l10n.parentChangePin),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                      trailing: const Icon(AppIcons.chevronRight),
                       onTap: _changePin,
                     ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
+                    AppListTile(
+                      flush: true,
                       leading: Icon(
-                        Icons.delete_forever_outlined,
+                        AppIcons.delete,
                         color: context.tone(AppTone.danger).accent,
                       ),
                       title: Text(l10n.parentClearData),
@@ -281,33 +279,33 @@ class _ReportView extends ConsumerWidget {
 
     final stats = [
       StatTile(
-        icon: Icons.calendar_month_outlined,
+        icon: AppIcons.calendar,
         value: '${report.studyDays}',
         label: l10n.parentStatDays,
       ),
       StatTile(
-        icon: Icons.timer_outlined,
+        icon: AppIcons.timer,
         value: '${report.totalMinutes}',
         label: l10n.parentStatMinutes,
       ),
       StatTile(
-        icon: Icons.school_outlined,
+        icon: AppIcons.learn,
         value: '${report.sessionsCompleted}',
         label: l10n.parentStatSessions,
       ),
       StatTile(
-        icon: Icons.star_outline_rounded,
+        icon: AppIcons.star,
         value: _percent(report.independentRate),
         label: l10n.parentStatIndependent,
       ),
       StatTile(
-        icon: Icons.event_repeat_rounded,
+        icon: AppIcons.review,
         value: '${report.reviewsDone}',
         label: l10n.parentStatReviews,
       ),
       // 北极星指标：新掌握的题数，有了就用成功语气突出
       StatTile(
-        icon: Icons.emoji_events_outlined,
+        icon: AppIcons.trophy,
         value: '${report.newlyMastered}',
         label: l10n.parentStatMastered,
         tone: AppTone.success,
@@ -346,9 +344,9 @@ class _ReportView extends ConsumerWidget {
                 Text(l10n.parentNoWeakPoints)
               else
                 for (final point in report.weakPoints)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.account_tree_outlined),
+                  AppListTile(
+                    flush: true,
+                    leading: const Icon(AppIcons.knowledge),
                     title: Text(name(point.knowledgePointId)),
                     trailing: Text(l10n.parentWeakPointCount(point.count)),
                   ),

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -43,10 +43,9 @@ class _PageSelectPageState extends ConsumerState<PageSelectPage> {
     final bytes = state.pageBytes;
     final size = _pageSize(state);
     if (bytes == null || size == null || state.recognized.isEmpty) {
-      return Scaffold(
-        appBar: AppBar(),
+      return AppScaffold(
         body: EmptyView(
-          icon: Icons.image_search_rounded,
+          icon: AppIcons.recognizeFailed,
           title: l10n.errorRecognitionFailed,
           actionLabel: l10n.cropRetake,
           onAction: () => context.go(AppRoutes.capture),
@@ -88,8 +87,8 @@ class _PageSelectPageState extends ConsumerState<PageSelectPage> {
       ],
     );
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.pickTitle)),
+    return AppScaffold(
+      title: Text(l10n.pickTitle),
       body: PageBody(
         child: wide
             ? Row(
@@ -108,11 +107,11 @@ class _PageSelectPageState extends ConsumerState<PageSelectPage> {
                 ],
               ),
       ),
-      bottomNavigationBar: AppActionBar(
+      bottomBar: AppActionBar(
         actions: [
           AppButton.text(
             onPressed: _choosing == null ? _recropAsSingle : null,
-            icon: Icons.crop_rounded,
+            icon: AppIcons.crop,
             label: l10n.pickRecropSingle,
           ),
         ],

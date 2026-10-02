@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../design_system/design_system.dart';
 import '../l10n/l10n.dart';
@@ -28,7 +28,12 @@ class AiClassApp extends ConsumerWidget {
       // 固定简体中文：避免安卓上因系统语言不同而使用日文字形显示汉字
       locale: const Locale('zh', 'CN'),
       supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      // 系统文案（Material / Cupertino / Widgets / forui）用设计系统给的那一组；
+      // 生成的 AppLocalizations.localizationsDelegates 里是旧版框架里的那一套，不能用
+      localizationsDelegates: [
+        AppLocalizations.delegate,
+        ...AppDesignScope.localizationsDelegates,
+      ],
       routerConfig: router,
       builder: (context, child) {
         final media = MediaQuery.of(context);
@@ -40,21 +45,25 @@ class AiClassApp extends ConsumerWidget {
                   media.textScaler.scale(1) * textScale.factor,
                 ),
               ),
-              child: Stack(
-                children: [
-                  ?child,
-                  if (warmFilter)
-                    IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: AppPalette.warmFilter.withValues(alpha: 0.14),
-                          backgroundBlendMode: BlendMode.multiply,
+              child: AppDesignScope(
+                child: Stack(
+                  children: [
+                    ?child,
+                    if (warmFilter)
+                      IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: AppPalette.warmFilter.withValues(
+                              alpha: 0.14,
+                            ),
+                            backgroundBlendMode: BlendMode.multiply,
+                          ),
+                          child: const SizedBox.expand(),
                         ),
-                        child: const SizedBox.expand(),
                       ),
-                    ),
-                  const EyeCareOverlay(),
-                ],
+                    const EyeCareOverlay(),
+                  ],
+                ),
               ),
             ),
           ),

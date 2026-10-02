@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -48,8 +48,8 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
   Future<void> _toggleMastered(MistakeEntry entry) async {
     final now = ref.read(clockProvider).now();
     final repository = ref.read(mistakeRepositoryProvider);
-    // 先取好 messenger 和文案：保存之后详情页可能已经换成别的内容
-    final messenger = ScaffoldMessenger.of(context);
+    // 先取好 toaster 和文案：保存之后详情页可能已经换成别的内容
+    final toaster = AppToaster.of(context);
     final l10n = context.l10n;
     final updated = entry.isActive
         ? entry.copyWith(masteredAt: now)
@@ -62,7 +62,7 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
     ref.read(analyticsProvider).track('mistake_mark_mastered');
     // 真的掌握了一道题：给一个确认，并且可以撤销（学生随时可能点错）
     showAppToastOn(
-      messenger,
+      toaster,
       l10n.mistakesMarkedMastered,
       tone: AppTone.success,
       actionLabel: l10n.commonUndo,
@@ -95,10 +95,7 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
     final l10n = context.l10n;
     final entry = ref.watch(mistakeByIdProvider(widget.mistakeId)).value;
     if (entry == null) {
-      return EmptyView(
-        icon: Icons.inventory_2_outlined,
-        title: l10n.mistakesNotFound,
-      );
+      return EmptyView(icon: AppIcons.box, title: l10n.mistakesNotFound);
     }
     final catalog = ref.watch(knowledgeCatalogProvider).value;
     final now = ref.watch(clockProvider).now();
@@ -116,23 +113,20 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
             for (final id in entry.knowledgePointIds)
               TagChip(
                 label: catalog?.nameOf(id) ?? id,
-                icon: Icons.account_tree_outlined,
+                icon: AppIcons.knowledge,
               ),
             AppMenuButton<ErrorCause>(
               tooltip: l10n.mistakesChangeCause,
               onSelected: (cause) => _setCause(entry, cause),
-              itemBuilder: (context) => [
+              items: [
                 for (final cause in ErrorCause.values)
-                  PopupMenuItem(
-                    value: cause,
-                    child: Text(l10n.errorCauseLabel(cause)),
-                  ),
+                  AppMenuItem(value: cause, label: l10n.errorCauseLabel(cause)),
               ],
               child: TagChip(
                 label: entry.errorCause == null
                     ? l10n.mistakesSetCause
                     : l10n.errorCauseLabel(entry.errorCause!),
-                icon: Icons.edit_outlined,
+                icon: AppIcons.edit,
                 tone: AppTone.corrective,
               ),
             ),
@@ -140,7 +134,7 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
               label: entry.isActive
                   ? l10n.dueLabel(entry.review.dueAt, now)
                   : l10n.mistakesStatusMastered,
-              icon: Icons.event_repeat_rounded,
+              icon: AppIcons.review,
               tone: !entry.isActive
                   ? AppTone.success
                   : entry.isDue(now)
@@ -161,12 +155,11 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
           const SizedBox(height: AppSpacing.l),
           SectionHeader(title: l10n.mistakesHistory),
           for (final record in entry.review.history.reversed)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
+            AppListTile(
               leading: Icon(switch (record.outcome) {
-                ReviewOutcome.independent => Icons.check_circle_outline_rounded,
-                ReviewOutcome.withHelp => Icons.lightbulb_outline_rounded,
-                ReviewOutcome.wrong => Icons.replay_rounded,
+                ReviewOutcome.independent => AppIcons.success,
+                ReviewOutcome.withHelp => AppIcons.hint,
+                ReviewOutcome.wrong => AppIcons.retry,
               }),
               title: Text(l10n.reviewOutcomeLabel(record.outcome)),
               trailing: Text(l10n.shortDate(record.at)),
@@ -179,14 +172,12 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
           children: [
             AppButton.primary(
               onPressed: () => _redo(entry),
-              icon: Icons.school_outlined,
+              icon: AppIcons.learn,
               label: l10n.mistakesRedo,
             ),
             AppButton.outline(
               onPressed: () => _toggleMastered(entry),
-              icon: entry.isActive
-                  ? Icons.done_all_rounded
-                  : Icons.undo_rounded,
+              icon: entry.isActive ? AppIcons.doneAll : AppIcons.undo,
               label: entry.isActive
                   ? l10n.mistakesMarkMastered
                   : l10n.mistakesUnmarkMastered,
@@ -194,7 +185,7 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
             AppButton.danger(
               kind: AppButtonKind.text,
               onPressed: () => _delete(entry),
-              icon: Icons.delete_outline_rounded,
+              icon: AppIcons.delete,
               label: l10n.commonDelete,
             ),
           ],
@@ -228,7 +219,7 @@ class _AnswerSection extends StatelessWidget {
         onTap: onReveal,
         child: Row(
           children: [
-            const Icon(Icons.visibility_off_outlined),
+            const Icon(AppIcons.hide),
             const SizedBox(width: AppSpacing.m),
             Expanded(
               child: Text(
@@ -328,8 +319,8 @@ class MistakeDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.mistakesDetailTitle)),
+    return AppScaffold(
+      title: Text(context.l10n.mistakesDetailTitle),
       body: MistakeDetailView(
         mistakeId: mistakeId,
         onDeleted: () => context.pop(),

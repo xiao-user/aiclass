@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Material ColorScheme 之外的语义颜色：学习反馈（对、提示、还差一点、总结）、
 /// 纸张与笔迹、对话气泡、AI 标识、遮罩。
@@ -35,6 +35,9 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.aiBadge,
     required this.scrim,
   });
+
+  /// 全透明（给原生控件设置背景用），不是一个"颜色决定"。
+  static const Color transparent = Color(0x00000000);
 
   /// 做对了、独立完成、已掌握。
   final Color success;
@@ -202,7 +205,6 @@ class AppColors extends ThemeExtension<AppColors> {
 }
 
 extension ThemeContextX on BuildContext {
-  ThemeData get theme => Theme.of(this);
   ColorScheme get colors => Theme.of(this).colorScheme;
   TextTheme get textStyles => Theme.of(this).textTheme;
   AppColors get appColors => Theme.of(this).extension<AppColors>()!;

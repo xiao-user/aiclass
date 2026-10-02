@@ -5,12 +5,12 @@ import 'app_database.dart';
 /// 在 [AppDatabase.settings] 里按 key 读写一个 JSON 对象，适合各类"设置"数据。
 class SettingsStore<T> {
   SettingsStore({
-    required AppDatabase database,
+    required this._database,
     required this.key,
     required this.fromJson,
     required this.toJson,
     required this.defaults,
-  }) : _database = database;
+  });
 
   final AppDatabase _database;
   final String key;

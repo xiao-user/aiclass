@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'app_preferences.dart';
@@ -9,6 +9,7 @@ part of 'app_preferences.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -29,16 +30,21 @@ $AppPreferencesCopyWith<AppPreferences> get copyWith => _$AppPreferencesCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppPreferences&&(identical(other.warmFilter, warmFilter) || other.warmFilter == warmFilter)&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.soundEnabled, soundEnabled) || other.soundEnabled == soundEnabled)&&(identical(other.saveProblemImages, saveProblemImages) || other.saveProblemImages == saveProblemImages)&&(identical(other.demoTried, demoTried) || other.demoTried == demoTried));
+  final _this = this as AppPreferences;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppPreferences&&(identical(other.warmFilter, _this.warmFilter) || other.warmFilter == _this.warmFilter)&&(identical(other.textScale, _this.textScale) || other.textScale == _this.textScale)&&(identical(other.soundEnabled, _this.soundEnabled) || other.soundEnabled == _this.soundEnabled)&&(identical(other.saveProblemImages, _this.saveProblemImages) || other.saveProblemImages == _this.saveProblemImages)&&(identical(other.demoTried, _this.demoTried) || other.demoTried == _this.demoTried));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,warmFilter,textScale,soundEnabled,saveProblemImages,demoTried);
+int get hashCode {
+  final _this = this as AppPreferences;
+  return Object.hash(runtimeType,_this.warmFilter,_this.textScale,_this.soundEnabled,_this.saveProblemImages,_this.demoTried);
+}
 
 @override
 String toString() {
-  return 'AppPreferences(warmFilter: $warmFilter, textScale: $textScale, soundEnabled: $soundEnabled, saveProblemImages: $saveProblemImages, demoTried: $demoTried)';
+  final _this = this as AppPreferences;
+  return 'AppPreferences(warmFilter: ${_this.warmFilter}, textScale: ${_this.textScale}, soundEnabled: ${_this.soundEnabled}, saveProblemImages: ${_this.saveProblemImages}, demoTried: ${_this.demoTried})';
 }
 
 
@@ -67,7 +73,7 @@ class _$AppPreferencesCopyWithImpl<$Res>
 /// Create a copy of AppPreferences
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? warmFilter = null,Object? textScale = null,Object? soundEnabled = null,Object? saveProblemImages = null,Object? demoTried = null,}) {
-  return _then(_self.copyWith(
+  return _then(AppPreferences(
 warmFilter: null == warmFilter ? _self.warmFilter : warmFilter // ignore: cast_nullable_to_non_nullable
 as bool,textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
 as TextScaleOption,soundEnabled: null == soundEnabled ? _self.soundEnabled : soundEnabled // ignore: cast_nullable_to_non_nullable
@@ -237,16 +243,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppPreferences&&(identical(other.warmFilter, warmFilter) || other.warmFilter == warmFilter)&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.soundEnabled, soundEnabled) || other.soundEnabled == soundEnabled)&&(identical(other.saveProblemImages, saveProblemImages) || other.saveProblemImages == saveProblemImages)&&(identical(other.demoTried, demoTried) || other.demoTried == demoTried));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppPreferences&&(identical(other.warmFilter, warmFilter) || other.warmFilter == warmFilter)&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.soundEnabled, soundEnabled) || other.soundEnabled == soundEnabled)&&(identical(other.saveProblemImages, saveProblemImages) || other.saveProblemImages == saveProblemImages)&&(identical(other.demoTried, demoTried) || other.demoTried == demoTried));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,warmFilter,textScale,soundEnabled,saveProblemImages,demoTried);
+int get hashCode {
+    return Object.hash(runtimeType,warmFilter,textScale,soundEnabled,saveProblemImages,demoTried);
+}
 
 @override
 String toString() {
-  return 'AppPreferences(warmFilter: $warmFilter, textScale: $textScale, soundEnabled: $soundEnabled, saveProblemImages: $saveProblemImages, demoTried: $demoTried)';
+    return 'AppPreferences(warmFilter: $warmFilter, textScale: $textScale, soundEnabled: $soundEnabled, saveProblemImages: $saveProblemImages, demoTried: $demoTried)';
 }
 
 

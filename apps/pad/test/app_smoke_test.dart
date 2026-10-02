@@ -2,10 +2,11 @@ import 'package:aiclass_pad/app/app.dart';
 import 'package:aiclass_pad/core/connectivity/connectivity.dart';
 import 'package:aiclass_pad/core/storage/app_database.dart';
 import 'package:aiclass_pad/core/storage/secure_store.dart';
+import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/shared/data/profile_repository.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/student_profile.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,7 +55,7 @@ void main() {
         createdAt: DateTime(2026, 9),
       ),
     );
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(AppNavRail), findsOneWidget);
     expect(find.text('拍题问 AI'), findsOneWidget);
     expect(find.textContaining('小明'), findsOneWidget);
 

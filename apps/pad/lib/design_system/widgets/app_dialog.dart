@@ -1,16 +1,32 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_tone.dart';
+import '../forui/forui_overlays.dart';
 import '../tokens.dart';
 import 'app_button.dart';
+
+/// 路由弹窗把自己的进入 / 退出动画传给里面的 [AppDialogPanel]。
+class _DialogRouteScope extends InheritedWidget {
+  const _DialogRouteScope({required this.animation, required super.child});
+
+  final Animation<double> animation;
+
+  static Animation<double>? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_DialogRouteScope>()
+      ?.animation;
+
+  @override
+  bool updateShouldNotify(_DialogRouteScope old) => animation != old.animation;
+}
 
 /// 弹窗的视觉：标题、可选图标、说明、内容、按钮行。
 ///
 /// 路由弹窗用 [AppDialog]（经 [showAppDialog] 弹出）；不是路由的浮层
 /// （如护眼提醒盖在整个 App 上）直接用这个，外观完全一致。
 ///
-/// 进入时轻微放大（96% → 100%），[AppMotion.normal] + [AppMotion.enter]；
-/// 淡入淡出由外层路由或浮层负责。
+/// 进入时淡入并轻微放大（96% → 100%），[AppMotion.normal] + [AppMotion.enter]；
+/// 路由弹窗跟着路由的动画走，独立使用时自己播一次入场动画。
 class AppDialogPanel extends StatelessWidget {
   const AppDialogPanel({
     super.key,
@@ -21,6 +37,7 @@ class AppDialogPanel extends StatelessWidget {
     this.tone = AppTone.brand,
     this.actions = const [],
     this.maxWidth = AppSizes.dialogNarrow,
+    this.animation,
   });
 
   final String title;
@@ -37,8 +54,17 @@ class AppDialogPanel extends StatelessWidget {
   final List<Widget> actions;
   final double maxWidth;
 
+  /// 进入 / 退出动画。路由弹窗由 [AppDialog] 传入；为空时独立播一次入场动画。
+  final Animation<double>? animation;
+
   @override
   Widget build(BuildContext context) {
+    final animation = this.animation ?? _DialogRouteScope.maybeOf(context);
+    if (animation != null) return _panel(context, animation);
+    return _Entrance(builder: _panel);
+  }
+
+  Widget _panel(BuildContext context, Animation<double> animation) {
     final theme = Theme.of(context);
     final toneColors = context.tone(tone);
     final centered = icon != null;
@@ -100,29 +126,52 @@ class AppDialogPanel extends StatelessWidget {
       ],
     );
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.96, end: 1),
-      duration: context.motion(AppMotion.normal),
-      curve: AppMotion.enter,
-      builder: (context, scale, child) =>
-          Transform.scale(scale: scale, child: child),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        child: Material(
-          color: theme.dialogTheme.backgroundColor,
-          elevation: theme.dialogTheme.elevation ?? 3,
-          shadowColor: theme.shadowColor,
-          surfaceTintColor: Colors.transparent,
-          shape: const RoundedRectangleBorder(borderRadius: AppRadii.panel),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(padding: AppInsets.dialog, child: body),
-        ),
-      ),
+    return FDialog(
+      animation: animation,
+      semanticsLabel: title,
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      builder: (context, style) =>
+          Padding(padding: AppInsets.dialog, child: body),
     );
   }
 }
 
-/// 路由弹窗。用 [showAppDialog] 弹出，不要直接 `showDialog`。
+/// 不是路由的弹窗：自己带一个入场动画（路由弹窗用路由的）。
+class _Entrance extends StatefulWidget {
+  const _Entrance({required this.builder});
+
+  final Widget Function(BuildContext context, Animation<double> animation)
+  builder;
+
+  @override
+  State<_Entrance> createState() => _EntranceState();
+}
+
+class _EntranceState extends State<_Entrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppMotion.normal,
+    reverseDuration: AppMotion.fast,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _controller);
+}
+
+/// 路由弹窗。用 [showAppDialog] 弹出，不要直接 `showDialog` / `showFDialog`。
 class AppDialog extends StatelessWidget {
   const AppDialog({
     super.key,
@@ -145,20 +194,14 @@ class AppDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.transparent,
-      elevation: 0,
-      child: AppDialogPanel(
-        title: title,
-        message: message,
-        content: content,
-        icon: icon,
-        tone: tone,
-        actions: actions,
-        maxWidth: maxWidth,
-      ),
+    return AppDialogPanel(
+      title: title,
+      message: message,
+      content: content,
+      icon: icon,
+      tone: tone,
+      actions: actions,
+      maxWidth: maxWidth,
     );
   }
 }
@@ -169,11 +212,15 @@ Future<T?> showAppDialog<T>({
   required WidgetBuilder builder,
   bool barrierDismissible = true,
 }) {
-  return showDialog<T>(
+  return showFDialog<T>(
     context: context,
+    // 和原来一样盖在整个 App 上（包括侧边导航栏），而不是只盖在当前分支的页面里
+    useRootNavigator: true,
     barrierDismissible: barrierDismissible,
-    animationStyle: context.motionStyle(AppMotion.overlay),
-    builder: builder,
+    builder: (context, style, animation) => _DialogRouteScope(
+      animation: animation,
+      child: Builder(builder: builder),
+    ),
   );
 }
 
@@ -221,7 +268,9 @@ Future<bool> showAppConfirm({
   return result ?? false;
 }
 
-/// 底部面板（草稿纸等）。外观来自主题：顶部大圆角、统一遮罩。
+/// 底部面板（草稿纸等）：顶部大圆角、统一遮罩，可以向下拖动关闭。
+///
+/// [isScrollControlled] 为 true 时面板可以占满整个高度，否则最多占 9/16。
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -229,12 +278,61 @@ Future<T?> showAppSheet<T>({
   bool enableDrag = true,
   bool showDragHandle = false,
 }) {
-  return showModalBottomSheet<T>(
+  return showFSheet<T>(
     context: context,
-    isScrollControlled: isScrollControlled,
-    enableDrag: enableDrag,
-    showDragHandle: showDragHandle,
-    sheetAnimationStyle: context.motionStyle(AppMotion.overlay),
-    builder: builder,
+    useRootNavigator: true,
+    side: FLayout.btt,
+    draggable: enableDrag,
+    mainAxisMaxRatio: isScrollControlled ? null : 9 / 16,
+    builder: (context) => AppSheetSurface(
+      showDragHandle: showDragHandle,
+      child: Builder(builder: builder),
+    ),
   );
+}
+
+/// 底部面板的底：顶部大圆角、比页面亮一档的底色（深色下越高越亮）。
+class AppSheetSurface extends StatelessWidget {
+  const AppSheetSurface({
+    super.key,
+    required this.child,
+    this.showDragHandle = false,
+  });
+
+  final Widget child;
+  final bool showDragHandle;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: AppForuiOverlays.surface(scheme),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheet),
+        shadows: AppForuiOverlays.shadow(scheme),
+      ),
+      child: ClipRRect(
+        borderRadius: AppRadii.sheet,
+        child: showDragHandle
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: AppSpacing.m),
+                  SizedBox(
+                    width: AppSizes.minTouchTarget,
+                    height: AppSpacing.xs,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.outline,
+                        borderRadius: AppRadii.pill,
+                      ),
+                    ),
+                  ),
+                  Flexible(child: child),
+                ],
+              )
+            : child,
+      ),
+    );
+  }
 }

@@ -4,13 +4,14 @@
 
 | 类别 | 选型 | 版本 | 说明 |
 |---|---|---|---|
-| 框架 | Flutter / Dart | 3.35.7 / 3.9.2 | 与 Flutter-OH（鸿蒙版）基线一致，见 [harmonyos.md](harmonyos.md) |
-| 状态管理 | flutter_riverpod | 3.3 | 手写 Provider，不用 riverpod_generator |
+| 框架 | Flutter / Dart | 3.47.5 / 3.13.4 | 高于 Flutter-OH（鸿蒙版）的 3.35 基线，鸿蒙适配时再处理，见 [harmonyos.md](harmonyos.md) |
+| 界面库 | forui / material_ui / cupertino_ui | 0.27.3（锁定）/ 1.5 / 1.1 | 只在 `lib/design_system/` 里引入，页面只用 `AppXxx` 组件，见第 12 节 |
+| 状态管理 | flutter_riverpod | 3.4 | 手写 Provider，不用 riverpod_generator |
 | 路由 | go_router | 17.2 | `StatefulShellRoute` 保留各标签页的状态 |
-| 数据模型 | freezed + json_serializable | 3.2 / 6.11 | 不可变模型、联合类型（sealed）、JSON |
+| 数据模型 | freezed + json_serializable | 4.0 / 6.14 | 不可变模型、联合类型（sealed）、JSON；生成器要和 Dart 版本匹配（`make gen`） |
 | 网络 | dio | 5.11 | SSE 流式解析在 `core/network/sse.dart` |
 | 本地存储 | sembast | 3.8 | 纯 Dart 文档数据库，鸿蒙可直接用 |
-| 敏感数据 | flutter_secure_storage | 10.3 | 家长 PIN 摘要、登录令牌 |
+| 敏感数据 | flutter_secure_storage | 11.2 | 家长 PIN 摘要、登录令牌 |
 | 公式 | flutter_math_fork | 0.7 | 原生渲染 LaTeX |
 | 函数图 | math_expressions | 3.2 | 解析 `x^2 - 4*x + 3` 这类表达式 |
 | 互动内容 | webview_flutter | 4.13 | 只用于"互动内容块" |
@@ -214,19 +215,24 @@ design_system/
 │   ├── sizes.dart         AppSizes（触控、按钮、内容宽度）、AppIconSizes
 │   ├── motion.dart        AppMotion（时长、曲线、减少动态效果、页面过渡）
 │   ├── typography.dart    AppTypography（字号表，AppTheme 据此生成 TextTheme）
+│   ├── icons.dart         AppIcons：语义图标目录（Lucide 线性图标）
 │   └── palette.dart       AppPalette（原始色值，仅设计系统内部使用）、AppCameraColors
 ├── app_colors.dart        AppColors：学习语义色，浅色 / 深色各一套；context.appColors
 ├── app_tone.dart          AppTone：语气（neutral / brand / success / hint / corrective / summary / danger）
-├── app_theme.dart         Material 3 主题，所有 Material 组件的外观在这里统一
+├── app_theme.dart         AppTheme：ColorScheme + TextTheme + AppColors + 页面过渡，是令牌的来源（不再配置各个 Material 组件）
+├── app_design_scope.dart  AppDesignScope（forui 主题 + 提示条宿主，放在 MaterialApp.builder 里）、AppDarkScope（深色专属界面）
+├── forui/                 把令牌翻译成 forui 主题：forui_theme.dart（颜色、字号、圆角、尺寸、按压反馈）、forui_overlays.dart（弹窗、面板、提示条、进度条、输入框、分隔线）
 ├── window_size.dart       按窗口宽度分四级（compact / medium / expanded / large），**布局判断一律用它**，不判断设备型号
-├── layout/                PageBody、AppActionBar、AppBottomPanel
-└── widgets/               组件：按钮、弹窗、提示条、卡片、标签、统计块、进度、里程碑、状态视图、公式文字……
+├── layout/                AppScaffold（页面骨架）、AppNavRail / AppNavBar（主导航）、PageBody、AppActionBar、AppBottomPanel
+└── widgets/               组件：按钮、弹窗、提示条、卡片、列表行、输入框、标签、分段选择、悬浮按钮、菜单、统计块、进度、里程碑、状态视图、公式文字……
 ```
 
-- 页面里**不直接使用** Material 的 `FilledButton` / `OutlinedButton` / `TextButton` / `IconButton`、`showDialog` / `AlertDialog` / `showModalBottomSheet` / `SnackBar`，改用 `AppButton`、`AppIconButton`、`showAppConfirm` / `showAppDialog`、`showAppSheet`、`showAppToast`
+- forui、`material_ui`、`cupertino_ui` **只在 `design_system/` 里引入**（`app/app.dart` 创建 `MaterialApp`，是唯一例外）；页面只引入 `package:flutter/widgets.dart` 和 `design_system.dart`：页面骨架 `AppScaffold`、按钮 `AppButton` / `AppIconButton`、弹窗 `showAppConfirm` / `showAppDialog` / `showAppSheet`、提示条 `showAppToast`、列表行 `AppListTile`、输入框 `AppTextField`、图标 `AppIcons`
+- 底层库升级时只改 `design_system/`：forui 锁定版本，升级清单见 [03-design-system.md](../product/03-design-system.md) 第 8.5 节
 - 页面里不写 `Colors.xxx`、`Color(0x…)`、`Curves.xxx`、`fontSize`、圆角和间距的数字；颜色传 `AppTone`，动画用 `AppMotion`
 - 这些规则由 `test/design_system/design_rules_test.dart` 检查（`design_system/` 自身、示例照片合成等少数文件有豁免，清单写在测试里）
 - 页面过渡在 `app_theme.dart` 的 `pageTransitionsTheme` 中统一配置（iOS 保留系统滑动返回）
+- `app.dart` 的 `MaterialApp.builder` 里依次是：字号缩放（`MediaQuery`）→ `AppDesignScope`（forui 主题、提示条宿主）→ 暖色护眼叠加层、护眼浮层
 
 ## 13. 文案与多语言
 
@@ -241,13 +247,16 @@ design_system/
 |---|---|
 | `test/core/sse_test.dart` | SSE 解析：分帧、多行 data、心跳、CRLF、提前断开 |
 | `test/design_system/rich_text_parser_test.dart` | 文字与公式混排解析、流式未闭合公式 |
-| `test/design_system/tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长范围、曲线过冲、触控尺寸、字号下限、主题落实令牌（按钮高度、弹窗圆角、页面过渡、标签高度） |
+| `test/design_system/tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长范围、曲线过冲、触控尺寸、字号下限、页面过渡、标签触控高度 |
+| `test/design_system/forui_theme_test.dart` | forui 主题是令牌的忠实翻译（颜色、字号、圆角、尺寸档、按压反馈）；浅 / 深色切换、深色专属界面、提示条宿主在导航器之上 |
+| `test/design_system/layout_components_test.dart` | 页面骨架（返回按钮、顶栏、底栏）、列表行 / 开关行 / 复选行、标签、分段选择、悬浮按钮、侧边栏与底部导航、数字角标、加载指示、色块 |
 | `test/design_system/color_contrast_test.dart` | 每个语气配色在浅色 / 深色下的对比度（文字 4.5、图标 3），文字按钮放在各种底上 |
+| `test/design_system/design_harness.dart` | 设计系统测试的共用外壳（和真 App 一样带 forui 主题）和读渲染结果的小工具（底色、描边、按压缩放） |
 | `test/design_system/app_button_test.dart` | 按钮各种类、尺寸、禁用态真的变灰、加载态不改变宽度也不可再点、图标按钮 tooltip 与语义 |
 | `test/design_system/app_dialog_test.dart` | 确认弹窗返回值、危险确认、自定义弹窗、进入动画与减少动态效果、提示条、页面跳转后仍能提示、底部面板、菜单 |
 | `test/design_system/milestone_test.dart` | 里程碑徽章入场与静止、进度条平滑填充、掌握度分段与语义、统计块、主操作卡按压、空状态与错误状态 |
 | `test/design_system/components_test.dart` | 卡片、标签、提示块与横幅、操作栏（宽窗 / 窄窗）、底部面板、处理中遮罩、头像、PIN 盘 |
-| `test/design_system/design_rules_test.dart` | 页面代码不绕过设计系统（原生按钮、弹窗、原始颜色 / 曲线 / 字号 / 圆角 / 间距），并验证规则本身抓得到违规、不误报 |
+| `test/design_system/design_rules_test.dart` | 页面代码不绕过设计系统（不引入 Material / forui、原生按钮、弹窗、原始颜色 / 曲线 / 字号 / 圆角 / 间距），并验证规则本身抓得到违规、不误报 |
 | `test/features/tutor/session_encouragement_test.dart` | 讲题结束的鼓励语分类，以及文案不夸聪明、不评判 |
 | `test/app_text_scale_test.dart` | "特大"字号（1.3 倍）下，compact / medium / large 与安卓平板两种横屏（1176 × 706、1000 × 600）共 5 种窗口里，**路由表中的每个页面**都不溢出、也没被守卫跳走；页面清单自动遍历路由表，新页面无需登记（带路径参数的补一行造地址的方法，打不开的写明原因）；引导页另测 |
 | `test/core/display_info_test.dart` | 原生层显示信息的解析（缺字段、整数 / 小数）与上报字段 |

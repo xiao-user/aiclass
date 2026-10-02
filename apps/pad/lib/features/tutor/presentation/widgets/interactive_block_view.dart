@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../../design_system/design_system.dart';
@@ -33,7 +33,7 @@ class _InteractiveBlockViewState extends State<InteractiveBlockView> {
     super.didChangeDependencies();
     if (_supported && !_loaded) {
       _loaded = true;
-      _load(Theme.of(context).brightness == Brightness.dark);
+      _load(context.colors.brightness == Brightness.dark);
     }
   }
 
@@ -44,7 +44,7 @@ class _InteractiveBlockViewState extends State<InteractiveBlockView> {
         .replaceFirst('{{CONTENT}}', widget.block.html);
     final controller = WebViewController();
     await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
-    await controller.setBackgroundColor(Colors.transparent);
+    await controller.setBackgroundColor(AppColors.transparent);
     await controller.setNavigationDelegate(
       NavigationDelegate(
         onNavigationRequest: (request) =>
@@ -83,7 +83,7 @@ class _InteractiveBlockViewState extends State<InteractiveBlockView> {
             child: !_supported
                 ? Center(child: Text(context.l10n.tutorInteractiveUnavailable))
                 : controller == null
-                ? const Center(child: CircularProgressIndicator())
+                ? const LoadingView()
                 : WebViewWidget(controller: controller),
           ),
         ),

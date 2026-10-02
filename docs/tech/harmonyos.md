@@ -2,26 +2,29 @@
 
 华为平板在国内份额第一（2026 年一季度约 33%），新款多为 HarmonyOS 5 及以上（纯血鸿蒙），不能直接安装安卓 APK。鸿蒙版计划在 M2 上线，但 **M1 起的每一行代码都按"能在鸿蒙上编译"来写**。
 
-## 1. 为什么锁定 Flutter 3.35.7
+## 1. Flutter 版本与鸿蒙基线
 
 - 华为与社区维护的 Flutter-OH（OpenHarmony 版 Flutter）截至 2026 年 8 月的稳定基线是 3.35
-- iOS / 安卓用同一个基线开发，代码移植到鸿蒙时不需要"降级"语言特性和依赖
-- `pubspec.yaml` 中的 `sdk: ">=3.9.0 <4.0.0"` 就是为此设定的，**不要随意抬高**
-- Flutter-OH 升级到更新的基线后，再统一升级 Flutter 版本
+- 工程原先锁定 Flutter 3.35.7 / Dart 3.9，就是为了让鸿蒙版可以直接编译同一份代码
+- **2026-10-01 起升到 Flutter 3.47.5 / Dart 3.13.4**：界面底层换成了 forui 0.27（它要求 Flutter 3.47 以上），Material 也从 Flutter 3.47 起拆成独立的包。这次升级时决定暂不考虑鸿蒙，所以**目前鸿蒙版不能直接编译这份代码**
+- 鸿蒙适配开工（M2）时有两条路，到时再选：
+  1. Flutter-OH 已经跟上新基线：直接移植，按第 4 节的步骤做
+  2. Flutter-OH 仍停在旧基线：回退的范围集中在 `lib/design_system/`（forui 相关的实现换成旧版 Flutter 能用的实现）、`pubspec.yaml` 的 SDK 下限和 freezed 等生成器的版本、以及 Dart 3.10 以后的语言特性。页面和业务代码只依赖 `AppXxx` 组件，不用改——`test/design_system/design_rules_test.dart` 守着"页面不引入 Material / forui"这条边界
 
 ## 2. 编码规则
 
-1. 只使用 Dart 3.9 已有的语言特性（例如 Dart 3.10 的点号简写 `.center` 不能用）
+1. 平台相关的能力都放在接口后面（`SecureStore`、`RecognitionRepository`、`InkController` 等），鸿蒙上只需要换实现
 2. 新增依赖前先确认：纯 Dart 包，或者该插件有 OpenHarmony 适配版本
-3. 平台相关的能力都放在接口后面（`SecureStore`、`RecognitionRepository`、`InkController` 等），鸿蒙上只需要换实现
-4. 本地数据库选 sembast（纯 Dart），不用依赖原生 SQLite 的方案
-5. 图片处理用纯 Dart 的 `image` 包，在 isolate 中运行，各平台行为一致
+3. 本地数据库选 sembast（纯 Dart），不用依赖原生 SQLite 的方案
+4. 图片处理用纯 Dart 的 `image` 包，在 isolate 中运行，各平台行为一致
+5. 界面库（forui、Material）只在 `lib/design_system/` 里用，不漏进页面：这是将来能换底层实现的前提
 
 ## 3. 当前依赖清单
 
 | 依赖 | 类型 | 鸿蒙情况 |
 |---|---|---|
 | flutter_riverpod、go_router、dio、freezed_annotation、json_annotation、sembast、image、math_expressions、flutter_math_fork、logging、uuid、crypto、intl、collection、path | 纯 Dart | 直接可用 |
+| forui、material_ui、cupertino_ui | 纯 Dart（Flutter 组件库） | 要求 Flutter 3.47 以上，Flutter-OH 的基线跟上之前不能用，见第 1 节 |
 | path_provider | 插件 | 有 OpenHarmony 适配版本 |
 | camera | 插件 | 有 OpenHarmony 适配版本，需在适配时验证 |
 | image_picker | 插件 | 有 OpenHarmony 适配版本，需在适配时验证 |

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'knowledge_point.dart';
@@ -9,6 +9,7 @@ part of 'knowledge_point.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $KnowledgePointCopyWith<KnowledgePoint> get copyWith => _$KnowledgePointCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is KnowledgePoint&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.chapter, chapter) || other.chapter == chapter)&&const DeepCollectionEquality().equals(other.prerequisiteIds, prerequisiteIds));
+  final _this = this as KnowledgePoint;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is KnowledgePoint&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.chapter, _this.chapter) || other.chapter == _this.chapter)&&const DeepCollectionEquality().equals(other.prerequisiteIds, _this.prerequisiteIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,grade,chapter,const DeepCollectionEquality().hash(prerequisiteIds));
+int get hashCode {
+  final _this = this as KnowledgePoint;
+  return Object.hash(runtimeType,_this.id,_this.name,_this.grade,_this.chapter,const DeepCollectionEquality().hash(_this.prerequisiteIds));
+}
 
 @override
 String toString() {
-  return 'KnowledgePoint(id: $id, name: $name, grade: $grade, chapter: $chapter, prerequisiteIds: $prerequisiteIds)';
+  final _this = this as KnowledgePoint;
+  return 'KnowledgePoint(id: ${_this.id}, name: ${_this.name}, grade: ${_this.grade}, chapter: ${_this.chapter}, prerequisiteIds: ${_this.prerequisiteIds})';
 }
 
 
@@ -66,7 +72,7 @@ class _$KnowledgePointCopyWithImpl<$Res>
 /// Create a copy of KnowledgePoint
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? grade = null,Object? chapter = null,Object? prerequisiteIds = null,}) {
-  return _then(_self.copyWith(
+  return _then(KnowledgePoint(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
@@ -213,7 +219,7 @@ return $default(_that.id,_that.name,_that.grade,_that.chapter,_that.prerequisite
 @JsonSerializable()
 
 class _KnowledgePoint implements KnowledgePoint {
-  const _KnowledgePoint({required this.id, required this.name, required this.grade, required this.chapter, final  List<String> prerequisiteIds = const <String>[]}): _prerequisiteIds = prerequisiteIds;
+  const _KnowledgePoint({required this.id, required this.name, required this.grade, required this.chapter,  List<String> prerequisiteIds = const <String>[]}): _prerequisiteIds = prerequisiteIds;
   factory _KnowledgePoint.fromJson(Map<String, dynamic> json) => _$KnowledgePointFromJson(json);
 
 @override final  String id;
@@ -241,16 +247,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _KnowledgePoint&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.chapter, chapter) || other.chapter == chapter)&&const DeepCollectionEquality().equals(other._prerequisiteIds, _prerequisiteIds));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _KnowledgePoint&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.chapter, chapter) || other.chapter == chapter)&&const DeepCollectionEquality().equals(other.prerequisiteIds, _prerequisiteIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,grade,chapter,const DeepCollectionEquality().hash(_prerequisiteIds));
+int get hashCode {
+    return Object.hash(runtimeType,id,name,grade,chapter,const DeepCollectionEquality().hash(_prerequisiteIds));
+}
 
 @override
 String toString() {
-  return 'KnowledgePoint(id: $id, name: $name, grade: $grade, chapter: $chapter, prerequisiteIds: $prerequisiteIds)';
+    return 'KnowledgePoint(id: $id, name: $name, grade: $grade, chapter: $chapter, prerequisiteIds: $prerequisiteIds)';
 }
 
 

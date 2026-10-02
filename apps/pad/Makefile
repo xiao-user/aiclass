@@ -10,10 +10,10 @@ setup:  ## 安装依赖并生成代码
 	$(MAKE) gen
 
 gen:  ## 生成 freezed / json 代码
-	$(DART) run build_runner build --delete-conflicting-outputs
+	$(DART) run build_runner build
 
 watch:  ## 持续生成代码
-	$(DART) run build_runner watch --delete-conflicting-outputs
+	$(DART) run build_runner watch
 
 l10n:  ## 根据 ARB 生成多语言代码
 	$(FLUTTER) gen-l10n

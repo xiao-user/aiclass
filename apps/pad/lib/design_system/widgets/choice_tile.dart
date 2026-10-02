@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
 import '../tokens.dart';
@@ -23,65 +24,70 @@ class ChoiceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
-    return Semantics(
+    final fill = selected
+        ? scheme.primaryContainer
+        : scheme.surfaceContainerLowest;
+    final side = BorderSide(
+      color: selected ? scheme.primary : scheme.outlineVariant,
+      width: selected ? AppSizes.borderStrong : AppSizes.borderThin,
+    );
+    return FTappable.static(
       selected: selected,
-      button: true,
-      child: Material(
-        color: selected
-            ? scheme.primaryContainer
-            : scheme.surfaceContainerLowest,
-        animationDuration: context.motion(AppMotion.fast),
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.control,
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-            width: selected ? AppSizes.borderStrong : AppSizes.borderThin,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSizes.buttonLarge),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.l,
-                vertical: AppSpacing.m,
-              ),
-              child: Row(
-                children: [
-                  if (leading != null) ...[
-                    leading!,
-                    const SizedBox(width: AppSpacing.m),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        DefaultTextStyle.merge(
-                          style: context.textStyles.titleMedium?.copyWith(
-                            color: selected
-                                ? scheme.onPrimaryContainer
-                                : scheme.onSurface,
-                          ),
-                          child: title,
-                        ),
-                        if (subtitle != null)
-                          Text(
-                            subtitle!,
-                            style: context.textStyles.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (selected)
-                    Icon(Icons.check_circle_rounded, color: scheme.primary),
-                ],
-              ),
+      selectable: true,
+      onPress: onTap,
+      builder: (context, variants, child) {
+        final pressed = variants.contains(FTappableVariant.pressed);
+        return AnimatedContainer(
+          duration: context.motion(AppMotion.fast),
+          curve: AppMotion.standard,
+          decoration: ShapeDecoration(
+            color: pressed ? context.theme.colors.hover(fill) : fill,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadii.control,
+              side: side,
             ),
+          ),
+          child: child,
+        );
+      },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSizes.buttonLarge),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.l,
+            vertical: AppSpacing.m,
+          ),
+          child: Row(
+            children: [
+              if (leading != null) ...[
+                leading!,
+                const SizedBox(width: AppSpacing.m),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DefaultTextStyle.merge(
+                      style: context.textStyles.titleMedium?.copyWith(
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface,
+                      ),
+                      child: title,
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: context.textStyles.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (selected) Icon(AppIcons.success, color: scheme.primary),
+            ],
           ),
         ),
       ),

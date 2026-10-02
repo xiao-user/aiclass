@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
 import '../app_tone.dart';
 import '../tokens.dart';
 import 'app_button.dart';
+import 'app_progress.dart';
 
 /// 页面五种状态中的"加载中"。超过 3 秒的等待应传入具体的 [message]。
 class LoadingView extends StatelessWidget {
@@ -17,7 +18,7 @@ class LoadingView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(),
+          const AppSpinner(size: AppIconSizes.l),
           if (message != null) ...[
             const SizedBox(height: AppSpacing.l),
             Text(message!, style: context.textStyles.bodyLarge),
@@ -115,7 +116,7 @@ class ErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return EmptyView(
-      icon: Icons.cloud_off_rounded,
+      icon: AppIcons.cloudOff,
       title: message,
       actionLabel: retryLabel,
       onAction: onRetry,

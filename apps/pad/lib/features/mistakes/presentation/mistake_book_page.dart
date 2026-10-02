@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -34,7 +34,7 @@ class MistakeBookPage extends ConsumerWidget {
           : const LoadingView();
     } else if ((all.value ?? const []).isEmpty) {
       body = EmptyView(
-        icon: Icons.menu_book_outlined,
+        icon: AppIcons.mistakes,
         title: l10n.mistakesEmptyTitle,
         message: l10n.mistakesEmptyMessage,
         actionLabel: l10n.homeCaptureTitle,
@@ -60,11 +60,11 @@ class MistakeBookPage extends ConsumerWidget {
                   width: MediaQuery.sizeOf(context).width * 0.38,
                   child: list,
                 ),
-                const VerticalDivider(width: 1),
+                const AppDivider(vertical: true),
                 Expanded(
                   child: selectedId == null
                       ? EmptyView(
-                          icon: Icons.touch_app_outlined,
+                          icon: AppIcons.tap,
                           title: l10n.mistakesSelectHint,
                         )
                       : MistakeDetailView(
@@ -80,10 +80,7 @@ class MistakeBookPage extends ConsumerWidget {
           : list;
     }
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.mistakesTitle)),
-      body: body,
-    );
+    return AppScaffold(title: Text(l10n.mistakesTitle), body: body);
   }
 }
 
@@ -108,7 +105,7 @@ class _MistakeList extends ConsumerWidget {
         Expanded(
           child: entries.isEmpty
               ? EmptyView(
-                  icon: Icons.filter_alt_off_outlined,
+                  icon: AppIcons.clearFilter,
                   title: l10n.mistakesNoMatch,
                 )
               : ListView.separated(
@@ -168,64 +165,48 @@ class _FilterBar extends ConsumerWidget {
             (MistakeStatusFilter.due, l10n.mistakesFilterDue),
             (MistakeStatusFilter.mastered, l10n.mistakesFilterMastered),
           ])
-            ChoiceChip(
-              label: Text(label),
+            AppChip(
+              label: label,
               selected: filter.status == status,
-              onSelected: (_) =>
+              onPressed: () =>
                   controller.update((f) => f.copyWith(status: status)),
             ),
-          // PopupMenuButton 把 null 值当作"取消"，所以"全部"用 -1 / 空字符串表示
-          AppMenuButton<int>(
+          AppMenuButton<ErrorCause?>(
             tooltip: l10n.mistakesFilterCause,
-            onSelected: (index) => controller.update(
-              (f) => f.copyWith(
-                cause: index < 0 ? null : ErrorCause.values[index],
-              ),
-            ),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: -1,
-                child: Text(l10n.mistakesFilterAllCauses),
-              ),
+            onSelected: (cause) =>
+                controller.update((f) => f.copyWith(cause: cause)),
+            items: [
+              AppMenuItem(value: null, label: l10n.mistakesFilterAllCauses),
               for (final cause in ErrorCause.values)
-                PopupMenuItem(
-                  value: cause.index,
-                  child: Text(l10n.errorCauseLabel(cause)),
-                ),
+                AppMenuItem(value: cause, label: l10n.errorCauseLabel(cause)),
             ],
-            child: Chip(
-              avatar: const Icon(Icons.psychology_alt_outlined),
-              label: Text(
-                filter.cause == null
-                    ? l10n.mistakesFilterCause
-                    : l10n.errorCauseLabel(filter.cause!),
-              ),
+            child: AppChip(
+              icon: AppIcons.thinking,
+              label: filter.cause == null
+                  ? l10n.mistakesFilterCause
+                  : l10n.errorCauseLabel(filter.cause!),
+              trailing: const Icon(AppIcons.expandMore, size: AppIconSizes.s),
             ),
           ),
           if (knowledgeIds.isNotEmpty)
-            AppMenuButton<String>(
+            AppMenuButton<String?>(
               tooltip: l10n.mistakesFilterKnowledge,
-              onSelected: (id) => controller.update(
-                (f) => f.copyWith(knowledgePointId: id.isEmpty ? null : id),
-              ),
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: '',
-                  child: Text(l10n.mistakesFilterAllKnowledge),
+              onSelected: (id) =>
+                  controller.update((f) => f.copyWith(knowledgePointId: id)),
+              items: [
+                AppMenuItem(
+                  value: null,
+                  label: l10n.mistakesFilterAllKnowledge,
                 ),
                 for (final id in knowledgeIds)
-                  PopupMenuItem(
-                    value: id,
-                    child: Text(catalog?.nameOf(id) ?? id),
-                  ),
+                  AppMenuItem(value: id, label: catalog?.nameOf(id) ?? id),
               ],
-              child: Chip(
-                avatar: const Icon(Icons.account_tree_outlined),
-                label: Text(
-                  filter.knowledgePointId == null
-                      ? l10n.mistakesFilterKnowledge
-                      : catalog?.nameOf(filter.knowledgePointId!) ?? '',
-                ),
+              child: AppChip(
+                icon: AppIcons.knowledge,
+                label: filter.knowledgePointId == null
+                    ? l10n.mistakesFilterKnowledge
+                    : catalog?.nameOf(filter.knowledgePointId!) ?? '',
+                trailing: const Icon(AppIcons.expandMore, size: AppIconSizes.s),
               ),
             ),
           if (!filter.isDefault)
@@ -278,13 +259,13 @@ class MistakeListTile extends ConsumerWidget {
               if (entry.status == MistakeStatus.mastered)
                 TagChip(
                   label: l10n.mistakesStatusMastered,
-                  icon: Icons.check_rounded,
+                  icon: AppIcons.check,
                   tone: AppTone.success,
                 )
               else
                 TagChip(
                   label: l10n.dueLabel(entry.review.dueAt, now),
-                  icon: Icons.event_repeat_rounded,
+                  icon: AppIcons.review,
                   tone: entry.isDue(now) ? AppTone.hint : AppTone.neutral,
                 ),
             ],

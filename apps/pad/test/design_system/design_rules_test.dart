@@ -23,7 +23,20 @@ const _photoFactory = 'lib/features/capture/data/sample_photo_factory.dart';
 /// 手写画布：画布本身是"纸"，导出识别图有固定的黑白配色，与主题无关。
 const _inkCanvas = 'lib/shared/ink/ink_canvas.dart';
 
+/// 应用根：`MaterialApp` 在这里创建（路由、主题、本地化），所以要引入 Material。
+const _appRoot = 'lib/app/app.dart';
+
 final _rules = <_Rule>[
+  _Rule(
+    '引入了 Material / Cupertino / forui',
+    RegExp(
+      r'''import\s+['"]package:(?:material_ui|cupertino_ui|forui|forui_lucide)/'''
+      r'''|import\s+['"]package:flutter/(?:material|cupertino)\.dart''',
+    ),
+    '页面只引入 flutter/widgets.dart 和 design_system；需要的组件还没有，就先补进 design_system '
+        '（底层的 forui 只在 lib/design_system/ 里用，见 03-design-system 第 8 节）',
+    allowed: {_appRoot},
+  ),
   _Rule(
     '原生按钮',
     RegExp(
@@ -235,6 +248,14 @@ void main() {
     const page = 'lib/features/demo/presentation/demo_page.dart';
 
     final bad = <String, String>{
+      '引入 Material': "import 'package:flutter/material.dart';",
+      '引入 material_ui': "import 'package:material_ui/material_ui.dart';",
+      '引入 material_ui（只取一部分）':
+          "import 'package:material_ui/material_ui.dart' show Theme;",
+      '引入 Cupertino': "import 'package:flutter/cupertino.dart';",
+      '引入 cupertino_ui': "import 'package:cupertino_ui/cupertino_ui.dart';",
+      '引入 forui': "import 'package:forui/forui.dart';",
+      '引入 forui 图标': "import 'package:forui_lucide/forui_lucide.dart';",
       '原生按钮': "FilledButton(onPressed: () {}, child: const Text('x'))",
       '原生按钮（带图标）': 'OutlinedButton.icon(onPressed: null, icon: a, label: b)',
       '原生图标按钮': 'IconButton.filledTonal(onPressed: null, icon: a)',
@@ -253,7 +274,7 @@ void main() {
       '只写了 fontSize': 'copyWith(fontSize: 12)',
       '数字圆角': 'BorderRadius.circular(20)',
       '数字圆角 Radius': 'Radius.circular(8)',
-      '数字图标尺寸': 'Icon(Icons.add, size: 18)',
+      '数字图标尺寸': 'Icon(AppIcons.check, size: 18)',
       '数字图标尺寸 iconSize': 'IconButton(iconSize: 26)',
       '空白占位': 'const SizedBox(height: 8)',
       '空白占位（宽）': 'SizedBox(width: 12.5)',
@@ -281,6 +302,8 @@ void main() {
     }
 
     final good = <String, String>{
+      '只引入 widgets 和 services': "import 'package:flutter/widgets.dart';\nimport 'package:flutter/services.dart';",
+      '引入设计系统': "import '../../design_system/design_system.dart';",
       'AppButton': "AppButton.primary(label: 'x', onPressed: () {})",
       'AppIconButton': "AppIconButton(icon: a, tooltip: 't', onPressed: null)",
       '语气': 'context.tone(AppTone.hint).onContainer',
@@ -291,7 +314,7 @@ void main() {
       '日期运算': 'today.add(Duration(days: i))',
       '文字角色': 'context.textStyles.titleMedium?.copyWith(color: c)',
       '圆角令牌': 'borderRadius: AppRadii.card, Radius.circular(AppRadii.xl)',
-      '图标尺寸令牌': 'Icon(Icons.add, size: AppIconSizes.m)',
+      '图标尺寸令牌': 'Icon(AppIcons.check, size: AppIconSizes.m)',
       '空白占位用令牌': 'const SizedBox(height: AppSpacing.m)',
       '带内容的 SizedBox 是尺寸不是空白': 'SizedBox(height: 220, child: image)',
       '内边距用令牌和 0':
@@ -354,6 +377,30 @@ final ok = 1;
       );
       expect(findViolations(_inkCanvas, 'Colors.white'), isEmpty);
       expect(findViolations(_inkCanvas, 'TextStyle(fontSize: 40)'), isNotEmpty);
+    });
+
+    test('只有应用根可以引入 Material，而且只豁免这一条规则', () {
+      const material = "import 'package:material_ui/material_ui.dart';";
+      expect(findViolations(_appRoot, material), isEmpty);
+      expect(
+        findViolations('lib/app/router/app_router.dart', material),
+        isNotEmpty,
+      );
+      expect(
+        findViolations(_appRoot, 'FilledButton(onPressed: null)'),
+        isNotEmpty,
+      );
+    });
+
+    test('设计系统可以引入 Material 和 forui（它们只允许在这里用）', () {
+      expect(
+        findViolations(
+          'lib/design_system/widgets/x.dart',
+          "import 'package:forui/forui.dart';\n"
+              "import 'package:material_ui/material_ui.dart';",
+        ),
+        isEmpty,
+      );
     });
 
     test('设计系统不能依赖 features / shared / app / l10n', () {

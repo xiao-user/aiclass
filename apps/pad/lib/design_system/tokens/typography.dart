@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 字号表。阅读距离比手机远，整体比 Material 默认大一档；正文行高放宽，公式混排时不挤。
 /// 各角色的用途见 docs/product/03-design-system.md 第 2.2 节。
