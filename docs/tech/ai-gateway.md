@@ -78,9 +78,9 @@ services/ai-gateway/
 
 | 档位 | 用途 | 示例（可配置，按需更换） |
 |---|---|---|
-| `light` | 回应学生、判断开放式回答、知识点分类 | qwen-plus、deepseek-chat、豆包、GLM-4.7-Flash |
+| `light` | 回应学生、判断开放式回答、知识点分类 | qwen-plus、deepseek-chat、豆包、GLM-4.7-FlashX |
 | `reasoning` | 备课（生成分步讲题脚本）、解题 | qwen3-max / qwq、deepseek-reasoner、GLM-5.3 |
-| `vision` | 读图识题、校对识别结果 | qwen-vl 系列、豆包视觉、GLM-5V-Turbo / GLM-4.6V |
+| `vision` | 读图识题、校对识别结果 | qwen-vl 系列、豆包视觉、GLM-4.6V |
 
 每档可以配置一个主模型和若干备用模型。
 
