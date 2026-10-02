@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 /// 尺寸。Pad 阅读距离远，触控尺寸比手机规范大一档，见 docs/product/02-pad-experience.md。
 /// 各项的用途见 docs/product/03-design-system.md 第 2.5 节。
 abstract final class AppSizes {
@@ -47,6 +49,10 @@ abstract final class AppSizes {
 
   static const double toastMaxWidth = 560;
 
+  /// 首页"最近的错题"横向卡片。里面是文字和公式，尺寸要随字号缩放（`context.scaled`）。
+  static const double recentCardWidth = 280;
+  static const double recentCardHeight = 150;
+
   /// 讲题对话里 AI 卡片、学生气泡的最大宽度。
   static const double aiCardMaxWidth = 760;
   static const double studentBubbleMaxWidth = 520;
@@ -61,4 +67,12 @@ abstract final class AppIconSizes {
   static const double xl = 48;
   static const double xxl = 64;
   static const double hero = 96;
+}
+
+extension AppScaledSize on BuildContext {
+  /// 随系统字号缩放的尺寸。
+  ///
+  /// 卡片、图表里那些"按文字量定下来的固定尺寸"用它：字号放大到 130% 时，
+  /// 文字和公式变大了，容器不跟着变大就会把内容挤出去（App 内"字号"设置同理）。
+  double scaled(double size) => MediaQuery.textScalerOf(this).scale(size);
 }

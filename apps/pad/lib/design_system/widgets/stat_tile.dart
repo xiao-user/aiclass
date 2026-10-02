@@ -43,12 +43,17 @@ class StatTile extends StatelessWidget {
             ),
             child: SizedBox.square(
               dimension: AppIconSizes.xl,
-              child: Icon(icon, size: AppIconSizes.m, color: colors.onContainer),
+              child: Icon(
+                icon,
+                size: AppIconSizes.m,
+                color: colors.onContainer,
+              ),
             ),
           ),
           const SizedBox(width: AppSpacing.m),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(

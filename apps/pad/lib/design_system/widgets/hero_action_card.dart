@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../tokens.dart';
 
-/// 首页主操作卡：全 App 最大的可点元素，品牌蓝实心。按压时轻微缩小（[AppMotion.instant]）。
+/// 首页主操作卡：全 App 最大的可点元素。浅色下是品牌蓝实心；
+/// 深色下改用柔和的品牌容器色——晚上写作业时，一大块亮蓝会很刺眼。
+/// 按压时轻微缩小（[AppMotion.instant]）。
 class HeroActionCard extends StatefulWidget {
   const HeroActionCard({
     super.key,
@@ -32,6 +34,9 @@ class _HeroActionCardState extends State<HeroActionCard> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
+    final dark = context.theme.brightness == Brightness.dark;
+    final background = dark ? scheme.primaryContainer : scheme.primary;
+    final foreground = dark ? scheme.onPrimaryContainer : scheme.onPrimary;
     return Listener(
       onPointerDown: (_) => _setPressed(true),
       onPointerUp: (_) => _setPressed(false),
@@ -41,7 +46,7 @@ class _HeroActionCardState extends State<HeroActionCard> {
         duration: context.motion(AppMotion.instant),
         curve: AppMotion.standard,
         child: Material(
-          color: scheme.primary,
+          color: background,
           shape: const RoundedRectangleBorder(borderRadius: AppRadii.panel),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -57,30 +62,31 @@ class _HeroActionCardState extends State<HeroActionCard> {
                     Icon(
                       widget.icon,
                       size: AppIconSizes.xxl,
-                      color: scheme.onPrimary,
+                      color: foreground,
                     ),
                     const SizedBox(width: AppSpacing.xl),
                     Expanded(
                       child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             widget.title,
                             style: context.textStyles.headlineSmall?.copyWith(
-                              color: scheme.onPrimary,
+                              color: foreground,
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
                             widget.subtitle,
                             style: context.textStyles.bodyLarge?.copyWith(
-                              color: scheme.onPrimary,
+                              color: foreground,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    Icon(Icons.arrow_forward_rounded, color: scheme.onPrimary),
+                    Icon(Icons.arrow_forward_rounded, color: foreground),
                   ],
                 ),
               ),

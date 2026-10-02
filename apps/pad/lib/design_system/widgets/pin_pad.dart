@@ -59,7 +59,9 @@ class PinPadState extends State<PinPad> {
                 height: AppSizes.pinDot,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i < _value.length ? scheme.primary : Colors.transparent,
+                  color: i < _value.length
+                      ? scheme.primary
+                      : Colors.transparent,
                   border: Border.all(
                     color: scheme.outline,
                     width: AppSizes.borderStrong,

@@ -36,7 +36,10 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
     tutorSessionRepositoryProvider,
   );
   Timer? _scratchSave;
-  bool _problemCollapsed = false;
+
+  /// 学生手动展开 / 折叠题目卡的结果；为空时用默认值：窄窗默认折叠
+  /// （docs/product/features/tutor.md），给对话区腾出地方。
+  bool? _problemCollapsedByStudent;
 
   @override
   void initState() {
@@ -144,6 +147,8 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
 
     final wide = context.windowSize.atLeastExpanded;
     final outcome = session.outcome;
+    final problemCollapsed =
+        _problemCollapsedByStudent ?? context.windowSize.isCompact;
 
     final dialogue = Column(
       children: [
@@ -238,9 +243,10 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
                   ),
                   child: ProblemCard(
                     problem: session.problem,
-                    collapsed: _problemCollapsed,
-                    onToggle: () =>
-                        setState(() => _problemCollapsed = !_problemCollapsed),
+                    collapsed: problemCollapsed,
+                    onToggle: () => setState(
+                      () => _problemCollapsedByStudent = !problemCollapsed,
+                    ),
                   ),
                 ),
                 Expanded(child: dialogue),

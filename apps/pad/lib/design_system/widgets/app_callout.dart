@@ -60,7 +60,11 @@ class AppCallout extends StatelessWidget {
     final lineHeight = (bodyStyle?.fontSize ?? 16) * (bodyStyle?.height ?? 1.5);
 
     final content = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      // 没有按钮时，图标贴着第一行文字；带按钮时整行垂直居中
+      // （按钮的触控区域有 48 dp 高，贴顶对齐会让文字和按钮错开）
+      crossAxisAlignment: actionLabel == null
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
         SizedBox(
           height: lineHeight,
@@ -75,6 +79,8 @@ class AppCallout extends StatelessWidget {
         const SizedBox(width: AppSpacing.s),
         Expanded(
           child: Column(
+            // 放进有高度限制的父级时，也只占内容的高度
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (label != null) ...[

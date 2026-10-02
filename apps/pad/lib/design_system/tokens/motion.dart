@@ -61,9 +61,7 @@ extension AppMotionContext on BuildContext {
 
   /// 弹窗、面板、菜单用的动画样式，同样尊重"减少动态效果"。
   AnimationStyle motionStyle(AnimationStyle style) =>
-      MediaQuery.disableAnimationsOf(this)
-      ? AnimationStyle.noAnimation
-      : style;
+      MediaQuery.disableAnimationsOf(this) ? AnimationStyle.noAnimation : style;
 }
 
 /// 统一的页面过渡：淡入 + 轻微上移，进入 [AppMotion.normal]、退出 [AppMotion.fast]。

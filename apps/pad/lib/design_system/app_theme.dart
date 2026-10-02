@@ -75,21 +75,21 @@ abstract final class AppTheme {
           size: size,
         );
 
+    // 输入框要一眼看出"往哪儿输入"：白底 + 和描边按钮同色的细边框。
+    // （曾经是无边框的浅灰填充，放在同样是浅灰的底部输入区里完全看不见）
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: AppRadii.control,
+      borderSide: BorderSide(color: scheme.outline),
+    );
     final inputDecoration = InputDecorationTheme(
       filled: true,
-      fillColor: scheme.surfaceContainerLow,
+      fillColor: scheme.surfaceContainerLowest,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.l,
         vertical: AppSpacing.m,
       ),
-      border: const OutlineInputBorder(
-        borderRadius: AppRadii.control,
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: const OutlineInputBorder(
-        borderRadius: AppRadii.control,
-        borderSide: BorderSide.none,
-      ),
+      border: fieldBorder,
+      enabledBorder: fieldBorder,
       focusedBorder: OutlineInputBorder(
         borderRadius: AppRadii.control,
         borderSide: BorderSide(
@@ -103,7 +103,10 @@ abstract final class AppTheme {
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: AppRadii.control,
-        borderSide: BorderSide(color: scheme.error, width: AppSizes.borderStrong),
+        borderSide: BorderSide(
+          color: scheme.error,
+          width: AppSizes.borderStrong,
+        ),
       ),
       hintStyle: textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
     );
@@ -315,6 +318,12 @@ abstract final class AppTheme {
         color: scheme.primary,
         linearTrackColor: scheme.surfaceContainerHigh,
         linearMinHeight: AppSizes.progressBarHeight,
+      ),
+      // 数字角标（"复习"上待复习的题数）用品牌蓝：红色只留给不可恢复的操作，
+      // 红点会让"有 2 道要复习"变成一种催促
+      badgeTheme: BadgeThemeData(
+        backgroundColor: scheme.primary,
+        textColor: scheme.onPrimary,
       ),
     );
   }

@@ -43,3 +43,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // 原生层的纯逻辑单元测试（DisplayDensityTest），运行：make test-android
+    testImplementation("junit:junit:4.13.2")
+}

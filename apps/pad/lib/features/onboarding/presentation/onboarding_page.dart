@@ -211,7 +211,10 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                   Row(
                     children: [
                       if (_step > 0 && _step < _stepCount - 1)
-                        AppButton.text(onPressed: _back, label: l10n.commonBack),
+                        AppButton.text(
+                          onPressed: _back,
+                          label: l10n.commonBack,
+                        ),
                       const Spacer(),
                       AppButton.primary(
                         onPressed: _canContinue ? _next : null,

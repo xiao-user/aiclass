@@ -3,7 +3,7 @@ FLUTTER ?= flutter
 DART ?= dart
 API_BASE_URL ?= http://localhost:8787
 
-.PHONY: setup gen watch l10n analyze test format check run run-remote clean
+.PHONY: setup gen watch l10n analyze test test-android format check run run-remote clean
 
 setup:  ## 安装依赖并生成代码
 	$(FLUTTER) pub get
@@ -23,6 +23,9 @@ analyze:
 
 test:
 	$(FLUTTER) test
+
+test-android:  ## 安卓原生单元测试（Kotlin），需要 Android SDK；改了 android/ 下的代码后运行
+	cd android && ./gradlew :app:testDebugUnitTest
 
 format:
 	$(DART) format lib test

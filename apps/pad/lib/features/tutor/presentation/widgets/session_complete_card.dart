@@ -103,10 +103,7 @@ class SessionCompleteCard extends StatelessWidget {
               spacing: AppSpacing.m,
               runSpacing: AppSpacing.s,
               children: [
-                AppButton.outline(
-                  onPressed: onHome,
-                  label: l10n.tutorBackHome,
-                ),
+                AppButton.outline(onPressed: onHome, label: l10n.tutorBackHome),
                 AppButton.primary(
                   onPressed: onNextProblem,
                   icon: Icons.photo_camera_outlined,

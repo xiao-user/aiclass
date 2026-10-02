@@ -42,7 +42,9 @@ class SettingsPage extends ConsumerWidget {
                     onTap: () => _editProfile(context, ref),
                     child: Row(
                       children: [
-                        AppAvatar(initial: profile.nickname.characters.firstOrNull),
+                        AppAvatar(
+                          initial: profile.nickname.characters.firstOrNull,
+                        ),
                         const SizedBox(width: AppSpacing.l),
                         Expanded(
                           child: Column(

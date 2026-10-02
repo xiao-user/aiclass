@@ -229,7 +229,10 @@ class _FilterBar extends ConsumerWidget {
               ),
             ),
           if (!filter.isDefault)
-            AppButton.text(onPressed: controller.reset, label: l10n.commonReset),
+            AppButton.text(
+              onPressed: controller.reset,
+              label: l10n.commonReset,
+            ),
         ],
       ),
     );

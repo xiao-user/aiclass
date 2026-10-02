@@ -80,7 +80,9 @@ class MasteryMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.colors;
     final done = mastered ? steps : filled.clamp(0, steps);
-    final fill = context.tone(mastered ? AppTone.success : AppTone.brand).accent;
+    final fill = context
+        .tone(mastered ? AppTone.success : AppTone.brand)
+        .accent;
     return Semantics(
       label: semanticsLabel,
       value: '$done/$steps',

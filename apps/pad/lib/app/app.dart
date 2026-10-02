@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../shared/data/settings_providers.dart';
 import '../shared/eye_care/eye_care_overlay.dart';
 import 'app_lifecycle_host.dart';
+import 'display_metrics_reporter.dart';
 import 'router/app_router.dart';
 
 class AiClassApp extends ConsumerWidget {
@@ -32,27 +33,29 @@ class AiClassApp extends ConsumerWidget {
       builder: (context, child) {
         final media = MediaQuery.of(context);
         return AppLifecycleHost(
-          child: MediaQuery(
-            data: media.copyWith(
-              textScaler: TextScaler.linear(
-                media.textScaler.scale(1) * textScale.factor,
+          child: DisplayMetricsReporter(
+            child: MediaQuery(
+              data: media.copyWith(
+                textScaler: TextScaler.linear(
+                  media.textScaler.scale(1) * textScale.factor,
+                ),
               ),
-            ),
-            child: Stack(
-              children: [
-                ?child,
-                if (warmFilter)
-                  IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppPalette.warmFilter.withValues(alpha: 0.14),
-                        backgroundBlendMode: BlendMode.multiply,
+              child: Stack(
+                children: [
+                  ?child,
+                  if (warmFilter)
+                    IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppPalette.warmFilter.withValues(alpha: 0.14),
+                          backgroundBlendMode: BlendMode.multiply,
+                        ),
+                        child: const SizedBox.expand(),
                       ),
-                      child: const SizedBox.expand(),
                     ),
-                  ),
-                const EyeCareOverlay(),
-              ],
+                  const EyeCareOverlay(),
+                ],
+              ),
             ),
           ),
         );

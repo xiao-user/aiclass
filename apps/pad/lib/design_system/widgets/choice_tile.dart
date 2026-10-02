@@ -27,7 +27,9 @@ class ChoiceTile extends StatelessWidget {
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLowest,
+        color: selected
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerLowest,
         animationDuration: context.motion(AppMotion.fast),
         shape: RoundedRectangleBorder(
           borderRadius: AppRadii.control,

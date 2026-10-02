@@ -130,6 +130,9 @@ class _Header extends ConsumerWidget {
 class _CaptureHero extends ConsumerWidget {
   const _CaptureHero();
 
+  /// 两个次要按钮并排所需的最小宽度（标准字号下）。
+  static const _sideBySideMinWidth = 360.0;
+
   void _go(
     BuildContext context,
     WidgetRef ref,
@@ -153,32 +156,46 @@ class _CaptureHero extends ConsumerWidget {
           onTap: () => _go(context, ref, 'capture', AppRoutes.capture),
         ),
         const SizedBox(height: AppSpacing.m),
-        Row(
-          children: [
-            Expanded(
-              child: AppButton.outline(
-                expand: true,
-                onPressed: () =>
-                    _go(context, ref, 'handwrite', AppRoutes.handwrite),
-                icon: Icons.draw_outlined,
-                label: l10n.homeHandwrite,
+        // 两个并列的次要入口：放得下就并排；窄窗或字号放大后放不下，就上下排
+        // （否则"从相册导入"会被挤成两行）
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final handwrite = AppButton.outline(
+              expand: true,
+              onPressed: () =>
+                  _go(context, ref, 'handwrite', AppRoutes.handwrite),
+              icon: Icons.draw_outlined,
+              label: l10n.homeHandwrite,
+            );
+            final gallery = AppButton.outline(
+              expand: true,
+              onPressed: () => _go(
+                context,
+                ref,
+                'gallery',
+                '${AppRoutes.capture}?source=gallery',
               ),
-            ),
-            const SizedBox(width: AppSpacing.m),
-            Expanded(
-              child: AppButton.outline(
-                expand: true,
-                onPressed: () => _go(
-                  context,
-                  ref,
-                  'gallery',
-                  '${AppRoutes.capture}?source=gallery',
-                ),
-                icon: Icons.photo_library_outlined,
-                label: l10n.homeGallery,
-              ),
-            ),
-          ],
+              icon: Icons.photo_library_outlined,
+              label: l10n.homeGallery,
+            );
+            if (constraints.maxWidth < context.scaled(_sideBySideMinWidth)) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  handwrite,
+                  const SizedBox(height: AppSpacing.s),
+                  gallery,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: handwrite),
+                const SizedBox(width: AppSpacing.m),
+                Expanded(child: gallery),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -255,13 +272,13 @@ class _RecentMistakes extends ConsumerWidget {
           ),
         ),
         SizedBox(
-          height: 150,
+          height: context.scaled(AppSizes.recentCardHeight),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: recent.length,
             separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.m),
             itemBuilder: (context, index) => SizedBox(
-              width: 280,
+              width: context.scaled(AppSizes.recentCardWidth),
               child: AppCard(
                 onTap: () => context.go(AppRoutes.mistake(recent[index].id)),
                 child: ProblemView(
@@ -369,6 +386,8 @@ class _WeeklyCard extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 分区之间隔 24：列表已经在每一项后面留了 16，这里补 8
+        const SizedBox(height: AppSpacing.s),
         SectionHeader(title: l10n.homeWeeklyTitle),
         StatTile(
           icon: Icons.school_outlined,

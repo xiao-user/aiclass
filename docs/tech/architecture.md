@@ -28,6 +28,7 @@ apps/pad/
 │   │   ├── router/               路由表与守卫（app_router.dart）、路由常量（app_routes.dart）
 │   │   ├── shell/                自适应主框架：侧边栏 / 底部导航 + 拍题按钮 + 离线横幅
 │   │   ├── app_lifecycle_host.dart  前后台切换：暂停护眼计时、锁定家长模式
+│   │   ├── display_metrics_reporter.dart  启动后上报一次显示信息（display_metrics）
 │   │   └── demo_seeder.dart      开发环境示例数据
 │   ├── core/                     与业务无关的基础设施
 │   │   ├── config/               AppConfig（--dart-define）、模拟 / 远程服务切换
@@ -35,6 +36,7 @@ apps/pad/
 │   │   ├── storage/              sembast 数据库、安全存储、键值设置
 │   │   ├── error/                AppException 异常体系
 │   │   ├── analytics/            埋点接口
+│   │   ├── platform/             原生层信息（安卓：真实 ppi、density 决策）
 │   │   ├── connectivity/         网络状态
 │   │   ├── logging/              日志（含内存环形缓冲，开发者选项可查看）
 │   │   └── utils/                Clock（可替换时间源）、ID
@@ -160,6 +162,7 @@ app  →  features  →  shared  →  design_system / core
 | 图片处理 | `ImagePipeline`：纯 Dart（`image` 包），isolate 中完成找纸张四角（`DocumentDetector`：找四条边，白纸白桌也能找）、矫正、质量检查、增强、压缩 | 去阴影、曲面矫正可换原生实现，接口不变 |
 | 题目识别 | `RecognitionRepository`：远程网关 / 模拟 | — |
 | 讲题 | `TutorRepository`：远程 SSE / 模拟引擎 | — |
+| 界面大小（安卓） | `MainActivity` 用 `DisplayDensity`（纯逻辑，`android/app/src/main/kotlin`）按面板真实 ppi 调整 Activity 的 density，让 1 dp ≈ 1/132 英寸，Flutter 的像素比随之变化；`core/platform/display_info.dart` 读出决策结果，`DisplayMetricsReporter` 启动后上报 `display_metrics`（规则见 [02-pad-experience.md](../product/02-pad-experience.md) 第 3.3 节） | 鸿蒙在它的原生层按同一规则做（M2） |
 | 安全存储 | `SecureStore` 接口 | 鸿蒙需确认插件或另写实现 |
 | 网络状态 | `connectivity_plus` | — |
 
@@ -238,12 +241,18 @@ design_system/
 |---|---|
 | `test/core/sse_test.dart` | SSE 解析：分帧、多行 data、心跳、CRLF、提前断开 |
 | `test/design_system/rich_text_parser_test.dart` | 文字与公式混排解析、流式未闭合公式 |
-| `test/design_system/tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长范围、触控尺寸、字号下限 |
-| `test/design_system/color_contrast_test.dart` | 每个语气配色在浅色 / 深色下的对比度（文字 4.5、图标 3） |
-| `test/design_system/app_button_test.dart` | 按钮各种类、尺寸、禁用、加载、图标按钮必须有 tooltip |
-| `test/design_system/app_dialog_test.dart` | 确认弹窗返回值、危险确认、自定义弹窗、提示条、底部面板 |
-| `test/design_system/milestone_test.dart` | 里程碑徽章和进度组件：入场动画、减少动态效果、掌握度段数 |
-| `test/design_system/design_rules_test.dart` | 页面代码不绕过设计系统（原生按钮、弹窗、原始颜色 / 曲线 / 字号 / 圆角 / 间距） |
+| `test/design_system/tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长范围、曲线过冲、触控尺寸、字号下限、主题落实令牌（按钮高度、弹窗圆角、页面过渡、标签高度） |
+| `test/design_system/color_contrast_test.dart` | 每个语气配色在浅色 / 深色下的对比度（文字 4.5、图标 3），文字按钮放在各种底上 |
+| `test/design_system/app_button_test.dart` | 按钮各种类、尺寸、禁用态真的变灰、加载态不改变宽度也不可再点、图标按钮 tooltip 与语义 |
+| `test/design_system/app_dialog_test.dart` | 确认弹窗返回值、危险确认、自定义弹窗、进入动画与减少动态效果、提示条、页面跳转后仍能提示、底部面板、菜单 |
+| `test/design_system/milestone_test.dart` | 里程碑徽章入场与静止、进度条平滑填充、掌握度分段与语义、统计块、主操作卡按压、空状态与错误状态 |
+| `test/design_system/components_test.dart` | 卡片、标签、提示块与横幅、操作栏（宽窗 / 窄窗）、底部面板、处理中遮罩、头像、PIN 盘 |
+| `test/design_system/design_rules_test.dart` | 页面代码不绕过设计系统（原生按钮、弹窗、原始颜色 / 曲线 / 字号 / 圆角 / 间距），并验证规则本身抓得到违规、不误报 |
+| `test/features/tutor/session_encouragement_test.dart` | 讲题结束的鼓励语分类，以及文案不夸聪明、不评判 |
+| `test/app_text_scale_test.dart` | "特大"字号（1.3 倍）下，compact / medium / large 与安卓平板两种横屏（1176 × 706、1000 × 600）共 5 种窗口里，**路由表中的每个页面**都不溢出、也没被守卫跳走；页面清单自动遍历路由表，新页面无需登记（带路径参数的补一行造地址的方法，打不开的写明原因）；引导页另测 |
+| `test/core/display_info_test.dart` | 原生层显示信息的解析（缺字段、整数 / 小数）与上报字段 |
+| `test/app/display_metrics_reporter_test.dart` | 启动后只上报一次 `display_metrics`；没有原生信息（iPad）时仍上报逻辑尺寸与窗口分级 |
+| `android/app/src/test/…/DisplayDensityTest.kt` | 密度归一：华为实测值、各类设备、只缩小不放大、系数下限、ppi 不可信时不处理（`make test-android`） |
 | `test/features/tutor/turn_assembler_test.dart` | 事件折叠、会话完成、打断、未知事件兼容 |
 | `test/features/tutor/hint_policy_test.dart` | 三种严格度下的提示解锁规则 |
 | `test/features/tutor/answer_matcher_test.dart` | 学生数字输入解析（全角、分数、单位） |
@@ -253,7 +262,7 @@ design_system/
 | `test/features/parent/weekly_report_test.dart` | 周报统计与建议 |
 | `test/app_smoke_test.dart` | 以 iPad 横屏尺寸启动整个 App：引导、首页、错题本 |
 
-运行：`make test`；提交前：`make check`（analyze + test）。
+运行：`make test`；提交前：`make check`（analyze + test）；改了 `android/` 下的原生代码后再跑 `make test-android`。
 
 ## 15. 新增一个功能的步骤
 

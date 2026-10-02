@@ -153,10 +153,7 @@ class AppButton extends StatelessWidget {
     this.size,
     this.expand = false,
     this.loading = false,
-  }) : assert(
-         (label != null) != (child != null),
-         'label 和 child 必须且只能传一个',
-       ),
+  }) : assert((label != null) != (child != null), 'label 和 child 必须且只能传一个'),
        assert(
          kind != AppButtonKind.filled ||
              tone == AppTone.brand ||
@@ -361,8 +358,7 @@ class AppButton extends StatelessWidget {
     final callback = loading ? (onPressed == null ? null : _noop) : onPressed;
 
     final button = switch (kind) {
-      AppButtonKind.filled ||
-      AppButtonKind.tonal => FilledButton(
+      AppButtonKind.filled || AppButtonKind.tonal => FilledButton(
         onPressed: callback,
         style: style,
         child: body,
@@ -379,9 +375,7 @@ class AppButton extends StatelessWidget {
       ),
     };
     final guarded = loading ? AbsorbPointer(child: button) : button;
-    return expand
-        ? SizedBox(width: double.infinity, child: guarded)
-        : guarded;
+    return expand ? SizedBox(width: double.infinity, child: guarded) : guarded;
   }
 }
 

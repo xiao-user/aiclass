@@ -119,10 +119,7 @@ class _TutorInputBarState extends State<TutorInputBar> {
                 spacing: AppSpacing.s,
                 children: [
                   for (final key in _mathKeys)
-                    ActionChip(
-                      label: Text(key),
-                      onPressed: () => _insert(key),
-                    ),
+                    ActionChip(label: Text(key), onPressed: () => _insert(key)),
                 ],
               ),
             ),

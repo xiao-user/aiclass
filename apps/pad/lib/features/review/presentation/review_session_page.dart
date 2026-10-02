@@ -242,7 +242,11 @@ class _OutcomeButtons extends StatelessWidget {
           AppTone.hint,
           l10n.reviewOutcomeWithHelp,
         ),
-        button(ReviewOutcome.wrong, AppTone.corrective, l10n.reviewOutcomeWrong),
+        button(
+          ReviewOutcome.wrong,
+          AppTone.corrective,
+          l10n.reviewOutcomeWrong,
+        ),
       ],
     );
   }

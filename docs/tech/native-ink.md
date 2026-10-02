@@ -73,6 +73,7 @@ InkSurface（按平台选择实现）
 - 平台视图使用 Hybrid Composition（`initExpensiveAndroidView`）：前缓冲渲染要求视图在真实的窗口层级里
 - 防误触：开启"只用笔书写"时忽略手指触摸
 - 切到橡皮、开启防误触时，取消已经按下、正在写的那一笔（否则它会一直停在"正在写"的图层上）
+- 物理像素和逻辑像素的换算，只用传给视图的 `context`（Activity）的 `resources.displayMetrics.density`。`MainActivity` 会按面板真实 ppi 调整 Activity 的 density（[02-pad-experience.md](../product/02-pad-experience.md) 第 3.3 节），Flutter 的像素比取自同一个值，两边才一致；不要用 `Resources.getSystem()` 或 Application 的 density。（Flutter 3.35.7 里平台视图拿到的 `context` 就是 Activity：`PlatformViewsController.attach` 在 `attachToActivity` 时收到的是 Activity；升级 Flutter 后要重新核对）
 
 ### 鸿蒙：Pen Kit（M2）
 
@@ -91,5 +92,5 @@ InkSurface（按平台选择实现）
 |---|---|
 | Dart | 插件：通道协议、命令排队、命令失败上报（`packages/native_ink/test`）；App：`NativeInkCanvas` 与 `InkController` 的同步、出错退回 Flutter 版、启动参数（`test/shared/ink/native_ink_canvas_test.dart`，用假的平台视图代替 PencilKit） |
 | iOS | 模拟器上用触摸书写：笔迹、颜色、撤销重做、橡皮、撤销橡皮、清空 |
-| 安卓 | 编译通过；书写、延迟和压感在真机上验证 |
+| 安卓 | 编译通过；书写、延迟和压感在真机上验证；调整过 density 的设备（如华为 BZT3-AL00）上还要核对落笔位置和笔画粗细 |
 | 延迟 | 240 fps 慢动作录像，数笔尖与笔迹末端之间差几帧 |

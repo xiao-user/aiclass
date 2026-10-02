@@ -38,7 +38,8 @@
 2. 在 `apps/pad` 中执行 `flutter create --platforms ohos .` 生成 `ohos/` 工程
 3. 在 `pubspec.yaml` 中为需要适配的插件加入鸿蒙实现（通常以 `dependency_overrides` 或额外依赖的方式引入）
 4. 逐个验证：相机拍题、相册、WebView 互动块、安全存储、网络状态
-5. 签名、打包，在华为平板上跑完 M1 的全部验收用例
+5. 核对界面大小：在华为平板上量出 1 个逻辑像素的实际大小，应约 0.19 mm（规则见 [02-pad-experience.md](../product/02-pad-experience.md) 第 3.3 节）；偏大就在鸿蒙原生层按同一规则调整，不要在页面里缩放
+6. 签名、打包，在华为平板上跑完 M1 的全部验收用例
 
 ## 5. 鸿蒙特有能力（M2 以后）
 

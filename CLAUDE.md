@@ -21,12 +21,13 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 - `make gen`：改了 freezed / json 模型后运行
 - `make l10n`：改了 `lib/l10n/arb/app_zh.arb` 后运行
 - `make check`：`flutter analyze`（必须零问题）+ `flutter test`，每次改完都要跑
+- `make test-android`：改了 `android/` 下的原生代码后运行（Kotlin 单元测试，需要 Android SDK）
 
 ## 必须遵守的规则
 
 1. **分层**：`app → features → shared → design_system / core`。功能之间只能通过对方的公开出口 `features/<名字>/<名字>.dart` 或 `domain/` 引用，不能引用对方的 `data/` 实现和 `presentation/`
 2. **文案**：界面文字一律写进 `app_zh.arb`，代码中用 `context.l10n.xxx`；枚举到文案的映射放 `lib/l10n/labels.dart`
-3. **布局**：用 `context.windowSize`（compact / medium / expanded / large）判断布局，不判断设备型号；间距、圆角、尺寸用 `design_system/tokens/` 里的令牌，不写数字
+3. **布局**：用 `context.windowSize`（compact / medium / expanded / large）判断布局，不判断设备型号；间距、圆角、尺寸用 `design_system/tokens/` 里的令牌，不写数字；不在页面里做屏幕等比缩放（不用 `flutter_screenutil`、`Transform.scale`）——各设备上 1 dp 的实际大小由安卓原生层统一，见 `docs/product/02-pad-experience.md` 第 3.3 节
 4. **Riverpod 3**：family 参数通过构造函数传入；`onDispose` 里不能用 `ref`、不能读写 `state`，依赖在 `build()` 中先取好；异步方法在 `await` 前取好依赖，`await` 之后和计时器回调里先判断 `ref.mounted` 再改 `state`（详见 `docs/tech/architecture.md` 第 4 节）
 5. **AI 内容**：AI 回复是结构化内容块（`TutorBlock`）。新增块类型：协议文档 → `tutor_block.dart` → `block_views.dart` → `make gen`
 6. **模拟服务**与远程网关输出同一套事件，界面只有一条代码路径；新增 AI 能力时两边都要实现
@@ -37,7 +38,8 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 11. **设计系统**：页面只用 `design_system` 的组件和令牌（详见 `docs/product/03-design-system.md`）：
     - 按钮用 `AppButton` / `AppIconButton`；弹窗用 `showAppConfirm` / `showAppDialog` / `showAppSheet`；提示条用 `showAppToast`；不直接用 Material 的对应组件
     - 颜色传语气 `AppTone`，不写 `Colors.xxx` / `Color(0x…)`；动画用 `AppMotion` 的时长和曲线，不写 `Curves.xxx`；字号用 `context.textStyles`，不写 `fontSize`
-    - 一屏只有一个主按钮；答错用 `corrective`（珊瑚橙），红色只给不可恢复的操作；激励只做掌握度和里程碑，不做积分、排行、连续打卡
+    - 一屏只有一个主按钮；答错用 `corrective`（珊瑚橙），红色只给不可恢复的操作（角标也不用红）；激励只做掌握度和里程碑，不做积分、排行、连续打卡
+    - 容器里放文字或公式、又要写死宽高时，用 `context.scaled(...)`，字号放大到 130% 才不会溢出（`test/app_text_scale_test.dart` 自动遍历路由表里的所有页面检查，新页面不用登记；只有带路径参数的页面要在该测试里补一行造地址的方法）
     - `test/design_system/design_rules_test.dart` 会检查这些规则；确实需要例外时，先想是不是该补令牌或组件
 
 ## AI 网关（services/ai-gateway）
