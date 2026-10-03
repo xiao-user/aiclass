@@ -330,7 +330,8 @@ async def test_recognition_does_not_prefetch_when_it_would_be_a_guess(settings):
 CHOICE_STEMS = "一件衣服原价 200 元，打八折后售价是（　　）元"
 
 
-def reference_app(settings, plan_choice_key: str):
+def reference_app(settings, plan_choice_key: str, solve_key: str = "b"):
+    """题库里有标准答案（b）的选择题。plan_choice_key：备课写的答案；solve_key：独立核对求出的答案。"""
     plan = json.loads(json.dumps(PLAN))
     plan["steps"][1]["answer"] = {
         "kind": "choice",
@@ -338,8 +339,13 @@ def reference_app(settings, plan_choice_key: str):
         "choices": [{"key": "a", "text": "$120$"}, {"key": "b", "text": "$160$"}],
     }
     plan["final_value"] = plan_choice_key
+    solved = {"final_answer": "答案", "final_value": solve_key}
     reasoning = ScriptedModel(
-        {"讲题脚本": [json.dumps(plan, ensure_ascii=False)]}, name="test:reasoning"
+        {
+            "讲题脚本": [json.dumps(plan, ensure_ascii=False)],
+            "独立解出": [json.dumps(solved, ensure_ascii=False)],
+        },
+        name="test:reasoning",
     )
     app = create_app(settings, router=ModelRouter({Tier.reasoning: [reasoning]}))
     entry = BankEntry(
@@ -376,7 +382,30 @@ async def test_bank_problem_without_script_is_planned_against_its_reference(sett
     assert session.source == "generated" and session.reference.value == "b"
     assert session.problem.knowledge_point_ids == ["m7a-linear-eq-app"]
     assert not session.engine.script.uncertain
-    assert len(reasoning.requests) == 1  # 有标准答案：不再独立求解
+    # 备课之外，后台还有一次独立核对（不带标准答案、不拖慢讲题）；两边一致，复核队列里没有记录
+    await app.state.container.tutor.plans.settle()
+    assert len(reasoning.requests) == 2
+    assert app.state.container.review.recent() == []
+    assert app.state.container.tutor.plans.stats()["reference_checks"] == {"checked": 1}
+
+
+async def test_bank_reference_that_an_independent_solve_disputes_goes_to_review_only(settings):
+    # 标准答案是 b，独立求解（提示里没有标准答案）得到 a；备课被要求和标准答案一致，所以写的是 b
+    app, _ = reference_app(settings, "b", solve_key="a")
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body(problem=CHOICE_PROBLEM))
+        understood = await turn(client, "s1", {"type": "text", "text": "求售价"})
+    await app.state.container.tutor.plans.settle()
+    # 学生那边：没有"没把握"的提醒（单次独立求解自己也会错，直接提醒虚惊太多）
+    assert not app.state.container.tutor.sessions.get("s1").engine.script.uncertain
+    assert not any("不太有把握" in b["markdown"] for b in blocks(understood))
+    item = app.state.container.review.recent()[0]
+    assert item["kind"] == "reference_suspect"
+    assert (item["reference"], item["solve"], item["plan"]) == ("b", "a", "b")
+    assert app.state.container.tutor.plans.stats()["reference_checks"] == {
+        "checked": 1,
+        "suspect": 1,
+    }
 
 
 async def test_plan_disagreeing_with_the_reference_tells_the_student(settings):

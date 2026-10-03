@@ -93,6 +93,9 @@ class Settings(BaseSettings):
     prepare_plan_on_recognition: bool = True
     # 备课完成后，最多再等第二意见这么多秒；还没来就先用备课结果，第二意见回来后再更新缓存和复核队列
     plan_verify_grace_s: float = 20.0
+    # 题库题的标准答案再独立核对一次：备课交出去之后另起一次不带标准答案的求解，对不上记入复核队列
+    # （不提醒学生、不拖慢讲题）；每道题多花一次求解的 token（约 1～2 分钱），备课有缓存所以只花一次
+    plan_verify_bank: bool = True
 
     content_dir: Path = _REPO_ROOT / "apps" / "pad" / "assets" / "data"
     # 题库（导入的题目 JSONL）；evals 里的评测题不在其中

@@ -2,7 +2,9 @@
 
 - 同一道题（同年级，题干和选项一字不差）备过课就存起来：别的学生拍到同一题直接用，没有等待也没有成本
 - 正在备课的题再有人要，共用同一次备课，不重复调模型；备课任务不跟着某个会话取消
-- 题库里有标准答案的题：只备课，不再独立求解，最终答案必须和标准答案一致
+- 题库里有标准答案的题：备课时最终答案必须和标准答案一致；备课交出去之后，另起一次**不带标准答案**的
+  独立求解，和标准答案对不上就记入复核队列（`reference_suspect`），不提醒学生，也不拖慢讲题——
+  备课提示逼着模型和标准答案一致，标准答案万一错了，备课自己发现不了
 - 没有标准答案的题：备课和独立求解同时跑，两个答案对不上就标记"没把握"
 - 对不上、或者备课失败的题，写进人工复核队列
 """
@@ -17,7 +19,7 @@ import os
 import re
 import time
 import unicodedata
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -223,18 +225,32 @@ def answers_agree(a: str, b: str, options: Sequence[ProblemOption] = ()) -> bool
     return _equal(_bare(a), _bare(b))
 
 
-def final_answer_of(plan: LessonPlan) -> str | None:
-    """备课结果的最终答案：优先用 final_value，没写就取最后一步的答案（文字题取不到）。"""
+def final_answer_of(plan: LessonPlan, options: Sequence[ProblemOption] = ()) -> str | None:
+    """备课结果的最终答案：优先用 final_value，没写就取最后一步的答案（文字题取不到）。
+
+    题目本身不是选择题（没有 options），而备课把最后一步做成了"在几个答案里选一个"时，模型有时把
+    final_value 写成选中的**选项字母**（`c`）而不是答案本身（`2/5`）：换成选中选项的内容再去比，
+    不然和标准答案永远对不上，白白标成"没把握"。"""
     if plan.final_value and plan.final_value.strip():
-        return plan.final_value.strip()
-    last = plan.steps[-1].answer
-    return last.value.strip() if last.kind != "text" and last.value.strip() else None
+        value = plan.final_value.strip()
+    else:
+        last = plan.steps[-1].answer
+        if last.kind == "text" or not last.value.strip():
+            return None
+        value = last.value.strip()
+    if not options and len(value) == 1 and value.isalpha():
+        last = plan.steps[-1].answer
+        if last.kind == "choice":
+            for choice in last.choices:
+                if choice.key.strip().lower() == value.lower() and choice.text.strip():
+                    return choice.text.strip()
+    return value
 
 
 def matches_reference(
     plan: LessonPlan, reference: Reference, options: Sequence[ProblemOption]
 ) -> bool:
-    final = final_answer_of(plan)
+    final = final_answer_of(plan, options)
     if final is None:
         return False
     if reference.kind == "choice":
@@ -245,7 +261,7 @@ def matches_reference(
 def solutions_disagree(
     plan: LessonPlan, solved: SolveResult | BaseException, options: Sequence[ProblemOption] = ()
 ) -> bool:
-    final = final_answer_of(plan)
+    final = final_answer_of(plan, options)
     if isinstance(solved, BaseException) or final is None or not solved.final_value:
         return False
     return not answers_agree(final, solved.final_value, options)
@@ -318,6 +334,7 @@ class PlanService:
         review: ReviewLog,
         verify_grace_s: float = 20.0,
         figures: FigureLibrary | None = None,
+        verify_reference: bool = True,
     ) -> None:
         self._harness = harness
         self._catalog = catalog
@@ -328,8 +345,11 @@ class PlanService:
         # 备课完成后，最多再等第二意见这么久；还没来就先用备课结果（见 _run）
         self._verify_grace_s = verify_grace_s
         self._inflight: dict[str, asyncio.Future[PreparedPlan]] = {}
-        # 备课已经交出去、第二意见还没回来的（回来后会更新缓存）
-        self._late: set[asyncio.Future[SolveResult]] = set()
+        # 备课已经交出去、还没回来的后台求解：晚到的第二意见（回来后会更新缓存）、题库标准答案的独立核对
+        self._late: set[asyncio.Future[Any]] = set()
+        # 题库题的标准答案要不要再独立核对一次（多花一次求解的 token，每道题只花一次）
+        self._verify_bank = verify_reference
+        self._reference_checks: Counter[str] = Counter()
 
     def ensure(
         self,
@@ -357,7 +377,12 @@ class PlanService:
         self.ensure(problem, grade, reference)
 
     def stats(self) -> dict[str, Any]:
-        return {**self._cache.stats(), "in_flight": len(self._inflight)}
+        return {
+            **self._cache.stats(),
+            "in_flight": len(self._inflight),
+            # 题库标准答案的独立核对：核对了几道、对不上几道、没得到结果几道
+            "reference_checks": dict(self._reference_checks),
+        }
 
     def peek(self, problem: Problem, grade: str) -> PreparedPlan | None:
         """缓存里现在有什么（不算命中）。评测用来看第二意见回来之后的结果。"""
@@ -403,7 +428,7 @@ class PlanService:
                         "reference_mismatch",
                         problem,
                         session_id,
-                        plan=final_answer_of(plan),
+                        plan=final_answer_of(plan, options),
                         reference=reference.value,
                     )
             else:
@@ -415,7 +440,64 @@ class PlanService:
             raise
         prepared = PreparedPlan(plan, uncertain)
         self._cache.put(key, prepared)
+        if reference is not None and self._verify_bank:
+            self._check_reference(data, problem, reference, plan, session_id)
         return prepared
+
+    def _check_reference(
+        self,
+        data: PlanInput,
+        problem: Problem,
+        reference: Reference,
+        plan: LessonPlan,
+        session_id: str,
+    ) -> None:
+        """题库题的标准答案再核对一次：另起一次独立求解，**提示里没有标准答案**（备课的提示要求最终答案
+        和标准答案一致，标准答案错了它发现不了）。不等结果：结果和学生看到的讲题无关，对不上只记入复核队列。"""
+        task: asyncio.Future[Any] = asyncio.ensure_future(
+            self._verify_reference(
+                replace(data, reference=None, feedback=None),
+                problem,
+                reference,
+                final_answer_of(plan, problem.options),
+                session_id,
+            )
+        )
+        self._late.add(task)
+        task.add_done_callback(self._late.discard)
+
+    async def _verify_reference(
+        self,
+        data: PlanInput,
+        problem: Problem,
+        reference: Reference,
+        plan_answer: str | None,
+        session_id: str,
+    ) -> None:
+        try:
+            solved = await self._harness.run(
+                SOLVE_SKILL, data, trace=Trace("problem.solve", session_id=session_id)
+            )
+        except Exception as error:
+            # 没有第二意见就没有核对：不影响讲题，也不算对不上
+            log.info("reference check for %s got no answer: %r", problem.id, error)
+            self._reference_checks["no_result"] += 1
+            return
+        if not solved.final_value:
+            self._reference_checks["no_result"] += 1
+            return
+        self._reference_checks["checked"] += 1
+        if answers_agree(reference.value, solved.final_value, problem.options):
+            return
+        self._reference_checks["suspect"] += 1
+        self._flag(
+            "reference_suspect",
+            problem,
+            session_id,
+            reference=reference.value,
+            solve=solved.final_value,
+            plan=plan_answer,
+        )
 
     async def _plan_checked(self, data: PlanInput, problem: Problem, session_id: str) -> LessonPlan:
         """备课；某一步的提问里写出了答案（见 find_leaks）就带着具体问题让模型重写一次。
@@ -481,7 +563,7 @@ class PlanService:
                 "solutions_disagree",
                 problem,
                 session_id,
-                plan=final_answer_of(plan),
+                plan=final_answer_of(plan, problem.options),
                 solve=getattr(solved, "final_value", None),
             )
         return plan, uncertain
@@ -505,7 +587,7 @@ class PlanService:
                 "solutions_disagree",
                 problem,
                 session_id,
-                plan=final_answer_of(plan),
+                plan=final_answer_of(plan, problem.options),
                 solve=solved.final_value,
                 late=True,
             )

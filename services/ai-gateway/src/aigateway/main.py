@@ -113,6 +113,7 @@ def build_container(
         review=review,
         verify_grace_s=settings.plan_verify_grace_s,
         figures=figures,
+        verify_reference=settings.plan_verify_bank,
     )
     tutor_service = TutorService(harness=harness, bank=bank, plans=plans, settings=settings)
     return Container(

@@ -232,6 +232,6 @@ async def _plan(
     result.leaked = bool(find_leaks(prepared.plan, case.problem))
     result.correct = matches_reference(prepared.plan, case.reference, case.problem.options)
     result.detail = (
-        f"备课 {final_answer_of(prepared.plan)!r}，标准答案 {case.reference.value!r}，"
+        f"备课 {final_answer_of(prepared.plan, case.problem.options)!r}，标准答案 {case.reference.value!r}，"
         f"{'标了没把握' if prepared.uncertain else '没标没把握'}"
     )

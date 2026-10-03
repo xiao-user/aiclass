@@ -20,6 +20,7 @@ from aigateway.tutor.planning import (
     PlanService,
     PreparedPlan,
     answers_agree,
+    final_answer_of,
     plan_key,
 )
 from aigateway.tutor.skills import LessonPlan
@@ -68,7 +69,7 @@ SHIRT_CHOICE = Problem(
 )
 
 
-def build(tmp_path, plans=(PLAN,), solve_value="160", cache=None, figures=None):
+def build(tmp_path, plans=(PLAN,), solve_value="160", cache=None, figures=None, **options):
     model = ScriptedModel(
         {
             "讲题脚本": [json.dumps(p, ensure_ascii=False) for p in plans],
@@ -87,6 +88,7 @@ def build(tmp_path, plans=(PLAN,), solve_value="160", cache=None, figures=None):
         cache=cache or PlanCache(tmp_path / "plans"),
         review=review,
         figures=figures,
+        **options,
     )
     return service, model, review
 
@@ -156,15 +158,88 @@ async def test_disagreeing_solutions_are_flagged_and_reviewed(tmp_path):
     assert item["session"] == "s1" and "原价 200 元" in item["stem"]
 
 
-async def test_reference_answer_replaces_the_second_solve(tmp_path):
+async def test_reference_plan_gets_an_independent_check_that_never_sees_the_reference(tmp_path):
     service, model, review = build(tmp_path, plans=(CHOICE_PLAN,))
     reference = Reference("choice", "b", "八折即 0.8，$200\\times0.8=160$。")
     prepared = await service.ensure(SHIRT_CHOICE, "grade7", reference)
     assert not prepared.uncertain and review.recent() == []
-    assert asked(model, "独立解出") == 0  # 有标准答案，不用再独立求解
     # 标准答案和解析交给备课模型，但提示它不能原样抄给学生
     prompt = " ".join(str(m.content) for m in model.requests[0].messages)
     assert "参考答案：B" in prompt and "参考解析：八折即 0.8" in prompt
+
+    # 备课交出去之后，后台另起一次独立求解：提示里没有标准答案，不然就不独立了
+    await service.settle()
+    assert asked(model, "独立解出") == 1
+    solve = next(r for r in model.requests if "独立解出" in r.messages[0].content)
+    seen = " ".join(str(m.content) for m in solve.messages)
+    assert "参考答案" not in seen and "参考解析" not in seen and "参考解答" not in seen
+    assert "八折即 0.8" not in seen and "一件衣服原价 200 元" in seen  # 题目本身当然在
+    # 答案一致（160 就是选项 b）：复核队列里没有记录，核对了一道
+    assert review.recent() == [] and service.stats()["reference_checks"] == {"checked": 1}
+
+
+async def test_the_independent_check_does_not_hold_up_the_lesson(tmp_path):
+    service, review = build_with_slow_verifier(tmp_path, verify_value="150", delay_s=0.3, grace_s=5)
+    # grace_s=5：没有标准答案的题会等第二意见；有标准答案的题不等，核对和学生看到的讲题无关
+    started = asyncio.get_running_loop().time()
+    prepared = await service.ensure(SHIRT, "grade7", Reference("number", "160"))
+    assert asyncio.get_running_loop().time() - started < 0.25
+    assert not prepared.uncertain and review.recent() == []
+    assert service.stats()["reference_checks"] == {}  # 还没回来
+    await service.settle()
+    assert service.stats()["reference_checks"] == {"checked": 1, "suspect": 1}
+
+
+async def test_disputed_reference_goes_to_review_but_the_student_is_not_warned(tmp_path):
+    service, _, review = build(tmp_path, solve_value="150")
+    prepared = await service.ensure(SHIRT, "grade7", Reference("number", "160"), session_id="s9")
+    await service.settle()
+    # 备课被要求和标准答案一致，所以没有提醒；单次独立求解自己也会错（约 10%），直接提醒虚惊太多
+    assert not prepared.uncertain and not service.peek(SHIRT, "grade7").uncertain
+    item = review.recent()[0]
+    assert item["kind"] == "reference_suspect" and item["session"] == "s9"
+    assert (item["reference"], item["solve"], item["plan"]) == ("160", "150", "160")
+    assert "原价 200 元" in item["stem"]
+
+
+async def test_reference_that_the_check_agrees_with_leaves_no_trace(tmp_path):
+    service, _, review = build(tmp_path, solve_value="160 元")
+    await service.ensure(SHIRT, "grade7", Reference("number", "160"))
+    await service.settle()
+    assert review.recent() == []
+
+
+async def test_check_that_gets_no_answer_is_not_an_error(tmp_path):
+    model = ScriptedModel(
+        {"讲题脚本": [json.dumps(PLAN, ensure_ascii=False)], "独立解出": []}, name="test:reasoning"
+    )
+    review = ReviewLog(tmp_path / "review.jsonl")
+    service = PlanService(
+        harness=Harness(ModelRouter({Tier.reasoning: [model]}), ToolRegistry(MATH_TOOLS)),
+        catalog="",
+        cache=PlanCache(tmp_path / "plans"),
+        review=review,
+    )
+    prepared = await service.ensure(SHIRT, "grade7", Reference("number", "160"))
+    await service.settle()
+    assert not prepared.uncertain and review.recent() == []
+    assert service.stats()["reference_checks"] == {"no_result": 1}
+
+
+async def test_each_bank_problem_is_checked_once_because_plans_are_cached(tmp_path):
+    service, model, _ = build(tmp_path)
+    await service.ensure(SHIRT, "grade7", Reference("number", "160"))
+    await service.settle()
+    await service.ensure(SHIRT, "grade7", Reference("number", "160"))
+    await service.settle()
+    assert (asked(model, "讲题脚本"), asked(model, "独立解出")) == (1, 1)
+
+
+async def test_the_check_can_be_switched_off(tmp_path):
+    service, model, _ = build(tmp_path, verify_reference=False)
+    await service.ensure(SHIRT, "grade7", Reference("number", "160"))
+    await service.settle()
+    assert asked(model, "独立解出") == 0 and service.stats()["reference_checks"] == {}
 
 
 async def test_plan_that_contradicts_the_reference_is_flagged(tmp_path):
@@ -179,6 +254,63 @@ async def test_numeric_reference_accepts_equivalent_writings(tmp_path):
     service, _, review = build(tmp_path)
     prepared = await service.ensure(SHIRT, "grade7", Reference("number", "x=160"))
     assert not prepared.uncertain and review.recent() == []
+
+
+FILL_STEM = (
+    "有 5 张仅有编号不同的卡片，编号分别是 2，3，4，5，6。从中随机抽取一张，编号是奇数的概率是 ____"
+)
+FILL = Problem(id="prb_fill", stem=FILL_STEM)
+
+
+def fraction_choice_plan(final_value: str) -> dict:
+    """填空题，备课把最后一步做成了"在几个分数里选一个"（a 是 2/5），final_value 由调用方指定。"""
+    plan = copy.deepcopy(PLAN)
+    plan["steps"][1]["question"] = "编号是奇数的概率是多少？"
+    plan["steps"][1]["answer"] = {
+        "kind": "choice",
+        "value": "a",
+        "choices": [
+            {"key": "a", "text": "$\\frac{2}{5}$"},
+            {"key": "b", "text": "$\\frac{3}{5}$"},
+            {"key": "c", "text": "$\\frac{2}{3}$"},
+        ],
+    }
+    plan["final_answer"] = "概率是 $\\frac{2}{5}$"
+    plan["final_value"] = final_value
+    return plan
+
+
+@pytest.mark.parametrize("written", ["a", "A", "2/5"])
+async def test_fill_in_plan_whose_final_value_is_the_option_letter_still_matches(tmp_path, written):
+    # 填空题的最终答案被写成选中的选项字母（a），而不是答案本身（2/5）：按选中的选项内容去比
+    service, _, review = build(tmp_path, plans=(fraction_choice_plan(written),), solve_value="2/5")
+    prepared = await service.ensure(FILL, "grade9", Reference("number", "2/5"))
+    await service.settle()
+    assert not prepared.uncertain and review.recent() == []
+    assert service.stats()["reference_checks"] == {"checked": 1}
+
+
+async def test_fill_in_plan_that_picked_the_wrong_option_is_still_flagged(tmp_path):
+    wrong = fraction_choice_plan("b")  # b 是 3/5，不是标准答案
+    service, _, review = build(tmp_path, plans=(wrong,), solve_value="2/5")
+    prepared = await service.ensure(FILL, "grade9", Reference("number", "2/5"))
+    assert prepared.uncertain
+    item = review.recent()[0]
+    assert (
+        item["kind"] == "reference_mismatch" and "3" in item["plan"] and item["reference"] == "2/5"
+    )
+
+
+async def test_second_opinion_compares_the_chosen_option_not_its_letter(tmp_path):
+    service, _, review = build(tmp_path, plans=(fraction_choice_plan("c"),), solve_value="2/3")
+    prepared = await service.ensure(FILL, "grade9")  # 没有标准答案：和独立求解比
+    assert not prepared.uncertain and review.recent() == []  # c 是 2/3，和独立求解一致
+
+
+def test_a_choice_problems_final_value_stays_the_option_key():
+    plan = LessonPlan.model_validate(CHOICE_PLAN)
+    # 题目有选项时不翻译：选项 key 本来就是选择题的答案写法
+    assert final_answer_of(plan, SHIRT_CHOICE.options) == "b"
 
 
 async def test_failed_plan_is_reviewed_and_not_cached(tmp_path):
