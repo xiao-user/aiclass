@@ -11,7 +11,14 @@ from fastapi import FastAPI
 
 from .api import admin, client, problems, recognitions, tutor
 from .api.errors import install_error_handlers
-from .bank import FIGURES_DIR, BankEntry, LocalQuestionBank, load_bank_dir, merge_entries
+from .bank import (
+    FIGURES_DIR,
+    BankEntry,
+    LocalQuestionBank,
+    QuestionBank,
+    load_bank_dir,
+    merge_entries,
+)
 from .config import Settings
 from .content import load_knowledge_points, load_scripted_problems
 from .figures import FigureLibrary
@@ -43,6 +50,7 @@ class Container:
     tutor: TutorService
     recognition: RecognitionService
     files: FileStore
+    bank: QuestionBank
     figures: FigureLibrary
     engine: DocumentEngine | None
     usage: UsageMeter
@@ -120,6 +128,7 @@ def build_container(
             prefetch=tutor_service.prepare if settings.prepare_plan_on_recognition else None,
         ),
         files=files,
+        bank=bank,
         figures=figures,
         engine=engine,
         usage=usage,

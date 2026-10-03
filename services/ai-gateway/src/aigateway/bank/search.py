@@ -24,6 +24,7 @@ from difflib import SequenceMatcher
 from typing import Protocol
 
 from ..harness.tools.mathtools import normalize_math
+from ..protocol.base import Grade, ProblemType
 from .entries import BankEntry
 
 _NOISE = re.compile(r"\\[a-zA-Z]+|[\s$\\，。、；：？！,.;:?!（）()【】\[\]{}「」“”\"'_\-—]")
@@ -68,6 +69,17 @@ class QuestionBank(Protocol):
 
     def search(self, stem: str, options: Sequence[str] = ()) -> BankMatch | None: ...
 
+    def browse(
+        self,
+        *,
+        grade: Grade | None = None,
+        problem_type: ProblemType | None = None,
+        figures: bool | None = None,
+        query: str = "",
+        offset: int = 0,
+        limit: int = 30,
+    ) -> tuple[int, list[BankEntry]]: ...
+
 
 class LocalQuestionBank:
     def __init__(self, entries: Sequence[BankEntry], threshold: float = 0.93) -> None:
@@ -109,6 +121,33 @@ class LocalQuestionBank:
 
     def by_id(self, problem_id: str) -> BankEntry | None:
         return self._by_id.get(problem_id)
+
+    def browse(
+        self,
+        *,
+        grade: Grade | None = None,
+        problem_type: ProblemType | None = None,
+        figures: bool | None = None,
+        query: str = "",
+        offset: int = 0,
+        limit: int = 30,
+    ) -> tuple[int, list[BankEntry]]:
+        """按条件翻题库（开发环境的"题库浏览"）：返回符合条件的总数和从 offset 起的一页，按题库顺序。
+        query 匹配题号或题干（不区分大小写）。"""
+        needle = query.strip().lower()
+        matched = [
+            entry
+            for entry in self._entries
+            if (grade is None or entry.problem.grade == grade)
+            and (problem_type is None or entry.problem.type == problem_type)
+            and (figures is None or bool(entry.problem.figures) == figures)
+            and (
+                not needle
+                or needle in entry.problem.id.lower()
+                or needle in entry.problem.stem.lower()
+            )
+        ]
+        return len(matched), matched[offset : offset + limit]
 
     def search(self, stem: str, options: Sequence[str] = ()) -> BankMatch | None:
         text = problem_text(stem, options)
