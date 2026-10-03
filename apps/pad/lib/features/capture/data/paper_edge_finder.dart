@@ -51,6 +51,18 @@ class PaperEdgeFinder {
   /// 0.09 以上；没有纸的画面里，电脑和风扇之间的一块白桌面能拼出 0.05 的四边形。
   static const double _minScore = 0.06;
 
+  /// 角上没有边时最低按这个算：一个角被手指、笔袋挡住不至于一票否决（见 [_cornerEvidence]）。
+  static const double _cornerFloor = 0.15;
+
+  /// 纸比周围亮得多（深色桌面）：每条纸边都是里面比外面亮这么多（两侧亮度中位数之差）时，
+  /// 角上的证据最低按 [_strongCornerFloor] 算。深色桌面上四条边都这么分明的亮四边形基本
+  /// 就是纸：角被罐子、手挡住，几页订在一起的纸错开、卷边，都不该因为角看不清就不框
+  /// （用户的照片：合同右下角压着一个罐子，几页纸错开，原来得分 0.038，现在 0.07 以上）。
+  /// 白桌面上不放宽：那里的假四边形（纸的一部分、桌面拼出来的）这一项只有 0～10，
+  /// 和真纸差得少。
+  static const double _strongLift = 60;
+  static const double _strongCornerFloor = 0.4;
+
   /// 梯度超过噪声水平的几倍才算边缘。取 4 时，照片稍有噪点（晚上台灯下）白纸白桌的
   /// 淡纸边就断成一截一截的，找不到；取 3 没有多出错框（见 document_detector_test）。
   static const double _noiseMultiple = 3;
@@ -109,6 +121,11 @@ class PaperEdgeFinder {
   static const double _partialConsistency = 0.5;
   static const double _partialArea = 0.2;
   static const double _minPartialScore = 0.08;
+
+  /// 只拍到一部分的纸不能比周围暗这么多以上（[_materialLift]）：纸是白的，最多和白桌面
+  /// 差不多亮。预览的小图（长边 256）上，电脑的键盘和触控板加上照片边框能围出 0.082 分的
+  /// "半张纸"，它比周围的白桌面暗得多。
+  static const double _minPartialLift = -15;
 
   /// 每个角的角度范围（透视下直角会变形）。
   static const double _minCornerAngle = 45;
@@ -281,11 +298,13 @@ class PaperEdgeFinder {
         if (sides.where((s) => s.isFrame).length > _maxFrameSides) continue;
         final candidate = _evaluate(edges, luminance, sides, partial);
         if (candidate == null) continue;
-        // 两侧是不是两种东西算起来慢，只给可能成为最好的那些算
-        if ((best == null || candidate.score > best.score) &&
-            _separatesMaterials(edges, candidate)) {
-          best = candidate;
-        }
+        // 两侧是不是两种东西算起来慢，只给可能成为最好的那些算（角的证据可能放宽，
+        // 按放宽后的分数看能不能胜出）
+        if (best != null && candidate.relaxed().score <= best.score) continue;
+        final lift = _materialLift(edges, candidate);
+        if (lift == null || (partial && lift < _minPartialLift)) continue;
+        final scored = lift >= _strongLift ? candidate.relaxed() : candidate;
+        if (best == null || scored.score > best.score) best = scored;
       }
     }
     final minScore = partial ? _minPartialScore : _minScore;
@@ -375,12 +394,13 @@ class PaperEdgeFinder {
       }
     }
     final edgeScore = math.pow(product, 1 / real).toDouble();
-    final (mean: cornerScore, weakest: weakestCorner) = _cornerEvidence(
+    final cornerEvidence = _cornerEvidence(
       sides,
       corners,
       partial ? w : null,
       partial ? h : null,
     );
+    final weakestCorner = cornerEvidence.fold(1.0, math.min);
     final consistency = edges.innerBandConsistency(corners);
 
     // 只拍到一部分：能用来判断的东西少（少一条边、少一两个角），桌面上随便几条直线加上
@@ -403,13 +423,14 @@ class PaperEdgeFinder {
     return _Candidate(
       sides,
       corners,
-      edgeScore *
+      base:
           edgeScore *
-          cornerScore *
+          edgeScore *
           consistency *
           brightness *
           math.sqrt(fraction) *
           math.pow(_cutPenalty, cuts),
+      cornerEvidence: cornerEvidence,
       partial: partial,
     );
   }
@@ -418,13 +439,16 @@ class PaperEdgeFinder {
   /// 差得多（白纸放在白桌面上，纸偏蓝、桌面偏暖）。纸上的线（文字行、折痕、对折的中缝）
   /// 两侧都是纸，桌缝、电线两侧都是桌面，亮度、颜色都差不多——拍到半张纸时，用它们当边
   /// 会框出半张纸或一块桌面。照片边框当的边不看。
-  static bool _separatesMaterials(_EdgeMap edges, _Candidate candidate) {
+  ///
+  /// 不是两种东西时返回 null；否则返回各条纸边"里面比外面亮多少"里最小的那个。
+  static double? _materialLift(_EdgeMap edges, _Candidate candidate) {
     final corners = candidate.corners;
     final center = Offset(
       corners.fold(0.0, (s, c) => s + c.dx) / 4,
       corners.fold(0.0, (s, c) => s + c.dy) / 4,
     );
     final reach = math.max(3.0, 6 * math.max(edges.width, edges.height) / 512);
+    var lift = double.infinity;
     for (var i = 0; i < 4; i++) {
       if (candidate.sides[i].isFrame) continue;
       final contrast = edges.sideContrast(
@@ -433,31 +457,30 @@ class PaperEdgeFinder {
         center,
         reach,
       );
-      if (contrast != null &&
-          contrast.luma < _materialLuma &&
-          contrast.chroma < _materialChroma) {
-        return false;
+      if (contrast == null) continue;
+      if (contrast.luma < _materialLuma && contrast.chroma < _materialChroma) {
+        return null;
       }
+      lift = math.min(lift, contrast.lift);
     }
-    return true;
+    return lift.isFinite ? lift : 0;
   }
 
   /// 角上要真的有边：两条边的边缘都要一直延伸到角上。几张纸错开叠放时，一张纸的边
   /// 和另一张纸的边的延长线会交出一个"虚拟"的角，那里其实有一条边是空的。
-  /// 每个角取两条边靠近角的一小段里较弱的那个，取几何平均。一个角被手指、笔袋挡住时
-  /// 那里看不到边，每个角最低按 0.15 算，不至于一票否决（4 张真机照片分别挡住每个角的
-  /// 32 个例子里，找到的从 25 个增加到 28 个，没有多出错框）。只拍到一部分的纸（给了
-  /// 画面大小 [w]、[h]）：画面外的角看不到，不算；边框当边时只看另一条（纸边要一直
-  /// 延伸到画面边上）。
-  static ({double mean, double weakest}) _cornerEvidence(
+  /// 每个角取两条边靠近角的一小段里较弱的那个（0～1），打分时取几何平均
+  /// （[_cornerScore]）。一个角被手指、笔袋挡住时那里看不到边，每个角最低按
+  /// [_cornerFloor] 算，不至于一票否决（4 张真机照片分别挡住每个角的 32 个例子里，
+  /// 找到的从 25 个增加到 28 个，没有多出错框）；深色桌面上放得更宽（[_strongLift]）。
+  /// 只拍到一部分的纸（给了画面大小 [w]、[h]）：画面外的角看不到，不算；边框当边时
+  /// 只看另一条（纸边要一直延伸到画面边上）。
+  static List<double> _cornerEvidence(
     List<_Line> sides,
     List<Offset> corners,
     int? w,
     int? h,
   ) {
-    var product = 1.0;
-    var counted = 0;
-    var weakest = 1.0;
+    final result = <double>[];
     for (var i = 0; i < 4; i++) {
       final corner = corners[i];
       if (w != null && h != null && !_inFrame(corner, w, h)) continue;
@@ -482,14 +505,19 @@ class PaperEdgeFinder {
           incoming.supportBetween(near(corners[(i + 3) % 4]), corner),
         );
       }
-      product *= math.max(0.15, evidence);
-      weakest = math.min(weakest, evidence);
-      counted++;
+      result.add(evidence);
     }
-    return (
-      mean: counted == 0 ? 1.0 : math.pow(product, 1 / counted).toDouble(),
-      weakest: weakest,
-    );
+    return result;
+  }
+
+  /// 各个角证据的几何平均，每个角最低按 [floor] 算。
+  static double _cornerScore(List<double> evidence, double floor) {
+    if (evidence.isEmpty) return 1;
+    var product = 1.0;
+    for (final e in evidence) {
+      product *= math.max(floor, e);
+    }
+    return math.pow(product, 1 / evidence.length).toDouble();
   }
 
   /// 第 i 个角 = sides[i-1] ∩ sides[i]。
@@ -999,12 +1027,17 @@ class _EdgeMap {
   /// 纸边旁边另一条平行的直线（桌沿）也能和纸的另外三条边围成四边形，这时有一条边
   /// 的内侧是桌面，颜色和其他三条边内侧的纸不一样。只比颜色不比亮度：同一张纸
   /// 一边在阴影里，亮度能差 40 多，颜色基本不变。
+  ///
+  /// 手、彩色的笔挡住一段纸边时，那一段内侧是它们的颜色，不该算成"这条边内侧不是纸"：
+  /// 和纸的颜色（四条边内侧全部取样点的中位数）差得很远（[_occluderColor]）的点不算，
+  /// 只要每条边还剩三分之一（手伸进来挡住纸边：16 个例子里，实时找边找到的从 6 个增加到
+  /// 14 个）。白桌面和白纸只差 9～17，不会被当成挡着的东西：拿桌沿当了纸边照样扣分。
   double innerBandConsistency(List<Offset> corners) {
     const inset = 4.0;
     const samples = 15;
     final cx = corners.fold(0.0, (s, c) => s + c.dx) / 4;
     final cy = corners.fold(0.0, (s, c) => s + c.dy) / 4;
-    final bands = <(double, double)>[];
+    final sides = <List<(double, double)>>[];
     for (var i = 0; i < 4; i++) {
       final a = corners[i];
       final b = corners[(i + 1) % 4];
@@ -1017,18 +1050,44 @@ class _EdgeMap {
         nx = -nx;
         ny = -ny;
       }
-      final redGreen = <double>[];
-      final yellowBlue = <double>[];
+      final band = <(double, double)>[];
       for (var k = 1; k <= samples; k++) {
         final p = Offset.lerp(a, b, k / (samples + 1))!;
         final x = (p.dx + nx * inset).round();
         final y = (p.dy + ny * inset).round();
         if (x < 0 || y < 0 || x >= width || y >= height) continue;
-        redGreen.add(channels[1][y * width + x]);
-        yellowBlue.add(channels[2][y * width + x]);
+        band.add((channels[1][y * width + x], channels[2][y * width + x]));
       }
-      if (redGreen.isEmpty) return 0;
-      bands.add((_median(redGreen), _median(yellowBlue)));
+      if (band.isEmpty) return 0;
+      sides.add(band);
+    }
+    final paper = (
+      _median([
+        for (final band in sides)
+          for (final s in band) s.$1,
+      ]),
+      _median([
+        for (final band in sides)
+          for (final s in band) s.$2,
+      ]),
+    );
+    bool covered((double, double) s) {
+      final d1 = s.$1 - paper.$1;
+      final d2 = s.$2 - paper.$2;
+      return d1 * d1 + d2 * d2 > _occluderColor * _occluderColor;
+    }
+
+    final bands = <(double, double)>[];
+    for (final band in sides) {
+      final visible = [
+        for (final s in band)
+          if (!covered(s)) s,
+      ];
+      final kept = visible.length * 3 >= band.length ? visible : band;
+      bands.add((
+        _median([for (final s in kept) s.$1]),
+        _median([for (final s in kept) s.$2]),
+      ));
     }
     var worst = 0.0;
     for (var i = 0; i < 4; i++) {
@@ -1046,6 +1105,10 @@ class _EdgeMap {
 
   /// 亮度范围（2% 到 98% 分位）拉到 [_normalSpan] 要放大几倍；正常照片不放大，最多放大 4 倍。
   /// 真机照片（test/fixtures/paper）的亮度范围都在 200 以上。
+  /// 颜色和纸差这么多（两个颜色通道合起来）就当是挡在纸上的东西（手的皮肤差 70 以上），
+  /// 不当成纸的另一种颜色。白桌面和白纸只差 9～17。
+  static const double _occluderColor = 30;
+
   static double _contrastGain(Float32List lum) {
     final sample = <double>[for (var i = 0; i < lum.length; i += 7) lum[i]]
       ..sort();
@@ -1056,9 +1119,10 @@ class _EdgeMap {
 
   static const double _normalSpan = 180;
 
-  /// 一条边两侧的差别：亮度差、颜色差（两个颜色通道合起来）。沿边取点，在内侧、外侧
-  /// [offset] 像素处取值，两侧各取中位数再相减。外侧出了照片的点不算，点太少时返回 null。
-  ({double luma, double chroma})? sideContrast(
+  /// 一条边两侧的差别：亮度差、颜色差（两个颜色通道合起来），以及里面比外面亮多少
+  /// （[lift]，可以是负的）。沿边取点，在内侧、外侧 [offset] 像素处取值，两侧各取
+  /// 中位数再相减。外侧出了照片的点不算，点太少时返回 null。
+  ({double luma, double chroma, double lift})? sideContrast(
     Offset a,
     Offset b,
     Offset center,
@@ -1092,10 +1156,8 @@ class _EdgeMap {
     if (inside[0].length < 5) return null;
     final d1 = _median(inside[1]) - _median(outside[1]);
     final d2 = _median(inside[2]) - _median(outside[2]);
-    return (
-      luma: (_median(inside[0]) - _median(outside[0])).abs(),
-      chroma: math.sqrt(d1 * d1 + d2 * d2),
-    );
+    final lift = _median(inside[0]) - _median(outside[0]);
+    return (luma: lift.abs(), chroma: math.sqrt(d1 * d1 + d2 * d2), lift: lift);
   }
 
   static double _median(List<double> values) {
@@ -1306,7 +1368,14 @@ class _Pair {
 }
 
 class _Candidate {
-  _Candidate(this.sides, this.corners, this.score, {this.partial = false});
+  _Candidate(
+    this.sides,
+    this.corners, {
+    required this.base,
+    required this.cornerEvidence,
+    this.partial = false,
+    this.strong = false,
+  });
 
   /// 只拍到纸的一部分（见 [PaperEdgeResult.partial]）。
   final bool partial;
@@ -1314,5 +1383,34 @@ class _Candidate {
   /// 四条边，首尾相接：第 i 个角是 sides[i-1] 与 sides[i] 的交点。
   final List<_Line> sides;
   final List<Offset> corners;
-  final double score;
+
+  /// 除了角以外各项的乘积：边缘、内侧颜色、亮度、面积、出画面的折扣。
+  final double base;
+
+  /// 看得到的每个角的证据（0～1，见 `PaperEdgeFinder._cornerEvidence`）。
+  final List<double> cornerEvidence;
+
+  /// 纸比周围亮得多，角的证据放宽了（`PaperEdgeFinder._strongLift`）。
+  final bool strong;
+
+  late final double score =
+      base *
+      PaperEdgeFinder._cornerScore(
+        cornerEvidence,
+        strong
+            ? PaperEdgeFinder._strongCornerFloor
+            : PaperEdgeFinder._cornerFloor,
+      );
+
+  /// 角的证据放宽以后的同一个候选。
+  _Candidate relaxed() => strong
+      ? this
+      : _Candidate(
+          sides,
+          corners,
+          base: base,
+          cornerEvidence: cornerEvidence,
+          partial: partial,
+          strong: true,
+        );
 }

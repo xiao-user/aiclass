@@ -43,11 +43,8 @@ class LiveDocumentDetector {
       bytes: small.rgb.buffer,
       numChannels: 3,
     );
-    // 预览里只标四个角都拍到的纸：纸没拍全时不标，提示"把整页拍进来"正好让学生退后一点
-    final quad = const DocumentDetector(
-      workingSize: workingSize,
-      allowPartial: false,
-    ).detect(image);
+    // 纸没拍全时也标出拍到的部分（画面外的角贴着画面边缘），提示仍是"把整页拍进来"
+    final quad = const DocumentDetector(workingSize: workingSize).detect(image);
     return LiveDetection(quad, aspectRatio: small.aspectRatio);
   }
 

@@ -52,8 +52,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
 
   // ---- 实时找边（capture.md「实时找边」）----
 
-  /// 两次取帧之间隔多久。
-  static const _liveInterval = Duration(milliseconds: 200);
+  /// 找完一帧，隔多久再取下一帧：只留一点时间给界面。以前固定隔 0.2 秒，每秒只更新
+  /// 两三次，框跟不上手（capture.md「实时找边」）。
+  static const _liveInterval = Duration(milliseconds: 30);
 
   /// 相机打开后先等一会儿再取帧：曝光、对焦还没稳定，也让预览先显示出来。
   static const _liveStartDelay = Duration(milliseconds: 300);
@@ -80,6 +81,10 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   var _liveFound = 0;
   var _liveMillis = 0;
 
+  /// 开发环境在相机页角落显示实测的找边频率，方便在真机上核对（capture.md「实时找边」）。
+  late final bool _showLiveRate;
+  final _liveRate = _LiveRate();
+
   @override
   void initState() {
     super.initState();
@@ -88,6 +93,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     _analytics = ref.read(analyticsProvider);
     _detector = ref.read(liveDocumentDetectorProvider);
     _clock = ref.read(clockProvider);
+    _showLiveRate = ref.read(appConfigProvider).showDeveloperOptions;
     _analytics.track('capture_open', {
       'source': widget.openGallery ? 'gallery' : 'camera',
     });
@@ -233,7 +239,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
     _liveGrabbing = true;
     try {
+      final grab = Stopwatch()..start();
       final image = await _grabFrame(controller);
+      final grabMillis = grab.elapsedMilliseconds;
       final frame = LiveDocumentDetector.frameOf(image);
       final watch = Stopwatch()..start();
       final detection = frame == null
@@ -249,6 +257,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       _liveFrames++;
       _liveMillis += watch.elapsedMilliseconds;
       if (detection.quad != null) _liveFound++;
+      if (_showLiveRate) {
+        _liveRate.add(_clock.now(), grabMillis, watch.elapsedMilliseconds);
+      }
       _showLive(controller, detection, turns);
     } on TimeoutException {
       // 相机被系统收回、切到后台时不会再来帧，过一会儿再试
@@ -315,7 +326,11 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       found = null;
     }
     final shown = _busy ? null : _tracker.update(found, _clock.now());
-    if (shown == _live?.quad) return;
+    if (shown == _live?.quad) {
+      // 框没变，开发环境的频率显示照样刷新
+      if (_showLiveRate) setState(() {});
+      return;
+    }
     setState(() {
       _live = shown == null
           ? null
@@ -477,16 +492,27 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                         ),
                         Expanded(
                           child: Center(
+                            // 纸没拍全时也标出拍到的部分，提示仍是"把整页拍进来"
                             child: _HintPill(
-                              text: _live == null
-                                  ? l10n.captureHintPage
-                                  : l10n.captureHintFound,
+                              text: _live?.complete ?? false
+                                  ? l10n.captureHintFound
+                                  : l10n.captureHintPage,
                             ),
                           ),
                         ),
                         const SizedBox(width: AppSizes.minTouchTarget),
                       ],
                     ),
+                    if (_showLiveRate && _liveRate.label != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Text(
+                          _liveRate.label!,
+                          style: context.textStyles.labelSmall?.copyWith(
+                            color: AppCameraColors.onBackgroundMuted,
+                          ),
+                        ),
+                      ),
                     const Spacer(),
                     Text(
                       l10n.capturePagePrivacy,
@@ -513,6 +539,36 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         ),
       ),
     );
+  }
+}
+
+/// 最近几次实时找边的频率和耗时（开发环境显示）。
+class _LiveRate {
+  static const _window = 10;
+  final _times = <DateTime>[];
+  final _grab = <int>[];
+  final _detect = <int>[];
+
+  void add(DateTime at, int grabMillis, int detectMillis) {
+    _times.add(at);
+    _grab.add(grabMillis);
+    _detect.add(detectMillis);
+    if (_times.length > _window) {
+      _times.removeAt(0);
+      _grab.removeAt(0);
+      _detect.removeAt(0);
+    }
+  }
+
+  /// 例如"7.8/s · 32+41 ms"：每秒更新几次 · 取一帧 + 找一次边各多少毫秒。不是给学生看的。
+  String? get label {
+    if (_times.length < 2) return null;
+    final seconds = _times.last.difference(_times.first).inMicroseconds / 1e6;
+    if (seconds <= 0) return null;
+    int mean(List<int> values) =>
+        (values.reduce((a, b) => a + b) / values.length).round();
+    final rate = (_times.length - 1) / seconds;
+    return '${rate.toStringAsFixed(1)}/s · ${mean(_grab)}+${mean(_detect)} ms';
   }
 }
 

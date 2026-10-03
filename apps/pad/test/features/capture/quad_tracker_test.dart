@@ -41,13 +41,19 @@ void main() {
     expect(tracker.update(paper(0), ms(600)), isNotNull);
   });
 
-  test('画着的时候往新位置挪一大半，不跟着每一帧跳', () {
+  test('画着的时候：只抖了一点点就挪一半（稳）；真的在移动就直接跟上（不拖）', () {
     final tracker = QuadTracker();
     tracker
       ..update(paper(0), ms(0))
-      ..update(paper(0), ms(200));
-    final shown = tracker.update(paper(0.05), ms(400))!;
-    expect(shown.topLeft.dx, closeTo(0.2 + 0.05 * 0.6, 1e-9));
+      ..update(paper(0), ms(100));
+    // 手抖、找边误差（1%）：只挪一半
+    final jitter = tracker.update(paper(0.01), ms(200))!;
+    expect(jitter.topLeft.dx, closeTo(0.2 + 0.01 * 0.5, 1e-9));
+    // 在移动平板（离现在画的位置 5%）：直接到新位置
+    expect(tracker.update(paper(0.055), ms(300)), isAt(paper(0.055)));
+    // 中间（2.25%，在 1.5% 和 3% 正中）：挪四分之三
+    final between = tracker.update(paper(0.0775), ms(400))!;
+    expect(between.topLeft.dx, closeTo(0.255 + 0.0225 * 0.75, 1e-9));
   });
 
   test('偶尔一帧找到别处：不跟过去；在新位置连续找到两次才跟', () {
@@ -62,14 +68,14 @@ void main() {
     expect(tracker.update(far, ms(1000)), isAt(far));
   });
 
-  test('找不到时保留 0.6 秒，偶尔漏一帧不闪；超过就消失', () {
+  test('找不到时保留 0.5 秒，偶尔漏一帧不闪；超过就消失', () {
     final tracker = QuadTracker();
     tracker
       ..update(paper(0), ms(0))
       ..update(paper(0), ms(200));
     expect(tracker.update(null, ms(400)), isAt(paper(0)));
-    expect(tracker.update(null, ms(800)), isAt(paper(0)));
-    expect(tracker.update(null, ms(801)), isNull);
+    expect(tracker.update(null, ms(700)), isAt(paper(0)));
+    expect(tracker.update(null, ms(701)), isNull);
     // 消失以后重新找到，也要连续两次
     expect(tracker.update(paper(0), ms(1000)), isNull);
   });
@@ -80,7 +86,7 @@ void main() {
       ..update(paper(0), ms(0))
       ..update(paper(0), ms(200));
     expect(tracker.update(paper(0.3), ms(400)), isAt(paper(0)));
-    expect(tracker.update(paper(-0.15), ms(900)), isNull);
+    expect(tracker.update(paper(-0.15), ms(800)), isNull);
   });
 
   test('reset 之后从头来', () {

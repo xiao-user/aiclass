@@ -325,6 +325,104 @@ void main() {
         }
       }
     });
+
+    // 拍照后（长边 512）和预览里（长边 256）都要试：预览里的小图更难
+    const live = DocumentDetector(workingSize: 256);
+
+    test('手从纸边外伸进来，三根手指压住一段纸边：大多数找得到，找到的都准', () {
+      // 以前手的颜色把"纸内侧颜色是否一致"拉到 0，16 个里预览只找到 6 个、拍照后 11 个
+      for (final (label, finder, atLeast) in [
+        ('拍照后', detector, 14),
+        ('预览', live, 13),
+      ]) {
+        var found = 0;
+        for (final MapEntry(key: name, value: corners)
+            in _paperCorners.entries) {
+          final photo = loadPhoto(name);
+          for (var k = 0; k < 4; k++) {
+            final quad = finder.detect(_handOnSide(photo, corners, k));
+            if (quad == null) continue;
+            found++;
+            expectCorners(
+              quad,
+              corners,
+              tolerance: const [0.06, 0.06, 0.06, 0.06],
+              reason: '$label $name 手挡住第 ${k + 1} 条边',
+            );
+          }
+        }
+        expect(found, greaterThanOrEqualTo(atLeast), reason: label);
+      }
+    });
+
+    test('深色桌面上，白色的罐子压住一个角：找得到', () {
+      // 用户的照片：合同右下角压着一个罐子，几页订在一起的纸错开、卷边，以前找不到
+      final photo = loadPhoto('dark_background_sideways');
+      final corners = _paperCorners['dark_background_sideways']!;
+      final long = math.max(photo.width, photo.height);
+      for (var k = 0; k < 4; k++) {
+        final image = img.Image.from(photo);
+        final c = corners[k].first;
+        final (x, y) = (
+          (c.dx * image.width).round(),
+          (c.dy * image.height).round(),
+        );
+        img.fillCircle(
+          image,
+          x: x,
+          y: y,
+          radius: (0.085 * long).round(),
+          color: img.ColorRgb8(170, 172, 175),
+        );
+        img.fillCircle(
+          image,
+          x: x,
+          y: y,
+          radius: (0.075 * long).round(),
+          color: img.ColorRgb8(236, 238, 240),
+        );
+        for (final (label, finder) in [('拍照后', detector), ('预览', live)]) {
+          final quad = finder.detect(image);
+          expect(quad, isNotNull, reason: '$label 罐子压住第 ${k + 1} 个角');
+          expectCorners(
+            quad!,
+            corners,
+            tolerance: const [0.06, 0.06, 0.06, 0.06],
+            reason: '$label 罐子压住第 ${k + 1} 个角',
+          );
+        }
+      }
+    });
+
+    test('预览里只拍到半张纸：标出拍到的部分', () {
+      final photo = loadPhoto('dark_background_sideways');
+      final truth = [
+        for (final c in _paperCorners['dark_background_sideways']!) c.first,
+      ];
+      final bottom = truth.map((c) => c.dy).reduce(math.max);
+      final top = truth.map((c) => c.dy).reduce(math.min);
+      // 拿得太近：纸的上面四分之一在画面外
+      final t = top + 0.25 * (bottom - top);
+      final crop = img.copyCrop(
+        photo,
+        x: 0,
+        y: (t * photo.height).round(),
+        width: photo.width,
+        height: photo.height - (t * photo.height).round(),
+      );
+      final quad = live.detect(crop);
+      expect(quad, isNotNull);
+      expectCorners(
+        quad!,
+        [
+          for (final c in _cutCorners(truth, 0, t, 1, 1)) [c],
+        ],
+        tolerance: const [0.06, 0.06, 0.06, 0.06],
+      );
+      // 画面外的两个角贴着画面上边
+      expect(quad.topLeft.dy, closeTo(0, 0.01));
+      expect(quad.topRight.dy, closeTo(0, 0.01));
+    });
   });
 
   test('照片里没有纸：不框', () {
@@ -406,6 +504,61 @@ List<Offset> _cutCorners(
         return Offset((p.dx - l) / (r - l), (p.dy - t) / (b - t));
       }(),
   ];
+}
+
+/// 一只手从纸的第 [k] 条边（上、右、下、左）外面伸进来：掌心在纸外，三根手指跨过纸边
+/// 压在纸上，盖住这条边大约四成。[corners] 是纸张四角（左上、右上、右下、左下）。
+img.Image _handOnSide(img.Image photo, List<List<Offset>> corners, int k) {
+  final image = img.Image.from(photo);
+  Offset px(Offset p) => Offset(p.dx * image.width, p.dy * image.height);
+  final q = [for (final c in corners) px(c.first)];
+  final a = q[k];
+  final b = q[(k + 1) % 4];
+  final center = q.reduce((s, c) => s + c) / 4;
+  final mid = Offset.lerp(a, b, 0.55)!;
+  final side = (b - a).distance;
+  final along = (b - a) / side;
+  var inward = Offset(-along.dy, along.dx);
+  if ((center - mid).dx * inward.dx + (center - mid).dy * inward.dy < 0) {
+    inward = -inward;
+  }
+  final long = math.max(image.width, image.height).toDouble();
+  final angle = math.atan2(along.dy, along.dx);
+
+  // 椭圆，越靠边越暗一点
+  void ellipse(Offset c, double rx, double ry, double turn) {
+    final r = math.max(rx, ry).ceil() + 1;
+    final (cs, sn) = (math.cos(turn), math.sin(turn));
+    for (var y = (c.dy - r).floor(); y <= (c.dy + r).ceil(); y++) {
+      for (var x = (c.dx - r).floor(); x <= (c.dx + r).ceil(); x++) {
+        if (x < 0 || y < 0 || x >= image.width || y >= image.height) continue;
+        final (dx, dy) = (x - c.dx, y - c.dy);
+        final u = (dx * cs + dy * sn) / rx;
+        final v = (-dx * sn + dy * cs) / ry;
+        final d = u * u + v * v;
+        if (d > 1) continue;
+        final shade = 1 - 0.18 * d;
+        image.setPixelRgb(
+          x,
+          y,
+          (226 * shade).round(),
+          (178 * shade).round(),
+          (148 * shade).round(),
+        );
+      }
+    }
+  }
+
+  ellipse(mid - inward * (0.07 * long), 0.13 * side, 0.08 * long, angle);
+  for (final s in [-0.08, 0.0, 0.08]) {
+    ellipse(
+      mid + along * (s * side) + inward * (0.01 * long),
+      0.022 * long,
+      0.065 * long,
+      angle + math.pi / 2,
+    );
+  }
+  return image;
 }
 
 /// [point] 在四边形里面（四个角按顺时针或逆时针排列都行）。

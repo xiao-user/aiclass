@@ -64,6 +64,14 @@ class LiveDocument {
   /// 同一个归一化坐标对不上。
   bool fits(double photoAspectRatio) =>
       (aspectRatio - photoAspectRatio).abs() <= 0.02 * photoAspectRatio;
+
+  /// 纸拍全了：四个角都在画面里，没有贴着画面边缘。只拍到一部分时，画面外的角
+  /// 贴着画面边缘（capture.md「实时找边」）。
+  bool get complete => quad.corners.every(
+    (c) => c.dx > _edge && c.dx < 1 - _edge && c.dy > _edge && c.dy < 1 - _edge,
+  );
+
+  static const double _edge = 0.005;
 }
 
 /// 摆正方向、预缩放后的照片，框题页显示的就是它。
