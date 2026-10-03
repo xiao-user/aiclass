@@ -1,0 +1,19 @@
+# GATEWAY_DOMAIN 是域名时自动申请 HTTPS 证书；是 :80（默认）时只提供 HTTP。
+{$GATEWAY_DOMAIN} {
+	# 上传的图片上限 10 MB（网关也会检查），多留一点给 multipart 的头
+	request_body {
+		max_size 12MB
+	}
+
+	reverse_proxy gateway:8787 {
+		# 讲题是 SSE 流式输出：来一条转一条，不缓冲
+		flush_interval -1
+		transport http {
+			dial_timeout 5s
+			# 整页识题最长约 90 秒才出结果
+			response_header_timeout 130s
+		}
+	}
+
+	header -Server
+}

@@ -1,0 +1,11 @@
+# 构建 AI 网关镜像时，上下文是仓库根目录。只放行要用的文件：
+# 默认全部排除，免得把 .env（密钥）、.git、apps/pad/build 之类的带进镜像
+**
+!services/ai-gateway/pyproject.toml
+!services/ai-gateway/uv.lock
+!services/ai-gateway/README.md
+!services/ai-gateway/src/**
+!services/ai-gateway/content/**
+!apps/pad/assets/data/**
+**/__pycache__
+**/*.pyc

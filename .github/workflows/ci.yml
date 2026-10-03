@@ -1,0 +1,62 @@
+# 每次推送和合并请求都跑：网关（ruff + 测试）、网关镜像能构建并启动、客户端（analyze + 测试）。
+# 命令和本地的 `make check` 一致，见 CLAUDE.md。
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gateway:
+    name: AI 网关（ruff + pytest）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ai-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/ai-gateway/uv.lock
+      - run: uv sync --frozen
+      - run: make check
+
+  gateway-image:
+    name: AI 网关镜像（构建 + 启动）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 构建
+        run: docker build -f services/ai-gateway/Dockerfile -t aiclass-gateway .
+      - name: 启动并检查 /healthz
+        run: |
+          docker run -d --name gateway -p 8787:8787 aiclass-gateway
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8787/healthz && exit 0
+            sleep 2
+          done
+          docker logs gateway
+          exit 1
+
+  pad:
+    name: 平板 App（analyze + test）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/pad
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test

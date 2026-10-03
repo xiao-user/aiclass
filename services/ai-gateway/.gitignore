@@ -5,3 +5,7 @@ __pycache__/
 .ruff_cache/
 # 运行时数据：识别图片、裁出的图形、追踪日志
 data/
+
+# 部署配置（含密钥）与评测结果
+deploy/gateway.env
+evals/reports/

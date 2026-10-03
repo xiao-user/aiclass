@@ -24,6 +24,25 @@ cd services/ai-gateway && make setup OCR=1
 
 配置模型：复制 `.env.example` 为 `.env`，填入服务商密钥和各档位的模型。
 
+## 部署到云上
+
+`deploy/` 里是 docker compose（网关 + Caddy 自动 HTTPS）和一键部署脚本：
+
+```bash
+cd services/ai-gateway/deploy && cp gateway.env.example gateway.env   # 填好令牌、密钥
+GATEWAY_DOMAIN=api.example.com ./deploy.sh root@服务器IP
+```
+
+选服务器、配置、运维、安全见 [docs/tech/deployment.md](../../docs/tech/deployment.md)。
+
+## 评测 AI 质量
+
+```bash
+cd services/ai-gateway && make eval ARGS="--suite solve plan --limit 60"   # 用 .env 里的真实模型，会花钱
+```
+
+说明和当前基线见 [docs/tech/ai-evals.md](../../docs/tech/ai-evals.md)；题库的来源、导入、版权见 [docs/tech/question-bank.md](../../docs/tech/question-bank.md)。
+
 ## 让 App 连接本地网关
 
 ```bash
@@ -38,3 +57,6 @@ cd apps/pad && make run-remote API_BASE_URL=http://localhost:8787
 | `make dev` | 本地启动，改代码自动重载 |
 | `make check` | ruff 检查 + 全部测试（提交前必跑） |
 | `make format` | 自动修正格式 |
+| `make eval ARGS="…"` | AI 质量评测（真实模型，会花钱） |
+| `make review` | 最近的人工复核队列 |
+| `make docker-build` | 构建部署镜像（`OCR=1` 同时装 PaddleOCR） |
