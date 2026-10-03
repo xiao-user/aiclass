@@ -17,6 +17,7 @@ import '../../features/parent/presentation/parent_gate_controller.dart';
 import '../../features/parent/presentation/parent_gate_page.dart';
 import '../../features/review/presentation/review_page.dart';
 import '../../features/review/presentation/review_session_page.dart';
+import '../../features/settings/presentation/bank_browser_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/tutor/presentation/tutor_session_page.dart';
 import '../../shared/data/profile_repository.dart';
@@ -127,6 +128,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 routes: [
                   fullScreen('parent-gate', (_) => const ParentGatePage()),
                   fullScreen('parent', (_) => const ParentDashboardPage()),
+                  fullScreen('dev-bank', (_) => const BankBrowserPage()),
                 ],
               ),
             ],

@@ -23,4 +23,5 @@ abstract final class AppRoutes {
   static const me = '/me';
   static const parentGate = '/me/parent-gate';
   static const parent = '/me/parent';
+  static const devBank = '/me/dev-bank';
 }

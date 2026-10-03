@@ -2110,6 +2110,102 @@ abstract class AppLocalizations {
   /// **'包括档案和设置，回到首次使用状态'**
   String get devResetDesc;
 
+  /// No description provided for @devBank.
+  ///
+  /// In zh, this message translates to:
+  /// **'题库浏览'**
+  String get devBank;
+
+  /// No description provided for @devBankDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻网关的题库，点一道题就开始讲题'**
+  String get devBankDesc;
+
+  /// No description provided for @devBankSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'题号或关键词，例如 cmm-4215'**
+  String get devBankSearchHint;
+
+  /// No description provided for @devBankSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索'**
+  String get devBankSearch;
+
+  /// No description provided for @devBankFigureYes.
+  ///
+  /// In zh, this message translates to:
+  /// **'有配图'**
+  String get devBankFigureYes;
+
+  /// No description provided for @devBankFigureNo.
+  ///
+  /// In zh, this message translates to:
+  /// **'无配图'**
+  String get devBankFigureNo;
+
+  /// No description provided for @devBankTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {total} 道，已显示 {shown} 道'**
+  String devBankTotal(int total, int shown);
+
+  /// No description provided for @devBankFigureCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 张图'**
+  String devBankFigureCount(int count);
+
+  /// No description provided for @devBankMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'再加载 30 道'**
+  String get devBankMore;
+
+  /// No description provided for @devBankMoreFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载失败，点一下重试'**
+  String get devBankMoreFailed;
+
+  /// No description provided for @devBankRandom.
+  ///
+  /// In zh, this message translates to:
+  /// **'随机一道'**
+  String get devBankRandom;
+
+  /// No description provided for @devBankEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有符合条件的题'**
+  String get devBankEmpty;
+
+  /// No description provided for @devBankClosed.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个网关没有开放题库浏览（正式环境不开放）'**
+  String get devBankClosed;
+
+  /// No description provided for @problemTypeChoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择题'**
+  String get problemTypeChoice;
+
+  /// No description provided for @problemTypeFill.
+  ///
+  /// In zh, this message translates to:
+  /// **'填空题'**
+  String get problemTypeFill;
+
+  /// No description provided for @problemTypeSolve.
+  ///
+  /// In zh, this message translates to:
+  /// **'解答题'**
+  String get problemTypeSolve;
+
   /// No description provided for @diagnosisTitle.
   ///
   /// In zh, this message translates to:

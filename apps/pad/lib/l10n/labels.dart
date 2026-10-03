@@ -10,6 +10,12 @@ extension L10nLabels on AppLocalizations {
     Grade.grade9 => gradeNine,
   };
 
+  String problemTypeLabel(ProblemType type) => switch (type) {
+    ProblemType.choice => problemTypeChoice,
+    ProblemType.fill => problemTypeFill,
+    ProblemType.solve => problemTypeSolve,
+  };
+
   String textbookLabel(TextbookEdition edition) => switch (edition) {
     TextbookEdition.pep => textbookPep,
     TextbookEdition.bnu => textbookBnu,

@@ -312,6 +312,13 @@ class _DeveloperSection extends ConsumerWidget {
             builder: (context) => const GatewayDialog(),
           ),
         ),
+        if (mode == ServiceMode.remote)
+          AppListTile(
+            leading: const Icon(AppIcons.questionBank),
+            title: Text(l10n.devBank),
+            subtitle: Text(l10n.devBankDesc),
+            onTap: () => context.push(AppRoutes.devBank),
+          ),
         AppListTile(
           leading: const Icon(AppIcons.ai),
           title: Text(l10n.devSeedDemo),

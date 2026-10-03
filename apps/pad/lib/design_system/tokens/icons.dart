@@ -207,6 +207,15 @@ abstract final class AppIcons {
   /// 服务器 / 网关。
   static const IconData gateway = FLucideIcons.server;
 
+  /// 题库。
+  static const IconData questionBank = FLucideIcons.library;
+
+  /// 搜索。
+  static const IconData search = FLucideIcons.search;
+
+  /// 随机挑一个。
+  static const IconData shuffle = FLucideIcons.shuffle;
+
   /// 向上。
   static const IconData arrowUp = FLucideIcons.arrowUp;
 

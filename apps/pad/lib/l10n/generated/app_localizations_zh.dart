@@ -1075,6 +1075,58 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devResetDesc => '包括档案和设置，回到首次使用状态';
 
   @override
+  String get devBank => '题库浏览';
+
+  @override
+  String get devBankDesc => '翻网关的题库，点一道题就开始讲题';
+
+  @override
+  String get devBankSearchHint => '题号或关键词，例如 cmm-4215';
+
+  @override
+  String get devBankSearch => '搜索';
+
+  @override
+  String get devBankFigureYes => '有配图';
+
+  @override
+  String get devBankFigureNo => '无配图';
+
+  @override
+  String devBankTotal(int total, int shown) {
+    return '共 $total 道，已显示 $shown 道';
+  }
+
+  @override
+  String devBankFigureCount(int count) {
+    return '$count 张图';
+  }
+
+  @override
+  String get devBankMore => '再加载 30 道';
+
+  @override
+  String get devBankMoreFailed => '加载失败，点一下重试';
+
+  @override
+  String get devBankRandom => '随机一道';
+
+  @override
+  String get devBankEmpty => '没有符合条件的题';
+
+  @override
+  String get devBankClosed => '这个网关没有开放题库浏览（正式环境不开放）';
+
+  @override
+  String get problemTypeChoice => '选择题';
+
+  @override
+  String get problemTypeFill => '填空题';
+
+  @override
+  String get problemTypeSolve => '解答题';
+
+  @override
   String get diagnosisTitle => '知识诊断';
 
   @override
