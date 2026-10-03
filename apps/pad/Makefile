@@ -2,6 +2,8 @@
 FLUTTER ?= flutter
 DART ?= dart
 API_BASE_URL ?= http://localhost:8787
+# 网关开了令牌校验（AUTH_MODE=token）时填：make run-remote API_BASE_URL=https://api.example.com API_TOKEN=...
+API_TOKEN ?=
 
 .PHONY: setup gen watch l10n analyze test test-android format check run run-remote clean
 
@@ -35,8 +37,8 @@ check: analyze test  ## 提交前检查
 run:  ## 开发环境，使用模拟服务
 	$(FLUTTER) run --dart-define=APP_ENV=dev
 
-run-remote:  ## 开发环境，连接真实 AI 网关
-	$(FLUTTER) run --dart-define=APP_ENV=dev --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=$(API_BASE_URL)
+run-remote:  ## 开发环境，连接真实 AI 网关（地址和令牌也可以在 App 的开发者选项里改）
+	$(FLUTTER) run --dart-define=APP_ENV=dev --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=$(API_BASE_URL) $(if $(API_TOKEN),--dart-define=API_TOKEN=$(API_TOKEN),)
 
 clean:
 	$(FLUTTER) clean

@@ -1,5 +1,6 @@
 import '../../../../core/utils/clock.dart';
 import '../../../../shared/demo/demo_content.dart';
+import '../../../../shared/domain/enums.dart';
 import '../../../../shared/domain/problem.dart';
 import '../../domain/hint_policy.dart';
 import '../../domain/tutor_protocol.dart';
@@ -79,6 +80,13 @@ class MockTutorRepository implements TutorRepository {
 
   @override
   Future<void> cancel(String sessionId) async => _discardPending(sessionId);
+
+  /// 模拟服务不需要备课：示例题有现成脚本，其他题用通用脚本。
+  @override
+  Future<void> prepare({
+    required Problem problem,
+    required Grade grade,
+  }) async {}
 
   void _discardPending(String sessionId) =>
       _pending.remove(sessionId)?.discard();

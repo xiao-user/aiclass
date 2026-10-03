@@ -8,6 +8,7 @@ import 'app/app.dart';
 import 'app/demo_seeder.dart';
 import 'core/config/app_config.dart';
 import 'core/logging/app_logger.dart';
+import 'core/network/gateway_endpoint.dart';
 import 'core/storage/app_database.dart';
 import 'shared/data/profile_repository.dart';
 import 'shared/data/settings_providers.dart';
@@ -50,6 +51,9 @@ Future<void> bootstrap() async {
   final parentSettings = await container
       .read(parentSettingsStoreProvider)
       .load();
+  final gatewayOverride = await container
+      .read(gatewayEndpointStoreProvider)
+      .load();
   container.dispose();
 
   log.info(
@@ -64,6 +68,7 @@ Future<void> bootstrap() async {
         initialProfileProvider.overrideWithValue(profile),
         initialPreferencesProvider.overrideWithValue(preferences),
         initialParentSettingsProvider.overrideWithValue(parentSettings),
+        initialGatewayOverrideProvider.overrideWithValue(gatewayOverride),
       ],
       // 失败交给界面上的「重试」，不让 Riverpod 在后台静默重试
       retry: (retryCount, error) => null,

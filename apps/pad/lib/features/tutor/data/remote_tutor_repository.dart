@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/error/app_exception.dart';
 import '../../../core/network/sse.dart';
+import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
 import '../domain/tutor_protocol.dart';
 import '../domain/tutor_repositories.dart';
@@ -64,6 +65,21 @@ class RemoteTutorRepository implements TutorRepository {
       await _dio.post<void>('/v1/tutor/sessions/$sessionId/cancel');
     } on DioException {
       // 取消是尽力而为，失败不影响学生继续操作
+    }
+  }
+
+  @override
+  Future<void> prepare({required Problem problem, required Grade grade}) async {
+    try {
+      await _dio.post<void>(
+        '/v1/problems/prepare',
+        data: {
+          'problem': problem.toJson(),
+          'context': {'grade': grade.name},
+        },
+      );
+    } on DioException {
+      // 预热是锦上添花：被限流、断网都不用管，开始讲题时网关会自己备课
     }
   }
 

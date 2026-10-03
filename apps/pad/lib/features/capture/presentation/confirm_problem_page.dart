@@ -8,6 +8,7 @@ import '../../../core/utils/clock.dart';
 import '../../../core/utils/ids.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/data/profile_repository.dart';
 import '../../../shared/domain/problem.dart';
 import '../../../shared/widgets/problem_view.dart';
 import '../../mistakes/mistakes.dart';
@@ -26,6 +27,22 @@ class ConfirmProblemPage extends ConsumerStatefulWidget {
 
 class _ConfirmProblemPageState extends ConsumerState<ConfirmProblemPage> {
   bool _working = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 学生核对题目的时间里，让网关先备课；点"开始讲题"时通常已经备好
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepareTutor());
+  }
+
+  void _prepareTutor() {
+    if (!mounted) return;
+    final problem = ref.read(captureFlowProvider).selectedProblem;
+    final grade = ref.read(currentProfileProvider)?.grade;
+    if (problem != null && grade != null) {
+      ref.read(prepareTutorProvider)(problem, grade);
+    }
+  }
 
   Future<void> _startTutor(Problem problem) async {
     setState(() => _working = true);

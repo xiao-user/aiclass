@@ -11,6 +11,10 @@ abstract interface class SecureStore {
 abstract final class SecureKeys {
   static const accessToken = 'access_token';
   static const parentPin = 'parent_pin';
+
+  /// 开发者在设置页里改过的网关地址和令牌（没改过就没有这两项）。
+  static const gatewayUrl = 'gateway_url';
+  static const gatewayToken = 'gateway_token';
 }
 
 class PlatformSecureStore implements SecureStore {

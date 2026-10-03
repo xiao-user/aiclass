@@ -9,6 +9,7 @@ import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_repositories.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
 import 'package:aiclass_pad/features/tutor/presentation/tutor_controller.dart';
+import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,12 @@ class _ScriptedTutor implements TutorRepository {
 
   @override
   Future<void> cancel(String sessionId) async {}
+
+  @override
+  Future<void> prepare({
+    required Problem problem,
+    required Grade grade,
+  }) async {}
 }
 
 void main() {

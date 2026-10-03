@@ -6,6 +6,8 @@ enum AppEnvironment { dev, staging, prod }
 ///
 /// - `APP_ENV`：dev | staging | prod，默认 dev
 /// - `API_BASE_URL`：AI 网关地址
+/// - `API_TOKEN`：网关的访问令牌（网关 AUTH_MODE=token 时需要；不是模型密钥）。
+///   开发者选项里也能改网关地址和令牌，不用重新打包
 /// - `USE_MOCK`：是否使用模拟服务，默认 dev 为 true，其余为 false
 /// - `SEED_DEMO`：首次启动是否填充示例数据，默认 dev 为 true
 /// - `APP_VERSION`：随请求上报的版本号
@@ -19,6 +21,7 @@ class AppConfig {
     required this.seedDemoData,
     required this.appVersion,
     required this.nativeInk,
+    this.apiToken,
   });
 
   factory AppConfig.fromEnvironment() {
@@ -45,6 +48,7 @@ class AppConfig {
         defaultValue: '0.1.0',
       ),
       nativeInk: const bool.fromEnvironment('NATIVE_INK', defaultValue: true),
+      apiToken: const String.fromEnvironment('API_TOKEN'),
     );
   }
 
@@ -54,6 +58,9 @@ class AppConfig {
   final bool seedDemoData;
   final String appVersion;
   final bool nativeInk;
+
+  /// 网关的访问令牌（编译期配置，可以为空）。
+  final String? apiToken;
 
   bool get isProduction => environment == AppEnvironment.prod;
 

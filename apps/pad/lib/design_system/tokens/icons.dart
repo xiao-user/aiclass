@@ -204,6 +204,9 @@ abstract final class AppIcons {
   /// 日志。
   static const IconData log = FLucideIcons.fileText;
 
+  /// 服务器 / 网关。
+  static const IconData gateway = FLucideIcons.server;
+
   /// 向上。
   static const IconData arrowUp = FLucideIcons.arrowUp;
 

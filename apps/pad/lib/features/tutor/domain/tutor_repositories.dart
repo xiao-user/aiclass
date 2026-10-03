@@ -1,3 +1,4 @@
+import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
 import '../../../shared/ink/ink_models.dart';
 import 'tutor_protocol.dart';
@@ -28,6 +29,10 @@ abstract interface class TutorRepository {
 
   /// 停止正在生成的回复。
   Future<void> cancel(String sessionId);
+
+  /// 学生选中一道题、还没点"开始讲题"时，让网关先备课（ai-protocol.md「备课预热」）：
+  /// 开始讲题时通常已经备好，不用等。尽力而为，失败不影响讲题；模拟服务不需要备课。
+  Future<void> prepare({required Problem problem, required Grade grade});
 }
 
 /// 讲题会话的本地存储。

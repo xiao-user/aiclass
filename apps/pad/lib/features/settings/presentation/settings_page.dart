@@ -6,6 +6,7 @@ import '../../../app/demo_seeder.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/network/gateway_endpoint.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
@@ -14,6 +15,7 @@ import '../../../shared/data/profile_repository.dart';
 import '../../../shared/data/settings_providers.dart';
 import '../../../shared/domain/app_preferences.dart';
 import '../../../shared/domain/enums.dart';
+import 'gateway_dialog.dart';
 
 /// 我的与设置（docs/product/features/settings.md）。
 class SettingsPage extends ConsumerWidget {
@@ -299,6 +301,15 @@ class _DeveloperSection extends ConsumerWidget {
             ],
             selected: mode,
             onChanged: (v) => ref.read(serviceModeProvider.notifier).select(v),
+          ),
+        ),
+        AppListTile(
+          leading: const Icon(AppIcons.gateway),
+          title: Text(l10n.devGateway),
+          subtitle: Text(ref.watch(gatewayEndpointProvider).baseUrl),
+          onTap: () => showAppDialog<void>(
+            context: context,
+            builder: (context) => const GatewayDialog(),
           ),
         ),
         AppListTile(

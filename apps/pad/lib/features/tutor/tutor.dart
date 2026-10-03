@@ -3,6 +3,7 @@ library;
 
 export 'data/tutor_providers.dart'
     show
+        prepareTutorProvider,
         recentSessionsProvider,
         resumableSessionProvider,
         tutorSessionRepositoryProvider;
