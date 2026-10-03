@@ -11,7 +11,9 @@
 | 市场 | 国内 | 使用已备案的国产模型；是否出海以后再定 |
 | 客户端框架 | Flutter 3.47.5 / Dart 3.13.4；界面组件库 forui（锁定 0.27.3） | 高于 Flutter-OH（鸿蒙版 Flutter）的 3.35 基线，鸿蒙适配时再处理，见 [tech/harmonyos.md](tech/harmonyos.md)；forui 只在设计系统里用，见 [product/03-design-system.md](product/03-design-system.md) 第 8 节 |
 | AI 网关 | Python 3.12 + FastAPI | 识图、OCR、符号计算的生态都在 Python；所有 AI 能力跑在统一的运行时（harness）上，见 [tech/ai-gateway.md](tech/ai-gateway.md) |
-| 题目识别 | PaddleOCR 3.x 为主，视觉大模型兜底 | 开源、可商用、中文和公式效果好；实测结果见 [tech/ai-gateway.md](tech/ai-gateway.md) 6.2 |
+| 题目识别 | 视觉大模型（GLM-5.3-Flash）为主，PaddleOCR 3.x（装了才有）备用 | 2026-10 同一批真实照片实测：视觉大模型文字更准、会拆选项、置信度有区分度；PaddleOCR 公式和错字更多，见 [tech/ai-gateway.md](tech/ai-gateway.md) 6.2 |
+| 部署 | 一台香港 / 新加坡的服务器，docker compose（网关 + Caddy 自动 HTTPS） | 不需要备案；设计和步骤见 [tech/deployment.md](tech/deployment.md) |
+| 题库 | 开源题库 CMM-Math（BSD-3-Clause）的初中部分，带标准答案，用来核对备课结果和评测 | 来源评估、导入规则、版权提醒见 [tech/question-bank.md](tech/question-bank.md) |
 
 ## 产品
 
@@ -34,5 +36,8 @@
 - [tech/architecture.md](tech/architecture.md)：客户端架构、目录结构、分层规则、各模块约定
 - [tech/ai-protocol.md](tech/ai-protocol.md)：AI 网关接口、流式事件协议、结构化内容块
 - [tech/ai-gateway.md](tech/ai-gateway.md)：AI 网关的实现：通用 AI 运行时（harness）、讲题引擎、识题流水线、方案评估
+- [tech/question-bank.md](tech/question-bank.md)：题库：开源题库评估、导入规则、文件格式、检索规则、版权
+- [tech/ai-evals.md](tech/ai-evals.md)：AI 质量评测：怎么量模型讲得对不对，当前基线
+- [tech/deployment.md](tech/deployment.md)：把 AI 网关部署到云上：架构、选服务器、配置、运维、安全
 - [tech/native-ink.md](tech/native-ink.md)：原生低延迟手写（PencilKit / Jetpack Ink）
 - [tech/harmonyos.md](tech/harmonyos.md)：鸿蒙适配策略与插件清单
