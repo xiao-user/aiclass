@@ -67,10 +67,20 @@ class Harness:
             *skill.build_messages(data),
         ]
         tools = self.tools.specs(skill.tools) if skill.tools else None
-        repaired = False
+        repairs = 0
         try:
             for step in range(skill.max_steps):
-                text, calls = await self._complete(model, messages, tools, skill, trace, step)
+                step_tools = tools
+                if (
+                    tools
+                    and step == skill.max_steps - 1
+                    and any(m.role == "tool" for m in messages)
+                ):
+                    # 工具轮数用完了（实测模型会一直验算下去，到上限也没给出结果）：
+                    # 把工具结果并进对话，不再提供工具，让它直接给出最终的 JSON
+                    messages = _without_tools(messages)
+                    step_tools = None
+                text, calls = await self._complete(model, messages, step_tools, skill, trace, step)
                 if calls:
                     messages.append(ChatMessage(role="assistant", tool_calls=calls))
                     for call in calls:
@@ -85,9 +95,9 @@ class Harness:
                     output = skill.output.model_validate_json(_strip_fence(text))
                 except ValidationError as error:
                     trace.event("step", "invalid_output", errors=str(error)[:500])
-                    if repaired:
+                    if repairs >= skill.max_repairs:
                         raise SkillError(f"{skill.name}: invalid output") from error
-                    repaired = True
+                    repairs += 1
                     messages.append(ChatMessage(role="assistant", content=text))
                     messages.append(
                         ChatMessage.user(
@@ -187,8 +197,38 @@ class Harness:
         return "".join(parts), calls
 
 
+def _without_tools(messages: list[ChatMessage]) -> list[ChatMessage]:
+    """把"模型调用工具 → 工具返回结果"改写成普通对话：工具结果变成用户消息，调用本身去掉。
+    各家接口对"对话里有工具调用、请求里却没有 tools"的态度不一，改写后哪家都能收。"""
+    calls = {c.id: c for m in messages for c in (m.tool_calls or [])}
+    rewritten: list[ChatMessage] = []
+    for message in messages:
+        if message.role == "assistant" and message.tool_calls:
+            continue
+        if message.role == "tool":
+            call = calls.get(message.tool_call_id or "")
+            used = f"{call.name}({call.arguments})" if call else "工具"
+            rewritten.append(ChatMessage.user(f"[你调用 {used} 得到的结果] {message.content}"))
+        else:
+            rewritten.append(message)
+    rewritten.append(
+        ChatMessage.user(
+            "工具调用次数已经用完，不要再调用工具：根据已有的结果，直接输出最终的 JSON。"
+        )
+    )
+    return rewritten
+
+
 def _strip_fence(text: str) -> str:
-    """模型有时会把 JSON 包在 ``` 代码块里。"""
+    """模型有时会把 JSON 包在 ``` 代码块里，或者在后面多写几个字符（例如多一个 }）：
+    只取第一个完整的 JSON 对象，不为这个让模型重写一遍。"""
     stripped = _FENCE.sub("", text.strip()).strip()
-    start, end = stripped.find("{"), stripped.rfind("}")
-    return stripped[start : end + 1] if start >= 0 and end > start else stripped
+    start = stripped.find("{")
+    if start < 0:
+        return stripped
+    try:
+        _, end = json.JSONDecoder().raw_decode(stripped, start)
+    except json.JSONDecodeError:
+        # 本身就不是合法 JSON：原样交给校验，错误信息告诉模型错在哪
+        end = stripped.rfind("}") + 1
+    return stripped[start:end] if end > start else stripped

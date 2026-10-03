@@ -37,8 +37,10 @@ class Skill[In, Out: BaseModel]:
     guards: tuple[OutputGuard, ...] = ()
     temperature: float = 0.3
     max_tokens: int = 1500
-    # 模型 ↔ 工具最多来回几轮（含最后一次作答）
+    # 模型 ↔ 工具最多来回几轮（含最后一次作答）。最后一轮不再提供工具，模型必须直接作答
     max_steps: int = 4
+    # 输出不合格时，最多带着错误让模型改几次（每次多等 15～25 秒，所以默认只改一次）
+    max_repairs: int = 1
 
     def system_prompt(self) -> str:
         return f"{self.instructions.strip()}\n\n{BASE_RULES}"

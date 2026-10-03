@@ -47,6 +47,8 @@ def normalize_math(text: str) -> str:
     for full, half in (("（", "("), ("）", ")"), ("，", ","), ("＝", "=")):
         s = s.replace(full, half)
     s = "".join(chr(ord(c) - 0xFEE0) if 0xFF01 <= ord(c) <= 0xFF5E else c for c in s)
+    # 学生用符号键输入的 √6、4√6、√x（根号后面不带括号）：补上括号，免得读成 "sqrt6" 这个名字
+    s = re.sub(r"√\s*(\d+(?:\.\d+)?|[A-Za-z])", r"sqrt(\1)", s)
     replacements = {
         "×": "*",
         "·": "*",
@@ -95,12 +97,22 @@ def to_expr(text: str) -> sympy.Expr:
     try:
         if "=" in s:
             left, _, right = s.partition("=")
-            return parse_expr(left, local_dict=local, transformations=_TRANSFORMS) - parse_expr(
+            expr = parse_expr(left, local_dict=local, transformations=_TRANSFORMS) - parse_expr(
                 right, local_dict=local, transformations=_TRANSFORMS
             )
-        return parse_expr(s, local_dict=local, transformations=_TRANSFORMS)
-    except (SyntaxError, TypeError, ValueError, sympy.SympifyError) as error:
+        else:
+            expr = parse_expr(s, local_dict=local, transformations=_TRANSFORMS)
+    except Exception as error:
+        # SymPy 的解析器遇到括号不成对之类的输入，会抛 IndexError、AttributeError 等五花八门的异常：
+        # 学生和模型写的式子什么都有，统一当作"算不出来"
         raise MathError(f"cannot parse {text!r}") from error
+    if isinstance(expr, tuple | sympy.Tuple):
+        # "10, 12" 这样几个答案并列，会解析成元组：不是一个式子，后面没法算、没法比
+        raise MathError(f"several values in {text!r}")
+    if not isinstance(expr, sympy.Basic):
+        # 只写了个函数名（"sqrt"、学生只按了根号键）：解析出来是函数，不是式子
+        raise MathError(f"not an expression: {text!r}")
+    return expr
 
 
 def evaluate(text: str) -> tuple[str, float | None]:

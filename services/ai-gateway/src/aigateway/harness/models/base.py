@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any, Literal, Protocol
 
@@ -14,6 +14,8 @@ class Tier(StrEnum):
     light = "light"
     reasoning = "reasoning"
     vision = "vision"
+    # 第二意见：独立解题，核对备课得到的答案。要比备课更仔细（推理程度更高）；没配置时用 reasoning 档
+    verify = "verify"
 
 
 @dataclass(frozen=True)
@@ -41,12 +43,40 @@ class ChatMessage:
 
     @staticmethod
     def user_with_image(text: str, image_data_url: str) -> ChatMessage:
+        return ChatMessage.user_with_images(text, [image_data_url])
+
+    @staticmethod
+    def user_with_images(text: str, image_data_urls: Sequence[str]) -> ChatMessage:
+        """图在前、文字在后；没有图就是一条普通的文字消息。"""
+        if not image_data_urls:
+            return ChatMessage.user(text)
         return ChatMessage(
             role="user",
             content=[
-                {"type": "image_url", "image_url": {"url": image_data_url}},
+                *({"type": "image_url", "image_url": {"url": url}} for url in image_data_urls),
                 {"type": "text", "text": text},
             ],
+        )
+
+    @property
+    def has_images(self) -> bool:
+        return isinstance(self.content, list) and any(
+            part.get("type") == "image_url" for part in self.content
+        )
+
+    def without_images(self, note: str) -> ChatMessage:
+        """去掉图片、保留文字（给不能看图的模型用）；note 说明这里原来有图，免得模型以为题目不完整。"""
+        if not isinstance(self.content, list):
+            return self
+        texts = [p.get("text", "") for p in self.content if p.get("type") == "text"]
+        dropped = sum(1 for p in self.content if p.get("type") == "image_url")
+        if not dropped:
+            return self
+        return ChatMessage(
+            role=self.role,
+            content="\n".join([*texts, note]),
+            tool_calls=self.tool_calls,
+            tool_call_id=self.tool_call_id,
         )
 
     def to_openai(self) -> dict[str, Any]:
@@ -72,6 +102,13 @@ class ChatRequest:
     temperature: float = 0.3
     max_tokens: int | None = None
     json_mode: bool = False
+
+    @property
+    def has_images(self) -> bool:
+        return any(m.has_images for m in self.messages)
+
+    def without_images(self, note: str) -> ChatRequest:
+        return replace(self, messages=[m.without_images(note) for m in self.messages])
 
 
 # ---- 流式输出的片段 ----

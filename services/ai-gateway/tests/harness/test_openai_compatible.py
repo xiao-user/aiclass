@@ -1,4 +1,4 @@
-"""OpenAI 兼容模型的请求参数：light 档关闭深度思考（docs/tech/ai-gateway.md 4.2）。"""
+"""OpenAI 兼容模型的请求参数：light、vision 档关闭深度思考（docs/tech/ai-gateway.md 4.2）。"""
 
 from typing import Any
 
@@ -61,9 +61,9 @@ async def test_reasoning_effort_only_for_reasoning_tier_on_zhipu(monkeypatch):
     assert reasoning["extra_body"] == {"reasoning_effort": "low"}
     light = await _request_kwargs(router._tiers[Tier.light][0])
     assert light["extra_body"] == {"thinking": {"type": "disabled"}}
-    # 视觉模型不一定支持这个参数（GLM-4.6V 不支持），不传
+    # 读图照着抄，不用想：关掉思考（GLM-4.6V 读一页从 38 秒变成 7 秒），推理程度不传
     vision = await _request_kwargs(router._tiers[Tier.vision][0])
-    assert "extra_body" not in vision
+    assert vision["extra_body"] == {"thinking": {"type": "disabled"}}
     # 别的服务商没有这个参数
     deepseek = _router(
         monkeypatch,
@@ -72,6 +72,28 @@ async def test_reasoning_effort_only_for_reasoning_tier_on_zhipu(monkeypatch):
         model_reasoning_effort="low",
     )
     assert "extra_body" not in await _request_kwargs(deepseek._tiers[Tier.reasoning][0])
+
+
+async def test_models_that_always_think_get_the_lowest_effort(monkeypatch):
+    # GLM-5.3 系列关不掉思考，传 thinking.type=disabled 会报错：改为推理程度最低
+    router = _router(
+        monkeypatch,
+        "zhipu",
+        model_light="zhipu:glm-5.3-flash,zhipu:GLM-5.3-FlashX,zhipu:glm-5.2",
+        model_reasoning="zhipu:glm-5.3-flash",
+        model_vision="zhipu:glm-5.3-flash",
+        model_reasoning_effort="high",
+    )
+    flash, flashx, glm52 = [await _request_kwargs(m) for m in router._tiers[Tier.light]]
+    assert flash["extra_body"] == {"reasoning_effort": "low"}
+    assert flashx["extra_body"] == {"reasoning_effort": "low"}
+    # GLM-5.2 关得掉，照常关
+    assert glm52["extra_body"] == {"thinking": {"type": "disabled"}}
+    vision = await _request_kwargs(router._tiers[Tier.vision][0])
+    assert vision["extra_body"] == {"reasoning_effort": "low"}
+    # reasoning 档按配置
+    reasoning = await _request_kwargs(router._tiers[Tier.reasoning][0])
+    assert reasoning["extra_body"] == {"reasoning_effort": "high"}
 
 
 async def test_each_provider_has_its_own_switch(monkeypatch):

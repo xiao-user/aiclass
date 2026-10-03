@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 from pydantic import BaseModel
 
@@ -47,6 +49,13 @@ async def test_run_calls_tools_then_validates_output():
     # 第二次请求里带上了工具结果
     tool_message = model.requests[1].messages[-1]
     assert tool_message.role == "tool" and '"exact": "96"' in tool_message.content
+
+
+async def test_run_ignores_extra_characters_after_the_json():
+    # GLM-5.3-Flash 实测：末尾多写了一个 }。只给一次回复：要是让它重写，就没有回复可用了
+    model = ScriptedModel(['{"value": "96", "reason": "售价 = 进价 × 1.2"}}'])
+    result = await harness_with(model).run(SOLVE, "售价是多少？")
+    assert result.value == "96"
 
 
 async def test_run_repairs_invalid_output_once():
@@ -103,3 +112,37 @@ async def test_stream_blocks_applies_guards():
     assert block.level == 1
     assert "120" not in block.markdown
     assert block.markdown.startswith("想想售价和标价的关系。")
+
+
+async def test_last_step_takes_the_tools_away_and_asks_for_the_final_answer():
+    # 模型一直验算，到最后一轮也没给结果：最后一轮不再提供工具，把工具结果并进对话，要求直接作答
+    calc = ScriptedReply(tool_calls=[ToolCall("c1", "calc", '{"expression": "80*(1+20%)"}')])
+    answer = replace(SOLVE, max_steps=3)
+    model = ScriptedModel(
+        [
+            calc,
+            ScriptedReply(tool_calls=[ToolCall("c2", "calc", '{"expression": "1+1"}')]),
+            '{"value": "96", "reason": "按验算结果"}',
+        ]
+    )
+    result = await harness_with(model).run(answer, "售价是多少？")
+    assert result.value == "96"
+    last = model.requests[-1]
+    assert last.tools is None and last.json_mode  # 没有工具，开 JSON 模式
+    roles = [m.role for m in last.messages]
+    assert "tool" not in roles and all(not m.tool_calls for m in last.messages)
+    text = " ".join(str(m.content) for m in last.messages if m.role == "user")
+    assert "calc" in text and '"exact": "96"' in text and "不要再调用工具" in text
+    # 前面几轮照常带着工具
+    assert all(r.tools for r in model.requests[:-1])
+
+
+async def test_a_skill_may_allow_more_than_one_repair():
+    skill = replace(SOLVE, max_steps=4, max_repairs=2)
+    model = ScriptedModel(["not json", '{"value": 1}', '{"value": "96", "reason": "第三次对了"}'])
+    result = await harness_with(model).run(skill, "题目")
+    assert result.value == "96" and len(model.requests) == 3
+    # 改够了次数还不行，就放弃
+    stubborn = ScriptedModel(["not json", '{"value": 1}', "{}"])
+    with pytest.raises(SkillError, match="invalid output"):
+        await harness_with(stubborn).run(skill, "题目")

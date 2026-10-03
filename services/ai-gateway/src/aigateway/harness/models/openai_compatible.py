@@ -10,17 +10,19 @@ from openai import AsyncOpenAI
 from ...config import ProviderConfig
 from .base import ChatRequest, Finished, ModelChunk, TextDelta, ToolCall, ToolCallsReady, Usage
 
-# 关闭"深度思考"的请求参数，各家写法不同；没列出的服务商不传，按模型默认。
-# 有的模型不能关（智谱 GLM-5.3 / 5.3-Flash 传了会报错），这类模型别放在 light 档
+# 关闭"深度思考"的请求参数，各家写法不同；没列出的服务商不传，按模型默认
 THINKING_OFF: dict[str, dict[str, Any]] = {
     "zhipu": {"thinking": {"type": "disabled"}},
     "ark": {"thinking": {"type": "disabled"}},
     "dashscope": {"enable_thinking": False},
 }
 
+# 关不掉思考的模型（服务商 → 模型名前缀）：传了"关闭"会报错（智谱 GLM-5.3 / 5.3-Flash /
+# 5.3-FlashX），改为把推理程度调到最低
+ALWAYS_THINKING: dict[str, tuple[str, ...]] = {"zhipu": ("glm-5.3",)}
 
-# 支持 reasoning_effort（推理程度）参数的服务商；其他服务商不传，免得请求被拒
-REASONING_EFFORT_PROVIDERS = frozenset({"zhipu"})
+# 支持 reasoning_effort（推理程度）参数的服务商，以及最低的一档；其他服务商不传，免得请求被拒
+LOWEST_EFFORT: dict[str, str] = {"zhipu": "low"}
 
 
 class OpenAICompatibleModel:
@@ -32,15 +34,21 @@ class OpenAICompatibleModel:
         timeout_s: float,
         thinking: bool = True,
         effort: str | None = None,
+        accepts_images: bool = False,
     ) -> None:
         self.name = f"{provider.name}:{model}"
+        # 能不能看图：配置里它出现在 vision 档，或者 MODEL_IMAGE_CAPABLE 里写了它（见 router.py）
+        self.accepts_images = accepts_images
         self._model = model
-        # 新一代模型大多默认先"想"一阵才开始回答。回应学生（light 档）要快，关掉；
-        # 备课、解题（reasoning 档）要想，但不能想太久（effort）
+        # 新一代模型大多默认先"想"一阵才开始回答。回应学生、读图（light、vision 档）要快，
+        # 关掉，关不掉的想得最少；备课、解题（reasoning 档）要想，但不能想太久（effort）
         extra: dict[str, Any] = {}
         if not thinking:
-            extra |= THINKING_OFF.get(provider.name, {})
-        if effort and provider.name in REASONING_EFFORT_PROVIDERS:
+            if model.lower().startswith(ALWAYS_THINKING.get(provider.name, ())):
+                effort = LOWEST_EFFORT.get(provider.name)
+            else:
+                extra |= THINKING_OFF.get(provider.name, {})
+        if effort and provider.name in LOWEST_EFFORT:
             extra["reasoning_effort"] = effort
         self._extra_body = extra or None
         # 重试由路由层（换备用模型）负责，这里不重试
