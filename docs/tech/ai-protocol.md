@@ -26,6 +26,7 @@
 | POST | `/v1/tutor/sessions/{sessionId}/cancel` | 停止正在生成的回复 | 204 |
 | POST | `/v1/tutor/sessions/{sessionId}/restore` | 恢复会话：网关没有这个会话时（重启、缓存过期），按历史输入重建 | 204 |
 | POST | `/v1/problems/prepare` | 备课预热：学生选中一道题、还没开始讲题时，让网关先备课（4.9） | 202 |
+| GET | `/v1/problems/bank` | 题库浏览（只有开发环境开放，生产环境 404）：按年级、题型、有无配图、题号或关键词翻题库，客户端设置页的开发者选项用（4.10） | JSON |
 | GET | `/v1/files/{fileId}` | 识题时裁出的图形（几何图、函数图），7 天内有效 | 图片 |
 | GET | `/v1/problems/figures/{name}` | 题库题的配图（导入题库时存下来的，长期有效；识题命中题库时 `figures[].url` 指向这里） | 图片 |
 | GET | `/v1/whoami` | 令牌自检：令牌对不对、返回令牌的标签；不调用模型（设置页"测试连接"用） | JSON |
@@ -261,6 +262,29 @@ POST /v1/problems/prepare
 - 单题模式识题（`/v1/recognitions`）只识出一道题、请求里带了 `grade` 时，网关自己就会预热，客户端不用再调；整页模式选题、识别确认页由客户端调用
 - 客户端把它当作"尽力而为"：失败（被限流、断网）不用提示，也不用重试，开始讲题时网关会自己备课
 - 这是要调用模型的接口，算入限流和每日预算
+
+### 4.10 题库浏览（开发环境）
+
+方便在真机上检查题库里的题怎么显示、怎么作答（题库题平时只有拍照命中才会出现）：
+
+```
+GET /v1/problems/bank?grade=grade8&type=choice&figures=true&q=三角形&offset=0&limit=30
+```
+
+| 参数 | 说明 |
+|---|---|
+| `grade`、`type` | 年级（`grade7` / `grade8` / `grade9`）、题型（`choice` / `fill` / `solve`），不传就不限 |
+| `figures` | `true` 只要带配图的题，`false` 只要不带的，不传就不限 |
+| `q` | 题号（`cmm-4215`，片段也行）或题干里的文字，不区分大小写；最长 100 个字 |
+| `offset`、`limit` | 翻页：从第几道开始、取几道；`limit` 默认 30，最大 100 |
+
+```json
+{ "total": 1314, "problems": [ { "id": "cmm-4215", "grade": "grade8", "type": "choice", "stem": "…", "options": [], "figures": [], "bankHit": true } ] }
+```
+
+- `problems` 是和识题响应里一样的题目对象（配图地址指向 `/v1/problems/figures/{name}`），按题库文件的顺序；`total` 是符合条件的总数，客户端据此翻页、随机挑一道
+- **不带标准答案和解析**（产品底线）。客户端拿到题目后走和拍题一样的流程：`POST /v1/tutor/sessions` 开始讲题时，网关按题号找到题库条目，标准答案和配图都以题库的为准
+- 只有开发环境（`APP_ENV` 不是 `prod`）开放，生产环境返回 `404`：不让正式环境的客户端把整个题库翻走。要令牌的环境照常校验令牌、计入普通接口的限流（不调模型，不计预算）
 
 ## 5. 错误
 
