@@ -450,6 +450,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inkStylusOnly => '只用笔书写';
 
   @override
+  String get problemFigureLabel => '题目配图';
+
+  @override
+  String get problemFigureEnlarge => '点按放大';
+
+  @override
+  String get problemFigureMissing => '这道题的配图没能加载，可以重新拍一次';
+
+  @override
+  String get problemTablePlaceholder => '（表格）';
+
+  @override
   String get tutorTitle => '引导讲题';
 
   @override
@@ -1008,6 +1020,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devServiceMode => '服务模式';
+
+  @override
+  String get devGateway => '网关地址与令牌';
+
+  @override
+  String get devGatewayAddress => '网关地址';
+
+  @override
+  String get devGatewayToken => '访问令牌';
+
+  @override
+  String get devGatewayTokenHelper => '网关开了令牌校验时必填；这是网关的访问令牌，不是模型密钥';
+
+  @override
+  String get devGatewayTest => '测试连接';
+
+  @override
+  String get devGatewayDefault => '恢复默认';
+
+  @override
+  String get devGatewayOk => '连接成功';
+
+  @override
+  String devGatewayOkAs(String client) {
+    return '连接成功：$client';
+  }
+
+  @override
+  String get devGatewayUnauthorized => '连上了，但令牌不对，或者还没填';
+
+  @override
+  String get devGatewayUnreachable => '连不上这个地址：检查地址、网络，以及网关有没有在运行';
 
   @override
   String get devModeMock => '模拟';

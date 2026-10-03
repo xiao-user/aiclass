@@ -135,7 +135,10 @@ void main() {
       ..remove('/v1/files/fig_aaaa.png')
       ..remove('/v1/files/pg_bbbb.jpg');
     final result = await repository.recognize(image, mode: CaptureMode.page);
-    expect(result.problems.single.problem.figures, isEmpty);
+    // 图保留地址、没有本地文件：界面提示没加载，网关讲题时凭地址取图
+    final figure = result.problems.single.problem.figures.single;
+    expect(figure.url, '/v1/files/fig_aaaa.png');
+    expect(figure.localPath, isNull);
     expect(result.page, isNull);
   });
 }

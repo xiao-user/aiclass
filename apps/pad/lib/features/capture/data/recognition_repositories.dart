@@ -95,7 +95,8 @@ class RemoteRecognitionRepository implements RecognitionRepository {
     );
   }
 
-  /// 图形下载失败不影响识题：少一张图，题目照样能讲。
+  /// 图形下载失败不影响识题：图保留（只有地址、没有本地文件），界面提示"配图没能加载"；
+  /// 网关讲题时凭地址自己取图，题目照样能讲。
   Future<List<ProblemFigure>> _downloadFigures(
     List<ProblemFigure> figures,
   ) async {
@@ -108,6 +109,7 @@ class RemoteRecognitionRepository implements RecognitionRepository {
         result.add(figure.copyWith(localPath: await _images.save(bytes)));
       } on DioException catch (e) {
         _log.warning('figure download failed: ${e.type}');
+        result.add(figure);
       }
     }
     return result;

@@ -53,6 +53,15 @@ abstract final class AppSizes {
   static const double recentCardWidth = 280;
   static const double recentCardHeight = 150;
 
+  /// 题目配图（几何图、函数图）的显示高度范围：小图放大到不小于最小高度（图上的字母才看得清），
+  /// 大图缩小到不超过最大高度。里面有字母和数字，尺寸要随字号缩放（`context.scaled`）。
+  static const double figureMinHeight = 140;
+  static const double figureMaxHeight = 240;
+
+  /// 题干里数据表每一列至少多宽：列数 × 这个宽度超过卡片宽度时，表格改为横向滑动。
+  /// 里面是文字和公式，尺寸要随字号缩放（`context.scaled`）。
+  static const double tableColumnMinWidth = 56;
+
   /// 讲题对话里 AI 卡片、学生气泡的最大宽度。
   static const double aiCardMaxWidth = 760;
   static const double studentBubbleMaxWidth = 520;

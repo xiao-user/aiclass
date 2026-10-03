@@ -42,20 +42,90 @@ class MathText extends StatelessWidget {
       ),
       MathSegment(:final latex, :final display) =>
         (display ? null : _plainSpan(latex, base)) ??
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: Math.tex(
-                latex,
-                mathStyle: display ? MathStyle.display : MathStyle.text,
-                textStyle: base,
-                onErrorFallback: (error) => Text(latex, style: base),
-              ),
-            ),
+            _mathSpan(latex, display, base),
       PendingMathSegment() => TextSpan(
         text: ' … ',
         style: base.copyWith(color: base.color?.withValues(alpha: 0.5)),
       ),
     };
+  }
+
+  /// 公式源码超过这个长度就允许在中间断行（`texBreak`）。再短的公式一行放得下，不值得拆。
+  static const _breakAbove = 14;
+
+  /// 复杂公式。比一行宽的公式会在运算符、逗号、分号处换行，每一段还放不下就整体缩小：
+  /// 不能让公式冲出容器（实测整个题库里有 4% 的题在 440 宽的题目卡里会溢出，字号 130% 时 21%）。
+  static InlineSpan _mathSpan(String latex, bool display, TextStyle base) {
+    final long = latex.length > _breakAbove;
+    final source = compatible(latex);
+    final math = Math.tex(
+      long ? withBreakPoints(source) : source,
+      mathStyle: display ? MathStyle.display : MathStyle.text,
+      textStyle: base,
+      // 嵌在文字里的组件，Flutter 自己会按系统字号放大；公式组件不能再放大一次（否则字号 130% 时
+      // 公式比旁边的文字大 1.3 倍，也是溢出的原因之一）
+      textScaleFactor: 1,
+      onErrorFallback: (error) => Text(latex, style: base),
+    );
+    final parts = long ? math.texBreak().parts : [math];
+    return TextSpan(
+      children: [
+        for (final part in parts)
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: part,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 试卷里常见、公式组件不认识的写法，换成它认识的：圆弧 `\overparen{AB}`（整个题库里有 18 道题用到）
+  /// 不换的话整条公式解析失败，显示成一长串源码。
+  @visibleForTesting
+  static String compatible(String latex) => latex.replaceAllMapped(
+    RegExp(r'\\(?:overparen|wideparen|overgroup)(?![a-zA-Z])'),
+    (_) => r'\widehat',
+  );
+
+  /// 在最外层的逗号、分号后面加 `\allowbreak`（TeX 自己只会在等号、加减号后面断行）。
+  /// 括号、`\left…\right`、花括号里面的不加：坐标 `A(-2, y_1)` 不该从中间断开。
+  @visibleForTesting
+  static String withBreakPoints(String latex) {
+    final out = StringBuffer();
+    var depth = 0;
+    var i = 0;
+    while (i < latex.length) {
+      final c = latex[i];
+      if (c == r'\') {
+        var end = i + 1;
+        if (end < latex.length && _letter.hasMatch(latex[end])) {
+          while (end < latex.length && _letter.hasMatch(latex[end])) {
+            end++;
+          }
+          final name = latex.substring(i + 1, end);
+          if (name == 'left') depth++;
+          if (name == 'right' && depth > 0) depth--;
+        } else if (end < latex.length) {
+          // \{ \} 是显示出来的集合花括号，像括号一样不拆开；\, \% 这类转义连同后面一个字符原样输出
+          if (latex[end] == '{') depth++;
+          if (latex[end] == '}' && depth > 0) depth--;
+          end++;
+        }
+        out.write(latex.substring(i, end));
+        i = end;
+        continue;
+      }
+      out.write(c);
+      if ('([{'.contains(c)) depth++;
+      if (')]}'.contains(c) && depth > 0) depth--;
+      if (depth == 0 && ',;，；、'.contains(c)) out.write(r'\allowbreak ');
+      i++;
+    }
+    return out.toString();
   }
 
   static final _simpleLatex = RegExp(r'^[0-9A-Za-z.,+\-=()<>% ]+$');
@@ -106,7 +176,7 @@ class MathDisplay extends StatelessWidget {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Math.tex(
-        latex,
+        MathText.compatible(latex),
         textStyle: textStyle,
         onErrorFallback: (error) => Text(latex, style: textStyle),
       ),

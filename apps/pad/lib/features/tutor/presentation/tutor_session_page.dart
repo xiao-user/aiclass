@@ -31,6 +31,9 @@ class TutorSessionPage extends ConsumerStatefulWidget {
 }
 
 class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
+  /// 竖屏 / 窄窗里，题目卡最多占窗口高度的多少。
+  static const _portraitCardShare = 0.38;
+
   final _scratch = InkController();
   late final TutorSessionRepository _sessions = ref.read(
     tutorSessionRepositoryProvider,
@@ -243,6 +246,9 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
                   child: ProblemCard(
                     problem: session.problem,
                     collapsed: problemCollapsed,
+                    // 带配图的长题展开后不能把对话区和输入区挤没：超出的在卡片里滚动
+                    maxHeight:
+                        MediaQuery.sizeOf(context).height * _portraitCardShare,
                     onToggle: () => setState(
                       () => _problemCollapsedByStudent = !problemCollapsed,
                     ),

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../../shared/domain/problem_text.dart';
 import '../../domain/tutor_protocol.dart';
 
 typedef SendInput = void Function(StudentInput input, String displayText);
@@ -95,21 +96,12 @@ class _TutorInputBarState extends State<TutorInputBar> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (choices.isNotEmpty) ...[
-            Wrap(
-              spacing: AppSpacing.s,
-              runSpacing: AppSpacing.s,
-              children: [
-                for (final choice in choices)
-                  AppButton.outline(
-                    onPressed: () => widget.onSend(
-                      StudentInput.choice(key: choice.key),
-                      '${choice.key.toUpperCase()}. ${choice.text}',
-                    ),
-                    child: MathText(
-                      '${choice.key.toUpperCase()}. ${choice.text}',
-                    ),
-                  ),
-              ],
+            _ChoiceList(
+              choices: choices,
+              onChoose: (choice) => widget.onSend(
+                StudentInput.choice(key: choice.key),
+                '${choice.key.toUpperCase()}. ${choice.text}',
+              ),
             ),
             const SizedBox(height: AppSpacing.m),
           ],
@@ -192,6 +184,80 @@ class _TutorInputBarState extends State<TutorInputBar> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 选项。都很短（一个数、简单的式子）就排成一排大按钮；只要有一个长的（整句话、长公式），
+/// 就改成一行一个整行的选项块：文字能换行，不会冲出屏幕（真题的选项常常是一整句话）。
+/// 选项很长、很多时，选项区最多占窗口高度的一部分，在里面滚动，留出对话区。
+class _ChoiceList extends StatelessWidget {
+  const _ChoiceList({required this.choices, required this.onChoose});
+
+  final List<InputChoice> choices;
+  final ValueChanged<InputChoice> onChoose;
+
+  /// 选项的大致宽度（以一个汉字的宽度为 1）不超过这么多，才排成一排按钮。
+  static const _compactWidth = 8.0;
+
+  /// 按钮左右的内边距和描边（`AppButtonSize.large`）。
+  static const _buttonSidePadding = (AppSpacing.xl + AppSizes.borderThin) * 2;
+
+  /// 整行选项块占窗口高度的比例上限。
+  static const _maxHeightShare = 0.4;
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = choices.every(
+      (c) => estimateTextWidth(c.text) <= _compactWidth,
+    );
+    if (compact) {
+      // AppButton 里的内容不能自己换行，所以给它一个不超过一行宽度的上限：再窄的窗口、再大的字号，
+      // 估算偏小的选项也只是文字换行或公式缩小，不会冲出去
+      return LayoutBuilder(
+        builder: (context, constraints) => Wrap(
+          spacing: AppSpacing.s,
+          runSpacing: AppSpacing.s,
+          children: [
+            for (final choice in choices)
+              AppButton.outline(
+                onPressed: () => onChoose(choice),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth - _buttonSidePadding,
+                  ),
+                  child: MathText(
+                    '${choice.key.toUpperCase()}. ${choice.text}',
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * _maxHeightShare,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final choice in choices)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.s),
+                child: ChoiceTile(
+                  selected: false,
+                  onTap: () => onChoose(choice),
+                  title: MathText(
+                    '${choice.key.toUpperCase()}. ${choice.text}',
+                    style: context.textStyles.bodyLarge,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

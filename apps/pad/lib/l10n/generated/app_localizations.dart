@@ -940,6 +940,30 @@ abstract class AppLocalizations {
   /// **'只用笔书写'**
   String get inkStylusOnly;
 
+  /// No description provided for @problemFigureLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'题目配图'**
+  String get problemFigureLabel;
+
+  /// No description provided for @problemFigureEnlarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'点按放大'**
+  String get problemFigureEnlarge;
+
+  /// No description provided for @problemFigureMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题的配图没能加载，可以重新拍一次'**
+  String get problemFigureMissing;
+
+  /// No description provided for @problemTablePlaceholder.
+  ///
+  /// In zh, this message translates to:
+  /// **'（表格）'**
+  String get problemTablePlaceholder;
+
   /// No description provided for @tutorTitle.
   ///
   /// In zh, this message translates to:
@@ -1983,6 +2007,66 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'服务模式'**
   String get devServiceMode;
+
+  /// No description provided for @devGateway.
+  ///
+  /// In zh, this message translates to:
+  /// **'网关地址与令牌'**
+  String get devGateway;
+
+  /// No description provided for @devGatewayAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'网关地址'**
+  String get devGatewayAddress;
+
+  /// No description provided for @devGatewayToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'访问令牌'**
+  String get devGatewayToken;
+
+  /// No description provided for @devGatewayTokenHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'网关开了令牌校验时必填；这是网关的访问令牌，不是模型密钥'**
+  String get devGatewayTokenHelper;
+
+  /// No description provided for @devGatewayTest.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试连接'**
+  String get devGatewayTest;
+
+  /// No description provided for @devGatewayDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get devGatewayDefault;
+
+  /// No description provided for @devGatewayOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接成功'**
+  String get devGatewayOk;
+
+  /// No description provided for @devGatewayOkAs.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接成功：{client}'**
+  String devGatewayOkAs(String client);
+
+  /// No description provided for @devGatewayUnauthorized.
+  ///
+  /// In zh, this message translates to:
+  /// **'连上了，但令牌不对，或者还没填'**
+  String get devGatewayUnauthorized;
+
+  /// No description provided for @devGatewayUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上这个地址：检查地址、网络，以及网关有没有在运行'**
+  String get devGatewayUnreachable;
 
   /// No description provided for @devModeMock.
   ///
