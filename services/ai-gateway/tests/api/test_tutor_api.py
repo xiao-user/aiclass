@@ -1,5 +1,6 @@
 """讲题接口：走完整的 HTTP + SSE。"""
 
+import copy
 import json
 
 import pytest
@@ -141,10 +142,10 @@ PLAN = {
 SHIRT = {"id": "prb_new", "stem": "一件衣服原价 200 元，打八折后售价是多少元？"}
 
 
-def generative_app(settings, *, solve_value="160", respond=()):
+def generative_app(settings, *, solve_value="160", respond=(), plans=(PLAN,)):
     reasoning = ScriptedModel(
         {
-            "讲题脚本": [json.dumps(PLAN, ensure_ascii=False)],
+            "讲题脚本": [json.dumps(p, ensure_ascii=False) for p in plans],
             "独立解出": [json.dumps({"final_answer": "160 元", "final_value": solve_value})],
         },
         name="test:reasoning",
@@ -177,13 +178,69 @@ async def test_new_problem_opens_immediately_then_uses_prepared_plan(settings):
         assert "便宜的钱" in blocks(wrong)[0]["markdown"]
 
 
+async def test_plan_with_answer_the_program_cannot_judge_is_sent_back_to_fix(settings):
+    # GLM-5.3-Flash 实测：数值答案写成了一句话。以前整个脚本作废，学生看到"暂时没准备好"
+    broken = copy.deepcopy(PLAN)
+    broken["steps"][1]["answer"]["value"] = "原价乘以 0.8 的结果"
+    app = generative_app(settings, plans=(broken, PLAN))
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
+        understood = await turn(client, "s1", {"type": "text", "text": "求售价"})
+    question = [b for b in blocks(understood) if b["type"] == "question"]
+    assert question[-1]["markdown"] == "打八折，就是把原价乘以多少？"
+
+
+async def test_numbers_written_as_json_numbers_are_accepted(settings):
+    # 模型常写成 "value": 160。只给一次回复：要是让它重写，就没有回复可用了
+    plan = copy.deepcopy(PLAN)
+    plan["steps"][1]["answer"]["value"] = 160
+    plan["steps"][1]["mistakes"][0]["answer"] = 40
+    plan["final_value"] = 160
+    app = generative_app(settings, plans=(plan,))
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
+        await turn(client, "s1", {"type": "text", "text": "求售价"})
+        await turn(client, "s1", {"type": "choice", "key": "a"})
+        wrong = await turn(client, "s1", {"type": "number", "value": "40"})
+    assert "便宜的钱" in blocks(wrong)[0]["markdown"]
+
+
+async def test_plan_with_several_final_values_is_used(settings):
+    # 螺钉螺母那类"各多少名"：两次求解都写 10, 12，比对时不能出错
+    plan = copy.deepcopy(PLAN)
+    plan["final_value"] = "10, 12"
+    app = generative_app(settings, plans=(plan,), solve_value="10, 12")
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
+        understood = await turn(client, "s1", {"type": "text", "text": "求售价"})
+    assert completed(understood)["awaiting"]["kind"] == "choice"
+    session = app.state.container.tutor.sessions.get("s1")
+    assert not session.engine.script.uncertain
+
+
+async def test_mistake_the_program_cannot_read_is_skipped(settings):
+    plan = copy.deepcopy(PLAN)
+    plan["steps"][1]["mistakes"].insert(0, {"answer": "200 减去便宜的钱", "feedback": "……"})
+    app = generative_app(settings, plans=(plan,))
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
+        await turn(client, "s1", {"type": "text", "text": "求售价"})
+        await turn(client, "s1", {"type": "choice", "key": "a"})
+        wrong = await turn(client, "s1", {"type": "number", "value": "40"})
+    # 认不出的那条跳过，其余常见错误照常有针对性反馈
+    assert "便宜的钱" in blocks(wrong)[0]["markdown"]
+
+
 async def test_disagreeing_solutions_mark_problem_uncertain(settings):
     app = generative_app(settings, solve_value="150")
     async with client_for(app) as client:
         await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-        await turn(client, "s1", {"type": "text", "text": "求售价"})
+        understood = await turn(client, "s1", {"type": "text", "text": "求售价"})
     session = app.state.container.tutor.sessions.get("s1")
     assert session.engine.script.uncertain
+    # 开场时课还没备好；备好的第一步前面告诉学生
+    texts = [b["markdown"] for b in blocks(understood)]
+    assert "不太有把握" in texts[-2] and texts[-1] == "打八折，就是把原价乘以多少？"
 
 
 async def test_off_script_input_is_answered_by_model_without_leaking(settings):

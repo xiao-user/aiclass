@@ -5,27 +5,33 @@ from __future__ import annotations
 import logging
 import threading
 from dataclasses import dataclass
+from typing import Any
 
 from fastapi import FastAPI
 
-from .api import recognitions, tutor
+from .api import admin, client, problems, recognitions, tutor
 from .api.errors import install_error_handlers
-from .bank import LocalQuestionBank
+from .bank import FIGURES_DIR, BankEntry, LocalQuestionBank, load_bank_dir, merge_entries
 from .config import Settings
 from .content import load_knowledge_points, load_scripted_problems
+from .figures import FigureLibrary
 from .harness import Harness
 from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
+from .ops import RateLimiter, ReviewLog, UsageMeter
 from .recognition.engines import DocumentEngine, FakeEngine, PaddleEngine
 from .recognition.files import FileStore
 from .recognition.service import (
     AutoExtractor,
     Extractor,
     LayoutExtractor,
+    PaddleFirstExtractor,
     RecognitionService,
     VlmExtractor,
 )
+from .tutor.planning import PlanCache, PlanService
 from .tutor.service import TutorService
+from .tutor.skills import knowledge_catalog_text
 
 log = logging.getLogger("aigateway")
 
@@ -37,7 +43,12 @@ class Container:
     tutor: TutorService
     recognition: RecognitionService
     files: FileStore
+    figures: FigureLibrary
     engine: DocumentEngine | None
+    usage: UsageMeter
+    limiter: RateLimiter
+    review: ReviewLog
+    bank_stats: dict[str, Any]
 
 
 def build_container(
@@ -46,17 +57,30 @@ def build_container(
     router: ModelRouter | None = None,
     engine: DocumentEngine | None = None,
 ) -> Container:
-    harness = Harness(router or ModelRouter.from_settings(settings), ToolRegistry(MATH_TOOLS))
+    usage = UsageMeter(settings.data_dir / "usage")
+    review = ReviewLog(settings.data_dir / "review" / "review.jsonl")
+    router = router or ModelRouter.from_settings(settings, meter=usage)
+    if router.meter is None:
+        router.meter = usage
+    harness = Harness(router, ToolRegistry(MATH_TOOLS))
+
     scripted = load_scripted_problems(settings.content_dir)
     knowledge = load_knowledge_points(settings.content_dir)
-    bank = LocalQuestionBank(scripted)
+    # 教研脚本题排在前面：同一道题两边都有时，以带脚本的为准
+    bank = LocalQuestionBank(
+        merge_entries(
+            [BankEntry(p.problem, script=p.script) for p in scripted],
+            load_bank_dir(settings.bank_dir),
+        )
+    )
     files = FileStore(settings.data_dir / "files", settings.files_ttl_days)
     files.cleanup()
+    figures = FigureLibrary(files, settings.bank_dir / FIGURES_DIR)
 
     if engine is None:
         if settings.ocr_engine == "fake":
             engine = FakeEngine()
-        elif settings.ocr_engine in ("paddle", "auto") and PaddleEngine.installed():
+        elif settings.ocr_engine in ("paddle", "auto", "paddle_first") and PaddleEngine.installed():
             engine = PaddleEngine(settings.ocr_model_size)
     extractor: Extractor
     layout = LayoutExtractor(engine) if engine is not None else None
@@ -65,18 +89,43 @@ def build_container(
         extractor = vlm
     elif settings.ocr_engine in ("paddle", "fake") and layout is not None:
         extractor = layout
+    elif settings.ocr_engine == "paddle_first":
+        extractor = PaddleFirstExtractor(layout, vlm)
     else:
-        extractor = AutoExtractor(layout, vlm)
+        extractor = AutoExtractor(vlm, layout)
 
+    plans = PlanService(
+        harness=harness,
+        catalog=knowledge_catalog_text(knowledge),
+        cache=PlanCache(
+            settings.data_dir / "plans",
+            ttl_days=settings.plan_cache_days,
+            memory_items=settings.plan_cache_memory_items,
+        ),
+        review=review,
+        verify_grace_s=settings.plan_verify_grace_s,
+        figures=figures,
+    )
+    tutor_service = TutorService(harness=harness, bank=bank, plans=plans, settings=settings)
     return Container(
         settings=settings,
         harness=harness,
-        tutor=TutorService(harness=harness, bank=bank, knowledge=knowledge, settings=settings),
+        tutor=tutor_service,
         recognition=RecognitionService(
-            extractor=extractor, bank=bank, files=files, harness=harness, knowledge=knowledge
+            extractor=extractor,
+            bank=bank,
+            files=files,
+            harness=harness,
+            knowledge=knowledge,
+            prefetch=tutor_service.prepare if settings.prepare_plan_on_recognition else None,
         ),
         files=files,
+        figures=figures,
         engine=engine,
+        usage=usage,
+        limiter=RateLimiter(),
+        review=review,
+        bank_stats=bank.stats(),
     )
 
 
@@ -88,36 +137,53 @@ def create_app(
 ) -> FastAPI:
     settings = settings or Settings()
     logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+        level=settings.log_level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    problems_found = settings.serving_problems()
+    if problems_found and settings.app_env == "prod":
+        raise RuntimeError("配置不能用于正式环境：" + "；".join(problems_found))
+    for problem in problems_found:
+        log.warning("config: %s", problem)
     container = build_container(settings, router=router, engine=engine)
 
     app = FastAPI(title="AI 学习机网关", version="0.1.0")
     app.state.container = container
     install_error_handlers(app)
     app.include_router(tutor.router)
+    app.include_router(problems.router)
     app.include_router(recognitions.router)
+    app.include_router(admin.router)
+    app.include_router(client.router)
 
     @app.get("/healthz")
     async def health() -> dict:
+        if settings.app_env == "prod":
+            # 正式环境不暴露模型、识题引擎这些配置
+            return {"status": "ok"}
         return {
             "status": "ok",
             "env": settings.app_env,
             "models": container.harness.router.describe(),
+            "model_problems": container.harness.router.health.report(),
             "ocr": {
                 "mode": settings.ocr_engine,
                 "engine": container.engine.name if container.engine else None,
             },
+            "bank": container.bank_stats,
         }
 
-    if isinstance(container.engine, PaddleEngine):
-        # 后台加载识题模型，第一次识题不用等
+    if isinstance(container.engine, PaddleEngine) and settings.ocr_engine in (
+        "paddle",
+        "paddle_first",
+    ):
+        # 后台加载识题模型，第一次识题不用等（auto 模式 paddle 只是备用，用到时再加载）
         threading.Thread(target=container.engine.warm_up, daemon=True).start()
 
     log.info(
-        "gateway ready: env=%s models=%s ocr=%s",
+        "gateway ready: env=%s models=%s ocr=%s bank=%s",
         settings.app_env,
         container.harness.router.describe() or "offline",
         container.engine.name if container.engine else "none",
+        container.bank_stats,
     )
     return app
