@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 from dataclasses import dataclass
 from functools import cached_property
@@ -35,10 +36,24 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_env: Literal["dev", "staging", "prod"] = "dev"
+    log_level: str = "INFO"
 
-    # dev：不校验令牌；token：只接受 AUTH_TOKENS 中的令牌（内测用，逗号分隔）
+    # dev：不校验令牌；token：只接受 AUTH_TOKENS 中的令牌（内测用）。
+    # AUTH_TOKENS 逗号分隔，每项写成「标签:令牌」（例如 ipad-liu:K3x...）或只写令牌；
+    # 标签用于限流、用量统计和日志，不会出现令牌本身。prod 环境必须是 token 模式
     auth_mode: Literal["dev", "token"] = "dev"
     auth_tokens: str = ""
+    # 管理接口（/v1/admin/*：用量、复核队列）的令牌；空着就不开放这些接口
+    admin_token: str = ""
+    # 网关前面有反向代理（docker compose 里的 Caddy）时设为 true：按 X-Forwarded-For 认客户端地址
+    trust_proxy: bool = False
+
+    # 限流：每个客户端每分钟的请求数，0 表示不限。heavy 指识题、开始讲题、备课预热这类要调用模型的接口
+    rate_limit_per_min: int = 120
+    rate_limit_heavy_per_min: int = 20
+    # 每日 token 预算（提示 + 输出，按服务器本地时间的自然日算），超了拒绝新的识题和讲题。0 表示不限
+    daily_token_budget: int = 0
+    daily_token_budget_per_client: int = 0
 
     # 各档位的模型，写成「服务商:模型名」，多个用逗号分隔，依次作为备用
     model_light: str = ""
@@ -47,14 +62,41 @@ class Settings(BaseSettings):
     # reasoning 档的推理程度（智谱的 reasoning_effort：max / high / low），空着按模型默认。
     # 智谱 GLM-5.3 默认 max：备课时 4000 个 token 全用来"想"，讲题脚本一个字没写出来
     model_reasoning_effort: str = ""
+    # verify 档：备课之外再独立解一遍题，两个答案对不上就提醒学生"没把握"。要比备课更仔细（评测：
+    # 难题上推理程度 high 比 low 正确率高得多），所以可以单独配模型和推理程度；不配就用 reasoning 档
+    model_verify: str = ""
+    model_verify_effort: str = ""
+    # 能看图的模型（服务商:模型名，逗号分隔）。出现在 MODEL_VISION 里的模型本来就能看图，不用重复写；
+    # 这里补充"主要当文字模型用、但也支持图片输入"的模型。带配图的题备课、解题时，图片只发给能看图的模型
+    model_image_capable: str = ""
     model_timeout_s: float = 60.0
+    # 首字超时：主模型这么久还没吐出第一个字，就换备用模型（0 = 只受 model_timeout_s 约束）。
+    # light 档回应学生要快（实测过 glm-4.7-flashx 偶尔 44 秒才回）；reasoning 档要先"想"，不设
+    model_first_chunk_light_s: float = 8.0
+    model_first_chunk_vision_s: float = 45.0
+    model_first_chunk_reasoning_s: float = 0.0
+    model_first_chunk_verify_s: float = 0.0
+    # 熔断：一个模型连续失败这么多次，冷却一段时间内先不用它，免得每个请求都等一遍超时
+    model_breaker_failures: int = 3
+    model_breaker_cooldown_s: float = 30.0
 
-    # 识题引擎：paddle / vlm / auto（paddle 为主、vlm 兜底）/ fake（测试）
-    ocr_engine: Literal["paddle", "vlm", "auto", "fake"] = "auto"
+    # 识题引擎：vlm 视觉大模型；paddle 本地 PaddleOCR；auto 视觉大模型为主、paddle（已安装时）备用；
+    # paddle_first 旧行为（paddle 为主、vlm 兜底）；fake 测试用
+    ocr_engine: Literal["paddle", "vlm", "auto", "paddle_first", "fake"] = "auto"
     # paddle 引擎的模型规格：mobile 快，server 准（适合 GPU 或 x86 服务器）
     ocr_model_size: Literal["mobile", "server"] = "mobile"
 
+    # 备课：同一道题备过课就存起来（内存 + DATA_DIR/plans），别的学生拍到同一题直接用
+    plan_cache_days: int = 30
+    plan_cache_memory_items: int = 500
+    # 识题得到单独一道题时，立刻在后台备课（学生确认题目、做完"读懂题意"的时间里就备好了）
+    prepare_plan_on_recognition: bool = True
+    # 备课完成后，最多再等第二意见这么多秒；还没来就先用备课结果，第二意见回来后再更新缓存和复核队列
+    plan_verify_grace_s: float = 20.0
+
     content_dir: Path = _REPO_ROOT / "apps" / "pad" / "assets" / "data"
+    # 题库（导入的题目 JSONL）；evals 里的评测题不在其中
+    bank_dir: Path = _SERVICE_ROOT / "content" / "bank"
     data_dir: Path = _SERVICE_ROOT / "data"
     files_ttl_days: int = 7
 
@@ -86,5 +128,28 @@ class Settings(BaseSettings):
         return found
 
     @property
-    def token_set(self) -> frozenset[str]:
-        return frozenset(t.strip() for t in self.auth_tokens.split(",") if t.strip())
+    def tokens(self) -> dict[str, str]:
+        """令牌 → 标签。没写标签的令牌，标签取令牌哈希的前几位（不暴露令牌）。"""
+        result: dict[str, str] = {}
+        for item in (i.strip() for i in self.auth_tokens.split(",")):
+            if not item:
+                continue
+            label, sep, token = item.partition(":")
+            if not sep:
+                token, label = item, f"client-{hashlib.sha256(item.encode()).hexdigest()[:6]}"
+            result[token.strip()] = label.strip() or "client"
+        return result
+
+    def serving_problems(self) -> list[str]:
+        """对外提供服务前必须解决的配置问题（prod 直接拒绝启动；其他环境只提醒）。"""
+        problems: list[str] = []
+        tokens = self.tokens
+        if self.app_env == "prod" and self.auth_mode != "token":
+            problems.append("APP_ENV=prod 必须同时设置 AUTH_MODE=token")
+        if self.auth_mode == "token" and not tokens:
+            problems.append("AUTH_MODE=token 需要在 AUTH_TOKENS 里至少写一个令牌")
+        if any(len(t) < 16 for t in tokens):
+            problems.append("AUTH_TOKENS 里有令牌短于 16 个字符（可用 openssl rand -hex 16 生成）")
+        if self.admin_token and self.admin_token in tokens:
+            problems.append("ADMIN_TOKEN 不能和学生令牌相同")
+        return problems
