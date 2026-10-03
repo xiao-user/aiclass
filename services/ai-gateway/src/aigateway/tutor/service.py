@@ -11,19 +11,17 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
 
-from ..bank import QuestionBank
+from ..bank import BankEntry, QuestionBank, Reference
 from ..config import Settings
-from ..content import KnowledgePoint
 from ..harness import GuardContext, Harness, KeywordModeration, Trace
 from ..harness.blocks import BlockClosed, BlockOpened, BlockText
 from ..harness.models.base import Tier
-from ..harness.tools.mathtools import MathError, equivalent
-from ..protocol.base import FeedbackTone, TutorCommand
+from ..protocol.base import FeedbackTone, Grade, TutorCommand
 from ..protocol.blocks import block_text
 from ..protocol.problem import Problem
 from ..protocol.tutor import (
@@ -45,18 +43,9 @@ from ..protocol.tutor import (
 )
 from .engine import TurnPlan, TutorEngine
 from .hint_policy import HintPolicy
+from .planning import PlanService, PreparedPlan
 from .script import TutorScript, offline_script, opening_intro, understand_step
-from .skills import (
-    PLAN_SKILL,
-    RESPOND_SKILL,
-    SOLVE_SKILL,
-    LessonPlan,
-    PlanInput,
-    RespondInput,
-    SolveResult,
-    knowledge_catalog_text,
-    plan_to_script,
-)
+from .skills import RESPOND_SKILL, RespondInput, plan_to_script
 
 log = logging.getLogger(__name__)
 
@@ -70,7 +59,10 @@ class TutorSession:
     context: TutorContext
     engine: TutorEngine
     source: Literal["bank", "generated", "offline"]
-    plan_task: asyncio.Task[TutorScript] | None = None
+    # 备课任务由 PlanService 持有、可能被几个会话共用：会话结束时不取消它
+    plan_task: asyncio.Future[PreparedPlan] | None = None
+    # 题库里的标准答案（只有标准答案、没有教研脚本的题）：备课结果要和它一致
+    reference: Reference | None = None
     planned: bool = True
     pending: tuple[str, Callable[[], None]] | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -108,9 +100,7 @@ class SessionStore:
     def _evict(self) -> None:
         now = time.monotonic()
         for key in [k for k, s in self._sessions.items() if now - s.touched > self._ttl_s]:
-            session = self._sessions.pop(key)
-            if session.plan_task:
-                session.plan_task.cancel()
+            del self._sessions[key]
 
 
 class TutorService:
@@ -119,13 +109,13 @@ class TutorService:
         *,
         harness: Harness,
         bank: QuestionBank,
-        knowledge: Sequence[KnowledgePoint],
+        plans: PlanService,
         settings: Settings,
         now: Callable[[], datetime] = datetime.now,
     ) -> None:
         self._harness = harness
         self._bank = bank
-        self._catalog = knowledge_catalog_text(knowledge)
+        self.plans = plans
         self._settings = settings
         self._now = now
         self._moderation = KeywordModeration()
@@ -137,9 +127,7 @@ class TutorService:
         if self._blocked(request.problem.stem):
             yield ErrorEvent(code="content_blocked", message="这个问题我帮不了你，我们回到学习上吧")
             return
-        old = self.sessions.pop(request.session_id)
-        if old and old.plan_task:
-            old.plan_task.cancel()
+        self.sessions.pop(request.session_id)
         session = self._create(request.session_id, request.problem, request.context)
         self.sessions.put(session)
         async with session.lock:
@@ -203,26 +191,35 @@ class TutorService:
 
     # ------------------------------------------------------------ 会话与脚本
 
+    def _lookup(self, problem: Problem) -> BankEntry | None:
+        entry = self._bank.by_id(problem.id)
+        if entry is None:
+            match = self._bank.search(problem.stem, [o.text for o in problem.options])
+            entry = match.entry if match else None
+        return entry
+
     def _create(
         self, session_id: str, problem: Problem, context: TutorContext, *, background: bool = True
     ) -> TutorSession:
-        entry = self._bank.by_id(problem.id)
-        if entry is None:
-            match = self._bank.search(problem.stem)
-            entry = match.entry if match else None
+        entry = self._lookup(problem)
+        reference: Reference | None = None
         if entry is not None:
-            script, source = entry.script, "bank"
             if not problem.knowledge_point_ids:
                 problem = problem.model_copy(
                     update={"knowledge_point_ids": entry.problem.knowledge_point_ids}
                 )
+            if entry.problem.figures and not problem.figures:
+                # 题库里这道题有配图，客户端交来的没带（图片没下载成功之类）：以题库的为准，模型要看图
+                problem = problem.model_copy(update={"figures": entry.problem.figures})
+            if entry.script is not None:
+                script, source = entry.script, "bank"
+            elif self._harness.available(Tier.reasoning):
+                # 题库里只有标准答案：脚本现场备课，答案必须和标准答案一致（ai-gateway.md 5.2）
+                script, source, reference = _opening_script(), "generated", entry.reference
+            else:
+                script, source = offline_script(), "offline"
         elif self._harness.available(Tier.reasoning):
-            script = TutorScript(
-                intro=opening_intro(),
-                steps=[understand_step()],
-                summary=offline_script().summary,
-            )
-            source = "generated"
+            script, source = _opening_script(), "generated"
         else:
             script, source = offline_script(), "offline"
 
@@ -234,32 +231,25 @@ class TutorService:
             now=self._now,
             assist_available=self._harness.available(Tier.light),
         )
-        session = TutorSession(session_id, problem, context, engine, source)
+        session = TutorSession(session_id, problem, context, engine, source, reference=reference)
         if source == "generated":
             session.planned = False
             if background:
-                session.plan_task = asyncio.create_task(
-                    self._prepare_plan(session_id, problem, context)
+                session.plan_task = self.plans.ensure(
+                    problem, context.grade.value, reference, session_id
                 )
         log.info("tutor session %s: source=%s", session_id, source)
         return session
 
-    async def _prepare_plan(
-        self, session_id: str, problem: Problem, context: TutorContext
-    ) -> TutorScript:
-        """备课 + 独立解题交叉比对（ai-gateway.md 5.2、5.6）。"""
-        data = PlanInput(problem, context.grade.value, self._catalog)
-        plan, solved = await asyncio.gather(
-            self._harness.run(PLAN_SKILL, data, trace=Trace("tutor.plan", session_id=session_id)),
-            self._harness.run(
-                SOLVE_SKILL, data, trace=Trace("problem.solve", session_id=session_id)
-            ),
-            return_exceptions=True,
-        )
-        if isinstance(plan, BaseException):
-            raise plan
-        script = plan_to_script(plan, problem)
-        return replace(script, uncertain=_disagree(plan, solved))
+    def prepare(self, problem: Problem, grade: Grade) -> bool:
+        """预热备课：学生还没点"开始讲题"，先把课备好。题库脚本题、没有模型时用不着，返回 False。"""
+        if self._blocked(problem.stem) or not self._harness.available(Tier.reasoning):
+            return False
+        entry = self._lookup(problem)
+        if entry is not None and entry.script is not None:
+            return False
+        self.plans.prepare(problem, grade.value, entry.reference if entry else None)
+        return True
 
     async def _await_plan(self, session: TutorSession) -> AsyncIterator[TutorEvent]:
         task = session.plan_task
@@ -271,10 +261,13 @@ class TutorService:
         script: TutorScript | None = None
         try:
             if session.plan_task is None:
-                session.plan_task = asyncio.create_task(
-                    self._prepare_plan(session.id, session.problem, session.context)
+                session.plan_task = self.plans.ensure(
+                    session.problem, session.context.grade.value, session.reference, session.id
                 )
-            script = await asyncio.wait_for(asyncio.shield(session.plan_task), PLAN_TIMEOUT_S)
+            prepared = await asyncio.wait_for(asyncio.shield(session.plan_task), PLAN_TIMEOUT_S)
+            script = replace(
+                plan_to_script(prepared.plan, session.problem), uncertain=prepared.uncertain
+            )
         except Exception as error:
             log.warning("plan failed for %s: %r", session.id, error)
         if script is None:
@@ -343,6 +336,7 @@ class TutorService:
             step_hints=tuple(step.hints[:1]),
             awaiting=step.awaiting,
             student_text=plan.assist.student_text,
+            has_figure=bool(session.problem.figures),
         )
         guard = GuardContext(protected=engine.protected_answers(), public_text=session.problem.stem)
         produced = False
@@ -390,6 +384,13 @@ class TutorService:
         return self._moderation.check(text, GuardContext()).action == "block"
 
 
+def _opening_script() -> TutorScript:
+    """现场备课的题：先开场、问"读懂题意"，脚本的其余部分备好后接上（ai-gateway.md 5.3）。"""
+    return TutorScript(
+        intro=opening_intro(), steps=[understand_step()], summary=offline_script().summary
+    )
+
+
 def _advances(student_input: StudentInput) -> bool:
     """会让讲题往前推进的输入：处理前必须先备好课。"""
     if isinstance(student_input, HintRequestInput):
@@ -398,15 +399,6 @@ def _advances(student_input: StudentInput) -> bool:
         isinstance(student_input, CommandInput)
         and student_input.command in (TutorCommand.dont_understand, TutorCommand.rephrase)
     )
-
-
-def _disagree(plan: LessonPlan, solved: SolveResult | BaseException) -> bool:
-    if isinstance(solved, BaseException) or not plan.final_value or not solved.final_value:
-        return False
-    try:
-        return not equivalent(plan.final_value, solved.final_value)
-    except MathError:
-        return plan.final_value.strip() != solved.final_value.strip()
 
 
 def _feedback(markdown: str) -> dict[str, Any]:

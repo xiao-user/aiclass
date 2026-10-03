@@ -1,0 +1,122 @@
+"""备课结果的程序校验（docs/tech/ai-gateway.md 5.2）：能自动纠正的照收，判不了的让模型改。"""
+
+import pytest
+from pydantic import ValidationError
+
+from aigateway.protocol.problem import Problem, ProblemOption
+from aigateway.tutor.answers import ExpressionAnswer
+from aigateway.tutor.skills import LessonPlan, PlannedAnswer, _accept, plan_to_script
+
+
+def test_expression_marked_as_number_is_judged_as_expression():
+    # GLM-5.3-Flash 实测：问"用 x 表示生产螺母的人数"，答案 22-x 却标成 number
+    answer = PlannedAnswer.model_validate({"kind": "number", "value": "22-x"})
+    assert answer.kind == "expression"
+    assert isinstance(_accept(answer), ExpressionAnswer)
+
+
+def test_json_number_is_accepted_as_value():
+    assert PlannedAnswer.model_validate({"kind": "number", "value": -11}).value == "-11"
+
+
+def test_extra_method_points_and_mistakes_are_dropped():
+    step = {
+        "phase": "answer",
+        "question": "x 等于多少？",
+        "answer": {"kind": "number", "value": "-11"},
+        "hints": ["去分母", "移项"],
+        "mistakes": [{"answer": str(n), "feedback": "再算算"} for n in range(5)],
+        "on_correct": "对！",
+    }
+    plan = LessonPlan.model_validate(
+        {
+            "steps": [step],
+            "final_answer": "x=-11",
+            "summary_title": "解含分母的方程",
+            "method_points": ["去分母", "去括号", "移项", "系数化为 1", "验算"],
+        }
+    )
+    assert plan.method_points == ["去分母", "去括号", "移项", "系数化为 1"]
+    assert len(plan.steps[0].mistakes) == 3
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"kind": "number", "value": "原价乘以 0.8 的结果"},
+        {"kind": "number", "value": "10, 12"},
+        {"kind": "choice", "value": "c", "choices": [{"key": "a", "text": "0.8"}]},
+    ],
+)
+def test_answer_the_program_cannot_judge_is_rejected(answer):
+    # 校验失败时 Harness 会带着错误让模型改一次
+    with pytest.raises(ValidationError):
+        PlannedAnswer.model_validate(answer)
+
+
+# ---------------------------------------------------------------- 选择题的最后一步用题目自己的选项
+
+
+def choice_plan(final_choices: list[dict]) -> LessonPlan:
+    return LessonPlan.model_validate(
+        {
+            "steps": [
+                {
+                    "phase": "strategy",
+                    "question": "这是在作哪个角的平分线？",
+                    "answer": {
+                        "kind": "choice",
+                        "value": "a",
+                        "choices": [{"key": "a", "text": "顶角"}, {"key": "b", "text": "底角"}],
+                    },
+                    "hints": ["看弧的位置。", "弧在顶点上。"],
+                    "on_correct": "对。",
+                },
+                {
+                    "phase": "answer",
+                    "question": "∠DAC 是多少度？",
+                    "answer": {"kind": "choice", "value": "c", "choices": final_choices},
+                    "hints": ["顶角是 70°。", "平分后是一半。"],
+                    "on_correct": "对！",
+                },
+            ],
+            "final_answer": "选 C",
+            "final_value": "c",
+            "summary_title": "角平分线",
+            "method_points": ["角平分线"],
+        }
+    )
+
+
+BANK_PROBLEM = Problem(
+    id="cmm-4215",
+    stem="如图，求 $\\angle DAC$ 的度数为（　　）",
+    options=[
+        ProblemOption(key=k, text=f"$ {n}^{{\\circ}} $".replace(" ", ""))
+        for k, n in zip("abcd", (45, 40, 35, 30), strict=True)
+    ],
+)
+
+
+def test_final_choice_step_shows_the_problems_own_options_verbatim():
+    # 模型抄选项时改写了写法（$35^\circ$ 而不是 $35^{\circ}$）、字母大小写不同：以题目的为准
+    copied = [
+        {"key": k.upper(), "text": f"${n}^\\circ$"}
+        for k, n in zip("abcd", (45, 40, 35, 30), strict=True)
+    ]
+    script = plan_to_script(choice_plan(copied), BANK_PROBLEM)
+    shown = [(c.key, c.text) for c in script.steps[-1].awaiting.choices]
+    assert shown == [(o.key, o.text) for o in BANK_PROBLEM.options]
+    # 中间步骤的选项（模型自己出的）不动
+    assert [c.text for c in script.steps[0].awaiting.choices] == ["顶角", "底角"]
+
+
+def test_options_with_different_letters_are_left_as_the_model_wrote_them():
+    # 模型少写了一个选项：字母对不上，不强行替换（替换了正确选项的字母可能就不对了）
+    three = [
+        {"key": "a", "text": "$45^\\circ$"},
+        {"key": "b", "text": "$40^\\circ$"},
+        {"key": "c", "text": "$35^\\circ$"},
+    ]
+    script = plan_to_script(choice_plan(three), BANK_PROBLEM)
+    assert [c.key for c in script.steps[-1].awaiting.choices] == ["a", "b", "c"]

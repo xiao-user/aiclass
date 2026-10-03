@@ -8,7 +8,7 @@ import asyncio
 import logging
 import re
 import secrets
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -24,6 +24,7 @@ from ..harness.skill import Skill, student_content
 from ..protocol.base import Grade
 from ..protocol.problem import (
     PageImage,
+    Problem,
     ProblemOption,
     RecognitionInfo,
     RecognitionResponse,
@@ -85,9 +86,37 @@ class VlmExtractor:
 
 
 class AutoExtractor:
-    """版面引擎为主，视觉大模型兜底：没切出题，或平均置信度低于阈值时改用视觉大模型。"""
+    """视觉大模型为主，本地版面引擎（PaddleOCR，装了才有）备用：
+    视觉大模型不可用、出错，或者一道题都没读出来时，改用版面引擎。
+
+    实测同一页练习册：视觉大模型（GLM-5.3-Flash）题号、公式、配图位置都读对了，7～12 秒；
+    PaddleOCR 把公式认成 `1^^{2}`、`11+3`（docs/tech/ai-gateway.md 6.2）。
+    """
 
     name = "auto"
+
+    def __init__(self, primary: VlmExtractor | None, fallback: LayoutExtractor | None) -> None:
+        self._primary = primary
+        self._fallback = fallback
+
+    async def extract(self, image: np.ndarray, *, mode: Mode) -> Extraction:
+        if self._primary is not None and self._primary.available:
+            try:
+                read = await self._primary.extract(image, mode=mode)
+                if read.drafts or self._fallback is None:
+                    return read
+            except (SkillError, ModelUnavailableError) as error:
+                log.warning("vlm read failed: %s", error)
+        if self._fallback is None:
+            raise EngineUnavailableError("no recognition engine available")
+        return await self._fallback.extract(image, mode=mode)
+
+
+class PaddleFirstExtractor:
+    """版面引擎为主，视觉大模型兜底：没切出题，或平均置信度低于阈值时改用视觉大模型
+    （OCR_ENGINE=paddle_first，auto 改成视觉大模型为主之前的行为）。"""
+
+    name = "paddle_first"
 
     def __init__(
         self,
@@ -172,6 +201,7 @@ class RecognitionService:
         files: FileStore,
         harness: Harness,
         knowledge: Sequence[KnowledgePoint],
+        prefetch: Callable[[Problem, Grade], object] | None = None,
     ) -> None:
         self._extractor = extractor
         self._bank = bank
@@ -179,6 +209,8 @@ class RecognitionService:
         self._harness = harness
         self._knowledge = list(knowledge)
         self._knowledge_ids = {p.id for p in self._knowledge}
+        # 识到单独一道题时通知讲题服务预热备课（ai-gateway.md 5.8）
+        self._prefetch = prefetch
 
     async def recognize(
         self, data: bytes, *, mode: Mode, grade: Grade | None = None
@@ -205,6 +237,14 @@ class RecognitionService:
             mode,
             extraction.rectified,
         )
+        # 单题模式识到一道题：学生多半马上就要讲，趁他确认题目的时间先备课
+        if (
+            self._prefetch is not None
+            and grade is not None
+            and mode == "single"
+            and len(problems) == 1
+        ):
+            self._prefetch(problems[0], grade)
         return RecognitionResponse(problems=problems, page=page_info)
 
     def _to_problem(
@@ -232,14 +272,15 @@ class RecognitionService:
         info = RecognitionInfo(
             label=draft.label, section=draft.section, region=region, confidence=draft.confidence
         )
-        match = self._bank.search(draft.stem)
+        match = self._bank.search(draft.stem, [text for _, text in draft.options])
         if match is not None:
-            # 命中题库：用教研校对过的题干和答案讲解
+            # 命中题库：用校对过的题干、标准答案和配图讲解（题库的图是干净的原图，和标准答案对得上；
+            # 照片裁出来的图只在题库题没有配图时留着）
             base = match.entry.problem
             return RecognizedProblem(
                 **base.model_dump(exclude={"figures", "bank_hit", "grade"}),
                 grade=base.grade or grade,
-                figures=figures or base.figures,
+                figures=base.figures or figures,
                 bank_hit=True,
                 recognition=info,
             )

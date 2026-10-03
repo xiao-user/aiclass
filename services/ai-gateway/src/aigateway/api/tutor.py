@@ -8,17 +8,19 @@ from fastapi import APIRouter, Depends, Response
 from fastapi.responses import StreamingResponse
 
 from ..protocol.tutor import RestoreSessionRequest, SendInputRequest, StartSessionRequest
-from .deps import get_container, require_auth
+from .deps import get_container, rate_limit, rate_limit_heavy, require_auth, require_budget
 from .sse import sse_response
 
 if TYPE_CHECKING:
     from ..main import Container
 
-router = APIRouter(prefix="/v1/tutor/sessions", dependencies=[Depends(require_auth)])
+router = APIRouter(
+    prefix="/v1/tutor/sessions", dependencies=[Depends(require_auth), Depends(rate_limit)]
+)
 ContainerDep = Annotated["Container", Depends(get_container)]
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(rate_limit_heavy), Depends(require_budget)])
 async def start_session(body: StartSessionRequest, container: ContainerDep) -> StreamingResponse:
     return sse_response(container.tutor.start(body), container.settings.heartbeat_s)
 

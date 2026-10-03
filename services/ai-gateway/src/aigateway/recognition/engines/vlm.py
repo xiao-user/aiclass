@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Literal
 
@@ -74,22 +75,42 @@ READ_SKILL = Skill[ReadInput, ReadResult](
 )
 
 
+# 题干开头的印刷题号："7."、"7、"、"第 7 题"之类；"3.5 加上……"里的 3.5 是数，不是题号
+_LEADING_LABEL = re.compile(
+    r"^\s*(?:第\s*(\d{1,3})\s*题\s*[\.．、:：]?|(\d{1,3})\s*[\.．、](?!\d))\s*"
+)
+
+
+def split_label(label: str | None, stem: str) -> tuple[str | None, str]:
+    """题号单独放在 label 里，题干里不带。模型常把题号留在题干开头、label 空着：这里补回来。"""
+    label = (label or "").strip() or None
+    found = _LEADING_LABEL.match(stem)
+    number = (found.group(1) or found.group(2)) if found else None
+    if found and label in (None, number):
+        return number, stem[found.end() :].strip()
+    return label, stem.strip()
+
+
 def drafts_from_read(result: ReadResult, width: int, height: int) -> list[QuestionDraft]:
     def box(values: list[int]) -> tuple[float, float, float, float]:
         x0, y0, x1, y1 = (max(0, min(1000, v)) / 1000 for v in values)
         return (x0 * width, y0 * height, x1 * width, y1 * height)
 
-    return [
-        QuestionDraft(
-            stem=q.stem.strip(),
-            type=ProblemType(q.type),
-            options=[(o.key.lower(), o.text.strip()) for o in q.options],
-            label=q.label,
-            section=q.section,
-            bbox=box(q.box),
-            figure_boxes=[box(b) for b in q.figure_boxes if len(b) == 4],
-            confidence=q.confidence,
+    drafts = []
+    for q in result.questions:
+        label, stem = split_label(q.label, q.stem)
+        if not stem:
+            continue
+        drafts.append(
+            QuestionDraft(
+                stem=stem,
+                type=ProblemType(q.type),
+                options=[(o.key.lower(), o.text.strip()) for o in q.options],
+                label=label,
+                section=q.section,
+                bbox=box(q.box),
+                figure_boxes=[box(b) for b in q.figure_boxes if len(b) == 4],
+                confidence=q.confidence,
+            )
         )
-        for q in result.questions
-        if q.stem.strip()
-    ]
+    return drafts

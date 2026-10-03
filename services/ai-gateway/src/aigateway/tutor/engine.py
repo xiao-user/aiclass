@@ -57,6 +57,10 @@ def _feedback(tone: FeedbackTone, markdown: str) -> dict[str, Any]:
     return {"type": "feedback", "tone": tone.value, "markdown": markdown}
 
 
+# 两次求解对不上时告诉学生（ai-gateway.md 5.6）
+UNCERTAIN_NOTICE = "这道题我不太有把握，讲完以后建议再问问老师。"
+
+
 class TutorEngine:
     def __init__(
         self,
@@ -134,9 +138,7 @@ class TutorEngine:
     def plan_start(self) -> TurnPlan:
         blocks: list[Any] = [*self.script.intro]
         if self.script.uncertain:
-            blocks.append(
-                _feedback(FeedbackTone.neutral, "这道题我不太有把握，讲完以后建议再问问老师。")
-            )
+            blocks.append(_feedback(FeedbackTone.neutral, UNCERTAIN_NOTICE))
         return self._plan(status="正在看题…", blocks=[*blocks, *self.step.ask])
 
     def plan(self, input: StudentInput) -> TurnPlan:
@@ -167,10 +169,15 @@ class TutorEngine:
 
     def extend(self, tail: TutorScript) -> None:
         """把备课结果接在现有步骤之后（ai-gateway.md 5.3）。"""
+        steps = list(tail.steps)
+        if tail.uncertain and steps:
+            # 开场时课还没备好，没法提前说"没把握"：放在备好的第一步前面
+            notice = _feedback(FeedbackTone.neutral, UNCERTAIN_NOTICE)
+            steps[0] = replace(steps[0], ask=[notice, *steps[0].ask])
         self.script = replace(
             tail,
             intro=self.script.intro,
-            steps=[*self.script.steps, *tail.steps],
+            steps=[*self.script.steps, *steps],
         )
 
     def checkpoint(self) -> Callable[[], None]:

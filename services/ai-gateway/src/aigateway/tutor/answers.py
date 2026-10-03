@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
 
-from ..harness.tools.mathtools import MathError, equivalent
+from ..harness.tools.mathtools import MathError, equivalent, evaluate
 from ..protocol.tutor import ChoiceInput, NumberInput, StudentInput, TextInput
 
 
@@ -132,9 +132,30 @@ _FRACTION = re.compile(r"^(-?\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)$")
 _DECIMAL = re.compile(r"^-?\d+(?:\.\d+)?$")
 
 
+# 含根号、π、乘方、乘号的数值答案（4√6、5π、2.5×10^4）：学生用符号键输入，交给 SymPy 算出数值再比。
+# 这是网关的扩展（客户端模拟服务的 answer_matcher 只认小数和分数；演示题里没有这类答案）
+_SYMBOLIC = re.compile(r"[√π^×÷·]|\\(?:sqrt|pi|frac|times|cdot|div)|sqrt|pi")
+# 末尾的单位：只认常见单位用字（米、厘、平方、元、度……），"π是什么"这样的一句话不是数
+_UNIT_TAIL = re.compile(r"[米厘分毫千公里元角度个人块平方立升克秒时天岁次本件只条张辆顷吨斤]+$")
+
+
+def _symbolic_number(text: str) -> float | None:
+    try:
+        _, decimal = evaluate(_UNIT_TAIL.sub("", text))  # "4√6米" 去掉单位再算
+    except MathError:
+        return None
+    return decimal
+
+
 def parse_student_number(raw: str) -> float | None:
-    """解析学生输入的数字：支持全角字符、负号、小数、分数（3/4）、带单位（96元）。"""
-    s = _TRAILING_UNIT.sub("", normalize_answer(raw))
+    """解析学生输入的数字：支持全角字符、负号、小数、分数（3/4）、带单位（96元），
+    以及带根号、π、乘方的写法（4√6、5π、2.5×10^4）。"""
+    normalized = normalize_answer(raw)
+    if _SYMBOLIC.search(normalized):
+        value = _symbolic_number(normalized)
+        if value is not None:
+            return value
+    s = _TRAILING_UNIT.sub("", normalized)
     if not s:
         return None
     fraction = _FRACTION.match(s)

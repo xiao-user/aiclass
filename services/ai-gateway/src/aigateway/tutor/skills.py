@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..harness.guards import AnswerLeakGuard, KeywordModeration
 from ..harness.models.base import ChatMessage, Tier
@@ -27,12 +27,17 @@ from .script import ScriptMistake, ScriptStep, ScriptSummary, ScriptVariant, Tut
 # ---------------------------------------------------------------- 备课：生成讲题脚本
 
 
-class PlannedChoice(BaseModel):
+class _ModelOutput(BaseModel):
+    # 模型常把该写成字符串的数写成 JSON 数字（"value": 6）：照收，免得为这个重写一遍（多等 15～25 秒）
+    model_config = ConfigDict(coerce_numbers_to_str=True)
+
+
+class PlannedChoice(_ModelOutput):
     key: str = Field(description="小写字母 a、b、c……")
     text: str
 
 
-class PlannedAnswer(BaseModel):
+class PlannedAnswer(_ModelOutput):
     kind: Literal["number", "choice", "expression", "text"] = Field(
         description="number：一个数；choice：选择；expression：式子或方程；text：一句话（尽量少用）"
     )
@@ -43,13 +48,22 @@ class PlannedAnswer(BaseModel):
     unit: str | None = Field(default=None, description="数值的单位，例如 元")
     choices: list[PlannedChoice] = Field(default_factory=list, description="choice 时的选项")
 
+    @model_validator(mode="after")
+    def _judgeable(self) -> PlannedAnswer:
+        # 模型常把带字母的答案（22-x、n）标成 number：其实是式子，按式子判，不用为这个重写一遍
+        if self.kind == "number" and _is_expression(self.value):
+            self.kind = "expression"
+        # 程序要能判对错（数值算得出来、正确选项在选项里）；不能判时 Harness 带着错误让模型改一次
+        _accept(self)
+        return self
 
-class PlannedMistake(BaseModel):
+
+class PlannedMistake(_ModelOutput):
     answer: str = Field(description="一个常见的错误答案（与 value 同样的写法）")
     feedback: str = Field(description="针对这个错误的反馈：指出错在哪里，但不给出正确结果")
 
 
-class PlannedStep(BaseModel):
+class PlannedStep(_ModelOutput):
     phase: Literal["strategy", "solve", "answer"]
     question: str = Field(description="问学生的问题，不能包含这一步的答案")
     answer: PlannedAnswer
@@ -61,19 +75,26 @@ class PlannedStep(BaseModel):
     mistakes: list[PlannedMistake] = Field(default_factory=list, max_length=3)
     on_correct: str = Field(description="答对后的一句话反馈，可以点出这一步的要点")
 
+    @field_validator("mistakes", mode="before")
+    @classmethod
+    def _first_mistakes(cls, value: object) -> object:
+        # 常见错误写多了：留前几条，不为这个重写一遍
+        return _first(value, 3)
 
-class PlannedVariant(BaseModel):
+
+class PlannedVariant(_ModelOutput):
     stem: str = Field(description="同类题的题干：同一种方法，换数字或情境")
     question: str
     answer: PlannedAnswer
     solution_steps: list[str] = Field(min_length=1, description="学生做错两次后展示的讲解步骤")
 
 
-class LessonPlan(BaseModel):
+class LessonPlan(_ModelOutput):
     steps: list[PlannedStep] = Field(min_length=1, max_length=6)
     final_answer: str = Field(description="最终答案的完整表述，例如：标价是 120 元")
     final_value: str | None = Field(
-        default=None, description="最终答案的数值或式子，用于程序验算，例如 120"
+        default=None,
+        description="最终答案的数值或式子，用于程序验算，例如 120；选择题填正确选项的 key（小写字母）",
     )
     summary_title: str = Field(description="方法卡标题，例如：打折销售问题")
     method_points: list[str] = Field(min_length=1, max_length=4)
@@ -81,12 +102,35 @@ class LessonPlan(BaseModel):
     knowledge_point_ids: list[str] = Field(default_factory=list)
     variant: PlannedVariant | None = None
 
+    @field_validator("method_points", mode="before")
+    @classmethod
+    def _first_points(cls, value: object) -> object:
+        # 方法要点写多了（实测写了 5 条）：留前 4 条，不为这个重写一遍
+        return _first(value, 4)
+
+
+def _first(value: object, limit: int) -> object:
+    return value[:limit] if isinstance(value, list) else value
+
+
+@dataclass(frozen=True)
+class ReferenceInfo:
+    """题库里的标准答案和解析：只给备课模型看，最终答案必须与它一致。"""
+
+    answer: str  # 选择题是正确选项的 key，其他是数值或式子
+    analysis: str | None = None
+
 
 @dataclass(frozen=True)
 class PlanInput:
     problem: Problem
     grade: str
     knowledge_catalog: str  # "id：名称" 每行一个
+    reference: ReferenceInfo | None = None
+    # 上一版备课被程序挑出的问题（例如提问里写出了答案），请模型重新设计时改掉
+    feedback: str | None = None
+    # 题目配图（data URL），随消息一起发给能看图的模型；题目有配图而这里是空的，说明图片没能提供
+    figures: tuple[str, ...] = ()
 
 
 PLAN_INSTRUCTIONS = """\
@@ -98,19 +142,47 @@ PLAN_INSTRUCTIONS = """\
 4. 数值答案必须精确。不确定时调用 calc 或 solve 工具验算。
 5. mistakes 写学生最常见的错误答案（例如用错了基准量），feedback 指出错在哪里但不给正确结果。
 6. variant 出一道同类题：同一种方法，换数字或情境，答案最好是一个数。
-7. knowledge_point_ids 只能从给出的知识点目录中选。"""
+7. knowledge_point_ids 只能从给出的知识点目录中选。
+8. 选择题：最后一步 answer.kind=choice，value 是正确选项的 key（小写字母，选项见题目）；final_value 也填这个 key。
+9. 如果题目后附有「参考解答」，你的最终答案必须与参考答案一致；解析只是帮你弄清解法，讲题脚本仍要设计成一步步引导学生，不能把解析直接抄给学生。"""
 
 
 def _plan_messages(data: PlanInput) -> list[ChatMessage]:
     problem = data.problem
     options = "\n".join(f"{o.key.upper()}. {o.text}" for o in problem.options)
+    reference = ""
+    if data.reference is not None:
+        # 题库里的参考解答是我们自己审过的内容，不是学生写的
+        analysis = f"参考解析：{data.reference.analysis}\n" if data.reference.analysis else ""
+        reference = (
+            f"\n[参考解答开始]\n参考答案：{data.reference.answer}\n{analysis}[参考解答结束]\n"
+        )
     return [
-        ChatMessage.user(
+        ChatMessage.user_with_images(
             f"年级：{data.grade}\n"
             f"知识点目录：\n{data.knowledge_catalog}\n\n"
             + student_content("题目", problem.stem + (f"\n{options}" if options else ""))
+            + _figure_note(problem, data.figures)
+            + reference
+            + (f"\n{data.feedback}\n" if data.feedback else ""),
+            data.figures,
         )
     ]
+
+
+def _figure_note(problem: Problem, attached: tuple[str, ...]) -> str:
+    """题目带配图时说明图在哪、怎么用；图是题目的一部分，不是装饰。"""
+    if not problem.figures:
+        return ""
+    if attached:
+        return (
+            f"\n这道题配有 {len(problem.figures)} 张图，已附在消息前面。图是题目的一部分：图中标出的点、线、"
+            "角、数据都是已知条件。脚本里提到图时，用图上标的字母或位置，学生看到的是同一张图。\n"
+        )
+    return (
+        "\n这道题配有图，但图片没能提供给你：只用题干文字里写明的条件，不要编造图中的内容；"
+        "题干说不清的地方，用选择题或不依赖图的问法。\n"
+    )
 
 
 PLAN_SKILL = Skill[PlanInput, LessonPlan](
@@ -123,25 +195,35 @@ PLAN_SKILL = Skill[PlanInput, LessonPlan](
     temperature=0.2,
     # 讲题脚本本身两三千个 token；会"思考"的模型还要先想一阵，留够余量
     max_tokens=8000,
-    max_steps=6,
+    # 验算几轮 + 最后作答；输出的 JSON 偶尔有引号没转义之类的语法错误，最多让模型改两次
+    # （106 道题评测里，改一次仍不合格的有 1～2%）
+    max_steps=8,
+    max_repairs=2,
 )
 
 
-class SolveResult(BaseModel):
+class SolveResult(_ModelOutput):
     final_answer: str
-    final_value: str | None = Field(default=None, description="最终答案的数值或式子")
+    final_value: str | None = Field(
+        default=None, description="最终答案的数值或式子；选择题填正确选项的 key（小写字母）"
+    )
 
 
 SOLVE_SKILL = Skill[PlanInput, SolveResult](
     name="problem.solve",
-    tier=Tier.reasoning,
-    instructions="独立解出这道初中数学题，给出最终答案。可以调用 calc、solve 工具验算。",
+    tier=Tier.verify,
+    instructions="独立解出这道初中数学题，给出最终答案。可以调用 calc、solve 工具验算。"
+    "选择题的 final_value 填正确选项的 key（小写字母），其他题填数值或式子。",
     build_messages=_plan_messages,
     output=SolveResult,
     tools=("calc", "solve"),
     temperature=0.0,
-    max_tokens=2000,
+    # 推理程度高时，思考也占用这个额度（备课吃过亏），留够余量。带配图的几何题要先看图再想，4000 不够：
+    # 60 道带配图的评测题里有 3 道思考用完了 4000 个 token、一个字的答案都没写出来
+    max_tokens=8000,
     max_steps=6,
+    # 模型偶尔不写 JSON、改写成一大段解题过程（带图的题更常见）：多让它改一次
+    max_repairs=2,
 )
 
 
@@ -151,12 +233,13 @@ class PlanError(ValueError):
 
 def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
     """把模型的备课结果转成讲题脚本，同时做程序校验（数值能算、选项存在）。"""
+    last = len(plan.steps) - 1
     steps = [
         _step(
             f"p{i + 1}",
             TutorPhase(s.phase),
             s.question,
-            s.answer,
+            _problem_options(s.answer, problem) if i == last else s.answer,
             s.hints,
             s.mistakes,
             s.on_correct,
@@ -191,6 +274,19 @@ def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
     )
 
 
+def _problem_options(answer: PlannedAnswer, problem: Problem) -> PlannedAnswer:
+    """选择题的最后一步，选项就是题目的选项，逐字一样（字母、文字都不改）：模型抄选项时会改写
+    （`$45^{\\circ}$` 写成 `$45^\\circ$`）、漏字，学生看到的和题目卡上的就对不上了。
+    选项的字母对不上（模型多写、少写了选项）时不动，照模型的。"""
+    if answer.kind != "choice" or not problem.options:
+        return answer
+    if {c.key.lower() for c in answer.choices} != {o.key.lower() for o in problem.options}:
+        return answer
+    return answer.model_copy(
+        update={"choices": [PlannedChoice(key=o.key.lower(), text=o.text) for o in problem.options]}
+    )
+
+
 def _step(
     step_id: str,
     phase: TutorPhase,
@@ -207,14 +303,25 @@ def _step(
         ask=[{"type": "question", "markdown": question}],
         awaiting=_awaiting(answer),
         accept=accept,
-        mistakes=[
-            ScriptMistake(_accept(answer.model_copy(update={"value": m.answer})), m.feedback)
-            for m in mistakes
-            if m.answer.strip() and m.answer.strip() != answer.value.strip()
-        ],
+        mistakes=_mistakes(answer, mistakes),
         on_correct=[{"type": "feedback", "tone": "positive", "markdown": on_correct}],
         hints=list(hints),
     )
+
+
+def _mistakes(answer: PlannedAnswer, mistakes: list[PlannedMistake]) -> list[ScriptMistake]:
+    """常见错误答案。程序认不出的（例如写成了一句话）跳过：少一条针对性反馈，不影响讲题。"""
+    result = []
+    for m in mistakes:
+        if not m.answer.strip() or m.answer.strip() == answer.value.strip():
+            continue
+        try:
+            result.append(
+                ScriptMistake(_accept(answer.model_copy(update={"value": m.answer})), m.feedback)
+            )
+        except PlanError:
+            continue
+    return result
 
 
 def _accept(answer: PlannedAnswer) -> AnswerSpec:
@@ -237,6 +344,14 @@ def _accept(answer: PlannedAnswer) -> AnswerSpec:
             return ExpressionAnswer(value)
         case _:
             return TextAnswer(tuple(w.strip() for w in value.split("|") if w.strip()))
+
+
+def _is_expression(value: str) -> bool:
+    """带字母、算不出一个数的式子，例如 22-x、n^2。"""
+    try:
+        return evaluate(value.strip())[1] is None
+    except MathError:
+        return False
 
 
 def _awaiting(answer: PlannedAnswer) -> AwaitingInput:
@@ -263,6 +378,7 @@ class RespondInput:
     step_hints: tuple[str, ...]
     awaiting: AwaitingInput
     student_text: str
+    has_figure: bool = False  # 这道题有配图（回应学生的模型看不到图）
 
 
 RESPOND_INSTRUCTIONS = """\
@@ -289,7 +405,8 @@ def _respond_messages(data: RespondInput) -> list[ChatMessage]:
         ChatMessage.user(
             f"情况：{data.situation}\n"
             f"题目：{data.problem_stem}\n"
-            f"当前这一步的问题：{data.step_question}\n"
+            + ("（这道题配有图，你看不到：不要描述图里的内容。）\n" if data.has_figure else "")
+            + f"当前这一步的问题：{data.step_question}\n"
             f"这一步期望学生回答：{expect}\n"
             f"这一步的提示（从浅到深，不要超过 L1 的程度）：\n{hints}\n\n"
             + student_content("学生说", data.student_text)

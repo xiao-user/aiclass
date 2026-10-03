@@ -8,19 +8,19 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import FileResponse
 
 from ..protocol.base import Grade
-from .deps import get_container, require_auth
+from .deps import get_container, rate_limit, rate_limit_heavy, require_auth, require_budget
 from .errors import ApiError
 
 if TYPE_CHECKING:
     from ..main import Container
 
-router = APIRouter(prefix="/v1", dependencies=[Depends(require_auth)])
+router = APIRouter(prefix="/v1", dependencies=[Depends(require_auth), Depends(rate_limit)])
 ContainerDep = Annotated["Container", Depends(get_container)]
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
-@router.post("/recognitions")
+@router.post("/recognitions", dependencies=[Depends(rate_limit_heavy), Depends(require_budget)])
 async def recognize(
     image: Annotated[UploadFile, File()],
     container: ContainerDep,

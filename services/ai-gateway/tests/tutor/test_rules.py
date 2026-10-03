@@ -77,6 +77,34 @@ def test_parse_student_number(raw, expected):
     assert parse_student_number(raw) == expected
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("4√6", 9.797958971132712),
+        ("√2", 1.4142135623730951),
+        ("4√6米", 9.797958971132712),
+        ("4\\sqrt{6}", 9.797958971132712),
+        ("5π", 15.707963267948966),
+        ("2.5×10^4", 25000),
+        ("3×4", 12),
+        ("2^3", 8),
+        ("√", None),
+        ("π是什么", None),
+    ],
+)
+def test_gateway_also_reads_radicals_pi_and_powers(raw, expected):
+    """网关的扩展（客户端模拟服务没有）：真题里常见的 4√6、5π、2.5×10^4，学生用符号键输入。"""
+    assert parse_student_number(raw) == expected
+
+
+def test_a_radical_answer_can_be_typed_with_the_symbol_keys():
+    spec = NumberAnswer(9.797958971132712, tolerance=1e-3)
+    for typed in ("4√6", "4*sqrt(6)", "4\\sqrt{6}", "9.798"):
+        assert spec.matches(TextInput(text=typed)) and spec.matches(NumberInput(value=typed))
+    for typed in ("2√6", "9.8", "4√5"):
+        assert spec.can_evaluate(TextInput(text=typed)) and not spec.matches(TextInput(text=typed))
+
+
 def test_number_answer_with_tolerance_and_text_input():
     spec = NumberAnswer(4.615, tolerance=0.01)
     assert spec.matches(NumberInput(value="4.62"))
