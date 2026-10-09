@@ -65,6 +65,23 @@ InkSurface（按平台选择实现）
 - 笔迹 ID：原生维护一个与 `drawing.strokes` 顺序一致的 ID 数组
 - 压力：用笔迹点的粗细换算成 0～1 保存，载入时按同一公式换算回来，保存前后笔迹一致
 
+**iOS 的目录结构（Swift Package Manager）**
+
+Flutter 3.47 默认用 Swift Package Manager 引入 iOS 插件，只支持 CocoaPods 的插件会被警告"以后会变成错误"。所以 iOS 部分按 Flutter 官方的插件模板组织：
+
+```
+packages/native_ink/ios/
+ ├─ native_ink/                       Swift Package（Flutter 只认这个路径：ios/<插件名>/Package.swift）
+ │   ├─ Package.swift
+ │   └─ Sources/native_ink/           Swift 源码和隐私清单（PrivacyInfo.xcprivacy）
+ └─ native_ink.podspec                CocoaPods 的描述，指向同一份源码，给关掉 Swift Package Manager 的人用
+```
+
+- 源码只有一份：改 `Sources/native_ink/` 下的文件，podspec 的 `source_files` / `resource_bundles` 路径跟着源码目录走，移动文件时一起改
+- `Package.swift` 依赖 Flutter 工具链生成的 `FlutterFramework` 包（`../FlutterFramework`），照抄官方模板，不要改这一项；只在 Flutter 3.47 上验证过（插件 `pubspec.yaml` 里的 Flutter 下限保持 3.35，是给安卓和鸿蒙用的，不代表 iOS 也能用 3.35 构建）
+- 最低系统版本和 Flutter 一致（iOS 15）；代码里还留着 iOS 14 的 `#available` 判断，不影响使用
+- App 工程（`apps/pad/ios`）因此不再需要 CocoaPods：没有 `Podfile`、`Podfile.lock`、`Pods/`。以后加的插件如果只支持 CocoaPods，Flutter 会自动补回 Podfile，并在构建时警告，优先换成支持 Swift Package Manager 的插件
+
 ### 安卓：Jetpack Ink
 
 - `InProgressStrokesView` 负责正在写的一笔。安卓 10 及以上使用前缓冲渲染，延迟最低；写完后移交给已完成笔迹层（`CanvasStrokeRenderer` 自绘）

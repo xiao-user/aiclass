@@ -16,6 +16,7 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 - Dart 3.13：构造函数参数前不能写 `final`；代码生成器要用 freezed 4 以上、build_runner 2.16 以上（`build_runner` 已没有 `--delete-conflicting-outputs` 参数）
 - 鸿蒙版 Flutter（Flutter-OH）的基线是 3.35，当前版本已经高于它：鸿蒙适配开工时再决定怎么办（见 `docs/tech/harmonyos.md`）
 - 新增依赖前先确认它支持 Dart 3.13 / Flutter 3.47；能用纯 Dart 包就不用插件
+- iOS 插件走 **Swift Package Manager**，`apps/pad/ios` 里没有 Podfile、不需要装 CocoaPods。新加的插件要有 `ios/<插件名>/Package.swift`；只支持 CocoaPods 的插件，Flutter 会自动补回 Podfile 并警告，优先换插件。自己的 `native_ink` 的目录结构见 `docs/tech/native-ink.md` 第 5 节
 - 国内镜像：`PUB_HOSTED_URL=https://pub.flutter-io.cn`、`FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn`
 
 ## 命令（在 apps/pad 下）

@@ -400,3 +400,4 @@ tokens/ + AppColors + AppTheme（Material ThemeData）
 4. `make check`：`forui_theme_test` 查令牌到主题的翻译，组件测试查渲染结果（尺寸、颜色、圆角、按压、减少动态效果），`app_text_scale_test` 在 5 种窗口尺寸下把每个页面走一遍
 5. 把首页、设置、错题本、讲题等页面渲染成图，浅色 / 深色 × 窄窗 / 横屏各看一遍（widget 测试里画 `RepaintBoundary`，字体要先加载）
 6. 安卓、iOS 各打一次包，在真机上看界面大小、触控、手写
+7. 看 `flutter build ios` 输出的警告：iOS 插件分 Swift Package Manager 和 CocoaPods 两种，现在 App 里的插件（含自己的 `native_ink`）全是 Swift Package，工程里没有 Podfile。出现 "do not support Swift Package Manager" 说明新加的插件只支持 CocoaPods，Flutter 说以后会变成错误，优先换插件

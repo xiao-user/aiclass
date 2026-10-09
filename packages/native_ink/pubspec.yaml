@@ -4,8 +4,9 @@ version: 0.1.0
 publish_to: none
 
 environment:
-  # 插件本身不需要新版 Flutter，下限保持在 3.35：鸿蒙版 Flutter 的基线是 3.35（docs/tech/harmonyos.md），
-  # 以后给鸿蒙版用时不用改。App 现在用 Flutter 3.47
+  # Dart 和安卓部分不需要新版 Flutter，下限保持在 3.35：鸿蒙版 Flutter 的基线是 3.35（docs/tech/harmonyos.md），
+  # 以后给鸿蒙版用时不用改。App 现在用 Flutter 3.47；iOS 的 Swift Package 依赖 Flutter 生成的
+  # FlutterFramework 包，只在 3.47 上验证过（docs/tech/native-ink.md 第 5 节）
   sdk: ">=3.9.0 <4.0.0"
   flutter: ">=3.35.0"
 
