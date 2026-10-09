@@ -25,18 +25,19 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 - `make l10n`：改了 `lib/l10n/arb/app_zh.arb` 后运行
 - `make check`：`flutter analyze`（必须零问题）+ `flutter test`，每次改完都要跑
 - `make test-android`：改了 `android/` 下的原生代码后运行（Kotlin 单元测试，需要 Android SDK）
+- `python3 tools/sounds/generate.py`（在仓库根目录）：改了音效的合成配方后运行，会重新生成 `apps/pad/assets/sounds/*.wav`；加 `--check` 只检查大小和峰值
 
 ## 必须遵守的规则
 
 1. **分层**：`app → features → shared → design_system / core`。功能之间只能通过对方的公开出口 `features/<名字>/<名字>.dart` 或 `domain/` 引用，不能引用对方的 `data/` 实现和 `presentation/`
-2. **文案**：界面文字一律写进 `app_zh.arb`，代码中用 `context.l10n.xxx`；枚举到文案的映射放 `lib/l10n/labels.dart`
+2. **文案**：界面文字一律写进 `app_zh.arb`，代码中用 `context.l10n.xxx`；枚举到文案的映射放 `lib/l10n/labels.dart`（功能自己的枚举，如知识点状态、推荐理由，映射放该功能的 `presentation/<功能>_labels.dart`，写成 `AppLocalizations` 的扩展，经公开出口导出）
 3. **布局**：用 `context.windowSize`（compact / medium / expanded / large）判断布局，不判断设备型号；间距、圆角、尺寸用 `design_system/tokens/` 里的令牌，不写数字；不在页面里做屏幕等比缩放（不用 `flutter_screenutil`、`Transform.scale`）——各设备上 1 dp 的实际大小由安卓原生层统一，见 `docs/product/02-pad-experience.md` 第 3.3 节
 4. **Riverpod 3**：family 参数通过构造函数传入；`onDispose` 里不能用 `ref`、不能读写 `state`，依赖在 `build()` 中先取好；异步方法在 `await` 前取好依赖，`await` 之后和计时器回调里先判断 `ref.mounted` 再改 `state`（详见 `docs/tech/architecture.md` 第 4 节）
 5. **AI 内容**：AI 回复是结构化内容块（`TutorBlock`）。新增块类型：协议文档 → `tutor_block.dart` → `block_views.dart` → `make gen`
 6. **模拟服务**与远程网关输出同一套事件，界面只有一条代码路径；新增 AI 能力时两边都要实现
 7. **时间**从 `clockProvider` 取；纯逻辑放 `domain/` 并写单元测试
 8. **错误**：数据层把错误转换成 `AppException`，界面用 `l10n.errorMessage(e)` 展示
-9. **产品底线**：不直接给答案；AI 卡片带"AI 生成"标识；不在客户端保存模型密钥；题目标准答案只在讲题结束后下发
+9. **产品底线**：不直接给答案；AI 卡片带"AI 生成"标识；不在客户端保存模型密钥；题目标准答案只在讲题结束后下发（练习里是这一题作答之后，由 `/v1/practice/check` 随判分结果下发，题目响应里没有答案和解析）
 10. 生成的代码（`*.freezed.dart`、`*.g.dart`、`lib/l10n/generated/`）要提交
 11. **设计系统**：页面只用 `design_system` 的组件和令牌（详见 `docs/product/03-design-system.md`）：
     - 页面骨架用 `AppScaffold`，列表行用 `AppListTile` / `AppSwitchTile`，输入框用 `AppTextField`，筛选 / 快捷回复用 `AppChip`，分段选择用 `AppSegmented`，图标用 `AppIcons`（语义图标目录）
@@ -44,8 +45,13 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
     - **页面不引入 Material / Cupertino / forui**（只引入 `package:flutter/widgets.dart`）：需要的组件设计系统里还没有，就先在 `design_system/widgets/` 补一个 `AppXxx`，写测试，在 03-design-system 第 3 节登记
     - 颜色传语气 `AppTone`，不写 `Colors.xxx` / `Color(0x…)`；动画用 `AppMotion` 的时长和曲线，不写 `Curves.xxx`；字号用 `context.textStyles`，不写 `fontSize`
     - 一屏只有一个主按钮；答错用 `corrective`（珊瑚橙），红色只给不可恢复的操作（角标也不用红）；激励只做掌握度和里程碑，不做积分、排行、连续打卡
+    - **声音和触感**：页面不直接用播放器和 `HapticFeedback`，只用 `context.feedback.fire(FeedbackEvent.xxx)`（`AppFeedback` 按设置过滤，21:30 到次日 7:00 只留触感，同一声音 80 ms 内不重复；`design_rules_test` 检查）。只在作答反馈、一组做完、知识点真正掌握这些时刻响，读题、思考、草稿纸时安静；实心主按钮、主导航切换、选项块已经自动带声音，不要重复触发。新增音效：改 `tools/sounds/generate.py` 重新生成，每个文件 ≤ 40 KB，原创合成，不用外部素材
+    - **动效**：弹簧用 `AppSprings`（`snappy` / `bouncy` / `gentle`，时长用 `context.springDuration`），按压下沉用 `PressDepth`（`AppButton` 的实心 / 浅底外观已经带了），新的动效零件放 `design_system/motion/` 并读取"减少动态效果"；彩纸 `ConfettiBurst` 只在真实成就时刻出现（一组大体做对、知识点真正掌握），0 分也放彩纸是敷衍
+    - 练习用的组件：选择题选项 `AppOptionTile`（必须传 `semanticsLabel`）、判分后的底部反馈条 `AppFeedbackBar`、一组的进度 `SegmentedProgress`、掌握度 `MasteryRing`
     - 容器里放文字或公式、又要写死宽高时，用 `context.scaled(...)`，字号放大到 130% 才不会溢出（`test/app_text_scale_test.dart` 自动遍历路由表里的所有页面检查，新页面不用登记；只有带路径参数的页面要在该测试里补一行造地址的方法）
     - `test/design_system/design_rules_test.dart` 会检查这些规则；确实需要例外时，先想是不是该补令牌或组件
+12. **学情与练习**：掌握度的更新规则在客户端 `features/learning/domain/mastery_model.dart`，选题策略在网关 `practice/policy.py`；两边的常数（难度档、选择题猜测因子、年级先验）用 `services/ai-gateway/tests/practice/mastery_contract.json` 对齐，改一边就改另一边并重新生成这个文件。别的功能要记作答证据只调 `LearningService.record(PracticeRecord)`（同一道题 24 小时内只计一次，跳过不计），要让学生练某个知识点只用 `startKpPractice`，都经 `features/learning/learning.dart`、`features/practice/practice.dart`。推荐列表跟着学情变（`RecommendationController` 监听学情），不要在页面里缓存推荐结果
+13. **widget 测试**用 `test/support/app_harness.dart`：整个 App + 内存数据库 + 演示数据，声音和触感只记录不播放。它在每个测试开始前清了 `rootBundle` 的缓存——缓存里的 Future 是上一个测试（已结束的假时钟）里创建的，到下一个测试里等不到结果，页面会一直在"加载中"；自己搭外壳时也要清。页面一个文件里测多个场景可以，但渲染截图的临时脚本一个场景一个进程（连着渲染很多场景会卡死），临时脚本不要放进仓库
 
 ## AI 网关（services/ai-gateway）
 
@@ -53,4 +59,5 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 - Python 3.12，依赖用 uv 管理。命令（在 `services/ai-gateway` 下）：`make setup`（加 `OCR=1` 安装识题引擎）、`make dev`、`make check`（ruff + pytest，每次改完都要跑）
 - **新增 AI 能力 = 新增一个技能**（`harness/skill.py`）：声明档位、工具、输出结构、策略，交给 `Harness` 运行，不在业务代码里直接调模型；学生写的内容用 `student_content()` 包起来
 - 讲题规则（提示阶梯、答案判定、讲题引擎）与客户端 `hint_policy.dart`、`answer_matcher.dart`、`mock_tutor_engine.dart` 保持一致：改一边就改另一边，测试用例同步
+- 练习的判分（`practice/judge.py`）和推题策略要和客户端的模拟服务（`MockPracticeRepository`）输出同一套数据；新增练习相关接口先改 `ai-protocol.md` 4.11，再同时改网关、`RemotePracticeRepository`、`MockPracticeRepository`
 - 模型密钥只放本地 `.env`（不提交）；测试用 `ScriptedModel`，不调用真实模型
