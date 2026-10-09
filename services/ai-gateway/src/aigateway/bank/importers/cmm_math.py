@@ -69,11 +69,15 @@ _STRIPPED_LATEX = re.compile(
     r"(?![a-z])[^$]*\$"
 )
 # OCR 把公式识成了乱码：全角反斜杠 `＼mathrm{~ 这 9 个 数 字…}`、`\xlongequal{\text { 尺 }}`（原文是 HL）、
-# 分式里套中文 `\frac{\text { 三 }}{…}`。这些公式排出来是乱的（有的宽达几千像素），不收
+# 分式里套中文 `\frac{\text { 三 }}{…}`，根指数是字母 `\sqrt[m]{…}`（原文是 m√，OCR 认成了 m 次根号）。
+# 这些公式排出来是乱的（有的宽达几千像素），不收
 _GARBLED_MATH = re.compile(
     r"＼|\\x(?:long)?(?:equal|rightarrow|leftarrow)|\\stackrel|\\underset|\\frac\{\\text"
+    r"|\\sqrt\s*\[\s*[a-zA-Z]\s*\]"
 )
 _BLANK = re.compile(r"_{2,}|＿{2,}|\\underline|\\qquad|（\s*）|\(\s*\)")
+# 题干问了两个以上的未知数（`$m=$ ____ ，$n=$`）：答案是两个值，数据集常把它们连成一个数（3 和 2 成了 32）
+_UNKNOWN_BLANK = re.compile(r"\$\s*[a-zA-Z]\s*=\s*\$")
 _MULTI_PART = re.compile(r"[\(（]\s*[1-9]\s*[\)）]")
 
 PLACEHOLDER = "<ImageHere>"
@@ -184,9 +188,18 @@ def convert(row: dict[str, Any], images: ImageSource | None = None) -> Converted
         kind, value, problem_type = "choice", answer.lower(), ProblemType.choice
     else:
         final = _final_value(answer)
-        if final is None or _MULTI_PART.search(stem) or len(_BLANK.findall(stem)) > 1:
+        if (
+            final is None
+            or _MULTI_PART.search(stem)
+            or len(_BLANK.findall(stem)) > 1
+            or len(_UNKNOWN_BLANK.findall(stem)) > 1
+        ):
             return Converted(skipped="answer_not_judgeable")
         kind, value = final
+        if re.fullmatch(r"[A-F]", value):
+            # 没有选项的题，答案却是一个大写的选项字母：原题是选择题，选项在转换时丢了，标准答案和题目对不上
+            # （小写字母是变量、人名的答案，如"先生 A 的妻子是 c"，不算）
+            return Converted(skipped="letter_answer_without_options")
         problem_type = ProblemType.fill if _BLANK.search(stem) else ProblemType.solve
 
     record = BankRecord(
@@ -375,9 +388,10 @@ def _clean_analysis(text: str) -> str | None:
 
 _CJK = re.compile(r"[\u4e00-\u9fff]")
 # 看起来是一个值、其实是几个答案挤在一起：序号 "(1)(2)(3)(4)"（算出来是 24）、"-3-4-3"（原文是 -3, -4, -3）、
-# "\frac{1}{4} / 0.25"（"或"写成了斜杠）。程序会当成一个算式算出一个数来，学生怎么答都不对
+# "\frac{1}{4} / 0.25"、"5\sqrt{5}-5 /-5+5\sqrt{5}"（"或"写成了斜杠：前面有空格的斜杠，分数的斜杠前面没有空格）。
+# 程序会当成一个算式算出一个数来，学生怎么答都不对
 _SEVERAL_ANSWERS = re.compile(
-    r"^(?:\(\d+\)){2,}$|^-?\d+(?:[-+]\d+){2,}$|\\frac\{[^{}]*\}\{[^{}]*\}\s*/|/\s*\d+\.\d"
+    r"^(?:\(\d+\)){2,}$|^-?\d+(?:[-+]\d+){2,}$|\\frac\{[^{}]*\}\{[^{}]*\}\s*/|/\s*\d+\.\d|\s/\s*[-\d\\a-zA-Z]"
 )
 
 

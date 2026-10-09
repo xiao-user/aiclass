@@ -6,7 +6,7 @@
 | 文件 | 来源 | 许可证 |
 |---|---|---|
 | `cmm_math_junior.jsonl` | [CMM-Math](https://huggingface.co/datasets/ecnu-icalk/cmm-math)（华东师范大学 ICALK） | BSD-3-Clause |
-| `figures/cmm-*.jpg` | 同上，题目配图（数据集 `images.zip` 里的 1,494 张，小图原样，超过 900 像素的缩小） | BSD-3-Clause |
+| `figures/cmm-*.jpg` | 同上，题目配图（数据集 `images.zip` 里的 1,492 张，小图原样，超过 900 像素的缩小） | BSD-3-Clause |
 
 文件由 `python -m aigateway.bank.importers.cmm_math` 生成（配图用 `--images images.zip`，见 question-bank.md 第 4 节），
 一行一道题，`figures` 字段写它用到的配图文件名；`figures/` 里的文件不要手改：重新导入会清理不再用到的图。每道题的 `source` 字段带着数据集、许可证、

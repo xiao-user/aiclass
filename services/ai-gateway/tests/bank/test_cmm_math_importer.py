@@ -449,3 +449,39 @@ def test_markdown_heading_marks_stuck_to_a_line_are_removed():
     # 数据里常见 "……的概率大约是\n\n## ( )"、"……\n## 第 $n$ 个" 这样夹带的标题符号
     record = kept(question="某转盘获得一袋橘子的概率大约是\n\n## ( )")
     assert "#" not in record.stem and record.stem.endswith("( )")
+
+
+def test_fill_in_with_a_letter_answer_lost_its_options_and_is_skipped():
+    # 原题是选择题，选项在转换时丢了，答案只剩一个字母：学生没法作答，标准答案也和题目对不上
+    question = "若田忌的三匹马随机出场，则田忌能赢得比赛的概率为 ____ 。这道题的题干要够长一点"
+    assert skipped(question=question, options="[]", answer="B") == "letter_answer_without_options"
+    assert skipped(question=question, options="[]", answer="$A$") == "letter_answer_without_options"
+    # 小写字母是变量、人名的答案（"先生 A 的妻子是 c"），比一个字母长的式子也不受影响
+    assert kept(question=question, options="[]", answer="c").answer.value == "c"
+    assert kept(question=question, options="[]", answer="$-m-n$").answer.value == "-m-n"
+
+
+def test_asking_for_two_unknowns_is_not_a_single_answer():
+    # "m=3, n=2" 被数据集连成了 "32"：两个空的题，只有一个值，怎么答都不对
+    question = "若 $\\sqrt{5-2 \\sqrt{6}}=\\sqrt{m}-\\sqrt{n}$，则 $m=$ ____ ， $n=$ 这是题"
+    assert skipped(question=question, options="[]", answer="32") == "answer_not_judgeable"
+    one = "若 $x+1=3$，则 $x=$ ____ 。这是只问一个未知数的填空题"
+    assert kept(question=one, options="[]", answer="2").answer.value == "2"
+
+
+def test_root_with_a_letter_index_is_ocr_garbage():
+    # `m\sqrt{…}` 被认成了 m 次根号 `\sqrt[m]{…}`：公式没有意义
+    question = "化简 $\\sqrt[m]{-\\frac{1}{m}}$ 的结果为 ____ 。这道题的题干要够长一点"
+    assert skipped(question=question, options="[]", answer="$-\\sqrt{-m}$") == "broken_latex"
+    # 数字根指数是正常的立方根
+    cube = "计算 $\\sqrt[3]{27}$ 的结果为 ____ 。这道题的题干要够长一点"
+    assert kept(question=cube, options="[]", answer="3").answer.value == "3"
+
+
+def test_two_equivalent_writings_joined_by_a_slash_are_not_one_expression():
+    # "5√5-5 /-5+5√5"：同一个值的两种写法，斜杠前面有空格；程序会把它当成除法，算出完全不同的数
+    question = "则 $B C$ 的长为 ____ 。（保留根号）这道题的题干要够长一点"
+    assert skipped(question=question, options="[]", answer="$5 \\sqrt{5}-5 /-5+5 \\sqrt{5}$") == (
+        "answer_not_judgeable"
+    )
+    assert kept(question=question, options="[]", answer="$\\frac{8}{3}$").answer.value == "8/3"
