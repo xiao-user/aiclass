@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     # 限流：每个客户端每分钟的请求数，0 表示不限。heavy 指识题、开始讲题、备课预热这类要调用模型的接口
     rate_limit_per_min: int = 120
     rate_limit_heavy_per_min: int = 20
+    # 练习：每个客户端每天最多取多少道题的正文（0 = 不限）：防止整个题库被翻走
+    practice_daily_problem_cap: int = 1000
     # 每日 token 预算（提示 + 输出，按服务器本地时间的自然日算），超了拒绝新的识题和讲题。0 表示不限
     daily_token_budget: int = 0
     daily_token_budget_per_client: int = 0

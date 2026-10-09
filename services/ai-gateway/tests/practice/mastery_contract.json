@@ -1,0 +1,376 @@
+{
+  "说明": "客户端 mastery_model.dart 和网关 practice/policy.py 共用的数值用例：改任何一边的常数，两边的测试会一起失败，提醒同步。由网关的函数生成。",
+  "successProbability": [
+    {
+      "theta": -2.0,
+      "difficulty": 1,
+      "type": "choice",
+      "expected": 0.423606412
+    },
+    {
+      "theta": -2.0,
+      "difficulty": 1,
+      "type": "fill",
+      "expected": 0.231475217
+    },
+    {
+      "theta": -2.0,
+      "difficulty": 1,
+      "type": "solve",
+      "expected": 0.231475217
+    },
+    {
+      "theta": -2.0,
+      "difficulty": 2,
+      "type": "choice",
+      "expected": 0.339402192
+    },
+    {
+      "theta": -2.0,
+      "difficulty": 2,
+      "type": "fill",
+      "expected": 0.119202922
+    },
+    {
+      "theta": -2.0,
+      "difficulty": 2,
+      "type": "solve",
+      "expected": 0.119202922
+    },
+    {
+      "theta": -2.0,
+      "difficulty": 3,
+      "type": "choice",
+      "expected": 0.292993132
+    },
+    {
+      "theta": -2.0,
+      "difficulty": 3,
+      "type": "fill",
+      "expected": 0.057324176
+    },
+    {
+      "theta": -2.0,
+      "difficulty": 3,
+      "type": "solve",
+      "expected": 0.057324176
+    },
+    {
+      "theta": -0.8,
+      "difficulty": 1,
+      "type": "choice",
+      "expected": 0.625
+    },
+    {
+      "theta": -0.8,
+      "difficulty": 1,
+      "type": "fill",
+      "expected": 0.5
+    },
+    {
+      "theta": -0.8,
+      "difficulty": 1,
+      "type": "solve",
+      "expected": 0.5
+    },
+    {
+      "theta": -0.8,
+      "difficulty": 2,
+      "type": "choice",
+      "expected": 0.482519139
+    },
+    {
+      "theta": -0.8,
+      "difficulty": 2,
+      "type": "fill",
+      "expected": 0.310025519
+    },
+    {
+      "theta": -0.8,
+      "difficulty": 2,
+      "type": "solve",
+      "expected": 0.310025519
+    },
+    {
+      "theta": -0.8,
+      "difficulty": 3,
+      "type": "choice",
+      "expected": 0.375986211
+    },
+    {
+      "theta": -0.8,
+      "difficulty": 3,
+      "type": "fill",
+      "expected": 0.167981615
+    },
+    {
+      "theta": -0.8,
+      "difficulty": 3,
+      "type": "solve",
+      "expected": 0.167981615
+    },
+    {
+      "theta": 0.0,
+      "difficulty": 1,
+      "type": "choice",
+      "expected": 0.767480861
+    },
+    {
+      "theta": 0.0,
+      "difficulty": 1,
+      "type": "fill",
+      "expected": 0.689974481
+    },
+    {
+      "theta": 0.0,
+      "difficulty": 1,
+      "type": "solve",
+      "expected": 0.689974481
+    },
+    {
+      "theta": 0.0,
+      "difficulty": 2,
+      "type": "choice",
+      "expected": 0.625
+    },
+    {
+      "theta": 0.0,
+      "difficulty": 2,
+      "type": "fill",
+      "expected": 0.5
+    },
+    {
+      "theta": 0.0,
+      "difficulty": 2,
+      "type": "solve",
+      "expected": 0.5
+    },
+    {
+      "theta": 0.0,
+      "difficulty": 3,
+      "type": "choice",
+      "expected": 0.482519139
+    },
+    {
+      "theta": 0.0,
+      "difficulty": 3,
+      "type": "fill",
+      "expected": 0.310025519
+    },
+    {
+      "theta": 0.0,
+      "difficulty": 3,
+      "type": "solve",
+      "expected": 0.310025519
+    },
+    {
+      "theta": 0.5,
+      "difficulty": 1,
+      "type": "choice",
+      "expected": 0.839376237
+    },
+    {
+      "theta": 0.5,
+      "difficulty": 1,
+      "type": "fill",
+      "expected": 0.785834983
+    },
+    {
+      "theta": 0.5,
+      "difficulty": 1,
+      "type": "solve",
+      "expected": 0.785834983
+    },
+    {
+      "theta": 0.5,
+      "difficulty": 2,
+      "type": "choice",
+      "expected": 0.716844498
+    },
+    {
+      "theta": 0.5,
+      "difficulty": 2,
+      "type": "fill",
+      "expected": 0.622459331
+    },
+    {
+      "theta": 0.5,
+      "difficulty": 2,
+      "type": "solve",
+      "expected": 0.622459331
+    },
+    {
+      "theta": 0.5,
+      "difficulty": 3,
+      "type": "choice",
+      "expected": 0.569168112
+    },
+    {
+      "theta": 0.5,
+      "difficulty": 3,
+      "type": "fill",
+      "expected": 0.425557483
+    },
+    {
+      "theta": 0.5,
+      "difficulty": 3,
+      "type": "solve",
+      "expected": 0.425557483
+    },
+    {
+      "theta": 1.5,
+      "difficulty": 1,
+      "type": "choice",
+      "expected": 0.931657779
+    },
+    {
+      "theta": 1.5,
+      "difficulty": 1,
+      "type": "fill",
+      "expected": 0.908877039
+    },
+    {
+      "theta": 1.5,
+      "difficulty": 1,
+      "type": "solve",
+      "expected": 0.908877039
+    },
+    {
+      "theta": 1.5,
+      "difficulty": 2,
+      "type": "choice",
+      "expected": 0.863180857
+    },
+    {
+      "theta": 1.5,
+      "difficulty": 2,
+      "type": "fill",
+      "expected": 0.817574476
+    },
+    {
+      "theta": 1.5,
+      "difficulty": 2,
+      "type": "solve",
+      "expected": 0.817574476
+    },
+    {
+      "theta": 1.5,
+      "difficulty": 3,
+      "type": "choice",
+      "expected": 0.751140829
+    },
+    {
+      "theta": 1.5,
+      "difficulty": 3,
+      "type": "fill",
+      "expected": 0.668187772
+    },
+    {
+      "theta": 1.5,
+      "difficulty": 3,
+      "type": "solve",
+      "expected": 0.668187772
+    },
+    {
+      "theta": 3.0,
+      "difficulty": 1,
+      "type": "choice",
+      "expected": 0.983589047
+    },
+    {
+      "theta": 3.0,
+      "difficulty": 1,
+      "type": "fill",
+      "expected": 0.978118729
+    },
+    {
+      "theta": 3.0,
+      "difficulty": 1,
+      "type": "solve",
+      "expected": 0.978118729
+    },
+    {
+      "theta": 3.0,
+      "difficulty": 2,
+      "type": "choice",
+      "expected": 0.964430595
+    },
+    {
+      "theta": 3.0,
+      "difficulty": 2,
+      "type": "fill",
+      "expected": 0.952574127
+    },
+    {
+      "theta": 3.0,
+      "difficulty": 2,
+      "type": "solve",
+      "expected": 0.952574127
+    },
+    {
+      "theta": 3.0,
+      "difficulty": 3,
+      "type": "choice",
+      "expected": 0.925187133
+    },
+    {
+      "theta": 3.0,
+      "difficulty": 3,
+      "type": "fill",
+      "expected": 0.900249511
+    },
+    {
+      "theta": 3.0,
+      "difficulty": 3,
+      "type": "solve",
+      "expected": 0.900249511
+    }
+  ],
+  "prior": [
+    {
+      "student": "grade7",
+      "point": "grade7",
+      "expected": -0.4
+    },
+    {
+      "student": "grade7",
+      "point": "grade8",
+      "expected": -1.6
+    },
+    {
+      "student": "grade7",
+      "point": "grade9",
+      "expected": -1.6
+    },
+    {
+      "student": "grade8",
+      "point": "grade7",
+      "expected": 0.8
+    },
+    {
+      "student": "grade8",
+      "point": "grade8",
+      "expected": -0.4
+    },
+    {
+      "student": "grade8",
+      "point": "grade9",
+      "expected": -1.6
+    },
+    {
+      "student": "grade9",
+      "point": "grade7",
+      "expected": 0.8
+    },
+    {
+      "student": "grade9",
+      "point": "grade8",
+      "expected": 0.8
+    },
+    {
+      "student": "grade9",
+      "point": "grade9",
+      "expected": -0.4
+    }
+  ]
+}

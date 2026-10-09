@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from .api import admin, client, problems, recognitions, tutor
+from .api import admin, client, practice, problems, recognitions, tutor
 from .api.errors import install_error_handlers
 from .bank import (
     FIGURES_DIR,
@@ -26,6 +26,7 @@ from .harness import Harness
 from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
 from .ops import RateLimiter, ReviewLog, UsageMeter
+from .practice import PracticeService, load_blocked
 from .recognition.engines import DocumentEngine, FakeEngine, PaddleEngine
 from .recognition.files import FileStore
 from .recognition.service import (
@@ -51,6 +52,7 @@ class Container:
     recognition: RecognitionService
     files: FileStore
     bank: QuestionBank
+    practice: PracticeService
     figures: FigureLibrary
     engine: DocumentEngine | None
     usage: UsageMeter
@@ -80,6 +82,12 @@ def build_container(
             [BankEntry(p.problem, script=p.script) for p in scripted],
             load_bank_dir(settings.bank_dir),
         )
+    )
+    practice = PracticeService(
+        bank,
+        knowledge,
+        blocked=load_blocked(settings.data_dir / "practice" / "blocked.json"),
+        daily_cap=settings.practice_daily_problem_cap,
     )
     files = FileStore(settings.data_dir / "files", settings.files_ttl_days)
     files.cleanup()
@@ -130,6 +138,7 @@ def build_container(
         ),
         files=files,
         bank=bank,
+        practice=practice,
         figures=figures,
         engine=engine,
         usage=usage,
@@ -161,6 +170,7 @@ def create_app(
     install_error_handlers(app)
     app.include_router(tutor.router)
     app.include_router(problems.router)
+    app.include_router(practice.router)
     app.include_router(recognitions.router)
     app.include_router(admin.router)
     app.include_router(client.router)

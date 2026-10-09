@@ -25,6 +25,7 @@ class KnowledgePoint:
     name: str
     grade: str | None = None
     chapter: str | None = None
+    prerequisites: tuple[str, ...] = ()  # 前置知识点的 id（练习的推题要沿着它往回追）
 
 
 @lru_cache(maxsize=4)
@@ -42,5 +43,12 @@ def load_scripted_problems(content_dir: Path) -> tuple[ScriptedProblem, ...]:
 def load_knowledge_points(content_dir: Path) -> tuple[KnowledgePoint, ...]:
     data = json.loads((content_dir / "knowledge_points.json").read_text("utf-8"))
     return tuple(
-        KnowledgePoint(p["id"], p["name"], p.get("grade"), p.get("chapter")) for p in data["points"]
+        KnowledgePoint(
+            p["id"],
+            p["name"],
+            p.get("grade"),
+            p.get("chapter"),
+            tuple(p.get("prerequisiteIds", ())),
+        )
+        for p in data["points"]
     )

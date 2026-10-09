@@ -27,6 +27,11 @@
 | POST | `/v1/tutor/sessions/{sessionId}/restore` | 恢复会话：网关没有这个会话时（重启、缓存过期），按历史输入重建 | 204 |
 | POST | `/v1/problems/prepare` | 备课预热：学生选中一道题、还没开始讲题时，让网关先备课（4.9） | 202 |
 | GET | `/v1/problems/bank` | 题库浏览（只有开发环境开放，生产环境 404）：按年级、题型、有无配图、题号或关键词翻题库，客户端设置页的开发者选项用（4.10） | JSON |
+| GET | `/v1/practice/kps` | 练习：每个知识点题库里有多少题（按题型、难度、带图分）（4.11） | JSON |
+| GET | `/v1/practice/problems` | 练习：某个知识点的题目列表，翻页（4.11） | JSON |
+| POST | `/v1/practice/problems` | 练习：按题号取题，最多 20 道，不含答案（4.11） | JSON |
+| POST | `/v1/practice/recommend` | 练习：AI 精准推题，返回一组题和理由（4.11） | JSON |
+| POST | `/v1/practice/check` | 练习：判分，作答之后才下发标准答案和解析（4.11） | JSON |
 | GET | `/v1/files/{fileId}` | 识题时裁出的图形（几何图、函数图），7 天内有效 | 图片 |
 | GET | `/v1/problems/figures/{name}` | 题库题的配图（导入题库时存下来的，长期有效；识题命中题库时 `figures[].url` 指向这里） | 图片 |
 | GET | `/v1/whoami` | 令牌自检：令牌对不对、返回令牌的标签；不调用模型（设置页"测试连接"用） | JSON |
@@ -285,6 +290,72 @@ GET /v1/problems/bank?grade=grade8&type=choice&figures=true&q=三角形&offset=0
 - `problems` 是和识题响应里一样的题目对象（配图地址指向 `/v1/problems/figures/{name}`），按题库文件的顺序；`total` 是符合条件的总数，客户端据此翻页、随机挑一道
 - **不带标准答案和解析**（产品底线）。客户端拿到题目后走和拍题一样的流程：`POST /v1/tutor/sessions` 开始讲题时，网关按题号找到题库条目，标准答案和配图都以题库的为准
 - 只有开发环境（`APP_ENV` 不是 `prod`）开放，生产环境返回 `404`：不让正式环境的客户端把整个题库翻走。要令牌的环境照常校验令牌、计入普通接口的限流（不调模型，不计预算）
+
+### 4.11 练习（推题、取题、判分）
+
+见 [practice.md](../product/features/practice.md)、[04-learning-system.md](../product/04-learning-system.md)。**正式环境可用**（4.10 的题库浏览只有开发环境开放）。选题策略在网关，所以可以不发版就迭代；学情由客户端带来，只是几十个数，不含个人信息。
+
+**产品底线**：题目响应里**没有**答案和解析；标准答案、解析只在 `check` 之后随响应下发。
+
+```
+GET /v1/practice/kps
+→ { "kps": [ { "kp": "m9a-circle", "total": 388, "choice": 307, "fill": 56, "solve": 25,
+               "d1": 40, "d2": 126, "d3": 222, "figures": 288 }, … ] }
+```
+
+```
+GET /v1/practice/problems?kp=m9a-circle&type=choice&difficulty=2&offset=0&limit=30
+→ { "total": 126, "problems": [ <题目对象，同识题响应，bankHit=true> ] }
+```
+
+`limit` 默认 30，最大 50；`type`、`difficulty` 可省。
+
+```
+POST /v1/practice/problems
+{ "ids": ["cmm-1008", "cmm-2301"] }
+→ { "problems": [ <题目对象> ] }          // 题号不存在或已被屏蔽的，直接不在里面
+```
+
+**每个客户端每天最多取 `PRACTICE_DAILY_PROBLEM_CAP` 道（默认 1000，0 = 不限）**，超过返回 `429`（`Retry-After` 是离明天零点的秒数）：防止整个题库被翻走。
+
+```
+POST /v1/practice/recommend
+{
+  "grade": "grade9",
+  "mastery": [ { "kp": "m9a-quadratic-function", "theta": 0.5, "n": 5 }, … ],   // 只列有作答证据的知识点
+  "due": ["m8b-radical"],                // 复习到期的知识点
+  "seen": ["cmm-12", …],                 // 最近做过的题号（最多 500 个），不再重复推
+  "kinds": ["mixed", "challenge"],       // mixed 混合的一组 | challenge 挑战 | chapter 练某个知识点（要给 kp）| diagnostic 摸底
+  "kp": "m9a-circle",                    // 只有 chapter 用
+  "size": 8,                             // 3～12，默认 8（challenge 默认 5，diagnostic 默认 6）
+  "seed": 0                              // 「换一组」时加一，得到不同的一组
+}
+→ { "sets": [ {
+      "id": "set_…", "kind": "mixed", "focusKp": "m9a-circle", "predictedSuccess": 0.7,
+      "reasons": [ { "code": "weak", "kp": "m9a-circle", "mastery": 35 },
+                   { "code": "prerequisite", "kp": "m8a-polynomial-mult", "mastery": 45,
+                     "otherKp": "m9a-quadratic-function", "otherMastery": 62 }, … ],
+      "problems": [ { "id": "cmm-718", "kp": ["m9a-circle"], "focusKp": "m9a-circle", "difficulty": 1,
+                      "type": "choice", "figures": true, "role": "focus", "predicted": 0.66 }, … ]
+  } ] }
+```
+
+- `role`：`focus` 巩固、`prerequisite` 补前置、`probe` 摸底、`review` 复习、`challenge` 挑战
+- `reasons[].code`：`weak`（这个点最薄弱）、`prerequisite`（先补这个地基，`otherKp` 是它拖累的下游知识点）、`probe`（没练过，摸个底）、`review`（到期复习）、`challenge`（已经很稳，试难一点）、`diagnostic`（摸底小测）。客户端把理由码翻译成人话，网关不返回中文
+- `predicted` 是预计答对率（选择题含猜测因子），`predictedSuccess` 是整组平均；目标 65%～80%
+- 策略细节见 [04 第 5 节](../product/04-learning-system.md)：只推当前年级和更低年级的知识点；缺口乘置信度；到期的进复习位；卡点多跳追溯并算杠杆；一组里同一道题只出现一次
+- 没有任何可推的题（题库为空或全部做过）时，`sets` 为空数组
+
+```
+POST /v1/practice/check
+{ "problemId": "cmm-718", "answer": { "kind": "choice", "value": "b" } }     // kind：choice | number | expression
+→ { "correct": true, "answerLabel": "B. $4$", "solution": "…（解析，可能没有）",
+    "kp": ["m9a-circle"], "difficulty": 1 }
+```
+
+- 判分：选择题比选项；数值按等价判（分数小数、`4√6`、`5π`、`2.5×10^4` 都认，带单位和度数符号的容错）；式子按 SymPy 判等价
+- `answerLabel`：可以直接显示的标准答案（选择题是"选项字母. 选项内容"，其他是带 `$…$` 的式子）；`kp`、`difficulty` 是客户端更新掌握度要用的
+- 题号不存在返回 `404`；`answer.kind` 和题目不符（给选择题发了数值）返回 `422`
 
 ## 5. 错误
 
