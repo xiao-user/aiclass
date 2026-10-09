@@ -41,11 +41,12 @@ apps/pad/
 │   │   ├── connectivity/         网络状态
 │   │   ├── logging/              日志（含内存环形缓冲，开发者选项可查看）
 │   │   └── utils/                Clock（可替换时间源）、ID
-│   ├── design_system/            设计令牌、主题、窗口尺寸分级、通用组件、公式文字
+│   ├── design_system/            设计令牌、主题、窗口尺寸分级、通用组件、公式文字、动效零件（motion/）、声音与触感出口（feedback/）
 │   ├── shared/                   跨功能共享的业务模块
 │   │   ├── domain/               题目、知识点、学生档案、家长设置、偏好设置
 │   │   ├── data/                 档案、设置、家长 PIN、知识点目录、题目图片存储
 │   │   ├── ink/                  手写画布（草稿纸、手写提问）
+│   │   ├── feedback/             声音与触感：播放器实现（audioplayers）、读设置的 appFeedbackProvider
 │   │   ├── eye_care/             护眼计时与提醒浮层、每日时长
 │   │   ├── demo/                 示例题与讲题脚本的加载
 │   │   └── widgets/              题目展示 ProblemView
@@ -55,13 +56,18 @@ apps/pad/
 │   │   ├── capture/              拍题：相机、框题、图片处理、识别、确认、手写提问
 │   │   ├── tutor/                引导讲题：协议模型、事件组装、提示规则、模拟引擎、界面
 │   │   ├── mistakes/             错题本
-│   │   ├── review/               间隔复习：调度规则、复习队列、复习界面
+│   │   ├── review/               间隔复习：调度规则、复习队列、复习概览（嵌在练习页的"错题复习"里）
+│   │   ├── learning/             学情：知识图谱（前置、卡点、补学链、布局）、掌握度模型、知识点状态、作答记录；
+│   │   │                         没有页面，练习、讲题、图谱都通过 `learning.dart` 使用它
+│   │   ├── practice/             练习：推题请求、取题、判分、一组练习的状态机、首页 / 做题页 / 小结 / 知识点页
+│   │   ├── graph/                AI 知识图谱：地图、列表、详情面板
 │   │   ├── parent/               家长模式：PIN 验证、周报、设置
 │   │   ├── settings/             我的与设置、开发者选项
 │   │   └── diagnosis/            知识诊断（M2，当前为占位页）
 │   └── l10n/                     文案：arb/app_zh.arb → generated/；labels.dart 枚举与异常文案
 ├── assets/
 │   ├── data/                     知识点目录、示例讲题脚本
+│   ├── sounds/                   音效（tools/sounds/generate.py 合成，原创）
 │   └── web/                      互动内容的 WebView 外壳
 └── test/                         单元测试与界面冒烟测试
 ```
@@ -114,13 +120,19 @@ app  →  features  →  shared  →  design_system / core
 | `/home/handwrite` | 手写提问 | 根（全屏） |
 | `/home/tutor/:sessionId` | 引导讲题 | 根（全屏） |
 | `/home/diagnosis` | 知识诊断 | 根（全屏） |
-| `/mistakes`、`/mistakes/:id` | 错题本、错题详情（窄窗） | 标签 1 |
-| `/review`、`/review/session` | 复习、复习进行中 | 标签 2 / 根 |
-| `/me`、`/me/parent-gate`、`/me/parent` | 我的、家长 PIN、家长模式 | 标签 3 / 根 |
+| `/practice`（`?tab=chapters` 或 `?tab=review`） | 练习首页：为你推荐 / 按章节 / 错题复习 | 标签 1 |
+| `/practice/kp/:id` | 知识点页（一章的题目和「练这一章」） | 标签 1 |
+| `/practice/session` | 一组练习（做题、反馈、小结） | 根（全屏） |
+| `/practice/review-session` | 错题复习进行中 | 根（全屏） |
+| `/graph` | AI 知识图谱 | 标签 2 |
+| `/mistakes`、`/mistakes/:id` | 错题本、错题详情（窄窗） | 标签 3 |
+| `/me`、`/me/parent-gate`、`/me/parent` | 我的、家长 PIN、家长模式 | 标签 4 / 根 |
+| `/review`、`/review/session` | 老的复习入口，重定向到 `/practice?tab=review`、`/practice/review-session` | — |
 
 - 全屏流程挂在所属标签下，但 `parentNavigatorKey` 指向根导航器：盖住导航栏，返回时回到原来的标签
 - 流程内部前进用 `push`（保留返回路径）；流程结束用 `go`（例如确认页 → 讲题，返回直接回首页）
-- 守卫（`app_router.dart` 的 `redirect`）：没有学生档案 → 首次引导；家长模式未验证 → PIN 页。档案和家长验证状态变化时通过 `refreshListenable` 重新执行守卫
+- 主导航 5 个标签：首页 / 练习 / 图谱 / 错题本 / 我的（拍题是常驻的大按钮）
+- 守卫（`app_router.dart` 的 `redirect`）：没有学生档案 → 首次引导；家长模式未验证 → PIN 页；老的复习地址 → 练习页。档案和家长验证状态变化时通过 `refreshListenable` 重新执行守卫
 
 ## 6. 数据流：以引导讲题为例
 
@@ -177,8 +189,11 @@ app  →  features  →  shared  →  design_system / core
 | `tutor_sessions` | 讲题会话（完整对话） | 会话 ID |
 | `scratchpads` | 草稿纸笔迹（坐标压平存储） | 会话 ID |
 | `usage` | 每日学习秒数 | `yyyy-MM-dd` |
+| `kp_mastery` | 每个知识点的学情（θ、证据量、最近 5 次对错、复习状态、掌握时间） | 知识点 ID |
+| `practice_records` | 每次作答（题号、知识点、结果、难度、来源、用时） | 记录 ID |
+| `practice_sessions` | 进行中的那一组练习（最多一条，一天内可继续） | `current` |
 
-- 题目图片存在 App 文档目录的 `problems/` 下，数据库里只存**相对路径**（iOS 升级后沙盒绝对路径会变）
+- 题目图片存在 App 文档目录的 `problems/` 下，数据库里只存**相对路径**（iOS 升级后沙盒绝对路径会变）；题库配图按网关给的文件名缓存在 `problems/cache/`，同一张图不重复下载
 - 数据结构变化时提升 `AppDatabase.schemaVersion`，在 `_migrate` 中逐级迁移
 - 排序字段（`_startedAtMs`、`_createdAtMs`）由仓库在写入时附加，模型里没有
 
