@@ -23,6 +23,9 @@ const _photoFactory = 'lib/features/capture/data/sample_photo_factory.dart';
 /// 手写画布：画布本身是"纸"，导出识别图有固定的黑白配色，与主题无关。
 const _inkCanvas = 'lib/shared/ink/ink_canvas.dart';
 
+/// 音效播放：唯一直接用 `audioplayers` 的地方（放在 `SoundPlayer` 接口后面，可以整体换掉）。
+const _soundPlayer = 'lib/shared/feedback/audioplayers_sound_player.dart';
+
 /// 应用根：`MaterialApp` 在这里创建（路由、主题、本地化），所以要引入 Material。
 const _appRoot = 'lib/app/app.dart';
 
@@ -58,6 +61,15 @@ final _rules = <_Rule>[
     RegExp(r'\bColors\.(?!transparent\b)\w+|\bColor\(\s*0x'),
     '颜色传语气 AppTone，或取 ColorScheme / AppColors；深色取景界面用 AppCameraColors',
     allowed: {_photoFactory, _inkCanvas},
+  ),
+  _Rule(
+    '直接播放声音或触感',
+    RegExp(
+      r'\bHapticFeedback\b|\bSystemSound\b|package:audioplayers/|\bAudioPlayer\b',
+    ),
+    '声音和触感只能通过 context.feedback.fire(FeedbackEvent.xxx)（design_system/feedback/），'
+        '这样才会遵守设置、安静时段和"只在庆祝区响"',
+    allowed: {_soundPlayer},
   ),
   _Rule(
     '动画曲线',
@@ -257,6 +269,8 @@ void main() {
       '引入 forui': "import 'package:forui/forui.dart';",
       '引入 forui 图标': "import 'package:forui_lucide/forui_lucide.dart';",
       '原生按钮': "FilledButton(onPressed: () {}, child: const Text('x'))",
+      '直接触感': 'HapticFeedback.lightImpact();',
+      '直接用播放器': "import 'package:audioplayers/audioplayers.dart';",
       '原生按钮（带图标）': 'OutlinedButton.icon(onPressed: null, icon: a, label: b)',
       '原生图标按钮': 'IconButton.filledTonal(onPressed: null, icon: a)',
       '原生弹窗':

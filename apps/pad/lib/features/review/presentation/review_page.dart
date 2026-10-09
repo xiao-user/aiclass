@@ -10,8 +10,27 @@ import '../../mistakes/mistakes.dart';
 import 'review_providers.dart';
 
 /// 复习主页：今天待复习的数量、未来 7 天的安排、累计掌握数。
-class ReviewPage extends ConsumerWidget {
+class ReviewPage extends StatelessWidget {
   const ReviewPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppScaffold(
+      title: Text(context.l10n.reviewTitle),
+      body: const SingleChildScrollView(child: ReviewOverview()),
+    );
+  }
+}
+
+/// 复习概览的内容（不含页面骨架）：练习页的「错题复习」标签直接嵌入它。
+class ReviewOverview extends ConsumerWidget {
+  const ReviewOverview({
+    super.key,
+    this.sessionRoute = AppRoutes.reviewSession,
+  });
+
+  /// 「开始复习」去哪里。
+  final String sessionRoute;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,122 +43,117 @@ class ReviewPage extends ConsumerWidget {
     final now = ref.watch(clockProvider).now();
     final doneTone = queue.isEmpty ? AppTone.success : AppTone.brand;
 
-    return AppScaffold(
-      title: Text(l10n.reviewTitle),
-      body: SingleChildScrollView(
-        child: PageBody(
-          maxWidth: AppSizes.contentMedium,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppCard(
-                padding: AppInsets.cardRoomy,
-                child: Row(
-                  children: [
-                    Icon(
-                      queue.isEmpty ? AppIcons.done : AppIcons.review,
-                      size: AppIconSizes.xl,
-                      color: context.tone(doneTone).accent,
-                    ),
-                    const SizedBox(width: AppSpacing.xl),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            queue.isEmpty
-                                ? l10n.reviewAllDoneTitle
-                                : l10n.reviewTodayCount(queue.length),
-                            style: context.textStyles.headlineSmall,
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            queue.isEmpty
-                                ? l10n.reviewAllDoneMessage
-                                : l10n.reviewEstimate(minutes),
-                            style: context.textStyles.bodyLarge?.copyWith(
-                              color: context.colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (queue.isNotEmpty)
-                      AppButton.primary(
-                        onPressed: () => context.push(AppRoutes.reviewSession),
-                        icon: AppIcons.play,
-                        label: l10n.reviewStart,
-                      ),
-                  ],
+    return PageBody(
+      maxWidth: AppSizes.contentMedium,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppCard(
+            padding: AppInsets.cardRoomy,
+            child: Row(
+              children: [
+                Icon(
+                  queue.isEmpty ? AppIcons.done : AppIcons.review,
+                  size: AppIconSizes.xl,
+                  color: context.tone(doneTone).accent,
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              SectionHeader(title: l10n.reviewForecastTitle),
-              AppCard(
-                child: _Forecast(counts: forecast, today: now),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              Row(
-                children: [
-                  Expanded(
-                    child: StatTile(
-                      icon: AppIcons.trophy,
-                      value: '$mastered',
-                      label: l10n.reviewMasteredTotal,
-                      tone: AppTone.success,
-                      highlight: mastered > 0,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.l),
-                  Expanded(
-                    child: StatTile(
-                      icon: AppIcons.mistakes,
-                      value: '${all.length - mastered}',
-                      label: l10n.reviewActiveTotal,
-                    ),
-                  ),
-                ],
-              ),
-              // 北极星指标"真正掌握的知识点数"：已掌握占全部错题的比例
-              if (all.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.l),
-                AppCard(
+                const SizedBox(width: AppSpacing.xl),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        l10n.reviewMasteredShare(mastered, all.length),
-                        style: context.textStyles.titleSmall,
+                        queue.isEmpty
+                            ? l10n.reviewAllDoneTitle
+                            : l10n.reviewTodayCount(queue.length),
+                        style: context.textStyles.headlineSmall,
                       ),
-                      const SizedBox(height: AppSpacing.s),
-                      AppProgressBar(
-                        value: mastered / all.length,
-                        tone: AppTone.success,
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        queue.isEmpty
+                            ? l10n.reviewAllDoneMessage
+                            : l10n.reviewEstimate(minutes),
+                        style: context.textStyles.bodyLarge?.copyWith(
+                          color: context.colors.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
                 ),
+                if (queue.isNotEmpty)
+                  AppButton.primary(
+                    onPressed: () => context.push(sessionRoute),
+                    icon: AppIcons.play,
+                    label: l10n.reviewStart,
+                  ),
               ],
-              const SizedBox(height: AppSpacing.xl),
-              AppCard(
-                tone: AppTone.neutral,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(AppIcons.thinking),
-                    const SizedBox(width: AppSpacing.m),
-                    Expanded(
-                      child: Text(
-                        l10n.reviewExplanation,
-                        style: context.textStyles.bodyMedium,
-                      ),
-                    ),
-                  ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          SectionHeader(title: l10n.reviewForecastTitle),
+          AppCard(
+            child: _Forecast(counts: forecast, today: now),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Row(
+            children: [
+              Expanded(
+                child: StatTile(
+                  icon: AppIcons.trophy,
+                  value: '$mastered',
+                  label: l10n.reviewMasteredTotal,
+                  tone: AppTone.success,
+                  highlight: mastered > 0,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.l),
+              Expanded(
+                child: StatTile(
+                  icon: AppIcons.mistakes,
+                  value: '${all.length - mastered}',
+                  label: l10n.reviewActiveTotal,
                 ),
               ),
             ],
           ),
-        ),
+          // 北极星指标"真正掌握的知识点数"：已掌握占全部错题的比例
+          if (all.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.l),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.reviewMasteredShare(mastered, all.length),
+                    style: context.textStyles.titleSmall,
+                  ),
+                  const SizedBox(height: AppSpacing.s),
+                  AppProgressBar(
+                    value: mastered / all.length,
+                    tone: AppTone.success,
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xl),
+          AppCard(
+            tone: AppTone.neutral,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(AppIcons.thinking),
+                const SizedBox(width: AppSpacing.m),
+                Expanded(
+                  child: Text(
+                    l10n.reviewExplanation,
+                    style: context.textStyles.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

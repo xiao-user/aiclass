@@ -1,0 +1,610 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router/app_routes.dart';
+import '../../../design_system/design_system.dart';
+import '../../../l10n/l10n.dart';
+import '../../../shared/domain/enums.dart';
+import '../../../shared/domain/problem.dart';
+import '../../../shared/ink/ink_controller.dart';
+import '../../../shared/ink/scratchpad_card.dart';
+import '../../../shared/widgets/problem_view.dart';
+import '../../learning/learning.dart';
+import '../../tutor/tutor.dart';
+import '../data/practice_providers.dart';
+import '../domain/practice_models.dart';
+import '../domain/practice_repository.dart';
+import 'practice_flow_controller.dart';
+import 'widgets/answer_area.dart';
+import 'widgets/result_view.dart';
+
+/// 一组练习（全屏）：分段进度条 + 题目 + 作答区；检查之后底部升起反馈条；做完是小结。
+class PracticeSessionPage extends ConsumerStatefulWidget {
+  const PracticeSessionPage({super.key});
+
+  @override
+  ConsumerState<PracticeSessionPage> createState() =>
+      _PracticeSessionPageState();
+}
+
+class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
+  final _scratch = InkController();
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _scratch.dispose();
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  PracticeFlowController get _flow => ref.read(practiceFlowProvider.notifier);
+
+  /// 点 ×：已经做了题就确认一下（做完的会保留），一题没做直接走。
+  Future<void> _close() async {
+    final flow = ref.read(practiceFlowProvider);
+    if (flow is FlowActive && flow.session.answers.isNotEmpty) {
+      final l10n = context.l10n;
+      final leave = await showAppConfirm(
+        context: context,
+        title: l10n.practiceExitTitle,
+        message: l10n.practiceExitMessage,
+        confirmLabel: l10n.practiceExitConfirm,
+        cancelLabel: l10n.practiceExitStay,
+      );
+      if (!leave) return;
+    }
+    if (flow is FlowDone) {
+      _flow.dismissResult();
+    } else {
+      await _flow.exit();
+    }
+  }
+
+  void _onAnswerChanged(String raw, Problem problem) {
+    final text = raw.trim();
+    _flow.select(
+      text.isEmpty
+          ? null
+          : PlayerAnswer(kind: answerKindOfText(text), value: text),
+    );
+  }
+
+  Future<void> _submit() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _flow.submit();
+    // 判分失败：提示一下，输入还在
+    final flow = ref.read(practiceFlowProvider);
+    if (flow is FlowActive && flow.error != null && mounted) {
+      showAppToast(
+        context,
+        context.l10n.practiceCheckFailed,
+        tone: AppTone.hint,
+      );
+    }
+  }
+
+  /// 「AI 带我做」：开一个讲题会话，讲完回来，这题按讲题的结果标成已做。
+  Future<void> _askAi(FlowActive flow) async {
+    final sessions = ref.read(tutorSessionRepositoryProvider);
+    final session = await sessions.create(flow.problem);
+    if (!mounted) return;
+    await context.push(AppRoutes.tutor(session.id));
+    final after = await sessions.get(session.id);
+    final outcome = after?.outcome;
+    await _flow.tutorReturned(
+      completed: outcome != null,
+      solved: outcome?.solved ?? false,
+      maxHintLevel: outcome?.maxHintLevel ?? 0,
+      wrongAttempts: outcome?.wrongAttempts ?? 0,
+    );
+  }
+
+  Future<void> _help(FlowActive flow) async {
+    final l10n = context.l10n;
+    await showAppSheet<void>(
+      context: context,
+      builder: (sheet) => Padding(
+        padding: AppInsets.dialog,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppListTile(
+              leading: const Icon(AppIcons.ai),
+              title: Text(l10n.practiceAskAi),
+              onTap: () {
+                Navigator.pop(sheet);
+                unawaited(_askAi(flow));
+              },
+            ),
+            AppListTile(
+              leading: const Icon(AppIcons.arrowForward),
+              title: Text(l10n.practiceSkip),
+              subtitle: Text(l10n.practiceSkipHint),
+              onTap: () {
+                Navigator.pop(sheet);
+                unawaited(_flow.skip());
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 竖屏、窄窗没有常驻的草稿纸：从底部面板打开，笔迹和横屏时是同一份。
+  Future<void> _openScratchpad() {
+    return showAppSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => SizedBox(
+        height: MediaQuery.sizeOf(sheet).height * _scratchSheetShare,
+        child: ScratchpadCard(
+          controller: _scratch,
+          onClose: () => Navigator.pop(sheet),
+        ),
+      ),
+    );
+  }
+
+  /// 草稿纸面板占窗口高度的比例。
+  static const _scratchSheetShare = 0.7;
+
+  Future<void> _showSolution(CheckResult check) {
+    final l10n = context.l10n;
+    return showAppSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => Padding(
+        padding: AppInsets.dialog,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.practiceSolutionTitle,
+              style: context.textStyles.titleLarge,
+            ),
+            const SizedBox(height: AppSpacing.m),
+            Flexible(
+              child: SingleChildScrollView(
+                child: MathText(
+                  check.solution ?? check.answerLabel,
+                  style: context.textStyles.bodyLarge,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 连着答错之后：去补最弱的前置。
+  Future<void> _fixFoundation(FlowActive flow) async {
+    final snapshot = ref.read(learningSnapshotProvider).value;
+    final kp = flow.planned.focusKp;
+    final weak = snapshot?.graph.weakAncestor(kp, snapshot.mastery);
+    final router = GoRouter.of(context);
+    await _flow.exit();
+    if (weak != null) unawaited(router.push(AppRoutes.practiceKp(weak)));
+  }
+
+  Future<void> _again() async {
+    final sets = await ref.read(recommendationsProvider.future);
+    final next = sets
+        .where(
+          (s) =>
+              s.kind == PracticeSetKind.mixed ||
+              s.kind == PracticeSetKind.diagnostic,
+        )
+        .firstOrNull;
+    if (next == null) {
+      _flow.dismissResult();
+      return;
+    }
+    unawaited(_flow.start(next));
+  }
+
+  Future<void> _practiceWeak(String kp) async {
+    final repository = ref.read(practiceRepositoryProvider);
+    final service = await ref.read(learningServiceProvider.future);
+    final snapshot = await service.snapshot();
+    final seen = await service.seenProblemIds();
+    final sets = await repository.recommend(
+      RecommendQuery.from(
+        snapshot,
+        seen: seen,
+        kinds: const [PracticeSetKind.chapter],
+        kp: kp,
+      ),
+    );
+    final plan = sets.firstOrNull;
+    if (plan == null) return;
+    unawaited(_flow.start(plan));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final flow = ref.watch(practiceFlowProvider);
+    final nameOf = ref.watch(kpNameProvider);
+
+    ref.listen(practiceFlowProvider, (previous, next) {
+      _react(previous, next);
+      // 换了一题：清空草稿纸和输入框
+      if (next is FlowActive &&
+          (previous is! FlowActive || previous.index != next.index)) {
+        _scratch.clear();
+        _text.clear();
+      }
+      // 退出（或关掉小结）：回到练习首页
+      if (next is FlowIdle && mounted && context.canPop()) context.pop();
+    });
+
+    final Widget title;
+    final List<Widget> actions;
+    if (flow is FlowActive) {
+      title = SegmentedProgress(
+        semanticsLabel: l10n.practiceProgress(flow.index + 1, flow.total),
+        segments: [for (var i = 0; i < flow.total; i++) _segmentOf(flow, i)],
+      );
+      actions = [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s),
+          child: Center(
+            child: Text(
+              l10n.practiceProgress(flow.index + 1, flow.total),
+              style: context.textStyles.labelLarge,
+            ),
+          ),
+        ),
+      ];
+    } else {
+      title = const SizedBox.shrink();
+      actions = const [];
+    }
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_close());
+      },
+      child: AppScaffold(
+        title: title,
+        leading: AppIconButton(
+          tooltip: l10n.commonClose,
+          icon: AppIcons.close,
+          onPressed: _close,
+        ),
+        actions: actions,
+        body: switch (flow) {
+          FlowIdle() ||
+          FlowLoading() => LoadingView(message: l10n.practiceLoading),
+          FlowFailed(:final error) => ErrorView(
+            message: l10n.errorMessage(error),
+            retryLabel: l10n.commonRetry,
+            onRetry: _flow.retry,
+          ),
+          final FlowActive active => _ActiveView(
+            flow: active,
+            scratch: _scratch,
+            text: _text,
+            focus: _focus,
+            onSelect: (key) =>
+                _flow.select(PlayerAnswer(kind: AnswerKind.choice, value: key)),
+            onTextChanged: (raw) => _onAnswerChanged(raw, active.problem),
+            onCheck: _submit,
+            onHelp: () => _help(active),
+            onScratchpad: _openScratchpad,
+            onNext: _flow.next,
+            onAskAi: () => _askAi(active),
+            onSolution: () => _showSolution(active.check!),
+            onFixFoundation: () => _fixFoundation(active),
+          ),
+          FlowDone(:final result) => PracticeResultView(
+            result: result,
+            nameOf: nameOf,
+            onAgain: _again,
+            onGraph: () {
+              final router = GoRouter.of(context);
+              _flow.dismissResult();
+              router.go(AppRoutes.graph);
+            },
+            onPracticeWeak: () => _practiceWeak(result.weakKp!),
+            onDone: _flow.dismissResult,
+          ),
+        },
+      ),
+    );
+  }
+
+  /// 作答、做完的回应：声音和触感都从这里出（只在这几个时刻，读题和草稿纸是安静的）。
+  void _react(PracticeFlow? previous, PracticeFlow next) {
+    final feedback = context.feedback;
+    if (next is FlowActive) {
+      if (previous is! FlowActive) feedback.fire(FeedbackEvent.start);
+      final wasFeedback =
+          previous is FlowActive && previous.phase == QuestionPhase.feedback;
+      final check = next.check;
+      if (next.phase == QuestionPhase.feedback &&
+          !wasFeedback &&
+          check != null) {
+        feedback.fire(
+          check.correct ? FeedbackEvent.correct : FeedbackEvent.wrong,
+        );
+      }
+    } else if (next is FlowDone && previous is! FlowDone) {
+      // 有知识点真正掌握（通过了 30 天那一级）才是里程碑；一般做完一组是"完成"
+      final mastered = next.result.changes.any(
+        (c) => c.statusChanged && c.statusAfter == KpStatus.mastered,
+      );
+      feedback.fire(mastered ? FeedbackEvent.mastery : FeedbackEvent.complete);
+    }
+  }
+
+  SegmentState _segmentOf(FlowActive flow, int i) {
+    final answers = flow.session.answers;
+    if (i < answers.length) {
+      return switch (answers[i].outcome) {
+        PracticeOutcome.independent => SegmentState.success,
+        PracticeOutcome.helped ||
+        PracticeOutcome.tutored => SegmentState.helped,
+        PracticeOutcome.wrong => SegmentState.corrective,
+        PracticeOutcome.skipped => SegmentState.skipped,
+      };
+    }
+    return i == flow.index ? SegmentState.current : SegmentState.pending;
+  }
+}
+
+class _ActiveView extends StatelessWidget {
+  const _ActiveView({
+    required this.flow,
+    required this.scratch,
+    required this.text,
+    required this.focus,
+    required this.onSelect,
+    required this.onTextChanged,
+    required this.onCheck,
+    required this.onHelp,
+    required this.onScratchpad,
+    required this.onNext,
+    required this.onAskAi,
+    required this.onSolution,
+    required this.onFixFoundation,
+  });
+
+  final FlowActive flow;
+  final InkController scratch;
+  final TextEditingController text;
+  final FocusNode focus;
+  final ValueChanged<String> onSelect;
+  final ValueChanged<String> onTextChanged;
+  final VoidCallback onCheck;
+  final VoidCallback onHelp;
+  final VoidCallback onScratchpad;
+  final VoidCallback onNext;
+  final VoidCallback onAskAi;
+  final VoidCallback onSolution;
+  final VoidCallback onFixFoundation;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final problem = flow.problem;
+    final wide = context.windowSize.atLeastExpanded;
+    final feedback = flow.phase == QuestionPhase.feedback;
+    final locked = flow.phase != QuestionPhase.answering;
+    final isChoice =
+        problem.type == ProblemType.choice && problem.options.isNotEmpty;
+
+    final problemCard = AppCard(
+      child: ProblemView(problem: problem, showOptions: false),
+    );
+
+    final answer = isChoice
+        ? ChoiceAnswerArea(
+            problem: problem,
+            selected: flow.draft?.value,
+            onSelect: onSelect,
+            check: flow.check,
+            locked: locked,
+          )
+        : TextAnswerArea(
+            controller: text,
+            focusNode: focus,
+            onChanged: onTextChanged,
+            onSubmit: flow.canSubmit ? onCheck : () {},
+            locked: locked,
+          );
+
+    final Widget content;
+    if (wide) {
+      content = Padding(
+        padding: PageBody.paddingFor(context.windowSize),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(child: SingleChildScrollView(child: problemCard)),
+                  const SizedBox(height: AppSpacing.m),
+                  Expanded(child: ScratchpadCard(controller: scratch)),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xl),
+            SizedBox(
+              width: AppSizes.practiceAnswerWidth,
+              child: SingleChildScrollView(child: answer),
+            ),
+          ],
+        ),
+      );
+    } else {
+      content = ListView(
+        padding: PageBody.paddingFor(context.windowSize),
+        children: [
+          problemCard,
+          const SizedBox(height: AppSpacing.l),
+          answer,
+        ],
+      );
+    }
+
+    final check = flow.check;
+    final Widget bottom;
+    if (feedback && check != null) {
+      bottom = _FeedbackBar(
+        flow: flow,
+        check: check,
+        onNext: onNext,
+        onAskAi: onAskAi,
+        onSolution: onSolution,
+        onFixFoundation: onFixFoundation,
+      );
+    } else {
+      bottom = AppBottomPanel(
+        child: Row(
+          children: [
+            if (!wide) ...[
+              AppButton.text(
+                label: l10n.practiceScratchpad,
+                icon: AppIcons.handwrite,
+                onPressed: onScratchpad,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+            ],
+            AppButton.text(
+              label: l10n.practiceNotSure,
+              icon: AppIcons.help,
+              onPressed: locked ? null : onHelp,
+            ),
+            const SizedBox(width: AppSpacing.m),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSizes.practiceCheckWidth,
+                  ),
+                  child: AppButton.primary(
+                    expand: true,
+                    label: l10n.practiceCheck,
+                    loading: flow.phase == QuestionPhase.checking,
+                    onPressed: flow.canSubmit ? onCheck : null,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Expanded(child: content),
+        bottom,
+      ],
+    );
+  }
+}
+
+class _FeedbackBar extends StatelessWidget {
+  const _FeedbackBar({
+    required this.flow,
+    required this.check,
+    required this.onNext,
+    required this.onAskAi,
+    required this.onSolution,
+    required this.onFixFoundation,
+  });
+
+  final FlowActive flow;
+  final CheckResult check;
+  final VoidCallback onNext;
+  final VoidCallback onAskAi;
+  final VoidCallback onSolution;
+  final VoidCallback onFixFoundation;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final last = flow.session.isComplete;
+    final next = AppButton.primary(
+      label: last ? l10n.practiceSeeSummary : l10n.practiceContinue,
+      onPressed: onNext,
+    );
+
+    if (check.correct) {
+      return AppFeedbackBar(
+        tone: AppTone.success,
+        icon: AppIcons.success,
+        title: l10n.practiceCorrectTitle,
+        body: Text(l10n.practiceCorrectBody),
+        actions: [next],
+      );
+    }
+
+    final added = flow.session.answers.lastOrNull?.addedToMistakes ?? false;
+    return AppFeedbackBar(
+      tone: AppTone.corrective,
+      icon: AppIcons.corrective,
+      title: l10n.practiceWrongTitle,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('${l10n.practiceCorrectAnswer}：'),
+              MathText(
+                check.answerLabel,
+                style: context.textStyles.titleMedium,
+              ),
+            ],
+          ),
+          if (flow.struggling) ...[
+            const SizedBox(height: AppSpacing.s),
+            Text(
+              '${l10n.practiceStruggleTitle}。${l10n.practiceStruggleMessage}',
+            ),
+          ] else if (added) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(l10n.practiceAddedToMistakes),
+          ],
+        ],
+      ),
+      actions: [
+        if (flow.struggling)
+          AppButton.outline(
+            label: l10n.practiceStruggleAction,
+            onPressed: onFixFoundation,
+          )
+        else ...[
+          if (check.solution != null)
+            AppButton.text(
+              label: l10n.practiceViewSolution,
+              onPressed: onSolution,
+            ),
+          AppButton.outline(
+            label: l10n.practiceAskAi,
+            icon: AppIcons.ai,
+            onPressed: onAskAi,
+          ),
+        ],
+        next,
+      ],
+    );
+  }
+}

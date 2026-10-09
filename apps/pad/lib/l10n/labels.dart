@@ -89,7 +89,12 @@ extension L10nLabels on AppLocalizations {
       NetworkException() => errorNetwork,
       RequestTimeoutException() => errorTimeout,
       ContentBlockedException() => errorContentBlocked,
+      // 离解除限制还有一个多小时，说明是"今天的量用完了"，不是"稍等一下"
+      RateLimitedException(:final retryAfter)
+          when retryAfter != null && retryAfter >= const Duration(hours: 1) =>
+        errorDailyLimit,
       RateLimitedException() => errorRateLimited,
+      ContentUnavailableException() => errorContentUnavailable,
       UnauthorizedException() => errorUnauthorized,
       RecognitionFailedException() => errorRecognitionFailed,
       CameraUnavailableException() => errorCameraUnavailable,

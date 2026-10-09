@@ -140,6 +140,8 @@ final _pathParamFixtures =
             .getAll();
         return AppRoutes.mistake(mistakes.first.id);
       },
+      '/practice/kp/:id': (container) async =>
+          AppRoutes.practiceKp('m7a-linear-eq'),
     };
 
 /// 在这个测试里打不开的页面。必须写明原因，并有别的测试或手段覆盖。

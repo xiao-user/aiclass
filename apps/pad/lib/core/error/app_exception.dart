@@ -134,6 +134,14 @@ final class RecognitionFailedException extends AppException {
   const RecognitionFailedException(super.debugMessage, {super.cause});
 }
 
+/// 要用的内容（比如一组练习的题）暂时取不到：换一组或稍后再试。
+final class ContentUnavailableException extends AppException {
+  const ContentUnavailableException(super.debugMessage, {super.cause});
+
+  @override
+  bool get retryable => true;
+}
+
 final class CameraUnavailableException extends AppException {
   const CameraUnavailableException(super.debugMessage, {super.cause});
 }

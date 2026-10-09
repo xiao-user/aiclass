@@ -12,11 +12,16 @@ import '../../../shared/data/settings_providers.dart';
 import '../../../shared/demo/demo_content.dart';
 import '../../../shared/eye_care/eye_care_controller.dart';
 import '../../../shared/widgets/problem_view.dart';
+import '../../learning/learning.dart';
 import '../../mistakes/mistakes.dart';
+import '../../practice/practice.dart';
 import '../../review/review.dart';
 import '../../tutor/tutor.dart';
 
 /// 首页（docs/product/features/home.md）：3 秒内知道现在该做什么，拍题一步可达。
+///
+/// 一屏只有一个"下一步"：AI 为你选好的一组练习（没做完的练习或讲题排在它前面）；
+/// 拍题是常驻的大按钮，首页上的拍题卡是次要的入口。
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
@@ -26,15 +31,16 @@ class HomePage extends ConsumerWidget {
     final showTry = !ref.watch(preferencesProvider.select((p) => p.demoTried));
 
     final primary = [
-      const _CaptureHero(),
       const _ContinueCard(),
+      const NextStepCard(),
+      const _CaptureCard(),
       const _RecentMistakes(),
     ];
     final secondary = [
       const _TodayTaskCard(),
+      const _GraphGlimpse(),
       const _WeeklyCard(),
       if (showTry) const _TryDemoCard(),
-      const _DiagnosisCard(),
     ];
 
     return AppScaffold(
@@ -59,10 +65,11 @@ class HomePage extends ConsumerWidget {
                 else
                   _Column(
                     children: [
-                      primary[0],
-                      secondary[0],
-                      primary[1],
-                      primary[2],
+                      primary[1], // 下一步
+                      primary[0], // 继续上次的讲题
+                      primary[2], // 拍题
+                      secondary[0], // 今日任务
+                      primary[3], // 最近错题
                       ...secondary.skip(1),
                     ],
                   ),
@@ -125,8 +132,10 @@ class _Header extends ConsumerWidget {
   }
 }
 
-class _CaptureHero extends ConsumerWidget {
-  const _CaptureHero();
+/// 拍题卡：卡住的题拍下来，AI 一步步带着做。左下角的拍题大按钮始终都在，
+/// 这里是给第一次用的学生看的说明，也带着手写提问和相册两个入口。
+class _CaptureCard extends ConsumerWidget {
+  const _CaptureCard();
 
   /// 两个次要按钮并排所需的最小宽度（标准字号下）。
   static const _sideBySideMinWidth = 360.0;
@@ -144,58 +153,98 @@ class _CaptureHero extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        HeroActionCard(
-          icon: AppIcons.camera,
-          title: l10n.homeCaptureTitle,
-          subtitle: l10n.homeCaptureSubtitle,
-          onTap: () => _go(context, ref, 'capture', AppRoutes.capture),
-        ),
-        const SizedBox(height: AppSpacing.m),
-        // 两个并列的次要入口：放得下就并排；窄窗或字号放大后放不下，就上下排
-        // （否则"从相册导入"会被挤成两行）
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final handwrite = AppButton.outline(
-              expand: true,
-              onPressed: () =>
-                  _go(context, ref, 'handwrite', AppRoutes.handwrite),
-              icon: AppIcons.handwrite,
-              label: l10n.homeHandwrite,
-            );
-            final gallery = AppButton.outline(
-              expand: true,
-              onPressed: () => _go(
-                context,
-                ref,
-                'gallery',
-                '${AppRoutes.capture}?source=gallery',
+    final brand = context.tone(AppTone.brand);
+    return AppCard(
+      padding: AppInsets.cardRoomy,
+      onTap: () => _go(context, ref, 'capture', AppRoutes.capture),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: brand.container,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.l),
+                  child: Icon(
+                    AppIcons.camera,
+                    size: AppIconSizes.l,
+                    color: brand.onContainer,
+                  ),
+                ),
               ),
-              icon: AppIcons.gallery,
-              label: l10n.homeGallery,
-            );
-            if (constraints.maxWidth < context.scaled(_sideBySideMinWidth)) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              const SizedBox(width: AppSpacing.l),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.homeCaptureTitle,
+                      style: context.textStyles.titleLarge,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      l10n.homeCaptureSubtitle,
+                      style: context.textStyles.bodyMedium?.copyWith(
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                AppIcons.arrowForward,
+                color: context.colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.l),
+          // 两个并列的次要入口：放得下就并排；窄窗或字号放大后放不下，就上下排
+          // （否则"从相册导入"会被挤成两行）
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final handwrite = AppButton.outline(
+                expand: true,
+                onPressed: () =>
+                    _go(context, ref, 'handwrite', AppRoutes.handwrite),
+                icon: AppIcons.handwrite,
+                label: l10n.homeHandwrite,
+              );
+              final gallery = AppButton.outline(
+                expand: true,
+                onPressed: () => _go(
+                  context,
+                  ref,
+                  'gallery',
+                  '${AppRoutes.capture}?source=gallery',
+                ),
+                icon: AppIcons.gallery,
+                label: l10n.homeGallery,
+              );
+              if (constraints.maxWidth < context.scaled(_sideBySideMinWidth)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    handwrite,
+                    const SizedBox(height: AppSpacing.s),
+                    gallery,
+                  ],
+                );
+              }
+              return Row(
                 children: [
-                  handwrite,
-                  const SizedBox(height: AppSpacing.s),
-                  gallery,
+                  Expanded(child: handwrite),
+                  const SizedBox(width: AppSpacing.m),
+                  Expanded(child: gallery),
                 ],
               );
-            }
-            return Row(
-              children: [
-                Expanded(child: handwrite),
-                const SizedBox(width: AppSpacing.m),
-                Expanded(child: gallery),
-              ],
-            );
-          },
-        ),
-      ],
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -460,36 +509,73 @@ class _TryDemoCard extends ConsumerWidget {
   }
 }
 
-class _DiagnosisCard extends StatelessWidget {
-  const _DiagnosisCard();
+/// 我的知识图谱的一瞥：几个数字加一个入口。卡住的知识点放在这里提醒，不吓人。
+class _GraphGlimpse extends ConsumerWidget {
+  const _GraphGlimpse();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final snapshot = ref.watch(learningSnapshotProvider).value;
+    if (snapshot == null) return const SizedBox.shrink();
+    final cold = snapshot.isEmpty;
+    final counts = snapshot.countByStatus();
+    final stuck = snapshot.stuck.length;
     return AppCard(
-      onTap: () => context.push(AppRoutes.diagnosis),
-      tone: AppTone.neutral,
-      child: Row(
+      onTap: () => context.go(cold ? AppRoutes.practice : AppRoutes.graph),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(AppIcons.diagnosis, color: context.colors.onSurfaceVariant),
-          const SizedBox(width: AppSpacing.m),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.diagnosisTitle,
+          Row(
+            children: [
+              Icon(AppIcons.knowledge, color: context.colors.primary),
+              const SizedBox(width: AppSpacing.s),
+              Expanded(
+                child: Text(
+                  l10n.homeGraphTitle,
                   style: context.textStyles.titleMedium,
                 ),
-                Text(
-                  l10n.comingSoon,
-                  style: context.textStyles.bodySmall?.copyWith(
-                    color: context.colors.onSurfaceVariant,
+              ),
+              Icon(
+                AppIcons.chevronRight,
+                color: context.colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.s),
+          Text(
+            cold
+                ? l10n.homeGraphCold
+                : l10n.homeGraphSummary(
+                    counts[KpStatus.mastered] ?? 0,
+                    counts[KpStatus.solid] ?? 0,
+                    counts[KpStatus.learning] ?? 0,
+                  ),
+            style: context.textStyles.bodyMedium?.copyWith(
+              color: context.colors.onSurfaceVariant,
+            ),
+          ),
+          if (stuck > 0) ...[
+            const SizedBox(height: AppSpacing.s),
+            Row(
+              children: [
+                Icon(
+                  AppIcons.alert,
+                  size: AppIconSizes.s,
+                  color: context.tone(AppTone.corrective).accent,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    l10n.homeStuckHint(stuck),
+                    style: context.textStyles.bodyMedium?.copyWith(
+                      color: context.tone(AppTone.corrective).onContainer,
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -21,6 +21,12 @@ abstract final class AppMotion {
   /// 里程碑徽章入场；全 App 只有这一处用。
   static const Duration celebrate = Duration(milliseconds: 600);
 
+  /// 学习流程（一组练习）从底部升起。
+  static const Duration rise = Duration(milliseconds: 380);
+
+  /// 彩纸从爆开到落尽。只在真实的成就时刻出现。
+  static const Duration confetti = Duration(milliseconds: 1400);
+
   // ---- 曲线 ----
 
   /// 屏幕内元素的位置、大小、颜色变化。

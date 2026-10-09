@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:aiclass_pad/core/utils/clock.dart';
+import 'package:aiclass_pad/shared/data/knowledge_catalog.dart';
 import 'package:aiclass_pad/shared/demo/demo_content.dart';
+import 'package:aiclass_pad/shared/domain/knowledge_point.dart';
 
 /// 可以手动拨动的时钟。
 class FakeClock extends Clock {
@@ -26,5 +28,17 @@ DemoContent loadDemoContent() {
         .cast<Map<String, dynamic>>()
         .map(DemoProblem.fromJson)
         .toList(),
+  );
+}
+
+/// 直接从文件读取内置的知识点目录。
+KnowledgeCatalog loadKnowledgeCatalog() {
+  final json = jsonDecode(
+    File(KnowledgeCatalog.assetPath).readAsStringSync(),
+  ) as Map<String, dynamic>;
+  return KnowledgeCatalog(
+    (json['points'] as List<dynamic>).cast<Map<String, dynamic>>().map(
+      KnowledgePoint.fromJson,
+    ),
   );
 }

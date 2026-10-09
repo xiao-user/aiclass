@@ -17,8 +17,17 @@ abstract final class AppRoutes {
   static const mistakes = '/mistakes';
   static String mistake(String id) => '/mistakes/$id';
 
+  static const practice = '/practice';
+  static const practiceSession = '/practice/session';
+  static String practiceKp(String id) => '/practice/kp/$id';
+
+  /// 错题复习的一轮（全屏）；复习概览在练习页的「错题复习」标签里。
+  static const reviewSession = '/practice/review-session';
+
+  /// 老的复习入口：跳到练习页的「错题复习」标签。
   static const review = '/review';
-  static const reviewSession = '/review/session';
+
+  static const graph = '/graph';
 
   static const me = '/me';
   static const parentGate = '/me/parent-gate';

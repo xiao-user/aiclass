@@ -2,12 +2,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../design_system/design_system.dart';
 import '../../features/capture/presentation/camera_capture_page.dart';
 import '../../features/capture/presentation/confirm_problem_page.dart';
 import '../../features/capture/presentation/crop_page.dart';
 import '../../features/capture/presentation/handwrite_question_page.dart';
 import '../../features/capture/presentation/page_select_page.dart';
 import '../../features/diagnosis/presentation/diagnosis_page.dart';
+import '../../features/graph/presentation/graph_page.dart';
 import '../../features/home/presentation/home_page.dart';
 import '../../features/mistakes/presentation/mistake_book_page.dart';
 import '../../features/mistakes/presentation/mistake_detail_view.dart';
@@ -15,7 +17,9 @@ import '../../features/onboarding/presentation/onboarding_page.dart';
 import '../../features/parent/presentation/parent_dashboard_page.dart';
 import '../../features/parent/presentation/parent_gate_controller.dart';
 import '../../features/parent/presentation/parent_gate_page.dart';
-import '../../features/review/presentation/review_page.dart';
+import '../../features/practice/presentation/kp_page.dart';
+import '../../features/practice/presentation/practice_home_page.dart';
+import '../../features/practice/presentation/practice_session_page.dart';
 import '../../features/review/presentation/review_session_page.dart';
 import '../../features/settings/presentation/bank_browser_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
@@ -39,6 +43,34 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => build(state),
       );
 
+  /// 学习流程（一组练习）：从底部升起，像翻开一本练习册；返回时快速落下。
+  /// "减少动态效果"时直接出现。
+  GoRoute riseUp(String path, Widget Function(GoRouterState state) build) =>
+      GoRoute(
+        path: path,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          child: build(state),
+          transitionDuration: AppMotion.rise,
+          reverseTransitionDuration: AppMotion.normal,
+          transitionsBuilder: (context, animation, secondary, child) {
+            if (MediaQuery.disableAnimationsOf(context)) return child;
+            return SlideTransition(
+              position: Tween(begin: const Offset(0, 1), end: Offset.zero)
+                  .animate(
+                    CurvedAnimation(
+                      parent: animation,
+                      curve: AppMotion.enter,
+                      reverseCurve: AppMotion.exit,
+                    ),
+                  ),
+              child: child,
+            );
+          },
+        ),
+      );
+
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: AppRoutes.home,
@@ -53,6 +85,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (location == AppRoutes.parent &&
           !ref.read(parentGateProvider.notifier).isUnlocked) {
         return AppRoutes.parentGate;
+      }
+      // 复习并入了练习（错题复习）：老的入口跳过去
+      if (location == AppRoutes.review) {
+        return '${AppRoutes.practice}?tab=review';
+      }
+      if (location == '${AppRoutes.review}/session') {
+        return AppRoutes.reviewSession;
       }
       return null;
     },
@@ -96,6 +135,40 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: AppRoutes.practice,
+                builder: (context, state) => PracticeHomePage(
+                  initialTab: switch (state.uri.queryParameters['tab']) {
+                    'chapters' => PracticeTab.chapters,
+                    'review' => PracticeTab.review,
+                    _ => PracticeTab.recommend,
+                  },
+                ),
+                routes: [
+                  riseUp('session', (_) => const PracticeSessionPage()),
+                  fullScreen(
+                    'review-session',
+                    (_) => const ReviewSessionPage(),
+                  ),
+                  GoRoute(
+                    path: 'kp/:id',
+                    builder: (context, state) =>
+                        KpPage(kpId: state.pathParameters['id']!),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.graph,
+                builder: (context, state) => const GraphPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: AppRoutes.mistakes,
                 builder: (context, state) => const MistakeBookPage(),
                 routes: [
@@ -105,17 +178,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       mistakeId: state.pathParameters['id']!,
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.review,
-                builder: (context, state) => const ReviewPage(),
-                routes: [
-                  fullScreen('session', (_) => const ReviewSessionPage()),
                 ],
               ),
             ],

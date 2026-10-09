@@ -1,0 +1,243 @@
+import 'package:aiclass_pad/features/learning/learning.dart';
+import 'package:aiclass_pad/features/practice/data/mock/mock_practice_bank.dart';
+import 'package:aiclass_pad/features/practice/data/mock/mock_practice_repository.dart';
+import 'package:aiclass_pad/features/practice/domain/practice_models.dart';
+import 'package:aiclass_pad/features/practice/domain/practice_repository.dart';
+import 'package:aiclass_pad/shared/domain/enums.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final repository = MockPracticeRepository(latency: Duration.zero);
+
+  group('模拟题库', () {
+    test('题号不重复，选择题有四个选项且答案是其中之一', () {
+      final ids = mockBank.map((e) => e.id).toList();
+      expect(ids.toSet().length, ids.length);
+      for (final e in mockBank.where((e) => e.type == ProblemType.choice)) {
+        expect(e.options, hasLength(4), reason: e.id);
+        expect(['a', 'b', 'c', 'd'], contains(e.answer), reason: e.id);
+      }
+      for (final e in mockBank.where((e) => e.type != ProblemType.choice)) {
+        expect(double.tryParse(e.answer), isNotNull, reason: e.id);
+      }
+    });
+
+    test('每道题的知识点都有对应的年级', () {
+      for (final e in mockBank) {
+        expect(mockBankGrades.containsKey(e.kp), isTrue, reason: e.id);
+      }
+    });
+  });
+
+  group('判分', () {
+    test('选择题：选对', () async {
+      final r = await repository.check(
+        'mock-rat-1',
+        const PlayerAnswer(kind: AnswerKind.choice, value: 'a'),
+      );
+      expect(r.correct, isTrue);
+      expect(r.answerLabel, startsWith('A. '));
+      expect(r.solution, isNotEmpty);
+      expect(r.kpIds, ['m7a-rational']);
+    });
+
+    test('选择题：选错也返回标准答案和解析', () async {
+      final r = await repository.check(
+        'mock-rat-1',
+        const PlayerAnswer(kind: AnswerKind.choice, value: 'b'),
+      );
+      expect(r.correct, isFalse);
+      expect(r.answerLabel, startsWith('A. '));
+    });
+
+    test('填空题：数值按等价判（空格、全角负号、分数）', () async {
+      Future<bool> ok(String id, String value) async => (await repository.check(
+        id,
+        PlayerAnswer(kind: AnswerKind.number, value: value),
+      )).correct;
+      expect(await ok('mock-ops-2', '-13'), isTrue);
+      expect(await ok('mock-ops-2', ' −13 '), isTrue);
+      expect(await ok('mock-ops-2', '13'), isFalse);
+      expect(await ok('mock-pyt-1', '5.0'), isTrue);
+      expect(await ok('mock-pyt-1', '10/2'), isTrue);
+      expect(await ok('mock-pyt-1', 'abc'), isFalse);
+    });
+
+    test('题目里没有答案和解析', () async {
+      final problems = await repository.problems(['mock-rat-1']);
+      expect(problems.single.stem, isNotEmpty);
+      expect(problems.single.toJson().toString(), isNot(contains('solution')));
+    });
+  });
+
+  group('取题和列表', () {
+    test('按题号取，不存在的直接略过', () async {
+      final problems = await repository.problems(['mock-rat-1', '不存在']);
+      expect(problems.map((p) => p.id), ['mock-rat-1']);
+      expect(problems.single.options.map((o) => o.key), ['a', 'b', 'c', 'd']);
+    });
+
+    test('一个知识点下的列表，可以按题型和难度筛', () async {
+      final all = await repository.listProblems(kp: 'm7a-linear-eq');
+      expect(all.total, 3);
+      final fill = await repository.listProblems(
+        kp: 'm7a-linear-eq',
+        type: ProblemType.fill,
+      );
+      expect(fill.problems.map((p) => p.id), ['mock-eq-2']);
+      final hard = await repository.listProblems(
+        kp: 'm7a-linear-eq',
+        difficulty: 3,
+      );
+      expect(hard.problems.map((p) => p.id), ['mock-eq-3']);
+    });
+
+    test('每个知识点的题数统计', () async {
+      final stats = {for (final s in await repository.kpStats()) s.kp: s};
+      expect(stats['m7a-rational']!.total, 3);
+      expect(stats['m7a-rational']!.d1, 2);
+      expect(stats['m7a-rational']!.choice + stats['m7a-rational']!.fill, 3);
+    });
+  });
+
+  group('推题', () {
+    RecommendQuery query({
+      Grade grade = Grade.grade8,
+      List<KpMastery> mastery = const [],
+      Set<String> seen = const {},
+      List<PracticeSetKind> kinds = const [PracticeSetKind.mixed],
+      String? kp,
+      int seed = 0,
+    }) => RecommendQuery(
+      grade: grade,
+      mastery: mastery,
+      seen: seen,
+      kinds: kinds,
+      kp: kp,
+      seed: seed,
+    );
+
+    test('只推当前年级和更低年级的知识点', () async {
+      final sets = await repository.recommend(
+        query(
+          grade: Grade.grade7,
+          kinds: [PracticeSetKind.mixed, PracticeSetKind.diagnostic],
+        ),
+      );
+      for (final set in sets) {
+        for (final p in set.problems) {
+          expect(
+            mockBankGrades[p.kpIds.first]!.index,
+            lessThanOrEqualTo(Grade.grade7.index),
+          );
+        }
+      }
+    });
+
+    test('先练证据里最弱的知识点，理由是 weak', () async {
+      final sets = await repository.recommend(
+        query(
+          mastery: [
+            const KpMastery(kpId: 'm7a-rational', theta: 1.5, n: 4),
+            const KpMastery(kpId: 'm8b-pythagorean', theta: -1.2, n: 3),
+          ],
+        ),
+      );
+      final set = sets.single;
+      expect(set.focusKp, 'm8b-pythagorean');
+      expect(set.reasons.single.code, ReasonCode.weak);
+      expect(set.reasons.single.kp, 'm8b-pythagorean');
+      expect(set.reasons.single.mastery, isNotNull);
+    });
+
+    test('没做过的题才推，题号不重复', () async {
+      final first = (await repository.recommend(query())).single;
+      final seen = {for (final p in first.problems) p.id};
+      final second = (await repository.recommend(query(seen: seen))).single;
+      expect(second.problems.where((p) => seen.contains(p.id)), isEmpty);
+      expect(
+        second.problems.map((p) => p.id).toSet().length,
+        second.problems.length,
+      );
+    });
+
+    test('「换一组」换一个重点', () async {
+      final mastery = [
+        const KpMastery(kpId: 'm7a-rational', theta: -1, n: 3),
+        const KpMastery(kpId: 'm7a-linear-eq', theta: -0.5, n: 3),
+      ];
+      final a = (await repository.recommend(query(mastery: mastery))).single;
+      final b = (await repository.recommend(query(mastery: mastery, seed: 1)))
+          .single;
+      expect(a.focusKp, isNot(b.focusKp));
+    });
+
+    test('一组里的题从易到难，预计答对率在 0～1 之间', () async {
+      final set = (await repository.recommend(query())).single;
+      final d = set.problems.map((p) => p.difficulty).toList();
+      expect(d, [...d]..sort());
+      for (final p in set.problems) {
+        expect(p.predicted, inInclusiveRange(0, 1));
+      }
+      expect(set.predictedSuccess, inInclusiveRange(0, 1));
+    });
+
+    test('没有任何证据时，挑战组不出现', () async {
+      final sets = await repository.recommend(
+        query(kinds: [PracticeSetKind.mixed, PracticeSetKind.challenge]),
+      );
+      expect(sets.map((s) => s.kind), [PracticeSetKind.mixed]);
+    });
+
+    test('有稳的知识点时出挑战组：最难的题', () async {
+      final sets = await repository.recommend(
+        query(
+          mastery: [const KpMastery(kpId: 'm7a-rational-ops', theta: 2, n: 5)],
+          kinds: [PracticeSetKind.challenge],
+        ),
+      );
+      final set = sets.single;
+      expect(set.kind, PracticeSetKind.challenge);
+      expect(set.reasons.single.code, ReasonCode.challenge);
+      expect(set.problems.map((p) => p.difficulty), contains(3));
+    });
+
+    test('摸底：每个知识点一道，理由是 diagnostic', () async {
+      final set = (await repository.recommend(
+        query(kinds: [PracticeSetKind.diagnostic]),
+      )).single;
+      expect(set.kind, PracticeSetKind.diagnostic);
+      expect(set.reasons.single.code, ReasonCode.diagnostic);
+      final kps = set.problems.map((p) => p.kpIds.first).toList();
+      expect(kps.toSet().length, kps.length);
+    });
+
+    test('练某个知识点（章节）', () async {
+      final set = (await repository.recommend(
+        query(kinds: [PracticeSetKind.chapter], kp: 'm8b-pythagorean'),
+      )).single;
+      expect(set.focusKp, 'm8b-pythagorean');
+      expect(
+        set.problems.every((p) => p.kpIds.contains('m8b-pythagorean')),
+        isTrue,
+      );
+    });
+
+    test('请求能转成网关的格式', () {
+      final json = query(
+        mastery: [const KpMastery(kpId: 'k', theta: 0.5, n: 2)],
+        seen: {'a'},
+        kinds: [PracticeSetKind.mixed, PracticeSetKind.challenge],
+        seed: 2,
+      ).toJson();
+      expect(json['grade'], 'grade8');
+      expect(json['mastery'], [
+        {'kp': 'k', 'theta': 0.5, 'n': 2.0},
+      ]);
+      expect(json['kinds'], ['mixed', 'challenge']);
+      expect(json['seen'], ['a']);
+      expect(json['seed'], 2);
+      expect(json.containsKey('kp'), isFalse);
+    });
+  });
+}

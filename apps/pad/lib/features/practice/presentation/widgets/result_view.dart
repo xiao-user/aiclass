@@ -1,0 +1,285 @@
+import 'package:flutter/widgets.dart';
+
+import '../../../../design_system/design_system.dart';
+import '../../../../l10n/l10n.dart';
+import '../../../learning/learning.dart';
+import '../../domain/practice_session.dart';
+
+/// 一组做完的小结：成绩、掌握度变化（进度环弹簧式填充）、最需要加油的、下一步。
+///
+/// 彩纸只在这一组大体做对了、或者有知识点真正稳下来的时候出现；0 分也放彩纸是敷衍。
+class PracticeResultView extends StatelessWidget {
+  const PracticeResultView({
+    super.key,
+    required this.result,
+    required this.nameOf,
+    required this.onAgain,
+    required this.onGraph,
+    required this.onPracticeWeak,
+    required this.onDone,
+  });
+
+  final PracticeResult result;
+  final String Function(String id) nameOf;
+  final VoidCallback onAgain;
+  final VoidCallback onGraph;
+  final VoidCallback onPracticeWeak;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final session = result.session;
+    final celebrate =
+        session.size > 0 &&
+        (session.correct * 2 >= session.size || result.promoted.isNotEmpty);
+    final minutes = (session.duration.inSeconds / 60).ceil().clamp(1, 999);
+    final changes = [
+      for (final c in result.changes)
+        if (c.notable) c,
+    ].take(5).toList();
+    final weak = result.weakKp;
+
+    // 成绩：环 + 标题 + 副标题
+    final headline = <Widget>[
+      Center(
+        child: PopIn(
+          child: MasteryRing(
+            value: session.size == 0 ? 0 : session.correct / session.size,
+            size: AppSizes.masteryRingLarge,
+            tone: result.perfect ? AppTone.success : AppTone.brand,
+            child: Text(
+              '${session.correct}/${session.size}',
+              style: context.textStyles.headlineMedium,
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: AppSpacing.l),
+      Text(
+        result.perfect
+            ? l10n.practiceResultPerfect(session.size)
+            : l10n.practiceResultTitle(session.correct, session.size),
+        style: context.textStyles.headlineSmall,
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: AppSpacing.xs),
+      Text(
+        l10n.practiceResultSubtitle(session.independent, minutes),
+        style: context.textStyles.bodyLarge?.copyWith(
+          color: context.colors.onSurfaceVariant,
+        ),
+        textAlign: TextAlign.center,
+      ),
+    ];
+
+    // 细节：掌握度变化、最需要加油的、错题、休息提醒
+    final details = <Widget>[
+      if (changes.isNotEmpty) ...[
+        SectionHeader(title: l10n.practiceResultChanges),
+        for (var i = 0; i < changes.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.s),
+          StaggerIn(
+            index: i,
+            child: _ChangeRow(
+              change: changes[i],
+              name: nameOf(changes[i].kpId),
+            ),
+          ),
+        ],
+      ],
+      if (weak != null) ...[
+        const SizedBox(height: AppSpacing.xl),
+        AppCard(
+          tone: AppTone.corrective,
+          padding: AppInsets.cardRoomy,
+          child: Row(
+            children: [
+              const Icon(AppIcons.route),
+              const SizedBox(width: AppSpacing.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${l10n.practiceResultWeakTitle}：${nameOf(weak)}',
+                      style: context.textStyles.titleMedium,
+                    ),
+                    Text(
+                      l10n.practiceResultWeakReason(
+                        session.answers
+                            .where(
+                              (a) =>
+                                  a.outcome == PracticeOutcome.wrong &&
+                                  a.kpIds.firstOrNull == weak,
+                            )
+                            .length,
+                      ),
+                      style: context.textStyles.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.m),
+              AppButton.secondary(
+                label: l10n.practiceResultPracticeThis,
+                onPressed: onPracticeWeak,
+              ),
+            ],
+          ),
+        ),
+      ],
+      if (result.mistakesAdded > 0) ...[
+        const SizedBox(height: AppSpacing.l),
+        Text(
+          l10n.practiceResultMistakes(result.mistakesAdded),
+          style: context.textStyles.bodyMedium?.copyWith(
+            color: context.colors.onSurfaceVariant,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
+      if (result.shouldRest) ...[
+        const SizedBox(height: AppSpacing.l),
+        AppCallout(
+          tone: AppTone.hint,
+          icon: AppIcons.rest,
+          message: l10n.practiceRestSuggestion,
+        ),
+      ],
+    ];
+
+    // 下一步：再来一组是这一屏唯一的主按钮
+    final actions = <Widget>[
+      AppButton.primary(label: l10n.practiceResultAgain, onPressed: onAgain),
+      const SizedBox(height: AppSpacing.s),
+      AppButton.outline(
+        label: l10n.practiceResultGraph,
+        icon: AppIcons.knowledge,
+        onPressed: onGraph,
+      ),
+      const SizedBox(height: AppSpacing.xs),
+      AppButton.text(label: l10n.practiceResultDone, onPressed: onDone),
+    ];
+
+    final Widget content;
+    if (context.windowSize.atLeastExpanded) {
+      // 横屏：左边成绩和下一步（按钮始终看得见），右边掌握度变化
+      content = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: AppSizes.practiceResultSideWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...headline,
+                const SizedBox(height: AppSpacing.xl),
+                ...actions,
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xxl),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: details,
+            ),
+          ),
+        ],
+      );
+    } else {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...headline,
+          const SizedBox(height: AppSpacing.xl),
+          ...details,
+          const SizedBox(height: AppSpacing.xl),
+          ...actions,
+        ],
+      );
+    }
+
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          child: PageBody(maxWidth: AppSizes.contentMedium, child: content),
+        ),
+        if (celebrate)
+          const Positioned.fill(
+            child: ConfettiBurst(origin: Alignment(0, -0.5)),
+          ),
+      ],
+    );
+  }
+}
+
+class _ChangeRow extends StatelessWidget {
+  const _ChangeRow({required this.change, required this.name});
+
+  final MasteryChange change;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final status = change.statusAfter;
+    final delta = (change.delta * 100).round();
+    return AppCard(
+      child: Row(
+        children: [
+          MasteryRing(
+            value: change.after,
+            from: change.before,
+            size: AppSizes.masteryRingSmall,
+            tone: status.tone,
+          ),
+          const SizedBox(width: AppSpacing.l),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: context.textStyles.titleMedium),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.s,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (change.isNew)
+                      TagChip(
+                        label: l10n.practiceResultNew,
+                        tone: AppTone.brand,
+                      )
+                    else if (delta != 0)
+                      Text(
+                        delta > 0 ? '+$delta%' : '$delta%',
+                        style: context.textStyles.labelLarge?.copyWith(
+                          color: delta > 0
+                              ? context.tone(AppTone.success).onContainer
+                              : context.tone(AppTone.corrective).onContainer,
+                        ),
+                      ),
+                    if (change.statusChanged)
+                      PopIn(
+                        delay: const Duration(milliseconds: 300),
+                        child: TagChip(
+                          label: l10n.practiceResultStatusChange(
+                            l10n.kpStatusLabel(change.statusBefore),
+                            l10n.kpStatusLabel(change.statusAfter),
+                          ),
+                          icon: status.icon,
+                          tone: status.tone,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

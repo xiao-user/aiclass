@@ -31,7 +31,9 @@ void main() {
       expect(find.byType(FButton), findsNWidgets(buttons.length));
     });
 
-    testWidgets('高度：大 56、中 48、小的触控区域补足到 48；文字按钮默认 48', (tester) async {
+    testWidgets('高度：大 56、中 48、小的触控区域补足到 48；文字按钮默认 48；实心和浅底多一条底边', (
+      tester,
+    ) async {
       Future<(double, double)> heightsOf(Widget button) async {
         await pumpDesign(tester, button);
         return (
@@ -42,7 +44,7 @@ void main() {
 
       expect(
         await heightsOf(const AppButton.primary(label: '主', onPressed: _noop)),
-        (AppSizes.buttonLarge, AppSizes.buttonLarge),
+        (AppSizes.buttonLarge, AppSizes.buttonLarge + AppSizes.pressDepth),
       );
       expect(
         await heightsOf(
@@ -52,7 +54,7 @@ void main() {
             size: AppButtonSize.medium,
           ),
         ),
-        (AppSizes.buttonMedium, AppSizes.buttonMedium),
+        (AppSizes.buttonMedium, AppSizes.buttonMedium + AppSizes.pressDepth),
       );
       expect(
         await heightsOf(
@@ -62,8 +64,8 @@ void main() {
             size: AppButtonSize.small,
           ),
         ),
-        (AppSizes.buttonSmall, AppSizes.minTouchTarget),
-        reason: '小按钮视觉 40，触控区域补足到 48',
+        (AppSizes.buttonSmall, AppSizes.minTouchTarget + AppSizes.pressDepth),
+        reason: '小按钮视觉 40，触控区域补足到 48（再加底边）',
       );
       expect(
         await heightsOf(const AppButton.text(label: '文字', onPressed: _noop)),

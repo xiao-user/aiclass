@@ -22,7 +22,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get offlineBanner => '网络已断开，错题本和复习可以继续使用';
 
   @override
-  String get navLearn => '学习';
+  String get navLearn => '首页';
 
   @override
   String get navMistakes => '错题本';
@@ -86,6 +86,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get errorRateLimited => '请求有点多，稍等一会儿再试';
+
+  @override
+  String get errorDailyLimit => '今天练得够多了，明天再来吧';
+
+  @override
+  String get errorContentUnavailable => '这组题暂时取不到，换一组试试';
 
   @override
   String get errorUnauthorized => '登录状态失效了，请重新登录';
@@ -989,7 +995,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSoundAndPrivacy => '声音与隐私';
 
   @override
-  String get settingsSound => '提示音';
+  String get settingsSound => '音效';
+
+  @override
+  String get settingsSoundDesc => '答对、答错、做完一组时有轻轻的声音；晚上 9 点半到早上 7 点自动静音';
+
+  @override
+  String get settingsSoundVolume => '音量';
+
+  @override
+  String get settingsSoundStandard => '标准';
+
+  @override
+  String get settingsSoundLight => '轻';
+
+  @override
+  String get settingsHaptics => '触感';
+
+  @override
+  String get settingsHapticsDesc => '按键和答题时轻轻振一下（静音时段也保留）';
 
   @override
   String get settingsSaveImages => '把题目图片保存到错题本';
@@ -1137,4 +1161,510 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diagnosisPoint3 => '给出补学顺序：先补哪里，再练哪里';
+
+  @override
+  String get navPractice => '练习';
+
+  @override
+  String get navGraph => '图谱';
+
+  @override
+  String get practiceTitle => '练习';
+
+  @override
+  String get practiceTabRecommend => '为你推荐';
+
+  @override
+  String get practiceTabChapters => '按章节';
+
+  @override
+  String get practiceTabReview => '错题复习';
+
+  @override
+  String get practiceResumeTitle => '继续上次的练习';
+
+  @override
+  String practiceResumeProgress(int done, int total) {
+    return '已经做了 $done / $total 题';
+  }
+
+  @override
+  String get practiceResumeAction => '继续';
+
+  @override
+  String get practiceResumeDiscard => '放弃这一组';
+
+  @override
+  String get practiceKindMixed => '为你精选';
+
+  @override
+  String get practiceKindChallenge => '挑战一下';
+
+  @override
+  String get practiceKindChapter => '章节练习';
+
+  @override
+  String get practiceKindDiagnostic => '摸底小测';
+
+  @override
+  String practiceCardMeta(int count, int minutes) {
+    return '$count 题 · 约 $minutes 分钟';
+  }
+
+  @override
+  String practicePredicted(int percent) {
+    return '预计答对率 $percent%';
+  }
+
+  @override
+  String get practiceStart => '开始';
+
+  @override
+  String get practiceReroll => '换一组';
+
+  @override
+  String get practiceRerollLimit => '今天换得够多了，先练这一组吧';
+
+  @override
+  String practiceDiagnosticTitle(int count) {
+    return '先做一组 $count 题的小测';
+  }
+
+  @override
+  String get practiceDiagnosticMessage => 'AI 还不了解你。做完这一组，才知道从哪里开始最合适。';
+
+  @override
+  String get practiceEmptyTitle => '暂时没有可推荐的题';
+
+  @override
+  String get practiceEmptyMessage => '这一部分的题都做过了。去「按章节」里选别的知识点练吧。';
+
+  @override
+  String get practiceReviewCardTitle => '错题复习';
+
+  @override
+  String practiceReviewCardMessage(int count) {
+    return '今天有 $count 道错题到了复习的时间';
+  }
+
+  @override
+  String get practiceWhy => '为什么推荐这一组';
+
+  @override
+  String planReasonWeak(String kp, int mastery) {
+    return '「$kp」目前掌握约 $mastery%，最需要巩固';
+  }
+
+  @override
+  String planReasonWeakNoPercent(String kp) {
+    return '「$kp」最需要巩固';
+  }
+
+  @override
+  String planReasonPrerequisite(
+    String kp,
+    int mastery,
+    String other,
+    int otherMastery,
+  ) {
+    return '先补「$kp」（$mastery%）：它是「$other」（$otherMastery%）的基础';
+  }
+
+  @override
+  String planReasonPrerequisiteShort(String kp, String other) {
+    return '先补「$kp」：它是「$other」的基础';
+  }
+
+  @override
+  String planReasonProbe(String kp) {
+    return '「$kp」还没练过，先摸个底';
+  }
+
+  @override
+  String planReasonReview(String kp) {
+    return '「$kp」该复习了';
+  }
+
+  @override
+  String planReasonChallenge(String kp, int mastery) {
+    return '「$kp」已经很稳（$mastery%），来点难的';
+  }
+
+  @override
+  String planReasonChallengeNoPercent(String kp) {
+    return '「$kp」已经很稳，来点难的';
+  }
+
+  @override
+  String get planReasonDiagnostic => '每一章抽一道，AI 就知道你的基础怎么样';
+
+  @override
+  String practiceProgress(int current, int total) {
+    return '第 $current / $total 题';
+  }
+
+  @override
+  String get practiceCheck => '检查';
+
+  @override
+  String get practiceContinue => '继续';
+
+  @override
+  String get practiceSeeSummary => '看小结';
+
+  @override
+  String get practiceNeedChoice => '先选一个答案';
+
+  @override
+  String get practiceNeedAnswer => '先写下答案';
+
+  @override
+  String get practiceAnswerHint => '写下你的答案，例如 -3、1/2、2√3';
+
+  @override
+  String get practiceNotSure => '我不会';
+
+  @override
+  String get practiceAskAi => 'AI 带我做这题';
+
+  @override
+  String get practiceSkip => '跳过这题';
+
+  @override
+  String get practiceSkipHint => '题目显示不对，或者暂时不想做，可以跳过（不影响掌握度）';
+
+  @override
+  String get practiceCorrectTitle => '答对了';
+
+  @override
+  String get practiceCorrectBody => '你自己想出来的，一个提示都没用';
+
+  @override
+  String get practiceWrongTitle => '还差一点';
+
+  @override
+  String get practiceWrongBody => '看看正确答案，再想想哪一步出了偏差';
+
+  @override
+  String get practiceCorrectAnswer => '正确答案';
+
+  @override
+  String get practiceViewSolution => '看完整解析';
+
+  @override
+  String get practiceSolutionTitle => '解析';
+
+  @override
+  String get practiceAddedToMistakes => '已加入错题本，明天开始复习';
+
+  @override
+  String get practiceExitTitle => '现在退出吗？';
+
+  @override
+  String get practiceExitMessage => '已经做完的题会保留，下次可以接着做。';
+
+  @override
+  String get practiceExitConfirm => '退出';
+
+  @override
+  String get practiceExitStay => '继续做题';
+
+  @override
+  String get practiceLoading => '正在准备题目…';
+
+  @override
+  String get practiceCheckFailed => '没连上，再点一次「检查」';
+
+  @override
+  String get practiceStruggleTitle => '这一块先放一放';
+
+  @override
+  String get practiceStruggleMessage => '连着几题都不顺，我们去看看前面的基础吧。';
+
+  @override
+  String get practiceStruggleAction => '去补基础';
+
+  @override
+  String get practiceScratchpad => '草稿纸';
+
+  @override
+  String practiceResultTitle(int correct, int total) {
+    return '做对了 $correct / $total 题';
+  }
+
+  @override
+  String practiceResultPerfect(int total) {
+    return '$total 题全部独立完成';
+  }
+
+  @override
+  String practiceResultSubtitle(int independent, int minutes) {
+    return '其中 $independent 题独立完成 · 用时 $minutes 分钟';
+  }
+
+  @override
+  String get practiceResultChanges => '掌握度变化';
+
+  @override
+  String get practiceResultNew => '新';
+
+  @override
+  String practiceResultStatusChange(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String get practiceResultWeakTitle => '最需要加油的';
+
+  @override
+  String practiceResultWeakReason(int count) {
+    return '这一组里这一章错了 $count 题';
+  }
+
+  @override
+  String get practiceResultPracticeThis => '练这个';
+
+  @override
+  String get practiceResultAgain => '再来一组';
+
+  @override
+  String get practiceResultGraph => '看图谱';
+
+  @override
+  String get practiceResultDone => '完成';
+
+  @override
+  String practiceResultMistakes(int count) {
+    return '$count 题已加入错题本，明天开始复习';
+  }
+
+  @override
+  String get practiceRestSuggestion => '连着练了好几组，休息一下，让眼睛放松放松';
+
+  @override
+  String get practiceNothingChanged => '这一组没有计入掌握度的题';
+
+  @override
+  String get kpStatusNotStarted => '未学';
+
+  @override
+  String get kpStatusLearning => '学习中';
+
+  @override
+  String get kpStatusSolid => '有把握';
+
+  @override
+  String get kpStatusMastered => '已掌握';
+
+  @override
+  String get kpStatusDueReview => '该复习了';
+
+  @override
+  String get kpStatusStuck => '卡点';
+
+  @override
+  String practiceChapterCount(int count) {
+    return '共 $count 道题';
+  }
+
+  @override
+  String get practiceChapterNoProblems => '这一章的题还在准备中';
+
+  @override
+  String get practiceKpPractice => '练这一章';
+
+  @override
+  String get practiceKpPrerequisites => '先要学会';
+
+  @override
+  String get practiceKpAllProblems => '这一章的全部题目';
+
+  @override
+  String get practiceKpFilterAll => '全部';
+
+  @override
+  String get practiceKpMasteryLabel => '掌握度';
+
+  @override
+  String get practiceKpNotStarted => '还没练过';
+
+  @override
+  String practiceKpProblemTitle(int index) {
+    return '第 $index 题';
+  }
+
+  @override
+  String get practiceKpFigure => '带图';
+
+  @override
+  String practiceKpLoadMore(int count) {
+    return '再加载 $count 道';
+  }
+
+  @override
+  String practiceKpMistakes(int count) {
+    return '这一章有 $count 道错题在复习中';
+  }
+
+  @override
+  String practiceKpWeakPrerequisite(String kp) {
+    return '要学好这一章，先补「$kp」';
+  }
+
+  @override
+  String get practiceKpPracticeOne => '做这一题';
+
+  @override
+  String get practiceTermUp => '上册';
+
+  @override
+  String get practiceTermDown => '下册';
+
+  @override
+  String get graphTitle => 'AI 知识图谱';
+
+  @override
+  String get graphModeMap => '地图';
+
+  @override
+  String get graphModeList => '列表';
+
+  @override
+  String get graphFilterAll => '全部';
+
+  @override
+  String get graphFilterWeak => '薄弱点';
+
+  @override
+  String get graphFindBlocker => '找卡点';
+
+  @override
+  String get graphLegend => '图例';
+
+  @override
+  String graphBlockerFound(String kp) {
+    return '找到了：「$kp」是拖后腿的地方，先从它补起';
+  }
+
+  @override
+  String get graphBlockerNone => '没有发现明显的卡点，继续保持';
+
+  @override
+  String get graphColdStartTitle => '做一组 6 题的小测，点亮你的图谱';
+
+  @override
+  String get graphColdStartAction => '开始小测';
+
+  @override
+  String graphSummary(int mastered, int solid, int learning) {
+    return '已掌握 $mastered · 有把握 $solid · 学习中 $learning';
+  }
+
+  @override
+  String get graphPanelWhy => '为什么';
+
+  @override
+  String get graphPanelRecent => '最近 5 次';
+
+  @override
+  String get graphPanelPrerequisites => '前置知识';
+
+  @override
+  String get graphPanelSuccessors => '学了它之后能学';
+
+  @override
+  String get graphPanelPractice => '练这个';
+
+  @override
+  String graphPanelPracticeFirst(String kp) {
+    return '先补「$kp」';
+  }
+
+  @override
+  String get graphPanelOpenChapter => '看这一章的题';
+
+  @override
+  String get graphPanelFirstHere => '先补这个';
+
+  @override
+  String get graphPanelClose => '关闭';
+
+  @override
+  String get graphWhyNotStarted => '还没练过，做一组题就知道了';
+
+  @override
+  String graphWhyLearning(Object total, Object wrong) {
+    return '练了 $total 次里答错 $wrong 次，还在巩固';
+  }
+
+  @override
+  String graphWhyLearningWeak(String kp, int percent) {
+    return '还在巩固；前置「$kp」只有 $percent%，先补它更快';
+  }
+
+  @override
+  String graphWhySolid(int total, int wrong) {
+    return '最近 $total 次里答错 $wrong 次，比较稳';
+  }
+
+  @override
+  String graphWhySolidClean(Object total) {
+    return '最近 $total 次都独立做对';
+  }
+
+  @override
+  String get graphWhyMastered => '隔了 30 天还能做对，真正掌握了';
+
+  @override
+  String get graphWhyDue => '已经有把握，但到了复习的时间，隔久了会忘';
+
+  @override
+  String graphWhyStuck(int total, int wrong, String kp, int percent) {
+    return '最近 $total 次错了 $wrong 次；前置「$kp」只有 $percent%';
+  }
+
+  @override
+  String graphWhyStuckNoPrereq(int total, int wrong) {
+    return '最近 $total 次错了 $wrong 次，换个方法再看看这一章';
+  }
+
+  @override
+  String graphNodeLabel(String name, String status, int percent) {
+    return '$name，$status，掌握度 $percent%';
+  }
+
+  @override
+  String graphNodeLabelNew(String name, String status) {
+    return '$name，$status';
+  }
+
+  @override
+  String get graphEmptyHint => '点任何一个知识点，看它的前置和后续';
+
+  @override
+  String graphGradeColumn(String grade, String term) {
+    return '$grade$term';
+  }
+
+  @override
+  String get homeNextStepTitle => 'AI 为你选好的下一步';
+
+  @override
+  String get homeGraphTitle => '我的知识图谱';
+
+  @override
+  String get homeGraphAction => '看图谱';
+
+  @override
+  String get homeGraphCold => '做一组小测，点亮你的图谱';
+
+  @override
+  String homeGraphSummary(int mastered, int solid, int learning) {
+    return '已掌握 $mastered · 有把握 $solid · 学习中 $learning';
+  }
+
+  @override
+  String homeStuckHint(int count) {
+    return '$count 个知识点卡住了，去图谱里找找原因';
+  }
 }

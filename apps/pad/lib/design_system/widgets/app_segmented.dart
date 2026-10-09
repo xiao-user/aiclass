@@ -26,6 +26,9 @@ class AppSegmented<T> extends StatelessWidget {
   final T selected;
   final ValueChanged<T> onChanged;
 
+  /// 弹性系数里给内边距和对勾留的"字数"。
+  static const _flexPadding = 4;
+
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
@@ -51,10 +54,15 @@ class AppSegmented<T> extends StatelessWidget {
                     color: scheme.outline,
                     child: const SizedBox(width: AppSizes.borderThin),
                   ),
-                _Segment(
-                  label: segments[i].label,
-                  selected: segments[i].value == selected,
-                  onTap: () => onChanged(segments[i].value),
+                // 窄窗口、字号放大时每一段可以收窄（文字省略），不把整条撑出屏幕
+                Flexible(
+                  // 按文字多少分配：放得下时各段是自然宽度，放不下时文字多的段多分一点
+                  flex: segments[i].label.length + _flexPadding,
+                  child: _Segment(
+                    label: segments[i].label,
+                    selected: segments[i].value == selected,
+                    onTap: () => onChanged(segments[i].value),
+                  ),
                 ),
               ],
             ],
@@ -93,19 +101,27 @@ class _Segment extends StatelessWidget {
         color: variants.contains(FTappableVariant.pressed)
             ? context.theme.colors.hover(fill)
             : fill,
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (selected) ...[
-              Icon(AppIcons.check, size: AppIconSizes.s, color: foreground),
-              const SizedBox(width: AppSpacing.xs),
+        child: Center(
+          widthFactor: 1,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                Icon(AppIcons.check, size: AppIconSizes.s, color: foreground),
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textStyles.labelLarge?.copyWith(
+                    color: foreground,
+                  ),
+                ),
+              ),
             ],
-            Text(
-              label,
-              style: context.textStyles.labelLarge?.copyWith(color: foreground),
-            ),
-          ],
+          ),
         ),
       ),
     );

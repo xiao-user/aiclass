@@ -1,0 +1,321 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'practice_record.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// dart format off
+T _$identity<T>(T value) => value;
+
+/// @nodoc
+mixin _$PracticeRecord {
+
+ String get id; String get problemId; List<String> get kpIds; PracticeOutcome get outcome; int get difficulty; ProblemType get type; PracticeSource get source; DateTime get at; String? get setId; int get durationMs; int get hintLevel;
+/// Create a copy of PracticeRecord
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PracticeRecordCopyWith<PracticeRecord> get copyWith => _$PracticeRecordCopyWithImpl<PracticeRecord>(this as PracticeRecord, _$identity);
+
+  /// Serializes this PracticeRecord to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as PracticeRecord;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PracticeRecord&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.problemId, _this.problemId) || other.problemId == _this.problemId)&&const DeepCollectionEquality().equals(other.kpIds, _this.kpIds)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.difficulty, _this.difficulty) || other.difficulty == _this.difficulty)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.at, _this.at) || other.at == _this.at)&&(identical(other.setId, _this.setId) || other.setId == _this.setId)&&(identical(other.durationMs, _this.durationMs) || other.durationMs == _this.durationMs)&&(identical(other.hintLevel, _this.hintLevel) || other.hintLevel == _this.hintLevel));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as PracticeRecord;
+  return Object.hash(runtimeType,_this.id,_this.problemId,const DeepCollectionEquality().hash(_this.kpIds),_this.outcome,_this.difficulty,_this.type,_this.source,_this.at,_this.setId,_this.durationMs,_this.hintLevel);
+}
+
+@override
+String toString() {
+  final _this = this as PracticeRecord;
+  return 'PracticeRecord(id: ${_this.id}, problemId: ${_this.problemId}, kpIds: ${_this.kpIds}, outcome: ${_this.outcome}, difficulty: ${_this.difficulty}, type: ${_this.type}, source: ${_this.source}, at: ${_this.at}, setId: ${_this.setId}, durationMs: ${_this.durationMs}, hintLevel: ${_this.hintLevel})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PracticeRecordCopyWith<$Res>  {
+  factory $PracticeRecordCopyWith(PracticeRecord value, $Res Function(PracticeRecord) _then) = _$PracticeRecordCopyWithImpl;
+@useResult
+$Res call({
+ String id, String problemId, List<String> kpIds, PracticeOutcome outcome, int difficulty, ProblemType type, PracticeSource source, DateTime at, String? setId, int durationMs, int hintLevel
+});
+
+
+
+
+}
+/// @nodoc
+class _$PracticeRecordCopyWithImpl<$Res>
+    implements $PracticeRecordCopyWith<$Res> {
+  _$PracticeRecordCopyWithImpl(this._self, this._then);
+
+  final PracticeRecord _self;
+  final $Res Function(PracticeRecord) _then;
+
+/// Create a copy of PracticeRecord
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? problemId = null,Object? kpIds = null,Object? outcome = null,Object? difficulty = null,Object? type = null,Object? source = null,Object? at = null,Object? setId = freezed,Object? durationMs = null,Object? hintLevel = null,}) {
+  return _then(PracticeRecord(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,problemId: null == problemId ? _self.problemId : problemId // ignore: cast_nullable_to_non_nullable
+as String,kpIds: null == kpIds ? _self.kpIds : kpIds // ignore: cast_nullable_to_non_nullable
+as List<String>,outcome: null == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as PracticeOutcome,difficulty: null == difficulty ? _self.difficulty : difficulty // ignore: cast_nullable_to_non_nullable
+as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as ProblemType,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as PracticeSource,at: null == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
+as DateTime,setId: freezed == setId ? _self.setId : setId // ignore: cast_nullable_to_non_nullable
+as String?,durationMs: null == durationMs ? _self.durationMs : durationMs // ignore: cast_nullable_to_non_nullable
+as int,hintLevel: null == hintLevel ? _self.hintLevel : hintLevel // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [PracticeRecord].
+extension PracticeRecordPatterns on PracticeRecord {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _PracticeRecord value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _PracticeRecord() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _PracticeRecord value)  $default,){
+final _that = this;
+switch (_that) {
+case _PracticeRecord():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _PracticeRecord value)?  $default,){
+final _that = this;
+switch (_that) {
+case _PracticeRecord() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String problemId,  List<String> kpIds,  PracticeOutcome outcome,  int difficulty,  ProblemType type,  PracticeSource source,  DateTime at,  String? setId,  int durationMs,  int hintLevel)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _PracticeRecord() when $default != null:
+return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficulty,_that.type,_that.source,_that.at,_that.setId,_that.durationMs,_that.hintLevel);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String problemId,  List<String> kpIds,  PracticeOutcome outcome,  int difficulty,  ProblemType type,  PracticeSource source,  DateTime at,  String? setId,  int durationMs,  int hintLevel)  $default,) {final _that = this;
+switch (_that) {
+case _PracticeRecord():
+return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficulty,_that.type,_that.source,_that.at,_that.setId,_that.durationMs,_that.hintLevel);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String problemId,  List<String> kpIds,  PracticeOutcome outcome,  int difficulty,  ProblemType type,  PracticeSource source,  DateTime at,  String? setId,  int durationMs,  int hintLevel)?  $default,) {final _that = this;
+switch (_that) {
+case _PracticeRecord() when $default != null:
+return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficulty,_that.type,_that.source,_that.at,_that.setId,_that.durationMs,_that.hintLevel);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _PracticeRecord implements PracticeRecord {
+  const _PracticeRecord({required this.id, required this.problemId, required  List<String> kpIds, required this.outcome, required this.difficulty, required this.type, required this.source, required this.at, this.setId, this.durationMs = 0, this.hintLevel = 0}): _kpIds = kpIds;
+  factory _PracticeRecord.fromJson(Map<String, dynamic> json) => _$PracticeRecordFromJson(json);
+
+@override final  String id;
+@override final  String problemId;
+ final  List<String> _kpIds;
+@override List<String> get kpIds {
+  if (_kpIds is EqualUnmodifiableListView) return _kpIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_kpIds);
+}
+
+@override final  PracticeOutcome outcome;
+@override final  int difficulty;
+@override final  ProblemType type;
+@override final  PracticeSource source;
+@override final  DateTime at;
+@override final  String? setId;
+@override@JsonKey() final  int durationMs;
+@override@JsonKey() final  int hintLevel;
+
+/// Create a copy of PracticeRecord
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PracticeRecordCopyWith<_PracticeRecord> get copyWith => __$PracticeRecordCopyWithImpl<_PracticeRecord>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PracticeRecordToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PracticeRecord&&(identical(other.id, id) || other.id == id)&&(identical(other.problemId, problemId) || other.problemId == problemId)&&const DeepCollectionEquality().equals(other.kpIds, _kpIds)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty)&&(identical(other.type, type) || other.type == type)&&(identical(other.source, source) || other.source == source)&&(identical(other.at, at) || other.at == at)&&(identical(other.setId, setId) || other.setId == setId)&&(identical(other.durationMs, durationMs) || other.durationMs == durationMs)&&(identical(other.hintLevel, hintLevel) || other.hintLevel == hintLevel));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,problemId,const DeepCollectionEquality().hash(_kpIds),outcome,difficulty,type,source,at,setId,durationMs,hintLevel);
+}
+
+@override
+String toString() {
+    return 'PracticeRecord(id: $id, problemId: $problemId, kpIds: $kpIds, outcome: $outcome, difficulty: $difficulty, type: $type, source: $source, at: $at, setId: $setId, durationMs: $durationMs, hintLevel: $hintLevel)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PracticeRecordCopyWith<$Res> implements $PracticeRecordCopyWith<$Res> {
+  factory _$PracticeRecordCopyWith(_PracticeRecord value, $Res Function(_PracticeRecord) _then) = __$PracticeRecordCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String problemId, List<String> kpIds, PracticeOutcome outcome, int difficulty, ProblemType type, PracticeSource source, DateTime at, String? setId, int durationMs, int hintLevel
+});
+
+
+
+
+}
+/// @nodoc
+class __$PracticeRecordCopyWithImpl<$Res>
+    implements _$PracticeRecordCopyWith<$Res> {
+  __$PracticeRecordCopyWithImpl(this._self, this._then);
+
+  final _PracticeRecord _self;
+  final $Res Function(_PracticeRecord) _then;
+
+/// Create a copy of PracticeRecord
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? problemId = null,Object? kpIds = null,Object? outcome = null,Object? difficulty = null,Object? type = null,Object? source = null,Object? at = null,Object? setId = freezed,Object? durationMs = null,Object? hintLevel = null,}) {
+  return _then(_PracticeRecord(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,problemId: null == problemId ? _self.problemId : problemId // ignore: cast_nullable_to_non_nullable
+as String,kpIds: null == kpIds ? _self._kpIds : kpIds // ignore: cast_nullable_to_non_nullable
+as List<String>,outcome: null == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as PracticeOutcome,difficulty: null == difficulty ? _self.difficulty : difficulty // ignore: cast_nullable_to_non_nullable
+as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as ProblemType,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as PracticeSource,at: null == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
+as DateTime,setId: freezed == setId ? _self.setId : setId // ignore: cast_nullable_to_non_nullable
+as String?,durationMs: null == durationMs ? _self.durationMs : durationMs // ignore: cast_nullable_to_non_nullable
+as int,hintLevel: null == hintLevel ? _self.hintLevel : hintLevel // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+// dart format on

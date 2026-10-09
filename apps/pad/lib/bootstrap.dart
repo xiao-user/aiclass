@@ -12,6 +12,8 @@ import 'core/network/gateway_endpoint.dart';
 import 'core/storage/app_database.dart';
 import 'shared/data/profile_repository.dart';
 import 'shared/data/settings_providers.dart';
+import 'shared/feedback/audioplayers_sound_player.dart';
+import 'shared/feedback/feedback_providers.dart';
 
 /// 启动流程：配置 → 日志与全局错误处理 → 本地数据库 → 读取启动期需要的状态 → runApp。
 ///
@@ -69,6 +71,12 @@ Future<void> bootstrap() async {
         initialPreferencesProvider.overrideWithValue(preferences),
         initialParentSettingsProvider.overrideWithValue(parentSettings),
         initialGatewayOverrideProvider.overrideWithValue(gatewayOverride),
+        // 真正的音效播放器（测试里是静音的）
+        soundPlayerProvider.overrideWith((ref) {
+          final player = AudioplayersSoundPlayer();
+          ref.onDispose(player.dispose);
+          return player;
+        }),
       ],
       // 失败交给界面上的「重试」，不让 Riverpod 在后台静默重试
       retry: (retryCount, error) => null,

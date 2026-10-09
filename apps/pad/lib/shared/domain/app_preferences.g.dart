@@ -13,6 +13,10 @@ _AppPreferences _$AppPreferencesFromJson(Map<String, dynamic> json) =>
           $enumDecodeNullable(_$TextScaleOptionEnumMap, json['textScale']) ??
           TextScaleOption.standard,
       soundEnabled: json['soundEnabled'] as bool? ?? true,
+      soundVolume:
+          $enumDecodeNullable(_$SoundVolumeEnumMap, json['soundVolume']) ??
+          SoundVolume.standard,
+      hapticsEnabled: json['hapticsEnabled'] as bool? ?? true,
       saveProblemImages: json['saveProblemImages'] as bool? ?? true,
       demoTried: json['demoTried'] as bool? ?? false,
     );
@@ -22,6 +26,8 @@ Map<String, dynamic> _$AppPreferencesToJson(_AppPreferences instance) =>
       'warmFilter': instance.warmFilter,
       'textScale': _$TextScaleOptionEnumMap[instance.textScale]!,
       'soundEnabled': instance.soundEnabled,
+      'soundVolume': _$SoundVolumeEnumMap[instance.soundVolume]!,
+      'hapticsEnabled': instance.hapticsEnabled,
       'saveProblemImages': instance.saveProblemImages,
       'demoTried': instance.demoTried,
     };
@@ -30,4 +36,9 @@ const _$TextScaleOptionEnumMap = {
   TextScaleOption.standard: 'standard',
   TextScaleOption.large: 'large',
   TextScaleOption.extraLarge: 'extraLarge',
+};
+
+const _$SoundVolumeEnumMap = {
+  SoundVolume.standard: 'standard',
+  SoundVolume.light: 'light',
 };

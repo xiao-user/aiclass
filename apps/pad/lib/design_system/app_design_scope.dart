@@ -2,6 +2,7 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
+import 'feedback/app_feedback.dart';
 import 'forui/forui_theme.dart';
 
 /// 设计系统的根：给整个 App 提供 forui 主题和提示条（toast）宿主。
@@ -10,9 +11,16 @@ import 'forui/forui_theme.dart';
 /// 所以组件都能取到主题，提示条也不会随页面跳转消失。主题从 `AppTheme` 翻译而来
 /// （见 [AppForuiTheme]），`MaterialApp` 切换浅色 / 深色时它会跟着换。
 class AppDesignScope extends StatelessWidget {
-  const AppDesignScope({super.key, required this.child});
+  const AppDesignScope({
+    super.key,
+    required this.child,
+    this.feedback = const NoFeedback(),
+  });
 
   final Widget child;
+
+  /// 声音和触感的出口：组件（选项块、按钮）和页面通过 `context.feedback` 触发。
+  final FeedbackSink feedback;
 
   /// 系统文案（弹窗的"关闭"、输入框的剪切复制……）。forui 的这一组已经包含
   /// Material、Cupertino、Widgets 的文案，传给 `MaterialApp.localizationsDelegates`。
@@ -20,8 +28,10 @@ class AppDesignScope extends StatelessWidget {
       FLocalizations.localizationsDelegates;
 
   @override
-  Widget build(BuildContext context) =>
-      _ForuiThemeScope(child: FToaster(child: child));
+  Widget build(BuildContext context) => AppFeedbackScope(
+    sink: feedback,
+    child: _ForuiThemeScope(child: FToaster(child: child)),
+  );
 }
 
 /// 深色专属界面（拍题、框题）：这棵子树固定用深色主题，不随系统浅色 / 深色变化。

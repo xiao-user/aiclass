@@ -1,0 +1,60 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'practice_record.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+_PracticeRecord _$PracticeRecordFromJson(Map<String, dynamic> json) =>
+    _PracticeRecord(
+      id: json['id'] as String,
+      problemId: json['problemId'] as String,
+      kpIds: (json['kpIds'] as List<dynamic>).map((e) => e as String).toList(),
+      outcome: $enumDecode(_$PracticeOutcomeEnumMap, json['outcome']),
+      difficulty: (json['difficulty'] as num).toInt(),
+      type: $enumDecode(_$ProblemTypeEnumMap, json['type']),
+      source: $enumDecode(_$PracticeSourceEnumMap, json['source']),
+      at: DateTime.parse(json['at'] as String),
+      setId: json['setId'] as String?,
+      durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
+      hintLevel: (json['hintLevel'] as num?)?.toInt() ?? 0,
+    );
+
+Map<String, dynamic> _$PracticeRecordToJson(_PracticeRecord instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'problemId': instance.problemId,
+      'kpIds': instance.kpIds,
+      'outcome': _$PracticeOutcomeEnumMap[instance.outcome]!,
+      'difficulty': instance.difficulty,
+      'type': _$ProblemTypeEnumMap[instance.type]!,
+      'source': _$PracticeSourceEnumMap[instance.source]!,
+      'at': instance.at.toIso8601String(),
+      'setId': ?instance.setId,
+      'durationMs': instance.durationMs,
+      'hintLevel': instance.hintLevel,
+    };
+
+const _$PracticeOutcomeEnumMap = {
+  PracticeOutcome.independent: 'independent',
+  PracticeOutcome.helped: 'helped',
+  PracticeOutcome.tutored: 'tutored',
+  PracticeOutcome.wrong: 'wrong',
+  PracticeOutcome.skipped: 'skipped',
+};
+
+const _$ProblemTypeEnumMap = {
+  ProblemType.choice: 'choice',
+  ProblemType.fill: 'fill',
+  ProblemType.solve: 'solve',
+};
+
+const _$PracticeSourceEnumMap = {
+  PracticeSource.recommend: 'recommend',
+  PracticeSource.challenge: 'challenge',
+  PracticeSource.chapter: 'chapter',
+  PracticeSource.diagnostic: 'diagnostic',
+  PracticeSource.tutor: 'tutor',
+  PracticeSource.review: 'review',
+};

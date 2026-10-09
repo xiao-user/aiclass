@@ -2,6 +2,7 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
+import '../feedback/app_feedback.dart';
 import '../tokens.dart';
 
 /// 主导航的一项。
@@ -206,7 +207,10 @@ class AppNavRail extends StatelessWidget {
                       child: _NavItem(
                         destination: destinations[i],
                         selected: i == selectedIndex,
-                        onTap: () => onSelected(i),
+                        onTap: () {
+                          context.feedback.fire(FeedbackEvent.tab);
+                          onSelected(i);
+                        },
                         horizontal: extended,
                         indicatorWidth: extended
                             ? width - 2 * AppSpacing.m
@@ -255,7 +259,10 @@ class AppNavBar extends StatelessWidget {
                   child: _NavItem(
                     destination: destinations[i],
                     selected: i == selectedIndex,
-                    onTap: () => onSelected(i),
+                    onTap: () {
+                      context.feedback.fire(FeedbackEvent.tab);
+                      onSelected(i);
+                    },
                     horizontal: false,
                     indicatorWidth: AppSizes.buttonLarge + AppSpacing.m,
                   ),

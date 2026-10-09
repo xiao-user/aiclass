@@ -165,6 +165,21 @@ abstract final class AppIcons {
   /// 练习。
   static const IconData practice = FLucideIcons.dumbbell;
 
+  /// 挑战（在最稳的知识点上来一组更难的）。
+  static const IconData challenge = FLucideIcons.mountain;
+
+  /// 补前置、学习路径。
+  static const IconData route = FLucideIcons.route;
+
+  /// 巩固、正在长。
+  static const IconData growth = FLucideIcons.sprout;
+
+  /// 真正掌握（里程碑）。
+  static const IconData award = FLucideIcons.award;
+
+  /// 还没学（图谱节点的空心圈）。
+  static const IconData notStarted = FLucideIcons.circleDashed;
+
   /// 清除筛选。
   static const IconData clearFilter = FLucideIcons.filterX;
 

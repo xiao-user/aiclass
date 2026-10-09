@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../design_system/design_system.dart' show SoundVolume;
+
 part 'app_preferences.freezed.dart';
 part 'app_preferences.g.dart';
 
@@ -10,6 +12,12 @@ abstract class AppPreferences with _$AppPreferences {
     @Default(false) bool warmFilter,
     @Default(TextScaleOption.standard) TextScaleOption textScale,
     @Default(true) bool soundEnabled,
+
+    /// 音效的音量档：标准 / 轻。
+    @Default(SoundVolume.standard) SoundVolume soundVolume,
+
+    /// 触感反馈（振动）。声音静音时段触感照常。
+    @Default(true) bool hapticsEnabled,
     @Default(true) bool saveProblemImages,
 
     /// 首页「试一试」卡片：完成一次讲题后不再显示。

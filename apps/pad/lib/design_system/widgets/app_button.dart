@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
 import '../app_tone.dart';
+import '../feedback/app_feedback.dart';
+import '../motion/press_depth.dart';
 import '../tokens.dart';
 
 /// 按钮外观：实心 / 浅底（tonal）/ 描边 / 纯文字。
@@ -486,7 +488,17 @@ class AppButton extends StatelessWidget {
           )
         : content;
     // 加载中保持"可点击"的外观（不变灰），只是点了没反应
-    final callback = loading ? (onPressed == null ? null : _noop) : onPressed;
+    final solid = kind == AppButtonKind.filled;
+    final VoidCallback? press = onPressed == null
+        ? null
+        : solid
+        ? () {
+            // 实心主按钮有一声轻响和一下轻触
+            context.feedback.fire(FeedbackEvent.press);
+            onPressed!();
+          }
+        : onPressed;
+    final callback = loading ? (onPressed == null ? null : _noop) : press;
 
     final button = FButton(
       style: style,
@@ -500,7 +512,24 @@ class AppButton extends StatelessWidget {
       onTap: loading ? null : onPressed,
       child: guarded,
     );
-    return expand ? SizedBox(width: double.infinity, child: padded) : padded;
+    // 实心和浅底按钮有"底边"，按下时下沉、松手弹回（有分量的按压）
+    final (background, _) = AppButtonStyles.colorsOf(
+      scheme: Theme.of(context).colorScheme,
+      colors: Theme.of(context).extension<AppColors>()!,
+      kind: kind,
+      tone: tone,
+    );
+    final chunky = kind == AppButtonKind.filled || kind == AppButtonKind.tonal;
+    final pressable = chunky && background != null
+        ? PressDepth(
+            enabled: onPressed != null,
+            edgeColor: edgeOf(background),
+            child: padded,
+          )
+        : padded;
+    return expand
+        ? SizedBox(width: double.infinity, child: pressable)
+        : pressable;
   }
 }
 

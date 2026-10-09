@@ -5,6 +5,7 @@ import '../design_system/design_system.dart';
 import '../l10n/l10n.dart';
 import '../shared/data/settings_providers.dart';
 import '../shared/eye_care/eye_care_overlay.dart';
+import '../shared/feedback/feedback_providers.dart';
 import 'app_lifecycle_host.dart';
 import 'display_metrics_reporter.dart';
 import 'router/app_router.dart';
@@ -46,6 +47,7 @@ class AiClassApp extends ConsumerWidget {
                 ),
               ),
               child: AppDesignScope(
+                feedback: ref.watch(appFeedbackProvider),
                 child: Stack(
                   children: [
                     ?child,

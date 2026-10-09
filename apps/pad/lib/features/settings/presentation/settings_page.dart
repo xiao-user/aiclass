@@ -116,6 +116,33 @@ class SettingsPage extends ConsumerWidget {
                       onChanged: (v) =>
                           updatePrefs((p) => p.copyWith(soundEnabled: v)),
                       title: Text(l10n.settingsSound),
+                      subtitle: Text(l10n.settingsSoundDesc),
+                    ),
+                    if (prefs.soundEnabled)
+                      AppListTile(
+                        title: Text(l10n.settingsSoundVolume),
+                        trailing: AppSegmented<SoundVolume>(
+                          segments: [
+                            AppSegment(
+                              value: SoundVolume.standard,
+                              label: l10n.settingsSoundStandard,
+                            ),
+                            AppSegment(
+                              value: SoundVolume.light,
+                              label: l10n.settingsSoundLight,
+                            ),
+                          ],
+                          selected: prefs.soundVolume,
+                          onChanged: (v) =>
+                              updatePrefs((p) => p.copyWith(soundVolume: v)),
+                        ),
+                      ),
+                    AppSwitchTile(
+                      value: prefs.hapticsEnabled,
+                      onChanged: (v) =>
+                          updatePrefs((p) => p.copyWith(hapticsEnabled: v)),
+                      title: Text(l10n.settingsHaptics),
+                      subtitle: Text(l10n.settingsHapticsDesc),
                     ),
                     AppSwitchTile(
                       value: prefs.saveProblemImages,

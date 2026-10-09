@@ -208,4 +208,7 @@ extension ThemeContextX on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
   TextTheme get textStyles => Theme.of(this).textTheme;
   AppColors get appColors => Theme.of(this).extension<AppColors>()!;
+
+  /// 深色主题（夜里）：强调色、庆祝的量都降一档。
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
 }

@@ -50,6 +50,7 @@ const _$MistakeSourceEnumMap = {
   MistakeSource.tutor: 'tutor',
   MistakeSource.manual: 'manual',
   MistakeSource.grading: 'grading',
+  MistakeSource.practice: 'practice',
 };
 
 const _$ErrorCauseEnumMap = {

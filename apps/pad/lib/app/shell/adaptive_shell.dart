@@ -35,15 +35,20 @@ class AdaptiveShell extends ConsumerWidget {
         label: l10n.navLearn,
       ),
       AppNavDestination(
+        icon: AppIcons.practice,
+        selectedIcon: AppIcons.practice,
+        label: l10n.navPractice,
+        badgeCount: dueCount,
+      ),
+      AppNavDestination(
+        icon: AppIcons.knowledge,
+        selectedIcon: AppIcons.knowledge,
+        label: l10n.navGraph,
+      ),
+      AppNavDestination(
         icon: AppIcons.mistakes,
         selectedIcon: AppIcons.mistakes,
         label: l10n.navMistakes,
-      ),
-      AppNavDestination(
-        icon: AppIcons.review,
-        selectedIcon: AppIcons.review,
-        label: l10n.navReview,
-        badgeCount: dueCount,
       ),
       AppNavDestination(
         icon: AppIcons.me,

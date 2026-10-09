@@ -38,6 +38,42 @@ abstract final class AppSizes {
 
   static const double progressBarHeight = 8;
 
+  /// 有分量的按压：按钮、选项块底部那条"底边"的厚度。
+  static const double pressDepth = 4;
+
+  /// 选项块里的字母徽章。
+  static const double optionBadge = 32;
+
+  /// 底部反馈条左边的图标圆。
+  static const double feedbackIcon = 40;
+
+  /// 掌握度环（结果页、知识点页）；卡片上的小环用 [masteryRingSmall]。
+  static const double masteryRing = 96;
+  static const double masteryRingSmall = 56;
+  static const double masteryRingTiny = 36;
+
+  /// 最近几次对错的小圆点。
+  static const double recentDot = 12;
+
+  /// 一组练习里，横屏时右边作答区的宽度；底部「检查」按钮的最大宽度。
+  static const double practiceAnswerWidth = 440;
+  static const double practiceCheckWidth = 320;
+
+  /// 窄窗口右下角有悬浮的拍题按钮：长列表底部要留出这么多空，免得最后一行被盖住。
+  static const double fabClearance = 96;
+
+  /// 知识图谱：横屏时右边详情面板的宽度。
+  static const double graphPanelWidth = 380;
+
+  /// 知识图谱地图：平移时四周能拖出多少空白。
+  static const double graphPanMargin = 120;
+
+  /// 一组练习的结果页，横屏时左边成绩和按钮那一列的宽度。
+  static const double practiceResultSideWidth = 340;
+
+  /// 结果页顶部的大环。
+  static const double masteryRingLarge = 136;
+
   /// 内容最大宽度：仪表盘类 / 报告类 / 表单与设置。
   static const double contentMaxWidth = 1200;
   static const double contentMedium = 960;

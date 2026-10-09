@@ -121,7 +121,7 @@ abstract class AppLocalizations {
   /// No description provided for @navLearn.
   ///
   /// In zh, this message translates to:
-  /// **'学习'**
+  /// **'首页'**
   String get navLearn;
 
   /// No description provided for @navMistakes.
@@ -249,6 +249,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'请求有点多，稍等一会儿再试'**
   String get errorRateLimited;
+
+  /// No description provided for @errorDailyLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天练得够多了，明天再来吧'**
+  String get errorDailyLimit;
+
+  /// No description provided for @errorContentUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这组题暂时取不到，换一组试试'**
+  String get errorContentUnavailable;
 
   /// No description provided for @errorUnauthorized.
   ///
@@ -1945,8 +1957,44 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSound.
   ///
   /// In zh, this message translates to:
-  /// **'提示音'**
+  /// **'音效'**
   String get settingsSound;
+
+  /// No description provided for @settingsSoundDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'答对、答错、做完一组时有轻轻的声音；晚上 9 点半到早上 7 点自动静音'**
+  String get settingsSoundDesc;
+
+  /// No description provided for @settingsSoundVolume.
+  ///
+  /// In zh, this message translates to:
+  /// **'音量'**
+  String get settingsSoundVolume;
+
+  /// No description provided for @settingsSoundStandard.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准'**
+  String get settingsSoundStandard;
+
+  /// No description provided for @settingsSoundLight.
+  ///
+  /// In zh, this message translates to:
+  /// **'轻'**
+  String get settingsSoundLight;
+
+  /// No description provided for @settingsHaptics.
+  ///
+  /// In zh, this message translates to:
+  /// **'触感'**
+  String get settingsHaptics;
+
+  /// No description provided for @settingsHapticsDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'按键和答题时轻轻振一下（静音时段也保留）'**
+  String get settingsHapticsDesc;
 
   /// No description provided for @settingsSaveImages.
   ///
@@ -2229,6 +2277,857 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'给出补学顺序：先补哪里，再练哪里'**
   String get diagnosisPoint3;
+
+  /// No description provided for @navPractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'练习'**
+  String get navPractice;
+
+  /// No description provided for @navGraph.
+  ///
+  /// In zh, this message translates to:
+  /// **'图谱'**
+  String get navGraph;
+
+  /// No description provided for @practiceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'练习'**
+  String get practiceTitle;
+
+  /// No description provided for @practiceTabRecommend.
+  ///
+  /// In zh, this message translates to:
+  /// **'为你推荐'**
+  String get practiceTabRecommend;
+
+  /// No description provided for @practiceTabChapters.
+  ///
+  /// In zh, this message translates to:
+  /// **'按章节'**
+  String get practiceTabChapters;
+
+  /// No description provided for @practiceTabReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'错题复习'**
+  String get practiceTabReview;
+
+  /// No description provided for @practiceResumeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续上次的练习'**
+  String get practiceResumeTitle;
+
+  /// No description provided for @practiceResumeProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经做了 {done} / {total} 题'**
+  String practiceResumeProgress(int done, int total);
+
+  /// No description provided for @practiceResumeAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续'**
+  String get practiceResumeAction;
+
+  /// No description provided for @practiceResumeDiscard.
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃这一组'**
+  String get practiceResumeDiscard;
+
+  /// No description provided for @practiceKindMixed.
+  ///
+  /// In zh, this message translates to:
+  /// **'为你精选'**
+  String get practiceKindMixed;
+
+  /// No description provided for @practiceKindChallenge.
+  ///
+  /// In zh, this message translates to:
+  /// **'挑战一下'**
+  String get practiceKindChallenge;
+
+  /// No description provided for @practiceKindChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'章节练习'**
+  String get practiceKindChapter;
+
+  /// No description provided for @practiceKindDiagnostic.
+  ///
+  /// In zh, this message translates to:
+  /// **'摸底小测'**
+  String get practiceKindDiagnostic;
+
+  /// No description provided for @practiceCardMeta.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 题 · 约 {minutes} 分钟'**
+  String practiceCardMeta(int count, int minutes);
+
+  /// No description provided for @practicePredicted.
+  ///
+  /// In zh, this message translates to:
+  /// **'预计答对率 {percent}%'**
+  String practicePredicted(int percent);
+
+  /// No description provided for @practiceStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始'**
+  String get practiceStart;
+
+  /// No description provided for @practiceReroll.
+  ///
+  /// In zh, this message translates to:
+  /// **'换一组'**
+  String get practiceReroll;
+
+  /// No description provided for @practiceRerollLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天换得够多了，先练这一组吧'**
+  String get practiceRerollLimit;
+
+  /// No description provided for @practiceDiagnosticTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'先做一组 {count} 题的小测'**
+  String practiceDiagnosticTitle(int count);
+
+  /// No description provided for @practiceDiagnosticMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 还不了解你。做完这一组，才知道从哪里开始最合适。'**
+  String get practiceDiagnosticMessage;
+
+  /// No description provided for @practiceEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时没有可推荐的题'**
+  String get practiceEmptyTitle;
+
+  /// No description provided for @practiceEmptyMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一部分的题都做过了。去「按章节」里选别的知识点练吧。'**
+  String get practiceEmptyMessage;
+
+  /// No description provided for @practiceReviewCardTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'错题复习'**
+  String get practiceReviewCardTitle;
+
+  /// No description provided for @practiceReviewCardMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天有 {count} 道错题到了复习的时间'**
+  String practiceReviewCardMessage(int count);
+
+  /// No description provided for @practiceWhy.
+  ///
+  /// In zh, this message translates to:
+  /// **'为什么推荐这一组'**
+  String get practiceWhy;
+
+  /// No description provided for @planReasonWeak.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{kp}」目前掌握约 {mastery}%，最需要巩固'**
+  String planReasonWeak(String kp, int mastery);
+
+  /// No description provided for @planReasonWeakNoPercent.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{kp}」最需要巩固'**
+  String planReasonWeakNoPercent(String kp);
+
+  /// No description provided for @planReasonPrerequisite.
+  ///
+  /// In zh, this message translates to:
+  /// **'先补「{kp}」（{mastery}%）：它是「{other}」（{otherMastery}%）的基础'**
+  String planReasonPrerequisite(
+    String kp,
+    int mastery,
+    String other,
+    int otherMastery,
+  );
+
+  /// No description provided for @planReasonPrerequisiteShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'先补「{kp}」：它是「{other}」的基础'**
+  String planReasonPrerequisiteShort(String kp, String other);
+
+  /// No description provided for @planReasonProbe.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{kp}」还没练过，先摸个底'**
+  String planReasonProbe(String kp);
+
+  /// No description provided for @planReasonReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{kp}」该复习了'**
+  String planReasonReview(String kp);
+
+  /// No description provided for @planReasonChallenge.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{kp}」已经很稳（{mastery}%），来点难的'**
+  String planReasonChallenge(String kp, int mastery);
+
+  /// No description provided for @planReasonChallengeNoPercent.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{kp}」已经很稳，来点难的'**
+  String planReasonChallengeNoPercent(String kp);
+
+  /// No description provided for @planReasonDiagnostic.
+  ///
+  /// In zh, this message translates to:
+  /// **'每一章抽一道，AI 就知道你的基础怎么样'**
+  String get planReasonDiagnostic;
+
+  /// No description provided for @practiceProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {current} / {total} 题'**
+  String practiceProgress(int current, int total);
+
+  /// No description provided for @practiceCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查'**
+  String get practiceCheck;
+
+  /// No description provided for @practiceContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续'**
+  String get practiceContinue;
+
+  /// No description provided for @practiceSeeSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'看小结'**
+  String get practiceSeeSummary;
+
+  /// No description provided for @practiceNeedChoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'先选一个答案'**
+  String get practiceNeedChoice;
+
+  /// No description provided for @practiceNeedAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'先写下答案'**
+  String get practiceNeedAnswer;
+
+  /// No description provided for @practiceAnswerHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'写下你的答案，例如 -3、1/2、2√3'**
+  String get practiceAnswerHint;
+
+  /// No description provided for @practiceNotSure.
+  ///
+  /// In zh, this message translates to:
+  /// **'我不会'**
+  String get practiceNotSure;
+
+  /// No description provided for @practiceAskAi.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 带我做这题'**
+  String get practiceAskAi;
+
+  /// No description provided for @practiceSkip.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过这题'**
+  String get practiceSkip;
+
+  /// No description provided for @practiceSkipHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'题目显示不对，或者暂时不想做，可以跳过（不影响掌握度）'**
+  String get practiceSkipHint;
+
+  /// No description provided for @practiceCorrectTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'答对了'**
+  String get practiceCorrectTitle;
+
+  /// No description provided for @practiceCorrectBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'你自己想出来的，一个提示都没用'**
+  String get practiceCorrectBody;
+
+  /// No description provided for @practiceWrongTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'还差一点'**
+  String get practiceWrongTitle;
+
+  /// No description provided for @practiceWrongBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'看看正确答案，再想想哪一步出了偏差'**
+  String get practiceWrongBody;
+
+  /// No description provided for @practiceCorrectAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'正确答案'**
+  String get practiceCorrectAnswer;
+
+  /// No description provided for @practiceViewSolution.
+  ///
+  /// In zh, this message translates to:
+  /// **'看完整解析'**
+  String get practiceViewSolution;
+
+  /// No description provided for @practiceSolutionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'解析'**
+  String get practiceSolutionTitle;
+
+  /// No description provided for @practiceAddedToMistakes.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加入错题本，明天开始复习'**
+  String get practiceAddedToMistakes;
+
+  /// No description provided for @practiceExitTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'现在退出吗？'**
+  String get practiceExitTitle;
+
+  /// No description provided for @practiceExitMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经做完的题会保留，下次可以接着做。'**
+  String get practiceExitMessage;
+
+  /// No description provided for @practiceExitConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出'**
+  String get practiceExitConfirm;
+
+  /// No description provided for @practiceExitStay.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续做题'**
+  String get practiceExitStay;
+
+  /// No description provided for @practiceLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在准备题目…'**
+  String get practiceLoading;
+
+  /// No description provided for @practiceCheckFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没连上，再点一次「检查」'**
+  String get practiceCheckFailed;
+
+  /// No description provided for @practiceStruggleTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一块先放一放'**
+  String get practiceStruggleTitle;
+
+  /// No description provided for @practiceStruggleMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'连着几题都不顺，我们去看看前面的基础吧。'**
+  String get practiceStruggleMessage;
+
+  /// No description provided for @practiceStruggleAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'去补基础'**
+  String get practiceStruggleAction;
+
+  /// No description provided for @practiceScratchpad.
+  ///
+  /// In zh, this message translates to:
+  /// **'草稿纸'**
+  String get practiceScratchpad;
+
+  /// No description provided for @practiceResultTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'做对了 {correct} / {total} 题'**
+  String practiceResultTitle(int correct, int total);
+
+  /// No description provided for @practiceResultPerfect.
+  ///
+  /// In zh, this message translates to:
+  /// **'{total} 题全部独立完成'**
+  String practiceResultPerfect(int total);
+
+  /// No description provided for @practiceResultSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'其中 {independent} 题独立完成 · 用时 {minutes} 分钟'**
+  String practiceResultSubtitle(int independent, int minutes);
+
+  /// No description provided for @practiceResultChanges.
+  ///
+  /// In zh, this message translates to:
+  /// **'掌握度变化'**
+  String get practiceResultChanges;
+
+  /// No description provided for @practiceResultNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新'**
+  String get practiceResultNew;
+
+  /// No description provided for @practiceResultStatusChange.
+  ///
+  /// In zh, this message translates to:
+  /// **'{from} → {to}'**
+  String practiceResultStatusChange(String from, String to);
+
+  /// No description provided for @practiceResultWeakTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'最需要加油的'**
+  String get practiceResultWeakTitle;
+
+  /// No description provided for @practiceResultWeakReason.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一组里这一章错了 {count} 题'**
+  String practiceResultWeakReason(int count);
+
+  /// No description provided for @practiceResultPracticeThis.
+  ///
+  /// In zh, this message translates to:
+  /// **'练这个'**
+  String get practiceResultPracticeThis;
+
+  /// No description provided for @practiceResultAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'再来一组'**
+  String get practiceResultAgain;
+
+  /// No description provided for @practiceResultGraph.
+  ///
+  /// In zh, this message translates to:
+  /// **'看图谱'**
+  String get practiceResultGraph;
+
+  /// No description provided for @practiceResultDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get practiceResultDone;
+
+  /// No description provided for @practiceResultMistakes.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 题已加入错题本，明天开始复习'**
+  String practiceResultMistakes(int count);
+
+  /// No description provided for @practiceRestSuggestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'连着练了好几组，休息一下，让眼睛放松放松'**
+  String get practiceRestSuggestion;
+
+  /// No description provided for @practiceNothingChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一组没有计入掌握度的题'**
+  String get practiceNothingChanged;
+
+  /// No description provided for @kpStatusNotStarted.
+  ///
+  /// In zh, this message translates to:
+  /// **'未学'**
+  String get kpStatusNotStarted;
+
+  /// No description provided for @kpStatusLearning.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习中'**
+  String get kpStatusLearning;
+
+  /// No description provided for @kpStatusSolid.
+  ///
+  /// In zh, this message translates to:
+  /// **'有把握'**
+  String get kpStatusSolid;
+
+  /// No description provided for @kpStatusMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握'**
+  String get kpStatusMastered;
+
+  /// No description provided for @kpStatusDueReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'该复习了'**
+  String get kpStatusDueReview;
+
+  /// No description provided for @kpStatusStuck.
+  ///
+  /// In zh, this message translates to:
+  /// **'卡点'**
+  String get kpStatusStuck;
+
+  /// No description provided for @practiceChapterCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 道题'**
+  String practiceChapterCount(int count);
+
+  /// No description provided for @practiceChapterNoProblems.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一章的题还在准备中'**
+  String get practiceChapterNoProblems;
+
+  /// No description provided for @practiceKpPractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'练这一章'**
+  String get practiceKpPractice;
+
+  /// No description provided for @practiceKpPrerequisites.
+  ///
+  /// In zh, this message translates to:
+  /// **'先要学会'**
+  String get practiceKpPrerequisites;
+
+  /// No description provided for @practiceKpAllProblems.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一章的全部题目'**
+  String get practiceKpAllProblems;
+
+  /// No description provided for @practiceKpFilterAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get practiceKpFilterAll;
+
+  /// No description provided for @practiceKpMasteryLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'掌握度'**
+  String get practiceKpMasteryLabel;
+
+  /// No description provided for @practiceKpNotStarted.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没练过'**
+  String get practiceKpNotStarted;
+
+  /// No description provided for @practiceKpProblemTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {index} 题'**
+  String practiceKpProblemTitle(int index);
+
+  /// No description provided for @practiceKpFigure.
+  ///
+  /// In zh, this message translates to:
+  /// **'带图'**
+  String get practiceKpFigure;
+
+  /// No description provided for @practiceKpLoadMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'再加载 {count} 道'**
+  String practiceKpLoadMore(int count);
+
+  /// No description provided for @practiceKpMistakes.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一章有 {count} 道错题在复习中'**
+  String practiceKpMistakes(int count);
+
+  /// No description provided for @practiceKpWeakPrerequisite.
+  ///
+  /// In zh, this message translates to:
+  /// **'要学好这一章，先补「{kp}」'**
+  String practiceKpWeakPrerequisite(String kp);
+
+  /// No description provided for @practiceKpPracticeOne.
+  ///
+  /// In zh, this message translates to:
+  /// **'做这一题'**
+  String get practiceKpPracticeOne;
+
+  /// No description provided for @practiceTermUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'上册'**
+  String get practiceTermUp;
+
+  /// No description provided for @practiceTermDown.
+  ///
+  /// In zh, this message translates to:
+  /// **'下册'**
+  String get practiceTermDown;
+
+  /// No description provided for @graphTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 知识图谱'**
+  String get graphTitle;
+
+  /// No description provided for @graphModeMap.
+  ///
+  /// In zh, this message translates to:
+  /// **'地图'**
+  String get graphModeMap;
+
+  /// No description provided for @graphModeList.
+  ///
+  /// In zh, this message translates to:
+  /// **'列表'**
+  String get graphModeList;
+
+  /// No description provided for @graphFilterAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get graphFilterAll;
+
+  /// No description provided for @graphFilterWeak.
+  ///
+  /// In zh, this message translates to:
+  /// **'薄弱点'**
+  String get graphFilterWeak;
+
+  /// No description provided for @graphFindBlocker.
+  ///
+  /// In zh, this message translates to:
+  /// **'找卡点'**
+  String get graphFindBlocker;
+
+  /// No description provided for @graphLegend.
+  ///
+  /// In zh, this message translates to:
+  /// **'图例'**
+  String get graphLegend;
+
+  /// No description provided for @graphBlockerFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'找到了：「{kp}」是拖后腿的地方，先从它补起'**
+  String graphBlockerFound(String kp);
+
+  /// No description provided for @graphBlockerNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有发现明显的卡点，继续保持'**
+  String get graphBlockerNone;
+
+  /// No description provided for @graphColdStartTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'做一组 6 题的小测，点亮你的图谱'**
+  String get graphColdStartTitle;
+
+  /// No description provided for @graphColdStartAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始小测'**
+  String get graphColdStartAction;
+
+  /// No description provided for @graphSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握 {mastered} · 有把握 {solid} · 学习中 {learning}'**
+  String graphSummary(int mastered, int solid, int learning);
+
+  /// No description provided for @graphPanelWhy.
+  ///
+  /// In zh, this message translates to:
+  /// **'为什么'**
+  String get graphPanelWhy;
+
+  /// No description provided for @graphPanelRecent.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 5 次'**
+  String get graphPanelRecent;
+
+  /// No description provided for @graphPanelPrerequisites.
+  ///
+  /// In zh, this message translates to:
+  /// **'前置知识'**
+  String get graphPanelPrerequisites;
+
+  /// No description provided for @graphPanelSuccessors.
+  ///
+  /// In zh, this message translates to:
+  /// **'学了它之后能学'**
+  String get graphPanelSuccessors;
+
+  /// No description provided for @graphPanelPractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'练这个'**
+  String get graphPanelPractice;
+
+  /// No description provided for @graphPanelPracticeFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'先补「{kp}」'**
+  String graphPanelPracticeFirst(String kp);
+
+  /// No description provided for @graphPanelOpenChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'看这一章的题'**
+  String get graphPanelOpenChapter;
+
+  /// No description provided for @graphPanelFirstHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'先补这个'**
+  String get graphPanelFirstHere;
+
+  /// No description provided for @graphPanelClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get graphPanelClose;
+
+  /// No description provided for @graphWhyNotStarted.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没练过，做一组题就知道了'**
+  String get graphWhyNotStarted;
+
+  /// No description provided for @graphWhyLearning.
+  ///
+  /// In zh, this message translates to:
+  /// **'练了 {total} 次里答错 {wrong} 次，还在巩固'**
+  String graphWhyLearning(Object total, Object wrong);
+
+  /// No description provided for @graphWhyLearningWeak.
+  ///
+  /// In zh, this message translates to:
+  /// **'还在巩固；前置「{kp}」只有 {percent}%，先补它更快'**
+  String graphWhyLearningWeak(String kp, int percent);
+
+  /// No description provided for @graphWhySolid.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 {total} 次里答错 {wrong} 次，比较稳'**
+  String graphWhySolid(int total, int wrong);
+
+  /// No description provided for @graphWhySolidClean.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 {total} 次都独立做对'**
+  String graphWhySolidClean(Object total);
+
+  /// No description provided for @graphWhyMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'隔了 30 天还能做对，真正掌握了'**
+  String get graphWhyMastered;
+
+  /// No description provided for @graphWhyDue.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经有把握，但到了复习的时间，隔久了会忘'**
+  String get graphWhyDue;
+
+  /// No description provided for @graphWhyStuck.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 {total} 次错了 {wrong} 次；前置「{kp}」只有 {percent}%'**
+  String graphWhyStuck(int total, int wrong, String kp, int percent);
+
+  /// No description provided for @graphWhyStuckNoPrereq.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 {total} 次错了 {wrong} 次，换个方法再看看这一章'**
+  String graphWhyStuckNoPrereq(int total, int wrong);
+
+  /// No description provided for @graphNodeLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}，{status}，掌握度 {percent}%'**
+  String graphNodeLabel(String name, String status, int percent);
+
+  /// No description provided for @graphNodeLabelNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}，{status}'**
+  String graphNodeLabelNew(String name, String status);
+
+  /// No description provided for @graphEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点任何一个知识点，看它的前置和后续'**
+  String get graphEmptyHint;
+
+  /// No description provided for @graphGradeColumn.
+  ///
+  /// In zh, this message translates to:
+  /// **'{grade}{term}'**
+  String graphGradeColumn(String grade, String term);
+
+  /// No description provided for @homeNextStepTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 为你选好的下一步'**
+  String get homeNextStepTitle;
+
+  /// No description provided for @homeGraphTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的知识图谱'**
+  String get homeGraphTitle;
+
+  /// No description provided for @homeGraphAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'看图谱'**
+  String get homeGraphAction;
+
+  /// No description provided for @homeGraphCold.
+  ///
+  /// In zh, this message translates to:
+  /// **'做一组小测，点亮你的图谱'**
+  String get homeGraphCold;
+
+  /// No description provided for @homeGraphSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握 {mastered} · 有把握 {solid} · 学习中 {learning}'**
+  String homeGraphSummary(int mastered, int solid, int learning);
+
+  /// No description provided for @homeStuckHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个知识点卡住了，去图谱里找找原因'**
+  String homeStuckHint(int count);
 }
 
 class _AppLocalizationsDelegate

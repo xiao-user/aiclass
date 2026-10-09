@@ -1,0 +1,148 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+import '../../../shared/domain/enums.dart';
+
+part 'practice_models.freezed.dart';
+part 'practice_models.g.dart';
+
+/// 一组练习的种类（对应网关的 `kinds`）。
+enum PracticeSetKind { mixed, challenge, chapter, diagnostic }
+
+/// 一道题在一组里的角色：为什么放这道。
+enum PlanRole { focus, prerequisite, probe, review, challenge }
+
+/// 推荐理由的代码。网关只给代码，客户端翻译成人话（`labels.dart`）。
+enum ReasonCode { weak, prerequisite, probe, review, challenge, diagnostic }
+
+@freezed
+abstract class PlanReason with _$PlanReason {
+  const factory PlanReason({
+    @JsonKey(unknownEnumValue: ReasonCode.weak) required ReasonCode code,
+
+    /// 主要涉及的知识点。
+    String? kp,
+
+    /// 它当前的掌握度（百分比）。
+    int? mastery,
+
+    /// `prerequisite` 时：被这个前置拖累的下游知识点和它的掌握度。
+    String? otherKp,
+    int? otherMastery,
+  }) = _PlanReason;
+
+  factory PlanReason.fromJson(Map<String, dynamic> json) =>
+      _$PlanReasonFromJson(json);
+}
+
+/// 推荐出来的一道题：只有编号和用来解释的元数据，题干要另外取。
+@freezed
+abstract class PlannedProblem with _$PlannedProblem {
+  const factory PlannedProblem({
+    required String id,
+    @JsonKey(name: 'kp') required List<String> kpIds,
+
+    /// 这道题为哪个知识点而选（掌握度主要记在它头上）。
+    required String focusKp,
+    required int difficulty,
+    required ProblemType type,
+    @Default(false) bool figures,
+    @JsonKey(unknownEnumValue: PlanRole.focus) required PlanRole role,
+
+    /// 预计答对率（含选择题的猜测成分）。
+    required double predicted,
+  }) = _PlannedProblem;
+
+  factory PlannedProblem.fromJson(Map<String, dynamic> json) =>
+      _$PlannedProblemFromJson(json);
+}
+
+/// 一组练习。
+@freezed
+abstract class PracticeSetPlan with _$PracticeSetPlan {
+  const PracticeSetPlan._();
+
+  const factory PracticeSetPlan({
+    required String id,
+    @JsonKey(unknownEnumValue: PracticeSetKind.mixed)
+    required PracticeSetKind kind,
+    required String focusKp,
+    required double predictedSuccess,
+    @Default(<PlanReason>[]) List<PlanReason> reasons,
+    required List<PlannedProblem> problems,
+  }) = _PracticeSetPlan;
+
+  factory PracticeSetPlan.fromJson(Map<String, dynamic> json) =>
+      _$PracticeSetPlanFromJson(json);
+
+  int get size => problems.length;
+
+  /// 预计要多少分钟：选择题约 1 分钟，填空题 1.5 分钟，解答题 2.5 分钟。
+  int get estimatedMinutes {
+    final seconds = problems.fold<int>(
+      0,
+      (sum, p) =>
+          sum +
+          switch (p.type) {
+            ProblemType.choice => 60,
+            ProblemType.fill => 90,
+            ProblemType.solve => 150,
+          },
+    );
+    return (seconds / 60).ceil();
+  }
+
+  /// 这一组涉及的全部知识点（按出现顺序，去重）。
+  List<String> get kpIds => [
+    ...{for (final p in problems) ...p.kpIds},
+  ];
+}
+
+/// 学生的一次作答（发给网关判分）。
+enum AnswerKind { choice, number, expression }
+
+@freezed
+abstract class PlayerAnswer with _$PlayerAnswer {
+  const factory PlayerAnswer({
+    required AnswerKind kind,
+    required String value,
+  }) = _PlayerAnswer;
+
+  factory PlayerAnswer.fromJson(Map<String, dynamic> json) =>
+      _$PlayerAnswerFromJson(json);
+}
+
+/// 判分结果。标准答案和解析只在作答之后才有。
+@freezed
+abstract class CheckResult with _$CheckResult {
+  const factory CheckResult({
+    required bool correct,
+
+    /// 可以直接显示的标准答案（选择题是"选项字母. 内容"，其他是带 `$…$` 的式子）。
+    required String answerLabel,
+    String? solution,
+    @JsonKey(name: 'kp') @Default(<String>[]) List<String> kpIds,
+    @Default(2) int difficulty,
+  }) = _CheckResult;
+
+  factory CheckResult.fromJson(Map<String, dynamic> json) =>
+      _$CheckResultFromJson(json);
+}
+
+/// 题库里一个知识点有多少题（章节页的"这一章有 N 道题"）。
+@freezed
+abstract class KpBankStat with _$KpBankStat {
+  const factory KpBankStat({
+    required String kp,
+    @Default(0) int total,
+    @Default(0) int choice,
+    @Default(0) int fill,
+    @Default(0) int solve,
+    @Default(0) int d1,
+    @Default(0) int d2,
+    @Default(0) int d3,
+    @Default(0) int figures,
+  }) = _KpBankStat;
+
+  factory KpBankStat.fromJson(Map<String, dynamic> json) =>
+      _$KpBankStatFromJson(json);
+}

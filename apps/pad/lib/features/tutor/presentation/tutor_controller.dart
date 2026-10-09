@@ -11,6 +11,7 @@ import '../../../core/utils/ids.dart';
 import '../../../shared/data/profile_repository.dart';
 import '../../../shared/data/settings_providers.dart';
 import '../../../shared/domain/enums.dart';
+import '../../learning/learning.dart';
 import '../../mistakes/mistakes.dart';
 import '../data/tutor_providers.dart';
 import '../domain/turn_assembler.dart';
@@ -310,6 +311,7 @@ class TutorController extends Notifier<TutorViewState> {
     // await 之后页面可能已关闭，ref 就不能再用了，所以先取好
     final mistakes = ref.read(mistakeRepositoryProvider);
     final preferences = ref.read(preferencesProvider.notifier);
+    final learning = ref.read(learningServiceProvider.future);
     _analytics.track('tutor_complete', {
       'duration_s': _now.difference(session.startedAt).inSeconds,
       'hints_used': outcome.hintsUsed,
@@ -324,8 +326,47 @@ class TutorController extends Notifier<TutorViewState> {
       );
       _analytics.track('mistake_add', {'source': 'tutor'});
     }
+    await _recordEvidence(learning, session, outcome);
     await preferences.update((p) => p.copyWith(demoTried: true));
     if (ref.mounted) state = state.copyWith(recordedMistake: record);
+  }
+
+  /// 讲题的结果也是学情的证据（docs/product/04-learning-system.md 第 4 节）：
+  /// 独立做出来、用了提示、被带着做完，对掌握度的影响不一样。
+  /// 记不上也不影响讲题本身。
+  Future<void> _recordEvidence(
+    Future<LearningService> learning,
+    TutorSession session,
+    SessionOutcome outcome,
+  ) async {
+    final kps = outcome.knowledgePointIds.isNotEmpty
+        ? outcome.knowledgePointIds
+        : session.problem.knowledgePointIds;
+    if (kps.isEmpty) return;
+    try {
+      final service = await learning;
+      await service.record(
+        PracticeRecord(
+          id: newId(),
+          problemId: session.problem.id,
+          kpIds: kps,
+          outcome: PracticeOutcome.fromTutor(
+            solved: outcome.solved,
+            maxHintLevel: outcome.maxHintLevel,
+            wrongAttempts: outcome.wrongAttempts,
+          ),
+          // 拍题来的题没有难度标注，按中等算
+          difficulty: 2,
+          type: session.problem.type,
+          source: PracticeSource.tutor,
+          at: _now,
+          durationMs: _now.difference(session.startedAt).inMilliseconds,
+          hintLevel: outcome.maxHintLevel,
+        ),
+      );
+    } on Object catch (error, stack) {
+      _log.warning('record learning evidence failed', error, stack);
+    }
   }
 
   void _logFirstContent() {

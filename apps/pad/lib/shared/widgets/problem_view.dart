@@ -21,10 +21,14 @@ class ProblemView extends StatelessWidget {
     this.showImage = false,
     this.maxLines,
     this.style,
+    this.showOptions = true,
   });
 
   final Problem problem;
   final bool showImage;
+
+  /// false 时不显示选项：练习里选项是单独的、可以点的选项块。
+  final bool showOptions;
 
   /// 列表卡片中只显示前几行。
   final int? maxLines;
@@ -66,14 +70,15 @@ class ProblemView extends StatelessWidget {
         if (maxLines == null) ...[
           if (problem.figures.isNotEmpty)
             ProblemFigures(figures: problem.figures),
-          for (final option in problem.options)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.s),
-              child: MathText(
-                '${option.key.toUpperCase()}. ${option.text}',
-                style: textStyle,
+          if (showOptions)
+            for (final option in problem.options)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.s),
+                child: MathText(
+                  '${option.key.toUpperCase()}. ${option.text}',
+                  style: textStyle,
+                ),
               ),
-            ),
         ],
       ],
     );

@@ -25,6 +25,25 @@ class ProblemImageStore {
     return relative;
   }
 
+  /// 题库配图按文件名缓存：同一张图不重复下载，也不会越存越多。
+  /// [key] 是网关给的图片文件名（如 `cmm-10301.jpg`）。
+  Future<String?> cached(String key) async {
+    final relative = _cachePath(key);
+    final file = File(p.join((await _documentsDirectory()).path, relative));
+    return file.existsSync() ? relative : null;
+  }
+
+  Future<String> saveCached(String key, Uint8List bytes) async {
+    final relative = _cachePath(key);
+    final file = File(p.join((await _documentsDirectory()).path, relative));
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes, flush: true);
+    return relative;
+  }
+
+  static String _cachePath(String key) =>
+      p.join(folder, 'cache', key.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_'));
+
   Future<File> resolve(String relativePath) async =>
       File(p.join((await _documentsDirectory()).path, relativePath));
 

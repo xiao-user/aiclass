@@ -27,6 +27,19 @@ class AppDatabase {
   /// 每日学习时长，key 为 yyyy-MM-dd。
   static final usage = stringMapStoreFactory.store('usage');
 
+  /// 每个知识点上的学情（掌握度），key 为知识点 id。
+  static final kpMastery = stringMapStoreFactory.store('kp_mastery');
+
+  /// 练习的作答记录。
+  static final practiceRecords = stringMapStoreFactory.store(
+    'practice_records',
+  );
+
+  /// 进行中的一组练习（最多一条，key = current）。
+  static final practiceSessions = stringMapStoreFactory.store(
+    'practice_sessions',
+  );
+
   static List<StoreRef<String, Map<String, Object?>>> get allStores => [
     profiles,
     settings,
@@ -34,6 +47,9 @@ class AppDatabase {
     tutorSessions,
     scratchpads,
     usage,
+    kpMastery,
+    practiceRecords,
+    practiceSessions,
   ];
 
   static Future<AppDatabase> open() async {
@@ -61,9 +77,16 @@ class AppDatabase {
     // if (oldVersion < 2) { ... }
   }
 
-  /// 清除学习数据（错题、讲题记录、草稿、时长），保留档案与设置。家长模式中使用。
-  Future<void> clearLearningData() =>
-      _clear([mistakes, tutorSessions, scratchpads, usage]);
+  /// 清除学习数据（错题、讲题记录、草稿、时长、学情、练习记录），保留档案与设置。家长模式中使用。
+  Future<void> clearLearningData() => _clear([
+    mistakes,
+    tutorSessions,
+    scratchpads,
+    usage,
+    kpMastery,
+    practiceRecords,
+    practiceSessions,
+  ]);
 
   /// 清空全部数据，回到首次使用状态。仅开发者选项使用。
   Future<void> clearAll() => _clear(allStores);
