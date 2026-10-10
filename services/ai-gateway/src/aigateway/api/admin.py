@@ -52,5 +52,6 @@ async def status(container: ContainerDep) -> dict[str, Any]:
         },
         "bank": container.bank_stats,
         "plans": container.tutor.plans.stats(),
+        "practice_hints": container.hints.stats(),
         "usage": container.usage.snapshot(),
     }

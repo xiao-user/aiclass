@@ -1,6 +1,6 @@
-"""练习协议：推题、取题、判分（ai-protocol.md 4.11）。
+"""练习协议：推题、取题、判分、提示（ai-protocol.md 4.11）。
 
-标准答案和解析只出现在 CheckResponse 里（作答之后），题目对象里没有。
+标准答案和解析只出现在 CheckResponse 里（作答之后），题目对象里没有；提示（HintResponse）里也没有答案。
 """
 
 from __future__ import annotations
@@ -113,3 +113,16 @@ class CheckResponse(Wire):
     solution: str | None = None
     kp: list[str]
     difficulty: int
+
+
+class HintRequest(Wire):
+    problem_id: str = Field(max_length=64)
+    # 1 方向（往哪里想）；2 关键一步（先求什么、设什么）
+    level: Literal[1, 2] = 1
+
+
+class HintResponse(Wire):
+    level: int
+    hint: str
+    # true：模型根据这道题生成的（客户端显示"AI 生成"）；false：通用提示（没配置模型、出错、没过检查、今天的次数用完了）
+    ai: bool

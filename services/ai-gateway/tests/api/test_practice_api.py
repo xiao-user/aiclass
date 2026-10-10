@@ -1,10 +1,12 @@
-"""练习接口：题库概况、翻页取题、推题、判分；作答之前不泄露答案；每日取题上限；正式环境可用。"""
+"""练习接口：题库概况、翻页取题、推题、判分、提示；作答之前不泄露答案；每日取题上限；正式环境可用。"""
 
 import json
 
 import pytest
 
 from aigateway.harness.models import ModelRouter
+from aigateway.harness.models.base import Tier
+from aigateway.harness.models.scripted import ScriptedModel
 from aigateway.main import create_app
 
 from .helpers import client_for
@@ -267,6 +269,91 @@ async def test_the_listing_never_leaks_whatever_the_problem(app):
             assert not any(key in body for key in SECRET_KEYS), kp
 
 
+# ---------------------------------------------------------------- 提示：只引导，不带答案
+
+
+def hint_app(settings, replies):
+    model = ScriptedModel(replies)
+    return create_app(settings, router=ModelRouter({Tier.light: [model]})), model
+
+
+async def test_a_hint_is_generated_for_this_problem_and_has_no_answer(settings):
+    app, model = hint_app(settings, ['{"hint": "想想对称轴和顶点的关系。"}'])
+    entry = find(app, lambda e: e.reference.kind == "choice" and e.reference.analysis)
+    async with client_for(app) as client:
+        response = await client.post(
+            "/v1/practice/hint", json={"problemId": entry.problem.id, "level": 1}
+        )
+        again = await client.post("/v1/practice/hint", json={"problemId": entry.problem.id})
+    assert response.status_code == 200
+    assert response.json() == {"level": 1, "hint": "想想对称轴和顶点的关系。", "ai": True}
+    assert again.json() == response.json() and len(model.requests) == 1, "缓存：level 默认 1"
+    assert not any(key in response.text for key in SECRET_KEYS)
+    # 提示用到了这道题的题干和标准答案（让提示是对的），但标准答案不在响应里
+    assert entry.problem.stem in model.requests[0].messages[-1].content
+
+
+async def test_without_a_model_the_hint_is_a_generic_one_and_not_an_error(app):
+    entry = find(app, lambda e: e.reference.kind == "choice")
+    async with client_for(app) as client:
+        response = await client.post(
+            "/v1/practice/hint", json={"problemId": entry.problem.id, "level": 2}
+        )
+    body = response.json()
+    assert response.status_code == 200 and body["ai"] is False and body["level"] == 2
+    assert body["hint"] and not any(key in response.text for key in SECRET_KEYS)
+
+
+async def test_a_hint_that_gives_the_answer_away_never_reaches_the_student(settings):
+    app, _ = hint_app(settings, ['{"hint": "答案是 A。"}', '{"hint": "应选 A。"}'])
+    entry = find(app, lambda e: e.reference.kind == "choice")
+    async with client_for(app) as client:
+        body = (await client.post("/v1/practice/hint", json={"problemId": entry.problem.id})).json()
+    assert body["ai"] is False and "答案是" not in body["hint"] and "应选" not in body["hint"]
+
+
+async def test_hint_rejects_unknown_problems_and_nonsense(app):
+    entry = find(app, lambda e: True)
+    async with client_for(app) as client:
+        missing = await client.post("/v1/practice/hint", json={"problemId": "no-such"})
+        for body in (
+            {},
+            {"problemId": entry.problem.id, "level": 3},
+            {"problemId": entry.problem.id, "level": 0},
+            {"problemId": "x" * 65},
+        ):
+            assert (await client.post("/v1/practice/hint", json=body)).status_code == 422, body
+    assert missing.status_code == 404
+
+
+async def test_blocked_problems_get_no_hints(settings):
+    blocked_file = settings.data_dir / "practice" / "blocked.json"
+    blocked_file.parent.mkdir(parents=True)
+    probe = create_app(settings, router=ModelRouter({}))
+    victim = next(iter(entries(probe)))
+    blocked_file.write_text(json.dumps([victim]), "utf-8")
+    app = create_app(settings, router=ModelRouter({}))
+    async with client_for(app) as client:
+        assert (
+            await client.post("/v1/practice/hint", json={"problemId": victim})
+        ).status_code == 404
+
+
+async def test_hints_are_counted_for_ops(settings):
+    app, _ = hint_app(settings, ['{"hint": "先看看已知条件。"}'])
+    entry = find(app, lambda e: e.reference.kind == "choice")
+    async with client_for(app) as client:
+        await client.post("/v1/practice/hint", json={"problemId": entry.problem.id})
+        await client.post("/v1/practice/hint", json={"problemId": entry.problem.id})
+    assert app.state.container.hints.stats() == {
+        "generated": 1,
+        "cache_hits": 1,
+        "fallback": 0,
+        "leaks_blocked": 0,
+        "errors": 0,
+    }
+
+
 # ---------------------------------------------------------------- 上限、鉴权、正式环境
 
 
@@ -297,6 +384,9 @@ async def test_practice_needs_a_token_in_token_mode_and_works_in_production(sett
     token = TOKENS.split(":")[1].split(",")[0]
     async with client_for(app) as client:
         assert (await client.get("/v1/practice/kps")).status_code == 401
+        assert (
+            await client.post("/v1/practice/hint", json={"problemId": "cmm-1"})
+        ).status_code == 401
         assert (
             await client.post("/v1/practice/recommend", json={"grade": "grade7"})
         ).status_code == 401

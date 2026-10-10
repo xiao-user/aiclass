@@ -1,4 +1,4 @@
-"""练习接口：推题、取题、判分（ai-protocol.md 4.11）。正式环境可用；题目响应里没有答案和解析。"""
+"""练习接口：推题、取题、判分、提示（ai-protocol.md 4.11）。正式环境可用；题目和提示的响应里没有答案和解析。"""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from ..practice import UnknownProblem, WrongAnswerKind
 from ..protocol.base import ProblemType
 from ..protocol.practice import (
     CheckRequest,
+    HintRequest,
     KpStatsResponse,
     ProblemListResponse,
     ProblemsRequest,
@@ -68,6 +69,17 @@ async def check(body: CheckRequest, container: ContainerDep) -> dict:
         raise ApiError(404, "not_found", "problem not found") from None
     except WrongAnswerKind:
         raise ApiError(422, "invalid_input", "answer kind does not fit this problem") from None
+
+
+@router.post("/hint")
+async def hint(body: HintRequest, container: ContainerDep) -> dict:
+    try:
+        response = await container.hints.hint(
+            body.problem_id, body.level, client=client_label.get()
+        )
+    except UnknownProblem:
+        raise ApiError(404, "not_found", "problem not found") from None
+    return response.to_wire()
 
 
 def _charge(container: Container, count: int) -> None:

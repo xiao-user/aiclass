@@ -101,6 +101,10 @@ class PracticeService:
     def __len__(self) -> int:
         return len(self._items)
 
+    def entry(self, problem_id: str) -> BankEntry | None:
+        """练习里能用的题（有标准答案、没被屏蔽）；给网关内部用（判分、提示），不要原样发给客户端。"""
+        return self._entries.get(problem_id)
+
     # ---- 题库概况
 
     def kp_stats(self) -> list[KpStat]:

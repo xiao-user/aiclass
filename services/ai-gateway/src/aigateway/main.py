@@ -26,7 +26,7 @@ from .harness import Harness
 from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
 from .ops import RateLimiter, ReviewLog, UsageMeter
-from .practice import PracticeService, load_blocked
+from .practice import HintService, PracticeService, load_blocked
 from .recognition.engines import DocumentEngine, FakeEngine, PaddleEngine
 from .recognition.files import FileStore
 from .recognition.service import (
@@ -53,6 +53,7 @@ class Container:
     files: FileStore
     bank: QuestionBank
     practice: PracticeService
+    hints: HintService
     figures: FigureLibrary
     engine: DocumentEngine | None
     usage: UsageMeter
@@ -88,6 +89,13 @@ def build_container(
         knowledge,
         blocked=load_blocked(settings.data_dir / "practice" / "blocked.json"),
         daily_cap=settings.practice_daily_problem_cap,
+    )
+    hints = HintService(
+        practice,
+        harness,
+        knowledge,
+        daily_cap=settings.practice_daily_hint_cap,
+        timeout_s=settings.practice_hint_timeout_s,
     )
     files = FileStore(settings.data_dir / "files", settings.files_ttl_days)
     files.cleanup()
@@ -139,6 +147,7 @@ def build_container(
         files=files,
         bank=bank,
         practice=practice,
+        hints=hints,
         figures=figures,
         engine=engine,
         usage=usage,

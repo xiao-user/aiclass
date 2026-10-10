@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     rate_limit_heavy_per_min: int = 20
     # 练习：每个客户端每天最多取多少道题的正文（0 = 不限）：防止整个题库被翻走
     practice_daily_problem_cap: int = 1000
+    # 练习里「给我一个提示」：每个客户端每天最多让模型生成多少条（0 = 不限），超过后给通用提示，不报错；
+    # 生成一条提示最多等多少秒，超时也给通用提示
+    practice_daily_hint_cap: int = 200
+    practice_hint_timeout_s: float = 8.0
     # 每日 token 预算（提示 + 输出，按服务器本地时间的自然日算），超了拒绝新的识题和讲题。0 表示不限
     daily_token_budget: int = 0
     daily_token_budget_per_client: int = 0

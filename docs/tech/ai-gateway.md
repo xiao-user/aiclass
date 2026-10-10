@@ -59,6 +59,7 @@ services/ai-gateway/
 │   ├── tutor/                    讲题：提示阶梯、判定、讲题引擎、脚本、备课与应答技能、备课服务（缓存、预热）、会话
 │   ├── recognition/              识题：图像处理、识别引擎、切题、结构化、图形裁剪
 │   ├── bank/                     题库：条目、检索、导入工具、知识点标注（question-bank.md）
+│   ├── practice/                 练习：推题策略、取题（每日上限）、判分、练习里的提示（ai-protocol.md 4.11）
 │   ├── ops/                      运营：调用方标识、限流、用量与预算、人工复核队列（第 9 节）
 │   ├── evals/                    AI 质量评测：命令行 + 评测运行器（ai-evals.md）
 │   └── content/                  读取与客户端共用的内容文件（知识点目录、讲题脚本）
@@ -108,6 +109,7 @@ services/ai-gateway/
 | `tutor.respond` 回应脚本外的输入 | light | SymPy | 内容块流 | 输入输出审核、防泄露 |
 | `tutor.judge` 判断开放式回答 | light | SymPy | 判定（对 / 部分对 / 错 + 原因） | 结构校验 |
 | `problem.classify` 知识点 | light | 知识点目录 | 知识点 ID 列表 | 只能从目录中选 |
+| `practice.hint` 练习里的提示 | light | — | 一条提示（L1 方向 / L2 关键一步） | 结构校验；防泄露答案（标准答案、"答案是 / 应选 B"），没过就重写一次，再不行用通用提示 |
 | `recognition.read` 视觉读题 | vision | — | 题目列表（题干、选项、图形位置） | 结构校验、内容审核 |
 
 ### 4.4 内容块的流式输出：先审后发
@@ -320,6 +322,8 @@ DocumentEngine.analyze(image) -> PageLayout   # 区域：类型、位置、文�
 | `OCR_ENGINE` | `vlm` / `auto`（默认）/ `paddle` / `paddle_first` / `fake`，见 6.3 |
 | `PLAN_CACHE_DAYS` / `PLAN_CACHE_MEMORY_ITEMS` | 备课缓存的保留天数（默认 30）和内存里保留的条数（默认 500） |
 | `PREPARE_PLAN_ON_RECOGNITION` | 识题得到单独一道题时是否立即预热备课（默认 `true`） |
+| `PRACTICE_DAILY_PROBLEM_CAP` | 练习里每个客户端每天最多取多少道题的正文（默认 1000，0 = 不限），防止整个题库被翻走 |
+| `PRACTICE_DAILY_HINT_CAP` / `PRACTICE_HINT_TIMEOUT_S` | 练习里「给我一个提示」：每个客户端每天最多让模型生成多少条（默认 200，0 = 不限；命中缓存的不算，超过后给通用提示、不报错）；生成一条最多等多少秒（默认 8，超时给通用提示） |
 | `BANK_DIR` | 导入的题库文件目录（默认 `content/bank`） |
 | `LOG_LEVEL` | 日志级别，默认 `INFO` |
 | `CONTENT_DIR` | 与客户端共用的内容文件目录 |
