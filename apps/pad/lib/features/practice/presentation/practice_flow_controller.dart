@@ -4,11 +4,13 @@ import '../../../core/analytics/analytics.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/ids.dart';
+import '../../../shared/data/settings_providers.dart';
 import '../../../shared/domain/problem.dart';
 import '../../learning/learning.dart';
 import '../../mistakes/mistakes.dart';
 import '../../review/review.dart';
 import '../data/practice_providers.dart';
+import '../domain/practice_hint_rules.dart';
 import '../domain/practice_models.dart';
 import '../domain/practice_session.dart';
 
@@ -60,6 +62,9 @@ final class FlowActive extends PracticeFlow {
     this.draft,
     this.check,
     this.error,
+    this.hints = const [],
+    this.hintLoading = false,
+    this.hintError,
   });
 
   final PracticeSession session;
@@ -78,6 +83,18 @@ final class FlowActive extends PracticeFlow {
 
   /// 判分没成功（断网了之类）：输入还在，可以再点「检查」。
   final AppException? error;
+
+  /// 这一题已经要过的提示（按级别顺序，最多两条）。换题之后清空。
+  final List<PracticeHint> hints;
+
+  /// 正在向网关要下一条提示。
+  final bool hintLoading;
+
+  /// 提示没取到（断网了之类）：这一级不算用过，可以再点。
+  final AppException? hintError;
+
+  /// 这一题用过几级提示（0 没用）。
+  int get hintLevel => hints.length;
 
   PlannedProblem get planned => session.plan.problems[index];
 
@@ -109,6 +126,9 @@ final class FlowActive extends PracticeFlow {
     PlayerAnswer? Function()? draft,
     CheckResult? Function()? check,
     AppException? Function()? error,
+    List<PracticeHint>? hints,
+    bool? hintLoading,
+    AppException? Function()? hintError,
   }) => FlowActive(
     session: session ?? this.session,
     bodies: bodies,
@@ -118,6 +138,9 @@ final class FlowActive extends PracticeFlow {
     draft: draft == null ? this.draft : draft(),
     check: check == null ? this.check : check(),
     error: error == null ? this.error : error(),
+    hints: hints ?? this.hints,
+    hintLoading: hintLoading ?? this.hintLoading,
+    hintError: hintError == null ? this.hintError : hintError(),
   );
 }
 
@@ -140,10 +163,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
   static const _maxDurationMs = 30 * 60 * 1000;
 
   bool _busy = false;
-
-  /// 今天（这次打开 App 以来）做完了几组：连着做到第 3 组提醒休息。
-  int _setsToday = 0;
-  String? _setsDay;
 
   @override
   PracticeFlow build() => const FlowIdle();
@@ -233,6 +252,46 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     state = s.copyWith(draft: () => answer, error: () => null);
   }
 
+  /// 「给我一个提示」：向网关要这一题的下一级提示（L1 方向 → L2 关键一步）。
+  /// 只在作答阶段；家长设成"严格"时只有 L1；没取到（断网了之类）这一级不算用过。
+  Future<void> requestHint() async {
+    final s = state;
+    if (s is! FlowActive || s.phase != QuestionPhase.answering) return;
+    if (s.hintLoading) return;
+    final strictness = ref.read(parentSettingsProvider).hintStrictness;
+    final level = s.hints.length + 1;
+    if (level > PracticeHintRules.maxLevel(strictness)) return;
+    final repository = ref.read(practiceRepositoryProvider);
+    final analytics = ref.read(analyticsProvider);
+    final problemId = s.planned.id;
+
+    state = s.copyWith(hintLoading: true, hintError: () => null);
+    try {
+      final hint = await repository.hint(problemId, level);
+      final now = state;
+      // 学生已经答完或换了题：这条提示作废
+      if (!_isCurrent(s) ||
+          now is! FlowActive ||
+          now.planned.id != problemId ||
+          now.phase != QuestionPhase.answering) {
+        if (_isCurrent(s) && now is FlowActive && now.hintLoading) {
+          state = now.copyWith(hintLoading: false);
+        }
+        return;
+      }
+      state = now.copyWith(hints: [...now.hints, hint], hintLoading: false);
+      analytics.track('practice_help', {'action': 'hint', 'level': level});
+    } catch (error) {
+      final now = state;
+      if (_isCurrent(s) && now is FlowActive && now.planned.id == problemId) {
+        state = now.copyWith(
+          hintLoading: false,
+          hintError: () => AppException.from(error),
+        );
+      }
+    }
+  }
+
   /// 提交当前答案，等网关判分。
   Future<void> submit() async {
     final s = state;
@@ -265,9 +324,13 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       }
 
       final now = clock.now();
-      final outcome = result.correct
-          ? PracticeOutcome.independent
-          : PracticeOutcome.wrong;
+      // 用了提示再做对是"带提示答对"（证据 0.6）；答错仍是答错
+      final hintLevel = s.hintLevel;
+      final outcome = PracticeOutcome.fromTutor(
+        solved: result.correct,
+        maxHintLevel: hintLevel,
+        wrongAttempts: 0,
+      );
       final kps = orderedKps(
         result.kpIds.isEmpty ? planned.kpIds : result.kpIds,
         planned.focusKp,
@@ -288,6 +351,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         kpIds: kps,
         difficulty: result.difficulty,
         durationMs: durationMs,
+        hintLevel: hintLevel,
         answerLabel: result.answerLabel,
         addedToMistakes: addedMistake,
       );
@@ -309,6 +373,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
           at: now,
           setId: session.id,
           durationMs: durationMs,
+          hintLevel: hintLevel,
         ),
       );
       analytics.track('practice_answer', {
@@ -316,7 +381,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         'source': session.plan.kind.name,
         'difficulty': result.difficulty,
         'duration_s': durationMs ~/ 1000,
-        'hint_level': 0,
+        'hint_level': hintLevel,
       });
       if (_isCurrent(s)) {
         state = s.copyWith(
@@ -450,6 +515,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     final sessions = ref.read(practiceSessionRepositoryProvider);
     final servicePromise = ref.read(learningServiceProvider.future);
     final analytics = ref.read(analyticsProvider);
+    final dailyCounts = ref.read(practiceDailyCountsProvider.notifier);
     final now = ref.read(clockProvider).now();
 
     final service = await servicePromise;
@@ -483,11 +549,8 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     }
 
     final session = s.session.copyWith(finishedAt: now);
-    if (_setsDay != now.dateKey) {
-      _setsDay = now.dateKey;
-      _setsToday = 0;
-    }
-    _setsToday++;
+    // 今天做完的第几组：存盘的，中途退出 App 也接着数，做到第 3 组提醒休息
+    final setsToday = (await dailyCounts.countSet()).sets;
     await sessions.clear();
     analytics.track('practice_set_complete', {
       'correct': session.correct,
@@ -501,7 +564,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         changes: changes,
         weakKp: weakKp,
         mistakesAdded: answers.where((a) => a.addedToMistakes).length,
-        setsToday: _setsToday,
+        setsToday: setsToday,
       ),
     );
     // 学情变了：首页的推荐要重新算

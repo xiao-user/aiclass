@@ -1,0 +1,88 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router/app_routes.dart';
+import '../../../core/config/app_config.dart';
+import '../../../design_system/design_system.dart';
+import '../../../l10n/l10n.dart';
+import '../../../shared/data/profile_repository.dart';
+import '../../../shared/eye_care/eye_care_controller.dart';
+import 'profile_dialog.dart';
+
+/// 我的（枢纽页，docs/product/features/settings.md、06-hub-style.md 第 4.5 节）：
+/// 档案（主推，点开修改）+ 设置 / 家长模式 / 关于（开发版还有开发者）几个块，一屏装得下，不滚动。
+/// 点块进入设置（功能区，原来的设置列表）、家长模式（要 PIN）。
+class MeHubPage extends ConsumerWidget {
+  const MeHubPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final profile = ref.watch(currentProfileProvider);
+    final config = ref.watch(appConfigProvider);
+    final minutes = ref.watch(eyeCareProvider.select((s) => s.todayMinutes));
+
+    return Column(
+      children: [
+        HubTopBar(title: l10n.navMe),
+        Expanded(
+          child: HubMosaic(
+            hero: profile == null
+                ? null
+                : HubHeroBlock(
+                    hue: HubHue.teal,
+                    tag: HubPill(
+                      icon: AppIcons.learn,
+                      label:
+                          '${l10n.gradeLabel(profile.grade)} · ${l10n.textbookLabel(profile.textbook)}',
+                    ),
+                    title: profile.nickname,
+                    body: l10n.homeTodayMinutes(minutes),
+                    ring: AppAvatar(
+                      initial: profile.nickname.characters.firstOrNull,
+                    ),
+                    art: const AssetSlot(ArtSlots.meProfile),
+                    semanticsLabel:
+                        '${profile.nickname}，${l10n.settingsEditProfile}',
+                    onTap: () => showEditProfileDialog(context, ref),
+                    actions: HubActionPill(label: l10n.settingsEditProfile),
+                  ),
+            blocks: [
+              HubBlock(
+                hue: HubHue.indigo,
+                icon: AppIcons.settings,
+                title: l10n.meHubSettingsTitle,
+                subtitle: l10n.meHubSettingsBody,
+                art: const AssetSlot(ArtSlots.meSettings),
+                onTap: () => context.push(AppRoutes.settings),
+              ),
+              HubBlock(
+                hue: HubHue.rose,
+                icon: AppIcons.family,
+                title: l10n.parentTitle,
+                subtitle: l10n.meHubParentBody,
+                art: const AssetSlot(ArtSlots.meParent),
+                onTap: () => context.push(AppRoutes.parentGate),
+              ),
+              HubBlock(
+                hue: HubHue.blue,
+                icon: AppIcons.info,
+                title: l10n.settingsAbout,
+                subtitle: l10n.meHubAboutBody(config.appVersion),
+              ),
+              if (config.showDeveloperOptions)
+                HubBlock(
+                  hue: HubHue.violet,
+                  icon: AppIcons.gateway,
+                  title: l10n.devTitle,
+                  subtitle: l10n.meHubDevBody,
+                  onTap: () => context.push(AppRoutes.settings),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

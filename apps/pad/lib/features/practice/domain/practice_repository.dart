@@ -91,4 +91,7 @@ abstract interface class PracticeRepository {
 
   /// 判分。标准答案和解析随这次响应下发。
   Future<CheckResult> check(String problemId, PlayerAnswer answer);
+
+  /// 这一题的提示：[level] 1 方向、2 关键一步。不依赖讲题会话，不含答案。
+  Future<PracticeHint> hint(String problemId, int level);
 }

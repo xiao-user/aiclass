@@ -29,6 +29,57 @@ void main() {
     });
   });
 
+  group('提示', () {
+    test('每个有题的知识点都有两级提示，两级不一样', () {
+      for (final kp in mockBankGrades.keys) {
+        final hints = mockHints[kp];
+        expect(hints, isNotNull, reason: kp);
+        expect(hints, hasLength(2), reason: kp);
+        expect(hints![0], isNot(hints[1]), reason: kp);
+      }
+    });
+
+    test('提示里不含任何一道题的答案（数字、选项字母、"答案是"）', () {
+      for (final e in mockBank) {
+        for (final hint in mockHints[e.kp]!) {
+          expect(hint.contains('答案'), isFalse, reason: '${e.id}: $hint');
+          expect(
+            RegExp(r'选\s*[A-Da-d]').hasMatch(hint),
+            isFalse,
+            reason: '${e.id}: $hint',
+          );
+          if (e.type != ProblemType.choice) {
+            expect(hint.contains(e.answer), isFalse, reason: '${e.id}: $hint');
+          }
+          expect(
+            RegExp(r'\d').hasMatch(hint),
+            isFalse,
+            reason: '提示里不写数字：$hint',
+          );
+        }
+      }
+    });
+
+    test('按题给出所在知识点的提示：L1 方向、L2 关键一步', () async {
+      final one = await repository.hint('mock-rat-1', 1);
+      final two = await repository.hint('mock-rat-1', 2);
+      expect(one.level, 1);
+      expect(two.level, 2);
+      expect(one.hint, mockHints['m7a-rational']![0]);
+      expect(two.hint, mockHints['m7a-rational']![1]);
+      expect(one.ai, isTrue);
+    });
+
+    test('级别超出范围按两头取', () async {
+      expect((await repository.hint('mock-rat-1', 0)).level, 1);
+      expect((await repository.hint('mock-rat-1', 5)).level, 2);
+    });
+
+    test('没有这道题：报错', () {
+      expect(() => repository.hint('nope', 1), throwsArgumentError);
+    });
+  });
+
   group('判分', () {
     test('选择题：选对', () async {
       final r = await repository.check(

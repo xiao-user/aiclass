@@ -296,6 +296,25 @@ class MockPracticeRepository implements PracticeRepository {
     );
   }
 
+  @override
+  Future<PracticeHint> hint(String problemId, int level) async {
+    await _wait();
+    final e = _byId(problemId);
+    if (e == null) {
+      throw ArgumentError.value(problemId, 'problemId', '模拟题库里没有这道题');
+    }
+    final hints = mockHints[e.kp];
+    final index = level <= 1 ? 0 : 1;
+    return PracticeHint(
+      level: index + 1,
+      hint: hints != null
+          ? hints[index]
+          : index == 0
+          ? r'先把题目里的已知条件和要求的量分别圈出来，再想想它们之间有什么关系。'
+          : r'把已知条件一条一条写出来，先求出一个中间量，再往下走。',
+    );
+  }
+
   static bool _sameNumber(String student, String expected) {
     final a = _parseNumber(student);
     final b = _parseNumber(expected);

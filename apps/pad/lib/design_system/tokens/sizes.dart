@@ -44,6 +44,12 @@ abstract final class AppSizes {
   /// 选项块里的字母徽章。
   static const double optionBadge = 32;
 
+  /// 一排等宽的选项块里，每块至少这么宽；放不下就换行（讲题输入区）。
+  static const double optionTileMinWidth = 150;
+
+  /// 页面里只有一个主按钮、居中摆放时的最大宽度（引导的欢迎页和完成页）。
+  static const double primaryActionMaxWidth = 360;
+
   /// 底部反馈条左边的图标圆。
   static const double feedbackIcon = 40;
 
@@ -84,6 +90,41 @@ abstract final class AppSizes {
   static const double dialogWide = 640;
 
   static const double toastMaxWidth = 560;
+
+  /// 枢纽页（docs/product/06-hub-style.md 第 3.1 节）：顶带高度（不含安全区）、坞的长条高度。
+  static const double hubTopBarHeight = 72;
+  static const double hubDockHeight = 88;
+
+  /// 坞里的图标方块、AI 球；compact 窗口里用小一档的。
+  static const double hubDockTile = 52;
+  static const double hubDockTileCompact = 44;
+  static const double hubOrb = 64;
+  static const double hubOrbCompact = 56;
+
+  /// 宽窗里坞的最大宽度（含左边的 AI 球）。
+  static const double hubDockMaxWidth = 760;
+
+  /// 功能块、主推块的最小高度：舞台放不下时才滚动，块保持这个高度。里面是文字，用的时候乘字号缩放。
+  static const double hubBlockMinHeight = 168;
+  static const double hubHeroMinHeight = 264;
+
+  /// 横屏马赛克里，右边的小块要放下一整排（每块 [hubCellMinWidth]）时，主推块最窄能让到多宽。
+  static const double hubHeroMinWidth = 340;
+
+  /// 等大的块网格（章节）和横屏马赛克右边的小块，每块至少这么宽（不随字号放大）。
+  static const double hubCellMinWidth = 168;
+
+  /// 等大的块网格（章节）每块至少这么高（用的时候乘字号缩放）：章节块里只有环、状态胶囊和章名，
+  /// 没有可点的胶囊，比功能块（[hubBlockMinHeight]）矮一档：内边距 32 + 环 56 + 两行章名 56。
+  static const double hubCellMinHeight = 144;
+
+  /// 信息胶囊的视觉高度（触控区域补足到 [minTouchTarget]）、行动胶囊的高度。
+  static const double hubPillHeight = 32;
+  static const double hubActionHeight = 48;
+
+  /// 文字页签下面的指示线。
+  static const double hubTabIndicatorWidth = 28;
+  static const double hubTabIndicatorHeight = 4;
 
   /// 首页"最近的错题"横向卡片。里面是文字和公式，尺寸要随字号缩放（`context.scaled`）。
   static const double recentCardWidth = 280;

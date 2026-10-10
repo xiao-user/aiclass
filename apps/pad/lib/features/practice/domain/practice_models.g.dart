@@ -152,6 +152,20 @@ Map<String, dynamic> _$CheckResultToJson(_CheckResult instance) =>
       'difficulty': instance.difficulty,
     };
 
+_PracticeHint _$PracticeHintFromJson(Map<String, dynamic> json) =>
+    _PracticeHint(
+      level: (json['level'] as num).toInt(),
+      hint: json['hint'] as String,
+      ai: json['ai'] as bool? ?? true,
+    );
+
+Map<String, dynamic> _$PracticeHintToJson(_PracticeHint instance) =>
+    <String, dynamic>{
+      'level': instance.level,
+      'hint': instance.hint,
+      'ai': instance.ai,
+    };
+
 _KpBankStat _$KpBankStatFromJson(Map<String, dynamic> json) => _KpBankStat(
   kp: json['kp'] as String,
   total: (json['total'] as num?)?.toInt() ?? 0,

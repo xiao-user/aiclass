@@ -135,8 +135,14 @@ class _TutorInputBarState extends State<TutorInputBar> {
                       (awaiting.kind == AwaitingKind.choice
                           ? l10n.tutorInputChoiceHint
                           : l10n.tutorInputHint),
+                  // 单位离输入框的右边框留一格，不贴边
                   suffix: _numeric && awaiting.unit != null
-                      ? Text(awaiting.unit!)
+                      ? Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            end: AppSpacing.m,
+                          ),
+                          child: Text(awaiting.unit!),
+                        )
                       : null,
                 ),
               ),
@@ -189,8 +195,9 @@ class _TutorInputBarState extends State<TutorInputBar> {
   }
 }
 
-/// 选项。都很短（一个数、简单的式子）就排成一排大按钮；只要有一个长的（整句话、长公式），
-/// 就改成一行一个整行的选项块：文字能换行，不会冲出屏幕（真题的选项常常是一整句话）。
+/// 选项：和练习里一样的选项块（字母徽章 + 内容，有底边、按下去会下沉）。
+/// 都很短（一个数、简单的式子）就排成一排等宽的块，放不下的换行；只要有一个长的
+/// （整句话、长公式），就改成一行一个整行的块：文字能换行，不会冲出屏幕（真题的选项常常是一整句话）。
 /// 选项很长、很多时，选项区最多占窗口高度的一部分，在里面滚动，留出对话区。
 class _ChoiceList extends StatelessWidget {
   const _ChoiceList({required this.choices, required this.onChoose});
@@ -198,14 +205,20 @@ class _ChoiceList extends StatelessWidget {
   final List<InputChoice> choices;
   final ValueChanged<InputChoice> onChoose;
 
-  /// 选项的大致宽度（以一个汉字的宽度为 1）不超过这么多，才排成一排按钮。
+  /// 选项的大致宽度（以一个汉字的宽度为 1）不超过这么多，才排成一排等宽的块。
   static const _compactWidth = 8.0;
-
-  /// 按钮左右的内边距和描边（`AppButtonSize.large`）。
-  static const _buttonSidePadding = (AppSpacing.xl + AppSizes.borderThin) * 2;
 
   /// 整行选项块占窗口高度的比例上限。
   static const _maxHeightShare = 0.4;
+
+  Widget _tile(InputChoice choice) => AppOptionTile(
+    letter: choice.key.toUpperCase(),
+    content: MathText(choice.text),
+    visual: OptionVisual.idle,
+    onTap: () => onChoose(choice),
+    semanticsLabel:
+        '${choice.key.toUpperCase()}，${choice.text.replaceAll(r'$', '')}',
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -213,27 +226,24 @@ class _ChoiceList extends StatelessWidget {
       (c) => estimateTextWidth(c.text) <= _compactWidth,
     );
     if (compact) {
-      // AppButton 里的内容不能自己换行，所以给它一个不超过一行宽度的上限：再窄的窗口、再大的字号，
-      // 估算偏小的选项也只是文字换行或公式缩小，不会冲出去
       return LayoutBuilder(
-        builder: (context, constraints) => Wrap(
-          spacing: AppSpacing.s,
-          runSpacing: AppSpacing.s,
-          children: [
-            for (final choice in choices)
-              AppButton.outline(
-                onPressed: () => onChoose(choice),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth - _buttonSidePadding,
-                  ),
-                  child: MathText(
-                    '${choice.key.toUpperCase()}. ${choice.text}',
-                  ),
-                ),
-              ),
-          ],
-        ),
+        builder: (context, constraints) {
+          // 一排放几块：每块不窄于 optionTileMinWidth，块数不超过选项数
+          final fit =
+              (constraints.maxWidth + AppSpacing.s) ~/
+              (AppSizes.optionTileMinWidth + AppSpacing.s);
+          final columns = fit.clamp(1, choices.length);
+          final width =
+              (constraints.maxWidth - AppSpacing.s * (columns - 1)) / columns;
+          return Wrap(
+            spacing: AppSpacing.s,
+            runSpacing: AppSpacing.s,
+            children: [
+              for (final choice in choices)
+                SizedBox(width: width, child: _tile(choice)),
+            ],
+          );
+        },
       );
     }
     return ConstrainedBox(
@@ -244,18 +254,10 @@ class _ChoiceList extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final choice in choices)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.s),
-                child: ChoiceTile(
-                  selected: false,
-                  onTap: () => onChoose(choice),
-                  title: MathText(
-                    '${choice.key.toUpperCase()}. ${choice.text}',
-                    style: context.textStyles.bodyLarge,
-                  ),
-                ),
-              ),
+            for (final choice in choices) ...[
+              _tile(choice),
+              const SizedBox(height: AppSpacing.s),
+            ],
           ],
         ),
       ),

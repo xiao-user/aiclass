@@ -49,9 +49,8 @@ void main() {
     );
   }
 
-  Finder option(String prefix) => find.byWidgetPredicate(
-    (w) => w is MathText && w.source.startsWith(prefix),
-  );
+  /// 某个字母的选项块（字母徽章里的那个字）。
+  Finder option(String letter) => find.widgetWithText(AppOptionTile, letter);
 
   AwaitingInput choices(List<String> texts) => AwaitingInput(
     kind: AwaitingKind.choice,
@@ -76,11 +75,18 @@ void main() {
   ];
 
   group('选择题：点选项就是作答', () {
-    testWidgets('选项都很短：一排大按钮，点哪个就发出哪个选项', (tester) async {
-      await pumpBar(tester, choices(shortOptions));
+    testWidgets('选项都很短：一排等宽的选项块，点哪个就发出哪个选项', (tester) async {
+      await pumpBar(tester, choices(shortOptions), width: 900);
+      expect(find.byType(AppOptionTile), findsNWidgets(4));
       expect(find.byType(ChoiceTile), findsNothing);
+      final tiles = [
+        for (final letter in ['A', 'B', 'C', 'D'])
+          tester.getRect(option(letter)),
+      ];
+      expect(tiles.map((t) => t.top).toSet(), hasLength(1), reason: '放得下时排成一排');
+      expect(tiles.map((t) => t.width).toSet(), hasLength(1), reason: '等宽');
 
-      await tester.tap(option('B.'));
+      await tester.tap(option('B'));
       await tester.pumpAndSettle();
       expect(sent, hasLength(1));
       expect(sent.single.$1, const StudentInput.choice(key: 'b'));
@@ -88,30 +94,79 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('一排放不下就换行：每块不窄于最小宽度，仍然等宽', (tester) async {
+      await pumpBar(tester, choices(shortOptions), width: 420);
+      final tiles = [
+        for (final letter in ['A', 'B', 'C', 'D'])
+          tester.getRect(option(letter)),
+      ];
+      expect(tiles.map((t) => t.width).toSet(), hasLength(1));
+      expect(
+        tiles.first.width,
+        greaterThanOrEqualTo(AppSizes.optionTileMinWidth),
+      );
+      expect(
+        tiles.map((t) => t.top).toSet().length,
+        greaterThan(1),
+        reason: '420 宽放不下一排四块，要换行',
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('选项块有读屏标签："B，内容"，公式的美元符号不读出来', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpBar(tester, choices(shortOptions), width: 900);
+      expect(
+        find.bySemanticsLabel(RegExp(r'^B，40\^\{\\circ\}$')),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
     testWidgets('选项是整句话、长公式：一行一个整行的选项块，文字换行不溢出', (tester) async {
       await pumpBar(tester, choices(longOptions));
-      expect(find.byType(ChoiceTile), findsNWidgets(4));
+      expect(find.byType(AppOptionTile), findsNWidgets(4));
+      final tiles = [
+        for (final letter in ['A', 'B', 'C', 'D'])
+          tester.getRect(option(letter)),
+      ];
+      expect(tiles.map((t) => t.left).toSet(), hasLength(1));
+      expect(tiles.map((t) => t.width).toSet(), hasLength(1), reason: '整行');
+      expect(tiles.map((t) => t.top).toSet(), hasLength(4), reason: '一行一个');
 
-      await tester.tap(option('D.'));
+      await tester.tap(option('D'));
       await tester.pumpAndSettle();
       expect(sent.single.$1, const StudentInput.choice(key: 'd'));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('只要有一个选项长，全部改成选项块（不能一排按钮里夹一个整行的）', (tester) async {
+    testWidgets('只要有一个选项长，全部改成整行的选项块（不能一排里夹一个整行的）', (tester) async {
       await pumpBar(
         tester,
         choices([r'$1$', r'$2$', r'该函数图象与 $x$ 轴的交点一定位于 $y$ 轴的右侧']),
       );
-      expect(find.byType(ChoiceTile), findsNWidgets(3));
+      expect(find.byType(AppOptionTile), findsNWidgets(3));
+      final tops = {
+        for (final letter in ['A', 'B', 'C'])
+          tester.getRect(option(letter)).top,
+      };
+      expect(tops, hasLength(3));
     });
 
     testWidgets('窄窗口、字号 130%：长选项照样放得下', (tester) async {
       await pumpBar(tester, choices(longOptions), width: 420, scale: 1.3);
       expect(tester.takeException(), isNull);
-      await tester.tap(option('C.'));
+      await tester.tap(option('C'));
       await tester.pumpAndSettle();
       expect(sent.single.$1, const StudentInput.choice(key: 'c'));
+    });
+
+    testWidgets('窄窗口、字号 130%：短选项换行，也不溢出', (tester) async {
+      await pumpBar(tester, choices(shortOptions), width: 360, scale: 1.3);
+      expect(tester.takeException(), isNull);
+      await tester.tap(option('A'));
+      await tester.pumpAndSettle();
+      expect(sent.single.$1, const StudentInput.choice(key: 'a'));
     });
 
     testWidgets('选择题的输入区没有数学符号快捷键（选项就是答案）', (tester) async {
@@ -126,8 +181,13 @@ void main() {
         tester,
         const AwaitingInput(kind: AwaitingKind.number, unit: '元'),
       );
-      expect(find.byType(ChoiceTile), findsNothing);
+      expect(find.byType(AppOptionTile), findsNothing);
       expect(find.text('元'), findsOneWidget);
+      // 单位离输入框的右边框留一格，不贴边
+      final gap =
+          tester.getRect(find.byType(AppTextField)).right -
+          tester.getRect(find.text('元')).right;
+      expect(gap, greaterThanOrEqualTo(AppSpacing.m));
 
       await tester.enterText(find.byType(EditableText), '3/4');
       await tester.testTextInput.receiveAction(TextInputAction.send);

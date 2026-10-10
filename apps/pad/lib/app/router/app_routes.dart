@@ -1,6 +1,7 @@
 /// 路由路径。页面之间跳转只用这里的常量，不手写字符串。
 ///
-/// 全屏流程（拍题、讲题、复习、家长模式）挂在对应主导航分支下，但显示在根导航器上：
+/// 五个主导航目的地是枢纽页（坞里的页面）；全屏流程和所有功能区（拍题、讲题、复习、错题列表、
+/// 知识点页、设置、家长模式……）挂在对应分支下，但显示在根导航器上、盖住坞：
 /// 这样返回时会回到进入前的那个标签页。
 abstract final class AppRoutes {
   static const onboarding = '/onboarding';
@@ -14,7 +15,11 @@ abstract final class AppRoutes {
   static const diagnosis = '/home/diagnosis';
   static String tutor(String sessionId) => '/home/tutor/$sessionId';
 
+  /// 错题本的枢纽页。
   static const mistakes = '/mistakes';
+
+  /// 错题列表（功能区：列表 + 详情），筛选条件在进入前设好。
+  static const mistakeList = '/mistakes/list';
   static String mistake(String id) => '/mistakes/$id';
 
   static const practice = '/practice';
@@ -29,7 +34,11 @@ abstract final class AppRoutes {
 
   static const graph = '/graph';
 
+  /// 我的（枢纽页）。
   static const me = '/me';
+
+  /// 设置（功能区）。
+  static const settings = '/me/settings';
   static const parentGate = '/me/parent-gate';
   static const parent = '/me/parent';
   static const devBank = '/me/dev-bank';

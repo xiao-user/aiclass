@@ -1,9 +1,13 @@
+import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/features/mistakes/mistakes.dart';
 import 'package:aiclass_pad/features/parent/domain/weekly_report.dart';
 import 'package:aiclass_pad/features/review/review.dart';
 import 'package:aiclass_pad/features/tutor/tutor.dart';
+import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../learning/kp_graph_test.dart' show smallGraph;
 
 void main() {
   // 2026-09-30 是周三，本周从 9 月 28 日（周一）开始
@@ -102,5 +106,165 @@ void main() {
       usageByDay: const {},
     );
     expect(report.suggestions.whereType<ReviewBacklog>().single.dueCount, 10);
+  });
+
+  group('练习与掌握', () {
+    PracticeRecord record(
+      String id,
+      PracticeOutcome outcome, {
+      PracticeSource source = PracticeSource.recommend,
+      String? setId,
+      DateTime? at,
+    }) => PracticeRecord(
+      id: id,
+      problemId: 'p-$id',
+      kpIds: const ['A'],
+      outcome: outcome,
+      difficulty: 2,
+      type: ProblemType.fill,
+      source: source,
+      at: at ?? DateTime(2026, 9, 29, 20),
+      setId: setId,
+    );
+
+    WeeklyReport build({
+      List<PracticeRecord> practice = const [],
+      LearningSnapshot? learning,
+    }) => const WeeklyReportBuilder().build(
+      now: now,
+      sessions: const [],
+      mistakes: const [],
+      usageByDay: const {},
+      practice: practice,
+      learning: learning,
+    );
+
+    test('本周练了几组、做了几题、答对率；跳过的、讲题和复习的、上周的都不算', () {
+      final report = build(
+        practice: [
+          record('1', PracticeOutcome.independent, setId: 's1'),
+          record('2', PracticeOutcome.helped, setId: 's1'),
+          record('3', PracticeOutcome.wrong, setId: 's2'),
+          record(
+            '4',
+            PracticeOutcome.skipped,
+            source: PracticeSource.challenge,
+            setId: 's2',
+          ),
+          record(
+            '5',
+            PracticeOutcome.independent,
+            source: PracticeSource.tutor,
+          ),
+          record(
+            '6',
+            PracticeOutcome.independent,
+            source: PracticeSource.review,
+          ),
+          record(
+            '7',
+            PracticeOutcome.independent,
+            setId: 's0',
+            at: DateTime(2026, 9, 25, 20),
+          ),
+        ],
+      );
+      expect(report.practiceSets, 2);
+      expect(report.practiceAnswered, 3);
+      expect(report.practiceRate, closeTo(2 / 3, 1e-9), reason: '带提示答对也算对');
+    });
+
+    test('没做练习：组数 0、答对率没有（界面显示"本周还没有做练习"）', () {
+      final report = build();
+      expect(report.practiceSets, 0);
+      expect(report.practiceRate, isNull);
+      expect(report.masteredPoints, isEmpty);
+      expect(report.stuckPoints, isEmpty);
+    });
+
+    test('本周新掌握的知识点：通过了 30 天复习的，上周的不算', () {
+      final snapshot = LearningSnapshot(
+        mastery: {
+          'A': KpMastery(
+            kpId: 'A',
+            theta: 2,
+            n: 6,
+            masteredAt: DateTime(2026, 9, 29),
+          ),
+          'B': KpMastery(
+            kpId: 'B',
+            theta: 2,
+            n: 6,
+            masteredAt: DateTime(2026, 9, 20),
+          ),
+          'C': const KpMastery(kpId: 'C', theta: 1, n: 3),
+        },
+        graph: smallGraph(),
+        grade: Grade.grade8,
+        now: now,
+      );
+      expect(build(learning: snapshot).masteredPoints, ['A']);
+    });
+
+    test('仍在卡点的知识点：最近连续答错、并且前置也弱；建议里有"留意卡点"', () {
+      final snapshot = LearningSnapshot(
+        mastery: {
+          // 前置"运算"掌握得差（有证据、掌握度低）
+          'B': const KpMastery(kpId: 'B', theta: -1.5, n: 4),
+          // "因式分解"最近三次错了两次
+          'C': const KpMastery(
+            kpId: 'C',
+            theta: -1,
+            n: 4,
+            recent: [false, true, false],
+          ),
+          // "有理数"没有证据，不会被算进去
+        },
+        graph: smallGraph(),
+        grade: Grade.grade8,
+        now: now,
+      );
+      expect(snapshot.stuck, ['C'], reason: '先确认这个测试造出来的确实是卡点');
+
+      final report = build(learning: snapshot);
+      expect(report.stuckPoints, ['C']);
+      expect(
+        report.suggestions
+            .whereType<FocusOnStuckPoint>()
+            .single
+            .knowledgePointId,
+        'C',
+      );
+    });
+
+    test('只是错得多、但前置都没问题，不算卡点', () {
+      final snapshot = LearningSnapshot(
+        mastery: {
+          'C': const KpMastery(
+            kpId: 'C',
+            theta: -1,
+            n: 4,
+            recent: [false, false, false],
+          ),
+        },
+        graph: smallGraph(),
+        grade: Grade.grade8,
+        now: now,
+      );
+      expect(snapshot.stuck, isEmpty);
+      final report = build(learning: snapshot);
+      expect(report.stuckPoints, isEmpty);
+      expect(report.suggestions.whereType<FocusOnStuckPoint>(), isEmpty);
+    });
+
+    test('做过练习就不再建议"提醒孩子开始使用"', () {
+      expect(
+        build(practice: [record('1', PracticeOutcome.independent, setId: 's1')])
+            .suggestions
+            .whereType<StartUsing>(),
+        isEmpty,
+      );
+      expect(build().suggestions.single, isA<StartUsing>());
+    });
   });
 }

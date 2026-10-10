@@ -19,6 +19,7 @@ import 'widgets/dialogue_view.dart';
 import 'widgets/problem_panel.dart';
 import 'widgets/session_complete_card.dart';
 import 'widgets/tutor_input_bar.dart';
+import 'widgets/tutor_phase_bar.dart';
 
 /// 引导讲题页（docs/product/features/tutor.md）。
 ///
@@ -246,7 +247,8 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
     );
 
     return AppScaffold(
-      title: Text(l10n.tutorTitle),
+      // 顶栏的标题位置是步骤条：知道做到哪了、还剩几步
+      title: TutorPhaseBar(phase: session.phase),
       leading: AppIconButton(
         tooltip: l10n.commonBack,
         onPressed: _exit,

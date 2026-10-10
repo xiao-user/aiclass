@@ -20,9 +20,16 @@ class _DialogueViewState extends State<DialogueView> {
   final _scroll = ScrollController();
   bool _follow = true;
 
+  /// 已经出现过的轮次：恢复会话时一进来就有的，不做入场动画。
+  final _seen = <String>{};
+
+  /// 刚到的、还没画出来的轮次：画出来的那一次做入场动画，之后（往回滚动再看到它）不重播。
+  final _arriving = <String>{};
+
   @override
   void initState() {
     super.initState();
+    _seen.addAll(widget.turns.map((turn) => turn.id));
     // 恢复会话时直接停在最新一轮，而不是从第一条开始
     _jumpToLatest(animate: false);
   }
@@ -30,6 +37,9 @@ class _DialogueViewState extends State<DialogueView> {
   @override
   void didUpdateWidget(DialogueView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    for (final turn in widget.turns) {
+      if (_seen.add(turn.id)) _arriving.add(turn.id);
+    }
     if (_follow) _jumpToLatest();
   }
 
@@ -89,11 +99,23 @@ class _DialogueViewState extends State<DialogueView> {
                 return _StatusLine(text: status!);
               }
               final turn = widget.turns[index];
+              // 新来的 AI 回复从下方升起，学生发出的话弹出来；已有的内容直接显示
+              final animate = _arriving.remove(turn.id);
               return Padding(
+                key: ValueKey(turn.id),
                 padding: const EdgeInsets.only(bottom: AppSpacing.m),
                 child: turn.role == TurnRole.student
-                    ? _StudentBubble(turn: turn)
-                    : _TutorCard(turn: turn),
+                    ? PopIn(
+                        play: animate,
+                        from: 0.85,
+                        spring: AppSprings.snappy,
+                        child: _StudentBubble(turn: turn),
+                      )
+                    : StaggerIn(
+                        index: 0,
+                        play: animate,
+                        child: _TutorCard(turn: turn),
+                      ),
               );
             },
           ),

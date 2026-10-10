@@ -5,10 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/app_database.dart';
+import '../../../core/storage/settings_store.dart';
 import '../../../core/utils/clock.dart';
 import '../../../shared/data/problem_image_store.dart';
+import '../../../shared/data/settings_providers.dart';
 import '../../learning/learning.dart';
+import '../domain/practice_daily_counts.dart';
 import '../domain/practice_models.dart';
+import '../domain/practice_quota.dart';
 import '../domain/practice_repository.dart';
 import '../domain/practice_session.dart';
 import '../domain/practice_session_repository.dart';
@@ -54,6 +58,74 @@ final resumableSessionProvider = FutureProvider.autoDispose<PracticeSession?>((
   return session;
 });
 
+/// 练习的当天计数存在 `settings` 里（键 `practice_daily`）。
+final practiceDailyStoreProvider = Provider<SettingsStore<PracticeDailyCounts>>(
+  (ref) => SettingsStore(
+    database: ref.watch(appDatabaseProvider),
+    key: 'practice_daily',
+    fromJson: PracticeDailyCounts.fromJson,
+    toJson: (value) => value.toJson(),
+    defaults: const PracticeDailyCounts(),
+  ),
+);
+
+/// 「换一组」和「做完一组」的当天计数。内存里的是唯一的一份、每次变化立刻存盘，
+/// 所以推荐和做题两个地方同时在数也不会互相覆盖。
+final practiceDailyCountsProvider =
+    AsyncNotifierProvider<PracticeDailyCountsController, PracticeDailyCounts>(
+      PracticeDailyCountsController.new,
+    );
+
+class PracticeDailyCountsController extends AsyncNotifier<PracticeDailyCounts> {
+  @override
+  Future<PracticeDailyCounts> build() async {
+    final store = ref.read(practiceDailyStoreProvider);
+    try {
+      return await store.load();
+    } on Object {
+      // 读不懂的旧数据：当作今天还没数过，不让它卡住练习
+      return const PracticeDailyCounts();
+    }
+  }
+
+  /// 今天又换了一次「换一组」。返回数完之后的计数。
+  Future<PracticeDailyCounts> countReroll() =>
+      _update((counts, today) => counts.countReroll(today));
+
+  /// 今天又做完了一组。返回数完之后的计数。
+  Future<PracticeDailyCounts> countSet() =>
+      _update((counts, today) => counts.countSet(today));
+
+  Future<PracticeDailyCounts> _update(
+    PracticeDailyCounts Function(PracticeDailyCounts counts, String today)
+    change,
+  ) async {
+    final store = ref.read(practiceDailyStoreProvider);
+    final today = ref.read(clockProvider).now().dateKey;
+    if (!state.hasValue) await future;
+    if (!ref.mounted) return const PracticeDailyCounts();
+    // 到这里之前都是同步的：内存里的数立刻变，连着点两下也不会漏数
+    final next = change(state.requireValue, today);
+    state = AsyncData(next);
+    try {
+      await store.save(next);
+    } on Object {
+      // 存盘失败不影响练习：这次打开 App 期间的数仍然是对的
+    }
+    return next;
+  }
+}
+
+/// 今天的练习额度：家长设的"每天最多练几组" × 今天做完了几组。两边谁变了都马上跟着变。
+final practiceQuotaProvider = Provider<PracticeQuota>((ref) {
+  final counts = ref.watch(practiceDailyCountsProvider).value;
+  final limit = ref.watch(
+    parentSettingsProvider.select((p) => p.dailySetLimit),
+  );
+  final today = ref.watch(clockProvider).now().dateKey;
+  return PracticeQuota(limit: limit, done: counts?.forDay(today).sets ?? 0);
+});
+
 /// 「为你推荐」的几张卡片。每次打开练习页、做完一组、换一组都会重新推。
 final recommendationsProvider =
     AsyncNotifierProvider<RecommendationController, List<PracticeSetPlan>>(
@@ -64,17 +136,13 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
   /// 「换一组」每天的次数上限，防止一直挑。
   static const maxRerollsPerDay = 5;
 
-  int _seed = 0;
-  int _rerolls = 0;
-  String? _rerollDay;
-
   Timer? _debounce;
 
   /// 学情变了之后隔多久重新推：做一组练习时每答一题学情都变，不能每题都去请求一次。
   static const _refreshDelay = Duration(seconds: 1);
 
   @override
-  Future<List<PracticeSetPlan>> build() {
+  Future<List<PracticeSetPlan>> build() async {
     // 学情变了（做完一组、讲完一道题、复习）：推荐跟着变，否则首页会一直停在旧的一组上
     ref.listen(learningSnapshotProvider, (previous, next) {
       if (previous?.value == null || !next.hasValue) return; // 第一次读出来不算
@@ -84,6 +152,9 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
       });
     });
     ref.onDispose(() => _debounce?.cancel());
+    // 今天换过几次是存盘的：先读出来，次数上限和换法（种子）才能接上重新打开之前的
+    await ref.read(practiceDailyCountsProvider.future);
+    if (!ref.mounted) return const [];
     return _load();
   }
 
@@ -91,6 +162,8 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
     // await 之后页面可能已经不在了，依赖先取好
     final repository = ref.read(practiceRepositoryProvider);
     final servicePromise = ref.read(learningServiceProvider.future);
+    // 今天换了几次，就是换法的种子：重新打开 App 看到的还是上次换出来的那一组
+    final seed = _rerollsToday(ref.read(clockProvider).now());
     final service = await servicePromise;
     final snapshot = await service.snapshot();
     final seen = await service.seenProblemIds();
@@ -99,21 +172,27 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
         ? const [PracticeSetKind.diagnostic]
         : const [PracticeSetKind.mixed, PracticeSetKind.challenge];
     return repository.recommend(
-      RecommendQuery.from(snapshot, seen: seen, kinds: kinds, seed: _seed),
+      RecommendQuery.from(snapshot, seen: seen, kinds: kinds, seed: seed),
     );
   }
 
-  bool canReroll(DateTime now) {
-    _resetDayIfNeeded(now);
-    return _rerolls < maxRerollsPerDay;
-  }
+  int _rerollsToday(DateTime now) =>
+      ref
+          .read(practiceDailyCountsProvider)
+          .value
+          ?.forDay(now.dateKey)
+          .rerolls ??
+      0;
+
+  bool canReroll(DateTime now) => _rerollsToday(now) < maxRerollsPerDay;
 
   /// 「换一组」：换一批题或换一种成分。
   Future<void> reroll() async {
     final now = ref.read(clockProvider).now();
     if (!canReroll(now)) return;
-    _rerolls++;
-    _seed++;
+    final counter = ref.read(practiceDailyCountsProvider.notifier);
+    await counter.countReroll();
+    if (!ref.mounted) return;
     await refresh(showLoading: true);
   }
 
@@ -123,13 +202,5 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
     if (showLoading) state = const AsyncLoading();
     final next = await AsyncValue.guard(_load);
     if (ref.mounted) state = next;
-  }
-
-  void _resetDayIfNeeded(DateTime now) {
-    final today = now.dateKey;
-    if (_rerollDay != today) {
-      _rerollDay = today;
-      _rerolls = 0;
-    }
   }
 }

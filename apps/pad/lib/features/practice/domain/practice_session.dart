@@ -16,6 +16,9 @@ abstract class SessionAnswer with _$SessionAnswer {
     @Default(2) int difficulty,
     @Default(0) int durationMs,
 
+    /// 这一题作答前用了几级提示（0 没用，1 方向，2 关键一步）。
+    @Default(0) int hintLevel,
+
     /// 判分后拿到的标准答案（结果页回看、错题本用）。
     String? answerLabel,
 

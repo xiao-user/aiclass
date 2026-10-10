@@ -105,6 +105,19 @@ class RemotePracticeRepository implements PracticeRepository {
     }
   }
 
+  @override
+  Future<PracticeHint> hint(String problemId, int level) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/v1/practice/hint',
+        data: {'problemId': problemId, 'level': level},
+      );
+      return PracticeHint.fromJson(response.data!);
+    } catch (error) {
+      throw AppException.from(error);
+    }
+  }
+
   Future<List<Problem>> _parse(List<dynamic> raw) => Future.wait([
     for (final json in raw)
       _withFigures(Problem.fromJson(json as Map<String, dynamic>)),

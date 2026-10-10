@@ -127,6 +127,7 @@ class AppSwitchTile extends StatelessWidget {
     required this.onChanged,
     required this.title,
     this.subtitle,
+    this.leading,
     this.flush = false,
   });
 
@@ -134,12 +135,16 @@ class AppSwitchTile extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   final Widget title;
   final Widget? subtitle;
+
+  /// 标题前面的图标（可选）。
+  final Widget? leading;
   final bool flush;
 
   @override
   Widget build(BuildContext context) {
     return AppListTile(
       flush: flush,
+      leading: leading,
       title: title,
       subtitle: subtitle,
       trailing: IgnorePointer(

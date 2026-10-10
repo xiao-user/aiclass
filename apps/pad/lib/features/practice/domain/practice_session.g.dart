@@ -15,6 +15,7 @@ _SessionAnswer _$SessionAnswerFromJson(Map<String, dynamic> json) =>
           const <String>[],
       difficulty: (json['difficulty'] as num?)?.toInt() ?? 2,
       durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
+      hintLevel: (json['hintLevel'] as num?)?.toInt() ?? 0,
       answerLabel: json['answerLabel'] as String?,
       addedToMistakes: json['addedToMistakes'] as bool? ?? false,
     );
@@ -26,6 +27,7 @@ Map<String, dynamic> _$SessionAnswerToJson(_SessionAnswer instance) =>
       'kpIds': instance.kpIds,
       'difficulty': instance.difficulty,
       'durationMs': instance.durationMs,
+      'hintLevel': instance.hintLevel,
       'answerLabel': ?instance.answerLabel,
       'addedToMistakes': instance.addedToMistakes,
     };

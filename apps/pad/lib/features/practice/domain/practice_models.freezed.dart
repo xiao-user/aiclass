@@ -1463,6 +1463,286 @@ as int,
 
 
 /// @nodoc
+mixin _$PracticeHint {
+
+/// 1 方向（往哪里想）；2 关键一步（先求什么、设什么）。
+ int get level; String get hint;/// 模型根据这道题生成的（显示"AI 生成"）；false 是通用提示（没连上模型、出错、没过检查时）。
+ bool get ai;
+/// Create a copy of PracticeHint
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PracticeHintCopyWith<PracticeHint> get copyWith => _$PracticeHintCopyWithImpl<PracticeHint>(this as PracticeHint, _$identity);
+
+  /// Serializes this PracticeHint to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as PracticeHint;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PracticeHint&&(identical(other.level, _this.level) || other.level == _this.level)&&(identical(other.hint, _this.hint) || other.hint == _this.hint)&&(identical(other.ai, _this.ai) || other.ai == _this.ai));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as PracticeHint;
+  return Object.hash(runtimeType,_this.level,_this.hint,_this.ai);
+}
+
+@override
+String toString() {
+  final _this = this as PracticeHint;
+  return 'PracticeHint(level: ${_this.level}, hint: ${_this.hint}, ai: ${_this.ai})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PracticeHintCopyWith<$Res>  {
+  factory $PracticeHintCopyWith(PracticeHint value, $Res Function(PracticeHint) _then) = _$PracticeHintCopyWithImpl;
+@useResult
+$Res call({
+ int level, String hint, bool ai
+});
+
+
+
+
+}
+/// @nodoc
+class _$PracticeHintCopyWithImpl<$Res>
+    implements $PracticeHintCopyWith<$Res> {
+  _$PracticeHintCopyWithImpl(this._self, this._then);
+
+  final PracticeHint _self;
+  final $Res Function(PracticeHint) _then;
+
+/// Create a copy of PracticeHint
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? level = null,Object? hint = null,Object? ai = null,}) {
+  return _then(PracticeHint(
+level: null == level ? _self.level : level // ignore: cast_nullable_to_non_nullable
+as int,hint: null == hint ? _self.hint : hint // ignore: cast_nullable_to_non_nullable
+as String,ai: null == ai ? _self.ai : ai // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [PracticeHint].
+extension PracticeHintPatterns on PracticeHint {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _PracticeHint value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _PracticeHint() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _PracticeHint value)  $default,){
+final _that = this;
+switch (_that) {
+case _PracticeHint():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _PracticeHint value)?  $default,){
+final _that = this;
+switch (_that) {
+case _PracticeHint() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int level,  String hint,  bool ai)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _PracticeHint() when $default != null:
+return $default(_that.level,_that.hint,_that.ai);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int level,  String hint,  bool ai)  $default,) {final _that = this;
+switch (_that) {
+case _PracticeHint():
+return $default(_that.level,_that.hint,_that.ai);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int level,  String hint,  bool ai)?  $default,) {final _that = this;
+switch (_that) {
+case _PracticeHint() when $default != null:
+return $default(_that.level,_that.hint,_that.ai);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _PracticeHint implements PracticeHint {
+  const _PracticeHint({required this.level, required this.hint, this.ai = true});
+  factory _PracticeHint.fromJson(Map<String, dynamic> json) => _$PracticeHintFromJson(json);
+
+/// 1 方向（往哪里想）；2 关键一步（先求什么、设什么）。
+@override final  int level;
+@override final  String hint;
+/// 模型根据这道题生成的（显示"AI 生成"）；false 是通用提示（没连上模型、出错、没过检查时）。
+@override@JsonKey() final  bool ai;
+
+/// Create a copy of PracticeHint
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PracticeHintCopyWith<_PracticeHint> get copyWith => __$PracticeHintCopyWithImpl<_PracticeHint>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PracticeHintToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PracticeHint&&(identical(other.level, level) || other.level == level)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.ai, ai) || other.ai == ai));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,level,hint,ai);
+}
+
+@override
+String toString() {
+    return 'PracticeHint(level: $level, hint: $hint, ai: $ai)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PracticeHintCopyWith<$Res> implements $PracticeHintCopyWith<$Res> {
+  factory _$PracticeHintCopyWith(_PracticeHint value, $Res Function(_PracticeHint) _then) = __$PracticeHintCopyWithImpl;
+@override @useResult
+$Res call({
+ int level, String hint, bool ai
+});
+
+
+
+
+}
+/// @nodoc
+class __$PracticeHintCopyWithImpl<$Res>
+    implements _$PracticeHintCopyWith<$Res> {
+  __$PracticeHintCopyWithImpl(this._self, this._then);
+
+  final _PracticeHint _self;
+  final $Res Function(_PracticeHint) _then;
+
+/// Create a copy of PracticeHint
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? level = null,Object? hint = null,Object? ai = null,}) {
+  return _then(_PracticeHint(
+level: null == level ? _self.level : level // ignore: cast_nullable_to_non_nullable
+as int,hint: null == hint ? _self.hint : hint // ignore: cast_nullable_to_non_nullable
+as String,ai: null == ai ? _self.ai : ai // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$KpBankStat {
 
  String get kp; int get total; int get choice; int get fill; int get solve; int get d1; int get d2; int get d3; int get figures;

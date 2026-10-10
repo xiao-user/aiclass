@@ -17,6 +17,7 @@ class PracticeResultView extends StatelessWidget {
     required this.onGraph,
     required this.onPracticeWeak,
     required this.onDone,
+    this.quotaLimit,
   });
 
   final PracticeResult result;
@@ -25,6 +26,12 @@ class PracticeResultView extends StatelessWidget {
   final VoidCallback onGraph;
   final VoidCallback onPracticeWeak;
   final VoidCallback onDone;
+
+  /// 家长设的"每天最多练几组"，并且今天已经做满了：不再给「再来一组」「练这个」，「完成」是主按钮。
+  /// 没做满（或不限）时为 null。
+  final int? quotaLimit;
+
+  bool get _quotaReached => quotaLimit != null;
 
   @override
   Widget build(BuildContext context) {
@@ -121,10 +128,11 @@ class PracticeResultView extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.m),
-              AppButton.secondary(
-                label: l10n.practiceResultPracticeThis,
-                onPressed: onPracticeWeak,
-              ),
+              if (!_quotaReached)
+                AppButton.secondary(
+                  label: l10n.practiceResultPracticeThis,
+                  onPressed: onPracticeWeak,
+                ),
             ],
           ),
         ),
@@ -139,6 +147,15 @@ class PracticeResultView extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
       ],
+      if (quotaLimit != null) ...[
+        const SizedBox(height: AppSpacing.l),
+        AppCallout(
+          tone: AppTone.success,
+          icon: AppIcons.done,
+          message:
+              '${l10n.practiceQuotaTitle(quotaLimit!)}。${l10n.practiceQuotaBody}',
+        ),
+      ],
       if (result.shouldRest) ...[
         const SizedBox(height: AppSpacing.l),
         AppCallout(
@@ -149,17 +166,22 @@ class PracticeResultView extends StatelessWidget {
       ],
     ];
 
-    // 下一步：再来一组是这一屏唯一的主按钮
+    // 下一步：再来一组是这一屏唯一的主按钮；今天的组数做满了就是「完成」
     final actions = <Widget>[
-      AppButton.primary(label: l10n.practiceResultAgain, onPressed: onAgain),
+      if (_quotaReached)
+        AppButton.primary(label: l10n.practiceResultDone, onPressed: onDone)
+      else
+        AppButton.primary(label: l10n.practiceResultAgain, onPressed: onAgain),
       const SizedBox(height: AppSpacing.s),
       AppButton.outline(
         label: l10n.practiceResultGraph,
         icon: AppIcons.knowledge,
         onPressed: onGraph,
       ),
-      const SizedBox(height: AppSpacing.xs),
-      AppButton.text(label: l10n.practiceResultDone, onPressed: onDone),
+      if (!_quotaReached) ...[
+        const SizedBox(height: AppSpacing.xs),
+        AppButton.text(label: l10n.practiceResultDone, onPressed: onDone),
+      ],
     ];
 
     final Widget content;

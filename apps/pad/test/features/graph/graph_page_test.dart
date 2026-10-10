@@ -113,6 +113,27 @@ void main() {
       await h.finish();
     });
 
+    testWidgets('详情面板里内容很长也不会把「练这个」挤出屏幕：它钉在面板底部', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(grade: Grade.grade9);
+      await h.practiced(_stuck, difficulty: 3);
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+      await tester.tap(find.text('二次函数'));
+      await h.settle(24);
+
+      final button = find.widgetWithText(AppButton, '先补「一元二次方程」');
+      expect(button, findsOneWidget);
+      final rect = tester.getRect(button);
+      expect(rect.bottom, lessThanOrEqualTo(820), reason: '在窗口里');
+      expect(
+        rect.bottom,
+        lessThan(tester.getTopLeft(find.byType(HubDock)).dy),
+        reason: '在坞的上面，没被盖住',
+      );
+      await h.finish();
+    });
+
     testWidgets('找卡点：沿着前置往回追，选中真正的漏洞', (tester) async {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);

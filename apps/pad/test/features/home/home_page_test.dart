@@ -1,11 +1,15 @@
 import 'package:aiclass_pad/app/router/app_router.dart';
 import 'package:aiclass_pad/app/router/app_routes.dart';
+import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
+import 'package:aiclass_pad/features/tutor/tutor.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers.dart';
 import '../../support/app_harness.dart';
 
 void main() {
@@ -98,5 +102,150 @@ void main() {
     final capture = tester.getTopLeft(find.text('拍题问 AI')).dy;
     expect(next, lessThan(capture));
     await h.finish();
+  });
+
+  group('枢纽页：功能块', () {
+    testWidgets('有数据时：主推块 + 拍题、今日任务、图谱、最近错题、本周进步、试一试；一屏装得下，没有滚动', (
+      tester,
+    ) async {
+      final h = AppHarness(tester);
+      await h.start();
+      await h.settle(20);
+
+      expect(find.text('拍题问 AI'), findsOneWidget);
+      expect(find.text('今日任务'), findsOneWidget);
+      expect(find.text('我的知识图谱'), findsOneWidget);
+      expect(find.text('最近的错题'), findsOneWidget);
+      expect(find.text('本周进步'), findsOneWidget);
+      expect(find.text('试一试引导讲题'), findsOneWidget);
+      expect(find.byType(HubBlock), findsNWidgets(7));
+      expect(
+        find.descendant(
+          of: find.byType(HubMosaic),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsNothing,
+      );
+      expect(find.byType(HubActionPill), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('顶带：问候 + 今天学了多久；没有数据（新装）时没有本周进步、最近错题', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(demoData: false);
+      await h.settle(20);
+
+      expect(find.textContaining('小明'), findsOneWidget);
+      expect(find.textContaining('今天已学'), findsOneWidget);
+      expect(find.text('本周进步'), findsNothing, reason: '没有数据时不放 0，也不催促');
+      expect(find.text('最近的错题'), findsNothing);
+      expect(find.text('拍题问 AI'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('拍题块：点整块进拍题；手写提问去手写页；也有「从相册导入」', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      await h.settle(20);
+      expect(find.text('从相册导入'), findsOneWidget);
+
+      await tester.tap(find.text('手写提问'));
+      await h.settle(20);
+      expect(h.location, AppRoutes.handwrite);
+      h.go(AppRoutes.home);
+      await h.settle(20);
+
+      await tester.tap(find.text('拍题问 AI'));
+      await h.settle(20);
+      expect(h.location, AppRoutes.capture);
+      await h.finish();
+    });
+
+    testWidgets('今日任务：有到期的错题就写几道，点进复习', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      await h.settle(20);
+      // 示例数据里有 2 道今天到期的错题
+      expect(find.textContaining('今天要复习 2 道'), findsOneWidget);
+      await tester.tap(find.text('今日任务'));
+      await h.settle(20);
+      expect(h.location, AppRoutes.reviewSession);
+      await h.finish();
+    });
+
+    testWidgets('今日任务：都复习完了写"今天的复习完成了"，点不动', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(
+        overrides: [
+          clockProvider.overrideWithValue(
+            FakeClock(DateTime.now().subtract(const Duration(days: 10))),
+          ),
+        ],
+      );
+      await h.settle(20);
+      expect(find.text('今天的复习完成了'), findsOneWidget);
+      await tester.tap(find.text('今日任务'));
+      await h.settle(20);
+      expect(h.location, AppRoutes.home);
+      await h.finish();
+    });
+
+    testWidgets('最近的错题：点进详情；「查看全部」去错题本', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      await h.settle(20);
+
+      await tester.tap(find.text('查看全部'));
+      await h.settle(20);
+      expect(h.location, AppRoutes.mistakes);
+      h.go(AppRoutes.home);
+      await h.settle(20);
+
+      await tester.tap(find.text('最近的错题'));
+      await h.settle(20);
+      expect(h.location, startsWith('${AppRoutes.mistakes}/'));
+      await h.finish();
+    });
+
+    testWidgets('本周进步：讲完几道、独立完成几道', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      await h.settle(20);
+      expect(find.text('讲完 1 道 · 独立完成 1 道'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('试一试：点进示例讲题', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      await h.settle(20);
+      await tester.tap(find.text('试一试引导讲题'));
+      await h.settle(30);
+      expect(h.location, startsWith('${AppRoutes.home}/tutor/'));
+      await h.finish();
+    });
+
+    testWidgets('有没做完的讲题：出现「继续上次的讲题」，点进去接着讲', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      final problem = loadDemoContent().problems.first.problem;
+      final repository = h.container.read(tutorSessionRepositoryProvider);
+      final session = await tester.runAsync(() async {
+        final created = await repository.create(problem);
+        // 有了第一轮回复才算"可以继续"
+        final started = created.copyWith(
+          turns: [TutorTurn(id: 't1', role: TurnRole.values.first)],
+        );
+        await repository.save(started);
+        return started;
+      });
+      await h.settle(20);
+
+      expect(find.text('继续上次的讲题'), findsOneWidget);
+      await tester.tap(find.text('继续上次的讲题'));
+      await h.settle(30);
+      expect(h.location, AppRoutes.tutor(session!.id));
+      await h.finish();
+    });
   });
 }

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/data/settings_providers.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
 import '../../../shared/ink/ink_controller.dart';
@@ -15,10 +16,12 @@ import '../../../shared/widgets/problem_view.dart';
 import '../../learning/learning.dart';
 import '../../tutor/tutor.dart';
 import '../data/practice_providers.dart';
+import '../domain/practice_hint_rules.dart';
 import '../domain/practice_models.dart';
 import '../domain/practice_repository.dart';
 import 'practice_flow_controller.dart';
 import 'widgets/answer_area.dart';
+import 'widgets/hint_cards.dart';
 import 'widgets/result_view.dart';
 
 /// 一组练习（全屏）：分段进度条 + 题目 + 作答区；检查之后底部升起反馈条；做完是小结。
@@ -105,8 +108,19 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     );
   }
 
+  /// 这一题还能再要一条提示吗：没超过家长允许的级别，也没有正在取的。
+  bool _canAskHint(FlowActive flow) =>
+      flow.phase == QuestionPhase.answering &&
+      !flow.hintLoading &&
+      flow.hints.length <
+          PracticeHintRules.maxLevel(
+            ref.read(parentSettingsProvider).hintStrictness,
+          );
+
   Future<void> _help(FlowActive flow) async {
     final l10n = context.l10n;
+    final canHint = _canAskHint(flow);
+    final first = flow.hints.isEmpty;
     await showAppSheet<void>(
       context: context,
       builder: (sheet) => Padding(
@@ -115,6 +129,20 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (canHint)
+              AppListTile(
+                leading: const Icon(AppIcons.hint),
+                title: Text(
+                  first ? l10n.practiceHintGive : l10n.practiceHintMore,
+                ),
+                subtitle: Text(
+                  first ? l10n.practiceHintGiveDesc : l10n.practiceHintMoreDesc,
+                ),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  unawaited(_flow.requestHint());
+                },
+              ),
             AppListTile(
               leading: const Icon(AppIcons.ai),
               title: Text(l10n.practiceAskAi),
@@ -197,6 +225,7 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
   }
 
   Future<void> _again() async {
+    if (ref.read(practiceQuotaProvider).reached) return;
     final sets = await ref.read(recommendationsProvider.future);
     final next = sets
         .where(
@@ -213,6 +242,7 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
   }
 
   Future<void> _practiceWeak(String kp) async {
+    if (ref.read(practiceQuotaProvider).reached) return;
     final repository = ref.read(practiceRepositoryProvider);
     final service = await ref.read(learningServiceProvider.future);
     final snapshot = await service.snapshot();
@@ -302,6 +332,10 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
             onTextChanged: (raw) => _onAnswerChanged(raw, active.problem),
             onCheck: _submit,
             onHelp: () => _help(active),
+            // 看过 L1、家长也允许 L2 时，提示卡片下面有「再给一点提示」
+            onMoreHint: _canAskHint(active) && active.hints.isNotEmpty
+                ? _flow.requestHint
+                : null,
             onScratchpad: _openScratchpad,
             onNext: _flow.next,
             onAskAi: () => _askAi(active),
@@ -311,6 +345,9 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
           FlowDone(:final result) => PracticeResultView(
             result: result,
             nameOf: nameOf,
+            quotaLimit: ref.watch(practiceQuotaProvider).reached
+                ? ref.watch(practiceQuotaProvider).limit
+                : null,
             onAgain: _again,
             onGraph: () {
               final router = GoRouter.of(context);
@@ -330,6 +367,22 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     final feedback = context.feedback;
     if (next is FlowActive) {
       if (previous is! FlowActive) feedback.fire(FeedbackEvent.start);
+      // 提示出现："叮"一声（读题和思考时仍然安静）
+      if (previous is FlowActive && next.hints.length > previous.hints.length) {
+        feedback.fire(FeedbackEvent.hint);
+      }
+      final failed = next.hintError;
+      if (failed != null &&
+          !identical(
+            failed,
+            previous is FlowActive ? previous.hintError : null,
+          )) {
+        showAppToast(
+          context,
+          context.l10n.practiceHintFailed,
+          tone: AppTone.hint,
+        );
+      }
       final wasFeedback =
           previous is FlowActive && previous.phase == QuestionPhase.feedback;
       final check = next.check;
@@ -364,6 +417,9 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
   }
 }
 
+/// 横屏左栏里，题目和提示最多占的高度比例。
+const _topShare = 0.6;
+
 class _ActiveView extends StatelessWidget {
   const _ActiveView({
     required this.flow,
@@ -374,6 +430,7 @@ class _ActiveView extends StatelessWidget {
     required this.onTextChanged,
     required this.onCheck,
     required this.onHelp,
+    required this.onMoreHint,
     required this.onScratchpad,
     required this.onNext,
     required this.onAskAi,
@@ -389,6 +446,7 @@ class _ActiveView extends StatelessWidget {
   final ValueChanged<String> onTextChanged;
   final VoidCallback onCheck;
   final VoidCallback onHelp;
+  final VoidCallback? onMoreHint;
   final VoidCallback onScratchpad;
   final VoidCallback onNext;
   final VoidCallback onAskAi;
@@ -408,6 +466,14 @@ class _ActiveView extends StatelessWidget {
     final problemCard = AppCard(
       child: ProblemView(problem: problem, showOptions: false),
     );
+    // 题目下面：这一题要过的提示（没有提示时什么也不占）
+    final hints = flow.hints.isEmpty && !flow.hintLoading
+        ? null
+        : PracticeHintStack(
+            hints: flow.hints,
+            loading: flow.hintLoading,
+            onMore: onMoreHint,
+          );
 
     final answer = isChoice
         ? ChoiceAnswerArea(
@@ -433,13 +499,26 @@ class _ActiveView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Flexible(child: SingleChildScrollView(child: problemCard)),
-                  const SizedBox(height: AppSpacing.m),
-                  Expanded(child: ScratchpadCard(controller: scratch)),
-                ],
+              // 题目和提示按内容高度、最多占左栏的一部分（超出的在里面滚动），草稿纸拿走剩下的全部
+              child: LayoutBuilder(
+                builder: (context, constraints) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * _topShare,
+                      ),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [problemCard, ?hints],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.m),
+                    Expanded(child: ScratchpadCard(controller: scratch)),
+                  ],
+                ),
               ),
             ),
             const SizedBox(width: AppSpacing.xl),
@@ -455,6 +534,7 @@ class _ActiveView extends StatelessWidget {
         padding: PageBody.paddingFor(context.windowSize),
         children: [
           problemCard,
+          ?hints,
           const SizedBox(height: AppSpacing.l),
           answer,
         ],
@@ -551,7 +631,11 @@ class _FeedbackBar extends StatelessWidget {
         tone: AppTone.success,
         icon: AppIcons.success,
         title: l10n.practiceCorrectTitle,
-        body: Text(l10n.practiceCorrectBody),
+        body: Text(
+          flow.hintLevel > 0
+              ? l10n.practiceCorrectWithHintBody
+              : l10n.practiceCorrectBody,
+        ),
         actions: [next],
       );
     }

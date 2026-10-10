@@ -268,10 +268,11 @@ class _Zone extends StatelessWidget {
     return Positioned.fromRect(
       rect: zone.bounds,
       child: DecoratedBox(
+        // 图谱是枢纽页：章块是半透明的玻璃，画在靛蓝的背景上
         decoration: BoxDecoration(
-          color: context.colors.surfaceContainerLow,
+          color: HubPalette.glassFill,
           borderRadius: AppRadii.card,
-          border: Border.all(color: context.colors.outlineVariant),
+          border: Border.all(color: HubPalette.glassStroke),
         ),
         child: Align(
           alignment: Alignment.topCenter,
@@ -282,7 +283,7 @@ class _Zone extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: context.textStyles.labelMedium?.copyWith(
-                color: context.colors.onSurfaceVariant,
+                color: HubPalette.onHubMuted,
               ),
             ),
           ),

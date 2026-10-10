@@ -42,9 +42,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('先认识一下你'), findsOneWidget);
     expect(find.text('七年级'), findsOneWidget);
+
+    // 卸载页面并让计时器（护眼计时等）跑完：入场动画让这个测试多走了一会儿假时间，
+    // 护眼计时已经攒了几秒，卸载时要写盘
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('已有档案时进入首页：横屏显示侧边导航和拍题入口', (tester) async {
+  testWidgets('已有档案时进入首页：显示底部的坞和拍题入口', (tester) async {
     await pumpApp(
       tester,
       profile: StudentProfile(
@@ -55,12 +60,16 @@ void main() {
         createdAt: DateTime(2026, 9),
       ),
     );
-    expect(find.byType(AppNavRail), findsOneWidget);
+    expect(find.byType(HubDock), findsOneWidget);
     expect(find.text('拍题问 AI'), findsOneWidget);
     expect(find.textContaining('小明'), findsOneWidget);
 
     await tester.tap(find.text('错题本').first);
     await tester.pumpAndSettle();
     expect(find.text('还没有错题'), findsOneWidget);
+
+    // 卸载页面并让计时器跑完（按压反馈、护眼计时）
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
   });
 }

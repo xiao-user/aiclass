@@ -22,6 +22,7 @@ class MasteryRing extends StatelessWidget {
     this.emptyLabel = '—',
     this.showPercent = true,
     this.child,
+    this.colors,
   });
 
   /// 0～1；null 表示没有证据。
@@ -35,11 +36,18 @@ class MasteryRing extends StatelessWidget {
   final bool showPercent;
   final Widget? child;
 
+  /// 放在枢纽页的彩色块上时用：环、底圈、文字各自的颜色（`HubMasteryRing`）。
+  /// 为空时按 [tone] 和主题取色。
+  final MasteryRingColors? colors;
+
   @override
   Widget build(BuildContext context) {
     final v = value;
-    final colors = context.tone(tone);
-    final track = context.colors.surfaceContainerHigh;
+    final colors = this.colors;
+    final toneColors = context.tone(tone);
+    final track = colors?.track ?? context.colors.surfaceContainerHigh;
+    final labelColor = colors?.label ?? context.colors.onSurface;
+    final emptyColor = colors?.label ?? context.colors.onSurfaceVariant;
     final stroke = size * 0.14;
     final spring = AppSprings.bouncy;
     final start = from ?? 0;
@@ -50,9 +58,7 @@ class MasteryRing extends StatelessWidget {
     } else if (v == null) {
       center = Text(
         emptyLabel,
-        style: context.textStyles.titleMedium?.copyWith(
-          color: context.colors.onSurfaceVariant,
-        ),
+        style: context.textStyles.titleMedium?.copyWith(color: emptyColor),
       );
     } else if (showPercent) {
       center = CountUp(
@@ -63,7 +69,7 @@ class MasteryRing extends StatelessWidget {
             (size >= AppSizes.masteryRing
                     ? context.textStyles.headlineSmall
                     : context.textStyles.labelLarge)
-                ?.copyWith(color: context.colors.onSurface),
+                ?.copyWith(color: labelColor),
       );
     } else {
       center = const SizedBox.shrink();
@@ -86,7 +92,7 @@ class MasteryRing extends StatelessWidget {
                 painter: _RingPainter(
                   progress: t,
                   track: track,
-                  fill: colors.accent,
+                  fill: colors?.fill ?? toneColors.accent,
                   stroke: stroke,
                 ),
               ),
@@ -97,6 +103,20 @@ class MasteryRing extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 掌握度环在特殊底色上的颜色（枢纽页的彩色块）。
+@immutable
+class MasteryRingColors {
+  const MasteryRingColors({
+    required this.fill,
+    required this.track,
+    required this.label,
+  });
+
+  final Color fill;
+  final Color track;
+  final Color label;
 }
 
 class _RingPainter extends CustomPainter {

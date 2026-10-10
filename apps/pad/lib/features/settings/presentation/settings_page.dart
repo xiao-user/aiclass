@@ -14,7 +14,6 @@ import '../../../shared/data/problem_image_store.dart';
 import '../../../shared/data/profile_repository.dart';
 import '../../../shared/data/settings_providers.dart';
 import '../../../shared/domain/app_preferences.dart';
-import '../../../shared/domain/enums.dart';
 import 'gateway_dialog.dart';
 
 /// 我的与设置（docs/product/features/settings.md）。
@@ -27,11 +26,10 @@ class SettingsPage extends ConsumerWidget {
     final config = ref.watch(appConfigProvider);
     final prefs = ref.watch(preferencesProvider);
     final parent = ref.watch(parentSettingsProvider);
-    final profile = ref.watch(currentProfileProvider);
     final updatePrefs = ref.read(preferencesProvider.notifier).update;
 
     return AppScaffold(
-      title: Text(l10n.navMe),
+      title: Text(l10n.meHubSettingsTitle),
       body: ListView(
         children: [
           PageBody(
@@ -39,38 +37,12 @@ class SettingsPage extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (profile != null)
-                  AppCard(
-                    onTap: () => _editProfile(context, ref),
-                    child: Row(
-                      children: [
-                        AppAvatar(
-                          initial: profile.nickname.characters.firstOrNull,
-                        ),
-                        const SizedBox(width: AppSpacing.l),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                profile.nickname,
-                                style: context.textStyles.titleLarge,
-                              ),
-                              Text(
-                                '${l10n.gradeLabel(profile.grade)} · ${l10n.textbookLabel(profile.textbook)}',
-                                style: context.textStyles.bodyMedium,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(AppIcons.edit),
-                      ],
-                    ),
-                  ),
                 _Section(
+                  index: 0,
                   title: l10n.settingsEyeCare,
                   children: [
                     AppSwitchTile(
+                      leading: const Icon(AppIcons.rest),
                       value: prefs.warmFilter,
                       onChanged: (v) =>
                           updatePrefs((p) => p.copyWith(warmFilter: v)),
@@ -78,6 +50,7 @@ class SettingsPage extends ConsumerWidget {
                       subtitle: Text(l10n.settingsWarmFilterDesc),
                     ),
                     AppListTile(
+                      leading: const Icon(AppIcons.textSize),
                       title: Text(l10n.settingsTextSize),
                       trailing: AppSegmented<TextScaleOption>(
                         segments: [
@@ -100,6 +73,7 @@ class SettingsPage extends ConsumerWidget {
                       ),
                     ),
                     AppListTile(
+                      leading: const Icon(AppIcons.timer),
                       title: Text(l10n.settingsBreakReminder),
                       subtitle: Text(l10n.settingsSetByParent),
                       trailing: Text(
@@ -109,17 +83,28 @@ class SettingsPage extends ConsumerWidget {
                   ],
                 ),
                 _Section(
+                  index: 1,
                   title: l10n.settingsSoundAndPrivacy,
                   children: [
+                    // 家长在家长模式里关了音效：这里变灰，写明是谁关的
                     AppSwitchTile(
-                      value: prefs.soundEnabled,
-                      onChanged: (v) =>
-                          updatePrefs((p) => p.copyWith(soundEnabled: v)),
+                      leading: const Icon(AppIcons.sound),
+                      value: prefs.soundEnabled && parent.soundAllowed,
+                      onChanged: parent.soundAllowed
+                          ? (v) =>
+                                updatePrefs((p) => p.copyWith(soundEnabled: v))
+                          : null,
                       title: Text(l10n.settingsSound),
-                      subtitle: Text(l10n.settingsSoundDesc),
+                      subtitle: Text(
+                        parent.soundAllowed
+                            ? l10n.settingsSoundDesc
+                            : l10n.settingsSoundParentOff,
+                      ),
                     ),
-                    if (prefs.soundEnabled)
+                    if (prefs.soundEnabled && parent.soundAllowed)
                       AppListTile(
+                        // 和上一行的标题对齐（那一行有图标）
+                        leading: const SizedBox(width: AppIconSizes.m),
                         title: Text(l10n.settingsSoundVolume),
                         trailing: AppSegmented<SoundVolume>(
                           segments: [
@@ -138,6 +123,7 @@ class SettingsPage extends ConsumerWidget {
                         ),
                       ),
                     AppSwitchTile(
+                      leading: const Icon(AppIcons.haptics),
                       value: prefs.hapticsEnabled,
                       onChanged: (v) =>
                           updatePrefs((p) => p.copyWith(hapticsEnabled: v)),
@@ -145,6 +131,7 @@ class SettingsPage extends ConsumerWidget {
                       subtitle: Text(l10n.settingsHapticsDesc),
                     ),
                     AppSwitchTile(
+                      leading: const Icon(AppIcons.gallery),
                       value: prefs.saveProblemImages,
                       onChanged: (v) =>
                           updatePrefs((p) => p.copyWith(saveProblemImages: v)),
@@ -158,6 +145,7 @@ class SettingsPage extends ConsumerWidget {
                   ],
                 ),
                 _Section(
+                  index: 2,
                   title: l10n.parentTitle,
                   children: [
                     AppListTile(
@@ -169,6 +157,7 @@ class SettingsPage extends ConsumerWidget {
                   ],
                 ),
                 _Section(
+                  index: 3,
                   title: l10n.settingsAbout,
                   children: [
                     AppListTile(
@@ -178,7 +167,8 @@ class SettingsPage extends ConsumerWidget {
                     AppListTile(title: Text(l10n.settingsAgreements)),
                   ],
                 ),
-                if (config.showDeveloperOptions) const _DeveloperSection(),
+                if (config.showDeveloperOptions)
+                  const _DeveloperSection(index: 4),
               ],
             ),
           ),
@@ -186,123 +176,42 @@ class SettingsPage extends ConsumerWidget {
       ),
     );
   }
-
-  Future<void> _editProfile(BuildContext context, WidgetRef ref) async {
-    final profile = ref.read(currentProfileProvider);
-    if (profile == null) return;
-    final l10n = context.l10n;
-    final nickname = TextEditingController(text: profile.nickname);
-    var grade = profile.grade;
-    var textbook = profile.textbook;
-    final saved = await showAppDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AppDialog(
-          title: l10n.settingsEditProfile,
-          maxWidth: AppSizes.dialogWide,
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppTextField(
-                  controller: nickname,
-                  maxLength: 12,
-                  label: l10n.onboardingNickname,
-                ),
-                const SizedBox(height: AppSpacing.l),
-                Text(
-                  l10n.onboardingGrade,
-                  style: context.textStyles.titleSmall,
-                ),
-                const SizedBox(height: AppSpacing.s),
-                Wrap(
-                  spacing: AppSpacing.s,
-                  runSpacing: AppSpacing.s,
-                  children: [
-                    for (final g in Grade.values)
-                      AppChip(
-                        label: l10n.gradeLabel(g),
-                        selected: grade == g,
-                        onPressed: () => setState(() => grade = g),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.l),
-                Text(
-                  l10n.onboardingTextbook,
-                  style: context.textStyles.titleSmall,
-                ),
-                const SizedBox(height: AppSpacing.s),
-                Wrap(
-                  spacing: AppSpacing.s,
-                  runSpacing: AppSpacing.s,
-                  children: [
-                    for (final t in TextbookEdition.values)
-                      AppChip(
-                        label: l10n.textbookLabel(t),
-                        selected: textbook == t,
-                        onPressed: () => setState(() => textbook = t),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            AppButton.text(
-              onPressed: () => Navigator.pop(context, false),
-              label: l10n.commonCancel,
-            ),
-            AppButton.primary(
-              size: AppButtonSize.medium,
-              onPressed: () => Navigator.pop(context, true),
-              label: l10n.commonSave,
-            ),
-          ],
-        ),
-      ),
-    );
-    final name = nickname.text.trim();
-    nickname.dispose();
-    if (saved != true) return;
-    await ref
-        .read(currentProfileProvider.notifier)
-        .save(
-          profile.copyWith(
-            nickname: name.isEmpty ? profile.nickname : name,
-            grade: grade,
-            textbook: textbook,
-          ),
-        );
-  }
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children});
+  const _Section({
+    required this.index,
+    required this.title,
+    required this.children,
+  });
 
+  /// 第几个分组：依次错开升起。
+  final int index;
   final String title;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpacing.xs,
-              bottom: AppSpacing.s,
+    return StaggerIn(
+      index: index,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppSpacing.xs,
+                bottom: AppSpacing.s,
+              ),
+              child: Text(title, style: context.textStyles.titleSmall),
             ),
-            child: Text(title, style: context.textStyles.titleSmall),
-          ),
-          AppCard(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-            child: Column(children: children),
-          ),
-        ],
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Column(children: children),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -310,13 +219,16 @@ class _Section extends StatelessWidget {
 
 /// 开发者选项：切换模拟 / 远程服务、重新填充示例数据、清空数据、查看日志。
 class _DeveloperSection extends ConsumerWidget {
-  const _DeveloperSection();
+  const _DeveloperSection({required this.index});
+
+  final int index;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final mode = ref.watch(serviceModeProvider);
     return _Section(
+      index: index,
       title: l10n.devTitle,
       children: [
         AppListTile(

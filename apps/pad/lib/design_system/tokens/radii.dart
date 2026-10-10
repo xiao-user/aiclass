@@ -18,10 +18,14 @@ abstract final class AppRadii {
   /// 弹窗、底部面板、首页主操作卡。
   static const double xl = 24;
 
+  /// 枢纽页的功能块（深色枢纽页专用）。里面的胶囊、图标底不大于它。
+  static const double hub = 28;
+
   static const BorderRadius image = BorderRadius.all(Radius.circular(s));
   static const BorderRadius control = BorderRadius.all(Radius.circular(m));
   static const BorderRadius card = BorderRadius.all(Radius.circular(l));
   static const BorderRadius panel = BorderRadius.all(Radius.circular(xl));
+  static const BorderRadius hubBlock = BorderRadius.all(Radius.circular(hub));
 
   /// 标签、筛选块、进度条：完全的胶囊形。
   static const BorderRadius pill = BorderRadius.all(Radius.circular(999));

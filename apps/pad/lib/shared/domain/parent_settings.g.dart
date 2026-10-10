@@ -14,6 +14,8 @@ _ParentSettings _$ParentSettingsFromJson(
   hintStrictness:
       $enumDecodeNullable(_$HintStrictnessEnumMap, json['hintStrictness']) ??
       HintStrictness.standard,
+  soundAllowed: json['soundAllowed'] as bool? ?? true,
+  dailySetLimit: (json['dailySetLimit'] as num?)?.toInt() ?? 0,
 );
 
 Map<String, dynamic> _$ParentSettingsToJson(_ParentSettings instance) =>
@@ -21,6 +23,8 @@ Map<String, dynamic> _$ParentSettingsToJson(_ParentSettings instance) =>
       'dailyLimitMinutes': instance.dailyLimitMinutes,
       'breakIntervalMinutes': instance.breakIntervalMinutes,
       'hintStrictness': _$HintStrictnessEnumMap[instance.hintStrictness]!,
+      'soundAllowed': instance.soundAllowed,
+      'dailySetLimit': instance.dailySetLimit,
     };
 
 const _$HintStrictnessEnumMap = {

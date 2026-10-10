@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:aiclass_pad/core/error/app_exception.dart';
 import 'package:aiclass_pad/core/storage/app_database.dart';
 import 'package:aiclass_pad/core/utils/clock.dart';
@@ -11,9 +13,11 @@ import 'package:aiclass_pad/features/practice/domain/practice_repository.dart';
 import 'package:aiclass_pad/features/practice/presentation/practice_flow_controller.dart';
 import 'package:aiclass_pad/shared/data/knowledge_catalog.dart';
 import 'package:aiclass_pad/shared/data/profile_repository.dart';
+import 'package:aiclass_pad/shared/data/settings_providers.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:aiclass_pad/shared/domain/student_profile.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -63,6 +67,26 @@ class _FlakyRepository implements PracticeRepository {
       throw error;
     }
     return inner.check(problemId, answer);
+  }
+
+  /// 让提示取不到（断网）。
+  Object? hintError;
+  final hintCalls = <(String, int)>[];
+
+  /// 让提示迟迟不回来（模拟网络慢）：放行之前一直等着。
+  Completer<void>? hintGate;
+
+  @override
+  Future<PracticeHint> hint(String problemId, int level) async {
+    hintCalls.add((problemId, level));
+    final gate = hintGate;
+    if (gate != null) await gate.future;
+    final error = hintError;
+    if (error != null) {
+      hintError = null;
+      throw error;
+    }
+    return inner.hint(problemId, level);
   }
 }
 
@@ -497,6 +521,145 @@ void main() {
       await flow().resume(saved);
       expect(active().bodies.keys, isNot(contains(p.problems.first.id)));
       expect(active().session.before, before);
+    });
+  });
+
+  group('给我一个提示', () {
+    setUp(() async => flow().start(await plan()));
+
+    test('一级一级要：先 L1 方向，再 L2 关键一步，到头了就不再要', () async {
+      expect(active().hintLevel, 0);
+      await flow().requestHint();
+      expect(active().hints.map((h) => h.level), [1]);
+      expect(active().hintLoading, isFalse);
+      await flow().requestHint();
+      expect(active().hints.map((h) => h.level), [1, 2]);
+      expect(active().hints.first.hint, isNot(active().hints.last.hint));
+
+      await flow().requestHint(); // 没有 L3
+      expect(active().hints, hasLength(2));
+      expect(repository.hintCalls.map((c) => c.$2), [1, 2]);
+      expect(
+        repository.hintCalls.every((c) => c.$1 == active().planned.id),
+        isTrue,
+      );
+    });
+
+    test('家长把提示严格度设成"严格"：只给 L1', () async {
+      await container
+          .read(parentSettingsProvider.notifier)
+          .update((p) => p.copyWith(hintStrictness: HintStrictness.strict));
+      await flow().requestHint();
+      await flow().requestHint();
+      expect(active().hints.map((h) => h.level), [1]);
+      expect(repository.hintCalls, hasLength(1));
+    });
+
+    test('取不到（断网）：这一级不算用过，可以再要', () async {
+      repository.hintError = const NetworkException('offline');
+      await flow().requestHint();
+      expect(active().hints, isEmpty);
+      expect(active().hintError, isA<NetworkException>());
+      expect(active().hintLoading, isFalse);
+
+      await flow().requestHint();
+      expect(active().hints.map((h) => h.level), [1]);
+      expect(active().hintError, isNull);
+      expect(repository.hintCalls.map((c) => c.$2), [
+        1,
+        1,
+      ], reason: '第二次要的还是 L1');
+    });
+
+    test('用了提示再做对：是"带提示答对"（带帮助），记下用了几级', () async {
+      final kp = active().planned.kpIds.first;
+      await flow().requestHint();
+      await answer(correct: true);
+      final done = active().session.answers.single;
+      expect(done.outcome, PracticeOutcome.helped);
+      expect(done.hintLevel, 1);
+      // 带帮助的证据 0.6，比独立答对少：掌握度记下了，但没有独立答对那么多
+      expect((await snapshot()).hasEvidence(kp), isTrue);
+      expect(active().hints, hasLength(1), reason: '答完之后提示还留在题目下面');
+    });
+
+    test('用了两级提示再做对：仍是带帮助（L3 以下）', () async {
+      await flow().requestHint();
+      await flow().requestHint();
+      await answer(correct: true);
+      expect(active().session.answers.single.outcome, PracticeOutcome.helped);
+      expect(active().session.answers.single.hintLevel, 2);
+    });
+
+    test('用了提示还是答错：就是答错', () async {
+      await flow().requestHint();
+      await answer(correct: false);
+      expect(active().session.answers.single.outcome, PracticeOutcome.wrong);
+      expect(active().session.answers.single.hintLevel, 1);
+    });
+
+    test('没用提示做对：独立答对，hintLevel 是 0', () async {
+      await answer(correct: true);
+      expect(
+        active().session.answers.single.outcome,
+        PracticeOutcome.independent,
+      );
+      expect(active().session.answers.single.hintLevel, 0);
+    });
+
+    test('只能在作答阶段要：判分之后不能再要', () async {
+      await answer(correct: true);
+      await flow().requestHint();
+      expect(active().hints, isEmpty);
+      expect(repository.hintCalls, isEmpty);
+    });
+
+    test('换题之后提示清空，不带到下一题', () async {
+      await flow().requestHint();
+      await answer(correct: true);
+      await flow().next();
+      expect(active().index, 1);
+      expect(active().hints, isEmpty);
+      expect(active().hintLevel, 0);
+    });
+
+    test('跳过这题：提示也清空，不记证据', () async {
+      await flow().requestHint();
+      await flow().skip();
+      expect(active().hints, isEmpty);
+      expect(active().session.answers.single.outcome, PracticeOutcome.skipped);
+    });
+
+    test('正在取的时候不会重复要', () async {
+      final gate = Completer<void>();
+      repository.hintGate = gate;
+      final first = flow().requestHint();
+      await Future<void>.delayed(Duration.zero);
+      expect(active().hintLoading, isTrue);
+      await flow().requestHint();
+      expect(repository.hintCalls, hasLength(1));
+      gate.complete();
+      await first;
+      expect(active().hints, hasLength(1));
+      expect(active().hintLoading, isFalse);
+    });
+
+    test('提示还没回来学生就交了答案：这条提示作废，也不算用过', () async {
+      final gate = Completer<void>();
+      repository.hintGate = gate;
+      final pending = flow().requestHint();
+      await Future<void>.delayed(Duration.zero);
+
+      await answer(correct: true);
+      expect(
+        active().session.answers.single.outcome,
+        PracticeOutcome.independent,
+      );
+
+      gate.complete();
+      await pending;
+      expect(active().hints, isEmpty);
+      expect(active().hintLoading, isFalse);
     });
   });
 

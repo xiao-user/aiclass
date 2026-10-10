@@ -6,19 +6,19 @@ import '../../../app/router/app_routes.dart';
 import '../../../core/utils/clock.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
-import '../../learning/learning.dart';
+import '../../../shared/data/profile_repository.dart';
+import '../../../shared/domain/enums.dart';
 import '../../review/review.dart';
 import '../data/practice_providers.dart';
 import '../domain/practice_models.dart';
-import 'practice_labels.dart';
-import 'start_practice.dart';
-import 'widgets/chapter_list.dart';
-import 'widgets/resume_card.dart';
-import 'widgets/set_card.dart';
+import 'next_step.dart';
+import 'widgets/chapter_blocks.dart';
+import 'widgets/hub_blocks.dart';
 
 enum PracticeTab { recommend, chapters, review }
 
-/// 练习首页：为你推荐 / 按章节 / 错题复习。
+/// 练习（枢纽页）：顶上三个页签「为你推荐 / 按章节 / 错题复习」，每个页签是一屏装得下的功能块。
+/// 点块进入做题、章节、复习（功能区）。设计见 docs/product/06-hub-style.md 第 4.2 节。
 class PracticeHomePage extends ConsumerStatefulWidget {
   const PracticeHomePage({super.key, this.initialTab = PracticeTab.recommend});
 
@@ -31,6 +31,9 @@ class PracticeHomePage extends ConsumerStatefulWidget {
 class _PracticeHomePageState extends ConsumerState<PracticeHomePage> {
   late PracticeTab _tab = widget.initialTab;
 
+  /// 「按章节」里选的年级；没选过就是自己的年级。放在页面里：切页签再回来还在，顶带里的胶囊也读它。
+  Grade? _grade;
+
   @override
   void didUpdateWidget(PracticeHomePage old) {
     super.didUpdateWidget(old);
@@ -41,65 +44,71 @@ class _PracticeHomePageState extends ConsumerState<PracticeHomePage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final due = ref.watch(todayReviewQueueProvider).length;
+    final grade =
+        _grade ??
+        ref.watch(currentProfileProvider.select((p) => p?.grade)) ??
+        Grade.grade7;
+    // 年级胶囊：medium 及以上放进顶带（竖向让给块），compact 在舞台上面单独一行
+    final gradeInBar = !context.windowSize.isCompact;
 
-    return AppScaffold(
-      title: Text(l10n.practiceTitle),
-      body: Column(
-        children: [
-          PageBody(
-            maxWidth: AppSizes.contentMedium,
-            padding: PageBody.paddingFor(context.windowSize)
-                .copyWith(top: AppSpacing.s, bottom: AppSpacing.s),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppSegmented<PracticeTab>(
-                selected: _tab,
-                onChanged: (tab) => setState(() => _tab = tab),
-                segments: [
-                  AppSegment(
-                    value: PracticeTab.recommend,
-                    label: l10n.practiceTabRecommend,
-                  ),
-                  AppSegment(
-                    value: PracticeTab.chapters,
-                    label: l10n.practiceTabChapters,
-                  ),
-                  AppSegment(
-                    value: PracticeTab.review,
-                    label: due > 0
-                        ? '${l10n.practiceTabReview} $due'
-                        : l10n.practiceTabReview,
-                  ),
-                ],
+    return Column(
+      children: [
+        HubTopBar(
+          trailing: [
+            if (_tab == PracticeTab.chapters && gradeInBar)
+              ChapterGradePills(
+                grade: grade,
+                onChanged: (g) => setState(() => _grade = g),
               ),
+          ],
+          tabs: HubTabs<PracticeTab>(
+            selected: _tab,
+            onChanged: (tab) => setState(() => _tab = tab),
+            tabs: [
+              HubTab(
+                value: PracticeTab.recommend,
+                label: l10n.practiceTabRecommend,
+              ),
+              HubTab(
+                value: PracticeTab.chapters,
+                label: l10n.practiceTabChapters,
+              ),
+              HubTab(
+                value: PracticeTab.review,
+                label: due > 0
+                    ? '${l10n.practiceTabReview} $due'
+                    : l10n.practiceTabReview,
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: switch (_tab) {
+            PracticeTab.recommend => _RecommendStage(
+              onOpenChapters: () => setState(() => _tab = PracticeTab.chapters),
             ),
-          ),
-          Expanded(
-            child: switch (_tab) {
-              PracticeTab.recommend => const _RecommendTab(),
-              PracticeTab.chapters => const ChapterList(),
-              PracticeTab.review => const SingleChildScrollView(
-                child: ReviewOverview(),
-              ),
-            },
-          ),
-        ],
-      ),
+            PracticeTab.chapters => ChapterBlocks(
+              grade: grade,
+              onGradeChanged: (g) => setState(() => _grade = g),
+              showGradePills: !gradeInBar,
+            ),
+            PracticeTab.review => const ReviewHub(),
+          },
+        ),
+      ],
     );
   }
 }
 
-class _RecommendTab extends ConsumerWidget {
-  const _RecommendTab();
+class _RecommendStage extends ConsumerWidget {
+  const _RecommendStage({required this.onOpenChapters});
+
+  final VoidCallback onOpenChapters;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final recommendations = ref.watch(recommendationsProvider);
-    final resumable = ref.watch(resumableSessionProvider).value;
-    final snapshot = ref.watch(learningSnapshotProvider).value;
-    final nameOf = ref.watch(kpNameProvider);
-    final now = ref.watch(clockProvider).now();
     final controller = ref.read(recommendationsProvider.notifier);
 
     return recommendations.when(
@@ -110,120 +119,61 @@ class _RecommendTab extends ConsumerWidget {
         onRetry: () => ref.invalidate(recommendationsProvider),
       ),
       data: (sets) {
-        final main = sets
-            .where(
-              (s) =>
-                  s.kind == PracticeSetKind.mixed ||
-                  s.kind == PracticeSetKind.diagnostic,
-            )
-            .firstOrNull;
-        final challenge = sets
-            .where((s) => s.kind == PracticeSetKind.challenge)
-            .firstOrNull;
+        final step = ref.watch(nextStepProvider);
+        // 今天约定的组数做满了：不再推新的一组（错题复习仍然在）
+        final reached = ref.watch(practiceQuotaProvider).reached;
+        final main = reached
+            ? null
+            : sets
+                  .where(
+                    (s) =>
+                        s.kind == PracticeSetKind.mixed ||
+                        s.kind == PracticeSetKind.diagnostic,
+                  )
+                  .firstOrNull;
+        final challenge = reached
+            ? null
+            : sets
+                  .where((s) => s.kind == PracticeSetKind.challenge)
+                  .firstOrNull;
         final dueCount = ref.watch(todayReviewQueueProvider).length;
+        final now = ref.watch(clockProvider).now();
 
-        if (main == null && challenge == null && resumable == null) {
-          return EmptyView(
-            icon: AppIcons.practice,
-            title: l10n.practiceEmptyTitle,
-            message: l10n.practiceEmptyMessage,
-          );
+        // "换一组"放在主推块的行动胶囊旁边（只有主推的是推荐的一组时）
+        Widget? extra;
+        if (step is PlanStep) {
+          extra = controller.canReroll(now)
+              ? HubPill(
+                  icon: AppIcons.shuffle,
+                  label: l10n.practiceReroll,
+                  onTap: controller.reroll,
+                )
+              : HubPill(label: l10n.practiceRerollLimit);
         }
 
-        PracticeSetCard card(PracticeSetPlan plan, {bool primary = false}) {
-          final focus = plan.focusKp;
-          final diagnostic = plan.kind == PracticeSetKind.diagnostic;
-          return PracticeSetCard(
-            plan: plan,
-            primary: primary,
-            title: diagnostic
-                ? l10n.practiceDiagnosticTitle(plan.size)
-                : nameOf(focus),
-            reasons: [
-              for (final r in plan.reasons) l10n.planReasonText(r, nameOf),
-            ],
-            mastery: diagnostic ? null : snapshot?.masteryOf(focus),
-            onStart: () => startPlan(context, ref, plan),
-          );
-        }
-
-        final wide = context.windowSize.atLeastExpanded;
-        final secondary = <Widget>[
-          if (dueCount > 0)
-            ReviewCard(
-              count: dueCount,
-              onStart: () => context.push(AppRoutes.reviewSession),
-            ),
-          if (challenge != null) card(challenge),
-        ];
-        final canReroll = controller.canReroll(now);
-
-        // 有没做完的一组时，「继续」是这一屏的主按钮
-        final children = <Widget>[
-          if (resumable != null)
-            ResumeCard(
-              session: resumable,
-              title: nameOf(resumable.plan.focusKp),
-              onResume: () => resumeSession(context, ref, resumable),
-              onDiscard: () async {
-                await ref.read(practiceSessionRepositoryProvider).clear();
-                ref.invalidate(resumableSessionProvider);
-              },
-            ),
-          if (main != null) card(main, primary: resumable == null),
-          if (secondary.isNotEmpty)
-            wide && secondary.length > 1
-                ? IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < secondary.length; i++) ...[
-                          if (i > 0) const SizedBox(width: AppSpacing.l),
-                          Expanded(child: secondary[i]),
-                        ],
-                      ],
-                    ),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < secondary.length; i++) ...[
-                        if (i > 0) const SizedBox(height: AppSpacing.l),
-                        secondary[i],
-                      ],
-                    ],
-                  ),
-          if (main != null)
-            canReroll
-                ? Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AppButton.text(
-                      icon: AppIcons.shuffle,
-                      label: l10n.practiceReroll,
-                      onPressed: controller.reroll,
-                    ),
-                  )
-                : Text(
-                    l10n.practiceRerollLimit,
-                    style: context.textStyles.bodyMedium?.copyWith(
-                      color: context.colors.onSurfaceVariant,
-                    ),
-                  ),
-        ];
-
-        return SingleChildScrollView(
-          child: PageBody(
-            maxWidth: AppSizes.contentMedium,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0) const SizedBox(height: AppSpacing.l),
-                  StaggerIn(index: i, child: children[i]),
-                ],
-              ],
-            ),
-          ),
+        return HubMosaic(
+          hero: step == null ? null : NextStepBlock(step: step, extra: extra),
+          blocks: [
+            // 有没做完的一组时，"为你精选"退到小块里
+            if (step is ResumeStep && main != null)
+              PlanBlock(plan: main, hue: HubHue.indigo),
+            if (challenge != null)
+              PlanBlock(plan: challenge, hue: HubHue.violet),
+            if (dueCount > 0)
+              ReviewBlock(
+                count: dueCount,
+                onStart: () => context.push(AppRoutes.reviewSession),
+              ),
+            ChaptersBlock(onOpen: onOpenChapters),
+            if (step == null && challenge == null)
+              HubBlock(
+                hue: HubHue.indigo,
+                icon: AppIcons.practice,
+                title: l10n.practiceEmptyTitle,
+                subtitle: l10n.practiceEmptyMessage,
+                subtitleMaxLines: 4,
+              ),
+          ],
         );
       },
     );

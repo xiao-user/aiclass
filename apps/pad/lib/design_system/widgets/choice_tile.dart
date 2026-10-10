@@ -2,9 +2,12 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
+import '../feedback/app_feedback.dart';
+import '../motion/press_depth.dart';
 import '../tokens.dart';
 
-/// 大卡片式单选项（年级、教材版本、讲题中的选择题）。比下拉框更适合手指点选。
+/// 大卡片式单选项（年级、教材版本、选一张图片）。比下拉框更适合手指点选。
+/// 和选项块一样有分量：底边、按下去会下沉，点一下有一声轻轻的"嗒"。
 class ChoiceTile extends StatelessWidget {
   const ChoiceTile({
     super.key,
@@ -27,27 +30,34 @@ class ChoiceTile extends StatelessWidget {
     final fill = selected
         ? scheme.primaryContainer
         : scheme.surfaceContainerLowest;
-    final side = BorderSide(
-      color: selected ? scheme.primary : scheme.outlineVariant,
-      width: selected ? AppSizes.borderStrong : AppSizes.borderThin,
-    );
+    final border = selected ? scheme.primary : scheme.outlineVariant;
+    final side = BorderSide(color: border, width: AppSizes.borderStrong);
     return FTappable.static(
       selected: selected,
       selectable: true,
-      onPress: onTap,
+      onPress: onTap == null
+          ? null
+          : () {
+              context.feedback.fire(FeedbackEvent.select);
+              onTap!();
+            },
       builder: (context, variants, child) {
         final pressed = variants.contains(FTappableVariant.pressed);
-        return AnimatedContainer(
-          duration: context.motion(AppMotion.fast),
-          curve: AppMotion.standard,
-          decoration: ShapeDecoration(
-            color: pressed ? context.theme.colors.hover(fill) : fill,
-            shape: RoundedRectangleBorder(
-              borderRadius: AppRadii.control,
-              side: side,
+        return PressDepth(
+          enabled: onTap != null,
+          edgeColor: edgeOf(border),
+          child: AnimatedContainer(
+            duration: context.motion(AppMotion.fast),
+            curve: AppMotion.standard,
+            decoration: ShapeDecoration(
+              color: pressed ? context.theme.colors.hover(fill) : fill,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadii.control,
+                side: side,
+              ),
             ),
+            child: child,
           ),
-          child: child,
         );
       },
       child: ConstrainedBox(

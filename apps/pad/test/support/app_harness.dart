@@ -33,6 +33,9 @@ class AppHarness {
     Size size = const Size(1180, 820),
     Grade grade = Grade.grade8,
     bool demoData = true,
+
+    /// false 就是新装的 App：没有学生档案，路由守卫把所有地址导向首次引导。
+    bool withProfile = true,
     List<Override> overrides = const [],
   }) async {
     tester.view
@@ -57,13 +60,16 @@ class AppHarness {
     // 到了下一个测试里会一直等不到结果（页面永远在"加载中"）。每个测试开始前清掉
     for (final asset in const [
       'assets/data/knowledge_points.json',
+      'assets/data/skill_graph.json',
       'assets/data/demo_tutor_scripts.json',
     ]) {
       rootBundle.evict(asset);
     }
 
     database = (await tester.runAsync(AppDatabase.inMemory))!;
-    if (demoData) await tester.runAsync(() => DemoSeeder(database).seed());
+    if (demoData && withProfile) {
+      await tester.runAsync(() => DemoSeeder(database).seed());
+    }
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -72,15 +78,16 @@ class AppHarness {
           ...overrides,
           secureStoreProvider.overrideWithValue(InMemorySecureStore()),
           connectivityProvider.overrideWith((ref) => Stream.value(true)),
-          initialProfileProvider.overrideWithValue(
-            StudentProfile(
-              id: 'u1',
-              nickname: '小明',
-              grade: grade,
-              textbook: TextbookEdition.pep,
-              createdAt: DateTime(2026, 9),
+          if (withProfile)
+            initialProfileProvider.overrideWithValue(
+              StudentProfile(
+                id: 'u1',
+                nickname: '小明',
+                grade: grade,
+                textbook: TextbookEdition.pep,
+                createdAt: DateTime(2026, 9),
+              ),
             ),
-          ),
         ],
         retry: (_, _) => null,
         child: const AiClassApp(),
@@ -93,6 +100,14 @@ class AppHarness {
   }
 
   void go(String location) => container.read(appRouterProvider).go(location);
+
+  /// 当前最上面的页面的地址（`push` 进去的页面也算：`routerDelegate.currentConfiguration.uri` 只反映 `go`）。
+  String get location => container
+      .read(appRouterProvider)
+      .routerDelegate
+      .currentConfiguration
+      .last
+      .matchedLocation;
 
   /// 等页面稳定：推进动画，同时让异步任务（数据库、模拟网关）真的跑起来。
   Future<void> settle([int rounds = 14]) async {

@@ -13,6 +13,7 @@ import '../../features/graph/presentation/graph_page.dart';
 import '../../features/home/presentation/home_page.dart';
 import '../../features/mistakes/presentation/mistake_book_page.dart';
 import '../../features/mistakes/presentation/mistake_detail_view.dart';
+import '../../features/mistakes/presentation/mistake_hub_page.dart';
 import '../../features/onboarding/presentation/onboarding_page.dart';
 import '../../features/parent/presentation/parent_dashboard_page.dart';
 import '../../features/parent/presentation/parent_gate_controller.dart';
@@ -22,10 +23,11 @@ import '../../features/practice/presentation/practice_home_page.dart';
 import '../../features/practice/presentation/practice_session_page.dart';
 import '../../features/review/presentation/review_session_page.dart';
 import '../../features/settings/presentation/bank_browser_page.dart';
+import '../../features/settings/presentation/me_hub_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/tutor/presentation/tutor_session_page.dart';
 import '../../shared/data/profile_repository.dart';
-import '../shell/adaptive_shell.dart';
+import '../shell/hub_shell.dart';
 import 'app_routes.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -101,8 +103,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const OnboardingPage(),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) =>
-            AdaptiveShell(navigationShell: shell),
+        builder: (context, state, shell) => HubShell(navigationShell: shell),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -149,10 +150,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     'review-session',
                     (_) => const ReviewSessionPage(),
                   ),
-                  GoRoute(
-                    path: 'kp/:id',
-                    builder: (context, state) =>
-                        KpPage(kpId: state.pathParameters['id']!),
+                  // 功能区：盖住坞，全屏
+                  fullScreen(
+                    'kp/:id',
+                    (state) => KpPage(kpId: state.pathParameters['id']!),
                   ),
                 ],
               ),
@@ -170,11 +171,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.mistakes,
-                builder: (context, state) => const MistakeBookPage(),
+                builder: (context, state) => const MistakeHubPage(),
                 routes: [
-                  GoRoute(
-                    path: ':id',
-                    builder: (context, state) => MistakeDetailPage(
+                  // 功能区：列表 + 详情（筛选条件在进入前设好）。要写在 :id 前面
+                  fullScreen('list', (_) => const MistakeBookPage()),
+                  fullScreen(
+                    ':id',
+                    (state) => MistakeDetailPage(
                       mistakeId: state.pathParameters['id']!,
                     ),
                   ),
@@ -186,8 +189,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.me,
-                builder: (context, state) => const SettingsPage(),
+                builder: (context, state) => const MeHubPage(),
                 routes: [
+                  fullScreen('settings', (_) => const SettingsPage()),
                   fullScreen('parent-gate', (_) => const ParentGatePage()),
                   fullScreen('parent', (_) => const ParentDashboardPage()),
                   fullScreen('dev-bank', (_) => const BankBrowserPage()),

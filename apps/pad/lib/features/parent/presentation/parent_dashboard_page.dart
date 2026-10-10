@@ -14,6 +14,7 @@ import '../../../shared/data/settings_providers.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/parent_settings.dart';
 import '../../../shared/eye_care/usage_repository.dart';
+import '../../learning/learning.dart';
 import '../../mistakes/mistakes.dart';
 import '../../tutor/tutor.dart';
 import '../domain/weekly_report.dart';
@@ -28,11 +29,19 @@ final weeklyReportProvider = FutureProvider.autoDispose<WeeklyReport>((
       .startedSince(now.startOfWeek.addDays(-7));
   final mistakes = await ref.read(mistakeRepositoryProvider).getAll();
   final usage = await ref.read(usageRepositoryProvider).since(now.startOfWeek);
+  // 练习和掌握：作答记录（最近的 2000 条够覆盖一周）和现在的学情
+  final practice = await ref
+      .read(learningRepositoryProvider)
+      .recentRecords(limit: 2000);
+  final learning = await (await ref.read(learningServiceProvider.future))
+      .snapshot();
   return const WeeklyReportBuilder().build(
     now: now,
     sessions: sessions,
     mistakes: mistakes,
     usageByDay: usage,
+    practice: practice,
+    learning: learning,
   );
 });
 
@@ -219,6 +228,41 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
                         color: context.colors.onSurfaceVariant,
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.l),
+                    _SettingLabel(l10n.parentDailySetLimit),
+                    Wrap(
+                      spacing: AppSpacing.s,
+                      runSpacing: AppSpacing.s,
+                      children: [
+                        for (final count in ParentSettings.dailySetLimitOptions)
+                          AppChip(
+                            label: l10n.dailySetLimitLabel(count),
+                            selected: settings.dailySetLimit == count,
+                            onPressed: () => _update(
+                              (s) => s.copyWith(dailySetLimit: count),
+                              'daily_set_limit',
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.s),
+                    Text(
+                      l10n.parentDailySetLimitHint,
+                      style: context.textStyles.bodyMedium?.copyWith(
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.m),
+                    AppSwitchTile(
+                      flush: true,
+                      value: settings.soundAllowed,
+                      onChanged: (v) => _update(
+                        (s) => s.copyWith(soundAllowed: v),
+                        'sound_allowed',
+                      ),
+                      title: Text(l10n.parentSoundAllowed),
+                      subtitle: Text(l10n.parentSoundAllowedDesc),
+                    ),
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: AppSpacing.l),
                       child: AppDivider(),
@@ -261,6 +305,39 @@ class _SettingLabel extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: AppSpacing.s),
     child: Text(text, style: context.textStyles.titleMedium),
   );
+}
+
+/// 一行：图标 + "标题：知识点 A、知识点 B"。
+class _PointsLine extends StatelessWidget {
+  const _PointsLine({
+    required this.icon,
+    required this.tone,
+    required this.label,
+    required this.names,
+  });
+
+  final IconData icon;
+  final AppTone tone;
+  final String label;
+  final List<String> names;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.tone(tone);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: AppIconSizes.s, color: colors.accent),
+        const SizedBox(width: AppSpacing.s),
+        Expanded(
+          child: Text(
+            '$label：${names.join('、')}',
+            style: context.textStyles.bodyMedium,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _ReportView extends ConsumerWidget {
@@ -336,6 +413,47 @@ class _ReportView extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
+                l10n.parentPracticeTitle,
+                style: context.textStyles.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.s),
+              Text(
+                report.practiceSets == 0
+                    ? l10n.parentPracticeNone
+                    : l10n.parentPracticeSummary(
+                        report.practiceSets,
+                        report.practiceAnswered,
+                        _percent(report.practiceRate),
+                      ),
+                style: context.textStyles.bodyLarge,
+              ),
+              if (report.masteredPoints.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.m),
+                _PointsLine(
+                  icon: AppIcons.trophy,
+                  tone: AppTone.success,
+                  label: l10n.parentMasteredPoints,
+                  names: [for (final id in report.masteredPoints) name(id)],
+                ),
+              ],
+              if (report.stuckPoints.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.s),
+                _PointsLine(
+                  icon: AppIcons.alert,
+                  tone: AppTone.corrective,
+                  label: l10n.parentStuckPoints,
+                  names: [for (final id in report.stuckPoints) name(id)],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.l),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
                 l10n.parentWeakPoints,
                 style: context.textStyles.titleMedium,
               ),
@@ -372,6 +490,8 @@ class _ReportView extends ConsumerWidget {
                     switch (suggestion) {
                       FocusOnWeakPoint(:final knowledgePointId) =>
                         l10n.parentSuggestWeakPoint(name(knowledgePointId)),
+                      FocusOnStuckPoint(:final knowledgePointId) =>
+                        l10n.parentSuggestStuck(name(knowledgePointId)),
                       PraiseIndependence(:final percent) =>
                         l10n.parentSuggestPraise(percent),
                       ReviewBacklog(:final dueCount) =>

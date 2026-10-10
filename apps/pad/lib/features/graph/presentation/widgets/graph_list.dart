@@ -56,8 +56,7 @@ class GraphList extends StatelessWidget {
       );
 
     return ListView(
-      padding: PageBody.paddingFor(context.windowSize)
-          .copyWith(bottom: AppSizes.fabClearance),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s),
       children: [
         for (final key in keys) ...[
           Text(
@@ -114,7 +113,7 @@ class _Row extends StatelessWidget {
       label: l10n.graphNodeSemantics(name, status, mastery),
       excludeSemantics: true,
       onTap: onTap,
-      child: AppCard(
+      child: HubGlassCard(
         onTap: onTap,
         selected: selected,
         child: Row(
@@ -123,18 +122,28 @@ class _Row extends StatelessWidget {
               value: mastery,
               size: AppSizes.masteryRingSmall,
               tone: status.tone,
+              colors: MasteryRingColors(
+                fill: context.tone(status.tone).accent,
+                track: HubPalette.glassStroke,
+                label: HubPalette.onHub,
+              ),
             ),
             const SizedBox(width: AppSpacing.l),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name, style: context.textStyles.titleMedium),
+                  Text(
+                    name,
+                    style: context.textStyles.titleMedium?.copyWith(
+                      color: HubPalette.onHub,
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     point.chapterNumber,
                     style: context.textStyles.bodyMedium?.copyWith(
-                      color: context.colors.onSurfaceVariant,
+                      color: HubPalette.onHubSecondary,
                     ),
                   ),
                 ],

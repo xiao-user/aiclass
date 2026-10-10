@@ -17,7 +17,9 @@ T _$identity<T>(T value) => value;
 mixin _$ParentSettings {
 
 /// 每日使用上限（分钟），0 表示不限。
- int get dailyLimitMinutes; int get breakIntervalMinutes; HintStrictness get hintStrictness;
+ int get dailyLimitMinutes; int get breakIntervalMinutes; HintStrictness get hintStrictness;/// 允许播放音效。家长关掉就是总开关：孩子自己的音效开关不再起作用（触感不受影响）。
+ bool get soundAllowed;/// 每天最多练几组（只管练习，不管错题复习），0 表示不限。
+ int get dailySetLimit;
 /// Create a copy of ParentSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -31,20 +33,20 @@ $ParentSettingsCopyWith<ParentSettings> get copyWith => _$ParentSettingsCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as ParentSettings;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ParentSettings&&(identical(other.dailyLimitMinutes, _this.dailyLimitMinutes) || other.dailyLimitMinutes == _this.dailyLimitMinutes)&&(identical(other.breakIntervalMinutes, _this.breakIntervalMinutes) || other.breakIntervalMinutes == _this.breakIntervalMinutes)&&(identical(other.hintStrictness, _this.hintStrictness) || other.hintStrictness == _this.hintStrictness));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ParentSettings&&(identical(other.dailyLimitMinutes, _this.dailyLimitMinutes) || other.dailyLimitMinutes == _this.dailyLimitMinutes)&&(identical(other.breakIntervalMinutes, _this.breakIntervalMinutes) || other.breakIntervalMinutes == _this.breakIntervalMinutes)&&(identical(other.hintStrictness, _this.hintStrictness) || other.hintStrictness == _this.hintStrictness)&&(identical(other.soundAllowed, _this.soundAllowed) || other.soundAllowed == _this.soundAllowed)&&(identical(other.dailySetLimit, _this.dailySetLimit) || other.dailySetLimit == _this.dailySetLimit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ParentSettings;
-  return Object.hash(runtimeType,_this.dailyLimitMinutes,_this.breakIntervalMinutes,_this.hintStrictness);
+  return Object.hash(runtimeType,_this.dailyLimitMinutes,_this.breakIntervalMinutes,_this.hintStrictness,_this.soundAllowed,_this.dailySetLimit);
 }
 
 @override
 String toString() {
   final _this = this as ParentSettings;
-  return 'ParentSettings(dailyLimitMinutes: ${_this.dailyLimitMinutes}, breakIntervalMinutes: ${_this.breakIntervalMinutes}, hintStrictness: ${_this.hintStrictness})';
+  return 'ParentSettings(dailyLimitMinutes: ${_this.dailyLimitMinutes}, breakIntervalMinutes: ${_this.breakIntervalMinutes}, hintStrictness: ${_this.hintStrictness}, soundAllowed: ${_this.soundAllowed}, dailySetLimit: ${_this.dailySetLimit})';
 }
 
 
@@ -55,7 +57,7 @@ abstract mixin class $ParentSettingsCopyWith<$Res>  {
   factory $ParentSettingsCopyWith(ParentSettings value, $Res Function(ParentSettings) _then) = _$ParentSettingsCopyWithImpl;
 @useResult
 $Res call({
- int dailyLimitMinutes, int breakIntervalMinutes, HintStrictness hintStrictness
+ int dailyLimitMinutes, int breakIntervalMinutes, HintStrictness hintStrictness, bool soundAllowed, int dailySetLimit
 });
 
 
@@ -72,12 +74,14 @@ class _$ParentSettingsCopyWithImpl<$Res>
 
 /// Create a copy of ParentSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? dailyLimitMinutes = null,Object? breakIntervalMinutes = null,Object? hintStrictness = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? dailyLimitMinutes = null,Object? breakIntervalMinutes = null,Object? hintStrictness = null,Object? soundAllowed = null,Object? dailySetLimit = null,}) {
   return _then(ParentSettings(
 dailyLimitMinutes: null == dailyLimitMinutes ? _self.dailyLimitMinutes : dailyLimitMinutes // ignore: cast_nullable_to_non_nullable
 as int,breakIntervalMinutes: null == breakIntervalMinutes ? _self.breakIntervalMinutes : breakIntervalMinutes // ignore: cast_nullable_to_non_nullable
 as int,hintStrictness: null == hintStrictness ? _self.hintStrictness : hintStrictness // ignore: cast_nullable_to_non_nullable
-as HintStrictness,
+as HintStrictness,soundAllowed: null == soundAllowed ? _self.soundAllowed : soundAllowed // ignore: cast_nullable_to_non_nullable
+as bool,dailySetLimit: null == dailySetLimit ? _self.dailySetLimit : dailySetLimit // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -162,10 +166,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int dailyLimitMinutes,  int breakIntervalMinutes,  HintStrictness hintStrictness)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int dailyLimitMinutes,  int breakIntervalMinutes,  HintStrictness hintStrictness,  bool soundAllowed,  int dailySetLimit)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ParentSettings() when $default != null:
-return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStrictness);case _:
+return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStrictness,_that.soundAllowed,_that.dailySetLimit);case _:
   return orElse();
 
 }
@@ -183,10 +187,10 @@ return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStr
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int dailyLimitMinutes,  int breakIntervalMinutes,  HintStrictness hintStrictness)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int dailyLimitMinutes,  int breakIntervalMinutes,  HintStrictness hintStrictness,  bool soundAllowed,  int dailySetLimit)  $default,) {final _that = this;
 switch (_that) {
 case _ParentSettings():
-return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStrictness);case _:
+return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStrictness,_that.soundAllowed,_that.dailySetLimit);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +207,10 @@ return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStr
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int dailyLimitMinutes,  int breakIntervalMinutes,  HintStrictness hintStrictness)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int dailyLimitMinutes,  int breakIntervalMinutes,  HintStrictness hintStrictness,  bool soundAllowed,  int dailySetLimit)?  $default,) {final _that = this;
 switch (_that) {
 case _ParentSettings() when $default != null:
-return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStrictness);case _:
+return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStrictness,_that.soundAllowed,_that.dailySetLimit);case _:
   return null;
 
 }
@@ -218,13 +222,17 @@ return $default(_that.dailyLimitMinutes,_that.breakIntervalMinutes,_that.hintStr
 @JsonSerializable()
 
 class _ParentSettings implements ParentSettings {
-  const _ParentSettings({this.dailyLimitMinutes = 90, this.breakIntervalMinutes = 30, this.hintStrictness = HintStrictness.standard});
+  const _ParentSettings({this.dailyLimitMinutes = 90, this.breakIntervalMinutes = 30, this.hintStrictness = HintStrictness.standard, this.soundAllowed = true, this.dailySetLimit = 0});
   factory _ParentSettings.fromJson(Map<String, dynamic> json) => _$ParentSettingsFromJson(json);
 
 /// 每日使用上限（分钟），0 表示不限。
 @override@JsonKey() final  int dailyLimitMinutes;
 @override@JsonKey() final  int breakIntervalMinutes;
 @override@JsonKey() final  HintStrictness hintStrictness;
+/// 允许播放音效。家长关掉就是总开关：孩子自己的音效开关不再起作用（触感不受影响）。
+@override@JsonKey() final  bool soundAllowed;
+/// 每天最多练几组（只管练习，不管错题复习），0 表示不限。
+@override@JsonKey() final  int dailySetLimit;
 
 /// Create a copy of ParentSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -239,18 +247,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ParentSettings&&(identical(other.dailyLimitMinutes, dailyLimitMinutes) || other.dailyLimitMinutes == dailyLimitMinutes)&&(identical(other.breakIntervalMinutes, breakIntervalMinutes) || other.breakIntervalMinutes == breakIntervalMinutes)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ParentSettings&&(identical(other.dailyLimitMinutes, dailyLimitMinutes) || other.dailyLimitMinutes == dailyLimitMinutes)&&(identical(other.breakIntervalMinutes, breakIntervalMinutes) || other.breakIntervalMinutes == breakIntervalMinutes)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness)&&(identical(other.soundAllowed, soundAllowed) || other.soundAllowed == soundAllowed)&&(identical(other.dailySetLimit, dailySetLimit) || other.dailySetLimit == dailySetLimit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,dailyLimitMinutes,breakIntervalMinutes,hintStrictness);
+    return Object.hash(runtimeType,dailyLimitMinutes,breakIntervalMinutes,hintStrictness,soundAllowed,dailySetLimit);
 }
 
 @override
 String toString() {
-    return 'ParentSettings(dailyLimitMinutes: $dailyLimitMinutes, breakIntervalMinutes: $breakIntervalMinutes, hintStrictness: $hintStrictness)';
+    return 'ParentSettings(dailyLimitMinutes: $dailyLimitMinutes, breakIntervalMinutes: $breakIntervalMinutes, hintStrictness: $hintStrictness, soundAllowed: $soundAllowed, dailySetLimit: $dailySetLimit)';
 }
 
 
@@ -261,7 +269,7 @@ abstract mixin class _$ParentSettingsCopyWith<$Res> implements $ParentSettingsCo
   factory _$ParentSettingsCopyWith(_ParentSettings value, $Res Function(_ParentSettings) _then) = __$ParentSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- int dailyLimitMinutes, int breakIntervalMinutes, HintStrictness hintStrictness
+ int dailyLimitMinutes, int breakIntervalMinutes, HintStrictness hintStrictness, bool soundAllowed, int dailySetLimit
 });
 
 
@@ -278,12 +286,14 @@ class __$ParentSettingsCopyWithImpl<$Res>
 
 /// Create a copy of ParentSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? dailyLimitMinutes = null,Object? breakIntervalMinutes = null,Object? hintStrictness = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? dailyLimitMinutes = null,Object? breakIntervalMinutes = null,Object? hintStrictness = null,Object? soundAllowed = null,Object? dailySetLimit = null,}) {
   return _then(_ParentSettings(
 dailyLimitMinutes: null == dailyLimitMinutes ? _self.dailyLimitMinutes : dailyLimitMinutes // ignore: cast_nullable_to_non_nullable
 as int,breakIntervalMinutes: null == breakIntervalMinutes ? _self.breakIntervalMinutes : breakIntervalMinutes // ignore: cast_nullable_to_non_nullable
 as int,hintStrictness: null == hintStrictness ? _self.hintStrictness : hintStrictness // ignore: cast_nullable_to_non_nullable
-as HintStrictness,
+as HintStrictness,soundAllowed: null == soundAllowed ? _self.soundAllowed : soundAllowed // ignore: cast_nullable_to_non_nullable
+as bool,dailySetLimit: null == dailySetLimit ? _self.dailySetLimit : dailySetLimit // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

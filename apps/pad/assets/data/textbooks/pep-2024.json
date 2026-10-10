@@ -1,0 +1,1251 @@
+{
+  "schemaVersion": 1,
+  "version": 1,
+  "edition": "pep-2024",
+  "publisher": "人民教育出版社",
+  "year": 2024,
+  "curriculum": "2022",
+  "schoolSystem": "6-3",
+  "checkedAt": "2026-10-09",
+  "verified": false,
+  "mappingVerified": false,
+  "source": [
+    "https://jx.panqjy.cn/sx/tb_b3002632/",
+    "https://jx.panqjy.cn/sx/tb_b3002633/",
+    "https://jx.panqjy.cn/sx/tb_b3002634/",
+    "https://jx.panqjy.cn/sx/tb_b3002635/",
+    "https://jx.panqjy.cn/sx/tb_b3002636/",
+    "https://jx.panqjy.cn/sx/tb_b3002637/",
+    "https://www.pep.com.cn/xw/zt/hd/12/xjcjs/cz/202408/t20240826_1994351.html",
+    "https://www.moe.gov.cn/srcsite/A26/s8001/202408/W020240805496325238752.pdf"
+  ],
+  "notes": [
+    "数据草稿，目录核实与kp映射批准分开；未通过教师审核，不用于宣称教材已适配。",
+    "year是系列起始年份，不表示六册印刷年份；source与checkedAt由章/节继承册/根。",
+    "kp为候选章级归属，不是精准节级技能集合；章节kp为节kp并集。"
+  ],
+  "volumes": [
+    {
+      "grade": "grade7",
+      "term": "a",
+      "verified": false,
+      "source": [
+        "https://jx.panqjy.cn/sx/tb_b3002632/"
+      ],
+      "notes": [
+        "仅第三方文字目录，章号、节号、标题与实际印次待官方目录页确认。",
+        "只收编号主节，册级综合与实践尚未完整核对，未纳入sections。",
+        "1.2在本来源为有理数，另一目录站为有理数及其大小比较，保留false不混成已核标题。"
+      ],
+      "chapters": [
+        {
+          "no": 1,
+          "name": "有理数",
+          "kp": [
+            "m7a-rational"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "1.1",
+              "name": "正数和负数",
+              "kp": [
+                "m7a-rational"
+              ],
+              "verified": false
+            },
+            {
+              "no": "1.2",
+              "name": "有理数",
+              "kp": [
+                "m7a-rational"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "name": "有理数的运算",
+          "kp": [
+            "m7a-rational-ops"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "2.1",
+              "name": "有理数的加法与减法",
+              "kp": [
+                "m7a-rational-ops"
+              ],
+              "verified": false
+            },
+            {
+              "no": "2.2",
+              "name": "有理数的乘法与除法",
+              "kp": [
+                "m7a-rational-ops"
+              ],
+              "verified": false
+            },
+            {
+              "no": "2.3",
+              "name": "有理数的乘方",
+              "kp": [
+                "m7a-rational-ops"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 3,
+          "name": "代数式",
+          "kp": [
+            "m7a-algebraic-expr"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "3.1",
+              "name": "代数式",
+              "kp": [
+                "m7a-algebraic-expr"
+              ],
+              "verified": false
+            },
+            {
+              "no": "3.2",
+              "name": "代数式的值",
+              "kp": [
+                "m7a-algebraic-expr"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 4,
+          "name": "整式的加减",
+          "kp": [
+            "m7a-algebraic-expr"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "4.1",
+              "name": "整式",
+              "kp": [
+                "m7a-algebraic-expr"
+              ],
+              "verified": false
+            },
+            {
+              "no": "4.2",
+              "name": "整式的加减",
+              "kp": [
+                "m7a-algebraic-expr"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 5,
+          "name": "一元一次方程",
+          "kp": [
+            "m7a-linear-eq",
+            "m7a-linear-eq-app"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "5.1",
+              "name": "方程",
+              "kp": [
+                "m7a-linear-eq"
+              ],
+              "verified": false
+            },
+            {
+              "no": "5.2",
+              "name": "解一元一次方程",
+              "kp": [
+                "m7a-linear-eq"
+              ],
+              "verified": false
+            },
+            {
+              "no": "5.3",
+              "name": "实际问题与一元一次方程",
+              "kp": [
+                "m7a-linear-eq-app"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 6,
+          "name": "几何图形初步",
+          "kp": [
+            "m7a-geometry-basic"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "6.1",
+              "name": "几何图形",
+              "kp": [
+                "m7a-geometry-basic"
+              ],
+              "verified": false
+            },
+            {
+              "no": "6.2",
+              "name": "直线、射线、线段",
+              "kp": [
+                "m7a-geometry-basic"
+              ],
+              "verified": false
+            },
+            {
+              "no": "6.3",
+              "name": "角",
+              "kp": [
+                "m7a-geometry-basic"
+              ],
+              "verified": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "grade": "grade7",
+      "term": "b",
+      "verified": false,
+      "source": [
+        "https://jx.panqjy.cn/sx/tb_b3002633/"
+      ],
+      "notes": [
+        "仅第三方文字目录，章号、节号、标题与实际印次待官方目录页确认。",
+        "只收编号主节，册级综合与实践尚未完整核对，未纳入sections。"
+      ],
+      "chapters": [
+        {
+          "no": 7,
+          "name": "相交线与平行线",
+          "kp": [
+            "m7b-parallel-lines"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "7.1",
+              "name": "相交线",
+              "kp": [
+                "m7b-parallel-lines"
+              ],
+              "verified": false
+            },
+            {
+              "no": "7.2",
+              "name": "平行线",
+              "kp": [
+                "m7b-parallel-lines"
+              ],
+              "verified": false
+            },
+            {
+              "no": "7.3",
+              "name": "定义、命题、定理",
+              "kp": [
+                "m7b-parallel-lines"
+              ],
+              "verified": false
+            },
+            {
+              "no": "7.4",
+              "name": "平移",
+              "kp": [
+                "m7b-parallel-lines"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 8,
+          "name": "实数",
+          "kp": [
+            "m7b-real-numbers"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "8.1",
+              "name": "平方根",
+              "kp": [
+                "m7b-real-numbers"
+              ],
+              "verified": false
+            },
+            {
+              "no": "8.2",
+              "name": "立方根",
+              "kp": [
+                "m7b-real-numbers"
+              ],
+              "verified": false
+            },
+            {
+              "no": "8.3",
+              "name": "实数及其简单运算",
+              "kp": [
+                "m7b-real-numbers"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 9,
+          "name": "平面直角坐标系",
+          "kp": [
+            "m7b-coordinate"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "9.1",
+              "name": "用坐标描述平面内点的位置",
+              "kp": [
+                "m7b-coordinate"
+              ],
+              "verified": false
+            },
+            {
+              "no": "9.2",
+              "name": "坐标方法的简单应用",
+              "kp": [
+                "m7b-coordinate"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 10,
+          "name": "二元一次方程组",
+          "kp": [
+            "m7b-linear-system"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "10.1",
+              "name": "二元一次方程组的概念",
+              "kp": [
+                "m7b-linear-system"
+              ],
+              "verified": false
+            },
+            {
+              "no": "10.2",
+              "name": "消元——解二元一次方程组",
+              "kp": [
+                "m7b-linear-system"
+              ],
+              "verified": false
+            },
+            {
+              "no": "10.3",
+              "name": "实际问题与二元一次方程组",
+              "kp": [
+                "m7b-linear-system"
+              ],
+              "verified": false
+            },
+            {
+              "no": "10.4",
+              "name": "三元一次方程组的解法",
+              "kp": [
+                "m7b-linear-system"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 11,
+          "name": "不等式与不等式组",
+          "kp": [
+            "m7b-inequality"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "11.1",
+              "name": "不等式",
+              "kp": [
+                "m7b-inequality"
+              ],
+              "verified": false
+            },
+            {
+              "no": "11.2",
+              "name": "一元一次不等式",
+              "kp": [
+                "m7b-inequality"
+              ],
+              "verified": false
+            },
+            {
+              "no": "11.3",
+              "name": "一元一次不等式组",
+              "kp": [
+                "m7b-inequality"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 12,
+          "name": "数据的收集、整理与描述",
+          "kp": [
+            "m7b-statistics"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "12.1",
+              "name": "统计调查",
+              "kp": [
+                "m7b-statistics"
+              ],
+              "verified": false
+            },
+            {
+              "no": "12.2",
+              "name": "用统计图描述数据",
+              "kp": [
+                "m7b-statistics"
+              ],
+              "verified": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "grade": "grade8",
+      "term": "a",
+      "verified": false,
+      "source": [
+        "https://jx.panqjy.cn/sx/tb_b3002634/"
+      ],
+      "notes": [
+        "仅第三方文字目录，章号、节号、标题与实际印次待官方目录页确认。",
+        "只收编号主节，册级综合与实践尚未完整核对，未纳入sections。"
+      ],
+      "chapters": [
+        {
+          "no": 13,
+          "name": "三角形",
+          "kp": [
+            "m8a-triangle"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "13.1",
+              "name": "三角形的概念",
+              "kp": [
+                "m8a-triangle"
+              ],
+              "verified": false
+            },
+            {
+              "no": "13.2",
+              "name": "与三角形有关的线段",
+              "kp": [
+                "m8a-triangle"
+              ],
+              "verified": false
+            },
+            {
+              "no": "13.3",
+              "name": "三角形的内角与外角",
+              "kp": [
+                "m8a-triangle"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 14,
+          "name": "全等三角形",
+          "kp": [
+            "m8a-congruent"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "14.1",
+              "name": "全等三角形及其性质",
+              "kp": [
+                "m8a-congruent"
+              ],
+              "verified": false
+            },
+            {
+              "no": "14.2",
+              "name": "三角形全等的判定",
+              "kp": [
+                "m8a-congruent"
+              ],
+              "verified": false
+            },
+            {
+              "no": "14.3",
+              "name": "角的平分线",
+              "kp": [
+                "m8a-congruent"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 15,
+          "name": "轴对称",
+          "kp": [
+            "m8a-symmetry"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "15.1",
+              "name": "图形的轴对称",
+              "kp": [
+                "m8a-symmetry"
+              ],
+              "verified": false
+            },
+            {
+              "no": "15.2",
+              "name": "画轴对称的图形",
+              "kp": [
+                "m8a-symmetry"
+              ],
+              "verified": false
+            },
+            {
+              "no": "15.3",
+              "name": "等腰三角形",
+              "kp": [
+                "m8a-symmetry"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 16,
+          "name": "整式的乘法",
+          "kp": [
+            "m8a-polynomial-mult"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "16.1",
+              "name": "幂的运算",
+              "kp": [
+                "m8a-polynomial-mult"
+              ],
+              "verified": false
+            },
+            {
+              "no": "16.2",
+              "name": "整式的乘法",
+              "kp": [
+                "m8a-polynomial-mult"
+              ],
+              "verified": false
+            },
+            {
+              "no": "16.3",
+              "name": "乘法公式",
+              "kp": [
+                "m8a-polynomial-mult"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 17,
+          "name": "因式分解",
+          "kp": [
+            "m8a-polynomial-mult"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "17.1",
+              "name": "用提公因式法分解因式",
+              "kp": [
+                "m8a-polynomial-mult"
+              ],
+              "verified": false
+            },
+            {
+              "no": "17.2",
+              "name": "用公式法分解因式",
+              "kp": [
+                "m8a-polynomial-mult"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 18,
+          "name": "分式",
+          "kp": [
+            "m8a-fraction"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "18.1",
+              "name": "分式及其基本性质",
+              "kp": [
+                "m8a-fraction"
+              ],
+              "verified": false
+            },
+            {
+              "no": "18.2",
+              "name": "分式的乘法与除法",
+              "kp": [
+                "m8a-fraction"
+              ],
+              "verified": false
+            },
+            {
+              "no": "18.3",
+              "name": "分式的加法与减法",
+              "kp": [
+                "m8a-fraction"
+              ],
+              "verified": false
+            },
+            {
+              "no": "18.4",
+              "name": "整数指数幂",
+              "kp": [
+                "m8a-fraction"
+              ],
+              "verified": false
+            },
+            {
+              "no": "18.5",
+              "name": "分式方程",
+              "kp": [
+                "m8a-fraction"
+              ],
+              "verified": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "grade": "grade8",
+      "term": "b",
+      "verified": false,
+      "source": [
+        "https://jx.panqjy.cn/sx/tb_b3002635/"
+      ],
+      "notes": [
+        "仅第三方文字目录，章号、节号、标题与实际印次待官方目录页确认。",
+        "只收编号主节，册级综合与实践尚未完整核对，未纳入sections。",
+        "21.1有四边形及多边形/四边形与多边形及其内角和的来源差异；本草稿不裁定实书标题。"
+      ],
+      "chapters": [
+        {
+          "no": 19,
+          "name": "二次根式",
+          "kp": [
+            "m8b-radical"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "19.1",
+              "name": "二次根式及其性质",
+              "kp": [
+                "m8b-radical"
+              ],
+              "verified": false
+            },
+            {
+              "no": "19.2",
+              "name": "二次根式的乘法与除法",
+              "kp": [
+                "m8b-radical"
+              ],
+              "verified": false
+            },
+            {
+              "no": "19.3",
+              "name": "二次根式的加法与减法",
+              "kp": [
+                "m8b-radical"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 20,
+          "name": "勾股定理",
+          "kp": [
+            "m8b-pythagorean"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "20.1",
+              "name": "勾股定理及其应用",
+              "kp": [
+                "m8b-pythagorean"
+              ],
+              "verified": false
+            },
+            {
+              "no": "20.2",
+              "name": "勾股定理的逆定理及其应用",
+              "kp": [
+                "m8b-pythagorean"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 21,
+          "name": "四边形",
+          "kp": [
+            "m8a-triangle",
+            "m8b-parallelogram"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "21.1",
+              "name": "四边形及多边形",
+              "kp": [
+                "m8a-triangle",
+                "m8b-parallelogram"
+              ],
+              "verified": false
+            },
+            {
+              "no": "21.2",
+              "name": "平行四边形",
+              "kp": [
+                "m8b-parallelogram"
+              ],
+              "verified": false
+            },
+            {
+              "no": "21.3",
+              "name": "特殊的平行四边形",
+              "kp": [
+                "m8b-parallelogram"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 22,
+          "name": "函数",
+          "kp": [
+            "m8b-linear-function"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "22.1",
+              "name": "函数的概念",
+              "kp": [
+                "m8b-linear-function"
+              ],
+              "verified": false
+            },
+            {
+              "no": "22.2",
+              "name": "函数的表示",
+              "kp": [
+                "m8b-linear-function"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 23,
+          "name": "一次函数",
+          "kp": [
+            "m8b-linear-function"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "23.1",
+              "name": "一次函数的概念",
+              "kp": [
+                "m8b-linear-function"
+              ],
+              "verified": false
+            },
+            {
+              "no": "23.2",
+              "name": "一次函数的图象和性质",
+              "kp": [
+                "m8b-linear-function"
+              ],
+              "verified": false
+            },
+            {
+              "no": "23.3",
+              "name": "一次函数与方程(组)不等式",
+              "kp": [
+                "m8b-linear-function"
+              ],
+              "verified": false
+            },
+            {
+              "no": "23.4",
+              "name": "实际问题与一次函数",
+              "kp": [
+                "m8b-linear-function"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 24,
+          "name": "数据的分析",
+          "kp": [
+            "m8b-data-analysis"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "24.1",
+              "name": "数据的集中趋势",
+              "kp": [
+                "m8b-data-analysis"
+              ],
+              "verified": false
+            },
+            {
+              "no": "24.2",
+              "name": "数据的离散程度",
+              "kp": [
+                "m8b-data-analysis"
+              ],
+              "verified": false
+            },
+            {
+              "no": "24.3",
+              "name": "数据的四分位数",
+              "kp": [
+                "m8b-data-analysis"
+              ],
+              "verified": false
+            },
+            {
+              "no": "24.4",
+              "name": "数据的分组",
+              "kp": [
+                "m8b-data-analysis"
+              ],
+              "verified": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "grade": "grade9",
+      "term": "a",
+      "verified": false,
+      "source": [
+        "https://jx.panqjy.cn/sx/tb_b3002636/"
+      ],
+      "notes": [
+        "仅第三方文字目录，章号、节号、标题与实际印次待官方目录页确认。",
+        "只收编号主节，册级综合与实践尚未完整核对，未纳入sections。"
+      ],
+      "chapters": [
+        {
+          "no": 25,
+          "name": "一元二次方程",
+          "kp": [
+            "m9a-quadratic-eq"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "25.1",
+              "name": "一元二次方程的概念",
+              "kp": [
+                "m9a-quadratic-eq"
+              ],
+              "verified": false
+            },
+            {
+              "no": "25.2",
+              "name": "降次——解一元二次方程",
+              "kp": [
+                "m9a-quadratic-eq"
+              ],
+              "verified": false
+            },
+            {
+              "no": "25.3",
+              "name": "实际问题与一元二次方程",
+              "kp": [
+                "m9a-quadratic-eq"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 26,
+          "name": "二次函数",
+          "kp": [
+            "m9a-quadratic-function"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "26.1",
+              "name": "二次函数的概念",
+              "kp": [
+                "m9a-quadratic-function"
+              ],
+              "verified": false
+            },
+            {
+              "no": "26.2",
+              "name": "二次函数的图象和性质",
+              "kp": [
+                "m9a-quadratic-function"
+              ],
+              "verified": false
+            },
+            {
+              "no": "26.3",
+              "name": "二次函数与一元二次方程",
+              "kp": [
+                "m9a-quadratic-function"
+              ],
+              "verified": false
+            },
+            {
+              "no": "26.4",
+              "name": "实际问题与二次函数",
+              "kp": [
+                "m9a-quadratic-function"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 27,
+          "name": "反比例函数",
+          "kp": [
+            "m9b-inverse-function"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "27.1",
+              "name": "反比例函数的概念",
+              "kp": [
+                "m9b-inverse-function"
+              ],
+              "verified": false
+            },
+            {
+              "no": "27.2",
+              "name": "反比例函数的图象和性质",
+              "kp": [
+                "m9b-inverse-function"
+              ],
+              "verified": false
+            },
+            {
+              "no": "27.3",
+              "name": "实际问题与反比例函数",
+              "kp": [
+                "m9b-inverse-function"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 28,
+          "name": "旋转",
+          "kp": [
+            "m9a-rotation"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "28.1",
+              "name": "图形的旋转",
+              "kp": [
+                "m9a-rotation"
+              ],
+              "verified": false
+            },
+            {
+              "no": "28.2",
+              "name": "中心对称",
+              "kp": [
+                "m9a-rotation"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 29,
+          "name": "圆",
+          "kp": [
+            "m9a-circle"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "29.1",
+              "name": "圆的有关概念",
+              "kp": [
+                "m9a-circle"
+              ],
+              "verified": false
+            },
+            {
+              "no": "29.2",
+              "name": "圆的有关性质",
+              "kp": [
+                "m9a-circle"
+              ],
+              "verified": false
+            },
+            {
+              "no": "29.3",
+              "name": "弧长和扇形面积",
+              "kp": [
+                "m9a-circle"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 30,
+          "name": "直线与圆的位置关系",
+          "kp": [
+            "m9a-circle"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "30.1",
+              "name": "直线与圆",
+              "kp": [
+                "m9a-circle"
+              ],
+              "verified": false
+            },
+            {
+              "no": "30.2",
+              "name": "三角形的内切圆",
+              "kp": [
+                "m9a-circle"
+              ],
+              "verified": false
+            },
+            {
+              "no": "30.3",
+              "name": "正多边形与圆",
+              "kp": [
+                "m9a-circle"
+              ],
+              "verified": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "grade": "grade9",
+      "term": "b",
+      "verified": false,
+      "source": [
+        "https://jx.panqjy.cn/sx/tb_b3002637/"
+      ],
+      "notes": [
+        "仅第三方文字目录，章号、节号、标题与实际印次待官方目录页确认。",
+        "只收编号主节，册级综合与实践尚未完整核对，未纳入sections。",
+        "该网页标新教材但没有配套资源，不能作为实书目录认证。"
+      ],
+      "chapters": [
+        {
+          "no": 31,
+          "name": "相似",
+          "kp": [
+            "m9b-similarity"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "31.1",
+              "name": "图形的相似",
+              "kp": [
+                "m9b-similarity"
+              ],
+              "verified": false
+            },
+            {
+              "no": "31.2",
+              "name": "相似三角形",
+              "kp": [
+                "m9b-similarity"
+              ],
+              "verified": false
+            },
+            {
+              "no": "31.3",
+              "name": "相似三角形的应用",
+              "kp": [
+                "m9b-similarity"
+              ],
+              "verified": false
+            },
+            {
+              "no": "31.4",
+              "name": "位似",
+              "kp": [
+                "m9b-similarity"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 32,
+          "name": "锐角三角函数",
+          "kp": [
+            "m9b-trig"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "32.1",
+              "name": "正弦、余弦与正切",
+              "kp": [
+                "m9b-trig"
+              ],
+              "verified": false
+            },
+            {
+              "no": "32.2",
+              "name": "解直角三角形及其应用",
+              "kp": [
+                "m9b-trig"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 33,
+          "name": "投影与视图",
+          "kp": [
+            "m9b-projection"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "33.1",
+              "name": "投影",
+              "kp": [
+                "m9b-projection"
+              ],
+              "verified": false
+            },
+            {
+              "no": "33.2",
+              "name": "三视图",
+              "kp": [
+                "m9b-projection"
+              ],
+              "verified": false
+            }
+          ]
+        },
+        {
+          "no": 34,
+          "name": "随机事件的概率",
+          "kp": [
+            "m9a-probability"
+          ],
+          "verified": false,
+          "sections": [
+            {
+              "no": "34.1",
+              "name": "随机事件与概率",
+              "kp": [
+                "m9a-probability"
+              ],
+              "verified": false
+            },
+            {
+              "no": "34.2",
+              "name": "用列举法求概率",
+              "kp": [
+                "m9a-probability"
+              ],
+              "verified": false
+            },
+            {
+              "no": "34.3",
+              "name": "用频率估计概率",
+              "kp": [
+                "m9a-probability"
+              ],
+              "verified": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -207,6 +207,15 @@ abstract final class AppIcons {
   /// 画面模糊。
   static const IconData blur = FLucideIcons.focus;
 
+  /// 字号。
+  static const IconData textSize = FLucideIcons.aLargeSmall;
+
+  /// 音效。
+  static const IconData sound = FLucideIcons.volume2;
+
+  /// 触感（振动）。
+  static const IconData haptics = FLucideIcons.vibrate;
+
   /// 休息。
   static const IconData rest = FLucideIcons.moon;
 
@@ -242,4 +251,10 @@ abstract final class AppIcons {
 
   /// 返回。
   static const IconData arrowBack = FLucideIcons.arrowLeft;
+
+  /// 设置。
+  static const IconData settings = FLucideIcons.settings;
+
+  /// 插图占位块里的小图标。
+  static const IconData artPlaceholder = FLucideIcons.image;
 }

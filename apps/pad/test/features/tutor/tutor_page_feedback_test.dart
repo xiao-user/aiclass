@@ -86,6 +86,18 @@ void main() {
       );
   }
 
+  testWidgets('顶栏是步骤条：一开始是"理解题意"，跟着 AI 报告的阶段走', (tester) async {
+    final (h, tutor) = await open(tester);
+    expect(find.text('理解题意'), findsOneWidget);
+    expect(find.byType(SegmentedProgress), findsOneWidget);
+
+    pushBlock(tutor, const TutorBlock.text(id: 'b0', markdown: '先读题。'));
+    await h.settle(10); // pushBlock 报告的阶段是 solve
+    expect(find.text('分步做'), findsOneWidget);
+    expect(find.text('理解题意'), findsNothing);
+    await h.finish();
+  });
+
   testWidgets('提示出现："叮"一声；普通的讲解和读题时是安静的', (tester) async {
     final (h, tutor) = await open(tester);
     h.feedback.player.played.clear();

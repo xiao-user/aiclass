@@ -21,6 +21,15 @@ Future<bool> startKpPractice(
   WidgetRef ref,
   String kpId,
 ) async {
+  // 今天约定的组数做满了：不开始新的一组
+  if (ref.read(practiceQuotaProvider).reached) {
+    showAppToast(
+      context,
+      context.l10n.practiceQuotaReachedToast,
+      tone: AppTone.hint,
+    );
+    return false;
+  }
   // 这里有 await：依赖和要用的句柄都先取好
   final repository = ref.read(practiceRepositoryProvider);
   final flow = ref.read(practiceFlowProvider.notifier);
@@ -64,6 +73,14 @@ Future<void> startPlan(
   WidgetRef ref,
   PracticeSetPlan plan,
 ) async {
+  if (ref.read(practiceQuotaProvider).reached) {
+    showAppToast(
+      context,
+      context.l10n.practiceQuotaReachedToast,
+      tone: AppTone.hint,
+    );
+    return;
+  }
   unawaited(ref.read(practiceFlowProvider.notifier).start(plan));
   await context.push(AppRoutes.practiceSession);
 }

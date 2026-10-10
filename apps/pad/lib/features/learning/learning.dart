@@ -12,4 +12,5 @@ export 'domain/learning_service.dart';
 export 'domain/learning_snapshot.dart';
 export 'domain/mastery_model.dart';
 export 'domain/practice_record.dart';
+export 'domain/skill_layout.dart';
 export 'presentation/learning_labels.dart';

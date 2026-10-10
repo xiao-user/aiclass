@@ -84,7 +84,7 @@ class MistakeBookPage extends ConsumerWidget {
   }
 }
 
-class _MistakeList extends ConsumerWidget {
+class _MistakeList extends ConsumerStatefulWidget {
   const _MistakeList({
     required this.entries,
     required this.selectedId,
@@ -96,11 +96,27 @@ class _MistakeList extends ConsumerWidget {
   final ValueChanged<MistakeEntry> onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_MistakeList> createState() => _MistakeListState();
+}
+
+class _MistakeListState extends ConsumerState<_MistakeList> {
+  /// 已经画出来过的错题：入场动画只做一次，往回滚动再看到时不重播。
+  final _shown = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final entries = widget.entries;
+    final now = ref.watch(clockProvider).now();
+    final due = [
+      for (final e
+          in ref.watch(allMistakesProvider).value ?? const <MistakeEntry>[])
+        if (e.isDue(now)) e,
+    ].length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (due > 0) _DueBanner(count: due),
         const _FilterBar(),
         Expanded(
           child: entries.isEmpty
@@ -120,15 +136,69 @@ class _MistakeList extends ConsumerWidget {
                       const SizedBox(height: AppSpacing.m),
                   itemBuilder: (context, index) {
                     final entry = entries[index];
-                    return MistakeListTile(
-                      entry: entry,
-                      selected: entry.id == selectedId,
-                      onTap: () => onTap(entry),
+                    // 最前面的几张错开升起；每张只在第一次画出来时动
+                    final play =
+                        _shown.add(entry.id) && index < AppStagger.maxSteps;
+                    return StaggerIn(
+                      key: ValueKey(entry.id),
+                      index: index,
+                      play: play,
+                      child: MistakeListTile(
+                        entry: entry,
+                        selected: entry.id == widget.selectedId,
+                        onTap: () => widget.onTap(entry),
+                      ),
                     );
                   },
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// 有错题到了复习时间：列表最上面一条提示，点「开始复习」进入复习。
+class _DueBanner extends StatelessWidget {
+  const _DueBanner({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.l,
+        AppSpacing.s,
+        AppSpacing.l,
+        AppSpacing.s,
+      ),
+      child: AppCard(
+        tone: AppTone.hint,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.l,
+          vertical: AppSpacing.m,
+        ),
+        child: Row(
+          children: [
+            const Icon(AppIcons.review),
+            const SizedBox(width: AppSpacing.m),
+            Expanded(
+              child: Text(
+                l10n.mistakesDueBanner(count),
+                style: context.textStyles.titleSmall,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.s),
+            AppButton.secondary(
+              size: AppButtonSize.small,
+              icon: AppIcons.play,
+              label: l10n.reviewStart,
+              onPressed: () => context.push(AppRoutes.reviewSession),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -142,11 +212,12 @@ class _FilterBar extends ConsumerWidget {
     final filter = ref.watch(mistakeFilterProvider);
     final controller = ref.read(mistakeFilterProvider.notifier);
     final catalog = ref.watch(knowledgeCatalogProvider).value;
-    final knowledgeIds = {
-      for (final e
-          in ref.watch(allMistakesProvider).value ?? const <MistakeEntry>[])
-        ...e.knowledgePointIds,
-    }.toList();
+    final all = ref.watch(allMistakesProvider).value ?? const <MistakeEntry>[];
+    final now = ref.watch(clockProvider).now();
+    final knowledgeIds = {for (final e in all) ...e.knowledgePointIds}.toList();
+    // 每个状态块上的数量：按当前的错因、知识点算，点了之后列表里就是这么多
+    int countOf(MistakeStatusFilter status) =>
+        filter.copyWith(status: status).apply(all, now).length;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -166,7 +237,7 @@ class _FilterBar extends ConsumerWidget {
             (MistakeStatusFilter.mastered, l10n.mistakesFilterMastered),
           ])
             AppChip(
-              label: label,
+              label: l10n.mistakesFilterWithCount(label, countOf(status)),
               selected: filter.status == status,
               onPressed: () =>
                   controller.update((f) => f.copyWith(status: status)),

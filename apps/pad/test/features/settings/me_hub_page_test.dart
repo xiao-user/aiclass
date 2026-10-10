@@ -1,0 +1,84 @@
+import 'package:aiclass_pad/app/router/app_routes.dart';
+import 'package:aiclass_pad/design_system/design_system.dart';
+import 'package:aiclass_pad/shared/data/profile_repository.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/app_harness.dart';
+
+/// 我的（枢纽页）：档案（主推）+ 设置 / 家长模式 / 关于 / 开发者。
+void main() {
+  Future<AppHarness> open(WidgetTester tester) async {
+    final h = AppHarness(tester);
+    await h.start();
+    h.go(AppRoutes.me);
+    await h.settle(30);
+    return h;
+  }
+
+  testWidgets('主推块是档案：昵称、年级和教材、今天学了多久、「修改档案」；一屏不滚动', (tester) async {
+    final h = await open(tester);
+    expect(find.text('小明'), findsOneWidget);
+    expect(find.text('八年级 · 人教版'), findsOneWidget);
+    expect(find.textContaining('今天已学'), findsOneWidget);
+    expect(find.text('修改档案'), findsOneWidget);
+    expect(find.byType(HubActionPill), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(HubMosaic),
+        matching: find.byType(SingleChildScrollView),
+      ),
+      findsNothing,
+    );
+    for (final text in ['设置', '家长模式', '关于', '开发者选项']) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.textContaining('版本'), findsOneWidget);
+    await h.finish();
+  });
+
+  testWidgets('点档案：弹出修改档案的弹窗，改昵称保存后马上生效', (tester) async {
+    final h = await open(tester);
+    await tester.tap(find.text('修改档案'));
+    await h.settle(20);
+    expect(find.byType(AppDialog), findsOneWidget);
+
+    await tester.enterText(find.byType(EditableText), '小红');
+    await h.settle(4);
+    await tester.tap(find.text('保存'));
+    await h.settle(30);
+    expect(h.container.read(currentProfileProvider)!.nickname, '小红');
+    expect(find.text('小红'), findsOneWidget);
+    expect(find.text('小明'), findsNothing);
+    await h.finish();
+  });
+
+  testWidgets('点设置：进设置列表（功能区，全屏），标题是"设置"，返回回到"我的"', (tester) async {
+    final h = await open(tester);
+    await tester.tap(find.text('设置'));
+    await h.settle(30);
+    expect(h.location, AppRoutes.settings);
+    expect(find.byType(HubDock), findsNothing);
+    expect(find.text('护眼与显示'), findsWidgets);
+    await tester.tap(find.byIcon(AppIcons.arrowBack));
+    await h.settle(30);
+    expect(h.location, AppRoutes.me);
+    await h.finish();
+  });
+
+  testWidgets('点家长模式：先过 PIN', (tester) async {
+    final h = await open(tester);
+    await tester.tap(find.text('家长模式'));
+    await h.settle(30);
+    expect(h.location, AppRoutes.parentGate);
+    await h.finish();
+  });
+
+  testWidgets('开发者选项块也进设置（开发者分组在设置列表里）', (tester) async {
+    final h = await open(tester);
+    await tester.tap(find.text('开发者选项'));
+    await h.settle(30);
+    expect(h.location, AppRoutes.settings);
+    await h.finish();
+  });
+}

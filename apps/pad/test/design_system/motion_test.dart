@@ -293,6 +293,97 @@ void main() {
     });
   });
 
+  group('入场：play 为 false 时不重播', () {
+    double opacityOf(WidgetTester tester, Key key) => tester
+        .widget<Opacity>(
+          find
+              .ancestor(of: find.byKey(key), matching: find.byType(Opacity))
+              .first,
+        )
+        .opacity;
+
+    testWidgets('StaggerIn：第一帧就在终点（恢复出来的内容直接显示）', (tester) async {
+      await tester.pumpWidget(
+        designApp(
+          const StaggerIn(
+            index: 3,
+            play: false,
+            child: SizedBox(key: Key('item'), width: 50, height: 20),
+          ),
+        ),
+      );
+      expect(opacityOf(tester, const Key('item')), 1);
+      final offset = tester
+          .widget<Transform>(
+            find
+                .ancestor(
+                  of: find.byKey(const Key('item')),
+                  matching: find.byType(Transform),
+                )
+                .first,
+          )
+          .transform
+          .getTranslation();
+      expect(offset.y, 0);
+    });
+
+    testWidgets('PopIn：第一帧就是原大小', (tester) async {
+      await tester.pumpWidget(
+        designApp(
+          const Center(
+            child: PopIn(
+              play: false,
+              child: SizedBox(key: Key('pop'), width: 40, height: 40),
+            ),
+          ),
+        ),
+      );
+      expect(opacityOf(tester, const Key('pop')), 1);
+      final scale = tester
+          .widget<Transform>(
+            find
+                .ancestor(
+                  of: find.byKey(const Key('pop')),
+                  matching: find.byType(Transform),
+                )
+                .first,
+          )
+          .transform
+          .getMaxScaleOnAxis();
+      expect(scale, 1);
+    });
+
+    testWidgets('只在第一次构建时看 play：之后改成 true 也不会补播', (tester) async {
+      Widget build(bool play) => designApp(
+        StaggerIn(
+          index: 0,
+          play: play,
+          child: const SizedBox(key: Key('item'), width: 50, height: 20),
+        ),
+      );
+      await tester.pumpWidget(build(false));
+      await tester.pumpWidget(build(true));
+      expect(opacityOf(tester, const Key('item')), 1);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(opacityOf(tester, const Key('item')), 1);
+    });
+
+    testWidgets('play 为 true（默认）时仍然从透明开始', (tester) async {
+      await tester.pumpWidget(
+        designApp(
+          const StaggerIn(
+            index: 0,
+            child: SizedBox(key: Key('item'), width: 50, height: 20),
+          ),
+        ),
+      );
+      expect(opacityOf(tester, const Key('item')), 0);
+      await tester.pump(const Duration(milliseconds: 1)); // 延迟到点，开始动画
+      await tester.pump(const Duration(seconds: 2));
+      expect(opacityOf(tester, const Key('item')), 1);
+    });
+  });
+
   group('彩纸', () {
     testWidgets('爆开之后会落尽；不挡点击', (tester) async {
       var taps = 0;

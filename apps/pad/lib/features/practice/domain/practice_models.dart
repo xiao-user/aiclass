@@ -128,6 +128,22 @@ abstract class CheckResult with _$CheckResult {
       _$CheckResultFromJson(json);
 }
 
+/// 一条提示（练习里的「给我一个提示」）：只引导，不含答案。
+@freezed
+abstract class PracticeHint with _$PracticeHint {
+  const factory PracticeHint({
+    /// 1 方向（往哪里想）；2 关键一步（先求什么、设什么）。
+    required int level,
+    required String hint,
+
+    /// 模型根据这道题生成的（显示"AI 生成"）；false 是通用提示（没连上模型、出错、没过检查时）。
+    @Default(true) bool ai,
+  }) = _PracticeHint;
+
+  factory PracticeHint.fromJson(Map<String, dynamic> json) =>
+      _$PracticeHintFromJson(json);
+}
+
 /// 题库里一个知识点有多少题（章节页的"这一章有 N 道题"）。
 @freezed
 abstract class KpBankStat with _$KpBankStat {

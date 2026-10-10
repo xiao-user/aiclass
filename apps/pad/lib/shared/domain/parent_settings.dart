@@ -13,6 +13,12 @@ abstract class ParentSettings with _$ParentSettings {
     @Default(90) int dailyLimitMinutes,
     @Default(30) int breakIntervalMinutes,
     @Default(HintStrictness.standard) HintStrictness hintStrictness,
+
+    /// 允许播放音效。家长关掉就是总开关：孩子自己的音效开关不再起作用（触感不受影响）。
+    @Default(true) bool soundAllowed,
+
+    /// 每天最多练几组（只管练习，不管错题复习），0 表示不限。
+    @Default(0) int dailySetLimit,
   }) = _ParentSettings;
 
   factory ParentSettings.fromJson(Map<String, dynamic> json) =>
@@ -20,4 +26,5 @@ abstract class ParentSettings with _$ParentSettings {
 
   static const dailyLimitOptions = [30, 60, 90, 120, 0];
   static const breakIntervalOptions = [15, 20, 30, 45, 60];
+  static const dailySetLimitOptions = [0, 2, 3, 4, 5];
 }

@@ -25,6 +25,16 @@ extension KpStatusStyle on KpStatus {
     KpStatus.stuck => AppTone.corrective,
   };
 
+  /// 在枢纽页上用的色相（章节块）。
+  HubHue get hue => switch (this) {
+    KpStatus.notStarted => HubHue.indigo,
+    KpStatus.learning => HubHue.blue,
+    KpStatus.solid => HubHue.teal,
+    KpStatus.mastered => HubHue.green,
+    KpStatus.dueReview => HubHue.amber,
+    KpStatus.stuck => HubHue.coral,
+  };
+
   IconData get icon => switch (this) {
     KpStatus.notStarted => AppIcons.notStarted,
     KpStatus.learning => AppIcons.growth,

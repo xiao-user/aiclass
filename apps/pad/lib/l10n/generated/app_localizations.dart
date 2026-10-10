@@ -982,6 +982,60 @@ abstract class AppLocalizations {
   /// **'引导讲题'**
   String get tutorTitle;
 
+  /// No description provided for @tutorPhaseUnderstand.
+  ///
+  /// In zh, this message translates to:
+  /// **'理解题意'**
+  String get tutorPhaseUnderstand;
+
+  /// No description provided for @tutorPhaseStrategy.
+  ///
+  /// In zh, this message translates to:
+  /// **'找思路'**
+  String get tutorPhaseStrategy;
+
+  /// No description provided for @tutorPhaseSolve.
+  ///
+  /// In zh, this message translates to:
+  /// **'分步做'**
+  String get tutorPhaseSolve;
+
+  /// No description provided for @tutorPhaseAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'得出答案'**
+  String get tutorPhaseAnswer;
+
+  /// No description provided for @tutorPhaseSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'总结方法'**
+  String get tutorPhaseSummary;
+
+  /// No description provided for @tutorPhaseVariant.
+  ///
+  /// In zh, this message translates to:
+  /// **'变式巩固'**
+  String get tutorPhaseVariant;
+
+  /// No description provided for @tutorPhaseCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲完了'**
+  String get tutorPhaseCompleted;
+
+  /// No description provided for @tutorProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲题进度：第 {step} 步，共 {total} 步，{name}'**
+  String tutorProgress(int step, int total, String name);
+
+  /// No description provided for @tutorProgressDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲题进度：全部完成'**
+  String get tutorProgressDone;
+
   /// No description provided for @tutorProblemTitle.
   ///
   /// In zh, this message translates to:
@@ -1245,6 +1299,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'全部'**
   String get mistakesFilterAll;
+
+  /// No description provided for @mistakesFilterWithCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{label} {count}'**
+  String mistakesFilterWithCount(String label, int count);
+
+  /// No description provided for @mistakesDueBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'有 {count} 道错题到了复习时间'**
+  String mistakesDueBanner(int count);
 
   /// No description provided for @mistakesFilterDue.
   ///
@@ -1624,6 +1690,36 @@ abstract class AppLocalizations {
   /// **'新掌握'**
   String get parentStatMastered;
 
+  /// No description provided for @parentPracticeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'练习与掌握'**
+  String get parentPracticeTitle;
+
+  /// No description provided for @parentPracticeNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'本周还没有做练习'**
+  String get parentPracticeNone;
+
+  /// No description provided for @parentPracticeSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'练了 {sets} 组，共 {answered} 题，答对 {percent}'**
+  String parentPracticeSummary(int sets, int answered, String percent);
+
+  /// No description provided for @parentMasteredPoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'新掌握的知识点'**
+  String get parentMasteredPoints;
+
+  /// No description provided for @parentStuckPoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'仍在卡点的知识点'**
+  String get parentStuckPoints;
+
   /// No description provided for @parentWeakPoints.
   ///
   /// In zh, this message translates to:
@@ -1653,6 +1749,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'这周孩子在「{name}」上错得比较多。可以请孩子把错题本里的这类题讲给你听，能讲清楚才是真的会了。'**
   String parentSuggestWeakPoint(String name);
+
+  /// No description provided for @parentSuggestStuck.
+  ///
+  /// In zh, this message translates to:
+  /// **'孩子在「{name}」上一直卡着。可以陪他看看前面的基础，或者让他在做题时点「AI 带我做这题」。'**
+  String parentSuggestStuck(String name);
 
   /// No description provided for @parentSuggestPraise.
   ///
@@ -1707,6 +1809,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'提示严格度'**
   String get parentStrictness;
+
+  /// No description provided for @parentDailySetLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'每天最多练几组'**
+  String get parentDailySetLimit;
+
+  /// No description provided for @parentDailySetLimitHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只管练习；错题复习不受限制。做满之后，推荐和「开始」都会先停一停。'**
+  String get parentDailySetLimitHint;
+
+  /// No description provided for @dailySetLimitLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count, plural, =0{不限} other{{count} 组}}'**
+  String dailySetLimitLabel(int count);
+
+  /// No description provided for @parentSoundAllowed.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许播放音效'**
+  String get parentSoundAllowed;
+
+  /// No description provided for @parentSoundAllowedDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'关掉后，练习和讲题里都不再有提示音，孩子自己的设置里音效一项会变灰；触感不受影响'**
+  String get parentSoundAllowedDesc;
 
   /// No description provided for @parentChangePin.
   ///
@@ -1797,6 +1929,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'家长 PIN 已修改'**
   String get pinChanged;
+
+  /// No description provided for @onboardingProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {step} 步，共 {total} 步'**
+  String onboardingProgress(int step, int total);
 
   /// No description provided for @onboardingStart.
   ///
@@ -1960,10 +2098,16 @@ abstract class AppLocalizations {
   /// **'音效'**
   String get settingsSound;
 
+  /// No description provided for @settingsSoundParentOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'家长已关闭了声音'**
+  String get settingsSoundParentOff;
+
   /// No description provided for @settingsSoundDesc.
   ///
   /// In zh, this message translates to:
-  /// **'答对、答错、做完一组时有轻轻的声音；晚上 9 点半到早上 7 点自动静音'**
+  /// **'答题、做完一组时有轻轻的声音；晚上 9 点半到早上 7 点自动静音'**
   String get settingsSoundDesc;
 
   /// No description provided for @settingsSoundVolume.
@@ -2386,6 +2530,24 @@ abstract class AppLocalizations {
   /// **'换一组'**
   String get practiceReroll;
 
+  /// No description provided for @practiceQuotaTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天约定的 {limit} 组练习都做完了'**
+  String practiceQuotaTitle(int limit);
+
+  /// No description provided for @practiceQuotaBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'休息一下，让眼睛放松放松。错题复习不受限制，到期的错题随时可以复习。'**
+  String get practiceQuotaBody;
+
+  /// No description provided for @practiceQuotaReachedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天约定的练习都做完了，明天再来吧'**
+  String get practiceQuotaReachedToast;
+
   /// No description provided for @practiceRerollLimit.
   ///
   /// In zh, this message translates to:
@@ -2541,6 +2703,48 @@ abstract class AppLocalizations {
   /// **'我不会'**
   String get practiceNotSure;
 
+  /// No description provided for @practiceHintGive.
+  ///
+  /// In zh, this message translates to:
+  /// **'给我一个提示'**
+  String get practiceHintGive;
+
+  /// No description provided for @practiceHintGiveDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'只指方向，不告诉你答案'**
+  String get practiceHintGiveDesc;
+
+  /// No description provided for @practiceHintMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'再给一点提示'**
+  String get practiceHintMore;
+
+  /// No description provided for @practiceHintMoreDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点出关键的一步'**
+  String get practiceHintMoreDesc;
+
+  /// No description provided for @practiceHintLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示 L{level}'**
+  String practiceHintLabel(int level);
+
+  /// No description provided for @practiceHintLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在想提示…'**
+  String get practiceHintLoading;
+
+  /// No description provided for @practiceHintFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没连上，提示取不到，再试一次'**
+  String get practiceHintFailed;
+
   /// No description provided for @practiceAskAi.
   ///
   /// In zh, this message translates to:
@@ -2570,6 +2774,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'你自己想出来的，一个提示都没用'**
   String get practiceCorrectBody;
+
+  /// No description provided for @practiceCorrectWithHintBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'用提示做出来的，下次试试不用提示'**
+  String get practiceCorrectWithHintBody;
 
   /// No description provided for @practiceWrongTitle.
   ///
@@ -3015,6 +3225,96 @@ abstract class AppLocalizations {
   /// **'关闭'**
   String get graphPanelClose;
 
+  /// No description provided for @graphSkillsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本章的知识点（{count}）'**
+  String graphSkillsTitle(int count);
+
+  /// No description provided for @graphSkillPitfalls.
+  ///
+  /// In zh, this message translates to:
+  /// **'易错：{text}'**
+  String graphSkillPitfalls(String text);
+
+  /// No description provided for @graphSkillExample.
+  ///
+  /// In zh, this message translates to:
+  /// **'例：{text}'**
+  String graphSkillExample(String text);
+
+  /// No description provided for @graphSkillRequires.
+  ///
+  /// In zh, this message translates to:
+  /// **'先学：{names}'**
+  String graphSkillRequires(String names);
+
+  /// No description provided for @graphSkillConfused.
+  ///
+  /// In zh, this message translates to:
+  /// **'易混：{names}'**
+  String graphSkillConfused(String names);
+
+  /// No description provided for @graphExpandSkills.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开细则'**
+  String get graphExpandSkills;
+
+  /// No description provided for @graphSkillLegend.
+  ///
+  /// In zh, this message translates to:
+  /// **'细则的颜色是它所在章的状态，掌握度按章记'**
+  String get graphSkillLegend;
+
+  /// No description provided for @graphSkillSemantics.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}，{kp}'**
+  String graphSkillSemantics(String name, String kp);
+
+  /// No description provided for @graphSkillSectionPitfalls.
+  ///
+  /// In zh, this message translates to:
+  /// **'常见易错'**
+  String get graphSkillSectionPitfalls;
+
+  /// No description provided for @graphSkillSectionExamples.
+  ///
+  /// In zh, this message translates to:
+  /// **'例子'**
+  String get graphSkillSectionExamples;
+
+  /// No description provided for @graphSkillSectionRequires.
+  ///
+  /// In zh, this message translates to:
+  /// **'先学'**
+  String get graphSkillSectionRequires;
+
+  /// No description provided for @graphSkillSectionRequiredBy.
+  ///
+  /// In zh, this message translates to:
+  /// **'学了它之后能学'**
+  String get graphSkillSectionRequiredBy;
+
+  /// No description provided for @graphSkillSectionConfused.
+  ///
+  /// In zh, this message translates to:
+  /// **'容易混淆'**
+  String get graphSkillSectionConfused;
+
+  /// No description provided for @graphSkillChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'所在章：{kp}'**
+  String graphSkillChapter(String kp);
+
+  /// No description provided for @graphSkillPractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'练这一章'**
+  String get graphSkillPractice;
+
   /// No description provided for @graphWhyNotStarted.
   ///
   /// In zh, this message translates to:
@@ -3128,6 +3428,102 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{count} 个知识点卡住了，去图谱里找找原因'**
   String homeStuckHint(int count);
+
+  /// No description provided for @practiceChaptersBlockTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按章节练'**
+  String get practiceChaptersBlockTitle;
+
+  /// No description provided for @practiceChaptersBlockBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'从课本的每一章开始，一章一章补'**
+  String get practiceChaptersBlockBody;
+
+  /// No description provided for @hubWeeklySummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲完 {sessions} 道 · 独立完成 {independent} 道'**
+  String hubWeeklySummary(int sessions, int independent);
+
+  /// No description provided for @hubWeeklyMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'新掌握 {count} 道'**
+  String hubWeeklyMastered(int count);
+
+  /// No description provided for @mistakesHubAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部错题'**
+  String get mistakesHubAll;
+
+  /// No description provided for @mistakesHubTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 道 · 本周新增 {added} 道'**
+  String mistakesHubTotal(int count, int added);
+
+  /// No description provided for @mistakesHubByKnowledge.
+  ///
+  /// In zh, this message translates to:
+  /// **'按知识点'**
+  String get mistakesHubByKnowledge;
+
+  /// No description provided for @mistakesHubByCause.
+  ///
+  /// In zh, this message translates to:
+  /// **'按错因'**
+  String get mistakesHubByCause;
+
+  /// No description provided for @mistakesHubMasteredBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 道已经真正掌握'**
+  String mistakesHubMasteredBody(int count);
+
+  /// No description provided for @mistakesHubRecent.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近错题'**
+  String get mistakesHubRecent;
+
+  /// No description provided for @mistakesHubRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · {count} 道'**
+  String mistakesHubRow(String name, int count);
+
+  /// No description provided for @meHubSettingsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置'**
+  String get meHubSettingsTitle;
+
+  /// No description provided for @meHubSettingsBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'护眼、字号、声音与隐私'**
+  String get meHubSettingsBody;
+
+  /// No description provided for @meHubParentBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看学习报告、调整每日限制'**
+  String get meHubParentBody;
+
+  /// No description provided for @meHubAboutBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'版本 {version}'**
+  String meHubAboutBody(String version);
+
+  /// No description provided for @meHubDevBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务模式、网关地址、题库浏览'**
+  String get meHubDevBody;
 }
 
 class _AppLocalizationsDelegate

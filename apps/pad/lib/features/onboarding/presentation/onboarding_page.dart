@@ -163,25 +163,19 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
+                  SegmentedProgress(
+                    semanticsLabel: l10n.onboardingProgress(
+                      _step + 1,
+                      _stepCount,
+                    ),
+                    segments: [
                       for (var i = 0; i < _stepCount; i++)
-                        AnimatedContainer(
-                          duration: context.motion(AppMotion.normal),
-                          curve: AppMotion.standard,
-                          margin: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                          ),
-                          width: i == _step ? AppSpacing.xl : AppSpacing.s,
-                          height: AppSpacing.s,
-                          decoration: BoxDecoration(
-                            color: i <= _step
-                                ? context.colors.primary
-                                : context.colors.outlineVariant,
-                            borderRadius: AppRadii.pill,
-                          ),
-                        ),
+                        if (i < _step)
+                          SegmentState.success
+                        else if (i == _step)
+                          SegmentState.current
+                        else
+                          SegmentState.pending,
                     ],
                   ),
                   const SizedBox(height: AppSpacing.xl),
@@ -197,36 +191,23 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                             alignment: _step == 0 || _step == _stepCount - 1
                                 ? Alignment.center
                                 : Alignment.topCenter,
-                            child: switch (_step) {
-                              0 => _welcome(context),
-                              1 => _profile(context),
-                              2 => _parent(context),
-                              _ => _done(context),
-                            },
+                            // key 随步骤变：换一步时里面的入场动画从头来一遍
+                            child: KeyedSubtree(
+                              key: ValueKey(_step),
+                              child: switch (_step) {
+                                0 => _welcome(context),
+                                1 => _profile(context),
+                                2 => _parent(context),
+                                _ => _done(context),
+                              },
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.l),
-                  Row(
-                    children: [
-                      if (_step > 0 && _step < _stepCount - 1)
-                        AppButton.text(
-                          onPressed: _back,
-                          label: l10n.commonBack,
-                        ),
-                      const Spacer(),
-                      AppButton.primary(
-                        onPressed: _canContinue ? _next : null,
-                        label: switch (_step) {
-                          0 => l10n.onboardingStart,
-                          3 => l10n.onboardingEnter,
-                          _ => l10n.commonNext,
-                        },
-                      ),
-                    ],
-                  ),
+                  _bottomBar(context),
                 ],
               ),
             ),
@@ -236,26 +217,77 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     );
   }
 
+  /// 欢迎页和完成页只有一个按钮，居中；表单步骤是「返回」在左、「下一步」在右。
+  Widget _bottomBar(BuildContext context) {
+    final l10n = context.l10n;
+    final label = switch (_step) {
+      0 => l10n.onboardingStart,
+      3 => l10n.onboardingEnter,
+      _ => l10n.commonNext,
+    };
+    final onlyButton = _step == 0 || _step == _stepCount - 1;
+    if (onlyButton) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSizes.primaryActionMaxWidth,
+          ),
+          child: AppButton.primary(
+            expand: true,
+            onPressed: _canContinue ? _next : null,
+            label: label,
+          ),
+        ),
+      );
+    }
+    return Row(
+      children: [
+        AppButton.text(onPressed: _back, label: l10n.commonBack),
+        const Spacer(),
+        AppButton.primary(onPressed: _canContinue ? _next : null, label: label),
+      ],
+    );
+  }
+
   Widget _welcome(BuildContext context) {
     final l10n = context.l10n;
+    final brand = context.tone(AppTone.brand);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          AppIcons.learn,
-          size: AppIconSizes.hero,
-          color: context.colors.primary,
+        PopIn(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: brand.container,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox.square(
+              dimension: AppIconSizes.hero,
+              child: Icon(
+                AppIcons.learn,
+                size: AppIconSizes.xl,
+                color: brand.onContainer,
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        Text(
-          l10n.onboardingWelcomeTitle,
-          style: context.textStyles.headlineMedium,
+        StaggerIn(
+          index: 1,
+          child: Text(
+            l10n.onboardingWelcomeTitle,
+            style: context.textStyles.headlineMedium,
+            textAlign: TextAlign.center,
+          ),
         ),
         const SizedBox(height: AppSpacing.m),
-        Text(
-          l10n.onboardingWelcomeMessage,
-          style: context.textStyles.bodyLarge,
-          textAlign: TextAlign.center,
+        StaggerIn(
+          index: 2,
+          child: Text(
+            l10n.onboardingWelcomeMessage,
+            style: context.textStyles.bodyLarge,
+            textAlign: TextAlign.center,
+          ),
         ),
       ],
     );
@@ -276,39 +308,63 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l10n.onboardingProfileTitle,
-          style: context.textStyles.headlineSmall,
+        StaggerIn(
+          index: 0,
+          child: Text(
+            l10n.onboardingProfileTitle,
+            style: context.textStyles.headlineSmall,
+          ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        AppTextField(
-          controller: _nickname,
-          maxLength: 12,
-          label: l10n.onboardingNickname,
-          hint: l10n.defaultNickname,
+        StaggerIn(
+          index: 1,
+          child: AppTextField(
+            controller: _nickname,
+            maxLength: 12,
+            label: l10n.onboardingNickname,
+            hint: l10n.defaultNickname,
+          ),
         ),
         const SizedBox(height: AppSpacing.l),
-        Text(l10n.onboardingGrade, style: context.textStyles.titleMedium),
+        StaggerIn(
+          index: 2,
+          child: Text(
+            l10n.onboardingGrade,
+            style: context.textStyles.titleMedium,
+          ),
+        ),
         const SizedBox(height: AppSpacing.s),
-        grid([
-          for (final grade in Grade.values)
-            ChoiceTile(
-              title: Text(l10n.gradeLabel(grade)),
-              selected: _grade == grade,
-              onTap: () => setState(() => _grade = grade),
-            ),
-        ]),
+        StaggerIn(
+          index: 3,
+          child: grid([
+            for (final grade in Grade.values)
+              ChoiceTile(
+                title: Text(l10n.gradeLabel(grade)),
+                selected: _grade == grade,
+                onTap: () => setState(() => _grade = grade),
+              ),
+          ]),
+        ),
         const SizedBox(height: AppSpacing.l),
-        Text(l10n.onboardingTextbook, style: context.textStyles.titleMedium),
+        StaggerIn(
+          index: 4,
+          child: Text(
+            l10n.onboardingTextbook,
+            style: context.textStyles.titleMedium,
+          ),
+        ),
         const SizedBox(height: AppSpacing.s),
-        grid([
-          for (final textbook in TextbookEdition.values)
-            ChoiceTile(
-              title: Text(l10n.textbookLabel(textbook)),
-              selected: _textbook == textbook,
-              onTap: () => setState(() => _textbook = textbook),
-            ),
-        ]),
+        StaggerIn(
+          index: 5,
+          child: grid([
+            for (final textbook in TextbookEdition.values)
+              ChoiceTile(
+                title: Text(l10n.textbookLabel(textbook)),
+                selected: _textbook == textbook,
+                onTap: () => setState(() => _textbook = textbook),
+              ),
+          ]),
+        ),
       ],
     );
   }
@@ -318,12 +374,21 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.onboardingParentTitle,
-          style: context.textStyles.headlineSmall,
+        StaggerIn(
+          index: 0,
+          child: Text(
+            l10n.onboardingParentTitle,
+            style: context.textStyles.headlineSmall,
+          ),
         ),
         const SizedBox(height: AppSpacing.s),
-        Text(l10n.onboardingParentMessage, style: context.textStyles.bodyLarge),
+        StaggerIn(
+          index: 1,
+          child: Text(
+            l10n.onboardingParentMessage,
+            style: context.textStyles.bodyLarge,
+          ),
+        ),
         const SizedBox(height: AppSpacing.xl),
         if (_pinSet)
           AppCallout(tone: AppTone.success, message: l10n.onboardingPinDone)
@@ -362,15 +427,22 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         // 里程碑：档案建好了，可以开始了
         const MilestoneBadge(),
         const SizedBox(height: AppSpacing.xl),
-        Text(
-          l10n.onboardingDoneTitle,
-          style: context.textStyles.headlineMedium,
+        StaggerIn(
+          index: 2,
+          child: Text(
+            l10n.onboardingDoneTitle,
+            style: context.textStyles.headlineMedium,
+            textAlign: TextAlign.center,
+          ),
         ),
         const SizedBox(height: AppSpacing.m),
-        Text(
-          l10n.onboardingDoneMessage,
-          style: context.textStyles.bodyLarge,
-          textAlign: TextAlign.center,
+        StaggerIn(
+          index: 3,
+          child: Text(
+            l10n.onboardingDoneMessage,
+            style: context.textStyles.bodyLarge,
+            textAlign: TextAlign.center,
+          ),
         ),
       ],
     );

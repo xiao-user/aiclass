@@ -165,6 +165,153 @@ void main() {
     });
   });
 
+  group('AppButton 长内容', () {
+    // 真题的选项常常是一整句话：按钮里的文字要能换行，不能冲出容器
+    const longLabel = '这是一句很长的话，用来检查按钮里的文字会不会自己换行而不是冲出屏幕';
+    const veryLongLabel = '$longLabel$longLabel$longLabel';
+
+    testWidgets('窄容器里长文字换行，按钮不超过容器宽度，没有溢出', (tester) async {
+      await pumpDesign(
+        tester,
+        const AppButton.outline(label: longLabel, onPressed: _noop),
+        width: 240,
+      );
+      expect(tester.takeException(), isNull, reason: '不应该有 RenderFlex 溢出');
+      expect(
+        tester.getSize(find.byType(AppButton)).width,
+        lessThanOrEqualTo(240),
+      );
+      final text = tester.getSize(find.text(longLabel));
+      expect(
+        text.height,
+        greaterThan(AppTheme.light().textTheme.labelLarge!.fontSize! * 1.5),
+        reason: '文字应该排成了不止一行',
+      );
+    });
+
+    testWidgets('带图标的长文字也能换行；图标仍在文字左边', (tester) async {
+      await pumpDesign(
+        tester,
+        const AppButton.secondary(
+          label: longLabel,
+          icon: AppIcons.check,
+          onPressed: _noop,
+        ),
+        width: 240,
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(AppButton)).width,
+        lessThanOrEqualTo(240),
+      );
+      expect(
+        tester.getCenter(find.byIcon(AppIcons.check)).dx,
+        lessThan(tester.getCenter(find.text(longLabel)).dx),
+      );
+    });
+
+    testWidgets('expand：撑满宽度，长文字换行', (tester) async {
+      await pumpDesign(
+        tester,
+        const AppButton.primary(
+          label: longLabel,
+          onPressed: _noop,
+          expand: true,
+        ),
+        width: 300,
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(AppButton)).width, 300);
+      expect(tester.getSize(find.byType(FButton)).width, 300);
+    });
+
+    testWidgets('文字很多行时按钮跟着变高，文字不贴边', (tester) async {
+      await pumpDesign(
+        tester,
+        const AppButton.outline(label: veryLongLabel, onPressed: _noop),
+        width: 200,
+      );
+      expect(tester.takeException(), isNull);
+      final button = tester.getRect(find.byType(FButton));
+      final text = tester.getRect(find.text(veryLongLabel));
+      expect(button.height, greaterThan(AppSizes.buttonLarge));
+      expect(
+        text.top - button.top,
+        greaterThanOrEqualTo(AppSpacing.xs),
+        reason: '上下留一点空白',
+      );
+      expect(button.bottom - text.bottom, greaterThanOrEqualTo(AppSpacing.xs));
+    });
+
+    testWidgets('一行就放得下的文字：高度和宽度不受影响', (tester) async {
+      await pumpDesign(
+        tester,
+        const AppButton.primary(label: '开始讲题', onPressed: _noop),
+      );
+      expect(tester.getSize(find.byType(FButton)).height, AppSizes.buttonLarge);
+      expect(
+        tester.getSize(find.text('开始讲题')).height,
+        lessThan(AppSizes.buttonLarge),
+      );
+    });
+
+    testWidgets('宽度没有上限的地方（横向滚动、不受约束的 Row）也不会抛异常，文字保持一行', (tester) async {
+      await pumpDesign(
+        tester,
+        const SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              AppButton.outline(label: longLabel, onPressed: _noop),
+              AppButton.text(label: '取消', onPressed: _noop),
+            ],
+          ),
+        ),
+        width: 240,
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.text(longLabel)).height,
+        lessThan(AppTheme.light().textTheme.labelLarge!.fontSize! * 1.5),
+        reason: '没有宽度上限时不换行，和以前一样',
+      );
+    });
+
+    testWidgets('加载中：长文字的按钮宽度也不变', (tester) async {
+      await pumpDesign(
+        tester,
+        const AppButton.primary(label: longLabel, onPressed: _noop),
+        width: 240,
+      );
+      final normal = tester.getSize(find.byType(FButton));
+      await pumpDesign(
+        tester,
+        const AppButton.primary(
+          label: longLabel,
+          onPressed: _noop,
+          loading: true,
+        ),
+        width: 240,
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(FButton)), normal);
+    });
+
+    testWidgets('字号放大到 130% 时，窄容器里的长文字仍然不溢出', (tester) async {
+      await pumpDesign(
+        tester,
+        const AppButton.outline(label: longLabel, onPressed: _noop),
+        width: 200,
+        textScaler: const TextScaler.linear(1.3),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(AppButton)).width,
+        lessThanOrEqualTo(200),
+      );
+    });
+  });
+
   group('AppButton 状态', () {
     testWidgets('禁用：点了没反应，并且外观和启用时不同', (tester) async {
       for (final kind in AppButtonKind.values) {

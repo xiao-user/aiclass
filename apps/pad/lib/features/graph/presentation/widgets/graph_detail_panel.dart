@@ -9,8 +9,9 @@ import '../../../../shared/domain/knowledge_point.dart';
 import '../../../learning/learning.dart';
 import '../../../practice/practice.dart';
 import '../graph_labels.dart';
+import 'skill_section.dart';
 
-/// 一个知识点的详情：状态和原因、最近 5 次、前置和后续、「练这个」。
+/// 一个知识点的详情：状态和原因、最近 5 次、前置和后续、本章的细分知识点、「练这个」。
 /// 横屏在右侧，竖屏在底部面板里。
 class GraphDetailPanel extends ConsumerWidget {
   const GraphDetailPanel({
@@ -19,12 +20,17 @@ class GraphDetailPanel extends ConsumerWidget {
     required this.snapshot,
     required this.onSelect,
     required this.onClose,
+    this.pinActions = false,
   });
 
   final KnowledgePoint point;
   final LearningSnapshot? snapshot;
   final ValueChanged<String> onSelect;
   final VoidCallback onClose;
+
+  /// true：详情在上面滚动，「练这个」和「打开这一章」钉在底部（横屏右边的面板，放在有限的高度里）；
+  /// false：全部排成一列（底部面板里，外面套滚动）。
+  final bool pinActions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,7 +48,7 @@ class GraphDetailPanel extends ConsumerWidget {
     // 前置里最弱的那个标"先补这个"
     final prerequisites = graph?.prerequisites(point.id) ?? const <String>[];
 
-    return Column(
+    final details = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
@@ -147,7 +153,13 @@ class GraphDetailPanel extends ConsumerWidget {
             ],
           ),
         ],
-        const SizedBox(height: AppSpacing.xl),
+        SkillSection(kpId: point.id),
+      ],
+    );
+
+    final actions = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         AppButton.primary(
           label: weak == null
               ? l10n.graphPanelPractice
@@ -159,6 +171,25 @@ class GraphDetailPanel extends ConsumerWidget {
           label: l10n.graphPanelOpenChapter,
           onPressed: () => context.push(AppRoutes.practiceKp(point.id)),
         ),
+      ],
+    );
+
+    if (pinActions) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: SingleChildScrollView(child: details)),
+          const SizedBox(height: AppSpacing.l),
+          actions,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        details,
+        const SizedBox(height: AppSpacing.xl),
+        actions,
       ],
     );
   }

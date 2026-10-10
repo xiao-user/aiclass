@@ -71,6 +71,7 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
+    - assets/art/
     - assets/data/
     - assets/sounds/
     - assets/web/

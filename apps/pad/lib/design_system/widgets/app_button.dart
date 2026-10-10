@@ -114,10 +114,12 @@ abstract final class AppButtonStyles {
         minWidth: AppSizes.buttonMinWidth,
         minHeight: size.height,
       ),
+      // 上下的空白只在文字换成好几行、撑高按钮时才看得出来；一行时按钮高度由最小高度决定
       padding: EdgeInsets.symmetric(
         horizontal: kind == AppButtonKind.text
             ? AppSpacing.m
             : size.horizontalPadding,
+        vertical: AppSpacing.xs,
       ),
       iconSize: size.iconSize,
     );
@@ -504,6 +506,10 @@ class AppButton extends StatelessWidget {
       style: style,
       onPress: callback,
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+      // forui 把内容放在一个 Row 里、不给它约束，文字永远排成一行（真题的选项常常是整句话，
+      // 会冲出按钮）。用 Flexible 包住：有宽度上限时文字换行，没有上限（横向滚动里）时和以前一样
+      builder: (context, style, textStyle, iconStyle, progressStyle, child) =>
+          Flexible(child: child!),
       child: body,
     );
     final guarded = loading ? AbsorbPointer(child: button) : button;

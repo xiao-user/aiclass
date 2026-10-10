@@ -1,11 +1,20 @@
 import 'package:aiclass_pad/app/router/app_routes.dart';
+import 'package:aiclass_pad/core/error/app_exception.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/features/mistakes/mistakes.dart';
 import 'package:aiclass_pad/features/practice/data/mock/mock_practice_bank.dart';
+import 'package:aiclass_pad/features/practice/data/mock/mock_practice_repository.dart';
+import 'package:aiclass_pad/features/practice/data/practice_providers.dart';
+import 'package:aiclass_pad/features/practice/domain/practice_models.dart';
+import 'package:aiclass_pad/features/practice/domain/practice_repository.dart';
 import 'package:aiclass_pad/features/practice/presentation/practice_flow_controller.dart';
+import 'package:aiclass_pad/shared/data/settings_providers.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
+import 'package:aiclass_pad/shared/domain/parent_settings.dart';
+import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
@@ -35,6 +44,74 @@ Future<void> answerCurrent(
     await h.tester.tap(find.text('检查'));
     await h.settle(10);
   }
+}
+
+/// 当前这一题所在知识点的模拟提示（L1、L2）。
+List<String> hintsOfCurrent(AppHarness h) {
+  final flow = h.container.read(practiceFlowProvider) as FlowActive;
+  return mockHints[mockBank.firstWhere((e) => e.id == flow.planned.id).kp]!;
+}
+
+/// 提示取不到（断网）的模拟题库：其余都和模拟服务一样。
+class _OfflineHints implements PracticeRepository {
+  _OfflineHints(this.inner);
+
+  final MockPracticeRepository inner;
+
+  @override
+  Future<PracticeHint> hint(String problemId, int level) =>
+      Future.error(const NetworkException('offline'));
+
+  @override
+  Future<List<PracticeSetPlan>> recommend(RecommendQuery query) =>
+      inner.recommend(query);
+
+  @override
+  Future<List<KpBankStat>> kpStats() => inner.kpStats();
+
+  @override
+  Future<ProblemPage> listProblems({
+    required String kp,
+    ProblemType? type,
+    int? difficulty,
+    int offset = 0,
+    int limit = 30,
+  }) => inner.listProblems(
+    kp: kp,
+    type: type,
+    difficulty: difficulty,
+    offset: offset,
+    limit: limit,
+  );
+
+  @override
+  Future<List<Problem>> problems(List<String> ids) => inner.problems(ids);
+
+  @override
+  Future<CheckResult> check(String problemId, PlayerAnswer answer) =>
+      inner.check(problemId, answer);
+}
+
+Future<AppHarness> startSession(
+  WidgetTester tester, {
+  Size size = const Size(1180, 820),
+  List<Override> overrides = const [],
+}) async {
+  final h = AppHarness(tester);
+  await h.start(size: size, overrides: overrides);
+  h.go(AppRoutes.practice);
+  await h.settle(20);
+  await tester.tap(find.text('开始'));
+  await h.settle(30);
+  return h;
+}
+
+/// 点「我不会」，再点面板里的这一行。
+Future<void> tapHelp(AppHarness h, String row) async {
+  await h.tester.tap(find.text('我不会'));
+  await h.settle(10);
+  await h.tester.tap(find.text(row));
+  await h.settle(20);
 }
 
 void main() {
@@ -77,14 +154,107 @@ void main() {
 
       await tester.tap(find.text('按章节'));
       await h.settle(20);
-      expect(find.text('八年级上册'), findsOneWidget);
+      // 每一章是一个块，块上写着"年级学期 · 章号"
+      expect(find.textContaining('八年级上册'), findsWidgets);
       expect(find.text('三角形'), findsOneWidget);
       // 默认是学生自己的年级
-      expect(find.text('七年级上册'), findsNothing);
+      expect(find.textContaining('七年级上册'), findsNothing);
       await tester.tap(find.text('七年级').first);
       await h.settle(20);
-      expect(find.text('七年级上册'), findsOneWidget);
+      expect(find.textContaining('七年级上册'), findsWidgets);
       expect(find.text('有理数'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('按章节：年级胶囊在顶带里；七年级 12 章一屏装得下、不滚动，环和章号都放得下', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(grade: Grade.grade7);
+      h.go('${AppRoutes.practice}?tab=chapters');
+      await h.settle(24);
+
+      expect(find.byType(HubBlock), findsNWidgets(12));
+      expect(
+        find.descendant(
+          of: find.byType(HubGrid),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsNothing,
+        reason: '块间隙加大之后，12 章也要装得下',
+      );
+      expect(
+        tester.getRect(find.text('七年级')).bottom,
+        lessThan(AppSizes.hubTopBarHeight),
+        reason: '年级胶囊在顶带里，不占舞台的竖向空间',
+      );
+      expect(find.textContaining('七年级上册'), findsWidgets);
+      expect(find.byType(HubMasteryRing), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await h.finish();
+    });
+
+    testWidgets('按章节：1176 × 706（华为平板，密度归一后）七年级 12 章也不滚动，不溢出', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(size: const Size(1176, 706), grade: Grade.grade7);
+      h.go('${AppRoutes.practice}?tab=chapters');
+      await h.settle(24);
+      expect(find.byType(HubBlock), findsNWidgets(12));
+      expect(
+        find.descendant(
+          of: find.byType(HubGrid),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsNothing,
+      );
+      // 块矮一些：放不下的小字先去掉，环和章名还在
+      expect(find.byType(HubMasteryRing), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await h.finish();
+    });
+
+    testWidgets('按章节：第一块的状态胶囊写全（"有把握"不被截成"有…"）', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(grade: Grade.grade7);
+      await h.practiced({
+        'm7a-rational': List.filled(6, PracticeOutcome.independent),
+      }, difficulty: 3);
+      h.go('${AppRoutes.practice}?tab=chapters');
+      await h.settle(24);
+      expect(find.text('有把握'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('按章节：选了别的年级，切到别的页签再回来还停在那个年级', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      h.go('${AppRoutes.practice}?tab=chapters');
+      await h.settle(24);
+      await tester.tap(find.text('九年级'));
+      await h.settle(20);
+      expect(find.textContaining('九年级上册'), findsWidgets);
+
+      await tester.tap(find.text('为你推荐'));
+      await h.settle(20);
+      expect(find.text('九年级'), findsNothing, reason: '胶囊只在「按章节」里');
+      await tester.tap(find.text('按章节'));
+      await h.settle(20);
+      expect(find.textContaining('九年级上册'), findsWidgets);
+      expect(find.textContaining('八年级上册'), findsNothing);
+      await h.finish();
+    });
+
+    testWidgets('按章节（窄窗）：年级胶囊在舞台上面单独一行，也能切年级', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(size: const Size(420, 860), grade: Grade.grade7);
+      h.go('${AppRoutes.practice}?tab=chapters');
+      await h.settle(24);
+      expect(
+        tester.getRect(find.text('七年级')).top,
+        greaterThan(AppSizes.hubTopBarHeight),
+        reason: '窄窗顶带放不下，胶囊在舞台上面',
+      );
+      await tester.tap(find.text('八年级'));
+      await h.settle(20);
+      expect(find.textContaining('八年级上册'), findsWidgets);
       await h.finish();
     });
 
@@ -307,6 +477,159 @@ void main() {
         (h.container.read(practiceFlowProvider) as FlowActive).canSubmit,
         isTrue,
       );
+      await h.finish();
+    });
+  });
+
+  group('给我一个提示', () {
+    testWidgets('「我不会」里有三条路；点「给我一个提示」：题目下面出来 L1，有"叮"的一声', (tester) async {
+      final h = await startSession(tester);
+      h.feedback.player.played.clear();
+
+      await tester.tap(find.text('我不会'));
+      await h.settle(10);
+      expect(find.text('给我一个提示'), findsOneWidget);
+      expect(find.text('只指方向，不告诉你答案'), findsOneWidget);
+      expect(find.text('AI 带我做这题'), findsOneWidget);
+      expect(find.text('跳过这题'), findsOneWidget);
+
+      await tester.tap(find.text('给我一个提示'));
+      await h.settle(20);
+      final hints = hintsOfCurrent(h);
+      expect(find.text('提示 L1'), findsOneWidget);
+      expect(find.textContaining(hints[0]), findsOneWidget);
+      expect(find.text('AI 生成'), findsOneWidget);
+      expect(find.text('再给一点提示'), findsOneWidget);
+      expect(h.feedback.player.sounds, contains(AppSound.hint));
+      // 还在这一题上，没进讲题
+      expect(find.text('检查'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('点「再给一点提示」：出来 L2，之后没有更多了', (tester) async {
+      final h = await startSession(tester);
+      await tapHelp(h, '给我一个提示');
+      await tester.tap(find.text('再给一点提示'));
+      await h.settle(20);
+
+      final hints = hintsOfCurrent(h);
+      expect(find.text('提示 L1'), findsOneWidget);
+      expect(find.text('提示 L2'), findsOneWidget);
+      expect(find.textContaining(hints[1]), findsOneWidget);
+      expect(find.text('再给一点提示'), findsNothing);
+
+      // 「我不会」里也不再有提示这一条
+      await tester.tap(find.text('我不会'));
+      await h.settle(10);
+      expect(find.text('给我一个提示'), findsNothing);
+      expect(find.text('再给一点提示'), findsNothing);
+      expect(find.text('AI 带我做这题'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('从「我不会」里要第二级：这一行写"再给一点提示"', (tester) async {
+      final h = await startSession(tester);
+      await tapHelp(h, '给我一个提示');
+      await tester.tap(find.text('我不会'));
+      await h.settle(10);
+      expect(find.text('再给一点提示'), findsNWidgets(2), reason: '面板里一行，题目下面一个按钮');
+      expect(find.text('点出关键的一步'), findsOneWidget);
+      await tester.tap(find.text('点出关键的一步'));
+      await h.settle(20);
+      expect(find.text('提示 L2'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('家长设成"严格"：只给 L1，没有「再给一点提示」', (tester) async {
+      final h = await startSession(
+        tester,
+        overrides: [
+          initialParentSettingsProvider.overrideWithValue(
+            const ParentSettings(hintStrictness: HintStrictness.strict),
+          ),
+        ],
+      );
+      await tapHelp(h, '给我一个提示');
+      expect(find.text('提示 L1'), findsOneWidget);
+      expect(find.text('再给一点提示'), findsNothing);
+      await tester.tap(find.text('我不会'));
+      await h.settle(10);
+      expect(find.text('给我一个提示'), findsNothing);
+      await h.finish();
+    });
+
+    testWidgets('用了提示做对：反馈条说"用提示做出来的"，进度条这一格是琥珀色（带帮助）', (tester) async {
+      final h = await startSession(tester);
+      await tapHelp(h, '给我一个提示');
+      await answerCurrent(h);
+
+      expect(find.text('答对了'), findsOneWidget);
+      expect(find.text('用提示做出来的，下次试试不用提示'), findsOneWidget);
+      expect(find.text('你自己想出来的，一个提示都没用'), findsNothing);
+      final segments = tester
+          .widget<SegmentedProgress>(find.byType(SegmentedProgress))
+          .segments;
+      expect(segments.first, SegmentState.helped);
+      // 提示卡片答完之后还在题目下面
+      expect(find.text('提示 L1'), findsOneWidget);
+      expect(find.text('再给一点提示'), findsNothing, reason: '判分之后不能再要');
+      await h.finish();
+    });
+
+    testWidgets('没用提示做对：还是"一个提示都没用"，这一格是绿色', (tester) async {
+      final h = await startSession(tester);
+      await answerCurrent(h);
+      expect(find.text('你自己想出来的，一个提示都没用'), findsOneWidget);
+      final segments = tester
+          .widget<SegmentedProgress>(find.byType(SegmentedProgress))
+          .segments;
+      expect(segments.first, SegmentState.success);
+      await h.finish();
+    });
+
+    testWidgets('换到下一题：提示清空', (tester) async {
+      final h = await startSession(tester);
+      await tapHelp(h, '给我一个提示');
+      await answerCurrent(h);
+      await tester.tap(find.text('继续'));
+      await h.settle(20);
+      expect(find.text('提示 L1'), findsNothing);
+      expect(find.text('检查'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('提示取不到（断网）：提示"没连上"，没有提示卡片，可以再试', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(
+        overrides: [
+          practiceRepositoryProvider.overrideWithValue(
+            _OfflineHints(MockPracticeRepository(latency: Duration.zero)),
+          ),
+        ],
+      );
+      h.go(AppRoutes.practice);
+      await h.settle(20);
+      await tester.tap(find.text('开始'));
+      await h.settle(30);
+
+      await tapHelp(h, '给我一个提示');
+      expect(find.text('没连上，提示取不到，再试一次'), findsOneWidget);
+      expect(find.text('提示 L1'), findsNothing);
+      expect(find.text('正在想提示…'), findsNothing);
+      // 这一级没算用过：「我不会」里还是"给我一个提示"
+      await tester.tap(find.text('我不会'));
+      await h.settle(10);
+      expect(find.text('给我一个提示'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('竖屏：提示在题目和作答区之间', (tester) async {
+      final h = await startSession(tester, size: const Size(834, 1194));
+      await tapHelp(h, '给我一个提示');
+      final hint = tester.getRect(find.text('提示 L1'));
+      final check = tester.getRect(find.text('检查'));
+      expect(hint.top, lessThan(check.top));
+      expect(find.text('提示 L1'), findsOneWidget);
       await h.finish();
     });
   });
