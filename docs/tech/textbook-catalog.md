@@ -109,4 +109,4 @@
 - 章：`no`、`name`、`kp`（本章各节 kp 的并集）、`verified`、`sections`；节：`no`（如 `"3.1"`）、`name`、`kp`、`verified`
 - `kp` 是现有 31 个章级知识点的 id，表示“这一章 / 节可能涉及哪些知识点”，是候选归属，不是精确到技能的归属；`verified` 只表示编号和标题核对过，不表示映射被批准。
 
-现在运行时不加载这两个文件：App 的 `pubspec.yaml` 里 `assets/data/` 只包含这一层，不递归，`textbooks/` 不会打进安装包。以后按教材版本显示章节、按章节练习时再接入（要在 `pubspec.yaml` 里补 `assets/data/textbooks/`），接入前看 `verified` 和 `mappingVerified` 决定能不能当真。
+**运行时（2026-10-10 起）**：`pubspec.yaml` 里补了 `assets/data/textbooks/`，客户端加载这两个文件（`shared/data/textbook_catalog.dart`），用在练习的「按教材目录看」里（[practice.md](../product/features/practice.md)）。因为 `verified` 和 `mappingVerified` 都不是全 true，界面上有三处照实写明：页面顶部常驻"目录是整理的草稿，章节对应的知识点没有经过教研审核"；每一册按它自己的 `verified` 标"已对照出版社目录"或"来自第三方目录，未核对"；不出现"已适配某版教材"这类说法。数据文件只读、App 不改它；改了目录、重新核对后只要更新 JSON（和 `verified`），界面跟着变。

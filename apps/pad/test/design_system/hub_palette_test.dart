@@ -76,12 +76,46 @@ void main() {
           _contrast(_over(HubPalette.onHubMuted, backdrop), backdrop),
           greaterThanOrEqualTo(_text),
         );
-        // 坞的底（深色玻璃）在背景上，小字落在它上面
-        final dock = _over(HubPalette.dockFill, backdrop);
-        expect(
-          _contrast(_over(HubPalette.onHubMuted, dock), dock),
-          greaterThanOrEqualTo(_text),
-        );
+      }
+    });
+
+    test('图谱的两层面板：节点区（后层）上的字 ≥ 4.5，前层面板（盖在后层上）上的字 ≥ 4.5', () {
+      for (final backdrop in [
+        HubPalette.backdropTop,
+        HubPalette.backdropBottom,
+      ]) {
+        final area = _over(HubPalette.panelFill, backdrop);
+        final front = _over(HubPalette.overlayFill, area);
+        for (final ground in [area, front]) {
+          expect(
+            _contrast(HubPalette.onHub, ground),
+            greaterThanOrEqualTo(_text),
+          );
+          expect(
+            _contrast(_over(HubPalette.onHubSecondary, ground), ground),
+            greaterThanOrEqualTo(_text),
+          );
+          expect(
+            _contrast(_over(HubPalette.onHubMuted, ground), ground),
+            greaterThanOrEqualTo(_text),
+          );
+        }
+      }
+    });
+
+    test('筛选块（白 10% 玻璃）里的深色胶囊（黑 24%）：白字 ≥ 4.5；选中的胶囊（白 22%）：白字 ≥ 4.5', () {
+      for (final backdrop in [
+        HubPalette.backdropTop,
+        HubPalette.backdropBottom,
+      ]) {
+        final block = _over(HubPalette.glassFill, backdrop);
+        for (final fill in [HubPalette.chipFill, HubPalette.selectedFill]) {
+          final pill = _over(fill, block);
+          expect(
+            _contrast(HubPalette.onHub, pill),
+            greaterThanOrEqualTo(_text),
+          );
+        }
       }
     });
 
@@ -101,17 +135,11 @@ void main() {
       }
     });
 
-    test('坞上的数字角标：蓝字在白底上 ≥ 4.5；AI 球上的图标 ≥ 3', () {
+    test('坞上的数字角标：蓝字在白底上 ≥ 4.5', () {
       expect(
         _contrast(HubHue.blue.deep, HubPalette.onHub),
         greaterThanOrEqualTo(_text),
       );
-      for (final stop in HubPalette.orb.skip(1)) {
-        expect(
-          _contrast(HubPalette.onOrb, stop),
-          greaterThanOrEqualTo(_graphic),
-        );
-      }
     });
 
     test('色相各不相同；渐变是浅端到深端', () {

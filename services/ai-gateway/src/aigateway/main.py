@@ -26,7 +26,7 @@ from .harness import Harness
 from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
 from .ops import RateLimiter, ReviewLog, UsageMeter
-from .practice import HintService, PracticeService, load_blocked
+from .practice import TAGS_FILE, HintService, PracticeService, load_blocked, load_skill_tags
 from .recognition.engines import DocumentEngine, FakeEngine, PaddleEngine
 from .recognition.files import FileStore
 from .recognition.service import (
@@ -88,6 +88,7 @@ def build_container(
         bank,
         knowledge,
         blocked=load_blocked(settings.data_dir / "practice" / "blocked.json"),
+        skill_tags=load_skill_tags(settings.bank_dir / TAGS_FILE),
         daily_cap=settings.practice_daily_problem_cap,
     )
     hints = HintService(

@@ -90,10 +90,8 @@ class AppListTile extends StatelessWidget {
       ),
     );
 
-    ShapeDecoration fill(Color? color) => ShapeDecoration(
-      color: color,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.control),
-    );
+    ShapeDecoration fill(Color? color) =>
+        ShapeDecoration(color: color, shape: AppShapes.control);
 
     if (onTap == null) {
       return DecoratedBox(

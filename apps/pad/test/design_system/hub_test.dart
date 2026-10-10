@@ -385,70 +385,116 @@ void main() {
   });
 
   group('留白（HubInsets）', () {
+    // 宽度决定横向和块间隙的档，高度（是否 ≥ hubRoomyHeight）决定竖向的档
+    const widths = [500.0, 700.0, 1000.0, 1400.0];
+    const heights = [600.0, 700.0, 800.0, 1000.0];
+
     test('外边距 ≥ 块间隙 ≥ 块内边距（16）：每一档都是这样', () {
-      for (final size in WindowSizeClass.values) {
-        expect(
-          HubInsets.horizontal(size),
-          greaterThanOrEqualTo(HubInsets.gap(size)),
-          reason: '$size',
-        );
-        expect(
-          HubInsets.gap(size),
-          greaterThanOrEqualTo(AppSpacing.l),
-          reason: '$size',
-        );
+      for (final width in widths) {
+        for (final height in heights) {
+          final insets = HubInsets.resolve(Size(width, height));
+          expect(
+            insets.horizontal,
+            greaterThanOrEqualTo(insets.gap),
+            reason: '$width × $height',
+          );
+          expect(
+            insets.gap,
+            greaterThanOrEqualTo(AppSpacing.l),
+            reason: '$width × $height',
+          );
+        }
       }
     });
 
-    test('数值：块间隙 24、左右 32、顶带到块 16、块到坞 24（compact 各收一级）', () {
-      for (final size in [
-        WindowSizeClass.medium,
-        WindowSizeClass.expanded,
-        WindowSizeClass.large,
-      ]) {
-        expect(HubInsets.gap(size), AppSpacing.xl, reason: '$size');
-        expect(HubInsets.horizontal(size), AppSpacing.xxl, reason: '$size');
-        expect(HubInsets.top(size), AppSpacing.l, reason: '$size');
-        expect(HubInsets.bottom(size), AppSpacing.xl, reason: '$size');
+    test('数值：窗口够高顶带到块、块到坞各 32；矮一点各收到 24；compact 各收一级', () {
+      for (final width in [700.0, 1000.0, 1400.0]) {
+        final roomy = HubInsets.resolve(Size(width, 800));
+        expect(roomy.gap, AppSpacing.xl, reason: '$width');
+        expect(roomy.horizontal, AppSpacing.xxl, reason: '$width');
+        expect(roomy.top, AppSpacing.xxl, reason: '$width');
+        expect(roomy.bottom, AppSpacing.xxl, reason: '$width');
+        final short = HubInsets.resolve(Size(width, 706));
+        expect(short.gap, AppSpacing.xl, reason: '$width');
+        expect(short.horizontal, AppSpacing.xxl, reason: '$width');
+        expect(short.top, AppSpacing.xl, reason: '$width');
+        expect(short.bottom, AppSpacing.xl, reason: '$width');
       }
-      const compact = WindowSizeClass.compact;
-      expect(HubInsets.gap(compact), AppSpacing.l);
-      expect(HubInsets.horizontal(compact), AppSpacing.l);
-      expect(HubInsets.top(compact), AppSpacing.m);
-      expect(HubInsets.bottom(compact), AppSpacing.l);
+      final compactRoomy = HubInsets.resolve(const Size(500, 900));
+      expect(compactRoomy.gap, AppSpacing.l);
+      expect(compactRoomy.horizontal, AppSpacing.l);
+      expect(compactRoomy.top, AppSpacing.l);
+      expect(compactRoomy.bottom, AppSpacing.xl);
+      final compactShort = HubInsets.resolve(const Size(500, 700));
+      expect(compactShort.top, AppSpacing.m);
+      expect(compactShort.bottom, AppSpacing.l);
+    });
+
+    test('竖向的档只看窗口高度是否 ≥ hubRoomyHeight（760）', () {
+      const above = Size(1180, 760);
+      const below = Size(1180, 759);
+      expect(HubInsets.resolve(above).top, AppSpacing.xxl);
+      expect(HubInsets.resolve(below).top, AppSpacing.xl);
     });
 
     test('舞台的四周边距由这四个值组成', () {
-      for (final size in WindowSizeClass.values) {
-        expect(
-          HubInsets.stage(size),
-          EdgeInsets.fromLTRB(
-            HubInsets.horizontal(size),
-            HubInsets.top(size),
-            HubInsets.horizontal(size),
-            HubInsets.bottom(size),
-          ),
-        );
+      for (final width in widths) {
+        for (final height in heights) {
+          final insets = HubInsets.resolve(Size(width, height));
+          expect(
+            insets.stage,
+            EdgeInsets.fromLTRB(
+              insets.horizontal,
+              insets.top,
+              insets.horizontal,
+              insets.bottom,
+            ),
+          );
+        }
       }
     });
 
-    test('竖向让出的空间：1180 × 820 的舞台高 596，各设备装得下两行最小高度的块', () {
-      // 舞台高 = 窗口高 − 顶带 72 − 舞台上下边距 − 坞 88 − 坞到底边（= 舞台下边距）
-      double stageHeight(double windowHeight) =>
-          windowHeight -
-          AppSizes.hubTopBarHeight -
-          HubInsets.top(WindowSizeClass.expanded) -
-          2 * HubInsets.bottom(WindowSizeClass.expanded) -
-          AppSizes.hubDockHeight;
-      expect(stageHeight(820), 596);
-      final twoRows =
-          2 * AppSizes.hubBlockMinHeight +
-          HubInsets.gap(WindowSizeClass.expanded);
-      for (final height in [820.0, 744.0, 706.0, 768.0, 600.0]) {
+    testWidgets('HubInsets.of 按窗口大小取档（和 resolve 一致）', (tester) async {
+      late HubInsets seen;
+      await pumpHub(
+        tester,
+        Builder(
+          builder: (context) {
+            seen = HubInsets.of(context);
+            return const SizedBox.shrink();
+          },
+        ),
+        size: const Size(1176, 706),
+      );
+      expect(seen.stage, HubInsets.resolve(const Size(1176, 706)).stage);
+    });
+
+    test('竖向让出的空间：1180 × 820 的舞台高 576，各设备装得下两行最小高度的块', () {
+      // 舞台高 = 窗口高 − 顶带 72 − 舞台上下边距 − 坞 76 − 坞到底边（= 舞台下边距）
+      double stageHeight(Size window) {
+        final insets = HubInsets.resolve(window);
+        return window.height -
+            AppSizes.hubTopBarHeight -
+            insets.top -
+            2 * insets.bottom -
+            AppSizes.hubDockHeight;
+      }
+
+      expect(stageHeight(const Size(1180, 820)), 576);
+      expect(stageHeight(const Size(1176, 706)), 486);
+      for (final window in const [
+        Size(1180, 820),
+        Size(1133, 744),
+        Size(1176, 706),
+        Size(1024, 768),
+        Size(1280, 800),
+      ]) {
+        final twoRows =
+            2 * AppSizes.hubBlockMinHeight + HubInsets.resolve(window).gap;
         expect(
-          stageHeight(height),
+          stageHeight(window),
           greaterThanOrEqualTo(twoRows),
-          reason: '$height',
+          reason: '$window',
         );
       }
     });
@@ -476,9 +522,15 @@ void main() {
       expect(find.byType(SingleChildScrollView), findsNothing);
     });
 
-    for (final size in [const Size(1180, 820), const Size(820, 1180)]) {
+    for (final size in [
+      const Size(1180, 820),
+      const Size(820, 1180),
+      const Size(1176, 706),
+    ]) {
+      final insets = HubInsets.resolve(size);
       testWidgets('留白 ${size.width.round()} × ${size.height.round()}：'
-          '块与块 24、左右 32、顶带到块 16、块到屏幕底边（坞的位置）24', (tester) async {
+          '块与块 24、左右 32、顶带到块 ${insets.top.round()}、'
+          '块到屏幕底边（坞的位置）${insets.bottom.round()}', (tester) async {
         await pumpHub(tester, stage(5), size: size);
         final rects = [
           for (final b in tester.widgetList<HubBlock>(find.byType(HubBlock)))
@@ -501,29 +553,34 @@ void main() {
         );
         expect(
           rects.map((r) => r.top).reduce(math.min),
-          closeTo(AppSpacing.l, 0.01),
+          closeTo(insets.top, 0.01),
         );
         expect(
           rects.map((r) => r.bottom).reduce(math.max),
-          closeTo(size.height - AppSpacing.xl, 0.01),
+          closeTo(size.height - insets.bottom, 0.01),
         );
       });
     }
 
-    testWidgets('compact 的留白各收一级：间隙 16、左右 16、上 12、下 16', (tester) async {
-      const size = Size(420, 860);
-      await pumpHub(tester, stage(2, hero: false), size: size);
-      expect(find.byType(SingleChildScrollView), findsNothing);
-      final rects = [
-        for (final b in tester.widgetList<HubBlock>(find.byType(HubBlock)))
-          tester.getRect(find.byWidget(b)),
-      ];
-      expect(_gapsBetween(rects).single, closeTo(AppSpacing.l, 0.01));
-      expect(rects.first.left, closeTo(AppSpacing.l, 0.01));
-      expect(rects.first.right, closeTo(size.width - AppSpacing.l, 0.01));
-      expect(rects.first.top, closeTo(AppSpacing.m, 0.01));
-      expect(rects.last.bottom, closeTo(size.height - AppSpacing.l, 0.01));
-    });
+    for (final (size, top, bottom) in [
+      (const Size(420, 860), AppSpacing.l, AppSpacing.xl),
+      (const Size(420, 700), AppSpacing.m, AppSpacing.l),
+    ]) {
+      testWidgets('compact 的留白各收一级（${size.height.round()} 高）：'
+          '间隙 16、左右 16、上 ${top.round()}、下 ${bottom.round()}', (tester) async {
+        await pumpHub(tester, stage(2, hero: false), size: size);
+        expect(find.byType(SingleChildScrollView), findsNothing);
+        final rects = [
+          for (final b in tester.widgetList<HubBlock>(find.byType(HubBlock)))
+            tester.getRect(find.byWidget(b)),
+        ];
+        expect(_gapsBetween(rects).single, closeTo(AppSpacing.l, 0.01));
+        expect(rects.first.left, closeTo(AppSpacing.l, 0.01));
+        expect(rects.first.right, closeTo(size.width - AppSpacing.l, 0.01));
+        expect(rects.first.top, closeTo(top, 0.01));
+        expect(rects.last.bottom, closeTo(size.height - bottom, 0.01));
+      });
+    }
 
     testWidgets('窄窗 + "特大"字号放不下：才出现滚动，而且不溢出', (tester) async {
       await pumpHub(
@@ -593,8 +650,8 @@ void main() {
       expect(gaps.reduce(math.min), closeTo(AppSpacing.xl, 0.01));
       expect(
         rects.map((r) => r.bottom).reduce(math.max),
-        closeTo(820 - AppSpacing.xl, 0.01),
-        reason: '最后一排到窗口底边（坞的位置）也是 24',
+        closeTo(820 - HubInsets.resolve(const Size(1180, 820)).bottom, 0.01),
+        reason: '最后一排到窗口底边（坞的位置）是 HubInsets.bottom（32）',
       );
     });
 
@@ -641,7 +698,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('背景是色相的渐变，圆角是 28', (tester) async {
+    testWidgets('背景是色相的渐变，圆角是 28 的超椭圆，没有描边', (tester) async {
       await pumpHub(
         tester,
         Center(
@@ -667,15 +724,29 @@ void main() {
       expect(gradient.colors, [HubHue.coral.light, HubHue.coral.deep]);
       expect(
         tester
-            .widget<ClipRRect>(
+            .widget<ClipRSuperellipse>(
               find.descendant(
                 of: find.byType(HubBlock),
-                matching: find.byType(ClipRRect),
+                matching: find.byType(ClipRSuperellipse),
               ),
             )
             .borderRadius,
         AppRadii.hubBlock,
       );
+      // 光晕在外面的阴影里；形状本身没有描边
+      final glow = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: find.byType(HubBlock),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((d) => d.decoration)
+          .whereType<ShapeDecoration>()
+          .first;
+      expect(glow.shape, isA<RoundedSuperellipseBorder>());
+      expect((glow.shape as RoundedSuperellipseBorder).side, BorderSide.none);
+      expect(glow.shadows, isNotEmpty);
     });
 
     testWidgets('块够宽才放插图，窄了就不放', (tester) async {
@@ -685,9 +756,9 @@ void main() {
           height: 200,
           child: const HubBlock(
             hue: HubHue.teal,
-            title: '拍题',
+            title: '练习册',
             subtitle: '说明',
-            art: AssetSlot(ArtSlots.homeCapture),
+            art: AssetSlot(ArtSlots.homeNextStep),
           ),
         ),
       );
@@ -970,61 +1041,110 @@ void main() {
     Widget dock({
       int selected = 0,
       ValueChanged<int>? onSelected,
-      VoidCallback? onOrb,
+      ValueNotifier<double>? position,
     }) => Align(
       alignment: Alignment.bottomCenter,
       child: HubDock(
         destinations: destinations,
         selectedIndex: selected,
         onSelected: onSelected ?? (_) {},
-        orbLabel: '拍题',
-        onOrbPressed: onOrb ?? () {},
+        position: position,
       ),
     );
 
-    testWidgets('五个目的地 + AI 球；宽窗里长条不超过最大宽度', (tester) async {
+    /// 第 [i] 个方块（图标）实际画出来的大小：缩放之后的。
+    double tileExtent(WidgetTester tester, IconData icon) =>
+        tester.getRect(find.byIcon(icon)).width;
+
+    testWidgets('五个目的地；没有外层的长条（没有背景模糊）；宽窗里不超过最大宽度', (tester) async {
       await pumpHub(tester, dock());
-      for (final label in ['学习', '练习', '图谱', '错题本', '我的', '拍题']) {
+      for (final label in ['学习', '练习', '图谱', '错题本', '我的']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
+      expect(find.byType(BackdropFilter), findsNothing);
+      final size = tester.getSize(find.byType(HubDock));
+      expect(size.width, lessThanOrEqualTo(1180));
+      expect(size.height, greaterThanOrEqualTo(AppSizes.hubDockHeight));
+      final first = tester.getRect(find.text('学习'));
+      final last = tester.getRect(find.text('我的'));
       expect(
-        tester.getSize(find.byType(HubDock)).width,
-        lessThanOrEqualTo(1180),
+        last.right - first.left,
+        lessThanOrEqualTo(AppSizes.hubDockMaxWidth),
       );
-      final bar = tester.getSize(find.byType(BackdropFilter));
-      expect(
-        bar.width,
-        lessThanOrEqualTo(AppSizes.hubDockMaxWidth - AppSizes.hubOrb),
-      );
-      expect(bar.height, greaterThanOrEqualTo(AppSizes.hubDockHeight));
     });
 
-    testWidgets('点一项：回调带序号、有 tab 反馈；点 AI 球：回调、press 反馈', (tester) async {
+    testWidgets('没有拍题球；点一项：回调带序号、有 tab 反馈', (tester) async {
       final recorder = RecordedFeedback();
       int? picked;
-      var orb = 0;
       await pumpHub(
         tester,
-        dock(onSelected: (i) => picked = i, onOrb: () => orb++),
+        dock(onSelected: (i) => picked = i),
         feedback: recorder,
       );
+      expect(find.text('拍题'), findsNothing);
       await tapAndWait(tester, find.text('错题本'));
       expect(picked, 3);
-      await tapAndWait(tester, find.text('拍题'));
-      expect(orb, 1);
-      expect(recorder.events, [FeedbackEvent.tab, FeedbackEvent.press]);
+      expect(recorder.events, [FeedbackEvent.tab]);
     });
 
-    testWidgets('选中的小字加粗；数字角标是白底蓝字，没有数量的不显示', (tester) async {
+    testWidgets('选中和没选中只差大小：小字的颜色和字重都不变；数字角标是白底蓝字', (tester) async {
       await pumpHub(tester, dock(selected: 2));
-      expect(styleOf(tester, find.text('图谱')).fontWeight, FontWeight.w700);
-      expect(styleOf(tester, find.text('学习')).fontWeight, FontWeight.w500);
+      for (final label in ['图谱', '学习']) {
+        final style = styleOf(tester, find.text(label));
+        expect(style.fontWeight, isNot(FontWeight.w700), reason: label);
+        expect(style.color, HubPalette.onHubMuted, reason: label);
+      }
       expect(find.text('6'), findsOneWidget);
       expect(styleOf(tester, find.text('6')).color, HubHue.blue.deep);
       expect(find.text('0'), findsNothing);
     });
 
-    testWidgets('读屏：每项读名字并报告选中；球读"拍题"；触控 ≥ 48', (tester) async {
+    testWidgets('选中的方块满尺寸，其余缩到 86%（没有光圈、发光和描边）', (tester) async {
+      await pumpHub(tester, dock(selected: 2));
+      final selected = tileExtent(tester, AppIcons.knowledge);
+      final other = tileExtent(tester, AppIcons.learn);
+      expect(other / selected, closeTo(HubDock.unselectedScale, 0.01));
+      // 方块自己：渐变超椭圆，没有描边、没有阴影
+      final tile =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .ancestor(
+                          of: find.byIcon(AppIcons.knowledge),
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as ShapeDecoration;
+      expect(tile.shape, isA<RoundedSuperellipseBorder>());
+      expect((tile.shape as RoundedSuperellipseBorder).side, BorderSide.none);
+      expect(tile.shadows, anyOf(isNull, isEmpty));
+    });
+
+    testWidgets('方块的大小跟着翻页位置连续变化：1.5 时第二、第三个一样大', (tester) async {
+      final position = ValueNotifier<double>(1);
+      addTearDown(position.dispose);
+      await pumpHub(tester, dock(selected: 1, position: position));
+      final full = tileExtent(tester, AppIcons.practice);
+      expect(
+        tileExtent(tester, AppIcons.knowledge) / full,
+        closeTo(0.86, 0.01),
+      );
+      position.value = 1.5;
+      await tester.pump();
+      const half = (1 + HubDock.unselectedScale) / 2;
+      expect(tileExtent(tester, AppIcons.practice) / full, closeTo(half, 0.01));
+      expect(
+        tileExtent(tester, AppIcons.knowledge) / full,
+        closeTo(half, 0.01),
+      );
+      position.value = 2;
+      await tester.pump();
+      expect(tileExtent(tester, AppIcons.knowledge), closeTo(full, 0.01));
+    });
+
+    testWidgets('读屏：每项读名字并报告选中；触控 ≥ 48', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpHub(tester, dock(selected: 1));
       final practice = semanticsOf(tester, find.bySemanticsLabel('练习'));
@@ -1038,22 +1158,10 @@ void main() {
         ).flagsCollection.isSelected.toBoolOrNull(),
         isFalse,
       );
-      expect(
-        semanticsOf(
-          tester,
-          find.bySemanticsLabel('拍题'),
-        ).flagsCollection.isButton,
-        isTrue,
-      );
-      // 方块是静态的 FTappable，AI 球带按压动画（AnimatedTappable）
-      for (final label in ['学习', '拍题']) {
+      for (final label in ['学习', '我的']) {
         final tappable = find.ancestor(
           of: find.text(label),
-          matching: find.byWidgetPredicate(
-            (w) =>
-                w is FTappable ||
-                w.runtimeType.toString() == 'AnimatedTappable',
-          ),
+          matching: find.byType(FTappable),
         );
         expect(
           tester.getSize(tappable).height,
@@ -1064,13 +1172,12 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('compact：方块缩小、球不写字（但读屏仍读"拍题"）', (tester) async {
-      final handle = tester.ensureSemantics();
+    testWidgets('compact：方块缩小，小字还在', (tester) async {
+      await pumpHub(tester, dock());
+      final regular = tileExtent(tester, AppIcons.learn);
       await pumpHub(tester, dock(), size: const Size(400, 800));
-      expect(find.text('拍题'), findsNothing);
-      expect(find.bySemanticsLabel('拍题'), findsOneWidget);
       expect(find.text('学习'), findsOneWidget);
-      handle.dispose();
+      expect(tileExtent(tester, AppIcons.learn), lessThan(regular));
     });
 
     testWidgets('"特大"字号不溢出，坞随字号长高', (tester) async {
@@ -1109,7 +1216,7 @@ void main() {
                     ),
                   )
                   .decoration
-              as BoxDecoration;
+              as ShapeDecoration;
       expect(decoration.color, HubPalette.placeholderFill);
       expect(decoration.color!.a, lessThan(0.2), reason: '透明浅');
       handle.dispose();
@@ -1369,7 +1476,7 @@ void main() {
   });
 
   group('HubGlassCard', () {
-    testWidgets('玻璃底 + 细线；点一下有回调；选中时描边变白加粗', (tester) async {
+    testWidgets('玻璃底、超椭圆、没有描边；点一下有回调；选中时底更亮', (tester) async {
       var taps = 0;
       await pumpHub(
         tester,
@@ -1393,17 +1500,75 @@ void main() {
                   )
                   .decoration
               as ShapeDecoration;
-      expect(decorationOf('一行').color, HubPalette.glassFill);
-      final plain = decorationOf('一行').shape as RoundedRectangleBorder;
-      expect(plain.side.color, HubPalette.glassStroke);
-      final picked = decorationOf('选中的').shape as RoundedRectangleBorder;
-      expect(picked.side.color, HubPalette.onHub);
-      expect(picked.side.width, AppSizes.borderStrong);
+      final plain = decorationOf('一行');
+      expect(plain.color, HubPalette.glassFill);
+      expect(plain.shape, isA<RoundedSuperellipseBorder>());
+      expect((plain.shape as RoundedSuperellipseBorder).side, BorderSide.none);
+      expect(decorationOf('选中的').color, HubPalette.selectedFill);
+      expect(
+        (decorationOf('选中的').shape as RoundedSuperellipseBorder).side,
+        BorderSide.none,
+      );
 
       await tapAndWait(tester, find.text('一行'));
       expect(taps, 1);
       await tapAndWait(tester, find.text('只是展示'));
       expect(taps, 1);
+    });
+  });
+
+  group('HubPanel', () {
+    ShapeDecoration decorationOf(WidgetTester tester, String label) =>
+        tester
+                .widget<DecoratedBox>(
+                  find
+                      .ancestor(
+                        of: find.text(label),
+                        matching: find.byType(DecoratedBox),
+                      )
+                      .first,
+                )
+                .decoration
+            as ShapeDecoration;
+
+    testWidgets('三种质地：玻璃 / 深色玻璃 / 前层面板；都是超椭圆、没有描边，只有前层有投影', (tester) async {
+      await pumpHub(
+        tester,
+        const Column(
+          children: [
+            HubPanel(child: Text('玻璃')),
+            HubPanel(style: HubPanelStyle.deep, child: Text('深色')),
+            HubPanel(style: HubPanelStyle.overlay, child: Text('前层')),
+          ],
+        ),
+      );
+      final glass = decorationOf(tester, '玻璃');
+      final deep = decorationOf(tester, '深色');
+      final overlay = decorationOf(tester, '前层');
+      expect(glass.color, HubPalette.glassFill);
+      expect(deep.color, HubPalette.panelFill);
+      expect(overlay.color, HubPalette.overlayFill);
+      for (final d in [glass, deep, overlay]) {
+        expect(d.shape, isA<RoundedSuperellipseBorder>());
+        expect((d.shape as RoundedSuperellipseBorder).side, BorderSide.none);
+      }
+      expect(glass.shadows, anyOf(isNull, isEmpty));
+      expect(deep.shadows, anyOf(isNull, isEmpty));
+      expect(overlay.shadows, isNotEmpty);
+      // 前层的圆角比底下的块小：内层不大于外层
+      expect(
+        (overlay.shape as RoundedSuperellipseBorder).borderRadius,
+        AppRadii.card,
+      );
+      expect(
+        (deep.shape as RoundedSuperellipseBorder).borderRadius,
+        AppRadii.panel,
+      );
+    });
+
+    testWidgets('内容按形状裁剪（ClipRSuperellipse）', (tester) async {
+      await pumpHub(tester, const HubPanel(child: Text('内容')));
+      expect(find.byType(ClipRSuperellipse), findsOneWidget);
     });
   });
 }

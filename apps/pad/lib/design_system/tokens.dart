@@ -7,6 +7,7 @@ export 'tokens/icons.dart';
 export 'tokens/motion.dart';
 export 'tokens/palette.dart';
 export 'tokens/radii.dart';
+export 'tokens/shapes.dart';
 export 'tokens/sizes.dart';
 export 'tokens/spacing.dart';
 export 'tokens/typography.dart';

@@ -17,7 +17,8 @@ T _$identity<T>(T value) => value;
 mixin _$PlanReason {
 
 @JsonKey(unknownEnumValue: ReasonCode.weak) ReasonCode get code;/// 主要涉及的知识点。
- String? get kp;/// 它当前的掌握度（百分比）。
+ String? get kp;/// `skill` 时：练的是哪个细分知识点（细则）；它所在的章是 [kp]，[mastery] 是这一章的掌握度。
+ String? get skill;/// 它当前的掌握度（百分比）。
  int? get mastery;/// `prerequisite` 时：被这个前置拖累的下游知识点和它的掌握度。
  String? get otherKp; int? get otherMastery;
 /// Create a copy of PlanReason
@@ -33,20 +34,20 @@ $PlanReasonCopyWith<PlanReason> get copyWith => _$PlanReasonCopyWithImpl<PlanRea
 @override
 bool operator ==(Object other) {
   final _this = this as PlanReason;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlanReason&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.kp, _this.kp) || other.kp == _this.kp)&&(identical(other.mastery, _this.mastery) || other.mastery == _this.mastery)&&(identical(other.otherKp, _this.otherKp) || other.otherKp == _this.otherKp)&&(identical(other.otherMastery, _this.otherMastery) || other.otherMastery == _this.otherMastery));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlanReason&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.kp, _this.kp) || other.kp == _this.kp)&&(identical(other.skill, _this.skill) || other.skill == _this.skill)&&(identical(other.mastery, _this.mastery) || other.mastery == _this.mastery)&&(identical(other.otherKp, _this.otherKp) || other.otherKp == _this.otherKp)&&(identical(other.otherMastery, _this.otherMastery) || other.otherMastery == _this.otherMastery));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PlanReason;
-  return Object.hash(runtimeType,_this.code,_this.kp,_this.mastery,_this.otherKp,_this.otherMastery);
+  return Object.hash(runtimeType,_this.code,_this.kp,_this.skill,_this.mastery,_this.otherKp,_this.otherMastery);
 }
 
 @override
 String toString() {
   final _this = this as PlanReason;
-  return 'PlanReason(code: ${_this.code}, kp: ${_this.kp}, mastery: ${_this.mastery}, otherKp: ${_this.otherKp}, otherMastery: ${_this.otherMastery})';
+  return 'PlanReason(code: ${_this.code}, kp: ${_this.kp}, skill: ${_this.skill}, mastery: ${_this.mastery}, otherKp: ${_this.otherKp}, otherMastery: ${_this.otherMastery})';
 }
 
 
@@ -57,7 +58,7 @@ abstract mixin class $PlanReasonCopyWith<$Res>  {
   factory $PlanReasonCopyWith(PlanReason value, $Res Function(PlanReason) _then) = _$PlanReasonCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: ReasonCode.weak) ReasonCode code, String? kp, int? mastery, String? otherKp, int? otherMastery
+@JsonKey(unknownEnumValue: ReasonCode.weak) ReasonCode code, String? kp, String? skill, int? mastery, String? otherKp, int? otherMastery
 });
 
 
@@ -74,10 +75,11 @@ class _$PlanReasonCopyWithImpl<$Res>
 
 /// Create a copy of PlanReason
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? code = null,Object? kp = freezed,Object? mastery = freezed,Object? otherKp = freezed,Object? otherMastery = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? code = null,Object? kp = freezed,Object? skill = freezed,Object? mastery = freezed,Object? otherKp = freezed,Object? otherMastery = freezed,}) {
   return _then(PlanReason(
 code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
 as ReasonCode,kp: freezed == kp ? _self.kp : kp // ignore: cast_nullable_to_non_nullable
+as String?,skill: freezed == skill ? _self.skill : skill // ignore: cast_nullable_to_non_nullable
 as String?,mastery: freezed == mastery ? _self.mastery : mastery // ignore: cast_nullable_to_non_nullable
 as int?,otherKp: freezed == otherKp ? _self.otherKp : otherKp // ignore: cast_nullable_to_non_nullable
 as String?,otherMastery: freezed == otherMastery ? _self.otherMastery : otherMastery // ignore: cast_nullable_to_non_nullable
@@ -166,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ReasonCode.weak)  ReasonCode code,  String? kp,  int? mastery,  String? otherKp,  int? otherMastery)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ReasonCode.weak)  ReasonCode code,  String? kp,  String? skill,  int? mastery,  String? otherKp,  int? otherMastery)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PlanReason() when $default != null:
-return $default(_that.code,_that.kp,_that.mastery,_that.otherKp,_that.otherMastery);case _:
+return $default(_that.code,_that.kp,_that.skill,_that.mastery,_that.otherKp,_that.otherMastery);case _:
   return orElse();
 
 }
@@ -187,10 +189,10 @@ return $default(_that.code,_that.kp,_that.mastery,_that.otherKp,_that.otherMaste
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ReasonCode.weak)  ReasonCode code,  String? kp,  int? mastery,  String? otherKp,  int? otherMastery)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ReasonCode.weak)  ReasonCode code,  String? kp,  String? skill,  int? mastery,  String? otherKp,  int? otherMastery)  $default,) {final _that = this;
 switch (_that) {
 case _PlanReason():
-return $default(_that.code,_that.kp,_that.mastery,_that.otherKp,_that.otherMastery);case _:
+return $default(_that.code,_that.kp,_that.skill,_that.mastery,_that.otherKp,_that.otherMastery);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -207,10 +209,10 @@ return $default(_that.code,_that.kp,_that.mastery,_that.otherKp,_that.otherMaste
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: ReasonCode.weak)  ReasonCode code,  String? kp,  int? mastery,  String? otherKp,  int? otherMastery)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: ReasonCode.weak)  ReasonCode code,  String? kp,  String? skill,  int? mastery,  String? otherKp,  int? otherMastery)?  $default,) {final _that = this;
 switch (_that) {
 case _PlanReason() when $default != null:
-return $default(_that.code,_that.kp,_that.mastery,_that.otherKp,_that.otherMastery);case _:
+return $default(_that.code,_that.kp,_that.skill,_that.mastery,_that.otherKp,_that.otherMastery);case _:
   return null;
 
 }
@@ -222,12 +224,14 @@ return $default(_that.code,_that.kp,_that.mastery,_that.otherKp,_that.otherMaste
 @JsonSerializable()
 
 class _PlanReason implements PlanReason {
-  const _PlanReason({@JsonKey(unknownEnumValue: ReasonCode.weak) required this.code, this.kp, this.mastery, this.otherKp, this.otherMastery});
+  const _PlanReason({@JsonKey(unknownEnumValue: ReasonCode.weak) required this.code, this.kp, this.skill, this.mastery, this.otherKp, this.otherMastery});
   factory _PlanReason.fromJson(Map<String, dynamic> json) => _$PlanReasonFromJson(json);
 
 @override@JsonKey(unknownEnumValue: ReasonCode.weak) final  ReasonCode code;
 /// 主要涉及的知识点。
 @override final  String? kp;
+/// `skill` 时：练的是哪个细分知识点（细则）；它所在的章是 [kp]，[mastery] 是这一章的掌握度。
+@override final  String? skill;
 /// 它当前的掌握度（百分比）。
 @override final  int? mastery;
 /// `prerequisite` 时：被这个前置拖累的下游知识点和它的掌握度。
@@ -247,18 +251,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlanReason&&(identical(other.code, code) || other.code == code)&&(identical(other.kp, kp) || other.kp == kp)&&(identical(other.mastery, mastery) || other.mastery == mastery)&&(identical(other.otherKp, otherKp) || other.otherKp == otherKp)&&(identical(other.otherMastery, otherMastery) || other.otherMastery == otherMastery));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlanReason&&(identical(other.code, code) || other.code == code)&&(identical(other.kp, kp) || other.kp == kp)&&(identical(other.skill, skill) || other.skill == skill)&&(identical(other.mastery, mastery) || other.mastery == mastery)&&(identical(other.otherKp, otherKp) || other.otherKp == otherKp)&&(identical(other.otherMastery, otherMastery) || other.otherMastery == otherMastery));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,code,kp,mastery,otherKp,otherMastery);
+    return Object.hash(runtimeType,code,kp,skill,mastery,otherKp,otherMastery);
 }
 
 @override
 String toString() {
-    return 'PlanReason(code: $code, kp: $kp, mastery: $mastery, otherKp: $otherKp, otherMastery: $otherMastery)';
+    return 'PlanReason(code: $code, kp: $kp, skill: $skill, mastery: $mastery, otherKp: $otherKp, otherMastery: $otherMastery)';
 }
 
 
@@ -269,7 +273,7 @@ abstract mixin class _$PlanReasonCopyWith<$Res> implements $PlanReasonCopyWith<$
   factory _$PlanReasonCopyWith(_PlanReason value, $Res Function(_PlanReason) _then) = __$PlanReasonCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: ReasonCode.weak) ReasonCode code, String? kp, int? mastery, String? otherKp, int? otherMastery
+@JsonKey(unknownEnumValue: ReasonCode.weak) ReasonCode code, String? kp, String? skill, int? mastery, String? otherKp, int? otherMastery
 });
 
 
@@ -286,10 +290,11 @@ class __$PlanReasonCopyWithImpl<$Res>
 
 /// Create a copy of PlanReason
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? code = null,Object? kp = freezed,Object? mastery = freezed,Object? otherKp = freezed,Object? otherMastery = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? code = null,Object? kp = freezed,Object? skill = freezed,Object? mastery = freezed,Object? otherKp = freezed,Object? otherMastery = freezed,}) {
   return _then(_PlanReason(
 code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
 as ReasonCode,kp: freezed == kp ? _self.kp : kp // ignore: cast_nullable_to_non_nullable
+as String?,skill: freezed == skill ? _self.skill : skill // ignore: cast_nullable_to_non_nullable
 as String?,mastery: freezed == mastery ? _self.mastery : mastery // ignore: cast_nullable_to_non_nullable
 as int?,otherKp: freezed == otherKp ? _self.otherKp : otherKp // ignore: cast_nullable_to_non_nullable
 as String?,otherMastery: freezed == otherMastery ? _self.otherMastery : otherMastery // ignore: cast_nullable_to_non_nullable
@@ -605,7 +610,8 @@ as double,
 /// @nodoc
 mixin _$PracticeSetPlan {
 
- String get id;@JsonKey(unknownEnumValue: PracticeSetKind.mixed) PracticeSetKind get kind; String get focusKp; double get predictedSuccess; List<PlanReason> get reasons; List<PlannedProblem> get problems;
+ String get id;@JsonKey(unknownEnumValue: PracticeSetKind.mixed) PracticeSetKind get kind; String get focusKp; double get predictedSuccess; List<PlanReason> get reasons; List<PlannedProblem> get problems;/// 「练这个细则」的组：细则的 id，和这一组前面有几题标着它；别的组（和找不到标着它的题时）是 null 和 0。
+ String? get skill; int get skillMatched;
 /// Create a copy of PracticeSetPlan
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -619,20 +625,20 @@ $PracticeSetPlanCopyWith<PracticeSetPlan> get copyWith => _$PracticeSetPlanCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as PracticeSetPlan;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PracticeSetPlan&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.focusKp, _this.focusKp) || other.focusKp == _this.focusKp)&&(identical(other.predictedSuccess, _this.predictedSuccess) || other.predictedSuccess == _this.predictedSuccess)&&const DeepCollectionEquality().equals(other.reasons, _this.reasons)&&const DeepCollectionEquality().equals(other.problems, _this.problems));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PracticeSetPlan&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.focusKp, _this.focusKp) || other.focusKp == _this.focusKp)&&(identical(other.predictedSuccess, _this.predictedSuccess) || other.predictedSuccess == _this.predictedSuccess)&&const DeepCollectionEquality().equals(other.reasons, _this.reasons)&&const DeepCollectionEquality().equals(other.problems, _this.problems)&&(identical(other.skill, _this.skill) || other.skill == _this.skill)&&(identical(other.skillMatched, _this.skillMatched) || other.skillMatched == _this.skillMatched));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PracticeSetPlan;
-  return Object.hash(runtimeType,_this.id,_this.kind,_this.focusKp,_this.predictedSuccess,const DeepCollectionEquality().hash(_this.reasons),const DeepCollectionEquality().hash(_this.problems));
+  return Object.hash(runtimeType,_this.id,_this.kind,_this.focusKp,_this.predictedSuccess,const DeepCollectionEquality().hash(_this.reasons),const DeepCollectionEquality().hash(_this.problems),_this.skill,_this.skillMatched);
 }
 
 @override
 String toString() {
   final _this = this as PracticeSetPlan;
-  return 'PracticeSetPlan(id: ${_this.id}, kind: ${_this.kind}, focusKp: ${_this.focusKp}, predictedSuccess: ${_this.predictedSuccess}, reasons: ${_this.reasons}, problems: ${_this.problems})';
+  return 'PracticeSetPlan(id: ${_this.id}, kind: ${_this.kind}, focusKp: ${_this.focusKp}, predictedSuccess: ${_this.predictedSuccess}, reasons: ${_this.reasons}, problems: ${_this.problems}, skill: ${_this.skill}, skillMatched: ${_this.skillMatched})';
 }
 
 
@@ -643,7 +649,7 @@ abstract mixin class $PracticeSetPlanCopyWith<$Res>  {
   factory $PracticeSetPlanCopyWith(PracticeSetPlan value, $Res Function(PracticeSetPlan) _then) = _$PracticeSetPlanCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(unknownEnumValue: PracticeSetKind.mixed) PracticeSetKind kind, String focusKp, double predictedSuccess, List<PlanReason> reasons, List<PlannedProblem> problems
+ String id,@JsonKey(unknownEnumValue: PracticeSetKind.mixed) PracticeSetKind kind, String focusKp, double predictedSuccess, List<PlanReason> reasons, List<PlannedProblem> problems, String? skill, int skillMatched
 });
 
 
@@ -660,7 +666,7 @@ class _$PracticeSetPlanCopyWithImpl<$Res>
 
 /// Create a copy of PracticeSetPlan
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? focusKp = null,Object? predictedSuccess = null,Object? reasons = null,Object? problems = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? focusKp = null,Object? predictedSuccess = null,Object? reasons = null,Object? problems = null,Object? skill = freezed,Object? skillMatched = null,}) {
   return _then(PracticeSetPlan(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
@@ -668,7 +674,9 @@ as PracticeSetKind,focusKp: null == focusKp ? _self.focusKp : focusKp // ignore:
 as String,predictedSuccess: null == predictedSuccess ? _self.predictedSuccess : predictedSuccess // ignore: cast_nullable_to_non_nullable
 as double,reasons: null == reasons ? _self.reasons : reasons // ignore: cast_nullable_to_non_nullable
 as List<PlanReason>,problems: null == problems ? _self.problems : problems // ignore: cast_nullable_to_non_nullable
-as List<PlannedProblem>,
+as List<PlannedProblem>,skill: freezed == skill ? _self.skill : skill // ignore: cast_nullable_to_non_nullable
+as String?,skillMatched: null == skillMatched ? _self.skillMatched : skillMatched // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -753,10 +761,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(unknownEnumValue: PracticeSetKind.mixed)  PracticeSetKind kind,  String focusKp,  double predictedSuccess,  List<PlanReason> reasons,  List<PlannedProblem> problems)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(unknownEnumValue: PracticeSetKind.mixed)  PracticeSetKind kind,  String focusKp,  double predictedSuccess,  List<PlanReason> reasons,  List<PlannedProblem> problems,  String? skill,  int skillMatched)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PracticeSetPlan() when $default != null:
-return $default(_that.id,_that.kind,_that.focusKp,_that.predictedSuccess,_that.reasons,_that.problems);case _:
+return $default(_that.id,_that.kind,_that.focusKp,_that.predictedSuccess,_that.reasons,_that.problems,_that.skill,_that.skillMatched);case _:
   return orElse();
 
 }
@@ -774,10 +782,10 @@ return $default(_that.id,_that.kind,_that.focusKp,_that.predictedSuccess,_that.r
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(unknownEnumValue: PracticeSetKind.mixed)  PracticeSetKind kind,  String focusKp,  double predictedSuccess,  List<PlanReason> reasons,  List<PlannedProblem> problems)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(unknownEnumValue: PracticeSetKind.mixed)  PracticeSetKind kind,  String focusKp,  double predictedSuccess,  List<PlanReason> reasons,  List<PlannedProblem> problems,  String? skill,  int skillMatched)  $default,) {final _that = this;
 switch (_that) {
 case _PracticeSetPlan():
-return $default(_that.id,_that.kind,_that.focusKp,_that.predictedSuccess,_that.reasons,_that.problems);case _:
+return $default(_that.id,_that.kind,_that.focusKp,_that.predictedSuccess,_that.reasons,_that.problems,_that.skill,_that.skillMatched);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -794,10 +802,10 @@ return $default(_that.id,_that.kind,_that.focusKp,_that.predictedSuccess,_that.r
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(unknownEnumValue: PracticeSetKind.mixed)  PracticeSetKind kind,  String focusKp,  double predictedSuccess,  List<PlanReason> reasons,  List<PlannedProblem> problems)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(unknownEnumValue: PracticeSetKind.mixed)  PracticeSetKind kind,  String focusKp,  double predictedSuccess,  List<PlanReason> reasons,  List<PlannedProblem> problems,  String? skill,  int skillMatched)?  $default,) {final _that = this;
 switch (_that) {
 case _PracticeSetPlan() when $default != null:
-return $default(_that.id,_that.kind,_that.focusKp,_that.predictedSuccess,_that.reasons,_that.problems);case _:
+return $default(_that.id,_that.kind,_that.focusKp,_that.predictedSuccess,_that.reasons,_that.problems,_that.skill,_that.skillMatched);case _:
   return null;
 
 }
@@ -809,7 +817,7 @@ return $default(_that.id,_that.kind,_that.focusKp,_that.predictedSuccess,_that.r
 @JsonSerializable()
 
 class _PracticeSetPlan extends PracticeSetPlan {
-  const _PracticeSetPlan({required this.id, @JsonKey(unknownEnumValue: PracticeSetKind.mixed) required this.kind, required this.focusKp, required this.predictedSuccess,  List<PlanReason> reasons = const <PlanReason>[], required  List<PlannedProblem> problems}): _reasons = reasons,_problems = problems,super._();
+  const _PracticeSetPlan({required this.id, @JsonKey(unknownEnumValue: PracticeSetKind.mixed) required this.kind, required this.focusKp, required this.predictedSuccess,  List<PlanReason> reasons = const <PlanReason>[], required  List<PlannedProblem> problems, this.skill, this.skillMatched = 0}): _reasons = reasons,_problems = problems,super._();
   factory _PracticeSetPlan.fromJson(Map<String, dynamic> json) => _$PracticeSetPlanFromJson(json);
 
 @override final  String id;
@@ -830,6 +838,9 @@ class _PracticeSetPlan extends PracticeSetPlan {
   return EqualUnmodifiableListView(_problems);
 }
 
+/// 「练这个细则」的组：细则的 id，和这一组前面有几题标着它；别的组（和找不到标着它的题时）是 null 和 0。
+@override final  String? skill;
+@override@JsonKey() final  int skillMatched;
 
 /// Create a copy of PracticeSetPlan
 /// with the given fields replaced by the non-null parameter values.
@@ -844,18 +855,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PracticeSetPlan&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.focusKp, focusKp) || other.focusKp == focusKp)&&(identical(other.predictedSuccess, predictedSuccess) || other.predictedSuccess == predictedSuccess)&&const DeepCollectionEquality().equals(other.reasons, _reasons)&&const DeepCollectionEquality().equals(other.problems, _problems));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PracticeSetPlan&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.focusKp, focusKp) || other.focusKp == focusKp)&&(identical(other.predictedSuccess, predictedSuccess) || other.predictedSuccess == predictedSuccess)&&const DeepCollectionEquality().equals(other.reasons, _reasons)&&const DeepCollectionEquality().equals(other.problems, _problems)&&(identical(other.skill, skill) || other.skill == skill)&&(identical(other.skillMatched, skillMatched) || other.skillMatched == skillMatched));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,kind,focusKp,predictedSuccess,const DeepCollectionEquality().hash(_reasons),const DeepCollectionEquality().hash(_problems));
+    return Object.hash(runtimeType,id,kind,focusKp,predictedSuccess,const DeepCollectionEquality().hash(_reasons),const DeepCollectionEquality().hash(_problems),skill,skillMatched);
 }
 
 @override
 String toString() {
-    return 'PracticeSetPlan(id: $id, kind: $kind, focusKp: $focusKp, predictedSuccess: $predictedSuccess, reasons: $reasons, problems: $problems)';
+    return 'PracticeSetPlan(id: $id, kind: $kind, focusKp: $focusKp, predictedSuccess: $predictedSuccess, reasons: $reasons, problems: $problems, skill: $skill, skillMatched: $skillMatched)';
 }
 
 
@@ -866,7 +877,7 @@ abstract mixin class _$PracticeSetPlanCopyWith<$Res> implements $PracticeSetPlan
   factory _$PracticeSetPlanCopyWith(_PracticeSetPlan value, $Res Function(_PracticeSetPlan) _then) = __$PracticeSetPlanCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(unknownEnumValue: PracticeSetKind.mixed) PracticeSetKind kind, String focusKp, double predictedSuccess, List<PlanReason> reasons, List<PlannedProblem> problems
+ String id,@JsonKey(unknownEnumValue: PracticeSetKind.mixed) PracticeSetKind kind, String focusKp, double predictedSuccess, List<PlanReason> reasons, List<PlannedProblem> problems, String? skill, int skillMatched
 });
 
 
@@ -883,7 +894,7 @@ class __$PracticeSetPlanCopyWithImpl<$Res>
 
 /// Create a copy of PracticeSetPlan
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? focusKp = null,Object? predictedSuccess = null,Object? reasons = null,Object? problems = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? focusKp = null,Object? predictedSuccess = null,Object? reasons = null,Object? problems = null,Object? skill = freezed,Object? skillMatched = null,}) {
   return _then(_PracticeSetPlan(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
@@ -891,7 +902,9 @@ as PracticeSetKind,focusKp: null == focusKp ? _self.focusKp : focusKp // ignore:
 as String,predictedSuccess: null == predictedSuccess ? _self.predictedSuccess : predictedSuccess // ignore: cast_nullable_to_non_nullable
 as double,reasons: null == reasons ? _self._reasons : reasons // ignore: cast_nullable_to_non_nullable
 as List<PlanReason>,problems: null == problems ? _self._problems : problems // ignore: cast_nullable_to_non_nullable
-as List<PlannedProblem>,
+as List<PlannedProblem>,skill: freezed == skill ? _self.skill : skill // ignore: cast_nullable_to_non_nullable
+as String?,skillMatched: null == skillMatched ? _self.skillMatched : skillMatched // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

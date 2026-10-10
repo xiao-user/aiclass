@@ -169,6 +169,58 @@ async def test_recommend_rejects_nonsense(app):
             assert (await client.post("/v1/practice/recommend", json=body)).status_code == 422, body
 
 
+async def test_practicing_a_skill_marks_the_set_and_a_skill_without_problems_is_a_plain_chapter_set(
+    app,
+):
+    skill = "m9a-circle.perpendicular-diameter"
+    state = {"grade": "grade9", "kinds": ["chapter"], "kp": "m9a-circle", "size": 6}
+    async with client_for(app) as client:
+        got = (await client.post("/v1/practice/recommend", json={**state, "skill": skill})).json()
+        plain = (await client.post("/v1/practice/recommend", json=state)).json()
+        unknown = (
+            await client.post(
+                "/v1/practice/recommend", json={**state, "skill": "m9a-circle.no-such-skill"}
+            )
+        ).json()
+    (pset,) = got["sets"]
+    assert pset["skill"] == skill and pset["skillMatched"] == 6 and len(pset["problems"]) == 6
+    assert pset["reasons"] == [{"code": "skill", "kp": "m9a-circle", "skill": skill, "mastery": 40}]
+    # 题目的字段和以前一样，没有题干、答案
+    assert set(pset["problems"][0]) == {
+        "id",
+        "kp",
+        "focusKp",
+        "difficulty",
+        "type",
+        "figures",
+        "role",
+        "predicted",
+    }
+    assert not any(key in json.dumps(got) for key in (*SECRET_KEYS, '"stem"'))
+    # 整章的组、没有题标着的细则：不带 skill（和别的空字段一样不出现），skillMatched 是 0
+    for body in (plain, unknown):
+        (whole,) = body["sets"]
+        assert "skill" not in whole and whole["skillMatched"] == 0
+        assert all(reason["code"] != "skill" for reason in whole["reasons"])
+        assert {p["focusKp"] for p in whole["problems"]} == {"m9a-circle"}
+
+
+async def test_a_skill_is_only_for_chapter_sets(app):
+    state = {"grade": "grade9", "kinds": ["mixed"], "skill": "m9a-circle.perpendicular-diameter"}
+    async with client_for(app) as client:
+        got = (await client.post("/v1/practice/recommend", json=state)).json()
+        no_skill = {k: v for k, v in state.items() if k != "skill"}
+        plain = (await client.post("/v1/practice/recommend", json=no_skill)).json()
+    assert got == plain and all("skill" not in pset for pset in got["sets"])
+
+
+async def test_recommend_rejects_a_skill_that_is_not_text_or_is_far_too_long(app):
+    async with client_for(app) as client:
+        for skill in ("x" * 81, 5, ["m9a-circle.chord"]):
+            body = {"grade": "grade9", "kinds": ["chapter"], "kp": "m9a-circle", "skill": skill}
+            assert (await client.post("/v1/practice/recommend", json=body)).status_code == 422
+
+
 async def test_nothing_to_recommend_gives_empty_sets(app):
     async with client_for(app) as client:
         body = (

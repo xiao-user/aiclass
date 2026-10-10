@@ -59,7 +59,7 @@ typedef _Progress =
 /// 按钮样式的唯一来源：[AppButton]、[AppIconButton] 和 forui 主题里的按钮样式都从这里取，
 /// 所以即使有第三方组件里出现 forui 的按钮，外观也一致。
 abstract final class AppButtonStyles {
-  static const _shape = RoundedRectangleBorder(borderRadius: AppRadii.control);
+  static const ShapeBorder _shape = AppShapes.control;
 
   /// 某个 外观 + 语气 组合的（底色, 文字色）。底色为 null 表示透明。
   static (Color?, Color) colorsOf({
@@ -165,17 +165,13 @@ abstract final class AppButtonStyles {
                 : toneColors.accent,
           )
         : BorderSide.none;
-    final ShapeBorder idleShape = shape is RoundedRectangleBorder
-        ? RoundedRectangleBorder(borderRadius: shape.borderRadius, side: side)
-        : shape;
-    final ShapeBorder disabledShape = shape is RoundedRectangleBorder
-        ? RoundedRectangleBorder(
-            borderRadius: shape.borderRadius,
-            side: kind == AppButtonKind.outlined
-                ? BorderSide(color: disabledBg)
-                : BorderSide.none,
-          )
-        : shape;
+    final ShapeBorder idleShape = AppShapes.withSide(shape, side);
+    final ShapeBorder disabledShape = AppShapes.withSide(
+      shape,
+      kind == AppButtonKind.outlined
+          ? BorderSide(color: disabledBg)
+          : BorderSide.none,
+    );
 
     final decoration = _Decoration.from(
       ShapeDecoration(color: background, shape: idleShape, shadows: shadows),
@@ -243,9 +239,7 @@ abstract final class AppButtonStyles {
       tappableStyle: forui.style.tappableStyle,
       focusedOutlineStyle: FFocusedOutlineStyle(
         color: scheme.primary,
-        borderRadius: shape is RoundedRectangleBorder
-            ? shape.borderRadius
-            : AppRadii.control,
+        borderRadius: AppShapes.radiusOf(shape),
       ),
     );
   }

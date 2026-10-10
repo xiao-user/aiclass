@@ -17,16 +17,12 @@ class TutorInputBar extends StatefulWidget {
     required this.hint,
     required this.responding,
     required this.onSend,
-    this.onOpenScratchpad,
   });
 
   final AwaitingInput awaiting;
   final HintState hint;
   final bool responding;
   final SendInput onSend;
-
-  /// 竖屏 / 窄窗下草稿纸不常驻，从这里打开。
-  final VoidCallback? onOpenScratchpad;
 
   @override
   State<TutorInputBar> createState() => _TutorInputBarState();
@@ -180,12 +176,6 @@ class _TutorInputBarState extends State<TutorInputBar> {
                     StudentInput.command(command: command),
                     label,
                   ),
-                ),
-              if (widget.onOpenScratchpad != null)
-                AppChip(
-                  icon: AppIcons.handwrite,
-                  label: l10n.tutorScratchpad,
-                  onPressed: widget.onOpenScratchpad,
                 ),
             ],
           ),

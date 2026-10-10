@@ -5,6 +5,8 @@
                               C → E 方程(9) → F 二次函数(9)；G 概率(9) 没有前置
 """
 
+from dataclasses import replace
+
 from aigateway.content import KnowledgePoint
 from aigateway.practice.policy import Graph, Item, Recommender, Student, _View, stem_key
 from aigateway.protocol.practice import Reason
@@ -258,3 +260,201 @@ def test_reasons_are_codes_not_chinese_sentences():
     for reason in pset.reasons:
         assert reason.code in {"weak", "prerequisite", "probe", "review", "challenge", "diagnostic"}
         assert reason.kp is None or reason.kp in GRADE
+
+
+# ---------------------------------------------------------------- 练这个细则（题库的细分知识点标签）
+
+SKILL = "C.factor"
+
+# C 章 15 道题的标签：C0～C2 主要考 C.factor；C3～C5 主要考 C.cross、解答里用到 C.factor；
+# C6 主要考 C.cross；C7、C8 主要考 C.cross、解答里用到 C.helper（所以 C.helper 只有"用到"）；其余没有标签
+TAGS = {
+    **{f"C{i}": ("C.factor", ()) for i in (0, 1, 2)},
+    **{f"C{i}": ("C.cross", ("C.factor",)) for i in (3, 4, 5)},
+    "C6": ("C.cross", ()),
+    **{f"C{i}": ("C.cross", ("C.helper",)) for i in (7, 8)},
+}
+FACTOR_CORE = ["C0", "C1", "C2"]
+FACTOR_USES = ["C3", "C4", "C5"]
+FACTOR_ALL = {*FACTOR_CORE, *FACTOR_USES}
+
+
+def tagged_bank(mistagged=()) -> list[Item]:
+    items = []
+    for it in bank():
+        if it.id in mistagged:
+            it = replace(it, mistagged=True)  # 和网关一样：标错的题不带标签
+        elif it.id in TAGS:
+            it = replace(it, core=TAGS[it.id][0], uses=TAGS[it.id][1])
+        items.append(it)
+    return items
+
+
+# 因式分解 C 能力 0（50%），地基 B 很稳：目标难度最接近 1 档，其次 2、3 档
+STEADY = {"C": (0.0, 6), "B": (2.0, 9)}
+
+
+def practice_skill(skill, *, state=STEADY, size=6, items=None, seed=0, **student_options):
+    stu = student("grade8", state, **student_options)
+    items = tagged_bank() if items is None else items
+    return recommend(stu, ["chapter"], kp="C", skill=skill, size=size, items=items, seed=seed)
+
+
+def test_a_skill_set_takes_the_core_problems_first_then_the_ones_that_use_it_then_fills_up():
+    pset = one(practice_skill(SKILL, size=8))
+    ids = [p.id for p in pset.problems]
+    assert len(ids) == 8 and pset.kind == "chapter" and pset.focus_kp == "C"
+    # 每一层里面仍然按难度挑：这个学生最合适的是 1 档，然后 2 档、3 档
+    assert ids[:6] == [*FACTOR_CORE, *FACTOR_USES]
+    assert not FACTOR_ALL & set(ids[6:]) and len(set(ids)) == 8
+    assert pset.skill == SKILL and pset.skill_matched == 6
+    # 整章补的两题还是这一章的、还是 1 档（离目标最近）
+    assert all(p.kp == ["C"] and p.difficulty == 1 for p in pset.problems[6:])
+
+
+def test_inside_each_tier_the_difficulty_still_follows_the_student():
+    strong = {"C": (2.0, 8), "B": (2.4, 9)}
+    pset = one(practice_skill(SKILL, state=strong, size=6))
+    ids = [p.id for p in pset.problems]
+    # 能力高：难的先来（C2 是 3 档、C0 是 1 档）；用到它的也一样（C5 是 3 档）
+    assert ids[:3] == ["C2", "C1", "C0"] and ids[3:] == ["C5", "C4", "C3"]
+    assert pset.skill_matched == 6
+
+
+def test_a_skill_that_is_only_used_never_the_main_point_still_gets_its_problems_first():
+    pset = one(practice_skill("C.helper", size=5))
+    ids = [p.id for p in pset.problems]
+    assert ids[:2] == ["C7", "C8"] and pset.skill == "C.helper" and pset.skill_matched == 2
+    assert len(ids) == 5 and not {"C7", "C8"} & set(ids[2:])
+
+
+def test_the_skill_reason_comes_first_and_a_weak_foundation_is_pointed_out_after_it():
+    pset = one(practice_skill(SKILL))
+    assert pset.reasons == [Reason(code="skill", kp="C", skill=SKILL, mastery=50)]
+    weak_foundation = {"C": (0.0, 6), "B": (-0.6, 4)}
+    pset = one(practice_skill(SKILL, state=weak_foundation))
+    assert pset.reasons == [
+        Reason(code="skill", kp="C", skill=SKILL, mastery=50),
+        Reason(code="prerequisite", kp="B", mastery=35, other_kp="C", other_mastery=50),
+    ]
+
+
+def test_nothing_tagged_with_the_skill_gives_the_plain_chapter_set_and_says_so():
+    plain = one(practice_skill(None, size=6))
+    for skill in ("C.unknown", "C.", "C.helper-x"):
+        pset = one(practice_skill(skill, size=6))
+        assert pset.skill is None and pset.skill_matched == 0, skill
+        assert pset.kind == "chapter" and pset.focus_kp == "C" and len(pset.problems) == 6
+        assert pset.reasons == plain.reasons and all(r.code != "skill" for r in pset.reasons)
+        assert sorted(p.difficulty for p in pset.problems) == sorted(
+            p.difficulty for p in plain.problems
+        )
+
+
+def test_a_skill_that_belongs_to_another_chapter_or_is_no_skill_at_all_is_not_used():
+    for skill in ("B.factor", "CD.factor", "C", "factor", ""):
+        pset = one(practice_skill(skill))
+        assert pset.skill is None and pset.skill_matched == 0, skill
+        assert not any(r.code == "skill" for r in pset.reasons)
+    # 这一章的题解答里用到了别的章的细则（标签允许这样）：练那个细则不是练这一章，不当细则的组
+    uses_b = [
+        replace(it, uses=("B.ops",)) if it.id in ("C9", "C10") else it for it in tagged_bank()
+    ]
+    pset = one(practice_skill("B.ops", items=uses_b))
+    assert pset.skill is None and pset.skill_matched == 0
+    # 别的章的题上标了 C.factor 也不会被拿来练 C 章：只在这一章的题里选
+    stray = replace(
+        Item("B3", ("B",), 1, "choice", False, stem_key("别的章的一道题"), "grade7"),
+        core="B.ops",
+        uses=(SKILL,),
+    )
+    pset = one(practice_skill(SKILL, items=[*tagged_bank(), stray]))
+    assert "B3" not in {p.id for p in pset.problems}
+
+
+def test_problems_whose_chapter_label_is_wrong_never_join_a_skill_set_even_to_fill_up():
+    wrong = {"C0", "C1", "C2"}  # 主要考 C.factor 的三道题，题库给的 kp 标错了
+    usable = {i.id for i in tagged_bank() if i.kps == ("C",)} - wrong
+    pset = one(practice_skill(SKILL, size=12, items=tagged_bank(mistagged=wrong)))
+    ids = [p.id for p in pset.problems]
+    assert set(ids) == usable and len(ids) == 12  # 15 道里剩下的 12 道全在，标错的一道也没有
+    assert ids[:3] == FACTOR_USES and pset.skill_matched == 3  # 只剩"用到"的 3 道标着它
+
+
+def test_problems_already_done_are_skipped_inside_a_skill_set():
+    pset = one(practice_skill(SKILL, size=6, seen=["C0", "C3"]))
+    ids = [p.id for p in pset.problems]
+    assert ids[:4] == ["C1", "C2", "C4", "C5"] and "C0" not in ids and "C3" not in ids
+    assert pset.skill == SKILL and pset.skill_matched == 4
+
+
+def test_when_every_tagged_problem_is_done_the_set_is_the_plain_chapter_set_not_a_fake_skill_set():
+    pset = one(practice_skill(SKILL, size=6, seen=FACTOR_ALL))
+    assert pset.skill is None and pset.skill_matched == 0 and len(pset.problems) == 6
+    assert not FACTOR_ALL & {p.id for p in pset.problems}
+    assert all(r.code != "skill" for r in pset.reasons)
+
+
+def test_the_skill_is_only_for_chapter_sets_other_kinds_are_exactly_what_they_were():
+    stu = student("grade9", {"F": (-0.4, 5), "G": (-0.5, 5), "E": (1.6, 8), "C": (1.6, 8)})
+    items = tagged_bank()
+    with_skill = recommend(stu, ["mixed", "challenge"], items=items, skill=SKILL)
+    assert with_skill == recommend(stu, ["mixed", "challenge"], items=items)
+    assert all(p.skill is None and p.skill_matched == 0 for p in with_skill)
+    # 不给章就没法练它的细则
+    assert recommend(stu, ["chapter"], items=items, skill=SKILL) == []
+
+
+def test_a_skill_in_an_unknown_or_empty_chapter_gives_nothing_not_an_error():
+    stu = student("grade8", STEADY)
+    assert recommend(stu, ["chapter"], kp="no-such-point", skill="no-such-point.x") == []
+    assert recommend(stu, ["chapter"], kp="C", skill=SKILL, items=[]) == []
+
+
+def test_a_skill_set_never_has_more_matched_problems_than_the_size():
+    many = [
+        replace(it, core=SKILL) if it.kps == ("C",) and int(it.id[1:]) < 12 else it for it in bank()
+    ]
+    for size in (3, 5, 8):
+        pset = one(practice_skill(SKILL, size=size, items=many))
+        assert len(pset.problems) == size and pset.skill_matched == size
+
+
+def test_a_skill_set_is_the_same_every_time_and_a_new_seed_gives_another_group():
+    many = [
+        replace(it, core=SKILL) if it.kps == ("C",) and int(it.id[1:]) < 12 else it for it in bank()
+    ]
+    first = one(practice_skill(SKILL, size=3, items=many))
+    assert first == one(practice_skill(SKILL, size=3, items=many))
+    groups = {
+        tuple(p.id for p in one(practice_skill(SKILL, size=3, items=many, seed=s)).problems)
+        for s in range(6)
+    }
+    assert len(groups) > 1
+    assert all(set(g) <= {i.id for i in many if i.core == SKILL} for g in groups)
+
+
+def test_mixing_in_a_non_choice_problem_never_swaps_a_skill_problem_for_a_chapter_one():
+    # 细则的题全是选择题；整章里有填空题（C4、C9、C14）但没标 C.factor：不为了题型搭配把细则的题换掉
+    core = {"C0", "C1", "C2", "C3", "C5", "C6", "C7", "C8"}
+    items = [replace(it, core=SKILL) if it.id in core else it for it in bank()]
+    pset = one(practice_skill(SKILL, size=4, items=items))
+    assert [p.type for p in pset.problems] == ["choice"] * 4
+    assert pset.skill_matched == 4 and {p.id for p in pset.problems} <= core
+
+
+def test_a_non_choice_problem_is_still_mixed_in_when_the_skill_has_one():
+    # 四道 2 档的选择题 + 一道 1 档的填空题（C9）：目标是 2 档，四道选择题先选满，再把最后一道换成填空题
+    core = {"C1", "C7", "C10", "C13", "C9"}
+    items = [replace(it, core=SKILL) if it.id in core else it for it in bank()]
+    pset = one(practice_skill(SKILL, state={"C": (0.85, 6), "B": (2.0, 9)}, size=4, items=items))
+    assert "C9" in {p.id for p in pset.problems}
+    assert pset.skill_matched == 4 and {p.id for p in pset.problems} <= core
+
+
+def test_an_ordinary_chapter_request_ignores_the_tags_completely():
+    plain_bank = bank()
+    stu = student("grade8", STEADY)
+    assert recommend(stu, ["chapter"], kp="C", items=tagged_bank()) == recommend(
+        stu, ["chapter"], kp="C", items=plain_bank
+    )

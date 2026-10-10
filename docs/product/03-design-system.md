@@ -69,6 +69,7 @@
 | `hint` | `#B87000` | 浅底 `#FFF4DB`，字 `#6B4500` |
 | `corrective` | `#D65A2E` | 浅底 `#FDEBE4`，字 `#7A2E12` |
 | `summary` | `#6D4FC2` | 浅底 `#EEE8FF`，字 `#2A1A66` |
+| `scratchPaper` | `#FFFDF8`，不透明度 84%（深色 `#1E2126`，同样 84%） | 草稿纸弹层的底：和 `paper` 同色的半透明纸，下面的题目隐约透出来。笔迹和网格画在它上面，不受透明度影响；不透明度由 `color_contrast_test` 保证"三种笔迹在最不利的底下仍 ≥ 3:1" |
 
 ### 2.2 字号
 
@@ -105,6 +106,13 @@
 
 规则：内层圆角不大于外层；同一层级的同类元素圆角必须相同。
 
+**形状：超椭圆（2026-10-10 起）**：上面的圆角半径画出来是苹果那种**连续曲率的圆角**（超椭圆，Flutter 的 `RoundedSuperellipseBorder` / `ClipRSuperellipse`），不是普通的圆弧圆角——曲线从直边到弧顶是渐变的，大块的面看上去更柔和。令牌的数值不变（12、16、24、28），只是画法变了。
+
+- 形状只经 `tokens/shapes.dart` 的 `AppShapes` 取：`AppShapes.control` / `card` / `panel` / `hubBlock` / `image` / `sheet`（按上表令牌），自己带半径的用 `AppShapes.of(radius, side: …)`（带描边也走这里，描边放进形状）。**画底**用 `ShapeDecoration(color: …, shape: AppShapes.card)`；**裁内容**用 `ClipRSuperellipse(borderRadius: AppRadii.card, child: …)`（胶囊形的裁剪用 `ClipPath.shape(shape: AppShapes.pill, …)`）。`BoxDecoration` 画不了超椭圆（它只有圆弧圆角），所以页面和组件里的圆角面一律用 `ShapeDecoration`；输入框的边框用 `SuperellipseInputBorder`（`design_system/forui/`，`AppTextField` 已经接好）
+- 胶囊（`AppShapes.pill`，也就是 `StadiumBorder`，两端本来就是连续的半圆）和正圆（`CircleBorder`）保持原样
+- 页面和设计系统里不再出现 `ClipRRect` / `RoundedRectangleBorder` / 带 `borderRadius` 的 `BoxDecoration`；`design_rules_test` 对 `lib/` 下所有文件检查（页面和设计系统一视同仁）。**例外**只有 `lib/design_system/forui/`：forui 的样式表（按钮、卡片、输入框……）只收 `BoxDecoration` 和 `BorderRadius`，forui 自己画的浮层（菜单 `FPopoverMenu`、`FTooltip`）和主题里的 `FBorderRadius` 也不接受自定义形状，保持普通圆角（我们没有用到菜单和提示气泡的地方，后面用到再换自己画的）；焦点框的圆角（`FFocusedOutlineStyle`）同理
+- 单一圆角半径是用在四个角上的；对话气泡"尾巴角"（`xs`）这种四角不同的，用 `AppShapes.of` 传 `BorderRadius.only(...)`（`AppRadii.studentBubble`），一样是超椭圆
+
 ### 2.4 间距
 
 以 4 dp 为基本格，所有间距都是 4 的倍数（不使用 `AppSpacing.s + 2` 这类拼凑值）。
@@ -136,13 +144,15 @@
 | `optionTileMinWidth` | 150 | 一排等宽的选项块里每块的最小宽度（讲题输入区的短选项） |
 | `primaryActionMaxWidth` | 360 | 页面里只有一个主按钮、居中摆放时的最大宽度（引导的欢迎页、完成页） |
 | `graphPanelWidth` | 380 | 知识图谱横屏时右边详情面板的宽度 |
+| `fabClearance` | 96 | 左下角悬浮按钮（草稿纸：高 56 + 离下边的页边距）占的位置：它下面的长列表、对话、题目卡的底部留这么多空（替换原来的底部内边距），最后一行不会被它盖住 |
 | 弹窗宽度 | 480 / 640 | 确认类 / 表单类 |
-| `hubTopBarHeight` / `hubDockHeight` | 72 / 88 | 枢纽页顶带高度（不含安全区）/ 坞长条本体高度 |
-| `hubDockTile` / `hubOrb` | 52 / 64 | 坞里的图标方块 / AI 球（compact 时 44 / 56） |
+| `hubTopBarHeight` / `hubDockHeight` | 72 / 76 | 枢纽页顶带高度（不含安全区）/ 坞的高度（图标方块 + 小字，没有底板） |
+| `hubDockTile` | 52 | 坞里的图标方块（compact 时 44）；选中时是 100%，没选中是 86%（坞里的位置固定，只有大小变） |
+| `hubRoomyHeight` | 760 | 窗口高度 ≥ 它时枢纽页用"宽松档"竖向留白（舞台上 / 下边距 32），低于它用"收紧档"（24）；见 `HubInsets` |
 | `hubBlockMinHeight` / `hubHeroMinHeight` | 168 / 264 | 功能块和主推块的最小高度（乘以字号缩放；舞台放不下时才滚动） |
 | `hubHeroMinWidth` / `hubCellMinWidth` | 340 / 168 | 横屏马赛克里主推块最窄能让到多宽 / 右边每个小块的最小宽度（不随字号放大） |
 | `hubCellMinHeight` | 144 | 等大的块网格（章节）每块的最小高度（乘以字号缩放）；比功能块矮，因为章节块里没有可点的胶囊 |
-| `hubDockMaxWidth` | 760 | 宽窗里坞的最大宽度 |
+| `hubDockMaxWidth` | 520 | 宽窗里坞的最大宽度（五个方块 + 间距，没有长条后不需要更宽） |
 
 **1 dp 的实际大小**：令牌里的 dp 以 iPad 为准（1 dp = 1/132 英寸，约 0.192 mm）。安卓上由原生层把各设备统一到接近这个值（[02](02-pad-experience.md) 第 3.3 节），页面不用为不同设备另外缩放尺寸。
 
@@ -153,7 +163,7 @@
 - 公式不能冲出容器：行内公式比一行长时，在运算符、最外层的逗号和分号处换行，一段还放不下的整体缩小
 - 嵌在文字里的公式只放大一次：Flutter 已经按系统字号放大嵌入的组件，公式组件不再放大（否则字号 130% 时公式比旁边的文字大 1.3 倍，也是溢出的原因）
 - 公式组件不认识的写法换成它认识的（圆弧 `\overparen` → `\widehat`），再不认识的退回显示源码
-- 题目卡的内容顺序和纸上一样：题干 → 配图 → 选项；题干里的数据表显示成表格（表头有底色；列宽按内容多少分，汉字多的列宽一些，铺满卡片，格子里的文字换行；列太多、每列不到 `AppSizes.tableColumnMinWidth` 时横向滑动；不用 `IntrinsicColumnWidth`，公式组件里有些写法报告不出自然宽度，会让整张表布局失败）；配图高度在 `figureMinHeight`～`figureMaxHeight` 之间（随字号缩放），点按放大；带配图的长题，卡片限制高度、在里面滚动（横屏最多占左栏 62%，竖屏最多占窗口 38%），不把对话区和输入区挤没
+- 题目卡的内容顺序和纸上一样：题干 → 配图 → 选项；题干里的数据表显示成表格（表头有底色；列宽按内容多少分，汉字多的列宽一些，铺满卡片，格子里的文字换行；列太多、每列不到 `AppSizes.tableColumnMinWidth` 时横向滑动；不用 `IntrinsicColumnWidth`，公式组件里有些写法报告不出自然宽度，会让整张表布局失败）；配图高度在 `figureMinHeight`～`figureMaxHeight` 之间（随字号缩放），点按放大；带配图的长题，卡片限制高度、在里面滚动（横屏最高到左栏扣掉左下角草稿纸悬浮按钮的位置，竖屏最多占窗口 38%），不把对话区和输入区挤没
 - 选择题的选项（讲题输入区、练习）：用选项块 `AppOptionTile`。都很短时排成一排等宽的块（每块至少 150 dp，放不下就换行），有整句话或长公式时一行一个整行的块（文字换行，选项区最高占窗口的 40%，超出滚动）。`AppButton` 里的文字有宽度上限时会自己换行（见 3.1），不会冲出按钮，但选项不要用按钮：选项块点击区域大、有字母徽章、读起来顺
 
 ### 2.6 动效
@@ -201,7 +211,8 @@
 |---|---|
 | 页面 | `surface` |
 | 卡片 | `surfaceContainerLowest` + `outlineVariant` 细边框，无阴影 |
-| 悬浮（弹窗、菜单、提示条、拍题按钮） | 弹窗和面板用 `AppColors.scrim` 遮罩（只压暗，不做模糊：背景的光影不抢注意力）；菜单、提示条、悬浮按钮用 2～3 的轻阴影 |
+| 悬浮（弹窗、菜单、提示条、悬浮按钮） | 弹窗和面板用 `AppColors.scrim` 遮罩（只压暗，不做模糊：背景的光影不抢注意力）；菜单、提示条、悬浮按钮用 2～3 的轻阴影 |
+| 草稿纸弹层 | 半透明的纸色底（`scratchPaper`）+ 1 dp 细边框 + 轻阴影，**不加遮罩**：学生要一边写一边看见下面的题（`AppFloatingPanel`） |
 
 ## 3. 组件目录
 
@@ -235,7 +246,7 @@
 |---|---|
 | `AppChip` | 筛选块、选项、快捷回复。胶囊形，视觉高 40、触控区域 48；`selected` 是品牌浅底 + 品牌描边 + 前面的对勾；没传 `onPressed` 时只是展示（放进 `AppMenuButton` 当按钮外观） |
 | `AppSegmented` | 几个互斥选项排成一排（字号档位、服务模式）。每段高 48，选中的一段品牌浅底并带对勾 |
-| `AppFab` | 悬浮操作按钮（全局"拍题"）：`.extended`（图标 + 文字，高 56）、`.large`（侧边栏顶部，80 见方）、`.small`（附属操作，如"回到最新"，48 见方）。品牌蓝实心，悬浮时带轻阴影 |
+| `AppFab` | 悬浮操作按钮：`.extended`（图标 + 文字，高 56）、`.large`（80 见方）、`.small`（附属操作，如"回到最新"，48 见方）：品牌蓝实心，悬浮时带轻阴影。`.quiet`（图标 + 文字，高 56）：浅品牌底 + 品牌色字 + 轻阴影，**不抢主按钮**，用在"随时可以点开、但不是这一屏要做的事"的悬浮入口（草稿纸）；不放声音和触感 |
 | `AppColorSwatch` | 圆形色块选择（草稿纸的笔色），选中的变大并带品牌色描边；触控 48，要给读屏用的文字标签 |
 
 ### 3.2 弹窗、面板、提示条
@@ -244,12 +255,14 @@
 |---|---|
 | `showAppConfirm` | 确认 / 取消一件事，取消和点遮罩都返回 `false`。`destructive: true` 用于不可恢复的操作：确认是红色实心，取消是文字按钮（在左），确认按钮的文字就是动作（"删除""清空"） |
 | `showAppDialog` + `AppDialog` | 表单、PIN、日志等自定义内容；或需要自己安排按钮的选择。例如结束讲题时「继续讲」是主按钮、「结束讲题」是文字按钮 |
-| `showAppSheet` | 底部面板（草稿纸） |
+| `showAppSheet` | 底部面板（练习里的「我不会」、完整解析、窄窗的知识点详情、放大的题目配图）。草稿纸不再用它（2026-10-10 起是悬浮按钮 + `AppFloatingPanel` 弹层） |
+| `AppFloatingPanel` | 悬浮面板：盖在页面内容上面的一大块半透明面板（草稿纸弹层）。超椭圆圆角（`panel`）、半透明的纸色底（`AppColors.scratchPaper`）、1 dp 细边框、轻阴影，内容按圆角裁切；**不带遮罩**，也不管自己摆在哪、多大——由调用方（`ScratchpadLayer`）按内容区的边距定位 |
 | `showAppToast` | 操作结果提示，1～2 行；可带一个操作（如"撤销"）。按语气着色，带图标；同一时间只显示一条。提示条的宿主在导航器之上，页面跳转不会让它消失；页面即将跳转、之后 `context` 不能用时，先取 `AppToaster.of(context)`，再用 `showAppToastOn` |
 | `AppCallout` | 页面内的提示块（提示、反馈、方法总结等）和横幅 `AppCallout.banner`（离线、网络出错、还在吗） |
 | `AppMenuButton` | 弹出菜单（筛选、修改错因）：`items` 传 `AppMenuItem(value, label, icon)`，`child` 是被点的东西（通常是 `AppChip`），触控区域补足到 48 |
 
 - 弹窗进入：淡入 + 轻微放大（96% → 100%），`normal` + `enter`；退出淡出 `fast` + `exit`
+- 草稿纸弹层（`ScratchpadLayer`）：从左下角的悬浮按钮位置展开（缩放 + 淡入，`normal` + `enter`），收起 `fast` + `exit`；"减少动态效果"时直接出现、直接消失。展开时下面的内容不能点（`IgnorePointer`）、读屏不读（`ExcludeSemantics`）
 - 弹窗标题说清"要做什么"，不用"提示""确认"这类空话；按钮文字是动作本身（"结束讲题""删除"），不用"是""否"
 - 护眼提醒浮层虽然不是路由弹窗，也用同一个 `AppDialogPanel`，外观一致
 - 错误提示（识别失败、网络出错）用 `hint` 语气（琥珀），不用 `danger` 或 `corrective`：前者留给不可恢复的操作，后者留给"做错了"
@@ -280,7 +293,7 @@
 | 组件 | 说明 |
 |---|---|
 | `AppScaffold` | 页面骨架：顶栏（返回、标题、操作）+ 内容 + 底部栏。页面能返回时自动出现返回按钮（48 触控）；顶栏最小高 64，标题左对齐、`titleLarge`；`bottom` 放在顶栏下面（复习进度条），`bottomBar` 放页面底部（`AppActionBar`）；`showHeader: false` 没有顶栏（首页、全屏相机）；`backgroundColor` 传取景界面的深色时顶栏文字自动取浅色 |
-| `HubDock` | 主导航：所有窗口尺寸都是底部的坞（第 3.7 节）。2026-10-09 起取代了左侧的 `AppNavRail` 和 compact 的 `AppNavBar`（已删除） |
+| `HubDock` | 主导航：所有窗口尺寸都是底部的坞（第 3.7 节），也可以左右滑动切换（`HubPager`）。2026-10-09 起取代了左侧的 `AppNavRail` 和 compact 的 `AppNavBar`（已删除） |
 | `PageBody` | 限制最大宽度并居中，按窗口分级给页边距 |
 | `AppActionBar` | 页面底部操作栏（放在 `AppScaffold.bottomBar`）：左侧可放说明文字，右侧放按钮；窄窗时按钮撑满 |
 | `AppBottomPanel` | 页面底部的固定面板（讲题输入区、讲题结束卡）：底色 + 顶部细线 + 安全区 |
@@ -324,16 +337,17 @@
 | `HubScope` | 枢纽页的外壳：深色主题 + `HubBackdrop`（靛蓝渐变、三团模糊光、点阵纹理；静态）+ 状态栏浅色图标 |
 | `HubTopBar` | 顶带：左边标题或 `HubTabs`，右边状态胶囊 / 头像；高 72 + 顶部安全区 |
 | `HubTabs` | 文字页签：当前页 `titleLarge` 加粗白字 + 渐变短线，其余 62% 白；触控 ≥ 48；`AppSegmented` 在枢纽页里不用 |
-| `HubBlock` | 功能块：色相渐变（`HubHue`）、圆角 28、高光描边 + 半透明光晕；整块可点（按压缩小 + 提亮）；`icon` / `title` / `subtitle` / `art` / `footer` 五个位置，按块的大小取舍（宽块插图在右、窄而高的块插图在中间、又窄又矮的块只留标题说明；说明按高度放几行），或用 `child` / `builder`（拿到块内可用的大小）自己排；`featured` 是主推块（内边距 24）；`StaggerIn` 由 `HubMosaic` 套 |
+| `HubBlock` | 功能块：色相渐变（`HubHue`）、超椭圆圆角 28、**没有描边**、半透明光晕；整块可点（按压缩小 + 提亮）；`icon` / `title` / `subtitle` / `art` / `footer` 五个位置，按块的大小取舍（宽块插图在右、窄而高的块插图在中间、又窄又矮的块只留标题说明；说明按高度放几行），或用 `child` / `builder`（拿到块内可用的大小）自己排；`featured` 是主推块（内边距 24）；`StaggerIn` 由 `HubMosaic` 套 |
 | `HubHeroBlock` | 主推块：顶行小字（AI 推荐标识）→ 标签 + 右上角的环 → 标题 → 说明（为什么）→ 小字 → 插图 → 行动；按块内高度逐项扣预算，放不下的先去插图，再去环、小字、说明；点整块有 `press` 的反馈 |
-| `HubGlassCard` | 玻璃卡片：白 10% 的底 + 细线，用在不是功能块的列表行上（图谱的列表视图）；可点，选中时描边变白加粗 |
+| `HubGlassCard` | 玻璃卡片：白 10% 的底、没有描边，用在不是功能块的列表行上（图谱的列表视图）；可点，选中时底色变亮（白 22%） |
 | `HubBlockHeader` / `HubMasteryRing` / `HubProgressBar` | 自己排内容的块用的标题行（图标徽章 + 标题）/ 彩色块上的白色掌握度环（`MasteryRing` 的 `colors` 覆盖）/ 半透明白底的进度条 |
 | `HubPill` | 胶囊：黑 24% 的深色玻璃 + 白字（图标可选），视觉高 32；`glass` 是放在背景上的白 10% 玻璃（顶带状态、年级筛选）；传了 `onTap` 就是按钮（触控补足到 48）；`selected` 选中态更亮、字加粗 |
 | `HubActionPill` | **行动胶囊**：亮绿→青渐变、深色字、右边箭头，高 48；一个枢纽页最多一个；点一下有 `press` 的声音和触感 |
 | `HubMosaic` | 舞台的马赛克排版：可选的主推块 + 最多 6 个小块；按窗口分级排（横屏左大右小、竖屏上大下小、compact 单列；排法是纯函数 `layoutMosaic`，右边放不下列数时主推块先让宽）；高度够时不滚动，不够才滚动（兜底） |
 | `HubGrid` | 等大的块网格（章节）：行列数由 `chooseGrid` 按舞台大小选（每块长宽比接近 1.3），同样的兜底 |
-| `HubInsets` | 枢纽页的留白，一处给出：左右边距（compact 16 / 其余 32）、块间隙（16 / 24）、舞台上边距（12 / 16）、舞台下边距 = 块到坞的距离（16 / 24）；坞到屏幕底边同样取这个下边距。外边距 ≥ 块间隙 ≥ 块内边距，页面里自己排的东西（图谱的画布、筛选行）也取这里的值，不另写数字（06 第 3.1 节） |
-| `HubDock` | 底部的坞：五个目的地（渐变圆角方块 + 小字，选中放大带白色光圈，数字角标）+ 左边的 AI 球；读屏标签带选中状态；`FeedbackEvent.tab` |
+| `HubInsets` | 枢纽页的留白，一处给出，取值**随窗口宽度和高度**：左右边距（compact 16 / 其余 32）、块间隙（16 / 24）、舞台上边距（顶带到第一排块）和舞台下边距（= 最后一排块到坞的距离）——窗口高度 ≥ `hubRoomyHeight`（760）是"宽松档"：上 32 / 下 32（compact 上 16 / 下 24）；更矮是"收紧档"：上 24 / 下 24（compact 上 12 / 下 16）。坞到屏幕底边同样取下边距。外边距 ≥ 块间隙 ≥ 块内边距，页面里自己排的东西（图谱的画布、筛选行）也取这里的值，不另写数字（06 第 3.1 节）。用法：`HubInsets.of(context)`，纯函数 `HubInsets.resolve(Size)` 给测试用 |
+| `HubDock` | 底部的坞：五个目的地（渐变圆角方块 + 小字，数字角标），**没有底板和描边，也没有 AI 球**；选中只靠大小区分（选中的方块 100%、其余 86%，位置和字都不动，没有光圈和发光）；可以接 `HubPagerScope` 的连续位置，在手指拖动翻页时大小跟着渐变；读屏标签带选中状态；`FeedbackEvent.tab` |
+| `HubPager` / `HubPagerScope` / `HubSwipeLock` | 五个枢纽页的**左右滑动翻页**（06 第 6.1 节）。`HubPager` 是路由壳的分支容器：五页同时挂载，按手指位置平移，同一时刻最多露出相邻两页；`HubPagerScope` 把连续位置（0..4）递给坞；`HubSwipeLock` 包住自己要横向拖动的区域（图谱画布、草稿纸一类），在这个区域里按下的手指不会触发翻页 |
 | `AssetSlot` / `ArtSlots` | 插图位：素材没到位时是透明浅占位块（白 8% 底、白 24% 细线、素材名），`ArtSlots` 里 `ready` 的素材显示 `assets/art/<名字>.png`；读屏跳过 |
 
 ## 4. 页面搭建规则
@@ -408,11 +422,11 @@
 
 | 测试 | 检查什么 |
 |---|---|
-| `design_rules_test.dart` | 页面代码不引入 Material / Cupertino / forui（只有 `app/app.dart` 例外）、没有原生按钮和弹窗、没有原始颜色 / 曲线 / 字号 / 圆角 / 间距数字、不直接用播放器和触感（只有 `shared/feedback/audioplayers_sound_player.dart` 例外） |
-| `color_contrast_test.dart` | 每一组语气配色在浅色和深色下都满足对比度要求 |
+| `design_rules_test.dart` | 页面代码不引入 Material / Cupertino / forui（只有 `app/app.dart` 例外）、没有原生按钮和弹窗、没有原始颜色 / 曲线 / 字号 / 圆角 / 间距数字、不直接用播放器和触感（只有 `shared/feedback/audioplayers_sound_player.dart` 例外）；页面和设计系统里的圆角面一律是超椭圆（没有 `ClipRRect`、`RoundedRectangleBorder`、`BoxDecoration` 配 `borderRadius`；只有 `forui/` 目录和 `tokens/shapes.dart` 例外） |
+| `color_contrast_test.dart` | 每一组语气配色在浅色和深色下都满足对比度要求；三种笔迹颜色在最不利的底下（半透明的纸 `scratchPaper` 盖在最暗 / 最亮的内容上）仍 ≥ 3:1 |
 | `tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长在 02 规定范围、触控尺寸达标、字号表、页面过渡 |
 | `forui_theme_test.dart` | forui 主题是令牌的忠实翻译：颜色、字号、圆角、尺寸档、按压反馈；浅色 / 深色切换、`AppDarkScope`、提示条宿主在导航器之上 |
-| `app_button_test.dart`、`app_dialog_test.dart`、`components_test.dart`、`milestone_test.dart`、`layout_components_test.dart` | 组件渲染结果：尺寸、颜色、圆角、禁用、加载、返回值、按压缩放、减少动态效果、语气配色、激励组件、页面骨架与导航 |
+| `app_button_test.dart`、`app_dialog_test.dart`、`components_test.dart`、`milestone_test.dart`、`layout_components_test.dart`、`app_floating_panel_test.dart` | 组件渲染结果：尺寸、颜色、圆角、禁用、加载、返回值、按压缩放、减少动态效果、语气配色、激励组件、页面骨架与导航；悬浮面板的半透明底、边框、裁切；`AppFab.quiet` 的浅底、尺寸、不出声 |
 | `motion_test.dart` | 弹簧的曲线端点、回弹幅度和稳定时间；`PressDepth` 的下沉、回弹、禁用、撑满宽度、减少动态效果；`Shake`、`CountUp`、入场、彩纸 |
 | `practice_widgets_test.dart` | 选项块（可点、判分后锁住、图标不只靠颜色、读屏、抖和弹）、反馈条、分段进度条、掌握度环 |
 | `feedback_test.dart` | 安静时段（含跨午夜）、事件到声音和触感的对应、设置过滤、80 ms 去重、优先级、播放失败；音效文件的大小、格式、峰值 |
@@ -446,7 +460,7 @@ tokens/ + AppColors + AppTheme（Material ThemeData）
 |---|---|
 | `FColors`（背景、前景、主色、边框、遮罩……） | `ColorScheme` + `AppColors`：`destructive` / `error` 是 `ColorScheme.error`，`border` 是 `outlineVariant`，`barrier` 是 `AppColors.scrim` |
 | `FTypography`（xs … xl8） | `AppFontSizes`（xs 14 / sm 16 / md 18 / xl 22 …） |
-| 圆角、线宽 | `AppRadii`、`AppSizes.borderThin` |
+| 圆角、线宽 | `AppRadii`、`AppSizes.borderThin`（forui 自己画的菜单、提示气泡仍是普通圆角，见 2.3） |
 | 尺寸档（输入框 56 / 48 / 40、列表行 48 / 56） | `AppSizes` |
 | 按压反馈（100 ms，缩到 98%） | `AppMotion.instant` |
 | 弹窗、面板、提示条、进度条、输入框、分隔线 | `forui/forui_overlays.dart` |

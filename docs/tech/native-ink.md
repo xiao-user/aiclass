@@ -25,6 +25,8 @@ InkSurface（按平台选择实现）
 
 `packages/native_ink` 不依赖 App 的任何代码，笔迹用自己的简单格式，可以被其他 Flutter 工程复用。
 
+**底色（2026-10-10）**：`InkSurface` / `NativeInkCanvas` / `InkCanvas` 默认在画布下面铺一层不透明的纸（`AppColors.paper`）和网格；传 `showPaper: false` 就只画网格、不铺纸，由外面的容器给底色。草稿纸弹层（`ScratchpadLayer` → `AppFloatingPanel`）用后者：底色是半透明的纸（`AppColors.scratchPaper`），题目从下面隐约透出来。原生视图本来就是透明的，笔迹（原生视图）永远在半透明纸和题目的**上面**，所以笔迹是实色。弹层每次打开才创建画布（收起时不挂载），笔迹在 `InkController` 里，重新创建后由 `setStrokes` 同步回去。
+
 ## 3. 分工
 
 | 事情 | 谁负责 | 原因 |

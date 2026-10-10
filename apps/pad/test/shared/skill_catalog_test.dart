@@ -143,6 +143,67 @@ void main() {
     }
   });
 
+  group('章级图的先学关系和细则的先学关系对得上', () {
+    final prerequisites = {
+      for (final p
+          in (kpJson['points'] as List<dynamic>).cast<Map<String, dynamic>>())
+        p['id'] as String: [
+          ...((p['prerequisiteIds'] as List<dynamic>?) ?? const [])
+              .cast<String>(),
+        ],
+    };
+
+    /// 章级点 [id] 往回能追到的所有章级点（直接的和传递的前置）。
+    Set<String> ancestors(String id) {
+      final out = <String>{};
+      final stack = [...prerequisites[id]!];
+      while (stack.isNotEmpty) {
+        final next = stack.removeLast();
+        if (out.add(next)) stack.addAll(prerequisites[next]!);
+      }
+      return out;
+    }
+
+    test('章级点的先学都存在、不指向自己、不重复，并且都在教材顺序更靠前的章（所以没有环）', () {
+      for (final entry in prerequisites.entries) {
+        expect(
+          entry.value.toSet().length,
+          entry.value.length,
+          reason: '${entry.key} 有重复',
+        );
+        for (final pre in entry.value) {
+          expect(
+            kpOrder.containsKey(pre),
+            isTrue,
+            reason: '${entry.key} ← $pre 不存在',
+          );
+          expect(
+            kpOrder[pre]!,
+            lessThan(kpOrder[entry.key]!),
+            reason: '${entry.key} ← $pre 不在更靠前的章',
+          );
+        }
+      }
+    });
+
+    test('细则之间每一对跨章的先学关系，章级图里都连得通（直接的边或者传递过去）', () {
+      var crossing = 0;
+      for (final skill in catalog.all) {
+        for (final required in skill.requires) {
+          final from = catalog.byId(required)!.kpId;
+          if (from == skill.kpId) continue;
+          crossing++;
+          expect(
+            ancestors(skill.kpId),
+            contains(from),
+            reason: '${skill.id} 先学 $required：章级图里 $from 到 ${skill.kpId} 连不通',
+          );
+        }
+      }
+      expect(crossing, greaterThan(50), reason: '跨章的先学关系应该有几十条，别是数据读空了');
+    });
+  });
+
   test('易混两个方向都查得到', () {
     var checked = 0;
     for (final s in catalog.all) {

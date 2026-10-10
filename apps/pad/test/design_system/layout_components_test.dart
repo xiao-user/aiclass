@@ -502,7 +502,7 @@ void main() {
         greaterThanOrEqualTo(AppSizes.buttonMedium),
       );
       final border = borderOf(tester, find.byType(AppSegmented<String>));
-      final shape = border.shape as RoundedRectangleBorder;
+      final shape = border.shape as RoundedSuperellipseBorder;
       expect(shape.borderRadius, AppRadii.control);
       expect(shape.side.color, AppTheme.light().colorScheme.outline);
     });
@@ -609,6 +609,65 @@ void main() {
       expect(find.bySemanticsLabel('拍题'), findsWidgets);
       handle.dispose();
     });
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'quiet：图标 + 文字，高 56，浅品牌底 + 品牌色字，带阴影，不抢主按钮（${brightness.name}）',
+        (tester) async {
+          var taps = 0;
+          await pumpPage(
+            tester,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppFab.quiet(
+                  key: const Key('quiet'),
+                  icon: AppIcons.handwrite,
+                  label: '草稿纸',
+                  onPressed: () => taps++,
+                ),
+                AppFab.extended(
+                  key: const Key('extended'),
+                  icon: AppIcons.camera,
+                  label: '拍题',
+                  onPressed: () {},
+                ),
+              ],
+            ),
+            brightness: brightness,
+          );
+          final theme = brightness == Brightness.light
+              ? AppTheme.light()
+              : AppTheme.dark();
+          final tone = AppToneColors.resolve(
+            AppTone.brand,
+            theme.colorScheme,
+            theme.extension<AppColors>()!,
+          );
+          final quiet = find.byKey(const Key('quiet'));
+          expect(tester.getSize(quiet).height, 56);
+          final shape = shapeOf(tester, quiet);
+          expect(shape.color, tone.container, reason: '浅底，不是实心的品牌蓝');
+          expect(
+            shape.color,
+            isNot(shapeOf(tester, find.byKey(const Key('extended'))).color),
+          );
+          expect(shape.shadows, isNotEmpty);
+          expect(textStyleOf(tester, find.text('草稿纸')).color, tone.onContainer);
+          expect(
+            find.descendant(
+              of: quiet,
+              matching: find.byIcon(AppIcons.handwrite),
+            ),
+            findsOneWidget,
+          );
+
+          await tester.tap(find.text('草稿纸'));
+          await tester.pumpAndSettle();
+          expect(taps, 1);
+        },
+      );
+    }
   });
 
   group('加载', () {

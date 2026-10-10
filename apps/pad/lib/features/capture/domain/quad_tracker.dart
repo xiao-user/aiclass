@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'capture_models.dart';
@@ -45,7 +44,7 @@ class QuadTracker {
   Quad? update(Quad? found, DateTime now) {
     final shown = _shown;
     if (found != null && shown != null && _near(shown, found)) {
-      final moved = (_farthest(shown, found) - steady) / steady;
+      final moved = (shown.farthestFrom(found) - steady) / steady;
       _shown = _lerp(shown, found, 0.5 + 0.5 * moved.clamp(0.0, 1.0));
       _lastSeen = now;
       _candidate = null;
@@ -86,19 +85,7 @@ class QuadTracker {
     _streak = 0;
   }
 
-  bool _near(Quad a, Quad b) => _farthest(a, b) <= sameSpot;
-
-  /// 四个角里挪得最远的那个挪了多少（横、竖取大的）。
-  static double _farthest(Quad a, Quad b) {
-    final ca = a.corners;
-    final cb = b.corners;
-    var farthest = 0.0;
-    for (var i = 0; i < 4; i++) {
-      final d = ca[i] - cb[i];
-      farthest = math.max(farthest, math.max(d.dx.abs(), d.dy.abs()));
-    }
-    return farthest;
-  }
+  bool _near(Quad a, Quad b) => a.farthestFrom(b) <= sameSpot;
 
   static Quad _lerp(Quad from, Quad to, double t) {
     final a = from.corners;

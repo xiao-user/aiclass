@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../app_colors.dart';
 import '../feedback/app_feedback.dart';
 import '../tokens.dart';
-import '../window_size.dart';
 import 'hub_layout.dart';
 
 /// 枢纽页的顶带：左边是页面标题或一排文字页签，右边是状态胶囊、头像之类。
@@ -32,14 +31,13 @@ class HubTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final window = context.windowSize;
     return SafeArea(
       bottom: false,
       child: SizedBox(
         height: AppSizes.hubTopBarHeight,
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: HubInsets.horizontal(window),
+            horizontal: HubInsets.of(context).horizontal,
           ),
           child: Row(
             children: [

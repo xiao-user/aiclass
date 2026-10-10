@@ -8,10 +8,11 @@ import '../../../app/router/app_routes.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/settings_providers.dart';
+import '../../../shared/data/skill_catalog.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
 import '../../../shared/ink/ink_controller.dart';
-import '../../../shared/ink/scratchpad_card.dart';
+import '../../../shared/ink/scratchpad_layer.dart';
 import '../../../shared/widgets/problem_view.dart';
 import '../../learning/learning.dart';
 import '../../tutor/tutor.dart';
@@ -37,6 +38,9 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
   final _scratch = InkController();
   final _text = TextEditingController();
   final _focus = FocusNode();
+
+  /// 草稿纸弹层开着没有：放在这里，旋转、窗口尺寸切换时不丢。
+  bool _scratchOpen = false;
 
   @override
   void dispose() {
@@ -166,24 +170,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     );
   }
 
-  /// 竖屏、窄窗没有常驻的草稿纸：从底部面板打开，笔迹和横屏时是同一份。
-  Future<void> _openScratchpad() {
-    return showAppSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheet) => SizedBox(
-        height: MediaQuery.sizeOf(sheet).height * _scratchSheetShare,
-        child: ScratchpadCard(
-          controller: _scratch,
-          onClose: () => Navigator.pop(sheet),
-        ),
-      ),
-    );
-  }
-
-  /// 草稿纸面板占窗口高度的比例。
-  static const _scratchSheetShare = 0.7;
-
   Future<void> _showSolution(CheckResult check) {
     final l10n = context.l10n;
     return showAppSheet<void>(
@@ -265,14 +251,33 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     final l10n = context.l10n;
     final flow = ref.watch(practiceFlowProvider);
     final nameOf = ref.watch(kpNameProvider);
+    // 「练这个细则」的组：题卡上方和小结里写细则的名字
+    final skills = ref.watch(skillCatalogProvider).value;
+    final skillId = switch (flow) {
+      final FlowActive active => active.session.plan.skill,
+      FlowDone(:final result) => result.plan.skill,
+      _ => null,
+    };
+    final skillName = skillId == null ? null : skills?.nameOf(skillId);
 
     ref.listen(practiceFlowProvider, (previous, next) {
       _react(previous, next);
-      // 换了一题：清空草稿纸和输入框
-      if (next is FlowActive &&
-          (previous is! FlowActive || previous.index != next.index)) {
-        _scratch.clear();
-        _text.clear();
+      if (next is FlowActive) {
+        // 换了一题：清空草稿纸和输入框
+        final newQuestion =
+            previous is! FlowActive || previous.index != next.index;
+        if (newQuestion) {
+          _scratch.clear();
+          _text.clear();
+        }
+        // 换题、或者刚检查完：草稿纸弹层收起来，别盖住下一题和对错的反馈
+        final checked =
+            previous is FlowActive &&
+            previous.phase != QuestionPhase.feedback &&
+            next.phase == QuestionPhase.feedback;
+        if ((newQuestion || checked) && _scratchOpen && mounted) {
+          setState(() => _scratchOpen = false);
+        }
       }
       // 退出（或关掉小结）：回到练习首页
       if (next is FlowIdle && mounted && context.canPop()) context.pop();
@@ -324,7 +329,10 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
           ),
           final FlowActive active => _ActiveView(
             flow: active,
+            skillName: skillName,
             scratch: _scratch,
+            scratchOpen: _scratchOpen,
+            onScratchOpenChanged: (open) => setState(() => _scratchOpen = open),
             text: _text,
             focus: _focus,
             onSelect: (key) =>
@@ -336,7 +344,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
             onMoreHint: _canAskHint(active) && active.hints.isNotEmpty
                 ? _flow.requestHint
                 : null,
-            onScratchpad: _openScratchpad,
             onNext: _flow.next,
             onAskAi: () => _askAi(active),
             onSolution: () => _showSolution(active.check!),
@@ -345,6 +352,7 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
           FlowDone(:final result) => PracticeResultView(
             result: result,
             nameOf: nameOf,
+            skillName: skillName,
             quotaLimit: ref.watch(practiceQuotaProvider).reached
                 ? ref.watch(practiceQuotaProvider).limit
                 : null,
@@ -417,13 +425,13 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
   }
 }
 
-/// 横屏左栏里，题目和提示最多占的高度比例。
-const _topShare = 0.6;
-
 class _ActiveView extends StatelessWidget {
   const _ActiveView({
     required this.flow,
+    required this.skillName,
     required this.scratch,
+    required this.scratchOpen,
+    required this.onScratchOpenChanged,
     required this.text,
     required this.focus,
     required this.onSelect,
@@ -431,7 +439,6 @@ class _ActiveView extends StatelessWidget {
     required this.onCheck,
     required this.onHelp,
     required this.onMoreHint,
-    required this.onScratchpad,
     required this.onNext,
     required this.onAskAi,
     required this.onSolution,
@@ -439,7 +446,12 @@ class _ActiveView extends StatelessWidget {
   });
 
   final FlowActive flow;
+
+  /// 「练这个细则」的组里细则的名字；别的组是 null。
+  final String? skillName;
   final InkController scratch;
+  final bool scratchOpen;
+  final ValueChanged<bool> onScratchOpenChanged;
   final TextEditingController text;
   final FocusNode focus;
   final ValueChanged<String> onSelect;
@@ -447,7 +459,6 @@ class _ActiveView extends StatelessWidget {
   final VoidCallback onCheck;
   final VoidCallback onHelp;
   final VoidCallback? onMoreHint;
-  final VoidCallback onScratchpad;
   final VoidCallback onNext;
   final VoidCallback onAskAi;
   final VoidCallback onSolution;
@@ -466,6 +477,20 @@ class _ActiveView extends StatelessWidget {
     final problemCard = AppCard(
       child: ProblemView(problem: problem, showOptions: false),
     );
+    // 这一组在练哪个细则（整组做完之前一直在，不占顶栏）
+    final skillLabel = skillName == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.m),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TagChip(
+                label: l10n.practiceSkillNow(skillName!),
+                icon: AppIcons.knowledge,
+                tone: AppTone.brand,
+              ),
+            ),
+          );
     // 题目下面：这一题要过的提示（没有提示时什么也不占）
     final hints = flow.hints.isEmpty && !flow.hintLoading
         ? null
@@ -491,33 +516,24 @@ class _ActiveView extends StatelessWidget {
             locked: locked,
           );
 
+    // 内容区的页边距：草稿纸的悬浮按钮和弹层也按它摆，弹层正好盖住题卡 + 作答区
+    final margin = PageBody.paddingFor(context.windowSize);
     final Widget content;
     if (wide) {
       content = Padding(
-        padding: PageBody.paddingFor(context.windowSize),
+        padding: margin,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              // 题目和提示按内容高度、最多占左栏的一部分（超出的在里面滚动），草稿纸拿走剩下的全部
-              child: LayoutBuilder(
-                builder: (context, constraints) => Column(
+              // 题目和提示按内容高度，超出的滚动；底部留出左下角悬浮按钮的位置
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  bottom: AppSizes.fabClearance - margin.bottom,
+                ),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: constraints.maxHeight * _topShare,
-                      ),
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [problemCard, ?hints],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.m),
-                    Expanded(child: ScratchpadCard(controller: scratch)),
-                  ],
+                  children: [?skillLabel, problemCard, ?hints],
                 ),
               ),
             ),
@@ -531,8 +547,9 @@ class _ActiveView extends StatelessWidget {
       );
     } else {
       content = ListView(
-        padding: PageBody.paddingFor(context.windowSize),
+        padding: margin.copyWith(bottom: AppSizes.fabClearance),
         children: [
+          ?skillLabel,
           problemCard,
           ?hints,
           const SizedBox(height: AppSpacing.l),
@@ -556,14 +573,6 @@ class _ActiveView extends StatelessWidget {
       bottom = AppBottomPanel(
         child: Row(
           children: [
-            if (!wide) ...[
-              AppButton.text(
-                label: l10n.practiceScratchpad,
-                icon: AppIcons.handwrite,
-                onPressed: onScratchpad,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-            ],
             AppButton.text(
               label: l10n.practiceNotSure,
               icon: AppIcons.help,
@@ -593,7 +602,16 @@ class _ActiveView extends StatelessWidget {
 
     return Column(
       children: [
-        Expanded(child: content),
+        // 草稿纸：内容区左下角的悬浮按钮 + 盖住内容区的弹层；底部的「检查」栏、反馈条在弹层外面
+        Expanded(
+          child: ScratchpadLayer(
+            controller: scratch,
+            open: scratchOpen,
+            onOpenChanged: onScratchOpenChanged,
+            margin: margin,
+            child: content,
+          ),
+        ),
         bottom,
       ],
     );

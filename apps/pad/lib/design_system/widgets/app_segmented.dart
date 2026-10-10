@@ -36,12 +36,12 @@ class AppSegmented<T> extends StatelessWidget {
       // 描边画在每一段的上面，否则被各段的底色盖住
       position: DecorationPosition.foreground,
       decoration: ShapeDecoration(
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.control,
+        shape: AppShapes.of(
+          AppRadii.control,
           side: BorderSide(color: scheme.outline),
         ),
       ),
-      child: ClipRRect(
+      child: ClipRSuperellipse(
         borderRadius: AppRadii.control,
         child: IntrinsicHeight(
           child: Row(

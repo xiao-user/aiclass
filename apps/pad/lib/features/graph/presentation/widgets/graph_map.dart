@@ -8,6 +8,8 @@ import '../../../../shared/domain/enums.dart';
 import '../../../../shared/domain/knowledge_point.dart';
 import '../../../learning/learning.dart';
 import '../graph_labels.dart';
+import 'map_bounds.dart';
+import 'map_reveal.dart';
 
 /// 知识图谱的地图：按学期分列，章区、前置连线、圆形节点（外环 = 掌握度，颜色 + 图标 = 状态）。
 ///
@@ -27,6 +29,7 @@ class GraphMap extends StatefulWidget {
     this.weakOnly = false,
     this.chain = const [],
     this.chainToken = 0,
+    this.obscuredRight = 0,
   });
 
   final GraphLayout layout;
@@ -51,14 +54,22 @@ class GraphMap extends StatefulWidget {
   /// 每次「找卡点」加一，让补学链的连线重新依次点亮。
   final int chainToken;
 
+  /// 右边被前层的详情面板盖住的宽度：选中的节点落在这一段里，画布会自动平移把它带出来。
+  final double obscuredRight;
+
   @override
   State<GraphMap> createState() => _GraphMapState();
 }
 
-class _GraphMapState extends State<GraphMap>
-    with SingleTickerProviderStateMixin {
+class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
   final _transform = TransformationController();
+  late final MapBounds _bounds = MapBounds(transform: _transform);
   late final AnimationController _chain = AnimationController(vsync: this);
+  late final MapReveal _reveal = MapReveal(
+    vsync: this,
+    transform: _transform,
+    bounds: _bounds,
+  );
   Size? _fittedFor;
 
   static const _minScale = 0.35;
@@ -70,9 +81,40 @@ class _GraphMapState extends State<GraphMap>
   @override
   void didUpdateWidget(GraphMap old) {
     super.didUpdateWidget(old);
+    _bounds.obscuredRight = widget.obscuredRight;
     if (widget.chainToken != old.chainToken && widget.chain.length > 1) {
       _playChain();
     }
+    if (widget.obscuredRight < old.obscuredRight) {
+      // 面板收起：它多放行的那一段没了，画布平滑回到范围里
+      _reveal.settle(context.motion(AppMotion.normal));
+    }
+    if (widget.selected != old.selected && widget.selected != null) {
+      _revealSelected(widget.selected!);
+    }
+  }
+
+  /// 选中的节点如果在前层面板底下（或视口外），把画布平移到它露出来。
+  void _revealSelected(String id) {
+    final center = widget.layout.positions[id];
+    final viewport = _bounds.viewport;
+    if (center == null || viewport.isEmpty) return;
+    const margin = AppSpacing.s;
+    final visible = Rect.fromLTRB(
+      margin,
+      margin,
+      math.max(viewport.width - widget.obscuredRight, 2 * margin) - margin,
+      viewport.height - margin,
+    );
+    _reveal.reveal(
+      node: Rect.fromCenter(
+        center: center,
+        width: GraphLayout.columnWidth - 2 * GraphLayout.zonePadding,
+        height: GraphLayout.rowHeight,
+      ),
+      visible: visible,
+      duration: context.motion(AppMotion.normal),
+    );
   }
 
   void _playChain() {
@@ -88,6 +130,8 @@ class _GraphMapState extends State<GraphMap>
 
   @override
   void dispose() {
+    _reveal.dispose();
+    _bounds.dispose();
     _chain.dispose();
     _transform.dispose();
     super.dispose();
@@ -97,6 +141,7 @@ class _GraphMapState extends State<GraphMap>
   void _fit(Size viewport) {
     if (_fittedFor == viewport) return;
     _fittedFor = viewport;
+    _reveal.cancel();
     final size = widget.layout.size;
     if (size.isEmpty || viewport.isEmpty) return;
     final scale = math
@@ -211,18 +256,29 @@ class _GraphMapState extends State<GraphMap>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        _fit(constraints.biggest);
-        return ClipRect(
-          child: InteractiveViewer(
-            transformationController: _transform,
-            constrained: false,
-            minScale: _minScale,
-            maxScale: _maxScale,
-            boundaryMargin: const EdgeInsets.all(AppSizes.graphPanMargin),
-            child: SizedBox(
-              width: layout.size.width,
-              height: layout.size.height,
-              child: Stack(clipBehavior: Clip.none, children: children),
+        final viewport = constraints.biggest;
+        // 平移缩放的范围要在适配之前就位：适配出来的矩阵也要过一遍它
+        _bounds
+          ..content = layout.size
+          ..viewport = viewport
+          ..obscuredRight = widget.obscuredRight;
+        _fit(viewport);
+        // 在画布上横向拖动是平移地图：这几根手指不参与五个枢纽页的翻页
+        return HubSwipeLock(
+          child: ClipRect(
+            child: InteractiveViewer(
+              transformationController: _transform,
+              constrained: false,
+              minScale: _minScale,
+              maxScale: _maxScale,
+              // 范围由 MapBounds 管：自带的边界在视口比它还大时会把平移强行设成 0（地图弹到左上角）
+              boundaryMargin: const EdgeInsets.all(double.infinity),
+              onInteractionStart: (_) => _reveal.cancel(),
+              child: SizedBox(
+                width: layout.size.width,
+                height: layout.size.height,
+                child: Stack(clipBehavior: Clip.none, children: children),
+              ),
             ),
           ),
         );
@@ -269,10 +325,9 @@ class _Zone extends StatelessWidget {
       rect: zone.bounds,
       child: DecoratedBox(
         // 图谱是枢纽页：章块是半透明的玻璃，画在靛蓝的背景上
-        decoration: BoxDecoration(
+        decoration: const ShapeDecoration(
           color: HubPalette.glassFill,
-          borderRadius: AppRadii.card,
-          border: Border.all(color: HubPalette.glassStroke),
+          shape: AppShapes.card,
         ),
         child: Align(
           alignment: Alignment.topCenter,
@@ -389,11 +444,11 @@ class _Node extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 // 名字有一层和章区同色的底：连线穿过时文字依然看得清
                 DecoratedBox(
-                  decoration: BoxDecoration(
+                  decoration: ShapeDecoration(
                     color: context.colors.surfaceContainerLow.withValues(
                       alpha: 0.88,
                     ),
-                    borderRadius: AppRadii.control,
+                    shape: AppShapes.control,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(

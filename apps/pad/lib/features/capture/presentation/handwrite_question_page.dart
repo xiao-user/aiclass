@@ -88,7 +88,7 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
                 InkToolbar(controller: _ink),
                 const SizedBox(height: AppSpacing.s),
                 Expanded(
-                  child: ClipRRect(
+                  child: ClipRSuperellipse(
                     borderRadius: AppRadii.card,
                     child: InkSurface(
                       key: _canvasKey,

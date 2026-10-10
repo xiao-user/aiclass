@@ -1,6 +1,10 @@
 import 'package:aiclass_pad/app/router/app_router.dart';
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
+import 'package:aiclass_pad/features/graph/presentation/widgets/graph_list.dart';
+import 'package:aiclass_pad/features/graph/presentation/widgets/graph_map.dart';
+import 'package:aiclass_pad/features/graph/presentation/widgets/graph_stage.dart';
+import 'package:aiclass_pad/features/graph/presentation/widgets/map_bounds.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/features/practice/presentation/practice_flow_controller.dart';
 import 'package:aiclass_pad/shared/data/settings_providers.dart';
@@ -221,6 +225,333 @@ void main() {
       h.go(AppRoutes.graph);
       await h.settle(24);
       expect(find.text('第一章'), findsWidgets);
+      await h.finish();
+    });
+  });
+
+  group('两个图层：筛选在上，知识节点区在下；详情面板叠在画布上', () {
+    Finder panel(HubPanelStyle style) =>
+        find.byWidgetPredicate((w) => w is HubPanel && w.style == style);
+
+    /// 地图画布现在的缩放（同一张图选中前后不该变）。
+    double mapScale(WidgetTester tester) => tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!
+        .value
+        .storage[0];
+
+    testWidgets('筛选块在上、节点区在下：中间隔一个块间隙，节点区撑满剩下的高度', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(grade: Grade.grade9);
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+
+      final insets = HubInsets.resolve(const Size(1180, 820));
+      final filter = tester.getRect(panel(HubPanelStyle.glass));
+      final area = tester.getRect(panel(HubPanelStyle.deep));
+      expect(
+        area.top - filter.bottom,
+        closeTo(insets.gap, 0.5),
+        reason: '两块之间',
+      );
+      expect(filter.left, closeTo(insets.horizontal, 0.5));
+      expect(area.left, filter.left);
+      expect(area.right, filter.right);
+      // 筛选块里是显示方式、年级和找卡点；节点区里是地图
+      expect(
+        find.descendant(
+          of: panel(HubPanelStyle.glass),
+          matching: find.text('找卡点'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: panel(HubPanelStyle.deep),
+          matching: find.byType(GraphMap),
+        ),
+        findsOneWidget,
+      );
+      // 节点区一直铺到离坞一个下边距的地方
+      final dock = tester.getRect(find.byType(HubDock));
+      expect(dock.top - area.bottom, closeTo(insets.bottom, 0.5));
+      expect(panel(HubPanelStyle.overlay), findsNothing, reason: '没选中时没有前层');
+      await h.finish();
+    });
+
+    testWidgets('选中一个点：详情面板叠在画布右边，画布不让位、不重新适配', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(grade: Grade.grade9);
+      await h.practiced(_stuck, difficulty: 3);
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+
+      final map = find.byType(GraphMap);
+      final mapBefore = tester.getRect(map);
+      final scaleBefore = mapScale(tester);
+      final area = tester.getRect(panel(HubPanelStyle.deep));
+
+      await tester.tap(find.text('二次函数'));
+      await h.settle(30);
+
+      final front = tester.getRect(panel(HubPanelStyle.overlay));
+      expect(front.width, AppSizes.graphPanelWidth);
+      expect(front.right, closeTo(area.right - GraphNodeArea.panelInset, 0.5));
+      expect(front.top, closeTo(area.top + GraphNodeArea.panelInset, 0.5));
+      expect(
+        front.bottom,
+        closeTo(area.bottom - GraphNodeArea.panelInset, 0.5),
+      );
+      expect(tester.getRect(map), mapBefore, reason: '画布的大小没变：面板在它上面，不挤它');
+      expect(front.overlaps(mapBefore), isTrue);
+      expect(
+        find.text('为什么').hitTestable(),
+        findsOneWidget,
+        reason: '面板在画布上面，点得到',
+      );
+      expect(mapScale(tester), closeTo(scaleBefore, 1e-6), reason: '选中不会改缩放');
+      await h.finish();
+    });
+
+    testWidgets('选中的点被平移到面板左边，不被盖住', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(grade: Grade.grade9);
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+
+      // 反比例函数在最右边的一列（九年级下册），本来就在面板将要盖住的地方
+      final area = tester.getRect(panel(HubPanelStyle.deep));
+      final label = find.descendant(
+        of: find.byType(GraphMap),
+        matching: find.text('反比例函数'),
+      );
+      expect(
+        tester.getRect(label).left,
+        greaterThan(area.right - GraphNodeArea.obscuredRight),
+        reason: '选中前它在面板将要盖住的地方',
+      );
+      await tester.tap(label);
+      await h.settle(30);
+      final front = tester.getRect(panel(HubPanelStyle.overlay));
+      final moved = tester.getRect(label);
+      expect(moved.right, lessThanOrEqualTo(front.left));
+      expect(moved.left, greaterThanOrEqualTo(area.left));
+      await h.finish();
+    });
+
+    testWidgets('关掉详情：面板滑出，画布不动；再选另一个点，面板再滑入', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(grade: Grade.grade9);
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+      final map = find.byType(GraphMap);
+      final mapBefore = tester.getRect(map);
+
+      await tester.tap(find.text('勾股定理'));
+      await h.settle(30);
+      expect(panel(HubPanelStyle.overlay), findsOneWidget);
+
+      await tester.tap(find.byIcon(AppIcons.close));
+      await h.settle(30);
+      expect(panel(HubPanelStyle.overlay), findsNothing);
+      expect(find.text('为什么'), findsNothing);
+      expect(tester.getRect(map), mapBefore);
+
+      await tester.tap(find.descendant(of: map, matching: find.text('勾股定理')));
+      await h.settle(30);
+      expect(panel(HubPanelStyle.overlay), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('列表模式也一样：面板叠在列表上，列表的宽度不变', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(grade: Grade.grade9);
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+      await tester.tap(find.text('列表'));
+      await h.settle(20);
+      await tester.tap(find.text('九年级'));
+      await h.settle(20);
+      final list = find.byType(GraphList);
+      final before = tester.getRect(list);
+
+      await tester.tap(find.text('二次函数'));
+      await h.settle(30);
+      expect(panel(HubPanelStyle.overlay), findsOneWidget);
+      expect(tester.getRect(list), before);
+      await h.finish();
+    });
+
+    testWidgets('窄窗口没有前层面板：选中一个点从底部弹出面板', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(size: const Size(420, 860), grade: Grade.grade9);
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+      await tester.tap(find.text('九年级'));
+      await h.settle(20);
+      await tester.tap(find.text('二次函数'));
+      await h.settle(30);
+      expect(panel(HubPanelStyle.overlay), findsNothing);
+      expect(find.text('为什么'), findsOneWidget);
+      await h.finish();
+    });
+  });
+
+  group('画布的平移和缩放：刚适配好就拖、就缩放，不会弹到左上角', () {
+    Matrix4 canvas(WidgetTester tester) => tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!
+        .value;
+
+    Finder panel(HubPanelStyle style) =>
+        find.byWidgetPredicate((w) => w is HubPanel && w.style == style);
+
+    /// 缩放前画布上在 [at]（视口坐标）下面的那个点，缩放后跑到了视口的哪里。
+    Offset whereItWent(Matrix4 before, Matrix4 after, Offset at) {
+      final scene =
+          (at - Offset(before.storage[12], before.storage[13])) /
+          before.storage[0];
+      return scene * after.storage[0] +
+          Offset(after.storage[12], after.storage[13]);
+    }
+
+    for (final size in const [
+      Size(1180, 820),
+      Size(820, 1180),
+      Size(1176, 706),
+      Size(1600, 800),
+    ]) {
+      final name = '${size.width.toInt()} × ${size.height.toInt()}';
+
+      testWidgets('$name：轻轻拖一下，位置跟着手走，不会弹到左上角', (tester) async {
+        final h = AppHarness(tester);
+        await h.start(size: size, grade: Grade.grade9);
+        h.go(AppRoutes.graph);
+        await h.settle(24);
+
+        final center = tester.getCenter(find.byType(InteractiveViewer));
+        final fit = canvas(tester).clone();
+
+        await tester.dragFrom(center, const Offset(60, 0));
+        await h.settle(10);
+        final right = canvas(tester).clone();
+        // 往右拖，就往右走一点（拖动要先越过触摸容差，所以不到 60）；弹到左上角的话 x 会变成 0，比原来小很多
+        expect(right.storage[12] - fit.storage[12], inInclusiveRange(1, 60));
+        expect(right.storage[13], fit.storage[13], reason: '横着拖，竖向不动');
+        expect(right.storage[0], fit.storage[0], reason: '拖动不改缩放');
+
+        await tester.dragFrom(center, const Offset(0, 40));
+        await h.settle(10);
+        final down = canvas(tester);
+        expect(down.storage[12], right.storage[12], reason: '竖着拖，横向不动');
+        expect(down.storage[13] - right.storage[13], inInclusiveRange(1, 40));
+        await h.finish();
+      });
+
+      testWidgets('$name：双指张开一点，以两指中点为中心放大，位置不跳', (tester) async {
+        final h = AppHarness(tester);
+        await h.start(size: size, grade: Grade.grade9);
+        h.go(AppRoutes.graph);
+        await h.settle(24);
+
+        final viewer = find.byType(InteractiveViewer);
+        final center = tester.getCenter(viewer);
+        final local = tester.getSize(viewer).center(Offset.zero);
+        final fit = canvas(tester).clone();
+
+        final a = await tester.startGesture(center + const Offset(-100, 0));
+        final b = await tester.startGesture(center + const Offset(100, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+        // 两根手指轮流外移（每步 10 px），中点始终在画布中心附近；手指落在节点上时，要走过 18 px 的触摸容差，缩放手势才会被认出来
+        for (final reach in const [110.0, 120.0, 130.0, 140.0]) {
+          await a.moveTo(center + Offset(-reach, 0));
+          await b.moveTo(center + Offset(reach, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await a.up();
+        await b.up();
+        await h.settle(10);
+
+        final zoomed = canvas(tester);
+        expect(zoomed.storage[0], greaterThan(fit.storage[0] * 1.02));
+        // 画布中心下面的那个点，放大后还在中心附近（弹到左上角的话差上百像素）
+        final went = whereItWent(fit, zoomed, local);
+        expect((went - local).distance, lessThan(25));
+        await h.finish();
+      });
+    }
+
+    testWidgets('拖到头停在范围边上，不会再往外；一个手势里反方向拖，立刻跟手', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(grade: Grade.grade9);
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+
+      final center = tester.getCenter(find.byType(InteractiveViewer));
+      final scale = canvas(tester).storage[0];
+      final gesture = await tester.startGesture(center);
+      for (var i = 0; i < 4; i++) {
+        await gesture.moveBy(const Offset(-300, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      // 地图比窗口窄：往左拖到头，地图（连四周的空白）贴着视口左边
+      final atEdge = canvas(tester).storage[12];
+      expect(atEdge, closeTo(MapBounds.margin * scale, 0.01));
+
+      await gesture.moveBy(const Offset(50, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(canvas(tester).storage[12] - atEdge, closeTo(50, 1));
+      await gesture.up();
+      await h.finish();
+    });
+
+    testWidgets('详情面板把右边的节点带出来；收起后画布回到普通范围里，下一次拖动不会突然跳', (tester) async {
+      final h = AppHarness(tester);
+      // 地图正好铺满宽度：往左的普通范围很小，面板盖住的节点要靠"面板在时多放行的那一段"才带得出来
+      await h.start(size: const Size(900, 1000), grade: Grade.grade9);
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+
+      final map = find.byType(GraphMap);
+      final scale = canvas(tester).storage[0];
+      final layout = tester.widget<GraphMap>(map).layout.size;
+      final viewport = tester.getSize(map);
+      // 没有面板时 x 方向的下限：地图的右边（连空白）贴着视口右边
+      final normalLow =
+          viewport.width - layout.width * scale - MapBounds.margin * scale;
+
+      final label = find.descendant(of: map, matching: find.text('反比例函数'));
+      await tester.tap(label);
+      await h.settle(30);
+      final front = tester.getRect(panel(HubPanelStyle.overlay));
+      expect(
+        tester.getRect(label).right,
+        lessThanOrEqualTo(front.left),
+        reason: '最右边的节点被带到了面板左边',
+      );
+      expect(
+        canvas(tester).storage[12],
+        lessThan(normalLow - 1),
+        reason: '面板在时，画布停在普通范围之外',
+      );
+
+      await tester.tap(find.byIcon(AppIcons.close));
+      await h.settle(30);
+      expect(panel(HubPanelStyle.overlay), findsNothing);
+      expect(
+        canvas(tester).storage[12],
+        closeTo(normalLow, 0.5),
+        reason: '面板收起后，画布平滑回到范围里',
+      );
+
+      // 下一次拖动：位置跟着手走，没有突然跳回去
+      final before = canvas(tester).storage[12];
+      await tester.dragFrom(
+        tester.getCenter(find.byType(InteractiveViewer)),
+        const Offset(60, 0),
+      );
+      await h.settle(10);
+      expect(canvas(tester).storage[12] - before, inInclusiveRange(1, 60));
       await h.finish();
     });
   });

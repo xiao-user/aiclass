@@ -187,15 +187,18 @@ class _PageWithRegions extends StatelessWidget {
                             child: GestureDetector(
                               onTap: () => onTap(i),
                               child: DecoratedBox(
-                                decoration: BoxDecoration(
+                                decoration: ShapeDecoration(
                                   color: brand.container.withValues(
                                     alpha: i == highlighted ? 0.45 : 0.18,
                                   ),
-                                  border: Border.all(
-                                    color: brand.accent,
-                                    width: i == highlighted ? 3 : 2,
+                                  // 框住题目区域的线是这个控件的本意，不是装饰描边
+                                  shape: AppShapes.of(
+                                    AppRadii.control,
+                                    side: BorderSide(
+                                      color: brand.accent,
+                                      width: i == highlighted ? 3 : 2,
+                                    ),
                                   ),
-                                  borderRadius: AppRadii.control,
                                 ),
                                 child: Align(
                                   alignment: Alignment.topLeft,
@@ -227,10 +230,7 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.tone(AppTone.brand);
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: brand.solid,
-        borderRadius: AppRadii.control,
-      ),
+      decoration: ShapeDecoration(color: brand.solid, shape: AppShapes.control),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.s,

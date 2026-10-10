@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:aiclass_pad/core/error/app_exception.dart';
 import 'package:aiclass_pad/features/capture/data/image_pipeline.dart';
 import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,6 +62,130 @@ void main() {
       img.encodeJpg(img.Image(width: 64, height: 48)),
     );
     expect(noExif.focalLength, isNull);
+  });
+
+  group('扫描动画的素材（scanPreview）', () {
+    const width = 1600, height = 900;
+
+    /// 斜着拍的 A4 竖版：纸上有几行字。返回照片的 JPEG 和预览里找到的四边形。
+    ({Uint8List jpeg, LiveDocument live}) photographed() {
+      final corners = _photograph(
+        210,
+        297,
+        rx: 30,
+        ry: 10,
+        rz: 3,
+        f: 1100,
+        width: width,
+        height: height,
+      );
+      final photo = img.Image(width: width, height: height)
+        ..clear(img.ColorRgb8(50, 55, 60));
+      img.fillPolygon(
+        photo,
+        vertices: [for (final c in corners) img.Point(c.dx, c.dy)],
+        color: img.ColorRgb8(215, 212, 205),
+      );
+      Offset lerp(Offset a, Offset b, double t) => a + (b - a) * t;
+      for (var row = 1; row <= 9; row++) {
+        final v = 0.08 + 0.09 * row;
+        final left = lerp(corners[0], corners[3], v);
+        final right = lerp(corners[1], corners[2], v);
+        final from = lerp(left, right, 0.15);
+        final to = lerp(left, right, 0.85);
+        img.drawLine(
+          photo,
+          x1: from.dx.round(),
+          y1: from.dy.round(),
+          x2: to.dx.round(),
+          y2: to.dy.round(),
+          color: img.ColorRgb8(35, 35, 40),
+          thickness: 3,
+        );
+      }
+      final n = [for (final c in corners) Offset(c.dx / width, c.dy / height)];
+      return (
+        jpeg: img.encodeJpg(photo),
+        live: LiveDocument(
+          Quad(n[0], n[1], n[2], n[3]),
+          aspectRatio: width / height,
+        ),
+      );
+    }
+
+    test('纸矫正成端正的竖版、白底黑字；照片是整张照片', () async {
+      final shot = photographed();
+      final preview = await pipeline.scanPreview(shot.jpeg, shot.live);
+      expect(preview, isNotNull);
+
+      final photo = preview!.photo;
+      expect(photo.width, width);
+      expect(photo.height, height);
+      expect(photo.rgba.length, width * height * 4);
+
+      final paper = preview.paper;
+      expect(paper.aspectRatio, closeTo(210 / 297, 0.04));
+      expect(
+        math.max(paper.width, paper.height),
+        lessThanOrEqualTo(ImagePipeline.scanPaperMaxSide),
+      );
+      expect(paper.rgba.length, paper.width * paper.height * 4);
+
+      var white = 0;
+      var black = 0;
+      for (var i = 0; i < paper.rgba.length; i += 4) {
+        // 灰度图：红绿蓝相同，不透明
+        expect(paper.rgba[i], paper.rgba[i + 1]);
+        expect(paper.rgba[i], paper.rgba[i + 2]);
+        expect(paper.rgba[i + 3], 255);
+        if (paper.rgba[i] >= 250) white++;
+        if (paper.rgba[i] <= 60) black++;
+      }
+      final pixels = paper.width * paper.height;
+      expect(white / pixels, greaterThan(0.85), reason: '纸是白的');
+      expect(black / pixels, inInclusiveRange(0.005, 0.15), reason: '字是黑的');
+    });
+
+    test('照片和预览的宽高比对不上（取景范围不同）：不出素材', () async {
+      final shot = photographed();
+      final other = LiveDocument(shot.live.quad, aspectRatio: 9 / 16);
+      expect(await pipeline.scanPreview(shot.jpeg, other), isNull);
+    });
+
+    test('不是图片：报错', () async {
+      final shot = photographed();
+      await expectLater(
+        pipeline.scanPreview(Uint8List(64), shot.live),
+        throwsA(isA<UnknownException>()),
+      );
+    });
+  });
+
+  test('单题上传加文稿滤镜：白底黑字的灰度图', () async {
+    final photo = img.Image(width: 600, height: 400)
+      ..clear(img.ColorRgb8(232, 230, 222));
+    img.drawLine(
+      photo,
+      x1: 100,
+      y1: 200,
+      x2: 500,
+      y2: 200,
+      color: img.ColorRgb8(30, 30, 35),
+      thickness: 5,
+    );
+    final prepared = await pipeline.prepare(img.encodeJpg(photo));
+    final processed = await pipeline.process(
+      prepared,
+      Quad.inset(horizontal: 0.02, vertical: 0.02),
+    );
+    final result = img.decodeJpg(processed.bytes)!;
+    final paper = result.getPixel(30, 30);
+    final line = result.getPixel(result.width ~/ 2, result.height ~/ 2);
+    expect(paper.r, greaterThanOrEqualTo(245));
+    expect(line.r, lessThanOrEqualTo(60));
+    // 灰度：三个通道（JPEG 压缩后）几乎一样
+    expect((paper.r - paper.b).abs(), lessThanOrEqualTo(3));
+    expect((line.r - line.g).abs(), lessThanOrEqualTo(3));
   });
 }
 

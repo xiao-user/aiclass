@@ -27,6 +27,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.onSummaryContainer,
     required this.paper,
     required this.paperLine,
+    required this.scratchPaper,
     required this.inkBlack,
     required this.inkBlue,
     required this.inkRed,
@@ -61,6 +62,10 @@ class AppColors extends ThemeExtension<AppColors> {
 
   final Color paper;
   final Color paperLine;
+
+  /// 草稿纸弹层的底：和 [paper] 同色、带透明度的"半透明的纸"，下面的题目隐约透出来。
+  /// 网格和笔迹画在它上面。
+  final Color scratchPaper;
   final Color inkBlack;
   final Color inkBlue;
   final Color inkRed;
@@ -88,6 +93,7 @@ class AppColors extends ThemeExtension<AppColors> {
     onSummaryContainer: Color(0xFF2A1A66),
     paper: Color(0xFFFFFDF8),
     paperLine: Color(0xFFEFE9DC),
+    scratchPaper: Color(0xD6FFFDF8),
     inkBlack: Color(0xFF22252A),
     inkBlue: Color(0xFF2F5BD8),
     inkRed: Color(0xFFCC3D36),
@@ -112,6 +118,7 @@ class AppColors extends ThemeExtension<AppColors> {
     onSummaryContainer: Color(0xFFE6DEFF),
     paper: Color(0xFF1E2126),
     paperLine: Color(0xFF2C3038),
+    scratchPaper: Color(0xD61E2126),
     inkBlack: Color(0xFFE8EAED),
     inkBlue: Color(0xFF8AA8FF),
     inkRed: Color(0xFFFF7B72),
@@ -137,6 +144,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? onSummaryContainer,
     Color? paper,
     Color? paperLine,
+    Color? scratchPaper,
     Color? inkBlack,
     Color? inkBlue,
     Color? inkRed,
@@ -161,6 +169,7 @@ class AppColors extends ThemeExtension<AppColors> {
       onSummaryContainer: onSummaryContainer ?? this.onSummaryContainer,
       paper: paper ?? this.paper,
       paperLine: paperLine ?? this.paperLine,
+      scratchPaper: scratchPaper ?? this.scratchPaper,
       inkBlack: inkBlack ?? this.inkBlack,
       inkBlue: inkBlue ?? this.inkBlue,
       inkRed: inkRed ?? this.inkRed,
@@ -193,6 +202,7 @@ class AppColors extends ThemeExtension<AppColors> {
       onSummaryContainer: mix(onSummaryContainer, other.onSummaryContainer),
       paper: mix(paper, other.paper),
       paperLine: mix(paperLine, other.paperLine),
+      scratchPaper: mix(scratchPaper, other.scratchPaper),
       inkBlack: mix(inkBlack, other.inkBlack),
       inkBlue: mix(inkBlue, other.inkBlue),
       inkRed: mix(inkRed, other.inkRed),

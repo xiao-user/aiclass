@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import 'graph_selection.dart';
 import 'widgets/graph_detail_panel.dart';
 import 'widgets/graph_list.dart';
 import 'widgets/graph_map.dart';
+import 'widgets/graph_stage.dart';
 import 'widgets/skill_detail_panel.dart';
 import 'widgets/skill_list.dart';
 import 'widgets/skill_map.dart';
@@ -23,8 +25,10 @@ enum _GraphMode { map, list }
 
 /// AI 知识图谱：整个初中数学的地图，按掌握情况着色。
 ///
+/// 舞台分上下两块（docs/product/06-hub-style.md 第 4.3 节）：**筛选块**（地图 / 列表、展开细则、年级、
+/// 薄弱点、找卡点、图例）和**知识节点区**（前后两个图层：后层是节点画布，前层是叠在上面靠右的详情面板）。
 /// 点一个知识点看它的状态、原因、前置和后续，一键「练这个」；「找卡点」沿着前置关系往回追，
-/// 指出真正的漏洞。窄窗口和大字号自动用列表视图。「展开细则」把 31 个章级节点展开成它们的细分知识点。
+/// 指出真正的漏洞。窄窗口和大字号自动用列表视图（详情从底部升起）。「展开细则」把 31 个章级节点展开成它们的细分知识点。
 class GraphPage extends ConsumerStatefulWidget {
   const GraphPage({super.key});
 
@@ -186,6 +190,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     required LearningSnapshot? snapshot,
     required String? selectedId,
     required String Function(String) nameOf,
+    required double obscuredRight,
   }) {
     if (mode == _GraphMode.list) {
       return SkillList(
@@ -211,6 +216,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       gradeFilter: _grade,
       weakOnly: _weakOnly,
       chain: _chain,
+      obscuredRight: obscuredRight,
     );
   }
 
@@ -273,22 +279,64 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     required String Function(String) nameOf,
     required bool wide,
   }) {
-    final l10n = context.l10n;
     final points = catalog.all;
     final mode = _modeFor(context);
     final skills = ref.watch(skillCatalogProvider).value;
     final selectedPoint = selectedId == null ? null : catalog.byId(selectedId);
     final selectedSkill = selectedId == null ? null : skills?.byId(selectedId);
 
-    final Widget content = _skills && skills != null
-        ? _skillContent(
-            catalog: catalog,
-            skills: skills,
-            mode: mode,
+    // 前层的详情面板：只有宽窗口、选中了东西才有；窄窗口的详情是从底部升起的面板（_openSheet）
+    final Widget? panel = !wide
+        ? null
+        : selectedSkill != null && skills != null
+        ? SkillDetailPanel(
+            skill: selectedSkill,
+            catalog: skills,
             snapshot: snapshot,
-            selectedId: selectedId,
-            nameOf: nameOf,
+            onSelect: _select,
+            onClose: () => _select(null),
+            pinActions: true,
           )
+        : selectedPoint != null
+        ? GraphDetailPanel(
+            point: selectedPoint,
+            snapshot: snapshot,
+            onSelect: _select,
+            onClose: () => _select(null),
+            pinActions: true,
+          )
+        : null;
+    // 画布被面板盖住的宽度：选中的节点落在这一段里时，画布自己平移把它带出来
+    final obscuredRight = panel == null ? 0.0 : GraphNodeArea.obscuredRight;
+
+    // 列表两边留出一点空：地图自己铺满整块
+    Widget listed(Widget list) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
+      child: list,
+    );
+
+    final Widget canvas = _skills && skills != null
+        ? mode == _GraphMode.list
+              ? listed(
+                  _skillContent(
+                    catalog: catalog,
+                    skills: skills,
+                    mode: mode,
+                    snapshot: snapshot,
+                    selectedId: selectedId,
+                    nameOf: nameOf,
+                    obscuredRight: obscuredRight,
+                  ),
+                )
+              : _skillContent(
+                  catalog: catalog,
+                  skills: skills,
+                  mode: mode,
+                  snapshot: snapshot,
+                  selectedId: selectedId,
+                  nameOf: nameOf,
+                  obscuredRight: obscuredRight,
+                )
         : mode == _GraphMode.map
         ? GraphMap(
             layout: _layoutOf(catalog),
@@ -302,177 +350,149 @@ class _GraphPageState extends ConsumerState<GraphPage> {
             weakOnly: _weakOnly,
             chain: _chain,
             chainToken: _chainToken,
+            obscuredRight: obscuredRight,
           )
-        : GraphList(
-            points: points,
-            snapshot: snapshot,
-            nameOf: nameOf,
-            onSelect: _select,
-            selected: selectedId,
-            gradeFilter: _grade,
-            weakOnly: _weakOnly,
+        : listed(
+            GraphList(
+              points: points,
+              snapshot: snapshot,
+              nameOf: nameOf,
+              onSelect: _select,
+              selected: selectedId,
+              gradeFilter: _grade,
+              weakOnly: _weakOnly,
+            ),
           );
 
-    final window = context.windowSize;
-    final horizontal = HubInsets.horizontal(window);
-    return Column(
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            horizontal,
-            0,
-            horizontal,
-            AppSpacing.xs,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: AppSpacing.s,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  HubPill(
-                    glass: true,
-                    selected: mode == _GraphMode.map,
-                    label: l10n.graphModeMap,
-                    onTap: () => setState(() => _mode = _GraphMode.map),
-                  ),
-                  HubPill(
-                    glass: true,
-                    selected: mode == _GraphMode.list,
-                    label: l10n.graphModeList,
-                    onTap: () => setState(() => _mode = _GraphMode.list),
-                  ),
-                  HubPill(
-                    glass: true,
-                    icon: AppIcons.expandMore,
-                    selected: _skills,
-                    label: l10n.graphExpandSkills,
-                    onTap: _toggleSkills,
-                  ),
-                  HubPill(
-                    glass: true,
-                    selected: _grade == null,
-                    label: l10n.graphFilterAll,
-                    onTap: () => setState(() => _grade = null),
-                  ),
-                  for (final grade in Grade.values)
-                    HubPill(
-                      glass: true,
-                      selected: _grade == grade,
-                      label: l10n.gradeLabel(grade),
-                      onTap: () => setState(() => _grade = grade),
-                    ),
-                  HubPill(
-                    glass: true,
-                    icon: AppIcons.growth,
-                    selected: _weakOnly,
-                    label: l10n.graphFilterWeak,
-                    onTap: () => setState(() => _weakOnly = !_weakOnly),
-                  ),
-                  HubPill(
-                    glass: true,
-                    icon: AppIcons.route,
-                    selected: _chain.isNotEmpty,
-                    label: l10n.graphFindBlocker,
-                    onTap: () => _findBlocker(snapshot),
-                  ),
-                  HubPill(
-                    glass: true,
-                    icon: AppIcons.info,
-                    selected: _legend,
-                    label: l10n.graphLegend,
-                    onTap: () => setState(() => _legend = !_legend),
-                  ),
-                ],
+    // 舞台的边距和别的枢纽页一样（HubInsets）；筛选块和节点区之间隔一个块间隙
+    final insets = HubInsets.of(context);
+    return Padding(
+      padding: insets.stage,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HubPanel(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.l,
+                vertical: AppSpacing.s,
               ),
-              if (_legend) ...[
-                const SizedBox(height: AppSpacing.s),
-                Wrap(
-                  spacing: AppSpacing.s,
-                  runSpacing: AppSpacing.s,
-                  children: [
-                    for (final status in KpStatus.values)
-                      TagChip(
-                        label: l10n.kpStatusLabel(status),
-                        icon: status.icon,
-                        tone: status.tone,
-                      ),
-                  ],
+              // 窗口很矮、字号很大时筛选块最多占一半高，超出的在块里滚动，节点区不会被挤没
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: math.max(constraints.maxHeight / 2, 0),
                 ),
-                if (_skills) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    l10n.graphSkillLegend,
-                    style: context.textStyles.labelMedium?.copyWith(
-                      color: HubPalette.onHubMuted,
-                    ),
-                  ),
-                ],
-              ],
-              if (snapshot != null && snapshot.isEmpty) ...[
-                const SizedBox(height: AppSpacing.s),
-                AppCallout(
-                  tone: AppTone.hint,
-                  icon: AppIcons.diagnosis,
-                  message: l10n.graphColdStartTitle,
-                  actionLabel: l10n.graphColdStartAction,
-                  onAction: () => context.go(AppRoutes.practice),
+                child: SingleChildScrollView(
+                  child: _filters(context, mode: mode, snapshot: snapshot),
                 ),
-              ],
+              ),
+            ),
+            SizedBox(height: insets.gap),
+            Expanded(
+              child: GraphNodeArea(canvas: canvas, panel: panel),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 筛选块里的内容：一排胶囊、图例、没有学情时的提示。
+  Widget _filters(
+    BuildContext context, {
+    required _GraphMode mode,
+    required LearningSnapshot? snapshot,
+  }) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: AppSpacing.s,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            HubPill(
+              selected: mode == _GraphMode.map,
+              label: l10n.graphModeMap,
+              onTap: () => setState(() => _mode = _GraphMode.map),
+            ),
+            HubPill(
+              selected: mode == _GraphMode.list,
+              label: l10n.graphModeList,
+              onTap: () => setState(() => _mode = _GraphMode.list),
+            ),
+            HubPill(
+              icon: AppIcons.expandMore,
+              selected: _skills,
+              label: l10n.graphExpandSkills,
+              onTap: _toggleSkills,
+            ),
+            HubPill(
+              selected: _grade == null,
+              label: l10n.graphFilterAll,
+              onTap: () => setState(() => _grade = null),
+            ),
+            for (final grade in Grade.values)
+              HubPill(
+                selected: _grade == grade,
+                label: l10n.gradeLabel(grade),
+                onTap: () => setState(() => _grade = grade),
+              ),
+            HubPill(
+              icon: AppIcons.growth,
+              selected: _weakOnly,
+              label: l10n.graphFilterWeak,
+              onTap: () => setState(() => _weakOnly = !_weakOnly),
+            ),
+            HubPill(
+              icon: AppIcons.route,
+              selected: _chain.isNotEmpty,
+              label: l10n.graphFindBlocker,
+              onTap: () => _findBlocker(snapshot),
+            ),
+            HubPill(
+              icon: AppIcons.info,
+              selected: _legend,
+              label: l10n.graphLegend,
+              onTap: () => setState(() => _legend = !_legend),
+            ),
+          ],
+        ),
+        if (_legend) ...[
+          const SizedBox(height: AppSpacing.s),
+          Wrap(
+            spacing: AppSpacing.s,
+            runSpacing: AppSpacing.s,
+            children: [
+              for (final status in KpStatus.values)
+                TagChip(
+                  label: l10n.kpStatusLabel(status),
+                  icon: status.icon,
+                  tone: status.tone,
+                ),
             ],
           ),
-        ),
-        Expanded(
-          child: Padding(
-            // 画布到坞的距离和别的枢纽页一样（HubInsets.bottom）；画布和详情面板之间同块间隙
-            padding: EdgeInsets.fromLTRB(
-              horizontal,
-              0,
-              horizontal,
-              HubInsets.bottom(window),
+          if (_skills) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              l10n.graphSkillLegend,
+              style: context.textStyles.labelMedium?.copyWith(
+                color: HubPalette.onHubMuted,
+              ),
             ),
-            child: wide && (selectedPoint != null || selectedSkill != null)
-                ? Row(
-                    children: [
-                      Expanded(child: content),
-                      SizedBox(width: HubInsets.gap(window)),
-                      SizedBox(
-                        width: AppSizes.graphPanelWidth,
-                        child: DecoratedBox(
-                          decoration: const ShapeDecoration(
-                            color: HubPalette.dockFill,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: AppRadii.panel,
-                              side: BorderSide(color: HubPalette.glassStroke),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: AppInsets.dialog,
-                            child: selectedSkill != null && skills != null
-                                ? SkillDetailPanel(
-                                    skill: selectedSkill,
-                                    catalog: skills,
-                                    snapshot: snapshot,
-                                    onSelect: _select,
-                                    onClose: () => _select(null),
-                                    pinActions: true,
-                                  )
-                                : GraphDetailPanel(
-                                    point: selectedPoint!,
-                                    snapshot: snapshot,
-                                    onSelect: _select,
-                                    onClose: () => _select(null),
-                                    pinActions: true,
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : content,
+          ],
+        ],
+        if (snapshot != null && snapshot.isEmpty) ...[
+          const SizedBox(height: AppSpacing.s),
+          AppCallout(
+            tone: AppTone.hint,
+            icon: AppIcons.diagnosis,
+            message: l10n.graphColdStartTitle,
+            actionLabel: l10n.graphColdStartAction,
+            onAction: () => context.go(AppRoutes.practice),
           ),
-        ),
+        ],
       ],
     );
   }

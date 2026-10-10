@@ -37,19 +37,27 @@ abstract final class HubPalette {
   /// 顶带的状态胶囊底：白 10%。
   static const Color glassFill = Color(0x1AFFFFFF);
 
-  /// 玻璃的描边：白 18%。
-  static const Color glassStroke = Color(0x2EFFFFFF);
+  /// 比 [glassFill] 亮一档的玻璃：白 18%。按下去的胶囊和卡片、进度条和环的底圈用它。
+  /// （枢纽页的块、卡片、胶囊都没有描边，所以它只做填充。）
+  static const Color glassStrong = Color(0x2EFFFFFF);
 
   /// 选中的玻璃胶囊（年级、筛选）：白 22%。
   static const Color selectedFill = Color(0x38FFFFFF);
 
-  /// 坞的底：深靛蓝 55%（再加背景模糊）。
-  static const Color dockFill = Color(0x8C0B0E2E);
+  /// 一整块深色玻璃的底：深靛蓝 55%。图谱的节点区（后层）用它，没有描边。
+  static const Color panelFill = Color(0x8C0B0E2E);
+
+  /// 叠在画布上的前层面板的底：深靛蓝 94%，几乎不透——后面的节点透出来会和面板上的字打架。
+  /// 图谱的详情面板用它，靠柔和的投影和后层分开（没有描边）。
+  static const Color overlayFill = Color(0xF00B0E2E);
+
+  /// 前层面板的投影：黑 45%。
+  static const Color overlayShadow = Color(0x73000000);
 
   /// 按压时盖在块上的提亮：白 6%。
   static const Color pressedOverlay = Color(0x0FFFFFFF);
 
-  /// 插图占位块：白 8% 的底、白 24% 的线。
+  /// 插图占位块：白 8% 的底、白 24% 的线（占位的虚框，素材放进去就没了，是唯一留着线的地方）。
   static const Color placeholderFill = Color(0x14FFFFFF);
   static const Color placeholderStroke = Color(0x3DFFFFFF);
 
@@ -59,17 +67,6 @@ abstract final class HubPalette {
   static const Color actionTop = Color(0xFF7BE495);
   static const Color actionBottom = Color(0xFF34D1B2);
   static const Color onAction = Color(0xFF06241C);
-
-  // ---- AI 球 ----
-
-  /// 球体的渐变（高光 → 淡蓝 → 蓝 → 紫）和上面的相机图标。
-  static const List<Color> orb = [
-    Color(0xFFFFFFFF),
-    Color(0xFFCFE0FF),
-    Color(0xFF8FA8FF),
-    Color(0xFF6B5BE6),
-  ];
-  static const Color onOrb = Color(0xFF1B1F58);
 }
 
 /// 功能块的色相：每个功能一个，坞里的图标方块和对应的块同色。
@@ -86,7 +83,7 @@ enum HubHue {
   /// 知识图谱、挑战。
   violet(Color(0xFF6B4BE0), Color(0xFF4A2DAA)),
 
-  /// 拍题、我的。
+  /// 按章节练、我的。
   teal(Color(0xFF097378), Color(0xFF0A4E78)),
 
   /// 本周进步、已掌握。

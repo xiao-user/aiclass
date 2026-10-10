@@ -65,7 +65,8 @@ abstract final class AppSizes {
   static const double practiceAnswerWidth = 440;
   static const double practiceCheckWidth = 320;
 
-  /// 窄窗口右下角有悬浮的拍题按钮：长列表底部要留出这么多空，免得最后一行被盖住。
+  /// 内容区左下角有悬浮的草稿纸按钮（高 56 + 离下边的页边距）：它下面的长列表、对话、题目卡
+  /// 的底部要留出这么多空（替换原来的底部内边距），免得最后一行被盖住。
   static const double fabClearance = 96;
 
   /// 知识图谱：横屏时右边详情面板的宽度。
@@ -91,18 +92,20 @@ abstract final class AppSizes {
 
   static const double toastMaxWidth = 560;
 
-  /// 枢纽页（docs/product/06-hub-style.md 第 3.1 节）：顶带高度（不含安全区）、坞的长条高度。
+  /// 枢纽页（docs/product/06-hub-style.md 第 3.1 节）：顶带高度（不含安全区）、坞的高度
+  /// （图标方块 + 间隙 + 一行小字，没有外层长条；字号放大时随字号长高）。
   static const double hubTopBarHeight = 72;
-  static const double hubDockHeight = 88;
+  static const double hubDockHeight = 76;
 
-  /// 坞里的图标方块、AI 球；compact 窗口里用小一档的。
+  /// 坞里的图标方块（选中的满尺寸；其余缩到 86%）；compact 窗口里用小一档的。
   static const double hubDockTile = 52;
   static const double hubDockTileCompact = 44;
-  static const double hubOrb = 64;
-  static const double hubOrbCompact = 56;
 
-  /// 宽窗里坞的最大宽度（含左边的 AI 球）。
-  static const double hubDockMaxWidth = 760;
+  /// 宽窗里坞的最大宽度，五项均分。
+  static const double hubDockMaxWidth = 520;
+
+  /// 窗口高度到这个值就是"宽松"的留白档（`HubInsets`：上下各 32）；更矮的窗口各 24。
+  static const double hubRoomyHeight = 760;
 
   /// 功能块、主推块的最小高度：舞台放不下时才滚动，块保持这个高度。里面是文字，用的时候乘字号缩放。
   static const double hubBlockMinHeight = 168;

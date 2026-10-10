@@ -36,6 +36,9 @@ class AppHarness {
 
     /// false 就是新装的 App：没有学生档案，路由守卫把所有地址导向首次引导。
     bool withProfile = true,
+
+    /// 学生档案里选的教材版本。
+    TextbookEdition textbook = TextbookEdition.pep,
     List<Override> overrides = const [],
   }) async {
     tester.view
@@ -61,6 +64,8 @@ class AppHarness {
     for (final asset in const [
       'assets/data/knowledge_points.json',
       'assets/data/skill_graph.json',
+      'assets/data/textbooks/pep-legacy.json',
+      'assets/data/textbooks/pep-2024.json',
       'assets/data/demo_tutor_scripts.json',
     ]) {
       rootBundle.evict(asset);
@@ -84,7 +89,7 @@ class AppHarness {
                 id: 'u1',
                 nickname: '小明',
                 grade: grade,
-                textbook: TextbookEdition.pep,
+                textbook: textbook,
                 createdAt: DateTime(2026, 9),
               ),
             ),
@@ -120,11 +125,16 @@ class AppHarness {
   }
 
   /// 往学情里记几次作答，让这些知识点有了掌握度。
+  ///
+  /// 作答时间都落在"今天"、一题隔一秒：复习按自然日算（第二天 0 点到期），要是写成"现在往前推
+  /// 几个小时"，凌晨跑测试时记录会落到昨天，"有把握"的点就成了"该复习"，测试结果看几点钟跑。
   Future<void> practiced(
     Map<String, List<PracticeOutcome>> outcomes, {
     int difficulty = 2,
   }) => tester.runAsync(() async {
     final service = await container.read(learningServiceProvider.future);
+    final today = DateTime.now();
+    final startOfDay = DateTime(today.year, today.month, today.day);
     var n = 0;
     for (final entry in outcomes.entries) {
       for (final outcome in entry.value) {
@@ -137,7 +147,7 @@ class AppHarness {
             difficulty: difficulty,
             type: ProblemType.fill,
             source: PracticeSource.recommend,
-            at: DateTime.now().subtract(Duration(minutes: 600 - n)),
+            at: startOfDay.add(Duration(seconds: n)),
           ),
         );
       }

@@ -17,11 +17,15 @@ class PracticeResultView extends StatelessWidget {
     required this.onGraph,
     required this.onPracticeWeak,
     required this.onDone,
+    this.skillName,
     this.quotaLimit,
   });
 
   final PracticeResult result;
   final String Function(String id) nameOf;
+
+  /// 「练这个细则」的组里细则的名字（小结里多一行说明这一组有几题直接练它）；别的组是 null。
+  final String? skillName;
   final VoidCallback onAgain;
   final VoidCallback onGraph;
   final VoidCallback onPracticeWeak;
@@ -78,6 +82,21 @@ class PracticeResultView extends StatelessWidget {
         ),
         textAlign: TextAlign.center,
       ),
+      if (skillName != null) ...[
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          result.plan.skillMatched >= session.size
+              ? l10n.practiceSkillResultAll(session.size, skillName!)
+              : l10n.practiceSkillResultPart(
+                  result.plan.skillMatched,
+                  skillName!,
+                ),
+          style: context.textStyles.bodyMedium?.copyWith(
+            color: context.colors.onSurfaceVariant,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
     ];
 
     // 细节：掌握度变化、最需要加油的、错题、休息提醒

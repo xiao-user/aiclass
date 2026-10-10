@@ -6,6 +6,7 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
+import 'superellipse_input_border.dart';
 
 /// 浮层（弹窗、底部面板、提示条）的 forui 样式：外观来自令牌，动画来自 `AppMotion`。
 ///
@@ -54,7 +55,7 @@ abstract final class AppForuiOverlays {
     return FDialogStyle(
       decoration: ShapeDecoration(
         color: surface(scheme),
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.panel),
+        shape: AppShapes.panel,
         shadows: shadow(scheme),
       ),
       titleTextStyle: typography.body.xl.copyWith(
@@ -81,11 +82,11 @@ abstract final class AppForuiOverlays {
     return FDeterminateProgressStyle(
       trackDecoration: ShapeDecoration(
         color: scheme.surfaceContainerHigh,
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.pill),
+        shape: AppShapes.pill,
       ),
       fillDecoration: ShapeDecoration(
         color: scheme.primary,
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.pill),
+        shape: AppShapes.pill,
       ),
       constraints: const BoxConstraints.tightFor(
         height: AppSizes.progressBarHeight,
@@ -130,10 +131,10 @@ abstract final class AppForuiOverlays {
       touch: true,
     );
 
-    OutlineInputBorder border(
+    SuperellipseInputBorder border(
       Color color, [
       double width = AppSizes.borderThin,
-    ]) => OutlineInputBorder(
+    ]) => SuperellipseInputBorder(
       borderRadius: AppRadii.control,
       borderSide: BorderSide(color: color, width: width),
     );

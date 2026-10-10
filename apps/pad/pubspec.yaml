@@ -66,6 +66,8 @@ dev_dependencies:
   freezed: ^4.0.2
   json_serializable: ^6.14.1
   mocktail: ^1.0.5
+  # 相机页的 widget 测试用假的相机平台顶替真的（test/features/capture/camera_capture_page_test.dart）
+  camera_platform_interface: ^2.13.0
 
 flutter:
   uses-material-design: true
@@ -73,5 +75,6 @@ flutter:
   assets:
     - assets/art/
     - assets/data/
+    - assets/data/textbooks/
     - assets/sounds/
     - assets/web/

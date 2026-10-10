@@ -7,11 +7,13 @@ import '../forui/forui_overlays.dart';
 import '../tokens.dart';
 import 'app_button.dart';
 
-/// 悬浮操作按钮（全局「拍题」）：品牌蓝实心、大圆角、有一层轻阴影（悬浮元素 elevation 2～3）。
+/// 悬浮操作按钮：品牌蓝实心、大圆角、有一层轻阴影（悬浮元素 elevation 2～3）。
 ///
-/// - [AppFab.extended]：图标 + 文字，高 56（窄窗右下角、宽窗侧边栏里的展开形态）
-/// - [AppFab.large]：只有图标的方块，[AppSizes.fabLarge] 见方（侧边栏顶部）
+/// - [AppFab.extended]：图标 + 文字，高 56
+/// - [AppFab.large]：只有图标的方块，[AppSizes.fabLarge] 见方
 /// - [AppFab.small]：只有图标的方块，[AppSizes.minTouchTarget] 见方（"回到最新"这类附属操作）
+/// - [AppFab.quiet]：图标 + 文字，高 56，**浅品牌底 + 品牌色字**，带轻阴影。随时可以点开、
+///   但不是这一屏要做的事（草稿纸）：不抢主按钮；和其他悬浮按钮一样不出声、没有触感
 class AppFab extends StatelessWidget {
   const AppFab.extended({
     super.key,
@@ -20,7 +22,18 @@ class AppFab extends StatelessWidget {
     required this.onPressed,
     this.elevated = true,
   }) : tooltip = null,
-       _kind = _FabKind.extended;
+       _kind = _FabKind.extended,
+       _quiet = false;
+
+  const AppFab.quiet({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  }) : tooltip = null,
+       elevated = true,
+       _kind = _FabKind.extended,
+       _quiet = true;
 
   const AppFab.large({
     super.key,
@@ -29,7 +42,8 @@ class AppFab extends StatelessWidget {
     required this.onPressed,
     this.elevated = false,
   }) : label = null,
-       _kind = _FabKind.large;
+       _kind = _FabKind.large,
+       _quiet = false;
 
   const AppFab.small({
     super.key,
@@ -38,13 +52,15 @@ class AppFab extends StatelessWidget {
     required this.onPressed,
     this.elevated = true,
   }) : label = null,
-       _kind = _FabKind.small;
+       _kind = _FabKind.small,
+       _quiet = false;
 
   final IconData icon;
   final String? label;
   final String? tooltip;
   final VoidCallback onPressed;
   final _FabKind _kind;
+  final bool _quiet;
 
   /// 是否带阴影。侧边栏里的按钮贴着导航栏，不需要。
   final bool elevated;
@@ -58,7 +74,7 @@ class AppFab extends StatelessWidget {
       scheme: scheme,
       colors: theme.extension<AppColors>()!,
       textStyle: theme.textTheme.titleMedium!,
-      kind: AppButtonKind.filled,
+      kind: _quiet ? AppButtonKind.tonal : AppButtonKind.filled,
       tone: AppTone.brand,
       constraints: switch (_kind) {
         _FabKind.large => const BoxConstraints.tightFor(
@@ -77,11 +93,7 @@ class AppFab extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
       iconSize: _kind == _FabKind.large ? AppIconSizes.l : AppIconSizes.m,
       iconPadding: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: _kind == _FabKind.small
-            ? AppRadii.control
-            : AppRadii.card,
-      ),
+      shape: _kind == _FabKind.small ? AppShapes.control : AppShapes.card,
       shadows: elevated ? AppForuiOverlays.shadow(scheme) : null,
     );
     if (_kind != _FabKind.extended) {

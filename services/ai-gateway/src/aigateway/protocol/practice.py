@@ -14,7 +14,7 @@ from .problem import Problem
 
 SetKind = Literal["mixed", "challenge", "chapter", "diagnostic"]
 Role = Literal["focus", "prerequisite", "probe", "review", "challenge"]
-ReasonCode = Literal["weak", "prerequisite", "probe", "review", "challenge", "diagnostic"]
+ReasonCode = Literal["weak", "prerequisite", "probe", "review", "challenge", "diagnostic", "skill"]
 
 
 class MasteryItem(Wire):
@@ -32,6 +32,8 @@ class RecommendRequest(Wire):
     seen: list[str] = Field(default_factory=list, max_length=500)
     kinds: list[SetKind] = Field(default_factory=lambda: ["mixed"], min_length=1, max_length=4)
     kp: str | None = None
+    # 只有 chapter 用：练这一章里的某个细分知识点（「练这个细则」）；不认识、不属于这一章的按整章选题
+    skill: str | None = Field(default=None, max_length=80)
     size: int | None = Field(default=None, ge=3, le=12)
     seed: int = Field(default=0, ge=0)
 
@@ -39,6 +41,7 @@ class RecommendRequest(Wire):
 class Reason(Wire):
     code: ReasonCode
     kp: str | None = None
+    skill: str | None = None  # 只有 code == "skill" 带
     mastery: int | None = None  # 百分比
     other_kp: str | None = None
     other_mastery: int | None = None
@@ -62,6 +65,9 @@ class PracticeSet(Wire):
     predicted_success: float
     reasons: list[Reason]
     problems: list[PlannedProblem]
+    # 细则的组：细则的 id，和这一组前面有几题标着它；按整章选题的组是 None 和 0
+    skill: str | None = None
+    skill_matched: int = 0
 
 
 class RecommendResponse(Wire):

@@ -7,10 +7,19 @@ import 'block_views.dart';
 
 /// 对话区。新内容到达时自动滚到底部；学生手动往上翻时停止跟随，并出现「回到最新」。
 class DialogueView extends StatefulWidget {
-  const DialogueView({super.key, required this.turns, this.statusText});
+  const DialogueView({
+    super.key,
+    required this.turns,
+    this.statusText,
+    this.bottomPadding = AppSpacing.xxl,
+  });
 
   final List<TutorTurn> turns;
   final String? statusText;
+
+  /// 列表底部留多少空。左下角有悬浮的草稿纸按钮盖在对话区上面时（竖屏 / 窄窗），
+  /// 要传 [AppSizes.fabClearance]，最后一条消息才不会被它盖住。
+  final double bottomPadding;
 
   @override
   State<DialogueView> createState() => _DialogueViewState();
@@ -87,11 +96,11 @@ class _DialogueViewState extends State<DialogueView> {
           onNotification: _onScroll,
           child: ListView.builder(
             controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               AppSpacing.l,
               AppSpacing.l,
               AppSpacing.l,
-              AppSpacing.xxl,
+              widget.bottomPadding,
             ),
             itemCount: widget.turns.length + (status == null ? 0 : 1),
             itemBuilder: (context, index) {
@@ -202,9 +211,9 @@ class _StudentBubble extends StatelessWidget {
           maxWidth: AppSizes.studentBubbleMaxWidth,
         ),
         child: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: ShapeDecoration(
             color: colors.studentBubble,
-            borderRadius: AppRadii.studentBubble,
+            shape: AppShapes.of(AppRadii.studentBubble),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(

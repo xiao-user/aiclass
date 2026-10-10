@@ -53,12 +53,10 @@ class AppCard extends StatelessWidget {
 
     // 底色在内容下面，描边画在内容上面，内容按圆角裁切：
     // 里面有满铺的东西（草稿纸、图片、按下的行）时，圆角和边框才不会被盖住
-    ShapeDecoration background(Color color) => ShapeDecoration(
-      color: color,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.card),
-    );
+    ShapeDecoration background(Color color) =>
+        ShapeDecoration(color: color, shape: AppShapes.card);
     final border = ShapeDecoration(
-      shape: RoundedRectangleBorder(borderRadius: AppRadii.card, side: side),
+      shape: AppShapes.of(AppRadii.card, side: side),
     );
 
     if (onTap == null) {

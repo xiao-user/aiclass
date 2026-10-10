@@ -29,6 +29,35 @@ const _soundPlayer = 'lib/shared/feedback/audioplayers_sound_player.dart';
 /// 应用根：`MaterialApp` 在这里创建（路由、主题、本地化），所以要引入 Material。
 const _appRoot = 'lib/app/app.dart';
 
+/// forui 的适配层：forui 的样式表（`FButtonStyle`、`FCardStyle`……）只收 `BoxDecoration` 和
+/// `BorderRadius`，这些组件内部的面画不成超椭圆；只有这个目录可以写圆弧圆角（03-design-system 第 2.3 节）。
+const _foruiAdapters = 'lib/design_system/forui/';
+
+/// 圆角面一律是超椭圆（苹果的连续圆角）：不用圆弧圆角的 `ClipRRect`、`RoundedRectangleBorder`、
+/// 带 `borderRadius` 的 `BoxDecoration`。设计系统和页面都受限，只有 [_foruiAdapters] 例外。
+List<String> _shapeViolations(String path, String code) {
+  if (path.startsWith(_foruiAdapters)) return const [];
+  const hint =
+      '圆角面一律是超椭圆：画底用 ShapeDecoration(shape: AppShapes.card …)，裁内容用 '
+      'ClipRSuperellipse(borderRadius: AppRadii.card …)，描边放进形状 AppShapes.of(radius, side: …)；'
+      '胶囊 AppShapes.pill 和圆 CircleBorder 不受限';
+  final found = <String>[];
+  for (final m in RegExp(
+    r'\bClipRRect\(|\bRoundedRectangleBorder\(',
+  ).allMatches(code)) {
+    found.add('$path:${_lineOf(code, m.start)}  ${m.group(0)}  ← 圆弧圆角：$hint');
+  }
+  for (final m in RegExp(r'\bBoxDecoration\(').allMatches(code)) {
+    final args = _arguments(code, m.end - 1) ?? '';
+    if (RegExp(r'\bborderRadius\s*:').hasMatch(args)) {
+      found.add(
+        '$path:${_lineOf(code, m.start)}  BoxDecoration(… borderRadius …)  ← 圆弧圆角：$hint',
+      );
+    }
+  }
+  return found;
+}
+
 final _rules = <_Rule>[
   _Rule(
     '引入了 Material / Cupertino / forui',
@@ -176,7 +205,7 @@ String? _arguments(String text, int openParen) {
 /// 扫描一个文件，返回违规说明。[path] 相对工程根目录，用 / 分隔。
 List<String> findViolations(String path, String source) {
   final code = _stripComments(source);
-  final found = <String>[];
+  final found = <String>[..._shapeViolations(path, code)];
 
   if (path.startsWith('lib/design_system/')) {
     // 设计系统只能依赖 Flutter 和自己：分层是 app → features → shared → design_system / core
@@ -256,6 +285,10 @@ void main() {
     }
   });
 
+  test('forui 适配层目录真实存在', () {
+    expect(Directory(_foruiAdapters).existsSync(), isTrue);
+  });
+
   group('守卫本身有效：抓得到违规', () {
     const page = 'lib/features/demo/presentation/demo_page.dart';
 
@@ -304,6 +337,10 @@ void main() {
       '直接用 error 系列': 'context.colors.error',
       '直接用学习语义色': 'context.appColors.successContainer',
       '直接用学习语义色（提示）': 'appColors.onHintContainer',
+      '圆弧圆角的裁剪': 'ClipRRect(borderRadius: AppRadii.card, child: a)',
+      '圆弧圆角的形状': 'RoundedRectangleBorder(borderRadius: AppRadii.card)',
+      '圆弧圆角的底': 'BoxDecoration(color: c, borderRadius: AppRadii.control)',
+      '圆弧圆角的底（多行）': 'BoxDecoration(\n  color: c,\n  border: Border.all(color: d),\n  borderRadius: AppRadii.control,\n)',
     };
     for (final entry in bad.entries) {
       test(entry.key, () {
@@ -339,6 +376,12 @@ void main() {
       'ColorScheme 里的结构色':
           'context.colors.primary, context.colors.onSurfaceVariant',
       '带 App 前缀的名字不会误报': 'AppFilledButtonStyle, IconButtonTheme',
+      '超椭圆的裁剪': 'ClipRSuperellipse(borderRadius: AppRadii.card, child: a)',
+      '形状的底': 'ShapeDecoration(color: c, shape: AppShapes.card)',
+      '带描边的超椭圆':
+          'ShapeDecoration(shape: AppShapes.of(AppRadii.control, side: s))',
+      '圆形的 BoxDecoration': 'BoxDecoration(color: c, shape: BoxShape.circle)',
+      '只有渐变的 BoxDecoration': 'BoxDecoration(gradient: g)',
     };
     for (final entry in good.entries) {
       test('不误报：${entry.key}', () {
@@ -367,6 +410,26 @@ final ok = 1;
       );
       expect(v.single, contains('$page:3'));
       expect(v.single, contains('AppButton'));
+    });
+
+    test('圆弧圆角：设计系统里也不行，只有 forui 适配层可以', () {
+      const arc = 'BoxDecoration(borderRadius: AppRadii.control)';
+      expect(
+        findViolations('lib/design_system/widgets/x.dart', arc),
+        isNotEmpty,
+      );
+      expect(
+        findViolations('lib/design_system/hub/x.dart', 'ClipRRect(a)'),
+        isNotEmpty,
+      );
+      expect(findViolations('lib/design_system/forui/x.dart', arc), isEmpty);
+      expect(
+        findViolations(
+          'lib/design_system/forui/x.dart',
+          'RoundedRectangleBorder()',
+        ),
+        isEmpty,
+      );
     });
 
     test('设计系统自己不受这些限制', () {

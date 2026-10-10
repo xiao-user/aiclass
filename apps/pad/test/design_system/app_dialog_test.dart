@@ -246,10 +246,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final panel = shapeOf(tester, find.byType(AppDialogPanel));
-      expect(
-        (panel.shape as RoundedRectangleBorder).borderRadius,
-        AppRadii.panel,
-      );
+      expect(panel.shape, AppShapes.panel);
       expect(
         tester.getSize(shapeBox(find.byType(AppDialogPanel))).width,
         AppSizes.dialogWide,
@@ -372,10 +369,8 @@ void main() {
       expect(find.text('继续学习'), findsOneWidget);
       expect(find.byIcon(AppIcons.show), findsOneWidget);
       expect(
-        (shapeOf(tester, find.byType(AppDialogPanel)).shape
-                as RoundedRectangleBorder)
-            .borderRadius,
-        AppRadii.panel,
+        shapeOf(tester, find.byType(AppDialogPanel)).shape,
+        AppShapes.panel,
       );
       expect(_scaleOf(tester), 1, reason: '入场动画播完后是 100%');
     });
@@ -569,10 +564,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       final surface = shapeOf(tester, find.byType(AppSheetSurface));
-      expect(
-        (surface.shape as RoundedRectangleBorder).borderRadius,
-        AppRadii.sheet,
-      );
+      expect(surface.shape, AppShapes.sheet);
       expect(
         surface.color,
         AppTheme.light().colorScheme.surfaceContainerLowest,

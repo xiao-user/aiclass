@@ -119,28 +119,42 @@ class AppFeedbackBar extends StatelessWidget {
             ],
           );
 
+    // 顶上一条语气色的线：按条的形状裁，两头顺着超椭圆的弧收住（描边形状画不出只有上边的线）
     final bar = DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colors.container,
-        borderRadius: AppRadii.sheet,
-        border: Border(
-          top: BorderSide(color: colors.accent, width: AppSizes.borderStrong),
-        ),
+        shape: AppShapes.sheet,
       ),
-      child: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppSizes.contentMedium),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xl,
-                vertical: AppSpacing.l,
-              ),
-              child: content,
+      child: ClipRSuperellipse(
+        borderRadius: AppRadii.sheet,
+        child: Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: AppSizes.borderStrong,
+              child: ColoredBox(color: colors.accent),
             ),
-          ),
+            SafeArea(
+              top: false,
+              child: Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSizes.contentMedium,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xl,
+                      vertical: AppSpacing.l,
+                    ),
+                    child: content,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

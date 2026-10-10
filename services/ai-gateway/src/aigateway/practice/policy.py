@@ -64,6 +64,11 @@ class Item:
     figures: bool
     stem_key: str
     grade: str
+    # 细分知识点标签（只有「练这个细则」用，docs/tech/question-bank.md）：没有标签的题是 None 和空
+    core: str | None = None
+    uses: tuple[str, ...] = ()
+    # 标签的 core 不在题库给的 kp 里（题库的 kp 标错）：细则练习不用这样的题
+    mistagged: bool = False
 
 
 @dataclass(frozen=True)
@@ -210,15 +215,19 @@ class Recommender:
         *,
         size: int | None = None,
         kp: str | None = None,
+        skill: str | None = None,
         seed: int = 0,
     ) -> list[PracticeSet]:
         view = _View(self.graph, student)
         sets: list[PracticeSet] = []
         used: set[str] = set()  # 同一次请求里，几组之间也不重复
         for kind in dict.fromkeys(kinds):  # 去重，保持顺序
-            rng = random.Random(f"{seed}:{kind}:{kp}:{student.grade}")
+            # 细则只有 chapter 用；不练细则时随机数的种子和以前完全一样
+            skill_here = skill if kind == "chapter" else None
+            key = f"{seed}:{kind}:{kp}:{student.grade}" + (f":{skill_here}" if skill_here else "")
+            rng = random.Random(key)
             wanted = size or DEFAULT_SIZE[kind]
-            built = self._build(view, kind, wanted, kp, rng, used, seed)
+            built = self._build(view, kind, wanted, kp, skill_here, rng, used, seed)
             if built is not None and built.problems:
                 used.update(p.id for p in built.problems)
                 sets.append(built)
@@ -230,6 +239,7 @@ class Recommender:
         kind: SetKind,
         size: int,
         kp: str | None,
+        skill: str | None,
         rng: random.Random,
         used: set[str],
         seed: int,
@@ -244,7 +254,7 @@ class Recommender:
         if kind == "challenge":
             return self._challenge(view, size, rng, used)
         if kind == "chapter" and kp is not None and kp in self.graph and self._has.get(kp):
-            return self._chapter(view, kp, size, rng, used)
+            return self._chapter(view, kp, size, rng, used, skill)
         return None
 
     # ---- 选题
@@ -259,20 +269,30 @@ class Recommender:
         *,
         offset: float = 0.0,
         difficulty: int | None = None,
+        tiers: Sequence[Sequence[Item]] | None = None,
     ) -> list[Item]:
-        """难度使预测答对率接近 70%：b* = θ − 0.85（+ offset）。"""
+        """难度使预测答对率接近 70%：b* = θ − 0.85（+ offset）。
+
+        `tiers` 给了就分层选：前一层的题排在后一层前面，每一层里面仍然按难度挑；
+        默认只有一层，就是这个知识点的全部题。
+        """
         if count <= 0:
             return []
         target = view.theta(kp) - TARGET_LOGIT + offset
         if difficulty is not None:
             target = DIFFICULTY_B[difficulty]
-        pool = [
-            it
-            for it in self.by_kp.get(kp, ())
-            if it.id not in view.student.seen and it.id not in avoid
-        ]
-        rng.shuffle(pool)  # 同样"合适"的题随机排，换一组（换种子）就换一批
-        pool.sort(key=lambda it: abs(DIFFICULTY_B.get(it.difficulty, 0.0) - target))
+        pool: list[Item] = []
+        layer: dict[str, int] = {}  # 题号 → 在第几层
+        for depth, tier in enumerate(tiers if tiers is not None else (self.by_kp.get(kp, ()),)):
+            rows = [
+                it
+                for it in tier
+                if it.id not in view.student.seen and it.id not in avoid and it.id not in layer
+            ]
+            rng.shuffle(rows)  # 同样"合适"的题随机排，换一组（换种子）就换一批
+            rows.sort(key=lambda it: abs(DIFFICULTY_B.get(it.difficulty, 0.0) - target))
+            pool.extend(rows)
+            layer.update((it.id, depth) for it in rows)
         chosen: list[Item] = []
         stems: set[str] = set()
         figures = 0
@@ -286,7 +306,8 @@ class Recommender:
             chosen.append(it)
             stems.add(it.stem_key)
             figures += it.figures
-        # 题型搭配：一组里至少想有一道非选择题
+        # 题型搭配：一组里至少想有一道非选择题（分层选题时，换进来的题不能比被换掉的那道层更靠后：
+        # 为了搭配题型把细则的题换成整章的题，不值得）
         if count >= 4 and chosen and all(it.type == "choice" for it in chosen):
             extra = next(
                 (
@@ -295,6 +316,7 @@ class Recommender:
                     if it.type != "choice"
                     and it not in chosen
                     and it.stem_key not in stems
+                    and layer[it.id] <= layer[chosen[-1].id]
                     and abs(DIFFICULTY_B.get(it.difficulty, 0.0) - target) <= 1.0
                 ),
                 None,
@@ -402,15 +424,54 @@ class Recommender:
             )
         return self._finish("challenge", view, parts, size, top=first, seed_key=f"challenge{size}")
 
+    def _skill_tiers(
+        self, kp: str, skill: str | None
+    ) -> tuple[list[list[Item]], frozenset[str]] | None:
+        """「练这个细则」：这一章的题分三层——主要考它的、解答里用到它的、其余的（整章补满用）。
+
+        细则要属于这一章；题库 kp 标错的题（标签的 core 不在它的 kp 里）不用；
+        这一章里没有一道题标着它就返回 None，按整章选题。
+        """
+        if skill is None or not skill.startswith(f"{kp}."):
+            return None
+        usable = [it for it in self.by_kp.get(kp, ()) if not it.mistagged]
+        core = [it for it in usable if it.core == skill]
+        uses = [it for it in usable if it.core != skill and skill in it.uses]
+        if not core and not uses:
+            return None
+        return [core, uses, usable], frozenset(it.id for it in (*core, *uses))
+
     def _chapter(
-        self, view: _View, kp: str, size: int, rng: random.Random, used: set[str]
+        self,
+        view: _View,
+        kp: str,
+        size: int,
+        rng: random.Random,
+        used: set[str],
+        skill: str | None = None,
     ) -> PracticeSet | None:
         avoid: set[str] = set(used)
         role = "probe" if view.n(kp) == 0 else "focus"
-        parts = [_Part(role, kp, self._pick(view, kp, size, rng, avoid))]
-        pset = self._finish("chapter", view, parts, size, top=kp, seed_key=f"chapter{kp}{size}")
+        tagged = self._skill_tiers(kp, skill)
+        tiers, matched_ids = tagged if tagged is not None else (None, frozenset[str]())
+        items = self._pick(view, kp, size, rng, avoid, tiers=tiers)
+        matched = sum(1 for it in items if it.id in matched_ids)
+        # 标着这个细则的题都做过了（或被别的组占了）：这一组只剩整章的题，不假装是细则的组
+        skill_set = matched > 0
+        seed_key = f"chapter{kp}{skill if skill_set else ''}{size}"
+        pset = self._finish(
+            "chapter", view, [_Part(role, kp, items)], size, top=kp, seed_key=seed_key
+        )
         if pset is None:
             return None
+        if skill_set:
+            pset = pset.model_copy(
+                update={
+                    "skill": skill,
+                    "skill_matched": sum(1 for p in pset.problems if p.id in matched_ids),
+                    "reasons": [Reason(code="skill", kp=kp, skill=skill, mastery=view.percent(kp))],
+                }
+            )
         # 这个点的地基不牢：不改变这组题，只在理由里提醒"先补地基更划算"
         weak = view.weak_ancestor(kp, self._has)
         if weak is not None:

@@ -19,6 +19,7 @@ _AppPreferences _$AppPreferencesFromJson(Map<String, dynamic> json) =>
       hapticsEnabled: json['hapticsEnabled'] as bool? ?? true,
       saveProblemImages: json['saveProblemImages'] as bool? ?? true,
       demoTried: json['demoTried'] as bool? ?? false,
+      autoScan: json['autoScan'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$AppPreferencesToJson(_AppPreferences instance) =>
@@ -30,6 +31,7 @@ Map<String, dynamic> _$AppPreferencesToJson(_AppPreferences instance) =>
       'hapticsEnabled': instance.hapticsEnabled,
       'saveProblemImages': instance.saveProblemImages,
       'demoTried': instance.demoTried,
+      'autoScan': instance.autoScan,
     };
 
 const _$TextScaleOptionEnumMap = {

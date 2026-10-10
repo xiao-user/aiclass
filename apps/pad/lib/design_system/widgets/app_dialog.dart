@@ -308,10 +308,10 @@ class AppSheetSurface extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: AppForuiOverlays.surface(scheme),
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheet),
+        shape: AppShapes.sheet,
         shadows: AppForuiOverlays.shadow(scheme),
       ),
-      child: ClipRRect(
+      child: ClipRSuperellipse(
         borderRadius: AppRadii.sheet,
         child: showDragHandle
             ? Column(
@@ -322,9 +322,9 @@ class AppSheetSurface extends StatelessWidget {
                     width: AppSizes.minTouchTarget,
                     height: AppSpacing.xs,
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
+                      decoration: ShapeDecoration(
                         color: scheme.outline,
-                        borderRadius: AppRadii.pill,
+                        shape: AppShapes.pill,
                       ),
                     ),
                   ),

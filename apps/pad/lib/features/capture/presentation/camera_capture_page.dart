@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -13,18 +14,27 @@ import '../../../app/router/app_routes.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/platform/interface_orientation.dart';
 import '../../../core/utils/clock.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/data/settings_providers.dart';
 import '../../../shared/demo/demo_content.dart';
+import '../data/image_pipeline.dart';
 import '../data/live_document_detector.dart';
 import '../data/sample_photo_factory.dart';
 import '../domain/capture_models.dart';
 import '../domain/quad_tracker.dart';
+import '../domain/steady_gate.dart';
 import 'capture_flow_controller.dart';
+import 'widgets/cover_fit.dart';
 import 'widgets/live_quad_overlay.dart';
+import 'widgets/scan_result_animation.dart';
 
 enum _CameraStatus { initializing, ready, unavailable, permissionDenied }
+
+/// 顶部提示说的是什么：还没对准 / 整张纸都看得见了 / 在等拿稳、马上自动扫描。
+enum _Aim { searching, aimed, holding }
 
 /// 拍题相机页（docs/product/features/capture.md「相机页」）：拍整页，
 /// 预览里实时标出找到的纸张。
@@ -43,12 +53,52 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   final _log = AppLogger.get('camera');
   late final Analytics _analytics;
   late final LiveDocumentDetector _detector;
+  late final ImagePipeline _pipeline;
+  late final InterfaceOrientationSource _interface;
   late final Clock _clock;
   CameraController? _controller;
   _CameraStatus _status = _CameraStatus.initializing;
   bool _torchOn = false;
   bool _busy = false;
   int _sampleIndex = 0;
+
+  /// 预览所在的整块区域（预览铺满它）和相册入口：算"屏幕上看得见多少"、动画往哪里收都靠它们。
+  final _stackKey = GlobalKey();
+  final _galleryKey = GlobalKey();
+
+  // ---- 方向（capture.md「方向与画面」）----
+
+  /// 隔多久看一次界面朝哪：横屏左右翻转（转 180°）时屏幕尺寸不变，收不到"尺寸变了"的通知。
+  static const _orientationInterval = Duration(milliseconds: 500);
+  Timer? _orientationTimer;
+  var _syncingOrientation = false;
+
+  // ---- 自动扫描（capture.md「自动扫描」）----
+
+  /// 拿稳了没有；拍过一次（自动拍、按快门都算）之前不会再触发。
+  final _gate = SteadyGate();
+
+  /// 这台设备能做实时找边：自动扫描和顶部的开关都靠它。
+  var _liveCapable = false;
+  _Aim _aim = _Aim.searching;
+
+  /// 顶部提示条上临时换成的话（开关自动扫描时说明现在是开还是关）。
+  String? _notice;
+  Timer? _noticeTimer;
+  static const _noticeDuration = Duration(seconds: 2);
+
+  /// 快门闪了几次：每拍一张换一个 key，闪一下。
+  var _flash = 0;
+
+  /// 正在播放（或刚播完、还留在左下角）的扫描动画。
+  _Scan? _scan;
+  Timer? _scanClear;
+
+  /// 动画要的图最多等多久：等太久就不播了，直接进框题页。
+  static const _scanTimeout = Duration(milliseconds: 1500);
+
+  /// 进了框题页以后，缩略图再留多久（框题页滑进来盖住相机页之后才撤掉）。
+  static const _scanLinger = Duration(milliseconds: 700);
 
   // ---- 实时找边（capture.md「实时找边」）----
 
@@ -92,6 +142,8 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     // dispose 里不能再用 ref，用到的先取好
     _analytics = ref.read(analyticsProvider);
     _detector = ref.read(liveDocumentDetectorProvider);
+    _pipeline = ref.read(imagePipelineProvider);
+    _interface = ref.read(interfaceOrientationSourceProvider);
     _clock = ref.read(clockProvider);
     _showLiveRate = ref.read(appConfigProvider).showDeveloperOptions;
     _analytics.track('capture_open', {
@@ -114,6 +166,11 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _liveTimer?.cancel();
+    _orientationTimer?.cancel();
+    _noticeTimer?.cancel();
+    _scanClear?.cancel();
+    // 还在等动画播完的流程不用再等了（它醒来以后看到页面没了就收手）
+    _scan?.dispose();
     unawaited(_controller?.dispose());
     if (_liveFrames > 0) {
       _analytics.track('live_detect', {
@@ -130,10 +187,13 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     final controller = _controller;
     if (state == AppLifecycleState.inactive) {
       _liveTimer?.cancel();
+      _orientationTimer?.cancel();
       _tracker.reset();
+      _gate.reset();
       setState(() {
         _controller = null;
         _live = null;
+        _aim = _Aim.searching;
       });
       unawaited(controller?.dispose());
     } else if (state == AppLifecycleState.resumed &&
@@ -142,6 +202,10 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       unawaited(_initCamera());
     }
   }
+
+  /// 屏幕转了：马上让相机跟着转，不等下一次定时检查。
+  @override
+  void didChangeMetrics() => unawaited(_syncOrientation());
 
   Future<void> _initCamera() async {
     try {
@@ -164,17 +228,26 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
             : ImageFormatGroup.yuv420,
       );
       await controller.initialize();
+      // 先让相机按界面的方向取景，再显示预览：不然会先闪一下竖着的画面
+      final following = await _followInterface(controller);
       if (!mounted) {
         await controller.dispose();
         return;
       }
+      final liveCapable =
+          controller.supportsImageStreaming() && _turnsFor(controller) != null;
       setState(() {
         _controller = controller;
         _status = _CameraStatus.ready;
+        _liveCapable = liveCapable;
       });
-      if (controller.supportsImageStreaming() &&
-          _turnsFor(controller) != null) {
-        _scheduleLive(_liveStartDelay);
+      if (liveCapable) _scheduleLive(_liveStartDelay);
+      if (following) {
+        _orientationTimer?.cancel();
+        _orientationTimer = Timer.periodic(
+          _orientationInterval,
+          (_) => unawaited(_syncOrientation()),
+        );
       }
     } on CameraException catch (e) {
       _log.warning('camera init failed: ${e.code}');
@@ -185,6 +258,49 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
             ? _CameraStatus.permissionDenied
             : _CameraStatus.unavailable,
       );
+    }
+  }
+
+  // ------------------------------------------------------------ 方向
+
+  /// 让相机按界面此刻的方向取景、拍照（capture.md「方向与画面」）。
+  /// 返回这个平台能不能报告界面方向（不能的平台——安卓、鸿蒙——保持插件自己的做法）。
+  Future<bool> _followInterface(CameraController controller) async {
+    final wanted = await _interface.read();
+    if (wanted == null) return false;
+    if (!controller.value.isInitialized ||
+        controller.value.lockedCaptureOrientation == wanted) {
+      return true;
+    }
+    try {
+      await controller.lockCaptureOrientation(wanted);
+    } on CameraException catch (e) {
+      _log.info('lock orientation failed: ${e.code}');
+      return true;
+    } on FlutterError {
+      // 等锁定的时候相机被释放了（切到后台）：调试版里会报"用了已释放的对象"，不用管
+      return true;
+    }
+    // 转了屏：之前找到的纸的位置作废
+    if (mounted && identical(controller, _controller)) {
+      _tracker.reset();
+      _gate.reset();
+      setState(() {
+        _live = null;
+        _aim = _Aim.searching;
+      });
+    }
+    return true;
+  }
+
+  Future<void> _syncOrientation() async {
+    final controller = _controller;
+    if (controller == null || _syncingOrientation) return;
+    _syncingOrientation = true;
+    try {
+      await _followInterface(controller);
+    } finally {
+      _syncingOrientation = false;
     }
   }
 
@@ -206,15 +322,12 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         value.deviceOrientation;
   }
 
-  /// 预览画面（按界面方向）的宽高比，和 CameraPreview 的算法一致。
-  static double _previewAspectRatio(CameraController controller) {
-    final landscape = switch (_previewOrientation(controller)) {
-      DeviceOrientation.landscapeLeft ||
-      DeviceOrientation.landscapeRight => true,
-      _ => false,
-    };
-    final ratio = controller.value.aspectRatio;
-    return landscape ? ratio : 1 / ratio;
+  /// 预览铺满屏幕以后看得见的那一块（按预览的整帧归一化）：两边多出来的被裁掉了，
+  /// 落在那里的角学生看不见，不能算"整张纸都拍进来了"。
+  Rect _visibleArea(CameraController controller) {
+    final size = _stackKey.currentContext?.size;
+    if (size == null || size.isEmpty) return const Rect.fromLTRB(0, 0, 1, 1);
+    return coverVisible(size, previewAspectRatio(controller.value));
   }
 
   void _scheduleLive(Duration delay) {
@@ -307,55 +420,91 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     // 转了屏幕：之前的位置作废
     if (turns != _liveTurns) {
       _tracker.reset();
+      _gate.reset();
       _liveTurns = turns;
     }
     var found = detection.quad;
+    final previewAspect = previewAspectRatio(controller.value);
     // 帧和预览的取景范围对不上（宽高比不同）时画出来的位置不准，宁可不画
     if (found != null &&
         !LiveDocument(
           found,
           aspectRatio: detection.aspectRatio,
-        ).fits(_previewAspectRatio(controller))) {
+        ).fits(previewAspect)) {
       if (!_liveMismatchLogged) {
         _liveMismatchLogged = true;
         _log.info(
           'live frame aspect ${detection.aspectRatio} != preview '
-          '${_previewAspectRatio(controller)}',
+          '$previewAspect',
         );
       }
       found = null;
     }
-    final shown = _busy ? null : _tracker.update(found, _clock.now());
-    if (shown == _live?.quad) {
-      // 框没变，开发环境的频率显示照样刷新
-      if (_showLiveRate) setState(() {});
-      return;
+    final now = _clock.now();
+    final shown = _busy ? null : _tracker.update(found, now);
+    final document = shown == null
+        ? null
+        : LiveDocument(shown, aspectRatio: detection.aspectRatio);
+
+    // 整张纸在屏幕上都看得见了吗；自动扫描开着的话，是不是拿稳了
+    final area = _visibleArea(controller);
+    final autoScan = ref.read(preferencesProvider).autoScan;
+    var steady = false;
+    if (autoScan && !_busy && _scan == null) {
+      steady = _gate.update(document, now, area: area);
+    } else {
+      _gate.reset();
     }
-    setState(() {
-      _live = shown == null
-          ? null
-          : LiveDocument(shown, aspectRatio: detection.aspectRatio);
-    });
+    final complete = document != null && document.completeWithin(area);
+    final aim = !complete
+        ? _Aim.searching
+        : autoScan && _gate.armed && document.quad.area >= _gate.minArea
+        ? _Aim.holding
+        : _Aim.aimed;
+
+    if (document?.quad != _live?.quad || aim != _aim) {
+      setState(() {
+        _live = document;
+        _aim = aim;
+      });
+    } else if (_showLiveRate) {
+      // 框没变，开发环境的频率显示照样刷新
+      setState(() {});
+    }
+    if (steady) unawaited(_shoot(auto: true));
   }
 
   // ------------------------------------------------------------ 拍照、相册
 
-  Future<void> _shoot() async {
+  /// 拍照。[auto] 是拿稳以后自动拍（不是按快门）。
+  Future<void> _shoot({required bool auto}) async {
     final controller = _controller;
     if (controller == null || _busy || controller.value.isTakingPicture) return;
     // 预览里已经标出了纸张：照片上找不到时用这个位置
     final live = _live;
+    // 整张纸在屏幕上都看得见，才播扫描动画（有角在屏幕外，"收进左下角"没有意义）；
+    // 开着"减少动态效果"时不播
+    final plan =
+        live != null &&
+            !context.reduceMotion &&
+            live.completeWithin(_visibleArea(controller))
+        ? _ScanPlan(live, previewAspectRatio(controller.value))
+        : null;
+    // 拍过了：按快门拍的也算，同一张纸不会马上又被自动拍一次
+    _gate.spend(live?.quad);
     _tracker.reset();
     setState(() {
       _busy = true;
       _live = null;
+      _aim = _Aim.searching;
+      _flash++;
     });
     try {
       final file = await controller.takePicture();
       final bytes = await file.readAsBytes();
       // 原始照片不保存（capture.md「隐私」）：相机插件把照片写在缓存目录里，读出来就删掉
       await _deleteQuietly(file.path);
-      await _load(bytes, CaptureSource.camera, live: live);
+      await _loadShot(bytes, live: live, plan: plan, auto: auto);
     } on CameraException catch (e) {
       _log.warning('takePicture failed: ${e.code}');
       _showError();
@@ -410,21 +559,117 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
   }
 
+  /// 相册、示例题目：直接准备框题页要的数据，进框题页。
   Future<void> _load(
     Uint8List bytes,
     CaptureSource source, {
     String? sampleProblemId,
-    LiveDocument? live,
-  }) async {
-    final ok = await ref
+  }) => _enter(
+    ref
         .read(captureFlowProvider.notifier)
-        .load(bytes, source, sampleProblemId: sampleProblemId, live: live);
-    if (!mounted) return;
-    if (ok) {
-      await context.push(AppRoutes.crop);
-    } else {
-      _showError();
+        .load(bytes, source, sampleProblemId: sampleProblemId),
+  );
+
+  /// 相机拍下的照片（capture.md「自动扫描」）：框题页要的数据在后台准备，同时先算动画要的
+  /// 两张图（矫正 + 文稿滤镜）、播动画；动画播完、数据也好了，再进框题页。
+  Future<void> _loadShot(
+    Uint8List bytes, {
+    required LiveDocument? live,
+    required _ScanPlan? plan,
+    required bool auto,
+  }) async {
+    final loading = ref
+        .read(captureFlowProvider.notifier)
+        .load(bytes, CaptureSource.camera, live: live);
+    var played = false;
+    int? millis;
+    if (plan != null) {
+      final watch = Stopwatch()..start();
+      final scan = await _prepareScan(bytes, plan);
+      millis = watch.elapsedMilliseconds;
+      played = scan != null && await _play(scan);
     }
+    _analytics.track('scan_result', {
+      'trigger': auto ? 'auto' : 'manual',
+      'played': played,
+      'duration_ms': millis,
+    });
+    await _enter(loading);
+  }
+
+  /// 动画要的图：照片转正后缩小，和矫正、加了文稿滤镜的纸（在 isolate 里算），再变成能画的图。
+  /// 算不出来、等太久、照片和预览对不上，都返回 null：不播动画，直接进框题页。
+  Future<_Scan?> _prepareScan(Uint8List bytes, _ScanPlan plan) async {
+    try {
+      final preview = await _pipeline
+          .scanPreview(bytes, plan.document)
+          .timeout(_scanTimeout);
+      if (preview == null) return null;
+      final photo = await decodeRawPixels(preview.photo);
+      final paper = await decodeRawPixels(preview.paper);
+      return _Scan(
+        photo: photo,
+        paper: paper,
+        quad: plan.document.quad,
+        frameAspectRatio: plan.frameAspectRatio,
+      );
+    } on TimeoutException {
+      _log.info('scan preview timed out');
+    } catch (error) {
+      // 动画只是锦上添花，出错不影响拍题
+      _log.info('scan preview failed: $error');
+    }
+    return null;
+  }
+
+  /// 播放动画，等它播完；返回播没播。
+  Future<bool> _play(_Scan scan) async {
+    final thumbnail = _thumbnailRect();
+    if (!mounted || thumbnail == null) {
+      scan.dispose();
+      return false;
+    }
+    scan.thumbnail = thumbnail;
+    setState(() => _scan = scan);
+    await scan.done.future;
+    return mounted;
+  }
+
+  /// 相册入口在整块预览区域里的位置：动画最后缩到这里。
+  Rect? _thumbnailRect() {
+    final stack = _stackKey.currentContext?.findRenderObject();
+    final target = _galleryKey.currentContext?.findRenderObject();
+    if (stack is! RenderBox ||
+        target is! RenderBox ||
+        !stack.hasSize ||
+        !target.hasSize) {
+      return null;
+    }
+    return target.localToGlobal(Offset.zero, ancestor: stack) & target.size;
+  }
+
+  /// 等框题页要的数据准备好，进框题页；失败就提示。
+  Future<void> _enter(Future<bool> loading) async {
+    final ok = await loading;
+    if (!mounted) return;
+    if (!ok) {
+      _clearScan();
+      _showError();
+      return;
+    }
+    // 框题页滑进来盖住相机页以后，左下角的缩略图再撤掉
+    _scanClear?.cancel();
+    _scanClear = Timer(_scanLinger, _clearScan);
+    await context.push(AppRoutes.crop);
+    _scanClear?.cancel();
+    _clearScan();
+  }
+
+  void _clearScan() {
+    final scan = _scan;
+    if (scan == null || !mounted) return;
+    setState(() => _scan = null);
+    scan.dispose();
   }
 
   void _showError() {
@@ -449,10 +694,30 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
   }
 
+  /// 开关自动扫描：记在本机偏好里，顶部提示条上说一句现在是开还是关。
+  void _toggleAutoScan() {
+    final next = !ref.read(preferencesProvider).autoScan;
+    unawaited(
+      ref
+          .read(preferencesProvider.notifier)
+          .update((p) => p.copyWith(autoScan: next)),
+    );
+    _gate.reset();
+    final l10n = context.l10n;
+    _noticeTimer?.cancel();
+    _noticeTimer = Timer(_noticeDuration, () {
+      if (mounted) setState(() => _notice = null);
+    });
+    setState(() {
+      _notice = next ? l10n.captureAutoScanOn : l10n.captureAutoScanOff;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final showSample = ref.watch(serviceModeProvider) == ServiceMode.mock;
+    final autoScan = ref.watch(preferencesProvider.select((p) => p.autoScan));
     final controller = _controller;
 
     // 取景界面是深色专属界面：整页用深色主题，文字、按钮、加载提示都自动取深色配色
@@ -461,6 +726,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         showHeader: false,
         backgroundColor: AppCameraColors.background,
         body: Stack(
+          key: _stackKey,
           fit: StackFit.expand,
           children: [
             if (_status != _CameraStatus.ready)
@@ -471,11 +737,10 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
               )
             // 切到后台时相机先释放，回来再打开；这段时间只显示黑底
             else if (controller != null)
-              Center(
-                child: CameraPreview(
-                  controller,
-                  child: LiveQuadOverlay(quad: _live?.quad),
-                ),
+              // 铺满整个屏幕，不留黑边（capture.md「方向与画面」）
+              CameraCoverPreview(
+                controller,
+                overlay: LiveQuadOverlay(quad: _live?.quad),
               ),
             SafeArea(
               child: Padding(
@@ -494,13 +759,30 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                           child: Center(
                             // 纸没拍全时也标出拍到的部分，提示仍是"把整页拍进来"
                             child: _HintPill(
-                              text: _live?.complete ?? false
-                                  ? l10n.captureHintFound
-                                  : l10n.captureHintPage,
+                              text:
+                                  _notice ??
+                                  switch (_aim) {
+                                    _Aim.searching => l10n.captureHintPage,
+                                    _Aim.aimed => l10n.captureHintFound,
+                                    _Aim.holding => l10n.captureHintHold,
+                                  },
                             ),
                           ),
                         ),
-                        const SizedBox(width: AppSizes.minTouchTarget),
+                        // 没有实时找边的设备没有自动扫描，也不显示开关
+                        if (_liveCapable && !_liveUnsupported)
+                          AppIconButton(
+                            kind: autoScan
+                                ? AppIconButtonKind.tonal
+                                : AppIconButtonKind.overlay,
+                            tooltip: l10n.captureAutoScan,
+                            selected: autoScan,
+                            onPressed: _toggleAutoScan,
+                            icon: AppIcons.autoScanOff,
+                            selectedIcon: AppIcons.autoScan,
+                          )
+                        else
+                          const SizedBox(width: AppSizes.minTouchTarget),
                       ],
                     ),
                     if (_showLiveRate && _liveRate.label != null)
@@ -525,7 +807,8 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                       _ShutterBar(
                         busy: _busy,
                         torchOn: _torchOn,
-                        onShoot: _shoot,
+                        galleryKey: _galleryKey,
+                        onShoot: () => unawaited(_shoot(auto: false)),
                         onGallery: _pickFromGallery,
                         onTorch: _toggleTorch,
                         onSample: showSample ? _useSample : null,
@@ -534,11 +817,68 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                 ),
               ),
             ),
-            if (_busy) BusyOverlay(message: l10n.captureProcessing),
+            // 照片处理好之前预览暗下去；动画开始以后，由动画自己接手画面
+            if (_busy && _scan == null)
+              BusyOverlay(message: l10n.captureProcessing),
+            if (_scan case final scan?)
+              ScanResultAnimation(
+                key: ObjectKey(scan),
+                photo: scan.photo,
+                paper: scan.paper,
+                quad: scan.quad,
+                frameAspectRatio: scan.frameAspectRatio,
+                thumbnail: scan.thumbnail,
+                onDone: scan.finish,
+              ),
+            if (_flash > 0) ShutterFlash(key: ValueKey(_flash)),
           ],
         ),
       ),
     );
+  }
+}
+
+/// 预览里整张纸都看得见时，拍照要播的扫描动画的参数：纸在预览里的四个角，
+/// 和预览的宽高比（照片按同样的框铺在屏幕上，四个角才对得上）。
+class _ScanPlan {
+  const _ScanPlan(this.document, this.frameAspectRatio);
+
+  final LiveDocument document;
+  final double frameAspectRatio;
+}
+
+/// 正在播的（或刚播完、缩略图还留在左下角的）扫描动画：用到的两张图，和播完的信号。
+class _Scan {
+  _Scan({
+    required this.photo,
+    required this.paper,
+    required this.quad,
+    required this.frameAspectRatio,
+  });
+
+  final ui.Image photo;
+  final ui.Image paper;
+  final Quad quad;
+  final double frameAspectRatio;
+
+  /// 缩略图落在哪（整块预览区域的坐标）：开始播之前由相机页量好。
+  late Rect thumbnail;
+  final done = Completer<void>();
+  var _disposed = false;
+
+  void finish() {
+    if (!done.isCompleted) done.complete();
+  }
+
+  /// 不用了：等动画那一层撤掉（下一帧结束）再释放图片，免得它还在画的时候图片没了。
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    finish();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      photo.dispose();
+      paper.dispose();
+    });
   }
 }
 
@@ -580,9 +920,9 @@ class _HintPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: const ShapeDecoration(
         color: AppCameraColors.overlay,
-        borderRadius: AppRadii.pill,
+        shape: AppShapes.pill,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -604,6 +944,7 @@ class _ShutterBar extends StatelessWidget {
   const _ShutterBar({
     required this.busy,
     required this.torchOn,
+    required this.galleryKey,
     required this.onShoot,
     required this.onGallery,
     required this.onTorch,
@@ -612,6 +953,9 @@ class _ShutterBar extends StatelessWidget {
 
   final bool busy;
   final bool torchOn;
+
+  /// 相册按钮的位置标记：扫描动画最后缩到这里。
+  final GlobalKey galleryKey;
   final VoidCallback onShoot;
   final VoidCallback onGallery;
   final VoidCallback onTorch;
@@ -636,6 +980,7 @@ class _ShutterBar extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             AppIconButton(
+              key: galleryKey,
               kind: AppIconButtonKind.overlay,
               size: AppIconButtonSize.large,
               tooltip: l10n.captureFromGallery,

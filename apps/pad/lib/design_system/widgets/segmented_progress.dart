@@ -79,8 +79,8 @@ class _Segment extends StatelessWidget {
         state != SegmentState.pending && state != SegmentState.current;
     return SizedBox(
       height: AppSizes.progressBarHeight,
-      child: ClipRRect(
-        borderRadius: AppRadii.pill,
+      child: ClipPath.shape(
+        shape: AppShapes.pill,
         child: Stack(
           fit: StackFit.expand,
           children: [

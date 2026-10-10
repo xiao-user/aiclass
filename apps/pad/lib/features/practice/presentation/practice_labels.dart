@@ -16,10 +16,14 @@ extension PracticeLabels on AppLocalizations {
   String planReasonText(
     PlanReason reason,
     String Function(String id) nameOf, {
+    String Function(String id)? skillNameOf,
     int? diagnosticCount,
   }) {
     final kp = reason.kp == null ? '' : nameOf(reason.kp!);
     final other = reason.otherKp == null ? '' : nameOf(reason.otherKp!);
+    final skill = reason.skill == null
+        ? ''
+        : (skillNameOf ?? nameOf)(reason.skill!);
     return switch (reason.code) {
       ReasonCode.weak =>
         reason.mastery == null
@@ -41,6 +45,7 @@ extension PracticeLabels on AppLocalizations {
             ? planReasonChallengeNoPercent(kp)
             : planReasonChallenge(kp, reason.mastery!),
       ReasonCode.diagnostic => planReasonDiagnostic,
+      ReasonCode.skill => planReasonSkill(skill, kp),
     };
   }
 }

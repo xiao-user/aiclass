@@ -207,7 +207,7 @@ class ProblemImage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final directory = ref.watch(documentsDirectoryProvider).value;
     if (directory == null) return const SizedBox.shrink();
-    return ClipRRect(
+    return ClipRSuperellipse(
       borderRadius: AppRadii.control,
       child: ConstrainedBox(
         constraints: BoxConstraints(

@@ -23,11 +23,16 @@ class NativeInkCanvas extends StatefulWidget {
     super.key,
     required this.controller,
     this.showGrid = true,
+    this.showPaper = true,
     this.onError,
   });
 
   final InkController controller;
   final bool showGrid;
+
+  /// 是否在画布下面铺一层不透明的纸。false 时只画网格，底色由外面的容器给
+  /// （半透明的草稿纸弹层）；笔迹是原生视图，永远在底色和下面的内容上面。
+  final bool showPaper;
 
   /// 原生画布出错（创建失败、命令执行失败），只回调一次。使用方应改用 Flutter 版画布。
   final ValueChanged<Object>? onError;
@@ -161,17 +166,17 @@ class _NativeInkCanvasState extends State<NativeInkCanvas> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return ColoredBox(
-      color: colors.paper,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (widget.showGrid)
-            CustomPaint(painter: _GridPainter(colors.paperLine)),
-          NativeInkView(controller: _native),
-        ],
-      ),
+    final canvas = Stack(
+      fit: StackFit.expand,
+      children: [
+        if (widget.showGrid)
+          CustomPaint(painter: _GridPainter(colors.paperLine)),
+        NativeInkView(controller: _native),
+      ],
     );
+    return widget.showPaper
+        ? ColoredBox(color: colors.paper, child: canvas)
+        : canvas;
   }
 }
 

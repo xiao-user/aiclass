@@ -142,12 +142,6 @@ abstract class AppLocalizations {
   /// **'我的'**
   String get navMe;
 
-  /// No description provided for @navCapture.
-  ///
-  /// In zh, this message translates to:
-  /// **'拍题'**
-  String get navCapture;
-
   /// No description provided for @commonBack.
   ///
   /// In zh, this message translates to:
@@ -664,6 +658,30 @@ abstract class AppLocalizations {
   /// **'已对准，可以拍了'**
   String get captureHintFound;
 
+  /// No description provided for @captureHintHold.
+  ///
+  /// In zh, this message translates to:
+  /// **'保持不动，马上自动扫描'**
+  String get captureHintHold;
+
+  /// No description provided for @captureAutoScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动扫描'**
+  String get captureAutoScan;
+
+  /// No description provided for @captureAutoScanOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动扫描已开：对准整页、拿稳就会自动拍'**
+  String get captureAutoScanOn;
+
+  /// No description provided for @captureAutoScanOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动扫描已关：对准以后按快门拍照'**
+  String get captureAutoScanOff;
+
   /// No description provided for @capturePagePrivacy.
   ///
   /// In zh, this message translates to:
@@ -952,6 +970,12 @@ abstract class AppLocalizations {
   /// **'只用笔书写'**
   String get inkStylusOnly;
 
+  /// No description provided for @inkScratchpad.
+  ///
+  /// In zh, this message translates to:
+  /// **'草稿纸'**
+  String get inkScratchpad;
+
   /// No description provided for @problemFigureLabel.
   ///
   /// In zh, this message translates to:
@@ -1041,12 +1065,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'题目'**
   String get tutorProblemTitle;
-
-  /// No description provided for @tutorScratchpad.
-  ///
-  /// In zh, this message translates to:
-  /// **'草稿纸'**
-  String get tutorScratchpad;
 
   /// No description provided for @tutorStop.
   ///
@@ -2655,6 +2673,12 @@ abstract class AppLocalizations {
   /// **'每一章抽一道，AI 就知道你的基础怎么样'**
   String get planReasonDiagnostic;
 
+  /// No description provided for @planReasonSkill.
+  ///
+  /// In zh, this message translates to:
+  /// **'专门练「{skill}」，它在「{kp}」这一章'**
+  String planReasonSkill(String skill, String kp);
+
   /// No description provided for @practiceProgress.
   ///
   /// In zh, this message translates to:
@@ -2871,12 +2895,6 @@ abstract class AppLocalizations {
   /// **'去补基础'**
   String get practiceStruggleAction;
 
-  /// No description provided for @practiceScratchpad.
-  ///
-  /// In zh, this message translates to:
-  /// **'草稿纸'**
-  String get practiceScratchpad;
-
   /// No description provided for @practiceResultTitle.
   ///
   /// In zh, this message translates to:
@@ -3015,6 +3033,30 @@ abstract class AppLocalizations {
   /// **'这一章的题还在准备中'**
   String get practiceChapterNoProblems;
 
+  /// No description provided for @practiceSkillNoProblems.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个细则暂时没有专门的题，先给你这一章的题'**
+  String get practiceSkillNoProblems;
+
+  /// No description provided for @practiceSkillNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'练：{skill}'**
+  String practiceSkillNow(String skill);
+
+  /// No description provided for @practiceSkillResultAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一组 {count} 题都在练「{skill}」'**
+  String practiceSkillResultAll(int count, String skill);
+
+  /// No description provided for @practiceSkillResultPart.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一组 {matched} 题直接练「{skill}」，其余是这一章的题'**
+  String practiceSkillResultPart(int matched, String skill);
+
   /// No description provided for @practiceKpPractice.
   ///
   /// In zh, this message translates to:
@@ -3098,6 +3140,78 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'下册'**
   String get practiceTermDown;
+
+  /// No description provided for @practiceByTextbook.
+  ///
+  /// In zh, this message translates to:
+  /// **'按教材目录'**
+  String get practiceByTextbook;
+
+  /// No description provided for @textbookTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按教材目录看'**
+  String get textbookTitle;
+
+  /// No description provided for @textbookDraftNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'目录是整理的草稿，章节对应的知识点没有经过教研审核'**
+  String get textbookDraftNotice;
+
+  /// No description provided for @textbookOnlyPep.
+  ///
+  /// In zh, this message translates to:
+  /// **'目前只有人教版的目录，先按人教版显示'**
+  String get textbookOnlyPep;
+
+  /// No description provided for @textbookVersionLegacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'旧版'**
+  String get textbookVersionLegacy;
+
+  /// No description provided for @textbookVersionRevised.
+  ///
+  /// In zh, this message translates to:
+  /// **'2024 新版'**
+  String get textbookVersionRevised;
+
+  /// No description provided for @textbookVolumeVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'已对照出版社目录'**
+  String get textbookVolumeVerified;
+
+  /// No description provided for @textbookVolumeUnverified.
+  ///
+  /// In zh, this message translates to:
+  /// **'来自第三方目录，未核对'**
+  String get textbookVolumeUnverified;
+
+  /// No description provided for @textbookChapterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {no} 章  {name}'**
+  String textbookChapterTitle(int no, String name);
+
+  /// No description provided for @textbookChapterKps.
+  ///
+  /// In zh, this message translates to:
+  /// **'整章涉及的知识点'**
+  String get textbookChapterKps;
+
+  /// No description provided for @textbookSectionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'{no}  {name}'**
+  String textbookSectionTitle(String no, String name);
+
+  /// No description provided for @textbookEmptyVolume.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一册还没有目录'**
+  String get textbookEmptyVolume;
 
   /// No description provided for @graphTitle.
   ///
@@ -3312,8 +3426,14 @@ abstract class AppLocalizations {
   /// No description provided for @graphSkillPractice.
   ///
   /// In zh, this message translates to:
-  /// **'练这一章'**
+  /// **'练这个细则'**
   String get graphSkillPractice;
+
+  /// No description provided for @graphSkillPracticeChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'练这一章'**
+  String get graphSkillPracticeChapter;
 
   /// No description provided for @graphWhyNotStarted.
   ///

@@ -328,11 +328,13 @@ POST /v1/practice/recommend
   "seen": ["cmm-12", …],                 // 最近做过的题号（最多 500 个），不再重复推
   "kinds": ["mixed", "challenge"],       // mixed 混合的一组 | challenge 挑战 | chapter 练某个知识点（要给 kp）| diagnostic 摸底
   "kp": "m9a-circle",                    // 只有 chapter 用
+  "skill": "m9a-circle.perpendicular-diameter",   // 可选，只有 chapter 用：练这一章里的某个细分知识点（「练这个细则」）
   "size": 8,                             // 3～12，默认 8（challenge 默认 5，diagnostic 默认 6）
   "seed": 0                              // 「换一组」时加一，得到不同的一组
 }
 → { "sets": [ {
       "id": "set_…", "kind": "mixed", "focusKp": "m9a-circle", "predictedSuccess": 0.7,
+      "skillMatched": 0,                         // 细则的组才带 "skill"（细则的 id），skillMatched 是前面有几题标着它；别的组没有 skill、skillMatched 是 0，见下
       "reasons": [ { "code": "weak", "kp": "m9a-circle", "mastery": 35 },
                    { "code": "prerequisite", "kp": "m8a-polynomial-mult", "mastery": 45,
                      "otherKp": "m9a-quadratic-function", "otherMastery": 62 }, … ],
@@ -342,10 +344,11 @@ POST /v1/practice/recommend
 ```
 
 - `role`：`focus` 巩固、`prerequisite` 补前置、`probe` 摸底、`review` 复习、`challenge` 挑战
-- `reasons[].code`：`weak`（这个点最薄弱）、`prerequisite`（先补这个地基，`otherKp` 是它拖累的下游知识点）、`probe`（没练过，摸个底）、`review`（到期复习）、`challenge`（已经很稳，试难一点）、`diagnostic`（摸底小测）。客户端把理由码翻译成人话，网关不返回中文
+- `reasons[].code`：`weak`（这个点最薄弱）、`prerequisite`（先补这个地基，`otherKp` 是它拖累的下游知识点）、`probe`（没练过，摸个底）、`review`（到期复习）、`challenge`（已经很稳，试难一点）、`diagnostic`（摸底小测）、`skill`（练这个细则，带 `skill`）。客户端把理由码翻译成人话，网关不返回中文
 - `predicted` 是预计答对率（选择题含猜测因子），`predictedSuccess` 是整组平均；目标 65%～80%
 - 策略细节见 [04 第 5 节](../product/04-learning-system.md)：只推当前年级和更低年级的知识点；缺口乘置信度；到期的进复习位；卡点多跳追溯并算杠杆；一组里同一道题只出现一次
 - 没有任何可推的题（题库为空或全部做过）时，`sets` 为空数组
+- **细则（`skill`）**：`kind` 是 `chapter`、给了 `kp`、`skill` 是 `skill_graph.json` 里的细分知识点 id 并且属于这个 `kp`（id 以 `<kp>.` 开头）时，按题库的细分知识点标签（[question-bank.md](question-bank.md)，网关 `content/bank/tags/`）选题：只在这一章的题里选，先选主要考这个细则（`core`）的题，再选解答里用到它（`uses`）的题，不够再用这一章的其他题补满；"`core` 所在章不在题库给的 `kp` 里"的题（210 道，题库的 `kp` 标错）不参与。每题的难度仍按这个学生在这一章的水平选，已经做过（`seen`）的不重复。响应里 `skill` 是这个细则的 id，`skillMatched` 是这一组前面有几题标着它（`core` 和 `uses` 加起来）；**一道也没有时**（不认识的细则、不属于这一章、或者这一章没有题标着它）按整章选题，响应里没有 `skill`（和别的空字段一样不出现，客户端读成 `null`）、`skillMatched` 为 `0`，不是错误。细则的组有一条理由 `{ "code": "skill", "kp": "m9a-circle", "skill": "m9a-circle.perpendicular-diameter", "mastery": 35 }`（`mastery` 是这一章的掌握度，细则没有单独的掌握度），地基不牢时再加一条 `prerequisite`
 
 ```
 POST /v1/practice/check

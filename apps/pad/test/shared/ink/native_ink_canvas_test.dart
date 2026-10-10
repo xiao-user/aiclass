@@ -177,6 +177,7 @@ void main() {
       WidgetTester tester,
       InkController controller, {
       bool nativeInk = true,
+      bool showPaper = true,
     }) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -185,7 +186,9 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.light(),
-            home: Scaffold(body: InkSurface(controller: controller)),
+            home: Scaffold(
+              body: InkSurface(controller: controller, showPaper: showPaper),
+            ),
           ),
         ),
       );
@@ -202,6 +205,39 @@ void main() {
       await pumpSurface(tester, InkController(), nativeInk: false);
       expect(find.byType(NativeInkCanvas), findsNothing);
       expect(find.byType(InkCanvas), findsOneWidget);
+    }, variant: ios);
+
+    /// 画布下面那层不透明的纸（`AppColors.paper`）。
+    Finder paperUnder(Finder canvas) => find.descendant(
+      of: canvas,
+      matching: find.byWidgetPredicate(
+        (w) => w is ColoredBox && w.color == AppColors.light.paper,
+      ),
+    );
+
+    testWidgets('showPaper 默认开：原生版和 Flutter 版都在画布下面铺一层不透明的纸', (tester) async {
+      await pumpSurface(tester, InkController());
+      expect(paperUnder(find.byType(NativeInkCanvas)), findsOneWidget);
+
+      await pumpSurface(tester, InkController(), nativeInk: false);
+      expect(paperUnder(find.byType(InkCanvas)), findsOneWidget);
+    }, variant: ios);
+
+    testWidgets('showPaper: false：不铺纸，由外面的容器给底色（草稿纸弹层的半透明纸）；画布照常在', (
+      tester,
+    ) async {
+      await pumpSurface(tester, InkController(), showPaper: false);
+      expect(find.byType(NativeInkCanvas), findsOneWidget);
+      expect(paperUnder(find.byType(NativeInkCanvas)), findsNothing);
+
+      await pumpSurface(
+        tester,
+        InkController(),
+        nativeInk: false,
+        showPaper: false,
+      );
+      expect(find.byType(InkCanvas), findsOneWidget);
+      expect(paperUnder(find.byType(InkCanvas)), findsNothing);
     }, variant: ios);
 
     testWidgets('原生画布出错：当场换成 Flutter 版，已写的笔迹不丢', (tester) async {

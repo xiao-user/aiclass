@@ -9,31 +9,58 @@ import '../window_size.dart';
 /// 枢纽页的留白（docs/product/06-hub-style.md 第 3.1 节）：一处给出，壳和页面都从这里取，不自己写数字。
 ///
 /// 外边距 ≥ 块间隙 ≥ 块内边距：外圈比内圈松，块才像摆在画框里（有空间感，不挤）。
-/// compact 是单列、竖向本来就紧，每一档各收一级。
-abstract final class HubInsets {
+/// 横向和块间隙只看窗口宽度（compact 单列、本来就紧，各收一级）；**竖向再看窗口高度**：
+/// 窗口够高（≥ [AppSizes.hubRoomyHeight]）用宽松档，顶带到第一排块、最后一排块到坞各 32；
+/// 更矮的窗口（华为 1176 × 706、iPad mini 1133 × 744）收回一档各 24，才装得下七年级 12 章的网格。
+/// 档位由窗口高度决定，不是内容多少：留白不为了多装内容而压缩。
+@immutable
+class HubInsets {
+  const HubInsets._({
+    required this.horizontal,
+    required this.gap,
+    required this.top,
+    required this.bottom,
+  });
+
   /// 左右边距：舞台、顶带、页面里自己排的筛选行都用它，标题和块的左边缘对齐。
-  static double horizontal(WindowSizeClass size) =>
-      size.isCompact ? AppSpacing.l : AppSpacing.xxl;
+  final double horizontal;
 
   /// 块与块之间的间隙（横竖一致，主推块与小块之间也是）。
-  static double gap(WindowSizeClass size) =>
-      size.isCompact ? AppSpacing.l : AppSpacing.xl;
+  final double gap;
 
   /// 顶带到第一排块的距离。
-  static double top(WindowSizeClass size) =>
-      size.isCompact ? AppSpacing.m : AppSpacing.l;
+  final double top;
 
   /// 最后一排块到坞的距离；坞到屏幕底边也留这么多（有底部安全区时取较大者）。
-  static double bottom(WindowSizeClass size) =>
-      size.isCompact ? AppSpacing.l : AppSpacing.xl;
+  final double bottom;
 
   /// 舞台的四周边距。
-  static EdgeInsets stage(WindowSizeClass size) => EdgeInsets.fromLTRB(
-    horizontal(size),
-    top(size),
-    horizontal(size),
-    bottom(size),
-  );
+  EdgeInsets get stage =>
+      EdgeInsets.fromLTRB(horizontal, top, horizontal, bottom);
+
+  /// 当前窗口的留白（按窗口的宽和高取档）。
+  static HubInsets of(BuildContext context) =>
+      resolve(MediaQuery.sizeOf(context));
+
+  /// 纯函数版：给窗口大小，返回这个窗口的留白（方便测试）。
+  static HubInsets resolve(Size window) {
+    final size = WindowSizeClass.fromWidth(window.width);
+    final roomy = window.height >= AppSizes.hubRoomyHeight;
+    if (size.isCompact) {
+      return HubInsets._(
+        horizontal: AppSpacing.l,
+        gap: AppSpacing.l,
+        top: roomy ? AppSpacing.l : AppSpacing.m,
+        bottom: roomy ? AppSpacing.xl : AppSpacing.l,
+      );
+    }
+    return HubInsets._(
+      horizontal: AppSpacing.xxl,
+      gap: AppSpacing.xl,
+      top: roomy ? AppSpacing.xxl : AppSpacing.xl,
+      bottom: roomy ? AppSpacing.xxl : AppSpacing.xl,
+    );
+  }
 }
 
 /// 马赛克排好之后每个块的位置。
@@ -268,7 +295,8 @@ class HubMosaic extends StatelessWidget {
   Widget build(BuildContext context) {
     assert(blocks.length <= maxBlocks, '一屏最多 $maxBlocks 个小块，多的要下沉到二级页');
     final window = context.windowSize;
-    final padding = HubInsets.stage(window);
+    final insets = HubInsets.of(context);
+    final padding = insets.stage;
     return LayoutBuilder(
       builder: (context, constraints) {
         final layout = layoutMosaic(
@@ -279,7 +307,7 @@ class HubMosaic extends StatelessWidget {
           window: window,
           count: blocks.length,
           hasHero: hero != null,
-          gap: HubInsets.gap(window),
+          gap: insets.gap,
           minBlock: context.scaled(AppSizes.hubBlockMinHeight),
           minHero: context.scaled(AppSizes.hubHeroMinHeight),
         );
@@ -321,15 +349,15 @@ class HubGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final window = context.windowSize;
-    final padding = HubInsets.stage(window);
+    final insets = HubInsets.of(context);
+    final padding = insets.stage;
     return LayoutBuilder(
       builder: (context, constraints) {
         final area = Size(
           constraints.maxWidth - padding.horizontal,
           constraints.maxHeight - padding.vertical,
         );
-        final gap = HubInsets.gap(window);
+        final gap = insets.gap;
         final minHeight = context.scaled(AppSizes.hubCellMinHeight);
         final available = area.height.isFinite ? area.height : 0.0;
         final shape = chooseGrid(

@@ -27,7 +27,7 @@ apps/pad/
 │   ├── app/                      组合层：只有这里可以把各功能拼在一起
 │   │   ├── app.dart              MaterialApp：主题、文案、字号、暖色护眼、护眼浮层
 │   │   ├── router/               路由表与守卫（app_router.dart）、路由常量（app_routes.dart）
-│   │   ├── shell/                主框架 HubShell：深色背景 + 离线横幅 + 当前枢纽页 + 底部的坞（五个目的地 + 拍题球）
+│   │   ├── shell/                主框架 HubShell：深色背景 + 离线横幅 + 五个枢纽页（HubPager，左右滑动翻页）+ 底部的坞（五个目的地）
 │   │   ├── app_lifecycle_host.dart  前后台切换：暂停护眼计时、锁定家长模式
 │   │   ├── display_metrics_reporter.dart  启动后上报一次显示信息（display_metrics）
 │   │   └── demo_seeder.dart      开发环境示例数据
@@ -91,7 +91,7 @@ app  →  features  →  shared  →  design_system / core
   - 例如错题本通过 `features/tutor/tutor.dart` 创建讲题会话
 - 所有功能都可以引用 `app/router/app_routes.dart`（只有路由常量）
 - 唯一的例外：设置页的开发者选项引用 `app/demo_seeder.dart`
-- 需要被多个功能共用的界面组件，放到 `shared/` 或 `design_system/`（例如草稿纸 `shared/ink/scratchpad_card.dart`）
+- 需要被多个功能共用的界面组件，放到 `shared/` 或 `design_system/`（例如草稿纸 `shared/ink/scratchpad_layer.dart`：左下角的悬浮按钮 + 近全屏的半透明弹层，讲题、练习、复习共用；页面把"弹层开着没有"放在自己的 State 里，旋转、窗口尺寸切换时不丢）
 
 ## 4. 状态管理约定（Riverpod 3）
 
@@ -122,6 +122,7 @@ app  →  features  →  shared  →  design_system / core
 | `/home/diagnosis` | 知识诊断 | 根（全屏） |
 | `/practice`（`?tab=chapters` 或 `?tab=review`） | **枢纽页**：练习（为你推荐 / 按章节 / 错题复习三个页签） | 标签 1 |
 | `/practice/kp/:id` | 知识点页（一章的题目和「练这一章」），功能区 | 根（全屏） |
+| `/practice/textbook` | 按教材目录看（版本 → 册 → 章 → 节，点知识点进知识点页），功能区 | 根（全屏） |
 | `/practice/session` | 一组练习（做题、反馈、小结） | 根（全屏） |
 | `/practice/review-session` | 错题复习进行中 | 根（全屏） |
 | `/graph` | **枢纽页**：AI 知识图谱 | 标签 2 |
@@ -131,9 +132,9 @@ app  →  features  →  shared  →  design_system / core
 | `/me/settings`、`/me/parent-gate`、`/me/parent`、`/me/dev-bank` | 设置列表、家长 PIN、家长模式、题库浏览，功能区 | 根（全屏） |
 | `/review`、`/review/session` | 老的复习入口，重定向到 `/practice?tab=review`、`/practice/review-session` | — |
 
-- 全屏流程和所有**功能区**挂在所属标签下，但 `parentNavigatorKey` 指向根导航器：盖住坞，返回时回到原来的标签，枢纽页的状态原样保留（`StatefulShellRoute.indexedStack`）；五个枢纽页是标签的根页面，深色、不滚动（[06-hub-style.md](../product/06-hub-style.md)）
+- 全屏流程和所有**功能区**挂在所属标签下，但 `parentNavigatorKey` 指向根导航器：盖住坞，返回时回到原来的标签，枢纽页的状态原样保留（五个分支的导航器同时挂载，由 `HubPager` 摆放：`StatefulShellRoute` 的 `navigatorContainerBuilder`）；五个枢纽页是标签的根页面，深色、不滚动（[06-hub-style.md](../product/06-hub-style.md)）
 - 流程内部前进用 `push`（保留返回路径）；流程结束用 `go`（例如确认页 → 讲题，返回直接回首页）
-- 主导航 5 个标签：首页 / 练习 / 图谱 / 错题本 / 我的（底部的坞；拍题是坞左边常驻的 AI 球）
+- 主导航 5 个标签：首页 / 练习 / 图谱 / 错题本 / 我的（底部的坞，也可以左右滑动切换；坞里没有拍题球）
 - 守卫（`app_router.dart` 的 `redirect`）：没有学生档案 → 首次引导；家长模式未验证 → PIN 页；老的复习地址 → 练习页。档案和家长验证状态变化时通过 `refreshListenable` 重新执行守卫
 
 ## 6. 数据流：以引导讲题为例
@@ -173,8 +174,8 @@ app  →  features  →  shared  →  design_system / core
 | 能力 | 当前实现 | 以后替换 |
 |---|---|---|
 | 手写 | `shared/ink`：`InkSurface` 在 iPad / 安卓平板上用原生低延迟组件（`packages/native_ink`：PencilKit / Jetpack Ink），其他平台和原生出错时用 Flutter 绘制；笔迹数据、撤销重做、橡皮、防误触都在 `InkController`（[native-ink.md](native-ink.md)） | 鸿蒙 Pen Kit（M2） |
-| 拍照 | `camera` 插件；无相机时走相册，开发环境可用示例图片。预览里实时找边：每 0.2 秒左右取一帧（取到就停流），`FrameSampler` 缩成长边 256 px，`LiveDocumentDetector` 在 isolate 里用同一个找边算法，`QuadTracker` 确认、平滑后画出来 | M2 加自动拍摄 |
-| 图片处理 | `ImagePipeline`：纯 Dart（`image` 包），isolate 中完成找纸张四角（`DocumentDetector`：找四条边，白纸白桌也能找）、矫正、质量检查、增强、压缩 | 去阴影、曲面矫正可换原生实现，接口不变 |
+| 拍照 | `camera` 插件；无相机时走相册，开发环境可用示例图片。预览里实时找边：找完一帧马上取下一帧（取到就停流），`FrameSampler` 缩成长边 256 px，`LiveDocumentDetector` 在 isolate 里用同一个找边算法，`QuadTracker` 确认、平滑后画出来；`SteadyGate` 判断"拿稳了"，自动拍，拍完播扫描动画（`ScanResultAnimation`：透视拉平 → 文稿滤镜 → 收缩到左下角）。**相机方向**：iOS 的相机插件读机身的物理朝向（平放时当竖屏），所以由 `core/platform/interface_orientation.dart` 向原生层（`AppDelegate.swift`）要界面方向，再 `lockCaptureOrientation`；预览用 `CoverFit` 铺满（裁掉多出的部分） | 鸿蒙的相机方向、取帧另行适配 |
+| 图片处理 | `ImagePipeline`：纯 Dart（`image` 包），isolate 中完成找纸张四角（`DocumentDetector`：找四条边，白纸白桌也能找）、矫正、质量检查、文稿滤镜（`DocumentFilter`：去阴影、白底黑字）、压缩；`scanPreview` 给相机页的扫描动画出小图 | 曲面矫正可换原生实现，接口不变 |
 | 题目识别 | `RecognitionRepository`：远程网关 / 模拟 | — |
 | 讲题 | `TutorRepository`：远程 SSE / 模拟引擎 | — |
 | 界面大小（安卓） | `MainActivity` 用 `DisplayDensity`（纯逻辑，`android/app/src/main/kotlin`）按面板真实 ppi 调整 Activity 的 density，让 1 dp ≈ 1/132 英寸，Flutter 的像素比随之变化；`core/platform/display_info.dart` 读出决策结果，`DisplayMetricsReporter` 启动后上报 `display_metrics`（规则见 [02-pad-experience.md](../product/02-pad-experience.md) 第 3.3 节） | 鸿蒙在它的原生层按同一规则做（M2） |
@@ -270,7 +271,8 @@ design_system/
 | `test/design_system/forui_theme_test.dart` | forui 主题是令牌的忠实翻译（颜色、字号、圆角、尺寸档、按压反馈）；浅 / 深色切换、深色专属界面、提示条宿主在导航器之上 |
 | `test/design_system/layout_components_test.dart` | 页面骨架（返回按钮、顶栏、底栏）、列表行 / 开关行 / 复选行、标签、分段选择、悬浮按钮、加载指示、色块 |
 | `test/design_system/hub_test.dart`、`hub_palette_test.dart` | 枢纽页组件：马赛克和网格的排法（纯函数）、不滚动与兜底、块的按大小取舍、主推块的预算、坞（选中 / 角标 / 读屏 / 触控）、胶囊、页签、占位块和素材清单（和文档一致）；每个色相的文字对比度 |
-| `test/app/hub_shell_test.dart` | 坞（五个目的地 + 拍题球、切换、状态保留）、两层页面（功能区盖住坞、返回回到枢纽页）、各枢纽页一屏不滚动、最多一个行动胶囊 |
+| `test/app/hub_shell_test.dart` | 坞（只有五个目的地、切换、状态保留）、两层页面（功能区盖住坞、返回回到枢纽页）、各枢纽页一屏不滚动、最多一个行动胶囊、块 / 坞的间距 |
+| `test/design_system/hub_pager_test.dart` | 左右滑动翻页：拖动 / 快划翻到相邻页并更新地址和坞、拖一半松手弹回、两端不越界、`HubSwipeLock` 区域里不翻页、减少动态效果时直接切 |
 | `test/design_system/color_contrast_test.dart` | 每个语气配色在浅色 / 深色下的对比度（文字 4.5、图标 3），文字按钮放在各种底上 |
 | `test/design_system/design_harness.dart` | 设计系统测试的共用外壳（和真 App 一样带 forui 主题）和读渲染结果的小工具（底色、描边、按压缩放） |
 | `test/design_system/app_button_test.dart` | 按钮各种类、尺寸、禁用态真的变灰、加载态不改变宽度也不可再点、图标按钮 tooltip 与语义 |

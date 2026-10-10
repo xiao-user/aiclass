@@ -21,6 +21,7 @@ import '../../features/parent/presentation/parent_gate_page.dart';
 import '../../features/practice/presentation/kp_page.dart';
 import '../../features/practice/presentation/practice_home_page.dart';
 import '../../features/practice/presentation/practice_session_page.dart';
+import '../../features/practice/presentation/textbook_page.dart';
 import '../../features/review/presentation/review_session_page.dart';
 import '../../features/settings/presentation/bank_browser_page.dart';
 import '../../features/settings/presentation/me_hub_page.dart';
@@ -102,10 +103,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.onboarding,
         builder: (context, state) => const OnboardingPage(),
       ),
-      StatefulShellRoute.indexedStack(
+      // 五个枢纽页可以左右滑动切换：分支的容器是 HubPager（不是 IndexedStack），
+      // 五个分支都预先建好（preload），翻页时相邻的页已经有内容，不会露出空白
+      StatefulShellRoute(
         builder: (context, state, shell) => HubShell(navigationShell: shell),
+        navigatorContainerBuilder: (context, shell, children) => HubPager(
+          currentIndex: shell.currentIndex,
+          onChanged: shell.goBranch,
+          children: children,
+        ),
         branches: [
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: AppRoutes.home,
@@ -134,6 +143,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: AppRoutes.practice,
@@ -155,11 +165,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     'kp/:id',
                     (state) => KpPage(kpId: state.pathParameters['id']!),
                   ),
+                  fullScreen('textbook', (_) => const TextbookPage()),
                 ],
               ),
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: AppRoutes.graph,
@@ -168,6 +180,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: AppRoutes.mistakes,
@@ -186,6 +199,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: AppRoutes.me,

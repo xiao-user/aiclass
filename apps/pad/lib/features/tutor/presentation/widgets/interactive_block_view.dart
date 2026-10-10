@@ -76,7 +76,7 @@ class _InteractiveBlockViewState extends State<InteractiveBlockView> {
           Text(widget.block.title!, style: context.textStyles.titleSmall),
           const SizedBox(height: AppSpacing.s),
         ],
-        ClipRRect(
+        ClipRSuperellipse(
           borderRadius: AppRadii.control,
           child: SizedBox(
             height: _height,

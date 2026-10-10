@@ -125,6 +125,25 @@ void main() {
         }
       });
 
+      test('草稿纸弹层：笔迹在半透明的纸上（盖在最暗 / 最亮的内容上）仍 ≥ 3:1', () {
+        expect(colors.scratchPaper.a, lessThan(1), reason: '弹层是半透明的');
+        final inks = {
+          'inkBlack': colors.inkBlack,
+          'inkBlue': colors.inkBlue,
+          'inkRed': colors.inkRed,
+        };
+        for (final under in const [Color(0xFF000000), Color(0xFFFFFFFF)]) {
+          final paper = Color.alphaBlend(colors.scratchPaper, under);
+          for (final entry in inks.entries) {
+            expect(
+              contrast(entry.value, paper),
+              greaterThanOrEqualTo(_graphic),
+              reason: '${entry.key} / scratchPaper 盖在 $under 上',
+            );
+          }
+        }
+      });
+
       test('描边和分隔的可见度', () {
         expect(
           contrast(scheme.outline, scheme.surface),

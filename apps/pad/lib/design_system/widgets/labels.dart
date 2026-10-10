@@ -26,7 +26,7 @@ class TagChip extends StatelessWidget {
       style: FBadgeStyleDelta.delta(
         decoration: DecorationDelta.shapeDelta(
           color: colors.container,
-          shape: const RoundedRectangleBorder(borderRadius: AppRadii.pill),
+          shape: AppShapes.pill,
         ),
       ),
       builder: (context, style) => Padding(

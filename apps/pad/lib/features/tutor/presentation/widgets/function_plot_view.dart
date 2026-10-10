@@ -22,12 +22,15 @@ class FunctionPlotView extends StatelessWidget {
         AspectRatio(
           aspectRatio: 16 / 10,
           child: DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: context.appColors.paper,
-              borderRadius: AppRadii.control,
-              border: Border.all(color: scheme.outlineVariant),
+              // 纸张的边：画布本来就是一张纸，不是装饰描边
+              shape: AppShapes.of(
+                AppRadii.control,
+                side: BorderSide(color: scheme.outlineVariant),
+              ),
             ),
-            child: ClipRRect(
+            child: ClipRSuperellipse(
               borderRadius: AppRadii.control,
               child: CustomPaint(
                 painter: _PlotPainter(

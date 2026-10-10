@@ -62,7 +62,7 @@ Future<void> pumpDesign(
   );
 }
 
-/// 组件里画底色和形状的那一层（第一个带 [ShapeDecoration] 的 `DecoratedBox`）。
+/// 组件里画底色和形状的那一层（第一个带 [ShapeDecoration] 的 `DecoratedBox`；按压下沉的底边不算）。
 /// forui 升级后组件内部的层次变了，只需要改这一处。
 Finder shapeBox(Finder component) => find
     .descendant(
@@ -70,6 +70,7 @@ Finder shapeBox(Finder component) => find
       matching: find.byWidgetPredicate(
         (w) =>
             w is DecoratedBox &&
+            w.key != PressDepth.edgeKey &&
             w.position == DecorationPosition.background &&
             w.decoration is ShapeDecoration,
       ),

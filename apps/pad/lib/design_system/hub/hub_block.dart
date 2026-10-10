@@ -7,7 +7,7 @@ import '../tokens.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/mastery_ring.dart';
 
-/// 功能块：枢纽页上的一个入口。色相渐变、大圆角、顶部高光线和半透明描边，整块可点
+/// 功能块：枢纽页上的一个入口。色相渐变、超椭圆大圆角、半透明光晕，**没有描边**，整块可点
 /// （按压时轻微缩小并提亮）。规范见 docs/product/06-hub-style.md 第 3.2 节。
 ///
 /// 块里的东西很少：一个图标、一个标题（1 行）、一句说明（最多 2 行）、至多一个胶囊、一块插图位。
@@ -257,7 +257,7 @@ extension on String {
   String? get nullIfEmpty => isEmpty ? null : this;
 }
 
-/// 块的底：渐变 + 圆角 + 光晕 + 高光线；按下时提亮。
+/// 块的底：渐变 + 超椭圆圆角 + 光晕（没有描边）；按下时提亮。
 class _HubSurface extends StatelessWidget {
   const _HubSurface({
     required this.hue,
@@ -273,9 +273,9 @@ class _HubSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       // 光晕：和块同色，往下偏一点，不用重阴影
-      decoration: BoxDecoration(
-        borderRadius: AppRadii.hubBlock,
-        boxShadow: [
+      decoration: ShapeDecoration(
+        shape: AppShapes.hubBlock,
+        shadows: [
           BoxShadow(
             color: hue.deep.withValues(alpha: 0.38),
             blurRadius: 24,
@@ -283,12 +283,16 @@ class _HubSurface extends StatelessWidget {
           ),
         ],
       ),
-      child: ClipRRect(
+      child: ClipRSuperellipse(
         borderRadius: AppRadii.hubBlock,
         child: DecoratedBox(
           decoration: BoxDecoration(gradient: hue.gradient),
-          child: CustomPaint(
-            foregroundPainter: _SheenPainter(pressed: pressed),
+          // 按下时整块盖一层淡白
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              color: pressed ? HubPalette.pressedOverlay : null,
+            ),
             child: child,
           ),
         ),
@@ -297,45 +301,8 @@ class _HubSurface extends StatelessWidget {
   }
 }
 
-/// 块的描边：左上亮、右下淡的 1 px 线（高光），按下时整块盖一层白。
-class _SheenPainter extends CustomPainter {
-  const _SheenPainter({required this.pressed});
-
-  final bool pressed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = AppRadii.hubBlock.toRRect(rect).deflate(0.5);
-    if (pressed) {
-      canvas.drawRRect(
-        AppRadii.hubBlock.toRRect(rect),
-        Paint()..color = HubPalette.pressedOverlay,
-      );
-    }
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = AppSizes.borderThin
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            HubPalette.onHub.withValues(alpha: 0.38),
-            HubPalette.onHub.withValues(alpha: 0.06),
-          ],
-        ).createShader(rect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SheenPainter oldDelegate) =>
-      oldDelegate.pressed != pressed;
-}
-
-/// 枢纽页上的玻璃卡片：白 10% 的底 + 细线，用在不是"功能块"的列表行上（图谱的列表视图）。
-/// 传了 [onTap] 就整块可点；[selected] 选中时描边加粗变白。
+/// 枢纽页上的玻璃卡片：白 10% 的底，超椭圆圆角，没有描边，用在不是"功能块"的列表行上（图谱的列表视图）。
+/// 传了 [onTap] 就整块可点；[selected] 选中时底更亮（白 22%）。
 class HubGlassCard extends StatelessWidget {
   const HubGlassCard({
     super.key,
@@ -354,14 +321,12 @@ class HubGlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget card({bool pressed = false}) => DecoratedBox(
       decoration: ShapeDecoration(
-        color: pressed ? HubPalette.glassStroke : HubPalette.glassFill,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.card,
-          side: BorderSide(
-            color: selected ? HubPalette.onHub : HubPalette.glassStroke,
-            width: selected ? AppSizes.borderStrong : AppSizes.borderThin,
-          ),
-        ),
+        color: pressed
+            ? HubPalette.glassStrong
+            : selected
+            ? HubPalette.selectedFill
+            : HubPalette.glassFill,
+        shape: AppShapes.card,
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -370,6 +335,61 @@ class HubGlassCard extends StatelessWidget {
       onPress: onTap,
       builder: (context, variants, _) =>
           card(pressed: variants.contains(FTappableVariant.pressed)),
+    );
+  }
+}
+
+/// [HubPanel] 的三种质地。
+enum HubPanelStyle {
+  /// 一整块玻璃（白 10%）：放一排胶囊的筛选块。
+  glass,
+
+  /// 一整块深色玻璃（深靛蓝 55%）：图谱的节点区，里面是后层的画布。
+  deep,
+
+  /// 叠在别的东西上面的前层面板：深靛蓝 94%、更小的圆角、柔和的投影——图谱的详情面板。
+  overlay,
+}
+
+/// 枢纽页上不是"功能块"的大块面板（图谱页的筛选块、节点区、详情面板）：超椭圆圆角、**没有描边**，
+/// 里面的内容按形状裁剪。规范见 docs/product/06-hub-style.md 第 3.2、4.3 节。
+class HubPanel extends StatelessWidget {
+  const HubPanel({
+    super.key,
+    required this.child,
+    this.style = HubPanelStyle.glass,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final Widget child;
+  final HubPanelStyle style;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final overlay = style == HubPanelStyle.overlay;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: switch (style) {
+          HubPanelStyle.glass => HubPalette.glassFill,
+          HubPanelStyle.deep => HubPalette.panelFill,
+          HubPanelStyle.overlay => HubPalette.overlayFill,
+        },
+        shape: overlay ? AppShapes.card : AppShapes.panel,
+        shadows: overlay
+            ? const [
+                BoxShadow(
+                  color: HubPalette.overlayShadow,
+                  blurRadius: 32,
+                  offset: Offset(0, 12),
+                ),
+              ]
+            : null,
+      ),
+      child: ClipRSuperellipse(
+        borderRadius: overlay ? AppRadii.card : AppRadii.panel,
+        child: Padding(padding: padding, child: child),
+      ),
     );
   }
 }
@@ -395,7 +415,7 @@ class HubProgressBar extends StatelessWidget {
           curve: AppMotion.standard,
           builder: (context, t, _) => DecoratedBox(
             decoration: const ShapeDecoration(
-              color: HubPalette.glassStroke,
+              color: HubPalette.glassStrong,
               shape: StadiumBorder(),
             ),
             child: FractionallySizedBox(
@@ -475,7 +495,7 @@ class HubMasteryRing extends StatelessWidget {
       emptyLabel: emptyLabel,
       colors: const MasteryRingColors(
         fill: HubPalette.onHub,
-        track: HubPalette.glassStroke,
+        track: HubPalette.glassStrong,
         label: HubPalette.onHub,
       ),
     );
@@ -556,10 +576,10 @@ class HubPill extends StatelessWidget {
   final IconData? icon;
   final VoidCallback? onTap;
 
-  /// 选中态（年级、筛选）：玻璃更亮、白色细线、字加粗；读屏报告"已选中"。
+  /// 选中态（年级、筛选）：玻璃更亮、字加粗；读屏报告"已选中"。
   final bool selected;
 
-  /// 放在背景上（顶带的状态胶囊）：白 10% 的玻璃 + 细描边；默认是放在块上的深色玻璃。
+  /// 放在背景上（顶带的状态胶囊）：白 10% 的玻璃；默认是放在块上的深色玻璃。
   final bool glass;
 
   @override
@@ -567,17 +587,11 @@ class HubPill extends StatelessWidget {
     Widget pill({bool pressed = false}) => DecoratedBox(
       decoration: ShapeDecoration(
         color: pressed
-            ? HubPalette.glassStroke
+            ? HubPalette.glassStrong
             : selected
             ? HubPalette.selectedFill
             : (glass ? HubPalette.glassFill : HubPalette.chipFill),
-        shape: StadiumBorder(
-          side: selected
-              ? const BorderSide(color: HubPalette.onHub)
-              : glass
-              ? const BorderSide(color: HubPalette.glassStroke)
-              : BorderSide.none,
-        ),
+        shape: AppShapes.pill,
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSizes.hubPillHeight),

@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -25,6 +25,7 @@ from ..protocol.practice import (
 from ..protocol.problem import Problem
 from .judge import accepts, answer_label, judge
 from .policy import Graph, Item, Recommender, Student, stem_key
+from .skill_tags import SkillTag
 
 log = logging.getLogger(__name__)
 
@@ -55,6 +56,7 @@ class PracticeService:
         points: Iterable[KnowledgePoint],
         *,
         blocked: Iterable[str] = (),
+        skill_tags: Mapping[str, SkillTag] | None = None,
         daily_cap: int = 0,
         today: Callable[[], date] = date.today,
         now: Callable[[], datetime] = datetime.now,
@@ -80,6 +82,9 @@ class PracticeService:
             if not kps or entry.problem.grade is None:
                 continue
             self._entries[entry.problem.id] = entry
+            tag = (skill_tags or {}).get(entry.problem.id)
+            # 标签的 core 不在题库给的 kp 里：题库的 kp 标错了，这道题不参与「练这个细则」
+            mistagged = tag is not None and tag.chapter not in kps
             items.append(
                 Item(
                     id=entry.problem.id,
@@ -89,6 +94,9 @@ class PracticeService:
                     figures=bool(entry.problem.figures),
                     stem_key=stem_key(entry.problem.stem),
                     grade=entry.problem.grade.value,
+                    core=tag.core if tag is not None and not mistagged else None,
+                    uses=tag.uses if tag is not None and not mistagged else (),
+                    mistagged=mistagged,
                 )
             )
         self._items = items
@@ -179,7 +187,12 @@ class PracticeService:
             seen=frozenset(request.seen),
         )
         return self._recommender.recommend(
-            student, request.kinds, size=request.size, kp=request.kp, seed=request.seed
+            student,
+            request.kinds,
+            size=request.size,
+            kp=request.kp,
+            skill=request.skill,
+            seed=request.seed,
         )
 
     # ---- 判分

@@ -165,10 +165,12 @@ class _AppOptionTileState extends State<AppOptionTile>
         horizontal: AppSpacing.m,
         vertical: AppSpacing.s,
       ),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: fill,
-        borderRadius: AppRadii.control,
-        border: Border.all(color: border, width: AppSizes.borderStrong),
+        shape: AppShapes.of(
+          AppRadii.control,
+          side: BorderSide(color: border, width: AppSizes.borderStrong),
+        ),
       ),
       child: Row(
         children: [

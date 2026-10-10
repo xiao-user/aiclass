@@ -6,6 +6,7 @@ import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart' show FTappable;
 
 import '../support/app_harness.dart';
 
@@ -20,9 +21,24 @@ void main() {
   ];
 
   group('坞', () {
-    testWidgets('五个枢纽页都有坞：五个目的地 + 拍题球；当前页的小字加粗', (tester) async {
+    testWidgets('五个枢纽页都有坞：五个目的地，没有拍题球；当前页的方块最大、其余缩小', (tester) async {
       final h = AppHarness(tester);
       await h.start();
+      const icons = {
+        '首页': AppIcons.learn,
+        '练习': AppIcons.practice,
+        '图谱': AppIcons.knowledge,
+        '错题本': AppIcons.mistakes,
+        '我的': AppIcons.me,
+      };
+      double tile(IconData icon) => tester
+          .getRect(
+            find.descendant(
+              of: find.byType(HubDock),
+              matching: find.byIcon(icon),
+            ),
+          )
+          .width;
       for (final (route, current) in [
         (AppRoutes.home, '首页'),
         (AppRoutes.practice, '练习'),
@@ -33,7 +49,7 @@ void main() {
         h.go(route);
         await h.settle(20);
         expect(find.byType(HubDock), findsOneWidget, reason: route);
-        for (final label in ['首页', '练习', '图谱', '错题本', '我的', '拍题']) {
+        for (final label in icons.keys) {
           expect(
             find.descendant(
               of: find.byType(HubDock),
@@ -43,15 +59,20 @@ void main() {
             reason: '$route: $label',
           );
         }
-        final style = tester
-            .widget<Text>(
-              find.descendant(
-                of: find.byType(HubDock),
-                matching: find.text(current),
-              ),
-            )
-            .style!;
-        expect(style.fontWeight, FontWeight.w700, reason: '$route: $current');
+        expect(
+          find.descendant(of: find.byType(HubDock), matching: find.text('拍题')),
+          findsNothing,
+          reason: '$route: 坞里没有拍题球',
+        );
+        final selected = tile(icons[current]!);
+        for (final entry in icons.entries) {
+          if (entry.key == current) continue;
+          expect(
+            tile(entry.value) / selected,
+            closeTo(HubDock.unselectedScale, 0.02),
+            reason: '$route: ${entry.key} 比当前页（$current）小一档',
+          );
+        }
       }
       await h.finish();
     });
@@ -75,17 +96,21 @@ void main() {
       await h.finish();
     });
 
-    testWidgets('点拍题球：进入拍题（任何枢纽页都在）', (tester) async {
+    testWidgets('坞里只有五个可点的目的地（没有拍题入口）', (tester) async {
       final h = AppHarness(tester);
       await h.start();
-      h.go(AppRoutes.me);
-      await h.settle(20);
-      await tester.tap(
-        find.descendant(of: find.byType(HubDock), matching: find.text('拍题')),
-      );
-      await h.settle(20);
-      expect(h.location, AppRoutes.capture);
-      expect(find.byType(HubDock), findsNothing, reason: '拍题是全屏流程，盖住坞');
+      for (final route in [AppRoutes.home, AppRoutes.me]) {
+        h.go(route);
+        await h.settle(20);
+        expect(
+          find.descendant(
+            of: find.byType(HubDock),
+            matching: find.byType(FTappable),
+          ),
+          findsNWidgets(5),
+          reason: route,
+        );
+      }
       await h.finish();
     });
 
@@ -118,6 +143,122 @@ void main() {
       );
       await h.settle(20);
       expect(find.text('未学'), findsWidgets, reason: '还在章节页签');
+      await h.finish();
+    });
+  });
+
+  group('左右滑动切换枢纽页', () {
+    /// 坞里某个图标方块的宽度（选中的是满尺寸，其余是 [HubDock.unselectedScale]）。
+    double tile(WidgetTester tester, IconData icon) => tester
+        .getRect(
+          find.descendant(
+            of: find.byType(HubDock),
+            matching: find.byIcon(icon),
+          ),
+        )
+        .width;
+
+    testWidgets('往左划去下一页，往右划回来：地址和坞的选中项跟着变，发一声轻响', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      expect(h.location, AppRoutes.home);
+
+      await tester.fling(find.byType(HubPager), const Offset(-400, 0), 1500);
+      await h.settle(20);
+      expect(h.location, AppRoutes.practice);
+      expect(
+        tile(tester, AppIcons.learn) / tile(tester, AppIcons.practice),
+        closeTo(HubDock.unselectedScale, 0.02),
+        reason: '练习变成满尺寸，首页缩小一档',
+      );
+      expect(h.feedback.player.sounds, [AppSound.tap]);
+
+      await tester.fling(find.byType(HubPager), const Offset(400, 0), 1500);
+      await h.settle(20);
+      expect(h.location, AppRoutes.home);
+      expect(
+        tile(tester, AppIcons.practice) / tile(tester, AppIcons.learn),
+        closeTo(HubDock.unselectedScale, 0.02),
+      );
+      await h.finish();
+    });
+
+    testWidgets('从首页一路划到「我的」：五个页面依次切换；到头了再划只是弹一下', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      // 从顶带的空处起手：图谱的画布中间是地图，在那里拖是平移
+      const topBar = Offset(600, 40);
+      for (final route in [
+        AppRoutes.practice,
+        AppRoutes.graph,
+        AppRoutes.mistakes,
+        AppRoutes.me,
+      ]) {
+        await tester.flingFrom(topBar, const Offset(-400, 0), 1500);
+        await h.settle(20);
+        expect(h.location, route);
+      }
+      await tester.flingFrom(topBar, const Offset(-400, 0), 1500);
+      await h.settle(20);
+      expect(h.location, AppRoutes.me, reason: '最后一页再往左划还是最后一页');
+      await h.finish();
+    });
+
+    testWidgets('手指拖到一半：两页同时露出来，坞里的方块大小连续变化，路由还没变', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      final full = tile(tester, AppIcons.learn);
+      final small = full * HubDock.unselectedScale;
+      final gesture = await tester.startGesture(const Offset(600, 40));
+      await gesture.moveBy(const Offset(-30, 0));
+      await gesture.moveBy(const Offset(-620, 0));
+      await tester.pump();
+
+      expect(h.location, AppRoutes.home, reason: '松手才切换路由');
+      // 拖了半页多一点：两个方块都在满尺寸和缩小一档之间，别的还是小的
+      for (final icon in [AppIcons.learn, AppIcons.practice]) {
+        expect(tile(tester, icon), inExclusiveRange(small + 0.5, full - 0.5));
+      }
+      expect(tile(tester, AppIcons.mistakes), closeTo(small, 0.5));
+
+      await gesture.up();
+      await h.settle(20);
+      expect(h.location, AppRoutes.practice);
+      await h.finish();
+    });
+
+    testWidgets('图谱画布上的横向拖动是平移地图，不翻页', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+
+      final viewer = find.byType(InteractiveViewer);
+      expect(viewer, findsOneWidget);
+      double offsetX() => tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!
+          .value
+          .storage[12];
+      final before = offsetX();
+
+      await tester.dragFrom(const Offset(590, 440), const Offset(-300, 0));
+      await h.settle(20);
+      expect(h.location, AppRoutes.graph, reason: '没有翻页');
+      expect(offsetX(), lessThan(before - 100), reason: '地图跟着手平移了');
+      await h.finish();
+    });
+
+    testWidgets('图谱页的筛选块上划是翻页（它不是画布）', (tester) async {
+      final h = AppHarness(tester);
+      await h.start();
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+
+      // 筛选块右边没有胶囊的空处
+      await tester.dragFrom(const Offset(1060, 136), const Offset(-700, 0));
+      await h.settle(20);
+      expect(h.location, AppRoutes.mistakes);
       await h.finish();
     });
   });
@@ -179,9 +320,17 @@ void main() {
       return gaps;
     }
 
-    for (final size in [const Size(1180, 820), const Size(820, 1180)]) {
+    // 1180 × 820 和 820 × 1180 够高（顶带到块、块到坞各 32）；1176 × 706 矮一档（各 24）
+    for (final size in [
+      const Size(1180, 820),
+      const Size(820, 1180),
+      const Size(1176, 706),
+    ]) {
+      final bottom = HubInsets.resolve(size).bottom;
       testWidgets('${size.width.round()} × ${size.height.round()}：块与块 ≥ 24，'
-          '最后一排块到坞 ≥ 24，坞离屏幕底边 ≥ 24，左右各 32', (tester) async {
+          '最后一排块到坞 ≥ ${bottom.round()}，坞离屏幕底边 ≥ ${bottom.round()}，左右各 32', (
+        tester,
+      ) async {
         final h = AppHarness(tester);
         await h.start(size: size, grade: Grade.grade9);
         await h.practiced({
@@ -211,13 +360,13 @@ void main() {
           final lowest = rects.map((r) => r.bottom).reduce(math.max);
           expect(
             dock.top - lowest,
-            greaterThanOrEqualTo(AppSpacing.xl - 0.5),
+            greaterThanOrEqualTo(bottom - 0.5),
             reason: '$route：最后一排块到坞',
           );
           expect(
             dock.height,
-            greaterThanOrEqualTo(AppSizes.hubDockHeight + AppSpacing.xl - 0.5),
-            reason: '$route：坞下面还留着 24 的空',
+            greaterThanOrEqualTo(AppSizes.hubDockHeight + bottom - 0.5),
+            reason: '$route：坞下面还留着 $bottom 的空',
           );
           expect(dock.bottom, closeTo(size.height, 0.5), reason: route);
           expect(
@@ -238,7 +387,11 @@ void main() {
   });
 
   group('一屏装得下，不滚动', () {
-    for (final size in [const Size(1180, 820), const Size(820, 1180)]) {
+    for (final size in [
+      const Size(1180, 820),
+      const Size(820, 1180),
+      const Size(1176, 706),
+    ]) {
       testWidgets('${size.width.round()} × ${size.height.round()}：枢纽页的舞台没有滚动，'
           '最多一个行动胶囊', (tester) async {
         final h = AppHarness(tester);

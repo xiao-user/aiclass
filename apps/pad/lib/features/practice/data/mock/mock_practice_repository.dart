@@ -110,6 +110,11 @@ class MockPracticeRepository implements PracticeRepository {
   PracticeSetPlan? _chapter(_View view) {
     final kp = view.query.kp;
     if (kp == null) return null;
+    final skill = view.query.skill;
+    if (skill != null && skill.startsWith('$kp.')) {
+      final plan = _skillSet(view, kp, skill, view.query.size ?? 6);
+      if (plan != null) return plan;
+    }
     final entries = _pickFor(view, kp, view.query.size ?? 6);
     if (entries.isEmpty) return null;
     return _plan(
@@ -122,6 +127,46 @@ class MockPracticeRepository implements PracticeRepository {
           code: view.hasEvidence(kp) ? ReasonCode.weak : ReasonCode.probe,
           kp: kp,
           mastery: view.hasEvidence(kp) ? view.percent(kp) : null,
+        ),
+      ],
+    );
+  }
+
+  /// 「练这个细则」：这一章没做过的题分三层——主要考它的、解答里用到它的、其余的，先后顺序和网关一样
+  /// （简化版：每一层里从易到难，不按学生水平挑）。这一章里没有（没做过的）题标着它时返回 null，按整章选题。
+  PracticeSetPlan? _skillSet(_View view, String kp, String skill, int size) {
+    final fresh = _pickFor(view, kp, _bank.length);
+    final core = [
+      for (final e in fresh)
+        if (e.skill == skill) e,
+    ];
+    final used = [
+      for (final e in fresh)
+        if (e.skill != skill && e.uses.contains(skill)) e,
+    ];
+    final rest = [
+      for (final e in fresh)
+        if (e.skill != skill && !e.uses.contains(skill)) e,
+    ];
+    final picked = [...core, ...used, ...rest].take(math.max(size, 0)).toList();
+    final matched = picked
+        .where((e) => e.skill == skill || e.uses.contains(skill))
+        .length;
+    if (matched == 0) return null;
+    return _plan(
+      view,
+      kind: PracticeSetKind.chapter,
+      focus: kp,
+      entries: picked,
+      keepOrder: true,
+      skill: skill,
+      skillMatched: matched,
+      reasons: [
+        PlanReason(
+          code: ReasonCode.skill,
+          kp: kp,
+          skill: skill,
+          mastery: view.percent(kp),
         ),
       ],
     );
@@ -170,9 +215,15 @@ class MockPracticeRepository implements PracticeRepository {
     required String focus,
     required List<MockEntry> entries,
     required List<PlanReason> reasons,
+    String? skill,
+    int skillMatched = 0,
+
+    /// true：按给定的顺序（细则的组：标着细则的在前）；默认从易到难。
+    bool keepOrder = false,
   }) {
-    final sorted = [...entries]
-      ..sort((a, b) => a.difficulty.compareTo(b.difficulty));
+    final sorted = keepOrder
+        ? entries
+        : ([...entries]..sort((a, b) => a.difficulty.compareTo(b.difficulty)));
     final problems = [
       for (final e in sorted)
         PlannedProblem(
@@ -196,12 +247,14 @@ class MockPracticeRepository implements PracticeRepository {
         : problems.fold<double>(0, (sum, p) => sum + p.predicted) /
               problems.length;
     return PracticeSetPlan(
-      id: 'mock-${kind.name}-${view.query.seed}-${entries.first.id}',
+      id: 'mock-${kind.name}${skill == null ? '' : ':$skill'}-${view.query.seed}-${entries.first.id}',
       kind: kind,
       focusKp: focus,
       predictedSuccess: average,
       reasons: reasons,
       problems: problems,
+      skill: skill,
+      skillMatched: skillMatched,
     );
   }
 

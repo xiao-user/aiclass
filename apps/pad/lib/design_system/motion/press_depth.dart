@@ -13,7 +13,7 @@ class PressDepth extends StatefulWidget {
     required this.child,
     required this.edgeColor,
     this.depth = AppSizes.pressDepth,
-    this.borderRadius = AppRadii.control,
+    this.shape = AppShapes.control,
     this.enabled = true,
   });
 
@@ -22,10 +22,15 @@ class PressDepth extends StatefulWidget {
   /// 底边的颜色（比本体深一档）；透明表示没有底边（描边按钮、文字按钮）。
   final Color edgeColor;
   final double depth;
-  final BorderRadius borderRadius;
+
+  /// 底边的形状，和本体一样（默认控件的超椭圆圆角）。
+  final ShapeBorder shape;
 
   /// false 时不响应按压，底边收起（禁用的按钮是平的）。
   final bool enabled;
+
+  /// 底边那一层的 key：测试里要找"本体的底色"时用它把底边排除掉（底边和本体都是带形状的底）。
+  static const edgeKey = ValueKey<String>('press-depth-edge');
 
   @override
   State<PressDepth> createState() => _PressDepthState();
@@ -95,9 +100,10 @@ class _PressDepthState extends State<PressDepth>
                   child: Transform.translate(
                     offset: Offset(0, widget.depth),
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
+                      key: PressDepth.edgeKey,
+                      decoration: ShapeDecoration(
                         color: widget.edgeColor,
-                        borderRadius: widget.borderRadius,
+                        shape: widget.shape,
                       ),
                     ),
                   ),

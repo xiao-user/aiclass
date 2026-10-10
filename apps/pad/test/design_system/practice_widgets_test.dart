@@ -157,7 +157,7 @@ void main() {
             ),
           )
           .map((b) => b.decoration)
-          .whereType<BoxDecoration>()
+          .whereType<ShapeDecoration>()
           .first;
       expect(decoration.color, context.tone(AppTone.corrective).container);
       expect(decoration.color, isNot(context.tone(AppTone.danger).container));
@@ -191,7 +191,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(seconds: 2));
-      expect(find.byType(ClipRRect), findsNWidgets(4));
+      expect(find.byType(ClipPath), findsNWidgets(4));
     });
 
     testWidgets('无障碍：读出做完了几题', (tester) async {

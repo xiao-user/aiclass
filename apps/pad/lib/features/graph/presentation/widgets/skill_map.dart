@@ -9,6 +9,8 @@ import '../../../../shared/domain/enums.dart';
 import '../../../../shared/domain/knowledge_point.dart';
 import '../../../../shared/domain/skill.dart';
 import '../../../learning/learning.dart';
+import 'map_bounds.dart';
+import 'map_reveal.dart';
 
 /// 「展开细则」的地图：31 个章级节点展开成它们下面的细分知识点。
 ///
@@ -29,6 +31,7 @@ class SkillMap extends StatefulWidget {
     this.gradeFilter,
     this.weakOnly = false,
     this.chain = const [],
+    this.obscuredRight = 0,
   });
 
   final SkillLayout layout;
@@ -47,12 +50,22 @@ class SkillMap extends StatefulWidget {
   /// 「找卡点」的补学链（章级知识点 id）；空表示没有。
   final List<String> chain;
 
+  /// 右边被前层的详情面板盖住的宽度：选中的细则落在这一段里，画布会自动平移把它带出来。
+  final double obscuredRight;
+
   @override
   State<SkillMap> createState() => _SkillMapState();
 }
 
-class _SkillMapState extends State<SkillMap> {
+class _SkillMapState extends State<SkillMap>
+    with SingleTickerProviderStateMixin {
   final _transform = TransformationController();
+  late final MapBounds _bounds = MapBounds(transform: _transform);
+  late final MapReveal _reveal = MapReveal(
+    vsync: this,
+    transform: _transform,
+    bounds: _bounds,
+  );
   Size? _fittedFor;
 
   static const _minScale = 0.35;
@@ -62,6 +75,7 @@ class _SkillMapState extends State<SkillMap> {
   void _fit(Size viewport) {
     if (_fittedFor == viewport) return;
     _fittedFor = viewport;
+    _reveal.cancel();
     final size = widget.layout.size;
     if (size.isEmpty || viewport.isEmpty) return;
     final scale = (viewport.width / size.width).clamp(0.5, 1.0);
@@ -72,7 +86,48 @@ class _SkillMapState extends State<SkillMap> {
   }
 
   @override
+  void didUpdateWidget(SkillMap old) {
+    super.didUpdateWidget(old);
+    _bounds.obscuredRight = widget.obscuredRight;
+    if (widget.obscuredRight < old.obscuredRight) {
+      // 面板收起：它多放行的那一段没了，画布平滑回到范围里
+      _reveal.settle(context.motion(AppMotion.normal));
+    }
+    if (widget.selected != old.selected && widget.selected != null) {
+      _revealSelected(widget.selected!);
+    }
+  }
+
+  /// 选中的细则（或章级知识点下面的所有细则）如果在前层面板底下（或视口外），把画布平移到它们露出来。
+  void _revealSelected(String id) {
+    final catalog = widget.catalog;
+    final ids = catalog.byId(id) != null
+        ? [id]
+        : [for (final skill in catalog.ofKp(id)) skill.id];
+    Rect? bounds;
+    for (final skillId in ids) {
+      final rect = widget.layout.nodes[skillId];
+      if (rect != null) bounds = bounds?.expandToInclude(rect) ?? rect;
+    }
+    final viewport = _bounds.viewport;
+    if (bounds == null || viewport.isEmpty) return;
+    const margin = AppSpacing.s;
+    _reveal.reveal(
+      node: bounds,
+      visible: Rect.fromLTRB(
+        margin,
+        margin,
+        math.max(viewport.width - widget.obscuredRight, 2 * margin) - margin,
+        viewport.height - margin,
+      ),
+      duration: context.motion(AppMotion.normal),
+    );
+  }
+
+  @override
   void dispose() {
+    _reveal.dispose();
+    _bounds.dispose();
     _transform.dispose();
     super.dispose();
   }
@@ -197,18 +252,29 @@ class _SkillMapState extends State<SkillMap> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        _fit(constraints.biggest);
-        return ClipRect(
-          child: InteractiveViewer(
-            transformationController: _transform,
-            constrained: false,
-            minScale: _minScale,
-            maxScale: _maxScale,
-            boundaryMargin: const EdgeInsets.all(AppSizes.graphPanMargin),
-            child: SizedBox(
-              width: layout.size.width,
-              height: layout.size.height,
-              child: Stack(clipBehavior: Clip.none, children: children),
+        final viewport = constraints.biggest;
+        // 平移缩放的范围要在适配之前就位：适配出来的矩阵也要过一遍它
+        _bounds
+          ..content = layout.size
+          ..viewport = viewport
+          ..obscuredRight = widget.obscuredRight;
+        _fit(viewport);
+        // 在画布上横向拖动是平移地图：这几根手指不参与五个枢纽页的翻页
+        return HubSwipeLock(
+          child: ClipRect(
+            child: InteractiveViewer(
+              transformationController: _transform,
+              constrained: false,
+              minScale: _minScale,
+              maxScale: _maxScale,
+              // 范围由 MapBounds 管：自带的边界在视口比它还大时会把平移强行设成 0（地图弹到左上角）
+              boundaryMargin: const EdgeInsets.all(double.infinity),
+              onInteractionStart: (_) => _reveal.cancel(),
+              child: SizedBox(
+                width: layout.size.width,
+                height: layout.size.height,
+                child: Stack(clipBehavior: Clip.none, children: children),
+              ),
             ),
           ),
         );
@@ -232,10 +298,9 @@ class _Zone extends StatelessWidget {
     return Positioned.fromRect(
       rect: zone.bounds,
       child: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: const ShapeDecoration(
           color: HubPalette.glassFill,
-          borderRadius: AppRadii.card,
-          border: Border.all(color: HubPalette.glassStroke),
+          shape: AppShapes.card,
         ),
         child: Stack(
           children: [
@@ -320,14 +385,17 @@ class _Node extends StatelessWidget {
           duration: context.motion(AppMotion.normal),
           opacity: dimmed ? 0.28 : 1,
           child: DecoratedBox(
-            decoration: BoxDecoration(
+            // 没选中的没有描边；选中的用品牌色的粗边（形状之外的第二个线索，不只靠颜色）
+            decoration: ShapeDecoration(
               color: context.colors.surfaceContainerLow.withValues(alpha: 0.88),
-              borderRadius: AppRadii.control,
-              border: Border.all(
-                color: selected
-                    ? context.colors.primary
-                    : HubPalette.glassStroke,
-                width: selected ? AppSizes.borderStrong : AppSizes.borderThin,
+              shape: AppShapes.of(
+                AppRadii.control,
+                side: selected
+                    ? BorderSide(
+                        color: context.colors.primary,
+                        width: AppSizes.borderStrong,
+                      )
+                    : BorderSide.none,
               ),
             ),
             child: Padding(

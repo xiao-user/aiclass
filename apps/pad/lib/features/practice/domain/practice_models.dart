@@ -12,7 +12,15 @@ enum PracticeSetKind { mixed, challenge, chapter, diagnostic }
 enum PlanRole { focus, prerequisite, probe, review, challenge }
 
 /// 推荐理由的代码。网关只给代码，客户端翻译成人话（`labels.dart`）。
-enum ReasonCode { weak, prerequisite, probe, review, challenge, diagnostic }
+enum ReasonCode {
+  weak,
+  prerequisite,
+  probe,
+  review,
+  challenge,
+  diagnostic,
+  skill,
+}
 
 @freezed
 abstract class PlanReason with _$PlanReason {
@@ -21,6 +29,9 @@ abstract class PlanReason with _$PlanReason {
 
     /// 主要涉及的知识点。
     String? kp,
+
+    /// `skill` 时：练的是哪个细分知识点（细则）；它所在的章是 [kp]，[mastery] 是这一章的掌握度。
+    String? skill,
 
     /// 它当前的掌握度（百分比）。
     int? mastery,
@@ -69,6 +80,10 @@ abstract class PracticeSetPlan with _$PracticeSetPlan {
     required double predictedSuccess,
     @Default(<PlanReason>[]) List<PlanReason> reasons,
     required List<PlannedProblem> problems,
+
+    /// 「练这个细则」的组：细则的 id，和这一组前面有几题标着它；别的组（和找不到标着它的题时）是 null 和 0。
+    String? skill,
+    @Default(0) int skillMatched,
   }) = _PracticeSetPlan;
 
   factory PracticeSetPlan.fromJson(Map<String, dynamic> json) =>

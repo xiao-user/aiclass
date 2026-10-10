@@ -114,12 +114,6 @@ abstract final class ArtSlots {
     width: 280,
     height: 280,
   );
-  static const assistantOrb = ArtSlot(
-    'assistant/orb',
-    'AI 助手形象（球 / 机器人 / 小团子，形象待定）',
-    width: 192,
-    height: 192,
-  );
   static const backdropHub = ArtSlot(
     'backdrop/hub',
     '可选：整页的星空背景（现在用代码画的渐变 + 光斑）',
@@ -142,7 +136,6 @@ abstract final class ArtSlots {
     meProfile,
     meSettings,
     meParent,
-    assistantOrb,
     backdropHub,
   ];
 }
@@ -178,10 +171,12 @@ class AssetSlot extends StatelessWidget {
               constraints.maxWidth >= AppSizes.hubDockTile * 2 &&
               constraints.maxHeight >= AppSizes.hubDockTile * 1.5;
           return DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: HubPalette.placeholderFill,
-              borderRadius: AppRadii.card,
-              border: Border.all(color: HubPalette.placeholderStroke),
+              shape: AppShapes.of(
+                AppRadii.card,
+                side: const BorderSide(color: HubPalette.placeholderStroke),
+              ),
             ),
             child: Center(
               child: Column(

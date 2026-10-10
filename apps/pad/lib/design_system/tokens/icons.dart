@@ -72,6 +72,9 @@ abstract final class AppIcons {
   /// 知识点。
   static const IconData knowledge = FLucideIcons.network;
 
+  /// 教材目录。
+  static const IconData textbook = FLucideIcons.bookText;
+
   /// 没有网络。
   static const IconData offline = FLucideIcons.wifiOff;
 
@@ -191,6 +194,10 @@ abstract final class AppIcons {
 
   /// 扫描题目。
   static const IconData scanDocument = FLucideIcons.scanLine;
+
+  /// 相机页的「自动扫描」开关：开着是扫描线，关着是空的取景框。
+  static const IconData autoScan = FLucideIcons.scanLine;
+  static const IconData autoScanOff = FLucideIcons.scan;
 
   /// 清空。
   static const IconData clear = FLucideIcons.trash2;

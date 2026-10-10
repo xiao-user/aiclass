@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../core/analytics/analytics.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/domain/skill.dart';
 import '../../learning/learning.dart';
 import '../data/practice_providers.dart';
 import '../domain/practice_models.dart';
@@ -20,7 +22,22 @@ Future<bool> startKpPractice(
   BuildContext context,
   WidgetRef ref,
   String kpId,
-) async {
+) => _startChapterSet(context, ref, kpId);
+
+/// 开始练一个细分知识点（细则）：在它所在章的题里，先练标着它的，不够用这一章的题补满。
+/// 这一章里没有题标着它时，给这一章的题并提示一句。图谱的详情面板用它。返回有没有真的开始。
+Future<bool> startSkillPractice(
+  BuildContext context,
+  WidgetRef ref,
+  Skill skill,
+) => _startChapterSet(context, ref, skill.kpId, skill: skill.id);
+
+Future<bool> _startChapterSet(
+  BuildContext context,
+  WidgetRef ref,
+  String kpId, {
+  String? skill,
+}) async {
   // 今天约定的组数做满了：不开始新的一组
   if (ref.read(practiceQuotaProvider).reached) {
     showAppToast(
@@ -34,6 +51,7 @@ Future<bool> startKpPractice(
   final repository = ref.read(practiceRepositoryProvider);
   final flow = ref.read(practiceFlowProvider.notifier);
   final servicePromise = ref.read(learningServiceProvider.future);
+  final analytics = ref.read(analyticsProvider);
   final toaster = AppToaster.of(context);
   final router = GoRouter.of(context);
   final l10n = context.l10n;
@@ -47,6 +65,7 @@ Future<bool> startKpPractice(
         seen: seen,
         kinds: const [PracticeSetKind.chapter],
         kp: kpId,
+        skill: skill,
       ),
     );
     final plan = sets.firstOrNull;
@@ -57,6 +76,20 @@ Future<bool> startKpPractice(
         tone: AppTone.hint,
       );
       return false;
+    }
+    if (skill != null) {
+      analytics.track('skill_practice_start', {
+        'skill_id': skill,
+        'matched': plan.skillMatched,
+      });
+      // 这一章里没有题标着这个细则：照样给这一章的题，但不假装是细则的题
+      if (plan.skill == null) {
+        showAppToastOn(
+          toaster,
+          l10n.practiceSkillNoProblems,
+          tone: AppTone.hint,
+        );
+      }
     }
     unawaited(flow.start(plan));
     unawaited(router.push(AppRoutes.practiceSession));

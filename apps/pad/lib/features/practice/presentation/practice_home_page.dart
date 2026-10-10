@@ -48,18 +48,21 @@ class _PracticeHomePageState extends ConsumerState<PracticeHomePage> {
         _grade ??
         ref.watch(currentProfileProvider.select((p) => p?.grade)) ??
         Grade.grade7;
-    // 年级胶囊：medium 及以上放进顶带（竖向让给块），compact 在舞台上面单独一行
-    final gradeInBar = !context.windowSize.isCompact;
+    // 年级胶囊和「按教材目录」：expanded 及以上放进顶带（竖向让给块）；窄一些的窗口里顶带要给三个页签留宽，
+    // 它们在舞台上面单独一行
+    final pillsInBar = context.windowSize.atLeastExpanded;
 
     return Column(
       children: [
         HubTopBar(
           trailing: [
-            if (_tab == PracticeTab.chapters && gradeInBar)
+            if (_tab == PracticeTab.chapters && pillsInBar) ...[
               ChapterGradePills(
                 grade: grade,
                 onChanged: (g) => setState(() => _grade = g),
               ),
+              const TextbookPill(),
+            ],
           ],
           tabs: HubTabs<PracticeTab>(
             selected: _tab,
@@ -90,7 +93,7 @@ class _PracticeHomePageState extends ConsumerState<PracticeHomePage> {
             PracticeTab.chapters => ChapterBlocks(
               grade: grade,
               onGradeChanged: (g) => setState(() => _grade = g),
-              showGradePills: !gradeInBar,
+              showGradePills: !pillsInBar,
             ),
             PracticeTab.review => const ReviewHub(),
           },

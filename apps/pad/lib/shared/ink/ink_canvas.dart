@@ -12,13 +12,22 @@ import 'ink_models.dart';
 /// M1 用 Flutter 绘制，延迟目标 < 50 ms。已提交的笔迹与正在书写的一笔分两层绘制，
 /// 书写时只重绘当前这一笔。M2 计划替换为原生组件（PencilKit / Jetpack Ink / 鸿蒙 Pen Kit）。
 class InkCanvas extends StatefulWidget {
-  const InkCanvas({super.key, required this.controller, this.showGrid = true});
+  const InkCanvas({
+    super.key,
+    required this.controller,
+    this.showGrid = true,
+    this.showPaper = true,
+  });
 
   /// 草稿纸网格的间距（原生画布下面的网格也用它）。
   static const gridStep = 32.0;
 
   final InkController controller;
   final bool showGrid;
+
+  /// 是否在画布下面铺一层不透明的纸。false 时只画网格和笔迹，底色由外面的容器给
+  /// （半透明的草稿纸弹层）。
+  final bool showPaper;
 
   /// 把笔迹渲染成识别用的图：白底 + 高对比的黑蓝红笔迹，与当前主题无关
   /// （深色主题下也要白底黑字，识别才准）。
@@ -100,34 +109,34 @@ class _InkCanvasState extends State<InkCanvas> {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final palette = InkPalette.of(context);
-    return ColoredBox(
-      color: colors.paper,
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: _onDown,
-        onPointerMove: _onMove,
-        onPointerUp: _onUp,
-        onPointerCancel: _onCancel,
-        child: ListenableBuilder(
-          listenable: _controller,
-          builder: (context, _) => RepaintBoundary(
-            child: CustomPaint(
-              painter: _CommittedPainter(
-                strokes: _controller.strokes,
-                revision: _controller.revision,
-                palette: palette,
-                gridColor: widget.showGrid ? colors.paperLine : null,
-              ),
-              foregroundPainter: _ActivePainter(
-                controller: _controller,
-                palette: palette,
-              ),
-              child: const SizedBox.expand(),
+    final canvas = Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: _onDown,
+      onPointerMove: _onMove,
+      onPointerUp: _onUp,
+      onPointerCancel: _onCancel,
+      child: ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) => RepaintBoundary(
+          child: CustomPaint(
+            painter: _CommittedPainter(
+              strokes: _controller.strokes,
+              revision: _controller.revision,
+              palette: palette,
+              gridColor: widget.showGrid ? colors.paperLine : null,
             ),
+            foregroundPainter: _ActivePainter(
+              controller: _controller,
+              palette: palette,
+            ),
+            child: const SizedBox.expand(),
           ),
         ),
       ),
     );
+    return widget.showPaper
+        ? ColoredBox(color: colors.paper, child: canvas)
+        : canvas;
   }
 }
 

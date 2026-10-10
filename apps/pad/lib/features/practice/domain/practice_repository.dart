@@ -12,6 +12,7 @@ class RecommendQuery {
     this.seen = const {},
     this.kinds = const [PracticeSetKind.mixed],
     this.kp,
+    this.skill,
     this.size,
     this.seed = 0,
   });
@@ -24,6 +25,9 @@ class RecommendQuery {
 
   /// 只有 [PracticeSetKind.chapter] 用：练哪个知识点。
   final String? kp;
+
+  /// 只有 [PracticeSetKind.chapter] 用：练 [kp] 这一章里的哪个细分知识点（细则）。
+  final String? skill;
   final int? size;
 
   /// 「换一组」时加一，得到不同的一组。
@@ -38,6 +42,7 @@ class RecommendQuery {
     'seen': seen.take(500).toList(),
     'kinds': [for (final k in kinds) k.name],
     'kp': ?kp,
+    'skill': ?skill,
     'size': ?size,
     'seed': seed,
   };
@@ -48,6 +53,7 @@ class RecommendQuery {
     required Set<String> seen,
     List<PracticeSetKind> kinds = const [PracticeSetKind.mixed],
     String? kp,
+    String? skill,
     int? size,
     int seed = 0,
   }) => RecommendQuery(
@@ -57,6 +63,7 @@ class RecommendQuery {
     seen: seen,
     kinds: kinds,
     kp: kp,
+    skill: skill,
     size: size,
     seed: seed,
   );

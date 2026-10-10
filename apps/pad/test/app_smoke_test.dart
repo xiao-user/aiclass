@@ -49,7 +49,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('已有档案时进入首页：显示底部的坞和拍题入口', (tester) async {
+  testWidgets('已有档案时进入首页：显示底部的坞和首页的拍题卡片（坞里没有拍题球）', (tester) async {
     await pumpApp(
       tester,
       profile: StudentProfile(

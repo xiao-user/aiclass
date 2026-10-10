@@ -25,6 +25,7 @@ abstract final class AppRoutes {
   static const practice = '/practice';
   static const practiceSession = '/practice/session';
   static String practiceKp(String id) => '/practice/kp/$id';
+  static const practiceTextbook = '/practice/textbook';
 
   /// 错题复习的一轮（全屏）；复习概览在练习页的「错题复习」标签里。
   static const reviewSession = '/practice/review-session';

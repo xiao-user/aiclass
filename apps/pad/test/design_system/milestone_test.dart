@@ -188,7 +188,7 @@ void main() {
   group('MasteryMeter', () {
     List<Color> segments(WidgetTester tester) => tester
         .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-        .map((c) => (c.decoration! as BoxDecoration).color!)
+        .map((c) => (c.decoration! as ShapeDecoration).color!)
         .toList();
 
     Widget meter({int filled = 3, bool mastered = false, int steps = 6}) =>
@@ -314,10 +314,7 @@ void main() {
       );
       final shape = shapeOf(tester, find.byType(HeroActionCard));
       expect(shape.color, theme.colorScheme.primary);
-      expect(
-        (shape.shape as RoundedRectangleBorder).borderRadius,
-        AppRadii.panel,
-      );
+      expect(shape.shape, AppShapes.panel);
       final subtitle = tester.widget<Text>(find.text('卡住的题拍下来'));
       expect(subtitle.style!.color, theme.colorScheme.onPrimary);
     });

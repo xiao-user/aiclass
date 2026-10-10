@@ -31,6 +31,7 @@ void main() {
     expect(find.text('学了它之后能学'), findsOneWidget);
     expect(find.text('所在章：有理数'), findsOneWidget);
     expect(find.text('AI 生成'), findsWidgets);
+    expect(find.text('练这个细则'), findsOneWidget);
     expect(find.text('练这一章'), findsOneWidget);
     expect(find.text('看这一章的题'), findsOneWidget);
 
@@ -41,6 +42,71 @@ void main() {
     expect(find.textContaining('能把有理数按整数、分数'), findsOneWidget);
     expect(find.text('先学'), findsOneWidget);
     await h.finish();
+  });
+
+  group('展开细则后的地图：窗口比地图宽（刚适配好、居中）时，轻轻拖一下、缩放一下也不会弹到左上角', () {
+    Future<(AppHarness, TransformationController, Finder)> open(
+      WidgetTester tester,
+    ) async {
+      final h = AppHarness(tester);
+      await h.start(size: const Size(2000, 1000), grade: Grade.grade7);
+      h.go(AppRoutes.graph);
+      await h.settle(24);
+      await tester.tap(find.text('展开细则'));
+      await h.settle(24);
+      final viewer = find.byType(InteractiveViewer);
+      final controller = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      expect(
+        controller.value.storage[12],
+        greaterThan(100),
+        reason: '地图比窗口窄，适配后居中',
+      );
+      return (h, controller, viewer);
+    }
+
+    testWidgets('轻轻拖一下：位置跟着手走', (tester) async {
+      final (h, controller, viewer) = await open(tester);
+      final fit = controller.value.clone();
+
+      await tester.dragFrom(tester.getCenter(viewer), const Offset(60, 0));
+      await h.settle(10);
+      final dragged = controller.value;
+      expect(dragged.storage[12] - fit.storage[12], inInclusiveRange(1, 60));
+      expect(dragged.storage[0], fit.storage[0]);
+      await h.finish();
+    });
+
+    testWidgets('双指张开：以两指中点为中心放大', (tester) async {
+      final (h, controller, viewer) = await open(tester);
+      final center = tester.getCenter(viewer);
+      final local = tester.getSize(viewer).center(Offset.zero);
+      final fit = controller.value.clone();
+
+      final a = await tester.startGesture(center + const Offset(-100, 0));
+      final b = await tester.startGesture(center + const Offset(100, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+      for (final reach in const [110.0, 120.0, 130.0, 140.0]) {
+        await a.moveTo(center + Offset(-reach, 0));
+        await b.moveTo(center + Offset(reach, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await a.up();
+      await b.up();
+      await h.settle(10);
+
+      final zoomed = controller.value;
+      expect(zoomed.storage[0], greaterThan(fit.storage[0] * 1.02));
+      // 画布中心下面的那个点，放大后还在中心附近（弹到左上角的话差上百像素）
+      final scene =
+          (local - Offset(fit.storage[12], fit.storage[13])) / fit.storage[0];
+      final went =
+          scene * zoomed.storage[0] +
+          Offset(zoomed.storage[12], zoomed.storage[13]);
+      expect((went - local).distance, lessThan(25));
+      await h.finish();
+    });
   });
 
   testWidgets('点"所在章"回到章级详情；关掉展开细则回到 31 个节点', (tester) async {

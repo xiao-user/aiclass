@@ -43,10 +43,18 @@ class NativeInkSupport extends AsyncNotifier<bool> {
 /// 两种实现共用同一个 [InkController]，业务代码不需要关心底下是哪一种；原生画布出错时
 /// 当场换成 Flutter 版，已写的笔迹都在控制器里，不会丢（docs/tech/native-ink.md）。
 class InkSurface extends ConsumerWidget {
-  const InkSurface({super.key, required this.controller, this.showGrid = true});
+  const InkSurface({
+    super.key,
+    required this.controller,
+    this.showGrid = true,
+    this.showPaper = true,
+  });
 
   final InkController controller;
   final bool showGrid;
+
+  /// 是否铺一层不透明的纸；false 时只画网格，底色由外面的容器给（半透明的草稿纸弹层）。
+  final bool showPaper;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,9 +64,14 @@ class InkSurface extends ConsumerWidget {
         ? NativeInkCanvas(
             controller: controller,
             showGrid: showGrid,
+            showPaper: showPaper,
             onError: (error) =>
                 ref.read(nativeInkProvider.notifier).disable(error),
           )
-        : InkCanvas(controller: controller, showGrid: showGrid);
+        : InkCanvas(
+            controller: controller,
+            showGrid: showGrid,
+            showPaper: showPaper,
+          );
   }
 }

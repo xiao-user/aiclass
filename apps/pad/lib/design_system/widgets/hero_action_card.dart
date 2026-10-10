@@ -36,7 +36,7 @@ class HeroActionCard extends StatelessWidget {
             color: pressed
                 ? context.theme.colors.hover(background)
                 : background,
-            shape: const RoundedRectangleBorder(borderRadius: AppRadii.panel),
+            shape: AppShapes.panel,
           ),
           child: child,
         );

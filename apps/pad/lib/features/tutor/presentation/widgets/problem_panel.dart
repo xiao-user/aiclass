@@ -3,8 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../shared/domain/problem.dart';
-import '../../../../shared/ink/ink_controller.dart';
-import '../../../../shared/ink/scratchpad_card.dart';
 import '../../../../shared/widgets/problem_view.dart';
 
 /// 题目卡。竖屏时可以折叠成一行，给对话区腾出空间。
@@ -72,33 +70,32 @@ class ProblemCard extends StatelessWidget {
   }
 }
 
-/// 横屏左栏：题目卡在上，草稿纸在下（常驻）。
+/// 横屏左栏：题目卡在上。
 ///
-/// 题目卡按内容高度，最多占左栏的 [_cardShare]（带配图的题很高，超出的在卡片里滚动）；
-/// 草稿纸拿走剩下的全部：短题给它更多地方写。
+/// 题目卡按内容高度，最高到左栏扣掉左下角「草稿纸」悬浮按钮的位置（[AppSizes.fabClearance]）：
+/// 带配图的题很高，超出的在卡片里滚动，不会被按钮盖住。卡片下面是空的——草稿纸是悬浮按钮 + 弹层
+/// （`ScratchpadLayer`），不常驻。
 class ProblemPanel extends StatelessWidget {
-  const ProblemPanel({super.key, required this.problem, required this.scratch});
+  const ProblemPanel({super.key, required this.problem});
 
   final Problem problem;
-  final InkController scratch;
-
-  static const _cardShare = 0.62;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(AppSpacing.l),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.l,
+        AppSpacing.l,
+        AppSpacing.l,
+        AppSizes.fabClearance,
+      ),
       child: LayoutBuilder(
-        builder: (context, constraints) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ProblemCard(
-              problem: problem,
-              maxHeight: constraints.maxHeight * _cardShare,
-            ),
-            const SizedBox(height: AppSpacing.m),
-            Expanded(child: ScratchpadCard(controller: scratch)),
-          ],
+        builder: (context, constraints) => Align(
+          alignment: Alignment.topCenter,
+          child: ProblemCard(
+            problem: problem,
+            maxHeight: constraints.maxHeight,
+          ),
         ),
       ),
     );

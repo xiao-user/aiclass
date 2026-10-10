@@ -3,13 +3,12 @@ import 'package:aiclass_pad/features/tutor/presentation/widgets/problem_panel.da
 import 'package:aiclass_pad/l10n/generated/app_localizations.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
-import 'package:aiclass_pad/shared/ink/ink_controller.dart';
-import 'package:aiclass_pad/shared/ink/scratchpad_card.dart';
+import 'package:aiclass_pad/shared/ink/ink_surface.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 题目卡不能把对话区、输入区、草稿纸挤没：带配图的长题限制高度，超出的在卡片里滚动。
+/// 题目卡不能把对话区、输入区挤没，也不能被左下角的草稿纸按钮盖住：带配图的长题限制高度，超出的在卡片里滚动。
 void main() {
   // 一道很长的题：几百个字 + 四个选项
   final tall = Problem(
@@ -91,9 +90,7 @@ void main() {
     expect(tester.getSize(find.byType(ProblemCard)).height, lessThan(200));
   });
 
-  testWidgets('横屏左栏：长题最多占 62%，草稿纸拿走剩下的；短题时草稿纸更高', (tester) async {
-    final scratch = InkController();
-    addTearDown(scratch.dispose);
+  testWidgets('横屏左栏：长题的卡片最高到左栏扣掉草稿纸按钮的位置，超出的在卡片里滚动', (tester) async {
     await pump(
       tester,
       Align(
@@ -101,32 +98,39 @@ void main() {
         child: SizedBox(
           width: 531,
           height: 820,
-          child: ProblemPanel(problem: tall, scratch: scratch),
+          child: ProblemPanel(problem: tall),
         ),
       ),
     );
     expect(tester.takeException(), isNull);
-    const panelHeight = 820 - 2 * AppSpacing.l;
-    final cardLong = tester.getSize(find.byType(ProblemCard)).height;
-    final scratchLong = tester.getSize(find.byType(ScratchpadCard)).height;
-    expect(cardLong, closeTo(panelHeight * 0.62, 1));
-    expect(cardLong + AppSpacing.m + scratchLong, closeTo(panelHeight, 1));
+    final card = tester.getRect(find.byType(ProblemCard));
+    expect(card.top, AppSpacing.l);
+    expect(
+      card.bottom,
+      closeTo(820 - AppSizes.fabClearance, 1),
+      reason: '长题把卡片撑到上限：下面留给悬浮按钮',
+    );
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(find.text('题目'), findsOneWidget);
+  });
 
+  testWidgets('横屏左栏：短题就是内容那么高，下面是空的（草稿纸不再常驻）', (tester) async {
     await pump(
       tester,
-      Align(
+      const Align(
         alignment: Alignment.topLeft,
         child: SizedBox(
           width: 531,
           height: 820,
           child: ProblemPanel(
-            problem: const Problem(id: 'p', stem: r'计算 $1+1$'),
-            scratch: scratch,
+            problem: Problem(id: 'p', stem: r'计算 $1+1$'),
           ),
         ),
       ),
     );
-    final scratchShort = tester.getSize(find.byType(ScratchpadCard)).height;
-    expect(scratchShort, greaterThan(scratchLong));
+    final card = tester.getRect(find.byType(ProblemCard));
+    expect(card.top, AppSpacing.l);
+    expect(card.height, lessThan(200));
+    expect(find.byType(InkSurface), findsNothing, reason: '草稿纸在悬浮层里，左栏本身不画它');
   });
 }

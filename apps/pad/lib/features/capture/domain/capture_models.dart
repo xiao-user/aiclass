@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -28,6 +29,30 @@ class Quad {
     final clamped = Offset(value.dx.clamp(0.0, 1.0), value.dy.clamp(0.0, 1.0));
     final c = corners..[index] = clamped;
     return Quad(c[0], c[1], c[2], c[3]);
+  }
+
+  /// 四个角挪到 [other] 的位置，挪得最远的那个角挪了多少（横、竖取大的；按宽、高归一化）。
+  double farthestFrom(Quad other) {
+    final a = corners;
+    final b = other.corners;
+    var farthest = 0.0;
+    for (var i = 0; i < 4; i++) {
+      final d = a[i] - b[i];
+      farthest = math.max(farthest, math.max(d.dx.abs(), d.dy.abs()));
+    }
+    return farthest;
+  }
+
+  /// 四边形占整个画面的比例（鞋带公式；坐标已经按宽、高归一化，所以直接是面积占比）。
+  double get area {
+    final c = corners;
+    var twice = 0.0;
+    for (var i = 0; i < 4; i++) {
+      final p = c[i];
+      final q = c[(i + 1) % 4];
+      twice += p.dx * q.dy - q.dx * p.dy;
+    }
+    return twice.abs() / 2;
   }
 
   Quad rotatedClockwise() => Quad(
@@ -67,11 +92,20 @@ class LiveDocument {
 
   /// 纸拍全了：四个角都在画面里，没有贴着画面边缘。只拍到一部分时，画面外的角
   /// 贴着画面边缘（capture.md「实时找边」）。
-  bool get complete => quad.corners.every(
-    (c) => c.dx > _edge && c.dx < 1 - _edge && c.dy > _edge && c.dy < 1 - _edge,
+  bool get complete => completeWithin(_whole);
+
+  /// 纸在 [area]（按整帧归一化）里拍全了。预览铺满屏幕时两边会裁掉一条
+  /// （`coverVisible`），落在被裁部分里的角学生看不见，不能算拍全。
+  bool completeWithin(Rect area) => quad.corners.every(
+    (c) =>
+        c.dx > area.left + _edge &&
+        c.dx < area.right - _edge &&
+        c.dy > area.top + _edge &&
+        c.dy < area.bottom - _edge,
   );
 
   static const double _edge = 0.005;
+  static const Rect _whole = Rect.fromLTRB(0, 0, 1, 1);
 }
 
 /// 摆正方向、预缩放后的照片，框题页显示的就是它。
@@ -100,6 +134,33 @@ class PreparedImage {
   final int? detectMilliseconds;
 
   double get aspectRatio => width / height;
+}
+
+/// 一块解码好的像素（红绿蓝透明度，每个像素 4 个字节）：在 isolate 里算好，
+/// 回到界面线程再变成 `ui.Image` 画出来。
+class RawPixels {
+  const RawPixels({
+    required this.rgba,
+    required this.width,
+    required this.height,
+  });
+
+  final Uint8List rgba;
+  final int width;
+  final int height;
+
+  double get aspectRatio => width / height;
+}
+
+/// 自动扫描动画要的两张图（capture.md「自动扫描」）。
+class ScanPreview {
+  const ScanPreview({required this.photo, required this.paper});
+
+  /// 摆正方向的照片（缩小过）：动画从它开始，纸从照片里"站直"。
+  final RawPixels photo;
+
+  /// 矫正 + 文稿滤镜后的纸：宽高比就是纸真实的宽高比。
+  final RawPixels paper;
 }
 
 /// 矫正、增强、压缩后准备上传的题目图片。

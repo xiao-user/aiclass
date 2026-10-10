@@ -113,8 +113,8 @@ class _AppToast extends StatelessWidget {
           decoration: ShapeDecoration(
             color: colors.container,
             shadows: AppForuiOverlays.shadow(scheme),
-            shape: RoundedRectangleBorder(
-              borderRadius: AppRadii.control,
+            shape: AppShapes.of(
+              AppRadii.control,
               side: BorderSide(color: colors.accent.withValues(alpha: 0.4)),
             ),
           ),

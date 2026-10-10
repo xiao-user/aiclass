@@ -11,7 +11,7 @@ import '../../../../shared/domain/knowledge_point.dart';
 import '../../../learning/learning.dart';
 
 /// 三个年级胶囊（七 / 八 / 九年级）：「按章节」用它切年级。
-/// medium 及以上放在顶带右边（竖向让给块），compact 放在舞台上面一行（[ChapterBlocks.showGradePills]）。
+/// expanded 及以上放在顶带右边（竖向让给块），更窄的窗口放在舞台上面一行（[ChapterBlocks.showGradePills]）。
 class ChapterGradePills extends StatelessWidget {
   const ChapterGradePills({
     super.key,
@@ -40,6 +40,22 @@ class ChapterGradePills extends StatelessWidget {
   }
 }
 
+/// 「按教材目录」胶囊：进入按教材的册、章、节找知识点的页面（功能区，`/practice/textbook`）。
+/// 放在年级胶囊旁边：expanded 及以上在顶带里，更窄的窗口和年级胶囊同一行。
+class TextbookPill extends StatelessWidget {
+  const TextbookPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return HubPill(
+      glass: true,
+      icon: AppIcons.textbook,
+      label: context.l10n.practiceByTextbook,
+      onTap: () => context.push(AppRoutes.practiceTextbook),
+    );
+  }
+}
+
 /// 「按章节」：当前年级的每一章都是一个块（掌握度环 + 章名 + 状态）；点进去是这一章的练习和全部题目。
 /// 一屏装得下（七年级 12 章、八年级 10 章、九年级 9 章），不滚动。年级由练习页管（切页签再回来还在）。
 class ChapterBlocks extends ConsumerWidget {
@@ -53,7 +69,7 @@ class ChapterBlocks extends ConsumerWidget {
   final Grade grade;
   final ValueChanged<Grade> onGradeChanged;
 
-  /// 年级胶囊要不要在舞台上面单独放一行（compact）；否则它们在顶带里，这里不放。
+  /// 年级胶囊和「按教材目录」要不要在舞台上面单独放一行（窗口窄于 expanded）；否则它们在顶带里，这里不放。
   final bool showGradePills;
 
   @override
@@ -74,10 +90,17 @@ class ChapterBlocks extends ConsumerWidget {
         if (showGradePills)
           Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: HubInsets.horizontal(context.windowSize),
+              horizontal: HubInsets.of(context).horizontal,
               vertical: AppSpacing.xs,
             ),
-            child: ChapterGradePills(grade: grade, onChanged: onGradeChanged),
+            child: Wrap(
+              spacing: AppSpacing.m,
+              runSpacing: AppSpacing.s,
+              children: [
+                ChapterGradePills(grade: grade, onChanged: onGradeChanged),
+                const TextbookPill(),
+              ],
+            ),
           ),
         Expanded(
           child: HubGrid(

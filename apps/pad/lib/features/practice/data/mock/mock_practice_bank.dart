@@ -12,6 +12,8 @@ class MockEntry {
     required this.answer,
     required this.solution,
     this.options = const [],
+    this.skill,
+    this.uses = const [],
   });
 
   final String id;
@@ -26,6 +28,12 @@ class MockEntry {
 
   /// 选项文字，按 a、b、c、d 的顺序。
   final List<String> options;
+
+  /// 主要考的细分知识点（技能表里的 id，必须在 [kp] 这一章下面）。
+  final String? skill;
+
+  /// 解答里用到的细分知识点。
+  final List<String> uses;
 }
 
 /// 模拟题库覆盖的知识点和所属年级（只列出有题的）。
@@ -46,6 +54,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-rat-1',
     kp: 'm7a-rational',
+    skill: 'm7a-rational.compare-rational',
     difficulty: 1,
     type: ProblemType.choice,
     stem: r'下列各数中，最小的数是（　）',
@@ -56,6 +65,8 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-rat-2',
     kp: 'm7a-rational',
+    skill: 'm7a-rational.opposite-number',
+    uses: ['m7a-rational.absolute-value'],
     difficulty: 2,
     type: ProblemType.choice,
     stem: r'$|-5|$ 的相反数是（　）',
@@ -66,6 +77,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-rat-3',
     kp: 'm7a-rational',
+    skill: 'm7a-rational.absolute-value',
     difficulty: 1,
     type: ProblemType.fill,
     stem: r'计算 $|-8|+|3|$ 的结果是 ____。',
@@ -75,6 +87,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-ops-1',
     kp: 'm7a-rational-ops',
+    skill: 'm7a-rational-ops.power',
     difficulty: 1,
     type: ProblemType.choice,
     stem: r'计算 $(-2)^3$ 的结果是（　）',
@@ -85,6 +98,11 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-ops-2',
     kp: 'm7a-rational-ops',
+    skill: 'm7a-rational-ops.mixed-ops',
+    uses: [
+      'm7a-rational-ops.multiply-rational',
+      'm7a-rational-ops.add-rational',
+    ],
     difficulty: 2,
     type: ProblemType.fill,
     stem: r'计算 $-3+5\times(-2)$ 的结果是 ____。',
@@ -94,6 +112,8 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-ops-3',
     kp: 'm7a-rational-ops',
+    skill: 'm7a-rational-ops.mixed-ops',
+    uses: ['m7a-rational-ops.power', 'm7a-rational-ops.multiply-rational'],
     difficulty: 3,
     type: ProblemType.choice,
     stem: r'已知 $a=-2$，$b=3$，则 $a^2-ab$ 的值是（　）',
@@ -104,6 +124,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-alg-1',
     kp: 'm7a-algebraic-expr',
+    skill: 'm7a-algebraic-expr.combine-like-terms',
     difficulty: 1,
     type: ProblemType.choice,
     stem: r'化简 $3a+2a$ 的结果是（　）',
@@ -114,6 +135,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-alg-2',
     kp: 'm7a-algebraic-expr',
+    skill: 'm7a-algebraic-expr.evaluate-expression',
     difficulty: 2,
     type: ProblemType.fill,
     stem: r'当 $x=2$ 时，代数式 $3x^2-x+1$ 的值是 ____。',
@@ -123,6 +145,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-eq-1',
     kp: 'm7a-linear-eq',
+    skill: 'm7a-linear-eq.solve-basic',
     difficulty: 1,
     type: ProblemType.choice,
     stem: r'方程 $2x+3=11$ 的解是（　）',
@@ -133,6 +156,8 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-eq-2',
     kp: 'm7a-linear-eq',
+    skill: 'm7a-linear-eq.solve-brackets',
+    uses: ['m7a-linear-eq.transpose'],
     difficulty: 2,
     type: ProblemType.fill,
     stem: r'解方程 $3(x-1)=2x+5$，得 $x=$ ____。',
@@ -142,6 +167,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-eq-3',
     kp: 'm7a-linear-eq',
+    skill: 'm7a-linear-eq.find-parameter',
     difficulty: 3,
     type: ProblemType.choice,
     stem: r'已知关于 $x$ 的方程 $2x+a=5$ 的解是 $x=1$，则 $a$ 的值是（　）',
@@ -152,6 +178,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-app-1',
     kp: 'm7a-linear-eq-app',
+    skill: 'm7a-linear-eq-app.sales-profit',
     difficulty: 1,
     type: ProblemType.fill,
     stem: r'某商品原价 80 元，打八折后的售价是 ____ 元。',
@@ -161,6 +188,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-app-2',
     kp: 'm7a-linear-eq-app',
+    skill: 'm7a-linear-eq-app.set-up-equation',
     difficulty: 2,
     type: ProblemType.fill,
     stem: r'小明买 3 支笔和 2 本本子共花 22 元，每支笔 2 元，则每本本子 ____ 元。',
@@ -170,6 +198,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-tri-1',
     kp: 'm8a-triangle',
+    skill: 'm8a-triangle.triangle-inequality',
     difficulty: 2,
     type: ProblemType.choice,
     stem: r'三角形的两边长分别为 3 和 7，则第三边的长可能是（　）',
@@ -180,6 +209,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-tri-2',
     kp: 'm8a-triangle',
+    skill: 'm8a-triangle.angle-sum',
     difficulty: 2,
     type: ProblemType.choice,
     stem: r'三角形三个内角的度数之比为 $1:2:3$，则最大的内角是（　）',
@@ -190,6 +220,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-tri-3',
     kp: 'm8a-triangle',
+    skill: 'm8a-triangle.polygon-interior',
     difficulty: 2,
     type: ProblemType.fill,
     stem: r'一个多边形的内角和是 $720^\circ$，它是 ____ 边形。',
@@ -200,6 +231,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-pyt-1',
     kp: 'm8b-pythagorean',
+    skill: 'm8b-pythagorean.pythagorean-theorem',
     difficulty: 1,
     type: ProblemType.fill,
     stem: r'直角三角形的两条直角边长分别为 3 和 4，则斜边长为 ____。',
@@ -209,6 +241,8 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-pyt-2',
     kp: 'm8b-pythagorean',
+    skill: 'm8b-pythagorean.converse',
+    uses: ['m8b-pythagorean.pythagorean-triples'],
     difficulty: 1,
     type: ProblemType.choice,
     stem: r'下列各组数中，能作为直角三角形三边长的是（　）',
@@ -219,6 +253,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-pyt-3',
     kp: 'm8b-pythagorean',
+    skill: 'm8b-pythagorean.pythagorean-theorem',
     difficulty: 2,
     type: ProblemType.fill,
     stem: r'直角三角形的斜边长为 13，一条直角边长为 5，则另一条直角边长为 ____。',
@@ -228,6 +263,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-quad-1',
     kp: 'm9a-quadratic-eq',
+    skill: 'm9a-quadratic-eq.direct-sqrt',
     difficulty: 1,
     type: ProblemType.choice,
     stem: r'方程 $x^2=9$ 的解是（　）',
@@ -238,6 +274,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-quad-2',
     kp: 'm9a-quadratic-eq',
+    skill: 'm9a-quadratic-eq.vieta',
     difficulty: 2,
     type: ProblemType.fill,
     stem: r'方程 $x^2-5x+6=0$ 的两根之和是 ____。',
@@ -247,6 +284,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-quad-3',
     kp: 'm9a-quadratic-eq',
+    skill: 'm9a-quadratic-eq.discriminant',
     difficulty: 3,
     type: ProblemType.choice,
     stem: r'已知方程 $x^2-4x+m=0$ 有两个相等的实数根，则 $m$ 的值是（　）',
@@ -257,6 +295,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-circle-1',
     kp: 'm9a-circle',
+    skill: 'm9a-circle.point-circle',
     difficulty: 1,
     type: ProblemType.choice,
     stem: r'$\odot O$ 的半径为 5，点 $P$ 到圆心的距离为 4，则点 $P$ 在（　）',
@@ -267,6 +306,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-circle-2',
     kp: 'm9a-circle',
+    skill: 'm9a-circle.circle-concept',
     difficulty: 1,
     type: ProblemType.fill,
     stem: r'圆的半径为 3，则它的直径是 ____。',
@@ -276,6 +316,7 @@ const mockBank = <MockEntry>[
   MockEntry(
     id: 'mock-prob-1',
     kp: 'm9a-probability',
+    skill: 'm9a-probability.classical-probability',
     difficulty: 1,
     type: ProblemType.choice,
     stem: r'袋子里有 3 个红球、2 个白球，随机摸出一个球，摸到红球的概率是（　）',

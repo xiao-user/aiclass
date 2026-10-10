@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/ink/ink_controller.dart';
-import '../../../shared/ink/scratchpad_card.dart';
+import '../../../shared/ink/scratchpad_layer.dart';
 import '../../../shared/widgets/problem_view.dart';
 import '../../mistakes/mistakes.dart';
 import '../domain/review_state.dart';
@@ -23,6 +23,9 @@ class ReviewSessionPage extends ConsumerStatefulWidget {
 class _ReviewSessionPageState extends ConsumerState<ReviewSessionPage> {
   final _scratch = InkController();
 
+  /// 草稿纸弹层开着没有：放在这里，旋转、窗口尺寸切换时不丢。
+  bool _scratchOpen = false;
+
   @override
   void dispose() {
     _scratch.dispose();
@@ -31,6 +34,7 @@ class _ReviewSessionPageState extends ConsumerState<ReviewSessionPage> {
 
   Future<void> _answer(ReviewOutcome outcome) async {
     await ref.read(reviewSessionProvider.notifier).answer(outcome);
+    // 下一题：草稿纸清空（弹层开着时下面的按钮点不到，到这里它一定是收起的）
     _scratch.clear();
   }
 
@@ -61,6 +65,8 @@ class _ReviewSessionPageState extends ConsumerState<ReviewSessionPage> {
           entry: s.current!,
           revealed: s.revealed,
           scratch: _scratch,
+          scratchOpen: _scratchOpen,
+          onScratchOpenChanged: (open) => setState(() => _scratchOpen = open),
           onReveal: ref.read(reviewSessionProvider.notifier).reveal,
           onAnswer: _answer,
         ),
@@ -74,6 +80,8 @@ class _ItemView extends StatelessWidget {
     required this.entry,
     required this.revealed,
     required this.scratch,
+    required this.scratchOpen,
+    required this.onScratchOpenChanged,
     required this.onReveal,
     required this.onAnswer,
   });
@@ -81,6 +89,8 @@ class _ItemView extends StatelessWidget {
   final MistakeEntry entry;
   final bool revealed;
   final InkController scratch;
+  final bool scratchOpen;
+  final ValueChanged<bool> onScratchOpenChanged;
   final VoidCallback onReveal;
   final ValueChanged<ReviewOutcome> onAnswer;
 
@@ -120,33 +130,55 @@ class _ItemView extends StatelessWidget {
             ],
           );
 
+    // 草稿纸：内容区左下角的悬浮按钮 + 盖住内容区的弹层，竖屏、横屏一样；
+    // 按钮和弹层按页边距摆，所以弹层正好盖住题目和下面的按钮
+    final margin = PageBody.paddingFor(context.windowSize);
+    Widget layer(Widget child) => ScratchpadLayer(
+      controller: scratch,
+      open: scratchOpen,
+      onOpenChanged: onScratchOpenChanged,
+      margin: margin,
+      child: child,
+    );
+
     if (!wide) {
-      return ListView(
-        padding: PageBody.paddingFor(context.windowSize),
-        children: [
-          problem,
-          const SizedBox(height: AppSpacing.xl),
-          actions,
-        ],
+      return layer(
+        ListView(
+          // 底部留出左下角悬浮按钮的位置
+          padding: margin.copyWith(bottom: AppSizes.fabClearance),
+          children: [
+            problem,
+            const SizedBox(height: AppSpacing.xl),
+            actions,
+          ],
+        ),
       );
     }
+    // 横屏：内容最宽 contentMaxWidth、居中；草稿纸的层放在这个宽度里面，弹层盖住的就是这块内容
     return PageBody(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Flexible(child: SingleChildScrollView(child: problem)),
-                const SizedBox(height: AppSpacing.m),
-                Expanded(child: ScratchpadCard(controller: scratch)),
-              ],
-            ),
+      padding: EdgeInsets.zero,
+      child: layer(
+        Padding(
+          padding: margin,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    bottom: AppSizes.fabClearance - margin.bottom,
+                  ),
+                  child: problem,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xl),
+              SizedBox(
+                width: 420,
+                child: SingleChildScrollView(child: actions),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.xl),
-          SizedBox(width: 420, child: SingleChildScrollView(child: actions)),
-        ],
+        ),
       ),
     );
   }

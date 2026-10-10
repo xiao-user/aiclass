@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
+import '../../../../core/analytics/analytics.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../shared/data/skill_catalog.dart';
@@ -174,13 +177,23 @@ class SkillDetailPanel extends ConsumerWidget {
     final actions = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 题库还没有按细则打标：练习是这一整章的题
+        // 主按钮练这个细则（题库按细则打了标：先练标着它的题，不够用这一章的题补）；次按钮是整章
         AppButton.primary(
           label: l10n.graphSkillPractice,
-          onPressed: () => startKpPractice(context, ref, skill.kpId),
+          onPressed: () {
+            ref.read(analyticsProvider).track('graph_skill_practice', {
+              'skill_id': skill.id,
+            });
+            unawaited(startSkillPractice(context, ref, skill));
+          },
         ),
         const SizedBox(height: AppSpacing.s),
         AppButton.outline(
+          label: l10n.graphSkillPracticeChapter,
+          onPressed: () => startKpPractice(context, ref, skill.kpId),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        AppButton.text(
           label: l10n.graphPanelOpenChapter,
           onPressed: () => context.push(AppRoutes.practiceKp(skill.kpId)),
         ),

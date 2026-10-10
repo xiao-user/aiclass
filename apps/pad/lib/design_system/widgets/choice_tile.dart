@@ -51,10 +51,7 @@ class ChoiceTile extends StatelessWidget {
             curve: AppMotion.standard,
             decoration: ShapeDecoration(
               color: pressed ? context.theme.colors.hover(fill) : fill,
-              shape: RoundedRectangleBorder(
-                borderRadius: AppRadii.control,
-                side: side,
-              ),
+              shape: AppShapes.of(AppRadii.control, side: side),
             ),
             child: child,
           ),

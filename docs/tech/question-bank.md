@@ -150,7 +150,7 @@ uv run python -m aigateway.bank.tagger content/bank/cmm_math_junior.jsonl
 
 ### 细分知识点标签
 
-给题库里的每道题标"主要考的细分知识点"。细分知识点是 `apps/pad/assets/data/skill_graph.json` 里的 285 个技能点（[knowledge-graph.md](../product/features/knowledge-graph.md) 的"数据"一节）。**现在只有标签数据：推题和学情还是按 `kp`（章级点），没有用它**。
+给题库里的每道题标"主要考的细分知识点"。细分知识点是 `apps/pad/assets/data/skill_graph.json` 里的 285 个技能点（[knowledge-graph.md](../product/features/knowledge-graph.md) 的"数据"一节）。**推题和学情还是按 `kp`（章级点）；2026-10-10 起标签只用在一处：「练这个细则」（图谱里点一个细分知识点练它，[practice.md](../product/features/practice.md)）按标签在这一章的题里选题（`practice/skill_tags.py`，网关启动时读一遍，没有标签文件就退化成整章选题）**。
 
 | 文件（`content/bank/tags/`） | 内容 |
 |---|---|
@@ -164,7 +164,7 @@ uv run python -m aigateway.bank.tagger content/bank/cmm_math_junior.jsonl
 
 - `core`：这道题主要考的、解答里起决定作用的技能，**1 个**。`uses`：解答里确实用到、是单独一步或关键点的其他技能，**0～2 个**，可以来自别的章。`why`：一句话（≤ 40 字），说明解答里哪一步用到了它们，不抄解析、不写答案。技能 id 都在 `skill_graph.json` 里，`core` 不在 `uses` 里
 - **按解答里真实用到的方法标，不按"这道题属于哪一章"标**：不把一章里的技能都标上（题属于"一元二次方程"，解答只用了配方法，就只标配方法）；不为了多标而标 `uses`，大多数题只有一两个标签，最多三个；顺带的基础运算（移项、合并同类项）不标，除非这道题就是考它；逐题读，不用关键词批量匹配；判断不了就不标（依赖配图又没法从文字和解析判断、题目残缺、考查内容不在技能表里），写进 `skill_tags_skipped.jsonl`
-- `core` 一般在题库给的 `kp` 那一章。`kp` 是模型自动标的，有错；判断是 `kp` 标错、`core` 在别的章的，`why` 里写"题库 kp 标错"（210 题）。以后让推题、学情用标签时，这 210 题的章要以 `core` 所在章为准还是以 `kp` 为准，到时候再定
+- `core` 一般在题库给的 `kp` 那一章。`kp` 是模型自动标的，有错；判断是 `kp` 标错、`core` 在别的章的，`why` 里写"题库 kp 标错"（210 题）。「练这个细则」不用这 210 题（只在 `kp` 包含细则所在章的题里选），所以这个问题现在不影响；以后让推题、学情都用标签时，这 210 题的章要以 `core` 所在章为准还是以 `kp` 为准，到时候再定
 - 新导入的题没有标签（`id` 对不上）；按上面的规则再标一次。标签文件里有已经不在题库里的 `id` 不影响运行
 
 **现状（2026-10-10）**：AI（Codex）一题一题读题和参考解析后标的，没有调用模型 API，没有教研审核。

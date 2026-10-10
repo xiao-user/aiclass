@@ -13,6 +13,7 @@ _PlanReason _$PlanReasonFromJson(Map<String, dynamic> json) => _PlanReason(
     unknownValue: ReasonCode.weak,
   ),
   kp: json['kp'] as String?,
+  skill: json['skill'] as String?,
   mastery: (json['mastery'] as num?)?.toInt(),
   otherKp: json['otherKp'] as String?,
   otherMastery: (json['otherMastery'] as num?)?.toInt(),
@@ -22,6 +23,7 @@ Map<String, dynamic> _$PlanReasonToJson(_PlanReason instance) =>
     <String, dynamic>{
       'code': _$ReasonCodeEnumMap[instance.code]!,
       'kp': ?instance.kp,
+      'skill': ?instance.skill,
       'mastery': ?instance.mastery,
       'otherKp': ?instance.otherKp,
       'otherMastery': ?instance.otherMastery,
@@ -34,6 +36,7 @@ const _$ReasonCodeEnumMap = {
   ReasonCode.review: 'review',
   ReasonCode.challenge: 'challenge',
   ReasonCode.diagnostic: 'diagnostic',
+  ReasonCode.skill: 'skill',
 };
 
 _PlannedProblem _$PlannedProblemFromJson(Map<String, dynamic> json) =>
@@ -96,6 +99,8 @@ _PracticeSetPlan _$PracticeSetPlanFromJson(Map<String, dynamic> json) =>
       problems: (json['problems'] as List<dynamic>)
           .map((e) => PlannedProblem.fromJson(e as Map<String, dynamic>))
           .toList(),
+      skill: json['skill'] as String?,
+      skillMatched: (json['skillMatched'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$PracticeSetPlanToJson(_PracticeSetPlan instance) =>
@@ -106,6 +111,8 @@ Map<String, dynamic> _$PracticeSetPlanToJson(_PracticeSetPlan instance) =>
       'predictedSuccess': instance.predictedSuccess,
       'reasons': instance.reasons.map((e) => e.toJson()).toList(),
       'problems': instance.problems.map((e) => e.toJson()).toList(),
+      'skill': ?instance.skill,
+      'skillMatched': instance.skillMatched,
     };
 
 const _$PracticeSetKindEnumMap = {

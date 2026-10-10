@@ -10,6 +10,7 @@ import '../../../core/error/app_exception.dart';
 import '../domain/capture_models.dart';
 import '../domain/perspective.dart';
 import 'document_detector.dart';
+import 'document_filter.dart';
 
 /// 设备端图片处理（docs/product/features/capture.md「设备端处理」）。
 ///
@@ -22,6 +23,11 @@ class ImagePipeline {
   static const int prepareMaxSide = 2400;
   static const int uploadMaxSide = 2048;
   static const int uploadJpegQuality = 85;
+
+  /// 扫描动画的素材大小上限：照片够清楚（和相机预览差不多）、纸够清楚（动画里纸只占半屏），
+  /// 再大只是让后台多算一会儿。
+  static const int scanPhotoMaxSide = 1920;
+  static const int scanPaperMaxSide = 1100;
 
   /// 质量阈值，在长边 800 px 的灰度图上计算。需要用真机照片持续校准。
   static const double blurThreshold = 60;
@@ -51,20 +57,91 @@ class ImagePipeline {
     return Isolate.run(() => _process(bytes, quad, enhance, focalLength));
   }
 
+  /// 自动扫描动画要的两张图（capture.md「自动扫描」）：摆正方向的照片，和按 [document]
+  /// 矫正、加文稿滤镜之后的纸。
+  ///
+  /// [document] 是预览里找到的四边形，坐标按预览帧归一化；照片和预览的宽高比对不上
+  /// （两边取景范围不同，[LiveDocument.fits]）时返回 null，调用方直接跳过动画。
+  Future<ScanPreview?> scanPreview(Uint8List raw, LiveDocument document) =>
+      Isolate.run(() => _scanPreview(raw, document));
+
+  static ScanPreview? _scanPreview(Uint8List raw, LiveDocument document) {
+    final decoded = img.decodeImage(raw);
+    if (decoded == null) {
+      throw const UnknownException('unsupported image format');
+    }
+    final oriented = img.bakeOrientation(decoded);
+    if (!document.fits(oriented.width / oriented.height)) return null;
+
+    final w = oriented.width.toDouble();
+    final h = oriented.height.toDouble();
+    final p = [
+      for (final c in document.quad.corners) Offset(c.dx * w, c.dy * h),
+    ];
+    final size = Perspective.outputSize(
+      p,
+      width: w,
+      height: h,
+      focalLength: _focalLength(decoded, oriented),
+    );
+    // 直接矫正成动画用的大小，不先矫正到全分辨率再缩小
+    final shrink = math.min(
+      1.0,
+      scanPaperMaxSide / math.max(size.width, size.height),
+    );
+    final paperWidth = (size.width * shrink).round().clamp(
+      32,
+      scanPaperMaxSide,
+    );
+    final paperHeight = (size.height * shrink).round().clamp(
+      32,
+      scanPaperMaxSide,
+    );
+    final flat = img.copyRectify(
+      oriented,
+      topLeft: img.Point(p[0].dx, p[0].dy),
+      topRight: img.Point(p[1].dx, p[1].dy),
+      bottomRight: img.Point(p[2].dx, p[2].dy),
+      bottomLeft: img.Point(p[3].dx, p[3].dy),
+      interpolation: img.Interpolation.linear,
+      toImage: img.Image(
+        width: paperWidth,
+        height: paperHeight,
+        numChannels: oriented.numChannels,
+      ),
+    );
+    final gray = const DocumentFilter().grayPlane(
+      flat.getBytes(order: img.ChannelOrder.rgb),
+      paperWidth,
+      paperHeight,
+    );
+    final paper = Uint8List(gray.length * 4);
+    for (var i = 0, j = 0; i < gray.length; i++, j += 4) {
+      paper[j] = gray[i];
+      paper[j + 1] = gray[i];
+      paper[j + 2] = gray[i];
+      paper[j + 3] = 255;
+    }
+
+    final photo = _limit(oriented, scanPhotoMaxSide);
+    return ScanPreview(
+      photo: RawPixels(
+        rgba: photo.getBytes(order: img.ChannelOrder.rgba, alpha: 255),
+        width: photo.width,
+        height: photo.height,
+      ),
+      paper: RawPixels(rgba: paper, width: paperWidth, height: paperHeight),
+    );
+  }
+
   static PreparedImage _prepare(Uint8List raw, bool detectDocument) {
     final decoded = img.decodeImage(raw);
     if (decoded == null) {
       throw const UnknownException('unsupported image format');
     }
-    final image = _limit(img.bakeOrientation(decoded), prepareMaxSide);
-    // 相机的等效焦距（EXIF），矫正时用来算纸张真实的宽高比；截图等没有时为 null
-    final equivalent = decoded.exif.exifIfd[_exifFocal35mm]?.toInt() ?? 0;
-    final focalLength = equivalent > 0
-        ? Perspective.focalLengthFromExif(
-            equivalent.toDouble(),
-            math.max(image.width, image.height),
-          )
-        : null;
+    final oriented = img.bakeOrientation(decoded);
+    final image = _limit(oriented, prepareMaxSide);
+    final focalLength = _focalLength(decoded, image);
     Quad? document;
     int? detectMilliseconds;
     if (detectDocument) {
@@ -84,6 +161,18 @@ class ImagePipeline {
 
   /// EXIF 里的 35 mm 等效焦距（FocalLengthIn35mmFilm）。
   static const int _exifFocal35mm = 0xA405;
+
+  /// 相机的等效焦距（EXIF）换成 [image] 这张图的像素，矫正时用来算纸张真实的宽高比；
+  /// 截图等没有 EXIF 时为 null。[decoded] 是刚解码出来的图（摆正方向之前，EXIF 还在）。
+  static double? _focalLength(img.Image decoded, img.Image image) {
+    final equivalent = decoded.exif.exifIfd[_exifFocal35mm]?.toInt() ?? 0;
+    return equivalent > 0
+        ? Perspective.focalLengthFromExif(
+            equivalent.toDouble(),
+            math.max(image.width, image.height),
+          )
+        : null;
+  }
 
   static PreparedImage _rotate(Uint8List bytes, double? focalLength) {
     final image = img.copyRotate(img.decodeJpg(bytes)!, angle: 90);
@@ -132,10 +221,8 @@ class ImagePipeline {
     );
 
     final quality = measureQuality(image);
-    if (enhance) {
-      image = img.contrast(img.grayscale(image), contrast: 125);
-    }
     image = _limit(image, uploadMaxSide);
+    if (enhance) image = const DocumentFilter().apply(image);
     return ProcessedImage(
       bytes: img.encodeJpg(image, quality: uploadJpegQuality),
       width: image.width,

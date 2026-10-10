@@ -80,7 +80,7 @@ void main() {
       );
       final shape =
           shapeOf(tester, find.byType(AppButton)).shape
-              as RoundedRectangleBorder;
+              as RoundedSuperellipseBorder;
       expect(shape.borderRadius, AppRadii.control);
     });
 
@@ -474,12 +474,12 @@ void main() {
       final outline = shapeOf(tester, buttons.at(0));
       expect(outline.color, isNull);
       expect(
-        (outline.shape as RoundedRectangleBorder).side.width,
+        (outline.shape as RoundedSuperellipseBorder).side.width,
         AppSizes.borderThin,
       );
       final text = shapeOf(tester, buttons.at(1));
       expect(text.color, isNull);
-      expect((text.shape as RoundedRectangleBorder).side, BorderSide.none);
+      expect((text.shape as RoundedSuperellipseBorder).side, BorderSide.none);
     });
   });
 

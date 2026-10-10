@@ -124,7 +124,7 @@ class _Row extends StatelessWidget {
               tone: status.tone,
               colors: MasteryRingColors(
                 fill: context.tone(status.tone).accent,
-                track: HubPalette.glassStroke,
+                track: HubPalette.glassStrong,
                 label: HubPalette.onHub,
               ),
             ),

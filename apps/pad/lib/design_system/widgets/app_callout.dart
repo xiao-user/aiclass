@@ -113,10 +113,9 @@ class AppCallout extends StatelessWidget {
     );
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.container,
-        borderRadius: banner ? null : AppRadii.control,
-      ),
+      decoration: banner
+          ? BoxDecoration(color: colors.container)
+          : ShapeDecoration(color: colors.container, shape: AppShapes.control),
       child: Padding(
         padding: banner ? AppInsets.banner : AppInsets.callout,
         child: content,

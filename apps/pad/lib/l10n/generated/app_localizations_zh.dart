@@ -34,9 +34,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navMe => '我的';
 
   @override
-  String get navCapture => '拍题';
-
-  @override
   String get commonBack => '返回';
 
   @override
@@ -305,6 +302,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get captureHintFound => '已对准，可以拍了';
 
   @override
+  String get captureHintHold => '保持不动，马上自动扫描';
+
+  @override
+  String get captureAutoScan => '自动扫描';
+
+  @override
+  String get captureAutoScanOn => '自动扫描已开：对准整页、拿稳就会自动拍';
+
+  @override
+  String get captureAutoScanOff => '自动扫描已关：对准以后按快门拍照';
+
+  @override
   String get capturePagePrivacy => '整页会上传整张照片，用来把题目分开';
 
   @override
@@ -456,6 +465,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inkStylusOnly => '只用笔书写';
 
   @override
+  String get inkScratchpad => '草稿纸';
+
+  @override
   String get problemFigureLabel => '题目配图';
 
   @override
@@ -501,9 +513,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tutorProblemTitle => '题目';
-
-  @override
-  String get tutorScratchpad => '草稿纸';
 
   @override
   String get tutorStop => '停止';
@@ -1403,6 +1412,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get planReasonDiagnostic => '每一章抽一道，AI 就知道你的基础怎么样';
 
   @override
+  String planReasonSkill(String skill, String kp) {
+    return '专门练「$skill」，它在「$kp」这一章';
+  }
+
+  @override
   String practiceProgress(int current, int total) {
     return '第 $current / $total 题';
   }
@@ -1515,9 +1529,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get practiceStruggleAction => '去补基础';
 
   @override
-  String get practiceScratchpad => '草稿纸';
-
-  @override
   String practiceResultTitle(int correct, int total) {
     return '做对了 $correct / $total 题';
   }
@@ -1601,6 +1612,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get practiceChapterNoProblems => '这一章的题还在准备中';
 
   @override
+  String get practiceSkillNoProblems => '这个细则暂时没有专门的题，先给你这一章的题';
+
+  @override
+  String practiceSkillNow(String skill) {
+    return '练：$skill';
+  }
+
+  @override
+  String practiceSkillResultAll(int count, String skill) {
+    return '这一组 $count 题都在练「$skill」';
+  }
+
+  @override
+  String practiceSkillResultPart(int matched, String skill) {
+    return '这一组 $matched 题直接练「$skill」，其余是这一章的题';
+  }
+
+  @override
   String get practiceKpPractice => '练这一章';
 
   @override
@@ -1649,6 +1678,46 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get practiceTermDown => '下册';
+
+  @override
+  String get practiceByTextbook => '按教材目录';
+
+  @override
+  String get textbookTitle => '按教材目录看';
+
+  @override
+  String get textbookDraftNotice => '目录是整理的草稿，章节对应的知识点没有经过教研审核';
+
+  @override
+  String get textbookOnlyPep => '目前只有人教版的目录，先按人教版显示';
+
+  @override
+  String get textbookVersionLegacy => '旧版';
+
+  @override
+  String get textbookVersionRevised => '2024 新版';
+
+  @override
+  String get textbookVolumeVerified => '已对照出版社目录';
+
+  @override
+  String get textbookVolumeUnverified => '来自第三方目录，未核对';
+
+  @override
+  String textbookChapterTitle(int no, String name) {
+    return '第 $no 章  $name';
+  }
+
+  @override
+  String get textbookChapterKps => '整章涉及的知识点';
+
+  @override
+  String textbookSectionTitle(String no, String name) {
+    return '$no  $name';
+  }
+
+  @override
+  String get textbookEmptyVolume => '这一册还没有目录';
 
   @override
   String get graphTitle => 'AI 知识图谱';
@@ -1776,7 +1845,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get graphSkillPractice => '练这一章';
+  String get graphSkillPractice => '练这个细则';
+
+  @override
+  String get graphSkillPracticeChapter => '练这一章';
 
   @override
   String get graphWhyNotStarted => '还没练过，做一组题就知道了';

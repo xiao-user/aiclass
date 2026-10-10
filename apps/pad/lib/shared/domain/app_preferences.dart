@@ -22,6 +22,9 @@ abstract class AppPreferences with _$AppPreferences {
 
     /// 首页「试一试」卡片：完成一次讲题后不再显示。
     @Default(false) bool demoTried,
+
+    /// 拍题时拿稳了自动拍并播放扫描动画（capture.md「自动扫描」）；相机页顶部右侧可以关。
+    @Default(true) bool autoScan,
   }) = _AppPreferences;
 
   factory AppPreferences.fromJson(Map<String, dynamic> json) =>

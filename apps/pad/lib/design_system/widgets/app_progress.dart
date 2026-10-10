@@ -73,9 +73,9 @@ class MasteryMeter extends StatelessWidget {
                 duration: context.motion(AppMotion.fast),
                 curve: AppMotion.standard,
                 height: AppSizes.progressBarHeight,
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: i < done ? fill : scheme.surfaceContainerHigh,
-                  borderRadius: AppRadii.pill,
+                  shape: AppShapes.pill,
                 ),
               ),
             ),

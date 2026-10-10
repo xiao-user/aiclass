@@ -1,4 +1,5 @@
 import 'package:aiclass_pad/design_system/design_system.dart';
+import 'package:aiclass_pad/design_system/forui/superellipse_input_border.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -7,7 +8,6 @@ import 'package:material_ui/material_ui.dart'
         InputBorder,
         InputDecoration,
         InputDecorator,
-        OutlineInputBorder,
         WidgetState,
         WidgetStateProperty;
 
@@ -46,13 +46,13 @@ void main() {
       final card = shapeOf(tester, find.byType(AppCard));
       expect(card.color, theme.colorScheme.surfaceContainerLowest);
       expect(
-        (card.shape as RoundedRectangleBorder).borderRadius,
+        (card.shape as RoundedSuperellipseBorder).borderRadius,
         AppRadii.card,
       );
       // 描边画在内容上面，不会被满铺的内容盖住
       final border =
           borderOf(tester, find.byType(AppCard)).shape
-              as RoundedRectangleBorder;
+              as RoundedSuperellipseBorder;
       expect(border.borderRadius, AppRadii.card);
       expect(border.side.color, theme.colorScheme.outlineVariant);
       expect(border.side.width, 1);
@@ -72,7 +72,8 @@ void main() {
       final card = shapeOf(tester, find.byType(AppCard));
       expect(card.color, AppColors.light.hintContainer);
       expect(
-        (borderOf(tester, find.byType(AppCard)).shape as RoundedRectangleBorder)
+        (borderOf(tester, find.byType(AppCard)).shape
+                as RoundedSuperellipseBorder)
             .side,
         BorderSide.none,
       );
@@ -90,7 +91,7 @@ void main() {
       await pumpIn(tester, const AppCard(selected: true, child: Text('内容')));
       final side =
           (borderOf(tester, find.byType(AppCard)).shape
-                  as RoundedRectangleBorder)
+                  as RoundedSuperellipseBorder)
               .side;
       expect(side.color, AppTheme.light().colorScheme.primary);
       expect(side.width, AppSizes.borderStrong);
@@ -131,7 +132,7 @@ void main() {
         findsWidgets,
       );
       // 前景描边在内容之后绘制：它的 DecoratedBox 是 position: foreground
-      expect(borderOf(tester, card).shape, isA<RoundedRectangleBorder>());
+      expect(borderOf(tester, card).shape, isA<RoundedSuperellipseBorder>());
     });
   });
 
@@ -147,10 +148,7 @@ void main() {
       );
       final chip = shapeOf(tester, find.byType(TagChip));
       expect(chip.color, AppColors.light.successContainer);
-      expect(
-        (chip.shape as RoundedRectangleBorder).borderRadius,
-        AppRadii.pill,
-      );
+      expect(chip.shape, AppShapes.pill);
       expect(tester.widget<Icon>(find.byType(Icon)).size, AppIconSizes.xs);
     });
 
@@ -187,9 +185,9 @@ void main() {
             )
             .first,
       );
-      final decoration = box.decoration as BoxDecoration;
+      final decoration = box.decoration as ShapeDecoration;
       expect(decoration.color, AppColors.light.correctiveContainer);
-      expect(decoration.borderRadius, AppRadii.control);
+      expect(decoration.shape, AppShapes.control);
     });
 
     testWidgets('可以放自定义内容和自定义图标；操作按钮触发回调', (tester) async {
@@ -425,12 +423,12 @@ void main() {
     InputDecoration decorationOfField(WidgetTester tester) =>
         tester.widget<InputDecorator>(find.byType(InputDecorator)).decoration;
 
-    OutlineInputBorder borderIn(
+    SuperellipseInputBorder borderIn(
       InputDecoration decoration, [
       Set<WidgetState> states = const {},
     ]) =>
         WidgetStateProperty.resolveAs<InputBorder?>(decoration.border, states)!
-            as OutlineInputBorder;
+            as SuperellipseInputBorder;
 
     for (final brightness in Brightness.values) {
       testWidgets('放在底部输入面板里也看得见：底色和面板不同，并且有边框（${brightness.name}）', (

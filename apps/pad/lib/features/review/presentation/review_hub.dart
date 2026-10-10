@@ -188,11 +188,11 @@ class _Forecast extends StatelessWidget {
                             curve: AppMotion.standard,
                             width: AppSpacing.l,
                             height: room * counts[i] / maxCount + AppSpacing.xs,
-                            decoration: BoxDecoration(
+                            decoration: ShapeDecoration(
                               color: i == 0
                                   ? HubPalette.onHub
                                   : HubPalette.onHubMuted,
-                              borderRadius: AppRadii.control,
+                              shape: AppShapes.control,
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xs),

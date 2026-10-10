@@ -13,6 +13,9 @@ import 'package:aiclass_pad/shared/data/settings_providers.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/parent_settings.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
+import 'package:aiclass_pad/shared/ink/ink_models.dart';
+import 'package:aiclass_pad/shared/ink/ink_surface.dart';
+import 'package:aiclass_pad/shared/ink/scratchpad_layer.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -477,6 +480,117 @@ void main() {
         (h.container.read(practiceFlowProvider) as FlowActive).canSubmit,
         isTrue,
       );
+      await h.finish();
+    });
+  });
+
+  group('草稿纸（悬浮按钮 + 弹层）', () {
+    // 作答区的页边距：横屏 左右 32、上下 24；中等窗口四边 24
+    const wideMargin = EdgeInsets.symmetric(
+      horizontal: AppSpacing.xxl,
+      vertical: AppSpacing.xl,
+    );
+    const portraitMargin = EdgeInsets.all(AppSpacing.xl);
+
+    Rect layerRect(WidgetTester tester) =>
+        tester.getRect(find.byType(ScratchpadLayer));
+    Rect panelRect(WidgetTester tester) =>
+        tester.getRect(find.byType(AppFloatingPanel));
+    Future<void> toggle(AppHarness h) async {
+      await h.tester.tap(find.byType(AppFab));
+      await h.settle(10);
+    }
+
+    testWidgets('横屏：作答区左下角一个草稿纸按钮，没有常驻的草稿纸；底部的检查栏在这一层外面', (tester) async {
+      final h = await startSession(tester);
+      final layer = layerRect(tester);
+      final fab = tester.getRect(find.byType(AppFab));
+      expect(find.text('草稿纸'), findsOneWidget);
+      expect(fab.left, layer.left + wideMargin.left);
+      expect(fab.bottom, layer.bottom - wideMargin.bottom);
+      expect(find.byType(InkSurface), findsNothing);
+      expect(
+        tester.getRect(find.text('检查')).top,
+        greaterThanOrEqualTo(layer.bottom),
+      );
+      await h.finish();
+    });
+
+    testWidgets('横屏：点开的弹层四边留的就是作答区的页边距，盖住题目和作答；点「收起」回去', (tester) async {
+      final h = await startSession(tester);
+      final layer = layerRect(tester);
+      final problem = tester.getCenter(find.byType(AppCard).first);
+      await toggle(h);
+
+      expect(panelRect(tester), wideMargin.deflateRect(layer));
+      expect(panelRect(tester).contains(problem), isTrue);
+      expect(find.byType(InkSurface), findsOneWidget);
+
+      await tester.tap(find.text('收起'));
+      await h.settle(10);
+      expect(find.byType(AppFloatingPanel), findsNothing);
+      expect(find.byType(AppFab), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('竖屏（中等窗口）：同样是左下角的悬浮按钮，作答区下面不再有「草稿纸」文字按钮', (tester) async {
+      final h = await startSession(tester, size: const Size(700, 1000));
+      final layer = layerRect(tester);
+      final fab = tester.getRect(find.byType(AppFab));
+      expect(find.text('草稿纸'), findsOneWidget, reason: '只有悬浮按钮上的这一个');
+      expect(fab.left, layer.left + portraitMargin.left);
+      expect(fab.bottom, layer.bottom - portraitMargin.bottom);
+
+      await toggle(h);
+      expect(panelRect(tester), portraitMargin.deflateRect(layer));
+      await h.finish();
+    });
+
+    testWidgets('弹层开着也能点底部的「检查」：检查完弹层自己收起，对错的反馈看得见', (tester) async {
+      final h = await startSession(tester);
+      await answerCurrent(h, check: false);
+      await toggle(h);
+      expect(find.byType(AppFloatingPanel), findsOneWidget);
+
+      await tester.tap(find.text('检查'));
+      await h.settle(20);
+      expect(find.byType(AppFloatingPanel), findsNothing);
+      expect(find.text('答对了'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('换题：弹层收起、草稿纸清空；反馈条上的「继续」在弹层外面，开着也能点', (tester) async {
+      final h = await startSession(tester);
+      await toggle(h);
+      final pad = tester
+          .widget<ScratchpadLayer>(find.byType(ScratchpadLayer))
+          .controller;
+      pad.commitStroke('s1', const [InkPoint(1, 1, 0.5), InkPoint(9, 9, 0.5)]);
+      await tester.tap(find.text('收起'));
+      await h.settle(10);
+
+      await answerCurrent(h);
+      // 看反馈时再翻开草稿纸：笔迹还在
+      await toggle(h);
+      expect(find.byType(AppFloatingPanel), findsOneWidget);
+      expect(pad.strokes, isNotEmpty);
+
+      await tester.tap(find.text('继续'));
+      await h.settle(20);
+      expect(find.byType(AppFloatingPanel), findsNothing);
+      expect(pad.strokes, isEmpty);
+      await h.finish();
+    });
+
+    testWidgets('旋转（窗口从横屏变竖屏）：开着的草稿纸还开着', (tester) async {
+      final h = await startSession(tester);
+      await toggle(h);
+      expect(find.byType(AppFloatingPanel), findsOneWidget);
+
+      tester.view.physicalSize = const Size(700, 1000);
+      await h.settle(6);
+      expect(find.byType(AppFloatingPanel), findsOneWidget);
+      expect(panelRect(tester), portraitMargin.deflateRect(layerRect(tester)));
       await h.finish();
     });
   });

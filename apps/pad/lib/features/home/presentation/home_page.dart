@@ -23,7 +23,7 @@ import '../../tutor/tutor.dart';
 ///
 /// 一屏只有一个"下一步"：AI 为你选好的一组练习（主推块，整页唯一的行动胶囊）；
 /// 没做完的讲题、拍题、今日复习、图谱、最近错题、本周进步是小块，每块只露一条状态，点进去才是功能区。
-/// 拍题是坞左边常驻的 AI 球，首页上的拍题块是给第一次用的学生看的说明。
+/// 坞上没有拍题球（2026-10-10 去掉），拍题的入口就是首页上的拍题块。
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
@@ -135,8 +135,8 @@ class _TopBar extends ConsumerWidget {
 void _track(WidgetRef ref, String action) =>
     ref.read(analyticsProvider).track('home_action', {'action': action});
 
-/// 拍题块：卡住的题拍下来，AI 一步步带着做。坞左边的 AI 球始终都在，
-/// 这里是给第一次用的学生看的说明，也带着手写提问和相册两个入口。
+/// 拍题块：卡住的题拍下来，AI 一步步带着做。坞上没有拍题球，拍题的入口就在这里，
+/// 也带着手写提问和相册两个入口。
 class _CaptureBlock extends ConsumerWidget {
   const _CaptureBlock();
 

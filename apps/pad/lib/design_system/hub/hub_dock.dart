@@ -1,5 +1,6 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,71 +31,72 @@ class HubDestination {
   final int badgeCount;
 }
 
-/// 主导航：底部悬浮的深色玻璃长条，五个目的地（渐变圆角方块 + 小字），左边是 AI 球（拍题）。
+/// 主导航：浮在页面底部的五个目的地（渐变超椭圆方块 + 小字）。
 /// 所有窗口尺寸都是它；规范见 docs/product/06-hub-style.md 第 3.5 节。
 ///
-/// 选中的方块略放大并带白色光圈、小字加粗；切换有 `tab` 的声音和触感。
+/// **没有外层的长条、背景模糊和描边**，方块和小字直接浮在背景上。选中的只靠**大小**区分：
+/// 选中的方块是满尺寸，其余缩到 [unselectedScale]；没有光圈、发光和描边，小字的颜色和字重也不变。
+/// 方块在固定大小的格子里缩放，下面的小字不会跟着动。切换有 `tab` 的声音和触感。
 class HubDock extends StatelessWidget {
   const HubDock({
     super.key,
     required this.destinations,
     required this.selectedIndex,
     required this.onSelected,
-    required this.orbLabel,
-    required this.onOrbPressed,
+    this.position,
   });
 
   final List<HubDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// AI 球的文字和读屏标签（"拍题"）。
-  final String orbLabel;
-  final VoidCallback onOrbPressed;
+  /// 页面翻动的连续位置（0 = 第一页，1.4 = 第二页和第三页之间）。传了它，方块的大小跟着它连续变化
+  /// （手指左右滑动时一个变大一个变小）；不传就按 [selectedIndex] 弹到位。
+  final ValueListenable<double>? position;
+
+  /// 没选中的方块缩到这么大。
+  static const double unselectedScale = 0.86;
 
   @override
   Widget build(BuildContext context) {
-    final window = context.windowSize;
-    final compact = window.isCompact;
+    final compact = context.windowSize.isCompact;
     final tile = compact ? AppSizes.hubDockTileCompact : AppSizes.hubDockTile;
-    final bar = ClipRRect(
-      borderRadius: _barRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: DecoratedBox(
-          decoration: const ShapeDecoration(
-            color: HubPalette.dockFill,
-            shape: RoundedRectangleBorder(
-              borderRadius: _barRadius,
-              side: BorderSide(color: HubPalette.glassStroke),
-            ),
-          ),
-          child: Row(
-            children: [
-              for (var i = 0; i < destinations.length; i++)
-                Expanded(
-                  child: _DockItem(
-                    destination: destinations[i],
-                    selected: i == selectedIndex,
-                    tile: tile,
-                    onTap: () {
-                      context.feedback.fire(FeedbackEvent.tab);
-                      onSelected(i);
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
+    final insets = HubInsets.of(context);
+
+    Widget item(int i) {
+      Widget build(double emphasis) => _DockItem(
+        destination: destinations[i],
+        selected: i == selectedIndex,
+        emphasis: emphasis,
+        tile: tile,
+        onTap: () {
+          context.feedback.fire(FeedbackEvent.tab);
+          onSelected(i);
+        },
+      );
+
+      final live = position;
+      if (live != null) {
+        return ValueListenableBuilder<double>(
+          valueListenable: live,
+          builder: (context, value, _) =>
+              build((1 - (value - i).abs()).clamp(0.0, 1.0)),
+        );
+      }
+      return TweenAnimationBuilder<double>(
+        tween: Tween(end: i == selectedIndex ? 1.0 : 0.0),
+        duration: context.springDuration(AppSprings.snappy),
+        curve: AppSprings.snappy.curve,
+        builder: (context, value, _) => build(value),
+      );
+    }
 
     // 留白和舞台一致：坞离上面的块（舞台的下边距）、离屏幕底边都是 HubInsets.bottom，左右边距同舞台
     return SafeArea(
       top: false,
-      minimum: EdgeInsets.only(bottom: HubInsets.bottom(window)),
+      minimum: EdgeInsets.only(bottom: insets.bottom),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: HubInsets.horizontal(window)),
+        padding: EdgeInsets.symmetric(horizontal: insets.horizontal),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
@@ -102,20 +104,13 @@ class HubDock extends StatelessWidget {
               maxWidth: AppSizes.hubDockMaxWidth,
               minHeight: AppSizes.hubDockHeight,
             ),
-            // 高度随字号长：球和长条一样高，字号放大时也不溢出
+            // 高度随字号长：字号放大时也不溢出
             child: IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: _Orb(
-                      label: orbLabel,
-                      onPressed: onOrbPressed,
-                      showLabel: !compact,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.m),
-                  Expanded(child: bar),
+                  for (var i = 0; i < destinations.length; i++)
+                    Expanded(child: item(i)),
                 ],
               ),
             ),
@@ -124,28 +119,31 @@ class HubDock extends StatelessWidget {
       ),
     );
   }
-
-  static const BorderRadius _barRadius = BorderRadius.all(
-    Radius.circular(AppSizes.hubDockHeight / 2),
-  );
 }
 
 class _DockItem extends StatelessWidget {
   const _DockItem({
     required this.destination,
     required this.selected,
+    required this.emphasis,
     required this.tile,
     required this.onTap,
   });
 
   final HubDestination destination;
+
+  /// 当前页（读屏用）。
   final bool selected;
+
+  /// 0～1：越大越像"选中"，决定方块的大小。
+  final double emphasis;
   final double tile;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final compact = tile == AppSizes.hubDockTileCompact;
+    final base = lerpDouble(HubDock.unselectedScale, 1, emphasis)!;
     return FTappable.static(
       selected: selected,
       semanticsLabel: destination.label,
@@ -153,21 +151,21 @@ class _DockItem extends StatelessWidget {
       onPress: onTap,
       builder: (context, variants, _) {
         final pressed = variants.contains(FTappableVariant.pressed);
-        final scale = pressed ? 0.94 : (selected ? 1.06 : 1.0);
         return Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedScale(
-              scale: scale,
-              duration: context.springDuration(AppSprings.snappy),
-              curve: AppSprings.snappy.curve,
-              child: AnimatedOpacity(
-                opacity: selected ? 1 : 0.86,
-                duration: context.motion(AppMotion.fast),
+            // 固定大小的格子：方块在里面缩放，小字的位置不动
+            SizedBox.square(
+              dimension: tile,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: pressed ? 0.94 : 1.0),
+                duration: context.springDuration(AppSprings.snappy),
+                curve: AppSprings.snappy.curve,
+                builder: (context, press, child) =>
+                    Transform.scale(scale: base * press, child: child),
                 child: _Tile(
                   destination: destination,
-                  selected: selected,
                   size: tile,
                   iconSize: compact ? AppIconSizes.m : AppIconSizes.m + 4,
                 ),
@@ -179,8 +177,7 @@ class _DockItem extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: context.textStyles.labelMedium?.copyWith(
-                color: selected ? HubPalette.onHub : HubPalette.onHubMuted,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: HubPalette.onHubMuted,
               ),
             ),
           ],
@@ -193,40 +190,23 @@ class _DockItem extends StatelessWidget {
 class _Tile extends StatelessWidget {
   const _Tile({
     required this.destination,
-    required this.selected,
     required this.size,
     required this.iconSize,
   });
 
   final HubDestination destination;
-  final bool selected;
   final double size;
   final double iconSize;
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(size * 0.3);
     return Stack(
       clipBehavior: Clip.none,
       children: [
         DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: ShapeDecoration(
             gradient: destination.hue.gradient,
-            borderRadius: radius,
-            border: selected
-                ? Border.all(
-                    color: HubPalette.onHub,
-                    width: AppSizes.borderStrong,
-                  )
-                : null,
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: destination.hue.light.withValues(alpha: 0.6),
-                      blurRadius: 16,
-                    ),
-                  ]
-                : null,
+            shape: AppShapes.of(BorderRadius.circular(size * 0.3)),
           ),
           child: SizedBox.square(
             dimension: size,
@@ -274,76 +254,6 @@ class _Badge extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// AI 球：渐变球体 + 相机图标，坞的左边，全局主操作"拍题"。
-/// 形象还是待定项（05 第 4 节）：素材到位后换成 `AssetSlot`。
-class _Orb extends StatelessWidget {
-  const _Orb({
-    required this.label,
-    required this.onPressed,
-    required this.showLabel,
-  });
-
-  final String label;
-  final VoidCallback onPressed;
-  final bool showLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = showLabel ? AppSizes.hubOrb : AppSizes.hubOrbCompact;
-    return FTappable(
-      semanticsLabel: label,
-      excludeSemantics: true,
-      onPress: () {
-        context.feedback.fire(FeedbackEvent.press);
-        onPressed();
-      },
-      builder: (context, variants, _) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const RadialGradient(
-                center: Alignment(-0.35, -0.45),
-                radius: 1,
-                colors: HubPalette.orb,
-                stops: [0, 0.28, 0.62, 1],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: HubPalette.glowBlue.withValues(alpha: 0.5),
-                  blurRadius: 20,
-                ),
-              ],
-            ),
-            child: SizedBox.square(
-              dimension: size,
-              child: const Center(
-                child: Icon(
-                  AppIcons.camera,
-                  size: AppIconSizes.m + 4,
-                  color: HubPalette.onOrb,
-                ),
-              ),
-            ),
-          ),
-          if (showLabel) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              label,
-              maxLines: 1,
-              style: context.textStyles.labelMedium?.copyWith(
-                color: HubPalette.onHub,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
