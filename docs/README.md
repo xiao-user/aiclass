@@ -15,6 +15,7 @@
 | 部署 | 一台香港 / 新加坡的服务器，docker compose（网关 + Caddy 自动 HTTPS） | 不需要备案；设计和步骤见 [tech/deployment.md](tech/deployment.md) |
 | 学习系统 | 知识图谱（章 → 节 → 技能点）+ 学生掌握度模型 + 网关里的选题策略；学情默认只存设备本地 | 2026-10-03 起：主导航增加「练习」「图谱」，复习并入练习；见 [product/04-learning-system.md](product/04-learning-system.md) |
 | 体验方向 | 「明快、有回应」：参照多邻国的手感，不做经验值、连续打卡、排行榜 | 2026-10-03 起，对 03 第 1 节原则的有意调整，见 [product/05-experience-design.md](product/05-experience-design.md) |
+| 页面结构 | 一级页是深色沉浸的「枢纽页」（功能块、不滚动、底部的坞），点进功能是普通的「功能区」 | 2026-10-09 起，参照学习机界面；见 [product/06-hub-style.md](product/06-hub-style.md) |
 | 题库 | 开源题库 CMM-Math（BSD-3-Clause）的初中部分，带标准答案，用来核对备课结果和评测 | 来源评估、导入规则、版权提醒见 [tech/question-bank.md](tech/question-bank.md) |
 
 ## 产品
@@ -24,6 +25,7 @@
 - [product/03-design-system.md](product/03-design-system.md)：学生端设计规范：色彩、字号、圆角、间距、动效令牌，按钮、弹窗等组件目录，激励设计
 - [product/04-learning-system.md](product/04-learning-system.md)：**学习系统（底座）**：课标和教材 → 知识图谱 → 题目画像 + 学生画像 → AI 精准推题 → 反馈回写；底层数据从哪来、怎么越用越准
 - [product/05-experience-design.md](product/05-experience-design.md)：**体验风格 v2「明快、有回应」**：参照多邻国的手感（小步前进、即时反馈、有分量的按钮、音效、触感、微动效），不照搬游戏化；和 03 的关系、声音与动效规范
+- [product/06-hub-style.md](product/06-hub-style.md)：**体验风格 v3「枢纽页与功能区」**：参照四张学习机 / 助手 / 看板界面，一级页改成深色沉浸的功能块（上—中—下、不滚动、底部的坞），点进功能才是普通页面；参考图分析、配色、组件、五个枢纽页的块清单、素材占位清单
 - 功能落地方案（每个功能写清目标、流程、页面结构、交互、异常、验收标准和埋点）：
   - [首次使用引导](product/features/onboarding.md)
   - [首页](product/features/home.md)
@@ -43,6 +45,7 @@
 - [tech/ai-protocol.md](tech/ai-protocol.md)：AI 网关接口、流式事件协议、结构化内容块
 - [tech/ai-gateway.md](tech/ai-gateway.md)：AI 网关的实现：通用 AI 运行时（harness）、讲题引擎、识题流水线、方案评估
 - [tech/question-bank.md](tech/question-bank.md)：题库：开源题库评估、导入规则、文件格式、检索规则、版权
+- [tech/textbook-catalog.md](tech/textbook-catalog.md)：人教版旧版 / 2022 课标修订系列的教材目录核对记录、来源可信度、31 个知识点的旧 / 新对照、待补材料；数据草稿在 `apps/pad/assets/data/textbooks/`
 - [tech/ai-evals.md](tech/ai-evals.md)：AI 质量评测：怎么量模型讲得对不对，当前基线
 - [tech/deployment.md](tech/deployment.md)：把 AI 网关部署到云上：架构、选服务器、配置、运维、安全
 - [tech/native-ink.md](tech/native-ink.md)：原生低延迟手写（PencilKit / Jetpack Ink）

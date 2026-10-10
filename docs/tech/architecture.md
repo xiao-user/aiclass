@@ -27,7 +27,7 @@ apps/pad/
 │   ├── app/                      组合层：只有这里可以把各功能拼在一起
 │   │   ├── app.dart              MaterialApp：主题、文案、字号、暖色护眼、护眼浮层
 │   │   ├── router/               路由表与守卫（app_router.dart）、路由常量（app_routes.dart）
-│   │   ├── shell/                自适应主框架：侧边栏 / 底部导航 + 拍题按钮 + 离线横幅
+│   │   ├── shell/                主框架 HubShell：深色背景 + 离线横幅 + 当前枢纽页 + 底部的坞（五个目的地 + 拍题球）
 │   │   ├── app_lifecycle_host.dart  前后台切换：暂停护眼计时、锁定家长模式
 │   │   ├── display_metrics_reporter.dart  启动后上报一次显示信息（display_metrics）
 │   │   └── demo_seeder.dart      开发环境示例数据
@@ -41,7 +41,7 @@ apps/pad/
 │   │   ├── connectivity/         网络状态
 │   │   ├── logging/              日志（含内存环形缓冲，开发者选项可查看）
 │   │   └── utils/                Clock（可替换时间源）、ID
-│   ├── design_system/            设计令牌、主题、窗口尺寸分级、通用组件、公式文字、动效零件（motion/）、声音与触感出口（feedback/）
+│   ├── design_system/            设计令牌、主题、窗口尺寸分级、通用组件、公式文字、动效零件（motion/）、声音与触感出口（feedback/）、枢纽页组件（hub/）
 │   ├── shared/                   跨功能共享的业务模块
 │   │   ├── domain/               题目、知识点、学生档案、家长设置、偏好设置
 │   │   ├── data/                 档案、设置、家长 PIN、知识点目录、题目图片存储
@@ -49,14 +49,14 @@ apps/pad/
 │   │   ├── feedback/             声音与触感：播放器实现（audioplayers）、读设置的 appFeedbackProvider
 │   │   ├── eye_care/             护眼计时与提醒浮层、每日时长
 │   │   ├── demo/                 示例题与讲题脚本的加载
-│   │   └── widgets/              题目展示 ProblemView
+│   │   └── widgets/              题目展示 ProblemView、枢纽页块里的题干摘要 ProblemSnippet
 │   ├── features/                 按功能划分，每个功能内部再分三层
 │   │   ├── onboarding/           首次使用引导
 │   │   ├── home/                 首页
 │   │   ├── capture/              拍题：相机、框题、图片处理、识别、确认、手写提问
 │   │   ├── tutor/                引导讲题：协议模型、事件组装、提示规则、模拟引擎、界面
 │   │   ├── mistakes/             错题本
-│   │   ├── review/               间隔复习：调度规则、复习队列、复习概览（嵌在练习页的"错题复习"里）
+│   │   ├── review/               间隔复习：调度规则、复习队列、复习概览 ReviewHub（练习页「错题复习」页签的内容）
 │   │   ├── learning/             学情：知识图谱（前置、卡点、补学链、布局）、掌握度模型、知识点状态、作答记录；
 │   │   │                         没有页面，练习、讲题、图谱都通过 `learning.dart` 使用它
 │   │   ├── practice/             练习：推题请求、取题、判分、一组练习的状态机、首页 / 做题页 / 小结 / 知识点页
@@ -120,18 +120,20 @@ app  →  features  →  shared  →  design_system / core
 | `/home/handwrite` | 手写提问 | 根（全屏） |
 | `/home/tutor/:sessionId` | 引导讲题 | 根（全屏） |
 | `/home/diagnosis` | 知识诊断 | 根（全屏） |
-| `/practice`（`?tab=chapters` 或 `?tab=review`） | 练习首页：为你推荐 / 按章节 / 错题复习 | 标签 1 |
-| `/practice/kp/:id` | 知识点页（一章的题目和「练这一章」） | 标签 1 |
+| `/practice`（`?tab=chapters` 或 `?tab=review`） | **枢纽页**：练习（为你推荐 / 按章节 / 错题复习三个页签） | 标签 1 |
+| `/practice/kp/:id` | 知识点页（一章的题目和「练这一章」），功能区 | 根（全屏） |
 | `/practice/session` | 一组练习（做题、反馈、小结） | 根（全屏） |
 | `/practice/review-session` | 错题复习进行中 | 根（全屏） |
-| `/graph` | AI 知识图谱 | 标签 2 |
-| `/mistakes`、`/mistakes/:id` | 错题本、错题详情（窄窗） | 标签 3 |
-| `/me`、`/me/parent-gate`、`/me/parent` | 我的、家长 PIN、家长模式 | 标签 4 / 根 |
+| `/graph` | **枢纽页**：AI 知识图谱 | 标签 2 |
+| `/mistakes` | **枢纽页**：错题本（待复习 + 全部 / 按知识点 / 按错因 / 最近错题） | 标签 3 |
+| `/mistakes/list`、`/mistakes/:id` | 错题列表（列表 + 详情）、错题详情（窄窗），功能区 | 根（全屏） |
+| `/me` | **枢纽页**：我的（档案 + 设置 / 家长模式 / 关于） | 标签 4 |
+| `/me/settings`、`/me/parent-gate`、`/me/parent`、`/me/dev-bank` | 设置列表、家长 PIN、家长模式、题库浏览，功能区 | 根（全屏） |
 | `/review`、`/review/session` | 老的复习入口，重定向到 `/practice?tab=review`、`/practice/review-session` | — |
 
-- 全屏流程挂在所属标签下，但 `parentNavigatorKey` 指向根导航器：盖住导航栏，返回时回到原来的标签
+- 全屏流程和所有**功能区**挂在所属标签下，但 `parentNavigatorKey` 指向根导航器：盖住坞，返回时回到原来的标签，枢纽页的状态原样保留（`StatefulShellRoute.indexedStack`）；五个枢纽页是标签的根页面，深色、不滚动（[06-hub-style.md](../product/06-hub-style.md)）
 - 流程内部前进用 `push`（保留返回路径）；流程结束用 `go`（例如确认页 → 讲题，返回直接回首页）
-- 主导航 5 个标签：首页 / 练习 / 图谱 / 错题本 / 我的（拍题是常驻的大按钮）
+- 主导航 5 个标签：首页 / 练习 / 图谱 / 错题本 / 我的（底部的坞；拍题是坞左边常驻的 AI 球）
 - 守卫（`app_router.dart` 的 `redirect`）：没有学生档案 → 首次引导；家长模式未验证 → PIN 页；老的复习地址 → 练习页。档案和家长验证状态变化时通过 `refreshListenable` 重新执行守卫
 
 ## 6. 数据流：以引导讲题为例
@@ -184,7 +186,7 @@ app  →  features  →  shared  →  design_system / core
 | Store | 内容 | Key |
 |---|---|---|
 | `profiles` | 学生档案 | `current` |
-| `settings` | 偏好设置、家长设置、引导草稿、示例数据标记 | 设置名 |
+| `settings` | 偏好设置、家长设置、练习的当天计数（`practice_daily`）、引导草稿、示例数据标记 | 设置名 |
 | `mistakes` | 错题（含复习状态） | 错题 ID |
 | `tutor_sessions` | 讲题会话（完整对话） | 会话 ID |
 | `scratchpads` | 草稿纸笔迹（坐标压平存储） | 会话 ID |
@@ -231,14 +233,16 @@ design_system/
 │   ├── motion.dart        AppMotion（时长、曲线、减少动态效果、页面过渡）
 │   ├── typography.dart    AppTypography（字号表，AppTheme 据此生成 TextTheme）
 │   ├── icons.dart         AppIcons：语义图标目录（Lucide 线性图标）
-│   └── palette.dart       AppPalette（原始色值，仅设计系统内部使用）、AppCameraColors
+│   ├── palette.dart       AppPalette（原始色值，仅设计系统内部使用）、AppCameraColors
+│   └── hub_palette.dart   HubPalette、HubHue：枢纽页的背景、功能块渐变、玻璃和胶囊（枢纽页永远是深色，不随系统主题变）
 ├── app_colors.dart        AppColors：学习语义色，浅色 / 深色各一套；context.appColors
 ├── app_tone.dart          AppTone：语气（neutral / brand / success / hint / corrective / summary / danger）
 ├── app_theme.dart         AppTheme：ColorScheme + TextTheme + AppColors + 页面过渡，是令牌的来源（不再配置各个 Material 组件）
 ├── app_design_scope.dart  AppDesignScope（forui 主题 + 提示条宿主，放在 MaterialApp.builder 里）、AppDarkScope（深色专属界面）
 ├── forui/                 把令牌翻译成 forui 主题：forui_theme.dart（颜色、字号、圆角、尺寸、按压反馈）、forui_overlays.dart（弹窗、面板、提示条、进度条、输入框、分隔线）
 ├── window_size.dart       按窗口宽度分四级（compact / medium / expanded / large），**布局判断一律用它**，不判断设备型号
-├── layout/                AppScaffold（页面骨架）、AppNavRail / AppNavBar（主导航）、PageBody、AppActionBar、AppBottomPanel
+├── layout/                AppScaffold（页面骨架）、PageBody、AppActionBar、AppBottomPanel
+├── hub/                   枢纽页组件（[06-hub-style.md](../product/06-hub-style.md)）：HubScope / HubBackdrop、HubTopBar / HubTabs、HubBlock / HubHeroBlock / HubPill / HubActionPill、HubMosaic / HubGrid（排法是纯函数 layoutMosaic / chooseGrid）、HubDock、ArtSlots / AssetSlot（插图占位）
 └── widgets/               组件：按钮、弹窗、提示条、卡片、列表行、输入框、标签、分段选择、悬浮按钮、菜单、统计块、进度、里程碑、状态视图、公式文字……
 ```
 
@@ -264,7 +268,9 @@ design_system/
 | `test/design_system/rich_text_parser_test.dart` | 文字与公式混排解析、流式未闭合公式 |
 | `test/design_system/tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长范围、曲线过冲、触控尺寸、字号下限、页面过渡、标签触控高度 |
 | `test/design_system/forui_theme_test.dart` | forui 主题是令牌的忠实翻译（颜色、字号、圆角、尺寸档、按压反馈）；浅 / 深色切换、深色专属界面、提示条宿主在导航器之上 |
-| `test/design_system/layout_components_test.dart` | 页面骨架（返回按钮、顶栏、底栏）、列表行 / 开关行 / 复选行、标签、分段选择、悬浮按钮、侧边栏与底部导航、数字角标、加载指示、色块 |
+| `test/design_system/layout_components_test.dart` | 页面骨架（返回按钮、顶栏、底栏）、列表行 / 开关行 / 复选行、标签、分段选择、悬浮按钮、加载指示、色块 |
+| `test/design_system/hub_test.dart`、`hub_palette_test.dart` | 枢纽页组件：马赛克和网格的排法（纯函数）、不滚动与兜底、块的按大小取舍、主推块的预算、坞（选中 / 角标 / 读屏 / 触控）、胶囊、页签、占位块和素材清单（和文档一致）；每个色相的文字对比度 |
+| `test/app/hub_shell_test.dart` | 坞（五个目的地 + 拍题球、切换、状态保留）、两层页面（功能区盖住坞、返回回到枢纽页）、各枢纽页一屏不滚动、最多一个行动胶囊 |
 | `test/design_system/color_contrast_test.dart` | 每个语气配色在浅色 / 深色下的对比度（文字 4.5、图标 3），文字按钮放在各种底上 |
 | `test/design_system/design_harness.dart` | 设计系统测试的共用外壳（和真 App 一样带 forui 主题）和读渲染结果的小工具（底色、描边、按压缩放） |
 | `test/design_system/app_button_test.dart` | 按钮各种类、尺寸、禁用态真的变灰、加载态不改变宽度也不可再点、图标按钮 tooltip 与语义 |
@@ -283,7 +289,13 @@ design_system/
 | `test/features/tutor/mock_tutor_engine_test.dart` | 用真实示例脚本走完整讲题流程 |
 | `test/features/review/review_scheduler_test.dart` | 间隔调度、每日上限、交错、7 天预测 |
 | `test/features/mistakes/mistake_rules_test.dart` | 错题自动入本规则 |
-| `test/features/parent/weekly_report_test.dart` | 周报统计与建议 |
+| `test/features/parent/weekly_report_test.dart` | 周报统计与建议（含练习数据、新掌握、仍在卡点的知识点） |
+| `test/features/parent/parent_daily_limit_test.dart` | 家长页「每天最多练几组」选择并存盘 |
+| `test/features/home/home_page_test.dart` | 首页枢纽页：主推块（推荐 / 继续 / 做满）、各个小块和它们的去向、没有数据时少哪些块 |
+| `test/features/practice/practice_pages_test.dart`、`practice_quota_pages_test.dart` | 练习枢纽页（三个页签）、一组练习、提示、小结；每天最多练几组做满后各页面的表现 |
+| `test/features/mistakes/mistake_hub_page_test.dart`、`mistake_book_page_test.dart` | 错题本枢纽页（待复习、各个块、带筛选进入列表）、错题列表（功能区）的筛选与复习提示 |
+| `test/features/review/review_hub_test.dart` | 错题复习页签：待复习、未来 7 天、已掌握；都复习完了 |
+| `test/features/settings/me_hub_page_test.dart` | 我的枢纽页：档案（修改弹窗）、设置 / 家长模式 / 开发者的去向 |
 | `test/app_smoke_test.dart` | 以 iPad 横屏尺寸启动整个 App：引导、首页、错题本 |
 
 运行：`make test`；提交前：`make check`（analyze + test）；改了 `android/` 下的原生代码后再跑 `make test-android`。

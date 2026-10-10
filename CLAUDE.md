@@ -6,7 +6,7 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 
 - 改功能前先读对应的 `docs/product/features/<功能>.md`（目标、交互、验收标准都在里面）；**先改文档，再改代码**
 - 架构、目录、分层规则：`docs/tech/architecture.md`
-- 界面样式、组件、激励方式：`docs/product/03-design-system.md`（改任何界面前先读）
+- 界面样式、组件、激励方式：`docs/product/03-design-system.md`（改任何界面前先读）；一级页（坞里的五个页面）的结构和样式：`docs/product/06-hub-style.md`
 - AI 网关接口与流式协议：`docs/tech/ai-protocol.md`
 
 ## 环境
@@ -47,11 +47,12 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
     - 一屏只有一个主按钮；答错用 `corrective`（珊瑚橙），红色只给不可恢复的操作（角标也不用红）；激励只做掌握度和里程碑，不做积分、排行、连续打卡
     - **声音和触感**：页面不直接用播放器和 `HapticFeedback`，只用 `context.feedback.fire(FeedbackEvent.xxx)`（`AppFeedback` 按设置过滤，21:30 到次日 7:00 只留触感，同一声音 80 ms 内不重复；`design_rules_test` 检查）。只在作答反馈、一组做完、知识点真正掌握这些时刻响，读题、思考、草稿纸时安静；实心主按钮、主导航切换、选项块已经自动带声音，不要重复触发。新增音效：改 `tools/sounds/generate.py` 重新生成，每个文件 ≤ 40 KB，原创合成，不用外部素材
     - **动效**：弹簧用 `AppSprings`（`snappy` / `bouncy` / `gentle`，时长用 `context.springDuration`），按压下沉用 `PressDepth`（`AppButton` 的实心 / 浅底外观已经带了），新的动效零件放 `design_system/motion/` 并读取"减少动态效果"；彩纸 `ConfettiBurst` 只在真实成就时刻出现（一组大体做对、知识点真正掌握），0 分也放彩纸是敷衍
+    - **枢纽页与功能区**：坞里的五个页面（首页、练习、图谱、错题本、我的）是深色沉浸的**枢纽页**，用 `design_system/hub/` 的 `Hub*` 组件搭：一屏装得下的功能块（`HubMosaic` / `HubGrid`）、**不滚动**（只有窗口太窄或字号太大才兜底滚动）、每页**最多一个** `HubActionPill`；颜色传 `HubHue`，不写色值；留白要松（块间隙 24、外边距 32、块到坞 24）：边距、间隙、块到坞一律取 `HubInsets`，页面里自己排的东西（图谱画布、筛选行）也一样，不另写数字，也不为多装内容把间隙收窄。从功能块点进去的是**功能区**，就是普通页面（`AppScaffold`、可滚动、全屏），路由用 `fullScreen(...)` 挂在根导航器上盖住坞。复杂的插图（3D 物件、吉祥物、背景）先用 `AssetSlot(ArtSlots.xxx)` 占位，在 `ArtSlots` 和 06 第 7 节的表里登记，素材放进 `assets/art/` 后把 `ready` 改成 true；`hub_shell_test` 检查各枢纽页不滚动、不超过一个行动胶囊、块与块 / 块与坞的间距不小于 24
     - 练习用的组件：选择题选项 `AppOptionTile`（必须传 `semanticsLabel`）、判分后的底部反馈条 `AppFeedbackBar`、一组的进度 `SegmentedProgress`、掌握度 `MasteryRing`
     - 容器里放文字或公式、又要写死宽高时，用 `context.scaled(...)`，字号放大到 130% 才不会溢出（`test/app_text_scale_test.dart` 自动遍历路由表里的所有页面检查，新页面不用登记；只有带路径参数的页面要在该测试里补一行造地址的方法）
     - `test/design_system/design_rules_test.dart` 会检查这些规则；确实需要例外时，先想是不是该补令牌或组件
 12. **学情与练习**：掌握度的更新规则在客户端 `features/learning/domain/mastery_model.dart`，选题策略在网关 `practice/policy.py`；两边的常数（难度档、选择题猜测因子、年级先验）用 `services/ai-gateway/tests/practice/mastery_contract.json` 对齐，改一边就改另一边并重新生成这个文件。别的功能要记作答证据只调 `LearningService.record(PracticeRecord)`（同一道题 24 小时内只计一次，跳过不计），要让学生练某个知识点只用 `startKpPractice`，都经 `features/learning/learning.dart`、`features/practice/practice.dart`。推荐列表跟着学情变（`RecommendationController` 监听学情），不要在页面里缓存推荐结果
-13. **widget 测试**用 `test/support/app_harness.dart`：整个 App + 内存数据库 + 演示数据，声音和触感只记录不播放。它在每个测试开始前清了 `rootBundle` 的缓存——缓存里的 Future 是上一个测试（已结束的假时钟）里创建的，到下一个测试里等不到结果，页面会一直在"加载中"；自己搭外壳时也要清。页面一个文件里测多个场景可以，但渲染截图的临时脚本一个场景一个进程（连着渲染很多场景会卡死），临时脚本不要放进仓库
+13. **widget 测试**用 `test/support/app_harness.dart`：整个 App + 内存数据库 + 演示数据，声音和触感只记录不播放；`h.go(路径)` 跳转，`h.location` 读当前最上面的页面的地址（`push` 进去的也算）。它在每个测试开始前清了 `rootBundle` 的缓存——缓存里的 Future 是上一个测试（已结束的假时钟）里创建的，到下一个测试里等不到结果，页面会一直在"加载中"；自己搭外壳时也要清。页面一个文件里测多个场景可以，但渲染截图的临时脚本一个场景一个进程（连着渲染很多场景会卡死），临时脚本不要放进仓库
 
 ## AI 网关（services/ai-gateway）
 
