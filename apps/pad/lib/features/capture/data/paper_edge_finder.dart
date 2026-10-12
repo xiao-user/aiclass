@@ -646,7 +646,7 @@ class PaperEdgeFinder {
 
   /// 画面外的角拉回画面边上：沿着从画面里那个相邻角过来的纸边，取它出画面的地方
   /// （两个相邻角都在画面外时直接截到画面边上）。这样框的边沿着纸边或者画面边缘，
-  /// 框题页上四个角都拖得到。
+  /// 框题页（按单题重新框）上四个角都拖得到。
   static List<Offset> _pullIntoFrame(List<Offset> corners, int w, int h) {
     Offset clamp(Offset p) => Offset(
       p.dx.clamp(0.0, w - 1.0).toDouble(),

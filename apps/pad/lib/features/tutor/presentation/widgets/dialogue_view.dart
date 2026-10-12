@@ -11,11 +11,15 @@ class DialogueView extends StatefulWidget {
     super.key,
     required this.turns,
     this.statusText,
+    this.header,
     this.bottomPadding = AppSpacing.xxl,
   });
 
   final List<TutorTurn> turns;
   final String? statusText;
+
+  /// 列表最前面的一项（拍题讲题页的识别结果卡）：跟着对话一起滚，不是一轮对话。
+  final Widget? header;
 
   /// 列表底部留多少空。左下角有悬浮的草稿纸按钮盖在对话区上面时（竖屏 / 窄窗），
   /// 要传 [AppSizes.fabClearance]，最后一条消息才不会被它盖住。
@@ -90,6 +94,8 @@ class _DialogueViewState extends State<DialogueView> {
   @override
   Widget build(BuildContext context) {
     final status = widget.statusText;
+    final header = widget.header;
+    final lead = header == null ? 0 : 1;
     return Stack(
       children: [
         NotificationListener<ScrollNotification>(
@@ -102,12 +108,19 @@ class _DialogueViewState extends State<DialogueView> {
               AppSpacing.l,
               widget.bottomPadding,
             ),
-            itemCount: widget.turns.length + (status == null ? 0 : 1),
+            itemCount: lead + widget.turns.length + (status == null ? 0 : 1),
             itemBuilder: (context, index) {
-              if (index == widget.turns.length) {
+              if (header != null && index == 0) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.m),
+                  child: header,
+                );
+              }
+              final at = index - lead;
+              if (at == widget.turns.length) {
                 return _StatusLine(text: status!);
               }
-              final turn = widget.turns[index];
+              final turn = widget.turns[at];
               // 新来的 AI 回复从下方升起，学生发出的话弹出来；已有的内容直接显示
               final animate = _arriving.remove(turn.id);
               return Padding(

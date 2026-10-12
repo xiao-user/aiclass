@@ -16,6 +16,8 @@ class SessionCompleteCard extends StatelessWidget {
     required this.recordedMistake,
     required this.onNextProblem,
     required this.onHome,
+    this.nextLabel,
+    this.nextIcon = AppIcons.camera,
   });
 
   final TutorSession session;
@@ -23,6 +25,10 @@ class SessionCompleteCard extends StatelessWidget {
   final bool? recordedMistake;
   final VoidCallback onNextProblem;
   final VoidCallback onHome;
+
+  /// 主按钮的字和图标：默认是"再拍一道"；拍题讲题页里页面上还有没讲完的题时是"下一题"。
+  final String? nextLabel;
+  final IconData nextIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -106,8 +112,8 @@ class SessionCompleteCard extends StatelessWidget {
                 AppButton.outline(onPressed: onHome, label: l10n.tutorBackHome),
                 AppButton.primary(
                   onPressed: onNextProblem,
-                  icon: AppIcons.camera,
-                  label: l10n.tutorNextProblem,
+                  icon: nextIcon,
+                  label: nextLabel ?? l10n.tutorNextProblem,
                 ),
               ],
             ),

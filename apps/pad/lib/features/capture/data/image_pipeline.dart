@@ -206,12 +206,22 @@ class ImagePipeline {
     final outWidth = size.width.round();
     final outHeight = size.height.round();
 
+    // 整张图当四边形时角在 (w, h)，比最后一个像素还多一格：矫正会读到图外，右、下边缘出一条黑线，
+    // 还会让一片糊的图在清晰度检查里多出一圈"边缘"。取样的点收进图内
+    final q = [
+      for (final o in p)
+        Offset(
+          o.dx.clamp(0, w - 1).toDouble(),
+          o.dy.clamp(0, h - 1).toDouble(),
+        ),
+    ];
+
     var image = img.copyRectify(
       source,
-      topLeft: img.Point(p[0].dx, p[0].dy),
-      topRight: img.Point(p[1].dx, p[1].dy),
-      bottomRight: img.Point(p[2].dx, p[2].dy),
-      bottomLeft: img.Point(p[3].dx, p[3].dy),
+      topLeft: img.Point(q[0].dx, q[0].dy),
+      topRight: img.Point(q[1].dx, q[1].dy),
+      bottomRight: img.Point(q[2].dx, q[2].dy),
+      bottomLeft: img.Point(q[3].dx, q[3].dy),
       interpolation: img.Interpolation.linear,
       toImage: img.Image(
         width: outWidth.clamp(32, 4096),

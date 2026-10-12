@@ -4,10 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../design_system/design_system.dart';
 import '../../features/capture/presentation/camera_capture_page.dart';
-import '../../features/capture/presentation/confirm_problem_page.dart';
+import '../../features/capture/presentation/capture_solve_page.dart';
 import '../../features/capture/presentation/crop_page.dart';
 import '../../features/capture/presentation/handwrite_question_page.dart';
-import '../../features/capture/presentation/page_select_page.dart';
 import '../../features/diagnosis/presentation/diagnosis_page.dart';
 import '../../features/graph/presentation/graph_page.dart';
 import '../../features/home/presentation/home_page.dart';
@@ -127,9 +126,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                           state.uri.queryParameters['source'] == 'gallery',
                     ),
                   ),
+                  fullScreen('solve', (_) => const CaptureSolvePage()),
                   fullScreen('crop', (_) => const CropPage()),
-                  fullScreen('pick', (_) => const PageSelectPage()),
-                  fullScreen('confirm', (_) => const ConfirmProblemPage()),
                   fullScreen('handwrite', (_) => const HandwriteQuestionPage()),
                   fullScreen('diagnosis', (_) => const DiagnosisPage()),
                   fullScreen(

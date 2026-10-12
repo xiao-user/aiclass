@@ -11,7 +11,7 @@ import '../domain/problem.dart';
 import '../domain/problem_text.dart';
 import 'problem_table_view.dart';
 
-/// 题目展示：题干（含公式）、配图、选项、可选的题目原图。错题本、复习、讲题、确认页共用。
+/// 题目展示：题干（含公式）、配图、选项、可选的题目原图。错题本、复习、讲题共用。
 ///
 /// 顺序和纸上一样：题干 → 图 → 选项。配图只在完整显示时出现（列表卡片里只显示前几行文字）。
 class ProblemView extends StatelessWidget {

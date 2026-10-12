@@ -18,7 +18,7 @@ import '../domain/recognition_repository.dart';
 /// 调用网关识别接口（docs/tech/ai-protocol.md「题目识别」）。
 ///
 /// 网关裁出的图形和矫正后的整页都要带令牌下载，所以在这里下载好：
-/// 图形存到本地题目图片目录（错题本离线也能看），整页只放在内存里给选题页用。
+/// 图形存到本地题目图片目录（错题本离线也能看），整页只放在内存里给拍题讲题页用。
 class RemoteRecognitionRepository implements RecognitionRepository {
   RemoteRecognitionRepository(this._dio, this._images);
 

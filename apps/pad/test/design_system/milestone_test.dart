@@ -363,6 +363,27 @@ void main() {
       expect(find.byType(AppButton), findsOneWidget);
     });
 
+    testWidgets('主按钮下面可以再放一个次要操作（重试旁边的重拍）', (tester) async {
+      var retried = 0;
+      var retaken = 0;
+      await pumpIn(
+        tester,
+        ErrorView(
+          message: '网络好像断了',
+          retryLabel: '重试',
+          onRetry: () => retried++,
+          secondaryLabel: '重拍',
+          onSecondary: () => retaken++,
+        ),
+      );
+      expect(find.byType(AppButton), findsNWidgets(2));
+      await tester.tap(find.text('重拍'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('重试'));
+      await tester.pumpAndSettle();
+      expect((retried, retaken), (1, 1));
+    });
+
     testWidgets('错误状态用提示语气（琥珀），不是红色', (tester) async {
       await pumpIn(
         tester,

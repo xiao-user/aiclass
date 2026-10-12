@@ -23,6 +23,10 @@ abstract final class AppSizes {
   /// 护眼休息的倒计时圆环。
   static const double countdownRing = 120;
 
+  /// 翻页的书（等 AI 时的加载动画 `FlippingBook`）的画面宽；书连封面占其中的 88%，
+  /// 上面留出翻起来的页子的高度。
+  static const double loadingBook = 208;
+
   static const double shutterButton = 72;
   static const double pinKey = 76;
   static const double pinDot = 16;

@@ -9,7 +9,7 @@ import 'capture_models.dart';
 ///   晃动、纸没拍全、纸移开都让计时重来
 /// - 每个角相对计时开始时的位置挪动不超过 [tolerance]，连续 [hold] 就返回 true（只返回一次）
 /// - 拍过一次以后（自动拍、按快门拍都一样，见 [spend]）不再触发，直到纸移开 [rearmAbsence]，
-///   或者位置挪动超过 [rearmDistance]：从框题页退回来、纸还在原处时不会又拍一次
+///   或者位置挪动超过 [rearmDistance]：从拍题讲题页退回来、纸还在原处时不会又拍一次
 class SteadyGate {
   SteadyGate({
     this.hold = const Duration(milliseconds: 900),

@@ -27,6 +27,10 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
   final _ink = InkController();
   final _canvasKey = GlobalKey();
 
+  /// 正在把写的内容整理成图片（盖一层"处理中"）。识别在拍题讲题页里进行，
+  /// 从那边返回时这里不能还盖着遮罩，所以不看流程里的 busy。
+  bool _working = false;
+
   @override
   void initState() {
     super.initState();
@@ -44,22 +48,27 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
 
   Future<void> _recognize() async {
     final box = _canvasKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || _ink.strokes.isEmpty) return;
+    if (_working || box == null || _ink.strokes.isEmpty) return;
+    setState(() => _working = true);
     final image = await InkCanvas.renderForRecognition(
       _ink.strokes,
       size: box.size,
     );
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (data == null) return;
-
-    final flow = ref.read(captureFlowProvider.notifier);
-    final ok =
-        await flow.load(data.buffer.asUint8List(), CaptureSource.handwriting) &&
-        await flow.process() != null &&
-        await flow.recognize();
+    if (data == null) {
+      if (mounted) setState(() => _working = false);
+      return;
+    }
     if (!mounted) return;
+
+    // 图片整理好就进拍题讲题页，识别在那边进行
+    final ok = await ref
+        .read(captureFlowProvider.notifier)
+        .begin(data.buffer.asUint8List(), CaptureSource.handwriting);
+    if (!mounted) return;
+    setState(() => _working = false);
     if (ok) {
-      await context.push(AppRoutes.confirm);
+      await context.push(AppRoutes.solve);
     } else {
       final error = ref.read(captureFlowProvider).error;
       showAppToast(
@@ -74,7 +83,7 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final busy = ref.watch(captureFlowProvider.select((s) => s.busy));
+    final busy = _working;
     return AppScaffold(
       title: Text(l10n.handwriteTitle),
       body: Stack(
@@ -100,7 +109,7 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
               ],
             ),
           ),
-          if (busy) BusyOverlay(message: l10n.captureRecognizing),
+          if (busy) BusyOverlay(message: l10n.captureProcessing),
         ],
       ),
       bottomBar: ListenableBuilder(

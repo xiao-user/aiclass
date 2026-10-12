@@ -104,7 +104,7 @@ void main() {
     await openPad(h);
     final pad = tester
         .widget<ScratchpadLayer>(find.byType(ScratchpadLayer))
-        .controller;
+        .controller!;
     pad.commitStroke('s1', const [InkPoint(1, 1, 0.5), InkPoint(9, 9, 0.5)]);
     await tester.tap(collapse());
     await h.settle(10);

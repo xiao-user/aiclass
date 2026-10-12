@@ -8,9 +8,12 @@ abstract final class AppRoutes {
 
   static const home = '/home';
   static const capture = '/home/capture';
+
+  /// 拍题讲题页：拍完直接进来，上面题号条、左边整页、右边识别结果和讲题。
+  static const solve = '/home/solve';
+
+  /// 框题页：只有「按单题重新框」会到这里。
   static const crop = '/home/crop';
-  static const pick = '/home/pick';
-  static const confirm = '/home/confirm';
   static const handwrite = '/home/handwrite';
   static const diagnosis = '/home/diagnosis';
   static String tutor(String sessionId) => '/home/tutor/$sessionId';

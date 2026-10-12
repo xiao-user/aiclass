@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:aiclass_pad/core/storage/app_database.dart';
 import 'package:aiclass_pad/core/utils/clock.dart';
+import 'package:aiclass_pad/features/mistakes/mistakes.dart';
+import 'package:aiclass_pad/features/review/domain/review_scheduler.dart';
 import 'package:aiclass_pad/features/tutor/data/local_tutor_session_repository.dart';
 import 'package:aiclass_pad/features/tutor/data/tutor_providers.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_block.dart';
@@ -176,5 +178,96 @@ void main() {
     expect(tutor.sent, [answer]);
     expect(container.read(provider).resumeInterrupted, isFalse);
     expect(container.read(provider).responding, isTrue);
+  });
+
+  group('讲完时记错题', () {
+    // 没做出来：按规则要进错题本
+    const unsolved = SessionOutcome(
+      solved: false,
+      hintsUsed: 0,
+      maxHintLevel: 0,
+      wrongAttempts: 0,
+    );
+
+    /// 开讲、收到讲完的最后一轮（带结果），等记错题的异步写入做完。
+    Future<TutorViewState> finish(String sessionId) async {
+      final provider = tutorControllerProvider(sessionId);
+      final subscription = container.listen(provider, (_, _) {});
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+      tutor.events
+        ..add(const TutorEvent.turnStarted(turnId: 't1'))
+        ..add(
+          const TutorEvent.turnCompleted(
+            turnId: 't1',
+            phase: TutorPhase.completed,
+            awaiting: AwaitingInput(),
+            hint: HintState(),
+            outcome: unsolved,
+          ),
+        );
+      await pumpEventQueue();
+      return container.read(provider);
+    }
+
+    test('没做出来：自动加入错题本，记下是哪次讲题', () async {
+      final session = await store.create(const Problem(id: 'p1', stem: '题目'));
+
+      final vm = await finish(session.id);
+
+      final all = await container.read(mistakeRepositoryProvider).getAll();
+      expect(all.map((entry) => entry.sessionId), [session.id]);
+      expect(all.single.source, MistakeSource.tutor);
+      expect(vm.recordedMistake, isTrue);
+    });
+
+    test('学生已经把这次讲题的题存入错题本（拍题讲题页「存入错题本」）：不再重复加一条', () async {
+      final session = await store.create(const Problem(id: 'p1', stem: '题目'));
+      final now = DateTime(2026, 10, 11, 9);
+      await container
+          .read(mistakeRepositoryProvider)
+          .save(
+            MistakeEntry(
+              id: 'm-manual',
+              problem: session.problem,
+              source: MistakeSource.manual,
+              sessionId: session.id,
+              createdAt: now,
+              review: const ReviewScheduler().initial(now),
+            ),
+          );
+
+      final vm = await finish(session.id);
+
+      final all = await container.read(mistakeRepositoryProvider).getAll();
+      expect(all.map((entry) => entry.id), ['m-manual']);
+      // 界面上仍然显示"已记入错题本"
+      expect(vm.recordedMistake, isTrue);
+    });
+
+    test('错题本里有别的讲题存的同一道题：这次照常记', () async {
+      final session = await store.create(const Problem(id: 'p1', stem: '题目'));
+      final now = DateTime(2026, 10, 11, 9);
+      await container
+          .read(mistakeRepositoryProvider)
+          .save(
+            MistakeEntry(
+              id: 'm-other',
+              problem: session.problem,
+              source: MistakeSource.manual,
+              sessionId: 'another-session',
+              createdAt: now,
+              review: const ReviewScheduler().initial(now),
+            ),
+          );
+
+      await finish(session.id);
+
+      final all = await container.read(mistakeRepositoryProvider).getAll();
+      expect(all.map((entry) => entry.sessionId).toSet(), {
+        'another-session',
+        session.id,
+      });
+    });
   });
 }

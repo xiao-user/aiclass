@@ -6,7 +6,7 @@ import 'package:image/image.dart' as img;
 import '../domain/capture_models.dart';
 import 'paper_edge_finder.dart';
 
-/// 在照片里找出纸张的四个角，作为整页的默认框选（capture.md「框题页」）。
+/// 在照片里找出纸张的四个角，作为整页矫正的四个角（capture.md「拍题流程」）。
 ///
 /// 纯 Dart 实现，各平台（含鸿蒙）行为一致。找的是纸的四条边（[PaperEdgeFinder]）：
 /// 白纸放在白桌面上、周围有其他东西、几张纸叠在一起时也能找到。

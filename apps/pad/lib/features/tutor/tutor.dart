@@ -10,3 +10,12 @@ export 'data/tutor_providers.dart'
 export 'domain/tutor_protocol.dart' show SessionOutcome, TutorPhase;
 export 'domain/tutor_repositories.dart' show TutorSessionRepository;
 export 'domain/tutor_session.dart' show TutorSession;
+// 拍题讲题页（capture）和讲题页共用的组件：对话区、输入区 / 结束卡、步骤条、草稿纸、提示音
+export 'presentation/session_scratch.dart' show SessionScratch;
+export 'presentation/tutor_controller.dart'
+    show TutorViewState, tutorControllerProvider;
+export 'presentation/tutor_reactions.dart' show reactToTutorChange;
+export 'presentation/widgets/end_tutor_dialog.dart' show confirmEndTutor;
+export 'presentation/widgets/tutor_dialogue.dart'
+    show TutorDialogueList, TutorFooter;
+export 'presentation/widgets/tutor_phase_bar.dart' show TutorPhaseBar;

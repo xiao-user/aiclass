@@ -339,15 +339,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cropHint => '拖动四个角，把题目框进来';
 
   @override
-  String get cropTitlePage => '框出整页';
-
-  @override
-  String get cropHintPage => '拖动四个角，对准纸张的边';
-
-  @override
-  String get cropAutoFramed => '已自动框出整页，不准的话拖动四个角调整';
-
-  @override
   String get cropRotate => '旋转';
 
   @override
@@ -357,76 +348,73 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cropConfirm => '确认';
 
   @override
-  String get qualityBlurryTitle => '照片有点糊';
-
-  @override
-  String get qualityLightingTitle => '光线不太好';
-
-  @override
-  String get qualityMessage => '重拍一张会识别得更准。也可以先用这张试试。';
-
-  @override
-  String get qualityRetake => '重拍';
-
-  @override
-  String get qualityUseAnyway => '仍然使用';
-
-  @override
-  String get confirmTitle => '确认题目';
-
-  @override
-  String get confirmRecognized => '识别结果';
-
-  @override
-  String get confirmBankHit => '已找到这道题';
-
-  @override
-  String get confirmEdit => '修改文字';
-
-  @override
-  String get confirmEditTitle => '修改题目文字';
-
-  @override
-  String get confirmEditHelper => '公式写在两个 \$ 之间，例如 \$x^2 + 1\$';
-
-  @override
-  String get confirmCheckHint => '对照原图检查一下，识别错的地方可以修改。';
-
-  @override
-  String confirmMultipleProblems(int count) {
-    return '拍到了 $count 道题，选择要问的那一道';
-  }
-
-  @override
-  String get confirmSaveOnly => '只保存到错题本';
-
-  @override
-  String get confirmStartTutor => '开始讲题';
-
-  @override
-  String get confirmSavedToMistakes => '已保存到错题本';
-
-  @override
-  String get confirmNeedsReview => '有些地方可能没认清，对照原图看一眼题目对不对';
-
-  @override
-  String get pickTitle => '选一道题';
-
-  @override
-  String get pickHint => '点框里或右边列表中你想问的那道题';
-
-  @override
-  String pickQuestionLabel(String label) {
+  String solveQuestionName(String label) {
     return '第 $label 题';
   }
 
   @override
-  String pickQuestionUnnumbered(int index) {
+  String solveQuestionUnnumbered(int index) {
     return '第 $index 道';
   }
 
   @override
-  String get pickRecropSingle => '切得不对？按单题重新框';
+  String solveTabDone(String name) {
+    return '$name，已讲完';
+  }
+
+  @override
+  String get solvePageImage => '整页图片，点上面的题框可以选中一道题';
+
+  @override
+  String get solveRetake => '重拍';
+
+  @override
+  String get solveRecropSingle => '按单题重新框';
+
+  @override
+  String get solveShowPage => '展开整页';
+
+  @override
+  String get solveHidePage => '收起整页';
+
+  @override
+  String get solveResultTitle => '识别结果';
+
+  @override
+  String get solveBankHit => '已找到这道题';
+
+  @override
+  String get solveNeedsReview => '有些地方可能没认清，看一眼题目对不对';
+
+  @override
+  String get solveEdit => '改一下';
+
+  @override
+  String get solveEditTitle => '修改题目文字';
+
+  @override
+  String get solveEditHelper => '公式写在两个 \$ 之间，例如 \$x^2 + 1\$。改完这道题会重新开始讲。';
+
+  @override
+  String get solveSaveMistake => '存入错题本';
+
+  @override
+  String get solveSavedMistake => '已存入错题本';
+
+  @override
+  String get solveQualityBlurry => '照片有点糊，重拍会更准';
+
+  @override
+  String get solveQualityLighting => '光线不太好，重拍会更准';
+
+  @override
+  String get solveEnded => '这道题的讲题已结束';
+
+  @override
+  String get solveRestart => '重新讲这道题';
+
+  @override
+  String get solveNextQuestion => '下一题';
 
   @override
   String get handwriteTitle => '手写提问';

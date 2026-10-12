@@ -64,6 +64,28 @@ void main() {
     expect(noExif.focalLength, isNull);
   });
 
+  test('整张图当四边形：矫正后右、下边缘没有黑线，一片糊的图仍判为不清晰', () async {
+    // 找不到纸又没有预览里的位置时就是这样：四个角正好在图的边上
+    final flat = img.encodeJpg(
+      img.Image(width: 400, height: 300)..clear(img.ColorRgb8(120, 120, 120)),
+    );
+    final prepared = await pipeline.prepare(flat);
+    final processed = await pipeline.process(
+      prepared,
+      Quad.inset(horizontal: 0, vertical: 0),
+      enhance: false,
+    );
+    expect(processed.width, 400);
+    expect(processed.height, 300);
+
+    final out = img.decodeJpg(processed.bytes)!;
+    expect(
+      out.getPixel(out.width - 1, out.height - 1).luminance,
+      closeTo(120, 8),
+    );
+    expect(processed.quality.isBlurry, isTrue);
+  });
+
   group('扫描动画的素材（scanPreview）', () {
     const width = 1600, height = 900;
 

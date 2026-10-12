@@ -94,10 +94,10 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   _Scan? _scan;
   Timer? _scanClear;
 
-  /// 动画要的图最多等多久：等太久就不播了，直接进框题页。
+  /// 动画要的图最多等多久：等太久就不播了，直接进拍题讲题页。
   static const _scanTimeout = Duration(milliseconds: 1500);
 
-  /// 进了框题页以后，缩略图再留多久（框题页滑进来盖住相机页之后才撤掉）。
+  /// 进了拍题讲题页以后，缩略图再留多久（拍题讲题页滑进来盖住相机页之后才撤掉）。
   static const _scanLinger = Duration(milliseconds: 700);
 
   // ---- 实时找边（capture.md「实时找边」）----
@@ -559,7 +559,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
   }
 
-  /// 相册、示例题目：直接准备框题页要的数据，进框题页。
+  /// 相册、示例题目：找边、矫正、压缩，然后进拍题讲题页（识别在那边进行）。
   Future<void> _load(
     Uint8List bytes,
     CaptureSource source, {
@@ -567,11 +567,11 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   }) => _enter(
     ref
         .read(captureFlowProvider.notifier)
-        .load(bytes, source, sampleProblemId: sampleProblemId),
+        .begin(bytes, source, sampleProblemId: sampleProblemId),
   );
 
-  /// 相机拍下的照片（capture.md「自动扫描」）：框题页要的数据在后台准备，同时先算动画要的
-  /// 两张图（矫正 + 文稿滤镜）、播动画；动画播完、数据也好了，再进框题页。
+  /// 相机拍下的照片（capture.md「自动扫描」）：找边、矫正、压缩在后台做，同时先算动画要的
+  /// 两张图（矫正 + 文稿滤镜）、播动画；动画播完、矫正也好了，直接进拍题讲题页。
   Future<void> _loadShot(
     Uint8List bytes, {
     required LiveDocument? live,
@@ -580,7 +580,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   }) async {
     final loading = ref
         .read(captureFlowProvider.notifier)
-        .load(bytes, CaptureSource.camera, live: live);
+        .begin(bytes, CaptureSource.camera, live: live);
     var played = false;
     int? millis;
     if (plan != null) {
@@ -598,7 +598,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   }
 
   /// 动画要的图：照片转正后缩小，和矫正、加了文稿滤镜的纸（在 isolate 里算），再变成能画的图。
-  /// 算不出来、等太久、照片和预览对不上，都返回 null：不播动画，直接进框题页。
+  /// 算不出来、等太久、照片和预览对不上，都返回 null：不播动画，直接进拍题讲题页。
   Future<_Scan?> _prepareScan(Uint8List bytes, _ScanPlan plan) async {
     try {
       final preview = await _pipeline
@@ -648,7 +648,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     return target.localToGlobal(Offset.zero, ancestor: stack) & target.size;
   }
 
-  /// 等框题页要的数据准备好，进框题页；失败就提示。
+  /// 等矫正好，进拍题讲题页；失败就提示。
   Future<void> _enter(Future<bool> loading) async {
     final ok = await loading;
     if (!mounted) return;
@@ -657,10 +657,10 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       _showError();
       return;
     }
-    // 框题页滑进来盖住相机页以后，左下角的缩略图再撤掉
+    // 拍题讲题页滑进来盖住相机页以后，左下角的缩略图再撤掉
     _scanClear?.cancel();
     _scanClear = Timer(_scanLinger, _clearScan);
-    await context.push(AppRoutes.crop);
+    await context.push(AppRoutes.solve);
     _scanClear?.cancel();
     _clearScan();
   }

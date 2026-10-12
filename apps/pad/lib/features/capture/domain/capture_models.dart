@@ -108,7 +108,7 @@ class LiveDocument {
   static const Rect _whole = Rect.fromLTRB(0, 0, 1, 1);
 }
 
-/// 摆正方向、预缩放后的照片，框题页显示的就是它。
+/// 摆正方向、预缩放后的照片：自动矫正用它，框题页（按单题重新框）显示的也是它。
 class PreparedImage {
   const PreparedImage({
     required this.bytes,
@@ -223,7 +223,7 @@ class RecognizedProblem {
 
   final double confidence;
 
-  /// 识别置信度低于 0.8：确认页提醒学生核对题目（capture.md「异常与边界」）。
+  /// 识别置信度低于 0.8：识别结果卡提醒学生核对题目（capture.md「异常与边界」）。
   bool get needsReview => confidence < 0.8;
 
   RecognizedProblem withProblem(Problem value) => RecognizedProblem(

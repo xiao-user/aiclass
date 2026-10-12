@@ -18,6 +18,8 @@ import 'ink_toolbar.dart';
 /// - 笔迹在 [controller] 里：收起、再打开都在。
 ///
 /// 开合由页面持有（[open]、[onOpenChanged]）：旋转、窗口尺寸切换让这一层重建时，开合不丢。
+/// [controller] 可以换（拍题讲题页每道题一张纸）：画布按控制器整个换新，[child] 不受影响；
+/// 为空时没有草稿纸，按钮和弹层都不出现（拍题讲题页还在识别、还没有哪道题被选中），[child] 照常显示。
 /// 内容区底部有会被按钮挡住的东西（列表、对话）时，那里的底部内边距用 `AppSizes.fabClearance`。
 class ScratchpadLayer extends StatefulWidget {
   const ScratchpadLayer({
@@ -29,7 +31,7 @@ class ScratchpadLayer extends StatefulWidget {
     required this.child,
   });
 
-  final InkController controller;
+  final InkController? controller;
   final bool open;
   final ValueChanged<bool> onOpenChanged;
 
@@ -84,51 +86,62 @@ class _ScratchpadLayerState extends State<ScratchpadLayer>
 
   @override
   Widget build(BuildContext context) {
-    final open = widget.open;
+    final controller = widget.controller;
+    // 没有草稿纸时按钮和弹层都不出现，内容的位置不变（不会因为纸出现而重建）
+    final open = widget.open && controller != null;
     final l10n = context.l10n;
     final margin = widget.margin;
 
     // 弹层本身只建一次，动画只改它的大小和透明度
-    final panel = Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: l10n.inkScratchpad,
-      child: AppFloatingPanel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 底色是弹层自己的半透明纸，画布只画网格和笔迹
-            Expanded(
-              child: InkSurface(
-                controller: widget.controller,
-                showPaper: false,
-              ),
-            ),
-            const AppDivider(),
-            // 工具栏在左下角：悬浮按钮原来的位置，收起就在手指刚点过的地方
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.s,
-                AppSpacing.xs,
-                AppSpacing.l,
-                AppSpacing.s,
-              ),
-              child: Row(
+    final panel = controller == null
+        ? null
+        : Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: l10n.inkScratchpad,
+            child: AppFloatingPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  AppButton.text(
-                    label: l10n.commonCollapse,
-                    icon: AppIcons.expandMore,
-                    onPressed: () => widget.onOpenChanged(false),
+                  // 底色是弹层自己的半透明纸，画布只画网格和笔迹
+                  Expanded(
+                    // 换了一张纸（拍题讲题页切题）时，画布和工具栏整个换新
+                    child: InkSurface(
+                      key: ObjectKey(controller),
+                      controller: controller,
+                      showPaper: false,
+                    ),
                   ),
-                  const SizedBox(width: AppSpacing.s),
-                  Expanded(child: InkToolbar(controller: widget.controller)),
+                  const AppDivider(),
+                  // 工具栏在左下角：悬浮按钮原来的位置，收起就在手指刚点过的地方
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.s,
+                      AppSpacing.xs,
+                      AppSpacing.l,
+                      AppSpacing.s,
+                    ),
+                    child: Row(
+                      children: [
+                        AppButton.text(
+                          label: l10n.commonCollapse,
+                          icon: AppIcons.expandMore,
+                          onPressed: () => widget.onOpenChanged(false),
+                        ),
+                        const SizedBox(width: AppSpacing.s),
+                        Expanded(
+                          child: InkToolbar(
+                            key: ObjectKey(controller),
+                            controller: controller,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
+          );
 
     return Stack(
       children: [
@@ -138,58 +151,59 @@ class _ScratchpadLayerState extends State<ScratchpadLayer>
             child: ExcludeSemantics(excluding: open, child: widget.child),
           ),
         ),
-        Positioned.fill(
-          child: AnimatedBuilder(
-            animation: _curve,
-            child: panel,
-            builder: (context, panel) {
-              final t = _curve.value;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (t < 1)
-                    Positioned(
-                      left: margin.left,
-                      bottom: margin.bottom,
-                      child: IgnorePointer(
-                        ignoring: open,
-                        child: ExcludeSemantics(
-                          excluding: open,
-                          child: Opacity(
-                            opacity: 1 - t,
-                            child: AppFab.quiet(
-                              icon: AppIcons.handwrite,
-                              label: l10n.inkScratchpad,
-                              onPressed: _open,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (t > 0)
-                    Positioned.fill(
-                      child: Padding(
-                        padding: margin,
+        if (panel != null)
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _curve,
+              child: panel,
+              builder: (context, panel) {
+                final t = _curve.value;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (t < 1)
+                      Positioned(
+                        left: margin.left,
+                        bottom: margin.bottom,
                         child: IgnorePointer(
-                          ignoring: !open,
-                          child: Opacity(
-                            opacity: t,
-                            child: Transform.scale(
-                              scale:
-                                  ScratchpadLayer._expandFrom +
-                                  (1 - ScratchpadLayer._expandFrom) * t,
-                              alignment: Alignment.bottomLeft,
-                              child: panel,
+                          ignoring: open,
+                          child: ExcludeSemantics(
+                            excluding: open,
+                            child: Opacity(
+                              opacity: 1 - t,
+                              child: AppFab.quiet(
+                                icon: AppIcons.handwrite,
+                                label: l10n.inkScratchpad,
+                                onPressed: _open,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              );
-            },
+                    if (t > 0)
+                      Positioned.fill(
+                        child: Padding(
+                          padding: margin,
+                          child: IgnorePointer(
+                            ignoring: !open,
+                            child: Opacity(
+                              opacity: t,
+                              child: Transform.scale(
+                                scale:
+                                    ScratchpadLayer._expandFrom +
+                                    (1 - ScratchpadLayer._expandFrom) * t,
+                                alignment: Alignment.bottomLeft,
+                                child: panel,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
-        ),
       ],
     );
   }

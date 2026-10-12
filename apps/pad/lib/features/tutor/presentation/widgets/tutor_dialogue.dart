@@ -1,0 +1,148 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../design_system/design_system.dart';
+import '../../../../l10n/l10n.dart';
+import '../../domain/tutor_protocol.dart';
+import '../tutor_controller.dart';
+import 'dialogue_view.dart';
+import 'session_complete_card.dart';
+import 'tutor_input_bar.dart';
+
+/// 讲题的对话区：一次讲题的全部回合，AI 在回复时末尾有状态行。
+///
+/// 讲题页和拍题讲题页共用。[header] 是列表最前面的一项（拍题讲题页的识别结果卡）。
+/// [sessionId] 为空（拍题讲题页这道题的讲题还没开始）时只有 [header]，没有对话。
+class TutorDialogueList extends ConsumerWidget {
+  const TutorDialogueList({
+    super.key,
+    required this.sessionId,
+    this.header,
+    this.bottomPadding = AppSpacing.xxl,
+  });
+
+  final String? sessionId;
+  final Widget? header;
+
+  /// 列表底部留多少空，见 [DialogueView.bottomPadding]。
+  final double bottomPadding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = sessionId;
+    if (id == null) {
+      return DialogueView(
+        turns: const [],
+        header: header,
+        bottomPadding: bottomPadding,
+      );
+    }
+    final vm = ref.watch(tutorControllerProvider(id));
+    final session = vm.session;
+    // 会话还在载入：识别结果卡先显示，对话随后到
+    if (session == null) {
+      return DialogueView(
+        turns: const [],
+        header: header,
+        bottomPadding: bottomPadding,
+      );
+    }
+    return DialogueView(
+      turns: session.turns,
+      statusText: vm.statusText,
+      header: header,
+      bottomPadding: bottomPadding,
+    );
+  }
+}
+
+/// 对话区底下的提示条和输入区（讲完了是结束卡）。
+///
+/// 讲题页和拍题讲题页共用。[endedPanel]：这次讲题已经被学生结束（`abandoned`）时，用它换掉
+/// 输入区（拍题讲题页留在页面上，要告诉学生"这道题的讲题已结束"）；不传就还是输入区。
+/// [onSend]：学生发出消息（含「给我提示」）之前调用，页面借此收起草稿纸。
+class TutorFooter extends ConsumerWidget {
+  const TutorFooter({
+    super.key,
+    required this.sessionId,
+    required this.onHome,
+    required this.onNextProblem,
+    this.nextLabel,
+    this.nextIcon = AppIcons.camera,
+    this.endedPanel,
+    this.onSend,
+  });
+
+  final String sessionId;
+  final VoidCallback onHome;
+
+  /// 结束卡的主按钮（默认"再拍一道"）。
+  final VoidCallback onNextProblem;
+  final String? nextLabel;
+  final IconData nextIcon;
+  final Widget? endedPanel;
+  final VoidCallback? onSend;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final provider = tutorControllerProvider(sessionId);
+    final vm = ref.watch(provider);
+    final session = vm.session;
+    if (session == null) return const SizedBox.shrink();
+    final controller = ref.read(provider.notifier);
+    final outcome = session.outcome;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (vm.error != null)
+          AppCallout.banner(
+            tone: AppTone.hint,
+            icon: AppIcons.offline,
+            message: l10n.errorMessage(vm.error!),
+            actionLabel: l10n.commonRetry,
+            onAction: controller.retry,
+          ),
+        if (vm.resumeInterrupted)
+          AppCallout.banner(
+            tone: AppTone.hint,
+            icon: AppIcons.retry,
+            message: l10n.tutorResumeInterrupted,
+            actionLabel: l10n.commonRetry,
+            onAction: controller.retry,
+          ),
+        if (vm.idleNudge)
+          AppCallout.banner(
+            tone: AppTone.hint,
+            icon: AppIcons.wave,
+            message: l10n.tutorIdleNudge,
+          ),
+        if (outcome != null)
+          SessionCompleteCard(
+            session: session,
+            outcome: outcome,
+            recordedMistake: vm.recordedMistake,
+            onHome: onHome,
+            onNextProblem: onNextProblem,
+            nextLabel: nextLabel,
+            nextIcon: nextIcon,
+          )
+        else if (session.abandoned && endedPanel != null)
+          endedPanel!
+        else
+          TutorInputBar(
+            // AI 回复期间先收起上一步的选项；回复被打断时，仍按上一步等待输入
+            awaiting: vm.responding ? const AwaitingInput() : session.awaiting,
+            hint: session.hint,
+            responding: vm.responding,
+            onSend: (input, display) {
+              onSend?.call();
+              controller.send(input, displayText: display);
+            },
+          ),
+      ],
+    );
+  }
+}

@@ -24,7 +24,7 @@ import '../../design_system/design_harness.dart';
 import '../../support/app_harness.dart';
 
 /// 相机页（capture.md「方向与画面」「自动扫描」）：用假相机和假的实时找边顶替真的，
-/// 从打开相机一直点到框题页，看页面自己的那部分逻辑：方向跟着界面、预览铺满、
+/// 从打开相机一直点到拍题讲题页，看页面自己的那部分逻辑：方向跟着界面、预览铺满、
 /// 拿稳自动拍、扫描动画、不重复拍。
 void main() {
   /// 默认的相机平台（第一次要用时才取：创建它要先有 binding）。
@@ -183,7 +183,7 @@ void main() {
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('整张纸拿稳 0.9 秒自动拍：播扫描动画，进框题页；纸不动不会再拍，拿走再放回来才会', (tester) async {
+  testWidgets('整张纸拿稳 0.9 秒自动拍：播扫描动画，进拍题讲题页；纸不动不会再拍，拿走再放回来才会', (tester) async {
     await open(tester);
     expect(find.text(holding), findsOneWidget, reason: '整张纸都看得见：等拿稳');
     expect(camera.pictures, 0);
@@ -195,7 +195,7 @@ void main() {
     expect(find.byType(ShutterFlash), findsOneWidget);
 
     await run(tester, 120, until: () => !onCamera(), real: slow);
-    expect(h.location, AppRoutes.crop);
+    expect(h.location, AppRoutes.solve);
     expect(events.named('capture_shot').single['source'], 'camera');
     final result = events.named('scan_result').single;
     expect(result['trigger'], 'auto');
@@ -206,7 +206,7 @@ void main() {
       reason: '原始照片读出来就删掉，不留在缓存目录里',
     );
 
-    // 从框题页退回来，纸还在原处：不会又拍一次
+    // 从拍题讲题页退回来，纸还在原处：不会又拍一次
     h.container.read(appRouterProvider).pop();
     await run(tester, 80, until: onCamera);
     expect(onCamera(), isTrue);
@@ -235,7 +235,7 @@ void main() {
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('纸有角落在屏幕上看不见的那一条里：提示"把整页拍进来"，不自动拍；按快门拍照，不播动画，直接进框题页', (
+  testWidgets('纸有角落在屏幕上看不见的那一条里：提示"把整页拍进来"，不自动拍；按快门拍照，不播动画，直接进拍题讲题页', (
     tester,
   ) async {
     detector.quad = cutOff;
@@ -248,7 +248,7 @@ void main() {
     await run(tester, 120, until: () => !onCamera(), real: slow);
     expect(camera.pictures, 1);
     expect(find.byType(ScanResultAnimation), findsNothing);
-    expect(h.location, AppRoutes.crop);
+    expect(h.location, AppRoutes.solve);
     final result = events.named('scan_result').single;
     expect(result['trigger'], 'manual');
     expect(result['played'], isFalse);
@@ -265,7 +265,7 @@ void main() {
     await run(tester, 80, until: animating, real: slow);
     expect(find.byType(ScanResultAnimation), findsOneWidget);
     await run(tester, 120, until: () => !onCamera(), real: slow);
-    expect(h.location, AppRoutes.crop);
+    expect(h.location, AppRoutes.solve);
     final result = events.named('scan_result').single;
     expect(result['trigger'], 'manual');
     expect(result['played'], isTrue);
@@ -292,13 +292,13 @@ void main() {
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('开着"减少动态效果"：自动拍以后不播动画，也不闪，直接进框题页', (tester) async {
+  testWidgets('开着"减少动态效果"：自动拍以后不播动画，也不闪，直接进拍题讲题页', (tester) async {
     disableAnimationsFor(tester);
     await open(tester);
     await run(tester, 120, until: () => !onCamera(), real: slow);
     expect(camera.pictures, 1);
     expect(find.byType(ScanResultAnimation), findsNothing);
-    expect(h.location, AppRoutes.crop);
+    expect(h.location, AppRoutes.solve);
     expect(events.named('scan_result').single['played'], isFalse);
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));

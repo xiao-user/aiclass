@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,6 +18,8 @@ import '../domain/capture_models.dart';
 enum CaptureStage {
   idle,
   preparing,
+
+  /// 照片准备好了、框好了，等着矫正（框题页在这个阶段）。
   ready,
   processing,
   recognizing,
@@ -23,7 +27,7 @@ enum CaptureStage {
   failed,
 }
 
-/// 拍题流程（相机 → 框题 →〔整页：选题〕→ 确认）跨多个页面共享的状态。
+/// 拍题流程（相机 → 拍题讲题页；只有「按单题重新框」会经过框题页）跨页面共享的状态。
 ///
 /// 没用 freezed：里面有大块图片字节，按值比较代价太高，这里按引用比较即可。
 class CaptureFlowState {
@@ -33,12 +37,9 @@ class CaptureFlowState {
     this.source,
     this.prepared,
     this.quad,
-    this.autoFramed = false,
     this.processed,
     this.recognized = const [],
     this.page,
-    this.preview,
-    this.selectedIndex = 0,
     this.sampleProblemId,
     this.error,
   });
@@ -49,46 +50,59 @@ class CaptureFlowState {
   final PreparedImage? prepared;
   final Quad? quad;
 
-  /// 框选来自自动找边（框题页据此提示"已自动框出整页"）。
-  final bool autoFramed;
+  /// 矫正、压缩后上传的那张图：拍题讲题页一打开左边显示的就是它。
   final ProcessedImage? processed;
   final List<RecognizedProblem> recognized;
 
-  /// 网关矫正后的整页（整页模式）。
+  /// 网关矫正后的整页（整页模式）。有它时各题的位置相对于它。
   final RecognizedPage? page;
-
-  /// 确认页左侧显示的图：整页模式下是选中的这道题裁出来的图，否则为 null（用上传的图）。
-  final Uint8List? preview;
-  final int selectedIndex;
   final String? sampleProblemId;
   final AppException? error;
 
   List<Problem> get problems => [for (final r in recognized) r.problem];
 
-  RecognizedProblem? get selected =>
-      selectedIndex < recognized.length ? recognized[selectedIndex] : null;
-
-  Problem? get selectedProblem => selected?.problem;
-
-  /// 选题页上显示的整页：优先用网关矫正后的，否则用上传的那张。
+  /// 拍题讲题页左边显示的整页：识别结果出来后用网关矫正的那张（题的位置相对于它），
+  /// 之前用上传的那张。
   Uint8List? get pageBytes => page?.bytes ?? processed?.bytes;
+
+  Size? get pageSize {
+    final page = this.page;
+    if (page != null) {
+      return Size(page.width.toDouble(), page.height.toDouble());
+    }
+    final processed = this.processed;
+    if (processed != null) {
+      return Size(processed.width.toDouble(), processed.height.toDouble());
+    }
+    return null;
+  }
+
+  /// 相机、相册的照片质量不合格（糊、暗、过曝）：拍题讲题页顶上提示重拍。
+  /// 手写、示例题目不查。
+  ImageQuality? get poorQuality {
+    final quality = processed?.quality;
+    final checked =
+        source == CaptureSource.camera || source == CaptureSource.gallery;
+    return checked && quality != null && !quality.acceptable ? quality : null;
+  }
 
   bool get busy =>
       stage == CaptureStage.preparing ||
       stage == CaptureStage.processing ||
       stage == CaptureStage.recognizing;
 
+  /// 照片是相机拍的或相册选的：拍题讲题页有「重拍」。手写、示例题目没有照片可重拍。
+  bool get canRetake =>
+      source == CaptureSource.camera || source == CaptureSource.gallery;
+
   CaptureFlowState copyWith({
     CaptureStage? stage,
     CaptureMode? mode,
-    PreparedImage? prepared,
     Quad? quad,
-    bool? autoFramed,
+    PreparedImage? prepared,
     ProcessedImage? processed,
     List<RecognizedProblem>? recognized,
     RecognizedPage? page,
-    Uint8List? preview,
-    int? selectedIndex,
     AppException? error,
   }) {
     return CaptureFlowState(
@@ -97,12 +111,9 @@ class CaptureFlowState {
       source: source,
       prepared: prepared ?? this.prepared,
       quad: quad ?? this.quad,
-      autoFramed: autoFramed ?? this.autoFramed,
       processed: processed ?? this.processed,
       recognized: recognized ?? this.recognized,
       page: page ?? this.page,
-      preview: preview ?? this.preview,
-      selectedIndex: selectedIndex ?? this.selectedIndex,
       sampleProblemId: sampleProblemId,
       error: error,
     );
@@ -117,24 +128,37 @@ final captureFlowProvider =
 class CaptureFlowController extends Notifier<CaptureFlowState> {
   final _log = AppLogger.get('capture');
 
+  /// 每次重新开始（拍了新的一张、重拍、reset）加一：上一张照片还在途中的矫正、识别、裁图
+  /// 回来时对不上了，结果丢掉，不能写到新的流程里。
+  int _generation = 0;
+
   @override
   CaptureFlowState build() => const CaptureFlowState();
 
   Analytics get _analytics => ref.read(analyticsProvider);
 
-  /// 重新开始拍题。
-  void reset() => state = const CaptureFlowState();
+  bool _current(int generation) => ref.mounted && generation == _generation;
 
-  /// 载入一张原始图片（拍照、相册、手写、演示图片）。
+  /// 重新开始拍题。
+  void reset() {
+    _generation++;
+    state = const CaptureFlowState();
+  }
+
+  /// 拍了一张照片（相机、相册、手写、演示图片）：找纸张四角 → 矫正 → 开始识别（capture.md「拍题流程」）。
   ///
-  /// 拍照、相册导入按整页处理（capture.md「入口与模式」）：自动找纸张四角，找不到时
-  /// 用相机预览里最后一次找到的位置 [live]。手写和示例题目是单题。
-  Future<bool> load(
+  /// 返回 true 表示矫正好了，可以进拍题讲题页；识别在后台继续，进度和结果由页面看 [state]。
+  /// 找边、矫正失败返回 false，错误在 [CaptureFlowState.error]。
+  ///
+  /// 拍照、相册导入按整页处理：自动找纸张四角，找不到时用相机预览里最后一次找到的位置
+  /// [live]，再找不到就整张照片。手写和示例题目是单题，整张图就是这一页。
+  Future<bool> begin(
     Uint8List raw,
     CaptureSource source, {
     String? sampleProblemId,
     LiveDocument? live,
   }) async {
+    final generation = ++_generation;
     final mode = switch (source) {
       CaptureSource.handwriting || CaptureSource.sample => CaptureMode.single,
       CaptureSource.camera || CaptureSource.gallery => CaptureMode.page,
@@ -149,26 +173,20 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
       'source': source.name,
       'mode': mode.name,
     });
+    final pipeline = ref.read(imagePipelineProvider);
     try {
-      final prepared = await ref
-          .read(imagePipelineProvider)
-          .prepare(raw, detectDocument: mode == CaptureMode.page);
+      final prepared = await pipeline.prepare(
+        raw,
+        detectDocument: mode == CaptureMode.page,
+      );
+      if (!_current(generation)) return false;
       final detected =
           prepared.document ??
           (live != null && live.fits(prepared.aspectRatio) ? live.quad : null);
       state = state.copyWith(
         stage: CaptureStage.ready,
         prepared: prepared,
-        quad: switch ((source, mode)) {
-          (CaptureSource.handwriting, _) => Quad.inset(
-            horizontal: 0,
-            vertical: 0,
-          ),
-          (_, CaptureMode.page) =>
-            detected ?? Quad.inset(horizontal: 0, vertical: 0),
-          _ => Quad.inset(),
-        },
-        autoFramed: detected != null,
+        quad: detected ?? Quad.inset(horizontal: 0, vertical: 0),
       );
       if (mode == CaptureMode.page) {
         _analytics.track('document_detect', {
@@ -178,57 +196,47 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
           'live_hint': live != null,
         });
       }
-      return true;
     } catch (error, stack) {
       _log.warning('prepare failed', error, stack);
-      state = state.copyWith(
-        stage: CaptureStage.failed,
-        error: AppException.from(error),
-      );
+      if (_current(generation)) {
+        state = state.copyWith(
+          stage: CaptureStage.failed,
+          error: AppException.from(error),
+        );
+      }
       return false;
     }
+    return _processAndRecognize(generation);
   }
 
-  void updateQuad(Quad quad) =>
-      state = state.copyWith(quad: quad, autoFramed: false);
+  /// 框题页（按单题重新框）确认：矫正，识别在后台开始。返回 true 可以进拍题讲题页。
+  Future<bool> submitCrop() => _processAndRecognize(_generation);
 
-  Future<void> rotate() async {
+  /// 矫正 + 质量检查，然后（不等结果）开始识别。
+  Future<bool> _processAndRecognize(int generation) async {
     final prepared = state.prepared;
     final quad = state.quad;
-    if (prepared == null || quad == null || state.busy) return;
-    state = state.copyWith(stage: CaptureStage.preparing);
+    if (prepared == null || quad == null) return false;
+    final pipeline = ref.read(imagePipelineProvider);
+    // 重新开始：上一次矫正、识别的结果（按单题重新框之后）不能留着
+    state = CaptureFlowState(
+      stage: CaptureStage.processing,
+      mode: state.mode,
+      source: state.source,
+      prepared: prepared,
+      quad: quad,
+      sampleProblemId: state.sampleProblemId,
+    );
     try {
-      final rotated = await ref
-          .read(imagePipelineProvider)
-          .rotateClockwise(prepared);
-      state = state.copyWith(
-        stage: CaptureStage.ready,
-        prepared: rotated,
-        quad: quad.rotatedClockwise(),
+      final processed = await pipeline.process(
+        prepared,
+        quad,
+        // 整页交给网关做方向和弯曲矫正，设备端不做增强，免得影响网关的处理
+        enhance:
+            state.mode == CaptureMode.single &&
+            state.source != CaptureSource.handwriting,
       );
-    } catch (error, stack) {
-      _log.warning('rotate failed', error, stack);
-      state = state.copyWith(stage: CaptureStage.ready);
-    }
-  }
-
-  /// 透视矫正 + 质量检查。返回的质量报告由页面决定是否提示重拍。
-  Future<ImageQuality?> process() async {
-    final prepared = state.prepared;
-    final quad = state.quad;
-    if (prepared == null || quad == null) return null;
-    state = state.copyWith(stage: CaptureStage.processing);
-    try {
-      final processed = await ref
-          .read(imagePipelineProvider)
-          .process(
-            prepared,
-            quad,
-            // 整页交给网关做方向和弯曲矫正，设备端不做增强，免得影响网关的处理
-            enhance:
-                state.mode == CaptureMode.single &&
-                state.source != CaptureSource.handwriting,
-          );
+      if (!_current(generation)) return false;
       state = state.copyWith(stage: CaptureStage.ready, processed: processed);
       final q = processed.quality;
       if (!q.acceptable) {
@@ -238,26 +246,56 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
           'overexposed': q.isOverexposed,
         });
       }
-      return q;
     } catch (error, stack) {
       _log.warning('process failed', error, stack);
+      if (_current(generation)) {
+        state = state.copyWith(
+          stage: CaptureStage.failed,
+          error: AppException.from(error),
+        );
+      }
+      return false;
+    }
+    unawaited(recognize());
+    return true;
+  }
+
+  void updateQuad(Quad quad) => state = state.copyWith(quad: quad);
+
+  Future<void> rotate() async {
+    final prepared = state.prepared;
+    final quad = state.quad;
+    if (prepared == null || quad == null || state.busy) return;
+    final pipeline = ref.read(imagePipelineProvider);
+    state = state.copyWith(stage: CaptureStage.preparing);
+    try {
+      final rotated = await pipeline.rotateClockwise(prepared);
+      if (!ref.mounted) return;
       state = state.copyWith(
-        stage: CaptureStage.failed,
-        error: AppException.from(error),
+        stage: CaptureStage.ready,
+        prepared: rotated,
+        quad: quad.rotatedClockwise(),
       );
-      return null;
+    } catch (error, stack) {
+      _log.warning('rotate failed', error, stack);
+      if (ref.mounted) state = state.copyWith(stage: CaptureStage.ready);
     }
   }
 
+  /// 识别矫正后的这张图（拍题讲题页一打开就在进行；识别失败时「重试」再调一次）。
   Future<bool> recognize() async {
     final processed = state.processed;
-    if (processed == null) return false;
+    if (processed == null || state.stage == CaptureStage.recognizing) {
+      return false;
+    }
+    final generation = _generation;
     // await 之后不能再用 ref（页面可能已关闭），依赖先取好
     final repository = ref.read(recognitionRepositoryProvider);
     final images = ref.read(problemImageStoreProvider);
     final saveImages = ref.read(preferencesProvider).saveProblemImages;
     final grade = ref.read(currentProfileProvider)?.grade;
     final mode = state.mode;
+    final sampleProblemId = state.sampleProblemId;
     state = state.copyWith(stage: CaptureStage.recognizing);
     final started = DateTime.now();
     try {
@@ -265,12 +303,16 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
         processed,
         mode: mode,
         grade: grade,
-        sampleProblemId: state.sampleProblemId,
+        sampleProblemId: sampleProblemId,
       );
-      // 单题：上传的图就是这道题；整页：等学生选了题再裁（见 choose）
+      if (result.problems.isEmpty) {
+        throw const RecognitionFailedException('no problem in image');
+      }
+      // 单题：上传的图就是这道题；整页：学生第一次选中哪道才裁哪道（见 choose）
       final imagePath = saveImages && mode == CaptureMode.single
           ? await images.save(processed.bytes)
           : null;
+      if (!_current(generation)) return false;
       state = state.copyWith(
         stage: CaptureStage.recognized,
         recognized: [
@@ -280,7 +322,6 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
             ),
         ],
         page: result.page,
-        selectedIndex: 0,
       );
       _analytics.track('recognition_result', {
         'success': true,
@@ -293,6 +334,7 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
       return true;
     } catch (error, stack) {
       _log.warning('recognition failed', error, stack);
+      if (!_current(generation)) return false;
       _analytics.track('recognition_result', {
         'success': false,
         'mode': mode.name,
@@ -305,70 +347,67 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
     }
   }
 
-  void select(int index) => state = state.copyWith(selectedIndex: index);
-
-  /// 整页模式：选中一道题，从整页裁出这道题的图（确认页显示、错题本保存）。
-  Future<void> choose(int index) async {
-    final chosen = index < state.recognized.length
-        ? state.recognized[index]
-        : null;
+  /// 整页模式第一次选中一道题：从整页裁出这道题的图，错题本保存、复习时看；只裁一次。
+  /// 返回带上图片路径的这道题（不用裁、裁失败时原样返回）。
+  Future<RecognizedProblem?> choose(int index) async {
+    if (index < 0 || index >= state.recognized.length) return null;
+    final chosen = state.recognized[index];
     final pageBytes = state.pageBytes;
-    if (chosen == null) return;
+    final region = chosen.region;
+    final saveImages = ref.read(preferencesProvider).saveProblemImages;
+    if (state.mode != CaptureMode.page ||
+        !saveImages ||
+        pageBytes == null ||
+        region == null ||
+        chosen.problem.imagePath != null) {
+      return chosen;
+    }
+    final generation = _generation;
     final pipeline = ref.read(imagePipelineProvider);
     final images = ref.read(problemImageStoreProvider);
-    final saveImages = ref.read(preferencesProvider).saveProblemImages;
-    _analytics.track('page_pick', {
-      'problem_count': state.recognized.length,
-      'index': index,
-    });
-    final region = chosen.region;
-    if (pageBytes == null || region == null) {
-      state = state.copyWith(selectedIndex: index);
-      return;
-    }
     try {
       final cropped = await pipeline.cropRegion(pageBytes, region);
-      final imagePath = saveImages ? await images.save(cropped) : null;
-      final recognized = [...state.recognized];
-      recognized[index] = chosen.withProblem(
-        chosen.problem.copyWith(imagePath: imagePath),
+      final imagePath = await images.save(cropped);
+      if (!_current(generation)) return chosen;
+      // 裁图的时候学生可能改了题干：在最新的这道题上带上图片路径
+      final latest = state.recognized[index];
+      final updated = latest.withProblem(
+        latest.problem.copyWith(imagePath: imagePath),
       );
       state = state.copyWith(
-        recognized: recognized,
-        selectedIndex: index,
-        preview: cropped,
+        recognized: [...state.recognized]..[index] = updated,
       );
+      return updated;
     } catch (error, stack) {
       // 裁图失败不影响讲题：没有题目图片而已
       _log.warning('crop failed', error, stack);
-      state = state.copyWith(selectedIndex: index);
+      return chosen;
     }
   }
 
-  /// 整页切错了：用同一张照片改成单题模式重新框（capture.md「整页的上传、切题和选题」）。
+  /// 整页切错了：用同一张照片改成单题模式重新框（capture.md「按单题重新框」）。
+  ///
+  /// 原来的识别结果先留着：框题页盖上来的过渡里拍题讲题页还在下面，不能闪成空的；
+  /// 框题页确认（[submitCrop]）时才整个换掉。
   void recropAsSingle() {
-    final prepared = state.prepared;
-    if (prepared == null) return;
-    state = CaptureFlowState(
+    if (state.prepared == null) return;
+    _generation++;
+    state = state.copyWith(
       stage: CaptureStage.ready,
       mode: CaptureMode.single,
-      source: state.source,
-      prepared: prepared,
       quad: Quad.inset(),
-      sampleProblemId: state.sampleProblemId,
     );
     _analytics.track('page_recrop_single', {});
   }
 
-  /// 学生修改识别出的题干。
-  void editSelectedStem(String stem) {
-    final selected = state.selected;
-    if (selected == null) return;
-    final recognized = [...state.recognized];
-    recognized[state.selectedIndex] = selected.withProblem(
-      selected.problem.copyWith(stem: stem),
+  /// 学生修改识别出的第 [index] 道题的题干。
+  void editStem(int index, String stem) {
+    if (index < 0 || index >= state.recognized.length) return;
+    final current = state.recognized[index];
+    state = state.copyWith(
+      recognized: [...state.recognized]
+        ..[index] = current.withProblem(current.problem.copyWith(stem: stem)),
     );
-    state = state.copyWith(recognized: recognized);
     _analytics.track('confirm_edit', {'chars': stem.length});
   }
 }

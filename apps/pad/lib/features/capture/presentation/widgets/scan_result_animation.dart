@@ -52,8 +52,8 @@ class ShutterFlash extends StatelessWidget {
 /// 2. **文稿滤镜**：一道亮线从上扫到下，扫过的地方变成白底黑字
 /// 3. **收缩**：带着圆角缩小，落到 [thumbnail]（相册入口的位置，左下角），周围的画面恢复
 ///
-/// 动画只是给学生看这一页扫出来是什么样；纸的四个角是预览里标出的那一组，和框题页在照片上
-/// 重新找出的可能略有出入，不准到框题页再拖。
+/// 动画只是给学生看这一页扫出来是什么样；纸的四个角是预览里标出的那一组，和拍完以后在照片上
+/// 重新找出的可能略有出入，动画之后左边显示的整页以后者为准。
 /// 开着"减少动态效果"时不播放，直接调用 [onDone]。
 class ScanResultAnimation extends StatefulWidget {
   const ScanResultAnimation({

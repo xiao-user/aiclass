@@ -320,7 +320,9 @@ class TutorController extends Notifier<TutorViewState> {
       'variant_correct': outcome.variantCorrect,
     });
     final record = MistakeRules.shouldRecord(outcome);
-    if (record) {
+    // 学生在拍题讲题页已经把这道题存入错题本了（记着这次讲题的编号）：不再重复记一条
+    final existing = await _hasMistakeOf(mistakes, session.id);
+    if (record && !existing) {
       await mistakes.save(
         MistakeRules.fromSession(session, outcome, now: _now),
       );
@@ -328,7 +330,23 @@ class TutorController extends Notifier<TutorViewState> {
     }
     await _recordEvidence(learning, session, outcome);
     await preferences.update((p) => p.copyWith(demoTried: true));
-    if (ref.mounted) state = state.copyWith(recordedMistake: record);
+    if (ref.mounted) {
+      state = state.copyWith(recordedMistake: record || existing);
+    }
+  }
+
+  /// 错题本里已经有这次讲题的错题。查不出来不影响讲题，按没有算。
+  Future<bool> _hasMistakeOf(
+    MistakeRepository mistakes,
+    String sessionId,
+  ) async {
+    try {
+      final all = await mistakes.getAll();
+      return all.any((entry) => entry.sessionId == sessionId);
+    } on Object catch (error, stack) {
+      _log.warning('check existing mistake failed', error, stack);
+      return false;
+    }
   }
 
   /// 讲题的结果也是学情的证据（docs/product/04-learning-system.md 第 4 节）：

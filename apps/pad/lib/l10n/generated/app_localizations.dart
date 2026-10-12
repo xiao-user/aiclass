@@ -730,24 +730,6 @@ abstract class AppLocalizations {
   /// **'拖动四个角，把题目框进来'**
   String get cropHint;
 
-  /// No description provided for @cropTitlePage.
-  ///
-  /// In zh, this message translates to:
-  /// **'框出整页'**
-  String get cropTitlePage;
-
-  /// No description provided for @cropHintPage.
-  ///
-  /// In zh, this message translates to:
-  /// **'拖动四个角，对准纸张的边'**
-  String get cropHintPage;
-
-  /// No description provided for @cropAutoFramed.
-  ///
-  /// In zh, this message translates to:
-  /// **'已自动框出整页，不准的话拖动四个角调整'**
-  String get cropAutoFramed;
-
   /// No description provided for @cropRotate.
   ///
   /// In zh, this message translates to:
@@ -766,137 +748,131 @@ abstract class AppLocalizations {
   /// **'确认'**
   String get cropConfirm;
 
-  /// No description provided for @qualityBlurryTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'照片有点糊'**
-  String get qualityBlurryTitle;
-
-  /// No description provided for @qualityLightingTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'光线不太好'**
-  String get qualityLightingTitle;
-
-  /// No description provided for @qualityMessage.
-  ///
-  /// In zh, this message translates to:
-  /// **'重拍一张会识别得更准。也可以先用这张试试。'**
-  String get qualityMessage;
-
-  /// No description provided for @qualityRetake.
-  ///
-  /// In zh, this message translates to:
-  /// **'重拍'**
-  String get qualityRetake;
-
-  /// No description provided for @qualityUseAnyway.
-  ///
-  /// In zh, this message translates to:
-  /// **'仍然使用'**
-  String get qualityUseAnyway;
-
-  /// No description provided for @confirmTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'确认题目'**
-  String get confirmTitle;
-
-  /// No description provided for @confirmRecognized.
-  ///
-  /// In zh, this message translates to:
-  /// **'识别结果'**
-  String get confirmRecognized;
-
-  /// No description provided for @confirmBankHit.
-  ///
-  /// In zh, this message translates to:
-  /// **'已找到这道题'**
-  String get confirmBankHit;
-
-  /// No description provided for @confirmEdit.
-  ///
-  /// In zh, this message translates to:
-  /// **'修改文字'**
-  String get confirmEdit;
-
-  /// No description provided for @confirmEditTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'修改题目文字'**
-  String get confirmEditTitle;
-
-  /// No description provided for @confirmEditHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'公式写在两个 \$ 之间，例如 \$x^2 + 1\$'**
-  String get confirmEditHelper;
-
-  /// No description provided for @confirmCheckHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'对照原图检查一下，识别错的地方可以修改。'**
-  String get confirmCheckHint;
-
-  /// No description provided for @confirmMultipleProblems.
-  ///
-  /// In zh, this message translates to:
-  /// **'拍到了 {count} 道题，选择要问的那一道'**
-  String confirmMultipleProblems(int count);
-
-  /// No description provided for @confirmSaveOnly.
-  ///
-  /// In zh, this message translates to:
-  /// **'只保存到错题本'**
-  String get confirmSaveOnly;
-
-  /// No description provided for @confirmStartTutor.
-  ///
-  /// In zh, this message translates to:
-  /// **'开始讲题'**
-  String get confirmStartTutor;
-
-  /// No description provided for @confirmSavedToMistakes.
-  ///
-  /// In zh, this message translates to:
-  /// **'已保存到错题本'**
-  String get confirmSavedToMistakes;
-
-  /// No description provided for @confirmNeedsReview.
-  ///
-  /// In zh, this message translates to:
-  /// **'有些地方可能没认清，对照原图看一眼题目对不对'**
-  String get confirmNeedsReview;
-
-  /// No description provided for @pickTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'选一道题'**
-  String get pickTitle;
-
-  /// No description provided for @pickHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'点框里或右边列表中你想问的那道题'**
-  String get pickHint;
-
-  /// No description provided for @pickQuestionLabel.
+  /// No description provided for @solveQuestionName.
   ///
   /// In zh, this message translates to:
   /// **'第 {label} 题'**
-  String pickQuestionLabel(String label);
+  String solveQuestionName(String label);
 
-  /// No description provided for @pickQuestionUnnumbered.
+  /// No description provided for @solveQuestionUnnumbered.
   ///
   /// In zh, this message translates to:
   /// **'第 {index} 道'**
-  String pickQuestionUnnumbered(int index);
+  String solveQuestionUnnumbered(int index);
 
-  /// No description provided for @pickRecropSingle.
+  /// No description provided for @solveTabDone.
   ///
   /// In zh, this message translates to:
-  /// **'切得不对？按单题重新框'**
-  String get pickRecropSingle;
+  /// **'{name}，已讲完'**
+  String solveTabDone(String name);
+
+  /// No description provided for @solvePageImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'整页图片，点上面的题框可以选中一道题'**
+  String get solvePageImage;
+
+  /// No description provided for @solveRetake.
+  ///
+  /// In zh, this message translates to:
+  /// **'重拍'**
+  String get solveRetake;
+
+  /// No description provided for @solveRecropSingle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按单题重新框'**
+  String get solveRecropSingle;
+
+  /// No description provided for @solveShowPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开整页'**
+  String get solveShowPage;
+
+  /// No description provided for @solveHidePage.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起整页'**
+  String get solveHidePage;
+
+  /// No description provided for @solveResultTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别结果'**
+  String get solveResultTitle;
+
+  /// No description provided for @solveBankHit.
+  ///
+  /// In zh, this message translates to:
+  /// **'已找到这道题'**
+  String get solveBankHit;
+
+  /// No description provided for @solveNeedsReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'有些地方可能没认清，看一眼题目对不对'**
+  String get solveNeedsReview;
+
+  /// No description provided for @solveEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'改一下'**
+  String get solveEdit;
+
+  /// No description provided for @solveEditTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改题目文字'**
+  String get solveEditTitle;
+
+  /// No description provided for @solveEditHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'公式写在两个 \$ 之间，例如 \$x^2 + 1\$。改完这道题会重新开始讲。'**
+  String get solveEditHelper;
+
+  /// No description provided for @solveSaveMistake.
+  ///
+  /// In zh, this message translates to:
+  /// **'存入错题本'**
+  String get solveSaveMistake;
+
+  /// No description provided for @solveSavedMistake.
+  ///
+  /// In zh, this message translates to:
+  /// **'已存入错题本'**
+  String get solveSavedMistake;
+
+  /// No description provided for @solveQualityBlurry.
+  ///
+  /// In zh, this message translates to:
+  /// **'照片有点糊，重拍会更准'**
+  String get solveQualityBlurry;
+
+  /// No description provided for @solveQualityLighting.
+  ///
+  /// In zh, this message translates to:
+  /// **'光线不太好，重拍会更准'**
+  String get solveQualityLighting;
+
+  /// No description provided for @solveEnded.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题的讲题已结束'**
+  String get solveEnded;
+
+  /// No description provided for @solveRestart.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新讲这道题'**
+  String get solveRestart;
+
+  /// No description provided for @solveNextQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一题'**
+  String get solveNextQuestion;
 
   /// No description provided for @handwriteTitle.
   ///

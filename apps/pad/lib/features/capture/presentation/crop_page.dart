@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,11 +6,10 @@ import '../../../app/router/app_routes.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
-import '../domain/capture_models.dart';
 import 'capture_flow_controller.dart';
 import 'widgets/quad_editor.dart';
 
-/// 框题页：拖动四个角框出题目，确认后做透视矫正和识别。
+/// 框题页：只有「按单题重新框」会到这里。拖动四个角框出这道题，确认后做透视矫正，进拍题讲题页识别。
 class CropPage extends ConsumerStatefulWidget {
   const CropPage({super.key});
 
@@ -22,97 +19,20 @@ class CropPage extends ConsumerStatefulWidget {
 
 class _CropPageState extends ConsumerState<CropPage> {
   int _cornerMoves = 0;
-  bool _slow = false;
-  Timer? _slowTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    // 整页模式自动找到了纸张四角：告诉学生"已经帮你框好了"
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !ref.read(captureFlowProvider).autoFramed) return;
-      showAppToast(
-        context,
-        context.l10n.cropAutoFramed,
-        tone: AppTone.brand,
-        icon: AppIcons.ai,
-      );
-    });
-  }
-
-  @override
-  void dispose() {
-    _slowTimer?.cancel();
-    super.dispose();
-  }
 
   Future<void> _confirm() async {
     final flow = ref.read(captureFlowProvider.notifier);
-    final l10n = context.l10n;
-    final state = ref.read(captureFlowProvider);
     ref.read(analyticsProvider).track('crop_confirm', {
       'corner_moves': _cornerMoves,
     });
-
-    final quality = await flow.process();
+    // 矫正好了就进拍题讲题页，识别在那边继续；这一页不留在返回栈里（返回直接回到相机）
+    final ok = await flow.submitCrop();
     if (!mounted) return;
-    if (quality == null) {
+    if (ok) {
+      context.pushReplacement(AppRoutes.solve);
+    } else {
       _showError();
-      return;
     }
-    final checkQuality =
-        state.source == CaptureSource.camera ||
-        state.source == CaptureSource.gallery;
-    if (checkQuality && !quality.acceptable) {
-      // 点遮罩关掉弹窗按"重拍"处理（返回 null），所以这里不用 showAppConfirm
-      final useAnyway = await showAppDialog<bool>(
-        context: context,
-        builder: (context) => AppDialog(
-          icon: AppIcons.blur,
-          tone: AppTone.hint,
-          title: quality.isBlurry
-              ? l10n.qualityBlurryTitle
-              : l10n.qualityLightingTitle,
-          message: l10n.qualityMessage,
-          actions: [
-            AppButton.text(
-              onPressed: () => Navigator.pop(context, true),
-              label: l10n.qualityUseAnyway,
-            ),
-            AppButton.primary(
-              size: AppButtonSize.medium,
-              onPressed: () => Navigator.pop(context, false),
-              label: l10n.qualityRetake,
-            ),
-          ],
-        ),
-      );
-      if (!mounted) return;
-      if (useAnyway != true) {
-        context.pop();
-        return;
-      }
-    }
-
-    _slowTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _slow = true);
-    });
-    final ok = await flow.recognize();
-    _slowTimer?.cancel();
-    if (!mounted) return;
-    setState(() => _slow = false);
-    if (!ok) {
-      _showError();
-      return;
-    }
-    final result = ref.read(captureFlowProvider);
-    if (result.mode == CaptureMode.page && result.recognized.length > 1) {
-      await context.push(AppRoutes.pick);
-      return;
-    }
-    // 整页只认出一道题：跳过选题页，直接裁出这道题
-    if (result.mode == CaptureMode.page) await flow.choose(0);
-    if (mounted) await context.push(AppRoutes.confirm);
   }
 
   void _showError() {
@@ -134,11 +54,10 @@ class _CropPageState extends ConsumerState<CropPage> {
     final flow = ref.read(captureFlowProvider.notifier);
     final prepared = state.prepared;
     final quad = state.quad;
-    final page = state.mode == CaptureMode.page;
 
     return AppDarkScope(
       child: AppScaffold(
-        title: Text(page ? l10n.cropTitlePage : l10n.cropTitle),
+        title: Text(l10n.cropTitle),
         actions: [
           AppIconButton(
             tooltip: l10n.cropRotate,
@@ -163,26 +82,14 @@ class _CropPageState extends ConsumerState<CropPage> {
                   onCornerMoved: () => _cornerMoves++,
                 ),
               ),
-            if (state.busy)
-              BusyOverlay(
-                message: switch (state.stage) {
-                  CaptureStage.recognizing when page =>
-                    l10n.captureRecognizingPage,
-                  CaptureStage.recognizing when _slow =>
-                    l10n.captureRecognizingSlow,
-                  CaptureStage.recognizing => l10n.captureRecognizing,
-                  _ => l10n.captureProcessing,
-                },
-              ),
+            if (state.busy) BusyOverlay(message: l10n.captureProcessing),
           ],
         ),
         bottomBar: AppActionBar(
           // 用 Builder 取到上面 Theme(dark) 的文字样式，否则会用到外层浅色主题的深色字
           leading: Builder(
-            builder: (context) => Text(
-              page ? l10n.cropHintPage : l10n.cropHint,
-              style: context.textStyles.bodyMedium,
-            ),
+            builder: (context) =>
+                Text(l10n.cropHint, style: context.textStyles.bodyMedium),
           ),
           actions: [
             AppButton.outline(
