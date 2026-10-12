@@ -116,7 +116,8 @@ app  →  features  →  shared  →  design_system / core
 | `/onboarding` | 首次引导 | 根 |
 | `/home` | 首页 | 标签 0 |
 | `/home/capture`（`?source=gallery`） | 相机 | 根（全屏） |
-| `/home/crop`、`/home/confirm` | 框题、确认 | 根（全屏） |
+| `/home/solve` | 拍题讲题页（整页图 + 题号条 + 识别结果 + 讲题，一页到底） | 根（全屏） |
+| `/home/crop` | 框题（只有「按单题重新框」会进来） | 根（全屏） |
 | `/home/handwrite` | 手写提问 | 根（全屏） |
 | `/home/tutor/:sessionId` | 引导讲题 | 根（全屏） |
 | `/home/diagnosis` | 知识诊断 | 根（全屏） |
@@ -133,13 +134,13 @@ app  →  features  →  shared  →  design_system / core
 | `/review`、`/review/session` | 老的复习入口，重定向到 `/practice?tab=review`、`/practice/review-session` | — |
 
 - 全屏流程和所有**功能区**挂在所属标签下，但 `parentNavigatorKey` 指向根导航器：盖住坞，返回时回到原来的标签，枢纽页的状态原样保留（五个分支的导航器同时挂载，由 `HubPager` 摆放：`StatefulShellRoute` 的 `navigatorContainerBuilder`）；五个枢纽页是标签的根页面，深色、不滚动（[06-hub-style.md](../product/06-hub-style.md)）
-- 流程内部前进用 `push`（保留返回路径）；流程结束用 `go`（例如确认页 → 讲题，返回直接回首页）
+- 流程内部前进用 `push`（保留返回路径）；流程结束用 `go`（例如讲完「再拍一道」回相机页）；拍题的几页之间用 `pushReplacement`（相机 → 拍题讲题页 →「按单题重新框」的框题页 → 拍题讲题页：框题页和旧的拍题讲题页都被替换，返回直接回相机页）
 - 主导航 5 个标签：首页 / 练习 / 图谱 / 错题本 / 我的（底部的坞，也可以左右滑动切换；坞里没有拍题球）
 - 守卫（`app_router.dart` 的 `redirect`）：没有学生档案 → 首次引导；家长模式未验证 → PIN 页；老的复习地址 → 练习页。档案和家长验证状态变化时通过 `refreshListenable` 重新执行守卫
 
 ## 6. 数据流：以引导讲题为例
 
-1. 确认页调用 `TutorSessionRepository.create(problem)`，在本地建一个空会话，然后 `go('/home/tutor/<id>')`
+1. 拍题讲题页（或讲题入口，如练习的「AI 带我做这题」）调用 `TutorSessionRepository.create(problem)`，在本地建一个空会话；讲题页 `go('/home/tutor/<id>')`，拍题讲题页则在页面里直接用 `tutorControllerProvider(sessionId)` 渲染
 2. `TutorController` 读取会话：
    - 没有任何回合 → `TutorRepository.startSession()`
    - 已有回合（退出后回来） → `restore()`，界面直接显示保存的对话
@@ -149,7 +150,7 @@ app  →  features  →  shared  →  design_system / core
 6. `turn_completed` 带有 `outcome` 时讲题结束：按 `MistakeRules` 决定是否写入错题本 → sembast 的查询流通知错题本、复习、首页自动更新
 
 ```
-确认页 ──create──▶ 本地会话 ──▶ TutorController ──startSession / sendInput──▶ TutorRepository
+拍题讲题页 / 入口 ──create──▶ 本地会话 ──▶ TutorController ──startSession / sendInput──▶ TutorRepository
                                    ▲                                             │
                                    └──── TurnAssembler.apply ◀── Stream<TutorEvent>
                                    │

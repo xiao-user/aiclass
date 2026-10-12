@@ -200,7 +200,7 @@
 - 页面里不写 `Curves.xxx`，不写动画用的 `Duration(milliseconds: …)`
 - **尊重系统"减少动态效果"**：开启时所有时长为 0（`context.motion(d)`）
 - 不做循环动画（加载指示除外）、不做闪烁（频率 < 3 Hz）；答错不做惩罚性的动画：选项块变珊瑚橙、轻轻抖一下（4 次衰减，400 ms），**不用红、不打叉、不吓人**
-- 动效的零件在 `design_system/motion/`：`PressDepth`（按压下沉）、`Shake`、`PopIn`、`StaggerIn`、`CountUp`、`DrawCheck`、`ConfettiBurst`；全部读取"减少动态效果"（弹簧和回弹降级为直接到位，彩纸、抖动取消）。`PopIn` 和 `StaggerIn` 有 `play` 参数：只在第一次构建时看它，`false` 就直接显示、不做动画（恢复会话、往回滚动时已有的内容不该重播）
+- 动效的零件在 `design_system/motion/`：`PressDepth`（按压下沉）、`Shake`、`PopIn`、`StaggerIn`、`CountUp`、`DrawCheck`、`ConfettiBurst`、`FlippingBook`（等 AI 的加载动画，第 3.3 节）；全部读取"减少动态效果"（弹簧和回弹降级为直接到位，彩纸、抖动取消）。`PopIn` 和 `StaggerIn` 有 `play` 参数：只在第一次构建时看它，`false` 就直接显示、不做动画（恢复会话、往回滚动时已有的内容不该重播）
 - 页面过渡：Android 及其他平台用统一的"淡入 + 轻微上移"，250 ms；iOS 保留系统的滑动返回手势（学生习惯右滑返回，不能拿掉）
 
 ### 2.7 层级（阴影）
@@ -285,6 +285,7 @@
 | `StepNumber` | 步骤序号：28 见方的品牌浅底圆点，里面是数字 |
 | `AppAvatar` | 学生头像：昵称首字，品牌蓝浅底 |
 | `LoadingView` / `EmptyView` / `ErrorView` | 页面状态。空状态：语气色圆底图标 + 一句说明 + 一个行动按钮；错误状态用 `hint` 语气 |
+| `ThinkingView` / `FlippingBook` | **等 AI 的整页等待**（识别整页、备课，要等好几秒的那种；短的加载仍用 `LoadingView`）。`FlippingBook` 是自绘的翻页的书（`CustomPainter` + 一个 `Ticker`，纯 Dart，没有美术资源也没有动画库）：摊开的书，两页错开半拍轮流翻，一直翻；`expanded: true` 时书页从翻动的两页里一层层分出来，展开成七页半透明的扇面，慢慢扫过去（同一本书接着翻，页子逐渐散开，不重来；改回 false 则收拢）。出现时从 55% 弹簧（`snappy`）弹到 100%，同时淡入，**一出现就在翻**。封面的薄荷到水青渐变取 `HubPalette.actionTop / actionBottom`，纸色和字色跟随主题；画面宽默认 `AppSizes.loadingBook`（208），高是宽 × `FlippingBook.aspect`（0.9）。`ThinkingView(message, deep)` = 一本书 + 一句说明（交叉淡入新的一句），`deep` 就是 `expanded`：等了约 3 秒还没好再改成 true；地方不够时书自己缩小（字号放大到 130% 也不溢出）。"减少动态效果"时是一张静止的画（书摊开、一页翻到半空；展开是定格的扇面）；读屏读说明文字（`liveRegion`）。**这是全 App 唯一允许循环的装饰性动画**（加载指示的一种），不要用在不需要等的地方 |
 | `BusyOverlay` | 盖住内容区的"处理中"遮罩（识别题目、处理图片），挡住下面的点击；底色取当前主题的页面底色 |
 | `PinPad` | 数字 PIN 盘 |
 
@@ -309,6 +310,7 @@
 | `MilestoneBadge` | 里程碑徽章，见第 5 节 |
 | `MasteryRing` | 掌握度环：从旧值弹簧式填充到新值，中间的百分比同步滚动（`CountUp`）；`value` 为 null 表示还没有作答（空环）；`child` 可以换掉中间的内容（结果页的"3/4"、图谱节点的状态图标） |
 | `SegmentedProgress` | 一组练习的分段进度：每题一格，做完变色（独立答对绿、带帮助琥珀、答错珊瑚橙、跳过灰），格子填满时弹簧式冲进去 |
+| `AppQuestionTabs` | 题号条（拍题讲题页的顶栏）：每道题一个胶囊（`QuestionTab`：题号 `label`、选中时的完整名字 `selectedLabel`、`done`、读屏文字 `semanticsLabel`）。选中的展开写完整名字（"第 3 题"，品牌浅底 + 品牌色字），其余只写题号（中性底）；讲完的带 ✓（成功色）；放不下时横向滚动，选中的自动滚到看得见；点一下 `onSelected(index)`。**切换没有声音**（读题、浏览是安静的）；每个胶囊视觉高 40、触控 48；读屏读"第 3 题，已讲完"并标出选中；开了"减少动态效果"时展开 / 滚动不做动画 |
 | `AppFeedbackBar` | 判分后从底部弹簧升起的反馈条：图标 + 标题 + 正文 + 按钮；答对成功语气、答错纠正语气 |
 | `ConfettiBurst` | 彩纸：约 30 片（深色主题 15 片），带重力，1.4 s 落尽；**只用在一组做完且大体做对、或知识点真正掌握的时刻**（0 分也放彩纸是敷衍） |
 
