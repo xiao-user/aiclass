@@ -1,11 +1,16 @@
 """识题接口：用预设版面（真实 PP-StructureV3 输出）走完整流水线。"""
 
+import json
 from pathlib import Path
 
-from aigateway.harness.models import ModelRouter
-from aigateway.main import create_app
-from aigateway.recognition.engines import FakeEngine
+import cv2
+import numpy as np
 
+from aigateway.harness.models import ModelRouter, ScriptedModel, Tier
+from aigateway.main import create_app
+from aigateway.recognition.engines import FakeEngine, FakeLineEngine
+
+from ..recognition.samples import HEIGHT, LINES, MODEL_READ, WIDTH
 from .helpers import client_for
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -66,3 +71,24 @@ async def test_single_mode_does_not_ask_engine_to_rectify(settings):
     async with client_for(app) as client:
         await upload(client, mode="single")
     assert app.state.container.engine.calls == [False]
+
+
+async def test_vlm_page_regions_are_refined_with_text_lines(settings):
+    # 模型把题 1 的框估偏了（偏下 6% 页高）；文字行引擎读到的位置是准的
+    model = ScriptedModel([json.dumps(MODEL_READ, ensure_ascii=False)], name="test:vision")
+    app = create_app(
+        settings.model_copy(update={"ocr_engine": "vlm"}),
+        router=ModelRouter({Tier.vision: [model]}),
+        lines=FakeLineEngine(LINES),
+    )
+    page = cv2.imencode(".png", np.full((HEIGHT, WIDTH, 3), 255, dtype=np.uint8))[1].tobytes()
+
+    async with client_for(app) as client:
+        health = (await client.get("/healthz")).json()
+        response = await upload(client, data=page)
+
+    assert health["ocr"]["lines"] == "fake-lines"
+    first, second = (p["recognition"]["region"] for p in response.json()["problems"])
+    # 区域是相对页面的 0～1：题 1 的文字在 100～162 / 1400，框拉回去包住它
+    assert first["y"] <= 100 / HEIGHT and first["y"] + first["height"] >= 162 / HEIGHT
+    assert second["y"] <= 330 / HEIGHT and second["y"] + second["height"] >= 392 / HEIGHT

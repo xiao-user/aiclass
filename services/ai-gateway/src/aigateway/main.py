@@ -27,7 +27,13 @@ from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
 from .ops import RateLimiter, ReviewLog, UsageMeter
 from .practice import TAGS_FILE, HintService, PracticeService, load_blocked, load_skill_tags
-from .recognition.engines import DocumentEngine, FakeEngine, PaddleEngine
+from .recognition.engines import (
+    DocumentEngine,
+    FakeEngine,
+    LineEngine,
+    PaddleEngine,
+    PaddleLineEngine,
+)
 from .recognition.files import FileStore
 from .recognition.service import (
     AutoExtractor,
@@ -56,6 +62,7 @@ class Container:
     hints: HintService
     figures: FigureLibrary
     engine: DocumentEngine | None
+    lines: LineEngine | None
     usage: UsageMeter
     limiter: RateLimiter
     review: ReviewLog
@@ -67,6 +74,7 @@ def build_container(
     *,
     router: ModelRouter | None = None,
     engine: DocumentEngine | None = None,
+    lines: LineEngine | None = None,
 ) -> Container:
     usage = UsageMeter(settings.data_dir / "usage")
     review = ReviewLog(settings.data_dir / "review" / "review.jsonl")
@@ -107,9 +115,16 @@ def build_container(
             engine = FakeEngine()
         elif settings.ocr_engine in ("paddle", "auto", "paddle_first") and PaddleEngine.installed():
             engine = PaddleEngine(settings.ocr_model_size)
+    if (
+        lines is None
+        and settings.ocr_refine_boxes
+        and settings.ocr_engine in ("auto", "vlm", "paddle_first")
+        and PaddleLineEngine.installed()
+    ):
+        lines = PaddleLineEngine(settings.ocr_model_size)
     extractor: Extractor
     layout = LayoutExtractor(engine) if engine is not None else None
-    vlm = VlmExtractor(harness)
+    vlm = VlmExtractor(harness, lines)
     if settings.ocr_engine == "vlm":
         extractor = vlm
     elif settings.ocr_engine in ("paddle", "fake") and layout is not None:
@@ -151,6 +166,7 @@ def build_container(
         hints=hints,
         figures=figures,
         engine=engine,
+        lines=lines,
         usage=usage,
         limiter=RateLimiter(),
         review=review,
@@ -163,6 +179,7 @@ def create_app(
     *,
     router: ModelRouter | None = None,
     engine: DocumentEngine | None = None,
+    lines: LineEngine | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     logging.basicConfig(
@@ -173,7 +190,7 @@ def create_app(
         raise RuntimeError("配置不能用于正式环境：" + "；".join(problems_found))
     for problem in problems_found:
         log.warning("config: %s", problem)
-    container = build_container(settings, router=router, engine=engine)
+    container = build_container(settings, router=router, engine=engine, lines=lines)
 
     app = FastAPI(title="AI 学习机网关", version="0.1.0")
     app.state.container = container
@@ -198,6 +215,7 @@ def create_app(
             "ocr": {
                 "mode": settings.ocr_engine,
                 "engine": container.engine.name if container.engine else None,
+                "lines": container.lines.name if container.lines else None,
             },
             "bank": container.bank_stats,
         }
@@ -208,12 +226,16 @@ def create_app(
     ):
         # 后台加载识题模型，第一次识题不用等（auto 模式 paddle 只是备用，用到时再加载）
         threading.Thread(target=container.engine.warm_up, daemon=True).start()
+    if isinstance(container.lines, PaddleLineEngine):
+        # 文字行引擎每次整页识题都用（和视觉大模型同时读），启动时就加载好
+        threading.Thread(target=container.lines.warm_up, daemon=True).start()
 
     log.info(
-        "gateway ready: env=%s models=%s ocr=%s bank=%s",
+        "gateway ready: env=%s models=%s ocr=%s lines=%s bank=%s",
         settings.app_env,
         container.harness.router.describe() or "offline",
         container.engine.name if container.engine else "none",
+        container.lines.name if container.lines else "none",
         container.bank_stats,
     )
     return app

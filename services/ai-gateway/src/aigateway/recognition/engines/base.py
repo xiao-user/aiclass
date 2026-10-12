@@ -6,7 +6,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from ..layout import BlockKind, LayoutBlock, PageLayout
+from ..layout import BlockKind, LayoutBlock, PageLayout, TextLine
 
 
 class DocumentEngine(Protocol):
@@ -15,6 +15,15 @@ class DocumentEngine(Protocol):
     name: str
 
     async def analyze(self, image: np.ndarray, *, rectify: bool) -> PageLayout: ...
+
+
+class LineEngine(Protocol):
+    """文字行引擎：只找出每一行文字的位置和内容（不分版面、不识别公式），
+    用来校准视觉大模型给的切题框（6.5）。坐标和传入的图是同一个坐标系。"""
+
+    name: str
+
+    async def read_lines(self, image: np.ndarray) -> list[TextLine]: ...
 
 
 class EngineUnavailableError(RuntimeError):

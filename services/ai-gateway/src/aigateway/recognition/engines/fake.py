@@ -7,8 +7,22 @@ from pathlib import Path
 
 import numpy as np
 
-from ..layout import LayoutBlock, PageLayout
+from ..layout import LayoutBlock, PageLayout, TextLine
 from .base import blocks_from_paddle
+
+
+class FakeLineEngine:
+    """返回预设的文字行。"""
+
+    name = "fake-lines"
+
+    def __init__(self, lines: list[TextLine] | None = None) -> None:
+        self.lines = lines or []
+        self.calls = 0
+
+    async def read_lines(self, image: np.ndarray) -> list[TextLine]:
+        self.calls += 1
+        return list(self.lines)
 
 
 class FakeEngine:

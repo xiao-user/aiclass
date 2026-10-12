@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     ocr_engine: Literal["paddle", "vlm", "auto", "paddle_first", "fake"] = "auto"
     # paddle 引擎的模型规格：mobile 快，server 准（适合 GPU 或 x86 服务器）
     ocr_model_size: Literal["mobile", "server"] = "mobile"
+    # 整页识题时用本地文字识别（PaddleOCR，装了才有）校准视觉大模型给的切题框：
+    # 模型的框常常偏一两行，文字行的位置是准的（ai-gateway.md 6.5）
+    ocr_refine_boxes: bool = True
 
     # 备课：同一道题备过课就存起来（内存 + DATA_DIR/plans），别的学生拍到同一题直接用
     plan_cache_days: int = 30

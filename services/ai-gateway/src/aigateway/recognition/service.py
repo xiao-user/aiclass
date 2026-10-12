@@ -8,6 +8,7 @@ import asyncio
 import logging
 import re
 import secrets
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
@@ -32,11 +33,12 @@ from ..protocol.problem import (
     Region,
 )
 from ..protocol.problem import ProblemFigure as Figure
-from .engines.base import DocumentEngine, EngineUnavailableError
+from .engines.base import DocumentEngine, EngineUnavailableError, LineEngine
 from .engines.vlm import READ_SKILL, ReadInput, drafts_from_read
 from .files import FileStore
 from .imaging import crop, data_url, decode, encode_jpeg, encode_png, limit
-from .layout import Extraction, QuestionDraft
+from .layout import Extraction, QuestionDraft, TextLine
+from .refine import refine_boxes
 from .segmenter import segment
 from .structurer import structure
 
@@ -66,23 +68,88 @@ class LayoutExtractor:
 
 
 class VlmExtractor:
-    """视觉大模型直接读题。"""
+    """视觉大模型直接读题。
+
+    整页模式下，同时让文字行引擎（PaddleOCR，装了才有）读出每一行文字的位置，模型读完后
+    用它校准模型给的切题框（6.5）：模型的题号、题干、顺序是准的，框是估的。文字行读不出来、
+    太慢、出错都不影响识题，只是保留模型的框。
+    """
 
     name = "vlm"
 
-    def __init__(self, harness: Harness) -> None:
+    def __init__(
+        self, harness: Harness, lines: LineEngine | None = None, *, lines_wait_s: float = 15.0
+    ) -> None:
         self._harness = harness
+        self._lines = lines
+        # 模型读完之后，最多再等文字行这么久
+        self._lines_wait_s = lines_wait_s
 
     @property
     def available(self) -> bool:
         return self._harness.available(Tier.vision)
 
     async def extract(self, image: np.ndarray, *, mode: Mode) -> Extraction:
-        result = await self._harness.run(
-            READ_SKILL, ReadInput(data_url(image), mode), trace=Trace("recognition.read")
+        reading = (
+            asyncio.create_task(self._read_lines(image), name="recognition-lines")
+            if mode == "page" and self._lines is not None
+            else None
         )
+        try:
+            result = await self._harness.run(
+                READ_SKILL, ReadInput(data_url(image), mode), trace=Trace("recognition.read")
+            )
+        except BaseException:
+            if reading is not None:
+                reading.cancel()
+            raise
         height, width = image.shape[:2]
-        return Extraction(drafts_from_read(result, width, height), image, False, self.name)
+        drafts = drafts_from_read(result, width, height)
+        if reading is not None:
+            if drafts:
+                drafts = self._refine(drafts, await self._wait_for(reading), width, height)
+            else:
+                reading.cancel()  # 一道题都没读出来，要换引擎了，用不着文字行
+        return Extraction(drafts, image, False, self.name)
+
+    async def _read_lines(self, image: np.ndarray) -> list[TextLine]:
+        assert self._lines is not None
+        started = time.perf_counter()
+        try:
+            lines = await self._lines.read_lines(image)
+        except Exception as error:  # 校准只是锦上添花，文字行引擎出什么错都不能拖垮识题
+            log.warning("text lines failed: %s", error)
+            return []
+        log.info("read %d text lines in %.1f s", len(lines), time.perf_counter() - started)
+        return lines
+
+    async def _wait_for(self, reading: asyncio.Task[list[TextLine]]) -> list[TextLine]:
+        done, _ = await asyncio.wait({reading}, timeout=self._lines_wait_s)
+        if done:
+            return reading.result()
+        reading.cancel()
+        log.info(
+            "text lines took over %.0f s after the model read, boxes not refined",
+            self._lines_wait_s,
+        )
+        return []
+
+    @staticmethod
+    def _refine(
+        drafts: list[QuestionDraft], lines: list[TextLine], width: int, height: int
+    ) -> list[QuestionDraft]:
+        if not drafts or not lines:
+            return drafts
+        try:
+            refined = refine_boxes(drafts, lines, width, height)
+        except Exception:  # 同上：算不出来就保留模型的框
+            log.exception("refining question boxes failed")
+            return drafts
+        changed = sum(1 for a, b in zip(drafts, refined, strict=True) if a.bbox != b.bbox)
+        log.info(
+            "refined %d/%d question boxes with %d text lines", changed, len(drafts), len(lines)
+        )
+        return refined
 
 
 class AutoExtractor:

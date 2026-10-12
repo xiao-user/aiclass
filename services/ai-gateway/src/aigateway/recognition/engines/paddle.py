@@ -34,6 +34,19 @@ _MODELS = {
     },
 }
 
+# 进程里所有 Paddle 推理（版面引擎、文字行引擎）排队用同一把锁：
+# 两个产线对象同时在不同线程里跑，Paddle 的全局状态不保证安全
+PADDLE_LOCK = threading.Lock()
+
+
+def paddle_installed() -> bool:
+    return importlib.util.find_spec("paddleocr") is not None
+
+
+def text_model_names(model_size: Literal["mobile", "server"]) -> dict[str, str]:
+    """只读文字行用的模型名：检测 + 识别，不含公式。"""
+    return {name: model for name, model in _MODELS[model_size].items() if name.startswith("text_")}
+
 
 class PaddleEngine:
     name = "paddle"
@@ -41,15 +54,14 @@ class PaddleEngine:
     def __init__(self, model_size: Literal["mobile", "server"] = "mobile") -> None:
         self._model_size = model_size
         self._pipeline: Any = None
-        self._lock = threading.Lock()
 
     @staticmethod
     def installed() -> bool:
-        return importlib.util.find_spec("paddleocr") is not None
+        return paddle_installed()
 
     def warm_up(self) -> None:
         """启动时在后台加载模型，第一次识题不用等。"""
-        with self._lock:
+        with PADDLE_LOCK:
             self._load()
 
     async def analyze(self, image: np.ndarray, *, rectify: bool) -> PageLayout:
@@ -74,7 +86,7 @@ class PaddleEngine:
         return self._pipeline
 
     def _analyze(self, image: np.ndarray, rectify: bool) -> PageLayout:
-        with self._lock:
+        with PADDLE_LOCK:
             pipeline = self._load()
             result = pipeline.predict(
                 image,

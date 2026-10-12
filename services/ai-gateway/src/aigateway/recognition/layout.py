@@ -25,6 +25,26 @@ class LayoutBlock:
     score: float = 1.0
 
 
+@dataclass(frozen=True)
+class TextLine:
+    """识别出的一行文字（不分版面、不识别公式），坐标是页面图片上的像素。"""
+
+    bbox: Box
+    text: str
+
+    @property
+    def top(self) -> float:
+        return self.bbox[1]
+
+    @property
+    def bottom(self) -> float:
+        return self.bbox[3]
+
+    @property
+    def center_y(self) -> float:
+        return (self.bbox[1] + self.bbox[3]) / 2
+
+
 @dataclass
 class PageLayout:
     """一页的版面。blocks 按阅读顺序排列（引擎负责分栏）。"""
