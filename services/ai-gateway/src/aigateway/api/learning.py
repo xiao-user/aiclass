@@ -1,4 +1,4 @@
-"""Limited learning-memory lifecycle; no profile claims or arbitrary memory writes."""
+"""Learning-scope lifecycle: clearing it erases memory and every tutoring record under it."""
 
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -12,5 +12,5 @@ router = APIRouter(prefix="/v1/learning", dependencies=[Depends(require_auth), D
 async def forget_memory(request: Request) -> Response:
     owner = learning_owner.get()
     if owner is not None:
-        get_container(request).tutor.tasks.forget_memory(owner)
+        get_container(request).tutor.forget(owner)
     return Response(status_code=204)

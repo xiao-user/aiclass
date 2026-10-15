@@ -16,7 +16,7 @@ from aigateway.harness.definition import (
 )
 from aigateway.harness.memory import MEMORY_CAPACITY, MEMORY_TTL_S, MemoryWrite
 from aigateway.harness.models import ModelRouter
-from aigateway.harness.tasks import TaskRuntime
+from aigateway.harness.tasks import TaskConflict, TaskRuntime
 from aigateway.harness.tools import ToolRegistry
 
 
@@ -195,3 +195,67 @@ async def test_expired_frozen_view_is_hidden_and_forget_redacts_persisted_view(
             db.execute("SELECT checkpoint FROM tasks WHERE task_id='next'").fetchone()[0]
         )
         assert saved["shared"] == []
+
+
+def counts(path, task):
+    with sqlite3.connect(path) as db:
+        return tuple(
+            db.execute(f"SELECT COUNT(*) FROM {table} WHERE task_id=?", (task,)).fetchone()[0]
+            for table in ("tasks", "runs", "task_budgets")
+        )
+
+
+def record_activity(tasks, owner, task, event="e"):
+    tasks.create(owner, task, DEFINITION, {"accepted": False, "shared": []})
+    token = tasks.begin(owner, task, event, {})
+    assert tasks.reserve_budget(token, DEFINITION.budget, model_calls=1)
+    tasks.commit(token, {"accepted": True}, [], completed=True)
+
+
+async def test_purge_deletes_idle_tasks_with_runs_budgets_and_expired_facts_only(
+    tmp_path, monkeypatch
+):
+    now = [1_000_000.0]
+    monkeypatch.setattr("aigateway.harness.tasks.time.time", lambda: now[0])
+    tasks = TaskRuntime(tmp_path / "tasks.db", retention_days=30)
+    record_activity(tasks, "a", "old")
+    with sqlite3.connect(tasks.path) as db:
+        db.execute(
+            "INSERT INTO memory_facts VALUES('a','n','old','k','{}','x','1','e',?,?)",
+            (now[0], now[0] + MEMORY_TTL_S),
+        )
+    now[0] += 20 * 86400
+    record_activity(tasks, "a", "recent")
+    assert tasks.purge() == []  # nothing is past 30 days yet
+    now[0] += 11 * 86400  # "old" is idle for 31 days, "recent" for 11
+    assert tasks.purge() == [("a", "old")]
+    assert counts(tasks.path, "old") == (0, 0, 0)
+    assert counts(tasks.path, "recent") == (1, 1, 1)
+    assert tasks.load("a", "old", DEFINITION) is None
+    with sqlite3.connect(tasks.path) as db:
+        assert db.execute("SELECT COUNT(*) FROM memory_facts").fetchone()[0] == 0  # TTL passed
+    assert tasks.purge() == []
+
+
+async def test_erase_deletes_only_that_owners_records_and_stops_an_inflight_run(tmp_path):
+    tasks = TaskRuntime(tmp_path / "tasks.db")
+    record_activity(tasks, "a", "t1")
+    record_activity(tasks, "a", "t2")
+    record_activity(tasks, "b", "t1")
+    inflight = tasks.begin("a", "t2", "next", {})
+    tasks.create("a", "t3", DEFINITION, {"accepted": False, "shared": []})
+    with sqlite3.connect(tasks.path) as db:
+        db.execute(
+            "INSERT INTO memory_facts VALUES('a','n','t1','k','{}','x','1','e',1,9999999999)"
+        )
+    assert sorted(tasks.erase("a")) == ["t1", "t2", "t3"]
+    assert counts(tasks.path, "t1") == (1, 1, 1)  # owner b keeps its own t1
+    with sqlite3.connect(tasks.path) as db:
+        assert db.execute("SELECT COUNT(*) FROM tasks WHERE owner='a'").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM runs WHERE owner='a'").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM memory_facts WHERE owner='a'").fetchone()[0] == 0
+    assert not tasks.memory_enabled("a") and tasks.memory_enabled("b")
+    assert tasks.load("a", "t2", DEFINITION) is None
+    with pytest.raises(TaskConflict):  # the run that was in flight can no longer publish anything
+        tasks.commit(inflight, {"accepted": True}, [], completed=True)
+    assert tasks.erase("a") == []  # idempotent

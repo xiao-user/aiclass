@@ -154,6 +154,10 @@ class SessionStore:
     def pop(self, session_id: str) -> TutorSession | None:
         return self._sessions.pop((task_owner(), session_id), None)
 
+    def drop_owner(self, owner: str) -> list[TutorSession]:
+        keys = [key for key in self._sessions if key[0] == owner]
+        return [self._sessions.pop(key) for key in keys]
+
     def _evict(self) -> None:
         now = time.monotonic()
         for key in [k for k, s in self._sessions.items() if now - s.touched > self._ttl_s]:
@@ -177,11 +181,15 @@ class TutorService:
         self._now = now
         self._moderation = KeywordModeration()
         self.sessions = SessionStore()
-        self.tasks = TaskRuntime(settings.data_dir / "harness.sqlite3")
+        self.tasks = TaskRuntime(
+            settings.data_dir / "harness.sqlite3", retention_days=settings.task_retention_days
+        )
         self.runner = AgentRunner(self.tasks, harness)
-        # 只留恢复所需的已提交判题；与备课缓存保持相同保留期。
+        self._maintained = 0.0
+        self._maintain()
+        # 只留恢复所需的已提交判题；与任务保持相同保留期（没有对应任务的旧文件按修改时间过期）。
         directory = settings.data_dir / "tutor_judgments"
-        cutoff = time.time() - settings.plan_cache_days * 86400
+        cutoff = time.time() - settings.task_retention_days * 86400
         if directory.is_dir():
             for path in directory.glob("*.json"):
                 try:
@@ -192,7 +200,27 @@ class TutorService:
 
     # ------------------------------------------------------------ 对外接口
 
+    def forget(self, owner: str) -> None:
+        """清除学习数据：停止该学习作用域进行中的会话，删除它的全部任务、回放记录和判题缓存。"""
+        for session in self.sessions.drop_owner(owner):
+            session.cancelled.set()
+        for task_id in self.tasks.erase(owner):
+            self._judgment_file(owner, task_id).unlink(missing_ok=True)
+
+    def _maintain(self) -> None:
+        """保留期：每小时最多清理一次过期任务及其判题缓存。"""
+        now = time.monotonic()
+        if self._maintained and now - self._maintained < 3600:
+            return
+        self._maintained = now
+        try:
+            for owner, task_id in self.tasks.purge():
+                self._judgment_file(owner, task_id).unlink(missing_ok=True)
+        except OSError:
+            log.warning("could not purge expired tutor tasks", exc_info=True)
+
     async def start(self, request: StartSessionRequest) -> AsyncIterator[TutorEvent]:
+        self._maintain()
         if self._blocked(request.problem.stem):
             yield ErrorEvent(code="content_blocked", message="这个问题我帮不了你，我们回到学习上吧")
             return
@@ -788,12 +816,15 @@ class TutorService:
                 session.conversation.append(ConversationMessage(role="tutor", content=text[:1200]))
         session.conversation = session.conversation[-12:]
 
-    def _judgment_path(self, session: TutorSession):
+    def _judgment_file(self, owner: str, task_id: str):
         return (
             self._settings.data_dir
             / "tutor_judgments"
-            / (hashlib.sha256(f"{session.owner}/{session.id}".encode()).hexdigest() + ".json")
+            / (hashlib.sha256(f"{owner}/{task_id}".encode()).hexdigest() + ".json")
         )
+
+    def _judgment_path(self, session: TutorSession):
+        return self._judgment_file(session.owner, session.id)
 
     async def _judge(self, session: TutorSession, input: StudentInput) -> Judgment:
         focus = self._focus(session)

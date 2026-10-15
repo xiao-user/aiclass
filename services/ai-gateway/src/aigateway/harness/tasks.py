@@ -29,9 +29,10 @@ class TaskConflict(Exception):
 
 
 class TaskRuntime:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, retention_days: float = 30) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
+        self.retention_s = retention_days * 86400
         with self._db() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS memory_revocations (owner TEXT PRIMARY KEY);
@@ -290,6 +291,43 @@ class TaskRuntime:
                     "UPDATE tasks SET checkpoint=? WHERE owner=? AND task_id=?",
                     (_json(checkpoint), owner, row["task_id"]),
                 )
+
+    def erase(self, owner: str) -> list[str]:
+        """Clear-data request: revoke the owner's memory and delete every task record under it.
+
+        The tombstone stays, so a run that was in flight can neither commit (its task row is
+        gone) nor republish memory. Returns the erased task IDs for domain-side cleanup.
+        """
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("INSERT OR IGNORE INTO memory_revocations VALUES(?)", (owner,))
+            db.execute("DELETE FROM memory_facts WHERE owner=?", (owner,))
+            ids = [
+                row["task_id"]
+                for row in db.execute("SELECT task_id FROM tasks WHERE owner=?", (owner,))
+            ]
+            db.execute("DELETE FROM runs WHERE owner=?", (owner,))
+            db.execute("DELETE FROM task_budgets WHERE owner=?", (owner,))
+            db.execute("DELETE FROM tasks WHERE owner=?", (owner,))
+        return ids
+
+    def purge(self) -> list[tuple[str, str]]:
+        """Retention: delete tasks idle past the limit with their runs and budgets, plus expired
+        memory facts. Returns the (owner, task_id) pairs removed for domain-side cleanup."""
+        now = time.time()
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            stale = [
+                (row["owner"], row["task_id"])
+                for row in db.execute(
+                    "SELECT owner,task_id FROM tasks WHERE updated<?", (now - self.retention_s,)
+                )
+            ]
+            db.executemany("DELETE FROM runs WHERE owner=? AND task_id=?", stale)
+            db.executemany("DELETE FROM task_budgets WHERE owner=? AND task_id=?", stale)
+            db.executemany("DELETE FROM tasks WHERE owner=? AND task_id=?", stale)
+            db.execute("DELETE FROM memory_facts WHERE expires<=?", (now,))
+        return stale
 
     def reserve_budget(
         self,

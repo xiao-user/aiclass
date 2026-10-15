@@ -1,4 +1,6 @@
 import json
+import sqlite3
+import time
 import uuid
 from contextlib import aclosing
 
@@ -11,6 +13,7 @@ from aigateway.ops.context import client_label
 from aigateway.ops.learning_identity import bind_learning_key, learning_owner
 from aigateway.protocol.base import TutorCommand
 from aigateway.protocol.tutor import CommandInput, NumberInput, TutorContext
+from aigateway.tutor.agent import TUTOR_AGENT
 from aigateway.tutor.context import TeachingContext, teaching_background
 from aigateway.tutor.memory import NAMESPACE, bank_knowledge
 
@@ -113,7 +116,7 @@ async def test_legacy_task_continues_without_promoting_its_identity(settings):
         assert not facts(app.state.container.tutor)
 
 
-async def test_forget_is_idempotent_and_cannot_be_undone_by_old_session(settings):
+async def test_forget_is_idempotent_and_erases_old_sessions_so_nothing_can_be_revived(settings):
     app, _ = gateway(settings)
     service = app.state.container.tutor
     async with client_for(app) as client:
@@ -123,13 +126,74 @@ async def test_forget_is_idempotent_and_cannot_be_undone_by_old_session(settings
         assert service.sessions.get("s2").context.learning_history
         assert (await client.delete("/v1/learning/memory")).status_code == 204
         assert (await client.delete("/v1/learning/memory")).status_code == 204
-        await turn(client, "s2", {"type": "number", "value": "5"})
-        assert service.sessions.get("s2").context.learning_history == []
-        await turn(client, "s2", {"type": "number", "value": "7"})
+        # Clearing the learning data also clears the sessions; an old session cannot continue.
+        assert service.sessions.get("s2") is None
+        gone = await turn(client, "s2", {"type": "number", "value": "5"})
+        assert gone[0][1]["code"] == "session_not_found"
         assert not facts(service)
         client.headers.update(credential())
         await client.post("/v1/tutor/sessions", json=start_body("s3", problem=ORIGINAL.to_wire()))
         assert service.sessions.get("s3").context.learning_history == []
+
+
+def stored_rows(service, owner):
+    with sqlite3.connect(service.tasks.path) as db:
+        return {
+            table: db.execute(f"SELECT COUNT(*) FROM {table} WHERE owner=?", (owner,)).fetchone()[0]
+            for table in ("tasks", "runs", "task_budgets", "memory_facts")
+        }
+
+
+def write_judgment(service, session):
+    path = service._judgment_path(session)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}")
+    return path
+
+
+async def test_forget_erases_task_records_and_judgment_cache_and_leaves_others_alone(settings):
+    app, _ = gateway(settings)
+    service = app.state.container.tutor
+    async with client_for(app) as client:
+        mine = credential()
+        client.headers.update(mine)
+        await finish(client)
+        owner = learning_owner.get()
+        session = service.sessions.get("s1")
+        before = stored_rows(service, owner)
+        assert before["tasks"] and before["runs"] and before["memory_facts"]
+        judgment = write_judgment(service, session)
+        client.headers.update(credential())
+        await client.post("/v1/tutor/sessions", json=start_body("s9", problem=ORIGINAL.to_wire()))
+        other = service.sessions.get("s9")
+        other_judgment = write_judgment(service, other)
+        client.headers.update(mine)
+        assert (await client.delete("/v1/learning/memory")).status_code == 204
+        assert not judgment.exists()
+        assert stored_rows(service, owner) == dict.fromkeys(stored_rows(service, owner), 0)
+        # Another learning scope is untouched.
+        assert service.sessions.get("s9", other.owner) is other and other_judgment.exists()
+        assert service.tasks.load(other.owner, "s9", TUTOR_AGENT) is not None
+
+
+async def test_idle_tasks_expire_after_retention_with_their_judgment_cache(settings, monkeypatch):
+    app, _ = gateway(settings)
+    service = app.state.container.tutor
+    async with client_for(app) as client:
+        client.headers.update(credential())
+        await finish(client)
+        owner = learning_owner.get()
+        session = service.sessions.get("s1")
+        judgment = write_judgment(service, session)
+        before = stored_rows(service, owner)
+        assert before["tasks"] and before["runs"] and before["memory_facts"]
+    later = time.time() + (settings.task_retention_days + 1) * 86400
+    monkeypatch.setattr("aigateway.harness.tasks.time.time", lambda: later)
+    service._maintained = 0.0
+    service._maintain()
+    assert not judgment.exists()
+    assert stored_rows(service, owner) == dict.fromkeys(stored_rows(service, owner), 0)
+    assert service.tasks.load(session.owner, "s1", TUTOR_AGENT) is None
 
 
 async def test_skip_and_cancel_do_not_invent_variant_evidence(settings):

@@ -97,6 +97,9 @@ class Settings(BaseSettings):
 
     # 备课：同一道题备过课就存起来（内存 + DATA_DIR/plans），别的学生拍到同一题直接用
     plan_cache_days: int = 30
+    # 带练任务（检查点与对话、运行记录、判题缓存）自最后活动起保留这么多天，过期物理删除；
+    # 清除学习数据时立即删除该学习作用域的全部任务（ai-protocol.md 设备档案学习作用域）
+    task_retention_days: int = 30
     plan_cache_memory_items: int = 500
     # 识题得到单独一道题时，立刻在后台备课（学生确认题目、做完"读懂题意"的时间里就备好了）
     prepare_plan_on_recognition: bool = True
