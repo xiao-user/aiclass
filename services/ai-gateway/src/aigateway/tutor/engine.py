@@ -41,7 +41,7 @@ from .teaching import TeachingState
 class Assist:
     """需要模型协助的情况。fallback 仍在计划的 blocks 里，模型不可用时直接用。"""
 
-    kind: Literal["cannot_evaluate", "rephrase", "scaffold", "teach"]
+    kind: Literal["cannot_evaluate", "rephrase", "scaffold"]
     student_text: str = ""
 
 
@@ -279,9 +279,10 @@ class TutorEngine:
         return self._hint_level > 0
 
     def selected_plan(self, message: str = "", *, turn_id: str | None = None) -> TurnPlan:
+        """当前资源的一轮：可选的一段讲解（text 块）加上这个资源要问的问题。"""
         return self._plan(
             status="正在选择合适的下一步…",
-            blocks=([_feedback(FeedbackTone.neutral, message)] if message else []) + self.step.ask,
+            blocks=([{"type": "text", "markdown": message}] if message else []) + self.step.ask,
             turn_id=turn_id,
         )
 

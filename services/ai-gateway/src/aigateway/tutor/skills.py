@@ -532,7 +532,7 @@ def _awaiting(answer: PlannedAnswer) -> AwaitingInput:
 
 @dataclass(frozen=True)
 class RespondInput:
-    situation: Literal["cannot_evaluate", "rephrase", "scaffold", "teach"]
+    situation: Literal["cannot_evaluate", "rephrase", "scaffold"]
     problem_stem: str
     step_question: str
     step_hints: tuple[str, ...]
@@ -541,7 +541,6 @@ class RespondInput:
     has_figure: bool = False  # 这道题有配图（回应学生的模型看不到图）
     context: TutorContext | None = None
     conversation: tuple[ConversationMessage, ...] = ()
-    teaching_brief: str = ""
     focus_id: str = ""
     objective: str = ""
     figures: tuple[str, ...] = ()
@@ -553,7 +552,6 @@ RESPOND_INSTRUCTIONS = """\
 - cannot_evaluate：学生在这一步说了一句话（可能是提问、困惑或无关的话）。先用一两句话回应他；
   如果他问概念，就解释概念但不要算出结果；然后把他引回这一步的问题。
 - rephrase：学生没听懂这一步。换一种更容易懂的说法重新问，可以举生活中的例子，但不能给出结果。
-- teach：已按真实作答选好了下一问。只用1～2句针对学生当前想法的反馈或概念说明，不写问题、不复述选项、不代算；问题由程序随后单独显示。没有已确认判题时，不说学生答对了。不要重复欢迎语或已知/所求的固定开场。
 - scaffold：学生连续答错，结合刚才的错误与已确认薄弱点，拆小当前问题或解释前置概念，再回到当前问题；不替学生算，不更改步骤和选项。
 结合已完成对话避免重复学生已经理解的解释；学情只调整讲法，不代替判题，不宣称已掌握或已加入复习。
 只用下面的标签输出 1～3 个块，不要输出其他内容：
@@ -573,7 +571,6 @@ def _respond_messages(data: RespondInput) -> list[ChatMessage]:
     return [
         ChatMessage.user_with_images(
             f"情况：{data.situation}\n当前任务标识：{data.focus_id}。目标：{data.objective}。只围绕当前题，不回到旧题。\n"
-            + student_content("本轮教学安排（仅用于组织反馈）", data.teaching_brief)
             + student_content("当前题目", data.problem_stem)
             + (
                 "（当前题配有图但未能提供图片：不要推测图中条件。）\n"
@@ -600,42 +597,6 @@ RESPOND_SKILL = Skill[RespondInput, BaseModel](
     guards=(KeywordModeration(), AnswerLeakGuard()),
     temperature=0.5,
     max_tokens=600,
-    first_chunk_timeout_s=15.0,
-)
-
-
-class _TeachingNarrativeGuard:
-    name = "teaching_narrative"
-
-    def check(self, sentence, context):
-        from ..harness.guards import GuardResult
-
-        checked = AnswerLeakGuard().check(sentence, context)
-        if sentence.rstrip().endswith(("?", "？")) or checked.action != "allow":
-            return GuardResult(
-                "block",
-                "",
-                self.name,
-                "questions and protected answers belong to verified resources",
-            )
-        return GuardResult.allow(sentence)
-
-
-TEACHING_RESPONSE_SKILL = Skill[RespondInput, BaseModel](
-    policies=(LEARNING_RULES,),
-    name="tutor.explain",
-    tier=Tier.light,
-    instructions="""你是耐心的初中数学老师，正在回应学生刚才这一次作答或困惑。
-本轮教学安排和待答问题已经由教学Agent选定并核验。只写紧扣当前想法的1～2句简短反馈或概念说明。
-直接进入具体内容，不说‘好的/我们开始/我们一起来’等开场，不套用已知/未知、读题、列式的固定步骤。
-不自行判断答对与否，不声称已掌握；没有已确认反馈时，用中性概念说明。
-不写问句，不重复问题或选项，不列计算步骤，不给出当前问题与原题的答案；程序随后会显示已核验的问题。
-最多L1方向；只写与当前这一步有关的概念，学生已理解的部分不重复。
-只输出 <block type="text">简短讲解</block>，不要输出其他块、JSON、内部推理或教学安排标题。""",
-    build_messages=_respond_messages,
-    guards=(KeywordModeration(), _TeachingNarrativeGuard()),
-    temperature=0.3,
-    max_tokens=220,
     first_chunk_timeout_s=15.0,
 )
 

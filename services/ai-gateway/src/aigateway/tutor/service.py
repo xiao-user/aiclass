@@ -61,14 +61,14 @@ from .answers import AnyAnswer, TextAnswer
 from .blocks import TUTOR_CODEC
 from .checkpoint import script_json
 from .context import TeachingContext
-from .engine import Assist, TurnPlan, TutorEngine
+from .engine import TurnPlan, TutorEngine
 from .focus import TutorFocus
 from .hint_policy import HintPolicy
 from .judging import JUDGE_SKILL, JudgeInput, Judgment
 from .memory import bank_knowledge, relevant_history
 from .planning import PlanService, PreparedPlan
 from .script import ScriptStep, TutorScript, offline_script, opening_intro, understand_step
-from .skills import RESPOND_SKILL, TEACHING_RESPONSE_SKILL, RespondInput, _step, plan_to_script
+from .skills import RESPOND_SKILL, RespondInput, _step, plan_to_script
 from .teaching import (
     MAX_DECISIONS,
     MAX_QUESTIONS,
@@ -656,7 +656,6 @@ class TutorService:
         assert plan.assist is not None
         yield TurnStarted(turn_id=plan.turn_id, phase=plan.phase, status=plan.status)
         scaffold = plan.assist.kind == "scaffold"
-        teaching = plan.assist.kind == "teach"
         if scaffold:
             for block in plan.blocks:
                 async for event in self._stream_block(
@@ -669,50 +668,38 @@ class TutorService:
         focus = self._focus(session)
         step = focus.step
         question = next((b["markdown"] for b in step.ask if b.get("type") == "question"), "")
-        current_input = session.pending_input or session.context.initial_attempt
         data = RespondInput(
             situation=plan.assist.kind,
             problem_stem=focus.stem,
             step_question=question,
             step_hints=tuple(step.hints[:1]),
             awaiting=step.awaiting,
-            student_text=(current_input.model_dump_json() if current_input else "学生暂未作答")
-            if teaching
-            else plan.assist.student_text,
+            student_text=plan.assist.student_text,
             has_figure=bool(focus.problem.figures),
             context=session.context,
             conversation=focus.conversation,
             focus_id=focus.id,
             objective=focus.objective,
             figures=self.plans.figure_data(focus.problem),
-            teaching_brief=plan.assist.student_text if teaching else "",
         )
         guard = GuardContext(protected=engine.protected_answers(), public_text=focus.stem)
         produced = False
         completed_blocks = []
         opened: dict[str, BlockOpened] = {}
-        ignored: set[str] = set()
         try:
             async for event in self._harness.stream_blocks(
-                TEACHING_RESPONSE_SKILL if teaching else RESPOND_SKILL,
+                RESPOND_SKILL,
                 data,
                 id_prefix=f"{plan.turn_id}-m",
                 guard_context=guard,
                 codec=TUTOR_CODEC,
-                trace=Trace(
-                    "tutor.explain" if teaching else "tutor.respond", session_id=session.id
-                ),
+                trace=Trace("tutor.respond", session_id=session.id),
             ):
                 if session.cancelled.is_set():
                     return
                 if isinstance(event, BlockOpened):
-                    if teaching and event.block_type not in ("text", "feedback"):
-                        ignored.add(event.block_id)
-                        continue
                     opened[event.block_id] = event
                 elif isinstance(event, BlockText):
-                    if event.block_id in ignored:
-                        continue
                     start = opened.pop(event.block_id, None)
                     if start is not None:
                         yield _block_started(plan.turn_id, start)
@@ -720,8 +707,6 @@ class TutorService:
                         turn_id=plan.turn_id, block_id=event.block_id, delta=event.text
                     )
                 elif isinstance(event, BlockClosed):
-                    if event.block_id in ignored:
-                        continue
                     produced = True
                     completed_blocks.append(event.block)
                     yield BlockCompleted(turn_id=plan.turn_id, block=event.block)
@@ -733,14 +718,6 @@ class TutorService:
                     plan.turn_id, block, immediate=bool(session.context.teaching_policy_version)
                 ):
                     yield event
-        if teaching and produced:
-            questions = [block for block in plan.blocks if block.type == "question"]
-            for block in questions:
-                async for event in self._stream_block(plan.turn_id, block, immediate=True):
-                    if session.cancelled.is_set():
-                        return
-                    yield event
-            completed_blocks.extend(questions)
         remembered = [*plan.blocks, *completed_blocks] if scaffold else completed_blocks
         if self._commit(session, plan, remembered if produced or scaffold else plan.blocks):
             yield _turn_completed(plan)
@@ -1098,9 +1075,12 @@ class TutorService:
                 )
                 if session.cancelled.is_set():
                     return fallback
-                engine.select_resource(
-                    resource, assisted=proposal.method in ("explain", "prerequisite")
+                # 帮助记账看实际送达的内容，不看模型自己写的方法标签：只有说明句真的送达、
+                # 或确实换到了另一个问题，才算给了 L1 帮助（learning-agent-runtime.md 13.3）
+                helped = (proposal.method == "explain" and bool(message)) or (
+                    proposal.method == "prerequisite" and resource.id != engine.step.id
                 )
+                engine.select_resource(resource, assisted=helped)
                 if proposal.question is not None:
                     state.generated += 1
                 source, reason = "model", proposal.reason
@@ -1119,7 +1099,6 @@ class TutorService:
                         )
                     )
                 plan = engine.selected_plan(message, turn_id=fallback.turn_id)
-                plan = replace(plan, assist=Assist("teach", message))
             else:
                 plan = fallback
         except Exception as error:
@@ -1199,7 +1178,6 @@ def _activity_status(event: RunActivity) -> StatusEvent:
         "tutor.decide": "选择适合当前作答的讲法",
         "tutor.review_question": "核验接下来的问题",
         "tutor.respond": "组织讲解",
-        "tutor.explain": "生成针对当前作答的讲解",
     }
     return StatusEvent(
         turn_id="pending",

@@ -71,7 +71,6 @@ TUTOR_AGENT = AgentDefinition(
         "tutor.decide",
         "tutor.review_question",
         "tutor.respond",
-        "tutor.explain",
     ),
     tools=("calc", "solve"),
     context=ContextPolicy(

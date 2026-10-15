@@ -41,9 +41,6 @@ def gateway(settings, decisions, *, reviews=(), generated=False, judgments=()):
         {
             "通用初中数学带练 Agent": [json.dumps(p, ensure_ascii=False) for p in decisions],
             "判断学生对当前问题": [json.dumps(p, ensure_ascii=False) for p in judgments],
-            "你是耐心的初中数学老师": [
-                '<block type="text">先检查这一步所用的关系。</block>' for _ in decisions
-            ],
         }
     )
     verify = ScriptedModel(
@@ -126,7 +123,7 @@ async def test_reviewed_micro_question_then_new_decision_cannot_complete_origina
         assert question(following) != MICRO["question"]
         replay = parse_sse((await client.post("/v1/tutor/sessions/s1/turns", json=answer)).text)
         assert blocks(replay) == blocks(following)
-        assert len(model.requests) == 4 and len(verify.requests) == 1
+        assert len(model.requests) == 2 and len(verify.requests) == 1  # 每轮一次决策
         variant = await turn(client, "s1", {"type": "number", "value": "120"})
         assert completed(variant)["phase"] == "variant"
         done = completed(await turn(client, "s1", {"type": "command", "command": "skip_variant"}))
@@ -165,7 +162,7 @@ async def test_restart_preserves_new_question_and_hint_budget_without_model(sett
         assert locked["hint"]["usedLevel"] == 1 and not locked["hint"]["available"]
     engine = restarted.state.container.tutor.sessions.get("s1").engine
     assert engine.step.id == "adaptive-1" and engine.teaching.generated == 1
-    assert len(model.requests) == 2
+    assert len(model.requests) == 1
 
 
 async def test_interrupt_rolls_back_generated_question_evidence_and_decision(settings):
@@ -391,116 +388,91 @@ async def test_unavailable_adaptive_lesson_does_not_praise_unverified_answer(set
     assert not outcome["solved"] and not outcome["evidenceEligible"]
 
 
-async def test_real_model_delta_arrives_before_generation_finishes_and_question_stays_verified(
-    settings, monkeypatch
-):
-    from aigateway.harness.models.base import Finished, TextDelta
-    from aigateway.protocol.tutor import BlockDelta, TurnCompleted
+async def test_decision_message_is_delivered_once_then_the_verified_question(settings):
+    from aigateway.protocol.tutor import TurnCompleted
 
     app, model, _ = gateway(settings, [proposal("s3")])
-    original = model.stream
-    release = asyncio.Event()
-
-    async def stream(request):
-        if not request.json_mode:
-            model.requests.append(request)
-            yield TextDelta('<block type="text">先检查实付与原价的关系。')
-            await release.wait()
-            yield TextDelta("再判断折扣表示哪一部分。</block>")
-            yield Finished()
-        else:
-            async for chunk in original(request):
-                yield chunk
-
-    monkeypatch.setattr(model, "stream", stream)
     service = app.state.container.tutor
     token = client_label.set("dev")
-    seen = []
     try:
         async with aclosing(service.start(StartSessionRequest.model_validate(body()))) as events:
-            async with asyncio.timeout(2):
-                async for event in events:
-                    seen.append(event)
-                    if isinstance(event, BlockDelta):
-                        break
-            assert not release.is_set()
-            assert not any(isinstance(e, TurnCompleted) for e in seen)
-            assert any(
-                e.event == "status" and e.activity and e.activity.skill == "tutor.decide"
-                for e in seen
-            )
-            assert any(
-                e.event == "status" and e.activity and e.activity.skill == "tutor.explain"
-                for e in seen
-            )
-            release.set()
-            seen.extend([event async for event in events])
+            seen = [event async for event in events]
+        assert len(model.requests) == 1  # one decision; the message is not generated a second time
+        skills = {e.activity.skill for e in seen if e.event == "status" and e.activity}
+        assert "tutor.decide" in skills and "tutor.explain" not in skills
         end = next(e for e in seen if isinstance(e, TurnCompleted))
         assert end.awaiting.choices and end.outcome is None
-        questions = [
-            e.block.markdown
-            for e in seen
-            if e.event == "block_completed" and e.block.type == "question"
-        ]
+        shown = [e.block for e in seen if e.event == "block_completed"]
+        assert [b.markdown for b in shown if b.type == "text"] == ["先检查你刚才用到的关系。"]
+        questions = [b.markdown for b in shown if b.type == "question"]
         assert len(questions) == 1 and "八折" in questions[0]
-        narrative = "".join(
-            e.block.markdown
-            for e in seen
-            if e.event == "block_completed" and e.block.type == "text"
-        )
-        assert "120" not in narrative and "你算出来了吗" not in narrative
-        assert "先不说" not in narrative
+        assert [b.type for b in shown].index("text") < [b.type for b in shown].index("question")
         calls = len(model.requests)
         replay = [
             event async for event in service.start(StartSessionRequest.model_validate(body()))
         ]
         assert len(model.requests) == calls
-        assert len([e for e in replay if e.event == "block_completed"]) == len(
-            [e for e in seen if e.event == "block_completed"]
-        )
+        assert len([e for e in replay if e.event == "block_completed"]) == len(shown)
     finally:
-        release.set()
         client_label.reset(token)
 
 
-async def test_stop_mid_model_stream_rolls_back_without_committing_student_progress(
+async def test_stop_while_the_decision_runs_rolls_back_without_committing_student_progress(
     settings, monkeypatch
 ):
-    from aigateway.harness.models.base import TextDelta
-    from aigateway.protocol.tutor import BlockDelta
-
     app, model, _ = gateway(settings, [proposal("s3")])
-    original = model.stream
-    exited = asyncio.Event()
+    began, exited = asyncio.Event(), asyncio.Event()
 
     async def stream(request):
-        if not request.json_mode:
-            try:
-                yield TextDelta('<block type="text">先比较两个量的关系。')
-                await asyncio.Event().wait()
-            finally:
-                exited.set()
-        else:
-            async for chunk in original(request):
-                yield chunk
+        began.set()
+        try:
+            await asyncio.Event().wait()
+            yield  # never produces anything
+        finally:
+            exited.set()
+
+    async def collect(events):
+        return [event async for event in events]
 
     monkeypatch.setattr(model, "stream", stream)
     service = app.state.container.tutor
     token = client_label.set("dev")
     try:
         async with aclosing(service.start(StartSessionRequest.model_validate(body()))) as events:
-            async with asyncio.timeout(2):
-                async for event in events:
-                    if isinstance(event, BlockDelta):
-                        break
+            running = asyncio.create_task(collect(events))
+            await asyncio.wait_for(began.wait(), 2)
             await service.cancel("s1")
-            assert [e async for e in events] == []
+            seen = await asyncio.wait_for(running, 2)
         assert exited.is_set()
+        assert not any(e.event in ("turn_completed", "block_completed") for e in seen)
         session = service.sessions.get("s1")
         assert not session.engine.completed and not session.engine.teaching.decisions
         assert session.input_count == 0 and not session.conversation
     finally:
         client_label.reset(token)
+
+
+@pytest.mark.parametrize(
+    "method,message,resource,helped",
+    [
+        ("explain", "先检查你刚才用到的关系。", "s3", 1),  # 说明句真的送达
+        ("explain", "最终答案是120元。", "s3", 0),  # 唯一的句子因泄漏答案被删，没有说明送达
+        ("diagnose", "先检查你刚才用到的关系。", "s3", 0),  # 只有 explain 才可能计帮助
+        ("prerequisite", "", "s3", 0),  # 没有换到别的问题
+        ("prerequisite", "", "s1", 1),  # 确实换到了前置问题
+    ],
+)
+async def test_help_is_counted_from_what_was_delivered_not_from_the_method_label(
+    settings, method, message, resource, helped
+):
+    second = proposal(resource, method=method, evidence=("answer:1",))
+    second["message"] = message
+    app, _, _ = gateway(settings, [proposal("s3"), second])  # 先落到 s3，才分得出"换没换问题"
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=body())
+        await turn(client, "s1", {"type": "choice", "key": "b"})
+    engine = app.state.container.tutor.sessions.get("s1").engine
+    assert engine.step.id == resource and engine.export_state()["hints_used"] == helped
 
 
 @pytest.mark.parametrize(
