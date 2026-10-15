@@ -10,7 +10,9 @@ import '../domain/tutor_session.dart';
 
 /// 连接 AI 网关的讲题服务。接口定义见 docs/tech/ai-protocol.md。
 class RemoteTutorRepository implements TutorRepository {
-  RemoteTutorRepository({required this._sse, required this._dio});
+  RemoteTutorRepository({required this._sse, required this._dio, this.headers});
+
+  final Future<Map<String, dynamic>> Function()? headers;
 
   final SseClient _sse;
   final Dio _dio;
@@ -31,8 +33,10 @@ class RemoteTutorRepository implements TutorRepository {
   Stream<TutorEvent> sendInput({
     required String sessionId,
     required StudentInput input,
+    String? eventId,
   }) => _events(sessionId, '/v1/tutor/sessions/$sessionId/turns', {
     'input': input.toJson(),
+    'eventId': ?eventId,
   });
 
   /// 网关还有这个会话时什么也不做；没有时（重启、缓存过期）按历史输入重建
@@ -48,6 +52,7 @@ class RemoteTutorRepository implements TutorRepository {
     try {
       await _dio.post<void>(
         '/v1/tutor/sessions/$sessionId/restore',
+        options: Options(headers: await headers?.call()),
         data: {
           'problem': problem.toJson(),
           'context': context.toJson(),
@@ -66,7 +71,10 @@ class RemoteTutorRepository implements TutorRepository {
   Future<void> cancel(String sessionId) async {
     _inFlight.remove(sessionId)?.cancel();
     try {
-      await _dio.post<void>('/v1/tutor/sessions/$sessionId/cancel');
+      await _dio.post<void>(
+        '/v1/tutor/sessions/$sessionId/cancel',
+        options: Options(headers: await headers?.call()),
+      );
     } on DioException {
       // 取消是尽力而为，失败不影响学生继续操作
     }
@@ -81,6 +89,7 @@ class RemoteTutorRepository implements TutorRepository {
     try {
       await _dio.post<void>(
         '/v1/problems/prepare',
+        options: Options(headers: await headers?.call()),
         data: {
           'problem': problem.toJson(),
           'context': context?.toJson() ?? {'grade': grade.name},
@@ -103,6 +112,7 @@ class RemoteTutorRepository implements TutorRepository {
       await for (final event in _sse.post(
         path,
         body: body,
+        headers: await headers?.call(),
         cancelToken: token,
       )) {
         yield TutorEvent.fromJson({...event.json, 'event': event.event});

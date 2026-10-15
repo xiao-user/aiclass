@@ -7,6 +7,7 @@ import '../../domain/hint_policy.dart';
 import '../../domain/open_answer_judgment.dart';
 import '../../domain/tutor_block.dart';
 import '../../domain/tutor_protocol.dart';
+import '../../domain/tutor_session.dart';
 import 'answer_matcher.dart';
 import 'tutor_script.dart';
 
@@ -96,9 +97,50 @@ class MockTutorEngine {
   bool? _variantAnswerCorrect;
   int _variantHintsUsed = 0;
   bool _mainSolved = false;
+  bool _adaptiveTeaching = false;
 
   ScriptStep get _step =>
       _inVariant ? script.variant!.step : script.steps[_stepIndex];
+
+  /// 模拟模式只能选择已有审核资源；不声称运行模型策略或生成新题。
+  void configureTeaching(TutorContext context) {
+    _adaptiveTeaching = context.teachingPolicyVersion > 0;
+    if (!_adaptiveTeaching || !script.canSolve) return;
+    final attempt = context.initialAttempt;
+    _hintsUsed = math.max(context.practiceHintsUsed, attempt?.hintsUsed ?? 0);
+    _maxHintLevel = _hintsUsed;
+    StudentInput? input;
+    if (attempt != null) {
+      input = switch (attempt.kind) {
+        'choice' => StudentInput.choice(key: attempt.value),
+        'number' => StudentInput.number(value: attempt.value),
+        _ => StudentInput.text(text: attempt.value),
+      };
+      final accept = script.steps.last.accept;
+      if (accept.canEvaluate(input) &&
+          accept is! AnyAnswer &&
+          accept is! TextAnswer) {
+        if (accept.matches(input)) {
+          _stepIndex = script.steps.length - 1;
+          return;
+        }
+        if (attempt.reportedCorrect != null) _wrongAttempts = 1;
+      }
+    }
+    if (input != null) {
+      final matching = script.steps.indexWhere(
+        (step) => step.mistakes.any((m) => m.match.matches(input!)),
+      );
+      if (matching >= 0) {
+        _stepIndex = matching;
+        return;
+      }
+    }
+    final first = script.steps.indexWhere(
+      (step) => step.phase != TutorPhase.understand,
+    );
+    if (first >= 0) _stepIndex = first;
+  }
 
   TurnPlan planStart() =>
       _plan(status: '正在看题…', blocks: [...script.intro, ..._step.ask]);
@@ -121,12 +163,28 @@ class MockTutorEngine {
   }
 
   Stream<TutorEvent> stream(TurnPlan plan) async* {
+    final activity = TutorActivity(
+      id: '${plan.turnId}-local',
+      skill: 'tutor.local',
+      operation: 'prepare',
+      state: 'running',
+    );
+    yield TutorEvent.status(
+      turnId: plan.turnId,
+      text: plan.status,
+      activity: activity,
+    );
     yield TutorEvent.turnStarted(
       turnId: plan.turnId,
       phase: plan.phase,
       status: plan.status,
     );
     await _wait(timing.thinking);
+    yield TutorEvent.status(
+      turnId: plan.turnId,
+      text: '',
+      activity: activity.copyWith(state: 'completed'),
+    );
     for (final block in plan.blocks) {
       final text = _streamableText(block);
       if (text == null) {
@@ -474,7 +532,7 @@ class MockTutorEngine {
         finalAnswer: script.summary.finalAnswer,
         methodPoints: script.summary.points,
         knowledgePointIds: problem.knowledgePointIds,
-        suggestedErrorCause: struggled
+        suggestedErrorCause: struggled && !_adaptiveTeaching
             ? script.summary.suggestedErrorCause
             : null,
       ),

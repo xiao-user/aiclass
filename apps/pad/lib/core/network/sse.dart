@@ -94,6 +94,7 @@ class SseClient {
   Stream<SseEvent> post(
     String path, {
     Object? body,
+    Map<String, dynamic>? headers,
     CancelToken? cancelToken,
   }) async* {
     final Response<ResponseBody> response;
@@ -104,7 +105,7 @@ class SseClient {
         cancelToken: cancelToken,
         options: Options(
           responseType: ResponseType.stream,
-          headers: {'Accept': 'text/event-stream'},
+          headers: {...?headers, 'Accept': 'text/event-stream'},
           // 流式响应里，这是相邻两段数据之间允许的最长间隔（网关每 15 秒发心跳）
           receiveTimeout: const Duration(seconds: 45),
         ),

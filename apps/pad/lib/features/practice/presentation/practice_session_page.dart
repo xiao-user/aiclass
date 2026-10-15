@@ -43,6 +43,7 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
   /// 草稿纸弹层开着没有：放在这里，旋转、窗口尺寸切换时不丢。
   bool _scratchOpen = false;
   bool _openingTutor = false;
+  final _preparedTutorStages = <String>{};
 
   @override
   void dispose() {
@@ -104,8 +105,27 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     _openingTutor = true;
     final sessions = ref.read(tutorSessionRepositoryProvider);
     final controller = _flow;
+    final buildContext = ref.read(tutorContextProvider);
     try {
-      final session = await sessions.create(flow.problem);
+      final teachingContext = await buildContext(flow.problem);
+      if (!mounted) return;
+      final draft = flow.draft;
+      final created = await sessions.create(flow.problem);
+      final session = created.copyWith(
+        fromPractice: true,
+        context: teachingContext.copyWith(
+          practiceHintsUsed: flow.hints.length,
+          initialAttempt: draft == null || draft.value.trim().isEmpty
+              ? null
+              : TutorInitialAttempt(
+                  kind: draft.kind.name,
+                  value: draft.value,
+                  reportedCorrect: flow.check?.correct,
+                  hintsUsed: flow.hints.length,
+                ),
+        ),
+      );
+      await sessions.save(session);
       if (!mounted) return;
       await context.push(AppRoutes.tutor(session.id));
       if (!mounted) return;
@@ -134,7 +154,14 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
             ref.read(parentSettingsProvider).hintStrictness,
           );
 
+  void _prepareTutor(FlowActive flow) {
+    final key = '${flow.session.id}:${flow.index}:${flow.phase.name}';
+    if (!_preparedTutorStages.add(key)) return;
+    ref.read(prepareTutorProvider)(flow.problem);
+  }
+
   Future<void> _help(FlowActive flow) async {
+    _prepareTutor(flow);
     final l10n = context.l10n;
     final canHint = _canAskHint(flow);
     final first = flow.hints.isEmpty;
@@ -282,12 +309,14 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
         if (newQuestion) {
           _scratch.clear();
           _text.clear();
+          _preparedTutorStages.clear();
         }
         // 换题、或者刚检查完：草稿纸弹层收起来，别盖住下一题和对错的反馈
         final checked =
             previous is FlowActive &&
             previous.phase != QuestionPhase.feedback &&
             next.phase == QuestionPhase.feedback;
+        if (checked && next.check?.correct == false) _prepareTutor(next);
         if ((newQuestion || checked) && _scratchOpen && mounted) {
           setState(() => _scratchOpen = false);
         }

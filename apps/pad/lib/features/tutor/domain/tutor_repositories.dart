@@ -13,10 +13,11 @@ abstract interface class TutorRepository {
     required TutorContext context,
   });
 
-  /// 发送学生输入，返回这一轮 AI 回复的事件流。
+  /// 发送学生输入；eventId 使用学生消息 ID，重试沿用，避免重复判题和推进。
   Stream<TutorEvent> sendInput({
     required String sessionId,
     required StudentInput input,
+    String? eventId,
   });
 
   /// 恢复本地保存的会话（App 重启后）。远程网关自己保存会话状态，可为空操作。

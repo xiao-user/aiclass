@@ -14,6 +14,7 @@ import 'widgets/end_tutor_dialog.dart';
 import 'widgets/problem_panel.dart';
 import 'widgets/tutor_dialogue.dart';
 import 'widgets/tutor_phase_bar.dart';
+import 'widgets/tutor_response_overlay.dart';
 
 /// 引导讲题页（docs/product/features/tutor.md）。
 ///
@@ -106,8 +107,8 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
         ),
         body: ErrorView(
           message: l10n.errorMessage(vm.error ?? Exception()),
-          retryLabel: l10n.tutorBackHome,
-          onRetry: () => context.go(AppRoutes.home),
+          retryLabel: l10n.commonBack,
+          onRetry: _exit,
         ),
       );
     }
@@ -124,8 +125,13 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
       inputPadding: wide
           ? const EdgeInsets.only(top: AppSpacing.l)
           : const EdgeInsets.all(AppSpacing.l),
-      onHome: () => context.go(AppRoutes.home),
-      onNextProblem: () => context.go(AppRoutes.capture),
+      onHome: session.fromPractice ? _exit : () => context.go(AppRoutes.home),
+      onNextProblem: session.fromPractice
+          ? _exit
+          : () => context.go(AppRoutes.capture),
+      nextLabel: session.fromPractice ? l10n.tutorContinuePractice : null,
+      nextIcon: session.fromPractice ? AppIcons.arrowBack : AppIcons.camera,
+      showHome: !session.fromPractice,
       // 竖屏 / 窄窗里输入区在弹层外面：发出去（含「给我提示」）就收起草稿纸，免得盖住 AI 的回复
       onSend: () {
         if (_scratchOpen) setState(() => _scratchOpen = false);
@@ -149,85 +155,108 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
       child: child,
     );
 
-    return AppStudyLayout(
-      backgroundColor: AppPalette.brand,
-      // 顶栏的标题位置是步骤条：知道做到哪了、还剩几步
-      title: TutorPhaseBar(phase: session.phase, studyHeader: true),
-      leading: AppStudyHeaderButton(
-        label: l10n.commonBack,
-        iconOnly: true,
-        onPressed: _exit,
-        icon: AppIcons.arrowBack,
-      ),
-      actions: [
-        if (outcome == null)
-          AppStudyHeaderButton(
-            onPressed: _confirmAbandon,
-            label: l10n.tutorEnd,
-          ),
-      ],
-      body: LayoutBuilder(
-        builder: (context, constraints) => wide
-            // 横屏：弹层盖住整个内容区（左题右对话，包括右栏底部的输入区）
-            ? scratchpad(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.l),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: 4,
-                        child: ProblemPanel(problem: session.problem),
-                      ),
-                      const SizedBox(width: AppSpacing.l),
-                      Expanded(
-                        flex: 5,
-                        child: Column(
-                          children: [
-                            Expanded(child: dialogueView),
-                            footer(),
-                          ],
+    Widget portraitWorkspace(BoxConstraints bounds) {
+      final gap = AppSpacing.l.clamp(0.0, bounds.maxHeight);
+      final limit = (bounds.maxHeight - AppSizes.fabClearance - gap).clamp(
+        0.0,
+        MediaQuery.sizeOf(context).height * _portraitCardShare,
+      );
+      final card = ProblemCard(
+        problem: session.problem,
+        collapsed: problemCollapsed,
+        maxHeight: limit < context.scaled(AppSizes.buttonLarge) + AppSpacing.xl
+            ? null
+            : limit,
+        onToggle: () =>
+            setState(() => _problemCollapsedByStudent = !problemCollapsed),
+      );
+      return Column(
+        children: [
+          if (limit > 0)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: limit),
+              child:
+                  limit < context.scaled(AppSizes.buttonLarge) + AppSpacing.xl
+                  ? SingleChildScrollView(child: card)
+                  : card,
+            ),
+          SizedBox(height: gap),
+          Expanded(child: dialogueView),
+        ],
+      );
+    }
+
+    return TutorResponseOverlay(
+      sessionId: widget.sessionId,
+      onSend: () {
+        if (_scratchOpen) setState(() => _scratchOpen = false);
+      },
+      child: AppStudyLayout(
+        backgroundColor: AppPalette.brand,
+        // 顶栏的标题位置是步骤条：知道做到哪了、还剩几步
+        title: TutorPhaseBar(phase: session.phase, studyHeader: true),
+        leading: AppStudyHeaderButton(
+          label: l10n.commonBack,
+          iconOnly: true,
+          onPressed: _exit,
+          icon: AppIcons.arrowBack,
+        ),
+        actions: [
+          if (outcome == null)
+            AppStudyHeaderButton(
+              onPressed: _confirmAbandon,
+              label: l10n.tutorEnd,
+            ),
+        ],
+        body: LayoutBuilder(
+          builder: (context, constraints) => wide
+              // 横屏：弹层盖住整个内容区（左题右对话，包括右栏底部的输入区）
+              ? scratchpad(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.l),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 4,
+                          child: ProblemPanel(problem: session.problem),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: AppSpacing.l),
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            children: [
+                              Expanded(child: dialogueView),
+                              footer(),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              )
-            // 竖屏 / 窄窗：弹层盖住题目卡和对话区，提示条和输入区在它下面
-            : Column(
-                children: [
-                  Expanded(
-                    child: scratchpad(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.l),
-                        child: Column(
-                          children: [
-                            ProblemCard(
-                              problem: session.problem,
-                              collapsed: problemCollapsed,
-                              // 带配图的长题展开后不能把对话区和输入区挤没：超出的在卡片里滚动
-                              maxHeight:
-                                  MediaQuery.sizeOf(context).height *
-                                  _portraitCardShare,
-                              onToggle: () => setState(
-                                () => _problemCollapsedByStudent =
-                                    !problemCollapsed,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.l),
-                            Expanded(child: dialogueView),
-                          ],
+                )
+              // 竖屏 / 窄窗：弹层盖住题目卡和对话区，提示条和输入区在它下面
+              : Column(
+                  children: [
+                    Expanded(
+                      child: scratchpad(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.l),
+                          child: LayoutBuilder(
+                            builder: (context, bounds) =>
+                                portraitWorkspace(bounds),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  footer(
-                    maxHeight:
-                        constraints.maxHeight *
-                        (context.windowSize.isCompact ? 0.45 : 0.55),
-                  ),
-                ],
-              ),
+                    footer(
+                      maxHeight:
+                          constraints.maxHeight *
+                          (context.windowSize.isCompact ? 0.45 : 0.55),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }

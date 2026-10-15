@@ -21,6 +21,9 @@ class MockTutorRepository implements TutorRepository {
   final Clock _clock;
   final MockTiming _timing;
   final Map<String, MockTutorEngine> _engines = {};
+  final Map<String, ({StudentInput input, List<TutorEvent> events})>
+  _committed = {};
+  final Map<String, List<TutorEvent>> _openings = {};
 
   /// 每个会话还没完整发出的一轮，以及丢弃它的方法（ai-protocol.md 4.8）。
   final Map<String, ({String turnId, void Function() discard})> _pending = {};
@@ -31,15 +34,39 @@ class MockTutorRepository implements TutorRepository {
     required Problem problem,
     required TutorContext context,
   }) async* {
+    final saved = _openings[sessionId];
+    if (saved != null) {
+      yield* Stream.fromIterable(saved);
+      return;
+    }
     final engine = await _createEngine(sessionId, problem, context);
-    yield* engine.stream(engine.planStart());
+    final events = <TutorEvent>[];
+    await for (final event in engine.stream(engine.planStart())) {
+      events.add(event);
+      if (event is TurnCompleted) _openings[sessionId] = List.of(events);
+      yield event;
+    }
   }
 
   @override
   Stream<TutorEvent> sendInput({
     required String sessionId,
     required StudentInput input,
+    String? eventId,
   }) async* {
+    final key = eventId == null ? null : '$sessionId/$eventId';
+    final saved = key == null ? null : _committed[key];
+    if (saved != null) {
+      if (saved.input != input) {
+        yield const TutorEvent.error(
+          code: 'event_conflict',
+          message: 'input event conflict',
+        );
+      } else {
+        yield* Stream.fromIterable(saved.events);
+      }
+      return;
+    }
     final engine = _engines[sessionId];
     if (engine == null) {
       yield const TutorEvent.error(
@@ -53,11 +80,16 @@ class MockTutorRepository implements TutorRepository {
     final discard = engine.checkpoint();
     final plan = engine.plan(input);
     _pending[sessionId] = (turnId: plan.turnId, discard: discard);
+    final events = <TutorEvent>[];
     await for (final event in engine.stream(plan)) {
+      events.add(event);
       // 发出 turn_completed，这一轮才生效
       if (event is TurnCompleted &&
           _pending[sessionId]?.turnId == plan.turnId) {
         _pending.remove(sessionId);
+        if (key != null) {
+          _committed[key] = (input: input, events: List.of(events));
+        }
       }
       yield event;
     }
@@ -99,16 +131,20 @@ class MockTutorRepository implements TutorRepository {
     TutorContext context,
   ) async {
     final demo = (await _loadDemo()).byId(problem.id);
+    final script = demo == null
+        ? TutorScript.generic()
+        : TutorScript.fromJson(demo.script);
     final engine = MockTutorEngine(
       sessionId: sessionId,
       problem: problem,
-      script: demo == null
-          ? TutorScript.generic()
-          : TutorScript.fromJson(demo.script),
+      script: context.teachingPolicyVersion == 0
+          ? script
+          : script.forAdaptiveTeaching(),
       policy: HintPolicy(context.hintStrictness),
       clock: _clock,
       timing: _timing,
     );
+    engine.configureTeaching(context);
     _engines[sessionId] = engine;
     _pending.remove(sessionId);
     return engine;

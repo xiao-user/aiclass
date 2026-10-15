@@ -45,6 +45,7 @@ abstract class TutorSession with _$TutorSession {
 
     /// 从错题详情重做时关联原收藏；仅本地使用，不参与网关协议。
     String? mistakeId,
+    @Default(false) bool fromPractice,
     required DateTime startedAt,
     DateTime? updatedAt,
     DateTime? completedAt,
@@ -138,6 +139,20 @@ abstract class TutorSession with _$TutorSession {
       turn.role == TurnRole.tutor && !turn.streaming && !turn.interrupted;
 }
 
+/// 练习入口的真实作答。reportedCorrect 仅作客户端来路信息，网关独立核验。
+@freezed
+abstract class TutorInitialAttempt with _$TutorInitialAttempt {
+  const factory TutorInitialAttempt({
+    required String kind,
+    required String value,
+    bool? reportedCorrect,
+    @Default(0) int hintsUsed,
+  }) = _TutorInitialAttempt;
+
+  factory TutorInitialAttempt.fromJson(Map<String, dynamic> json) =>
+      _$TutorInitialAttemptFromJson(json);
+}
+
 /// 开始讲题时发给网关的学生背景，用于个性化讲解。
 @freezed
 abstract class TutorContext with _$TutorContext {
@@ -145,6 +160,9 @@ abstract class TutorContext with _$TutorContext {
     required Grade grade,
     required TextbookEdition textbook,
     required HintStrictness hintStrictness,
+    @Default(0) int teachingPolicyVersion,
+    TutorInitialAttempt? initialAttempt,
+    @Default(0) int practiceHintsUsed,
     @Default(<String>[]) List<String> weakKnowledgePointIds,
     @Default(<TutorKnowledgeState>[]) List<TutorKnowledgeState> knowledgeStates,
     @Default(<ErrorCause>[]) List<ErrorCause> recentErrorCauses,

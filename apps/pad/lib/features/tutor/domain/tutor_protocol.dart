@@ -164,6 +164,21 @@ sealed class StudentInput with _$StudentInput {
 @JsonEnum(fieldRename: FieldRename.snake)
 enum TutorCommand { dontUnderstand, rephrase, iSolvedIt, skipVariant }
 
+/// Public execution metadata only; never model reasoning, prompts or tool data.
+@freezed
+abstract class TutorActivity with _$TutorActivity {
+  const factory TutorActivity({
+    required String id,
+    required String skill,
+    required String operation,
+    required String state,
+    String? tool,
+    String? summary,
+  }) = _TutorActivity;
+  factory TutorActivity.fromJson(Map<String, dynamic> json) =>
+      _$TutorActivityFromJson(json);
+}
+
 /// 网关以 SSE 推送的事件。`event` 字段来自 SSE 的 event 行。
 @Freezed(
   unionKey: 'event',
@@ -182,6 +197,7 @@ sealed class TutorEvent with _$TutorEvent {
   const factory TutorEvent.status({
     required String turnId,
     required String text,
+    TutorActivity? activity,
   }) = StatusEvent;
 
   const factory TutorEvent.blockStarted({

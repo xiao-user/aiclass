@@ -212,8 +212,17 @@ class AppTutorAttribution extends StatelessWidget {
 
 /// A distinct bottom module; decoration assets keep their original slots.
 class AppTutorResponsePanel extends StatefulWidget {
-  const AppTutorResponsePanel({super.key, required this.child});
+  const AppTutorResponsePanel({
+    super.key,
+    required this.child,
+    this.scrollable = true,
+    this.floating = false,
+    this.padding,
+  });
   final Widget child;
+  final bool scrollable;
+  final bool floating;
+  final EdgeInsetsGeometry? padding;
 
   @override
   State<AppTutorResponsePanel> createState() => _AppTutorResponsePanelState();
@@ -232,7 +241,7 @@ class _AppTutorResponsePanelState extends State<AppTutorResponsePanel> {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: ShapeDecoration(
       color: context.colors.surfaceContainerLowest,
-      shape: AppShapes.tutorSheet,
+      shape: widget.floating ? AppShapes.panel : AppShapes.tutorSheet,
       shadows: [
         BoxShadow(
           color: context.colors.shadow.withValues(alpha: 0.05),
@@ -242,7 +251,7 @@ class _AppTutorResponsePanelState extends State<AppTutorResponsePanel> {
       ],
     ),
     child: ClipRSuperellipse(
-      borderRadius: AppRadii.tutorSheet,
+      borderRadius: widget.floating ? AppRadii.panel : AppRadii.tutorSheet,
       child: Stack(
         children: [
           Positioned.fill(
@@ -251,19 +260,23 @@ class _AppTutorResponsePanelState extends State<AppTutorResponsePanel> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl,
-              AppSpacing.xl,
-              AppSpacing.xl,
-              AppSpacing.xxl + AppSpacing.m,
-            ),
-            child: Scrollbar(
-              controller: _scroll,
-              child: SingleChildScrollView(
-                controller: _scroll,
-                child: widget.child,
-              ),
-            ),
+            padding:
+                widget.padding ??
+                const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.xl,
+                  AppSpacing.xl,
+                  AppSpacing.xxl + AppSpacing.m,
+                ),
+            child: !widget.scrollable
+                ? widget.child
+                : Scrollbar(
+                    controller: _scroll,
+                    child: SingleChildScrollView(
+                      controller: _scroll,
+                      child: widget.child,
+                    ),
+                  ),
           ),
         ],
       ),

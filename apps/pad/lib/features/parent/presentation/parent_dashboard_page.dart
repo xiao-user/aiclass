@@ -8,6 +8,7 @@ import '../../../core/utils/clock.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/knowledge_catalog.dart';
+import '../../../shared/data/learning_memory_access.dart';
 import '../../../shared/data/parent_pin_service.dart';
 import '../../../shared/data/problem_image_store.dart';
 import '../../../shared/data/settings_providers.dart';
@@ -129,13 +130,16 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
       cancelLabel: l10n.commonCancel,
       destructive: true,
     );
-    if (!ok) return;
-    await ref.read(appDatabaseProvider).clearLearningData();
-    await ref.read(problemImageStoreProvider).deleteAll();
+    if (!ok || !mounted) return;
+    final memory = ref.read(learningMemoryAccessProvider);
+    final database = ref.read(appDatabaseProvider);
+    final images = ref.read(problemImageStoreProvider);
+    await memory?.forget();
+    await database.clearLearningData();
+    await images.deleteAll();
+    if (!mounted) return;
     ref.invalidate(weeklyReportProvider);
-    if (mounted) {
-      showAppToast(context, l10n.parentDataCleared, tone: AppTone.success);
-    }
+    showAppToast(context, l10n.parentDataCleared, tone: AppTone.success);
   }
 
   @override

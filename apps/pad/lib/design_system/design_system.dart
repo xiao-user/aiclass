@@ -70,4 +70,5 @@ export 'widgets/state_views.dart';
 export 'widgets/study_header_button.dart';
 export 'widgets/thinking_background.dart';
 export 'widgets/tutor_composer.dart';
+export 'widgets/tutor_response_dock.dart';
 export 'window_size.dart';

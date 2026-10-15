@@ -2656,6 +2656,291 @@ as TutorCommand,
 
 }
 
+
+/// @nodoc
+mixin _$TutorActivity {
+
+ String get id; String get skill; String get operation; String get state; String? get tool; String? get summary;
+/// Create a copy of TutorActivity
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TutorActivityCopyWith<TutorActivity> get copyWith => _$TutorActivityCopyWithImpl<TutorActivity>(this as TutorActivity, _$identity);
+
+  /// Serializes this TutorActivity to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as TutorActivity;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorActivity&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.skill, _this.skill) || other.skill == _this.skill)&&(identical(other.operation, _this.operation) || other.operation == _this.operation)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.tool, _this.tool) || other.tool == _this.tool)&&(identical(other.summary, _this.summary) || other.summary == _this.summary));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as TutorActivity;
+  return Object.hash(runtimeType,_this.id,_this.skill,_this.operation,_this.state,_this.tool,_this.summary);
+}
+
+@override
+String toString() {
+  final _this = this as TutorActivity;
+  return 'TutorActivity(id: ${_this.id}, skill: ${_this.skill}, operation: ${_this.operation}, state: ${_this.state}, tool: ${_this.tool}, summary: ${_this.summary})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TutorActivityCopyWith<$Res>  {
+  factory $TutorActivityCopyWith(TutorActivity value, $Res Function(TutorActivity) _then) = _$TutorActivityCopyWithImpl;
+@useResult
+$Res call({
+ String id, String skill, String operation, String state, String? tool, String? summary
+});
+
+
+
+
+}
+/// @nodoc
+class _$TutorActivityCopyWithImpl<$Res>
+    implements $TutorActivityCopyWith<$Res> {
+  _$TutorActivityCopyWithImpl(this._self, this._then);
+
+  final TutorActivity _self;
+  final $Res Function(TutorActivity) _then;
+
+/// Create a copy of TutorActivity
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? skill = null,Object? operation = null,Object? state = null,Object? tool = freezed,Object? summary = freezed,}) {
+  return _then(TutorActivity(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,skill: null == skill ? _self.skill : skill // ignore: cast_nullable_to_non_nullable
+as String,operation: null == operation ? _self.operation : operation // ignore: cast_nullable_to_non_nullable
+as String,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
+as String,tool: freezed == tool ? _self.tool : tool // ignore: cast_nullable_to_non_nullable
+as String?,summary: freezed == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [TutorActivity].
+extension TutorActivityPatterns on TutorActivity {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _TutorActivity value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _TutorActivity() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _TutorActivity value)  $default,){
+final _that = this;
+switch (_that) {
+case _TutorActivity():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _TutorActivity value)?  $default,){
+final _that = this;
+switch (_that) {
+case _TutorActivity() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String skill,  String operation,  String state,  String? tool,  String? summary)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _TutorActivity() when $default != null:
+return $default(_that.id,_that.skill,_that.operation,_that.state,_that.tool,_that.summary);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String skill,  String operation,  String state,  String? tool,  String? summary)  $default,) {final _that = this;
+switch (_that) {
+case _TutorActivity():
+return $default(_that.id,_that.skill,_that.operation,_that.state,_that.tool,_that.summary);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String skill,  String operation,  String state,  String? tool,  String? summary)?  $default,) {final _that = this;
+switch (_that) {
+case _TutorActivity() when $default != null:
+return $default(_that.id,_that.skill,_that.operation,_that.state,_that.tool,_that.summary);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _TutorActivity implements TutorActivity {
+  const _TutorActivity({required this.id, required this.skill, required this.operation, required this.state, this.tool, this.summary});
+  factory _TutorActivity.fromJson(Map<String, dynamic> json) => _$TutorActivityFromJson(json);
+
+@override final  String id;
+@override final  String skill;
+@override final  String operation;
+@override final  String state;
+@override final  String? tool;
+@override final  String? summary;
+
+/// Create a copy of TutorActivity
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$TutorActivityCopyWith<_TutorActivity> get copyWith => __$TutorActivityCopyWithImpl<_TutorActivity>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$TutorActivityToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorActivity&&(identical(other.id, id) || other.id == id)&&(identical(other.skill, skill) || other.skill == skill)&&(identical(other.operation, operation) || other.operation == operation)&&(identical(other.state, state) || other.state == state)&&(identical(other.tool, tool) || other.tool == tool)&&(identical(other.summary, summary) || other.summary == summary));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,skill,operation,state,tool,summary);
+}
+
+@override
+String toString() {
+    return 'TutorActivity(id: $id, skill: $skill, operation: $operation, state: $state, tool: $tool, summary: $summary)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$TutorActivityCopyWith<$Res> implements $TutorActivityCopyWith<$Res> {
+  factory _$TutorActivityCopyWith(_TutorActivity value, $Res Function(_TutorActivity) _then) = __$TutorActivityCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String skill, String operation, String state, String? tool, String? summary
+});
+
+
+
+
+}
+/// @nodoc
+class __$TutorActivityCopyWithImpl<$Res>
+    implements _$TutorActivityCopyWith<$Res> {
+  __$TutorActivityCopyWithImpl(this._self, this._then);
+
+  final _TutorActivity _self;
+  final $Res Function(_TutorActivity) _then;
+
+/// Create a copy of TutorActivity
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? skill = null,Object? operation = null,Object? state = null,Object? tool = freezed,Object? summary = freezed,}) {
+  return _then(_TutorActivity(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,skill: null == skill ? _self.skill : skill // ignore: cast_nullable_to_non_nullable
+as String,operation: null == operation ? _self.operation : operation // ignore: cast_nullable_to_non_nullable
+as String,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
+as String,tool: freezed == tool ? _self.tool : tool // ignore: cast_nullable_to_non_nullable
+as String?,summary: freezed == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
 TutorEvent _$TutorEventFromJson(
   Map<String, dynamic> json
 ) {
@@ -2825,11 +3110,11 @@ return unknown(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String turnId,  TutorPhase? phase,  String? status)?  turnStarted,TResult Function( String turnId,  String text)?  status,TResult Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)?  blockStarted,TResult Function( String turnId,  String blockId,  String delta)?  blockDelta,TResult Function( String turnId,  TutorBlock block)?  blockCompleted,TResult Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome)?  turnCompleted,TResult Function( String code,  String message,  bool retryable)?  error,TResult Function()?  unknown,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String turnId,  TutorPhase? phase,  String? status)?  turnStarted,TResult Function( String turnId,  String text,  TutorActivity? activity)?  status,TResult Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)?  blockStarted,TResult Function( String turnId,  String blockId,  String delta)?  blockDelta,TResult Function( String turnId,  TutorBlock block)?  blockCompleted,TResult Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome)?  turnCompleted,TResult Function( String code,  String message,  bool retryable)?  error,TResult Function()?  unknown,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case TurnStarted() when turnStarted != null:
 return turnStarted(_that.turnId,_that.phase,_that.status);case StatusEvent() when status != null:
-return status(_that.turnId,_that.text);case BlockStarted() when blockStarted != null:
+return status(_that.turnId,_that.text,_that.activity);case BlockStarted() when blockStarted != null:
 return blockStarted(_that.turnId,_that.blockId,_that.blockType,_that.level,_that.tone);case BlockDelta() when blockDelta != null:
 return blockDelta(_that.turnId,_that.blockId,_that.delta);case BlockCompleted() when blockCompleted != null:
 return blockCompleted(_that.turnId,_that.block);case TurnCompleted() when turnCompleted != null:
@@ -2853,11 +3138,11 @@ return unknown();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String turnId,  TutorPhase? phase,  String? status)  turnStarted,required TResult Function( String turnId,  String text)  status,required TResult Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)  blockStarted,required TResult Function( String turnId,  String blockId,  String delta)  blockDelta,required TResult Function( String turnId,  TutorBlock block)  blockCompleted,required TResult Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome)  turnCompleted,required TResult Function( String code,  String message,  bool retryable)  error,required TResult Function()  unknown,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String turnId,  TutorPhase? phase,  String? status)  turnStarted,required TResult Function( String turnId,  String text,  TutorActivity? activity)  status,required TResult Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)  blockStarted,required TResult Function( String turnId,  String blockId,  String delta)  blockDelta,required TResult Function( String turnId,  TutorBlock block)  blockCompleted,required TResult Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome)  turnCompleted,required TResult Function( String code,  String message,  bool retryable)  error,required TResult Function()  unknown,}) {final _that = this;
 switch (_that) {
 case TurnStarted():
 return turnStarted(_that.turnId,_that.phase,_that.status);case StatusEvent():
-return status(_that.turnId,_that.text);case BlockStarted():
+return status(_that.turnId,_that.text,_that.activity);case BlockStarted():
 return blockStarted(_that.turnId,_that.blockId,_that.blockType,_that.level,_that.tone);case BlockDelta():
 return blockDelta(_that.turnId,_that.blockId,_that.delta);case BlockCompleted():
 return blockCompleted(_that.turnId,_that.block);case TurnCompleted():
@@ -2877,11 +3162,11 @@ return unknown();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String turnId,  TutorPhase? phase,  String? status)?  turnStarted,TResult? Function( String turnId,  String text)?  status,TResult? Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)?  blockStarted,TResult? Function( String turnId,  String blockId,  String delta)?  blockDelta,TResult? Function( String turnId,  TutorBlock block)?  blockCompleted,TResult? Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome)?  turnCompleted,TResult? Function( String code,  String message,  bool retryable)?  error,TResult? Function()?  unknown,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String turnId,  TutorPhase? phase,  String? status)?  turnStarted,TResult? Function( String turnId,  String text,  TutorActivity? activity)?  status,TResult? Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)?  blockStarted,TResult? Function( String turnId,  String blockId,  String delta)?  blockDelta,TResult? Function( String turnId,  TutorBlock block)?  blockCompleted,TResult? Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome)?  turnCompleted,TResult? Function( String code,  String message,  bool retryable)?  error,TResult? Function()?  unknown,}) {final _that = this;
 switch (_that) {
 case TurnStarted() when turnStarted != null:
 return turnStarted(_that.turnId,_that.phase,_that.status);case StatusEvent() when status != null:
-return status(_that.turnId,_that.text);case BlockStarted() when blockStarted != null:
+return status(_that.turnId,_that.text,_that.activity);case BlockStarted() when blockStarted != null:
 return blockStarted(_that.turnId,_that.blockId,_that.blockType,_that.level,_that.tone);case BlockDelta() when blockDelta != null:
 return blockDelta(_that.turnId,_that.blockId,_that.delta);case BlockCompleted() when blockCompleted != null:
 return blockCompleted(_that.turnId,_that.block);case TurnCompleted() when turnCompleted != null:
@@ -2979,11 +3264,12 @@ as String?,
 @JsonSerializable()
 
 class StatusEvent implements TutorEvent {
-  const StatusEvent({required this.turnId, required this.text,  String? $type}): $type = $type ?? 'status';
+  const StatusEvent({required this.turnId, required this.text, this.activity,  String? $type}): $type = $type ?? 'status';
   factory StatusEvent.fromJson(Map<String, dynamic> json) => _$StatusEventFromJson(json);
 
  final  String turnId;
  final  String text;
+ final  TutorActivity? activity;
 
 @JsonKey(name: 'event')
 final String $type;
@@ -3002,18 +3288,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is StatusEvent&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.text, text) || other.text == text));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StatusEvent&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.text, text) || other.text == text)&&(identical(other.activity, activity) || other.activity == activity));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,turnId,text);
+    return Object.hash(runtimeType,turnId,text,activity);
 }
 
 @override
 String toString() {
-    return 'TutorEvent.status(turnId: $turnId, text: $text)';
+    return 'TutorEvent.status(turnId: $turnId, text: $text, activity: $activity)';
 }
 
 
@@ -3024,11 +3310,11 @@ abstract mixin class $StatusEventCopyWith<$Res> implements $TutorEventCopyWith<$
   factory $StatusEventCopyWith(StatusEvent value, $Res Function(StatusEvent) _then) = _$StatusEventCopyWithImpl;
 @useResult
 $Res call({
- String turnId, String text
+ String turnId, String text, TutorActivity? activity
 });
 
 
-
+$TutorActivityCopyWith<$Res>? get activity;
 
 }
 /// @nodoc
@@ -3041,15 +3327,28 @@ class _$StatusEventCopyWithImpl<$Res>
 
 /// Create a copy of TutorEvent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? turnId = null,Object? text = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? turnId = null,Object? text = null,Object? activity = freezed,}) {
   return _then(StatusEvent(
 turnId: null == turnId ? _self.turnId : turnId // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
-as String,
+as String,activity: freezed == activity ? _self.activity : activity // ignore: cast_nullable_to_non_nullable
+as TutorActivity?,
   ));
 }
 
+/// Create a copy of TutorEvent
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TutorActivityCopyWith<$Res>? get activity {
+    if (_self.activity == null) {
+    return null;
+  }
 
+  return $TutorActivityCopyWith<$Res>(_self.activity!, (value) {
+    return _then(_self.copyWith(activity: value));
+  });
+}
 }
 
 /// @nodoc

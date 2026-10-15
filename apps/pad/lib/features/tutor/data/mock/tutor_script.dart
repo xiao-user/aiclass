@@ -67,6 +67,53 @@ class TutorScript {
     ),
   );
 
+  /// 新策略在已有资源内演示；缺资源时如实说明，不用固定读题充当针对性教学。
+  TutorScript forAdaptiveTeaching() {
+    if (!canSolve) {
+      return const TutorScript(
+        canSolve: false,
+        intro: [],
+        steps: [
+          ScriptStep(
+            id: 'unavailable',
+            phase: TutorPhase.understand,
+            ask: [
+              {
+                'type': 'feedback',
+                'tone': 'neutral',
+                'markdown': '这道题的针对性讲解暂时无法准备，请稍后重试；也可以先记下你卡住的地方。',
+              },
+            ],
+            awaiting: AwaitingInput(kind: AwaitingKind.text),
+            accept: AnyAnswer(),
+          ),
+        ],
+        summary: ScriptSummary(title: '本次讲题', points: []),
+      );
+    }
+    if (steps.where((s) => s.phase == TutorPhase.answer).length <= 1) {
+      return this;
+    }
+    return TutorScript(
+      intro: intro,
+      steps: [
+        ...steps,
+        ScriptStep(
+          id: 'verify-original',
+          phase: TutorPhase.answer,
+          ask: [
+            {'type': 'question', 'markdown': '请完整写出这道题各小问的答案，我来一起核对。'},
+          ],
+          awaiting: const AwaitingInput(kind: AwaitingKind.text),
+          accept: TextAnswer([summary.finalAnswer ?? '']),
+          hints: ['按小问整理你的结果，并检查是否回答了题目里的全部要求。'],
+        ),
+      ],
+      summary: summary,
+      variant: variant,
+    );
+  }
+
   final List<Map<String, dynamic>> intro;
   final List<ScriptStep> steps;
   final ScriptSummary summary;

@@ -15,7 +15,7 @@ abstract final class TurnAssembler {
       case TurnStarted(:final turnId, :final phase):
         return session.copyWith(
           turns: [
-            ...session.turns,
+            ...session.turns.where((turn) => turn.id != turnId),
             TutorTurn(id: turnId, role: TurnRole.tutor, streaming: true),
           ],
           phase: phase ?? session.phase,

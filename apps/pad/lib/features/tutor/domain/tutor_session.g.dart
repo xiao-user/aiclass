@@ -60,6 +60,7 @@ _TutorSession _$TutorSessionFromJson(Map<String, dynamic> json) =>
           ? null
           : SessionOutcome.fromJson(json['outcome'] as Map<String, dynamic>),
       mistakeId: json['mistakeId'] as String?,
+      fromPractice: json['fromPractice'] as bool? ?? false,
       startedAt: DateTime.parse(json['startedAt'] as String),
       updatedAt: json['updatedAt'] == null
           ? null
@@ -84,6 +85,7 @@ Map<String, dynamic> _$TutorSessionToJson(_TutorSession instance) =>
       'hint': instance.hint.toJson(),
       'outcome': ?instance.outcome?.toJson(),
       'mistakeId': ?instance.mistakeId,
+      'fromPractice': instance.fromPractice,
       'startedAt': instance.startedAt.toIso8601String(),
       'updatedAt': ?instance.updatedAt?.toIso8601String(),
       'completedAt': ?instance.completedAt?.toIso8601String(),
@@ -102,12 +104,36 @@ const _$TutorPhaseEnumMap = {
   TutorPhase.completed: 'completed',
 };
 
+_TutorInitialAttempt _$TutorInitialAttemptFromJson(Map<String, dynamic> json) =>
+    _TutorInitialAttempt(
+      kind: json['kind'] as String,
+      value: json['value'] as String,
+      reportedCorrect: json['reportedCorrect'] as bool?,
+      hintsUsed: (json['hintsUsed'] as num?)?.toInt() ?? 0,
+    );
+
+Map<String, dynamic> _$TutorInitialAttemptToJson(
+  _TutorInitialAttempt instance,
+) => <String, dynamic>{
+  'kind': instance.kind,
+  'value': instance.value,
+  'reportedCorrect': ?instance.reportedCorrect,
+  'hintsUsed': instance.hintsUsed,
+};
+
 _TutorContext _$TutorContextFromJson(
   Map<String, dynamic> json,
 ) => _TutorContext(
   grade: $enumDecode(_$GradeEnumMap, json['grade']),
   textbook: $enumDecode(_$TextbookEditionEnumMap, json['textbook']),
   hintStrictness: $enumDecode(_$HintStrictnessEnumMap, json['hintStrictness']),
+  teachingPolicyVersion: (json['teachingPolicyVersion'] as num?)?.toInt() ?? 0,
+  initialAttempt: json['initialAttempt'] == null
+      ? null
+      : TutorInitialAttempt.fromJson(
+          json['initialAttempt'] as Map<String, dynamic>,
+        ),
+  practiceHintsUsed: (json['practiceHintsUsed'] as num?)?.toInt() ?? 0,
   weakKnowledgePointIds:
       (json['weakKnowledgePointIds'] as List<dynamic>?)
           ?.map((e) => e as String)
@@ -131,6 +157,9 @@ Map<String, dynamic> _$TutorContextToJson(
   'grade': _$GradeEnumMap[instance.grade]!,
   'textbook': _$TextbookEditionEnumMap[instance.textbook]!,
   'hintStrictness': _$HintStrictnessEnumMap[instance.hintStrictness]!,
+  'teachingPolicyVersion': instance.teachingPolicyVersion,
+  'initialAttempt': ?instance.initialAttempt?.toJson(),
+  'practiceHintsUsed': instance.practiceHintsUsed,
   'weakKnowledgePointIds': instance.weakKnowledgePointIds,
   'knowledgeStates': instance.knowledgeStates.map((e) => e.toJson()).toList(),
   'recentErrorCauses': instance.recentErrorCauses

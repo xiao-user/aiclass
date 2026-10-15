@@ -532,53 +532,59 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
           )
         : null;
 
-    return AppStudyLayout(
-      // 顶栏的标题位置是题号条：识别出几道题就有几个胶囊
-      background: const ThinkingBackground(),
-      title: context.windowSize.isCompact ? null : questionTabs,
-      bottom: context.windowSize.isCompact ? questionTabs : null,
-      leading: back,
-      actions: [
-        if (flow.canRetake)
-          if (context.windowSize.isCompact)
-            AppIconButton(
-              onPressed: _retake,
-              icon: AppIcons.camera,
-              tooltip: l10n.solveRetake,
-            )
-          else
-            AppButton.text(
-              onPressed: _retake,
-              icon: AppIcons.camera,
-              label: l10n.solveRetake,
-            ),
-        if (flow.mode == CaptureMode.page && recognized)
-          if (context.windowSize.isCompact)
-            AppIconButton(
-              onPressed: _recrop,
-              icon: AppIcons.crop,
-              tooltip: l10n.solveRecropSingle,
-            )
-          else
-            AppButton.text(
-              onPressed: _recrop,
-              icon: AppIcons.crop,
-              label: l10n.solveRecropSingle,
-            ),
-        if (activeId != null && activeOpen)
-          if (context.windowSize.isCompact)
-            AppIconButton(
-              onPressed: () => _confirmEnd(activeId),
-              icon: AppIcons.close,
-              tooltip: l10n.tutorEnd,
-            )
-          else
-            AppButton.text(
-              onPressed: () => _confirmEnd(activeId),
-              label: l10n.tutorEnd,
-            ),
-      ],
-      body: body,
+    return TutorResponseOverlay(
+      sessionId: activeId,
+      onSend: () {
+        if (_scratchOpen) setState(() => _scratchOpen = false);
+      },
+      child: AppStudyLayout(
+        // 顶栏的标题位置是题号条：识别出几道题就有几个胶囊
+        background: const ThinkingBackground(),
+        title: context.windowSize.isCompact ? null : questionTabs,
+        bottom: context.windowSize.isCompact ? questionTabs : null,
+        leading: back,
+        actions: [
+          if (flow.canRetake)
+            if (context.windowSize.isCompact)
+              AppIconButton(
+                onPressed: _retake,
+                icon: AppIcons.camera,
+                tooltip: l10n.solveRetake,
+              )
+            else
+              AppButton.text(
+                onPressed: _retake,
+                icon: AppIcons.camera,
+                label: l10n.solveRetake,
+              ),
+          if (flow.mode == CaptureMode.page && recognized)
+            if (context.windowSize.isCompact)
+              AppIconButton(
+                onPressed: _recrop,
+                icon: AppIcons.crop,
+                tooltip: l10n.solveRecropSingle,
+              )
+            else
+              AppButton.text(
+                onPressed: _recrop,
+                icon: AppIcons.crop,
+                label: l10n.solveRecropSingle,
+              ),
+          if (activeId != null && activeOpen)
+            if (context.windowSize.isCompact)
+              AppIconButton(
+                onPressed: () => _confirmEnd(activeId),
+                icon: AppIcons.close,
+                tooltip: l10n.tutorEnd,
+              )
+            else
+              AppButton.text(
+                onPressed: () => _confirmEnd(activeId),
+                label: l10n.tutorEnd,
+              ),
+        ],
+        body: body,
+      ),
     );
   }
 }

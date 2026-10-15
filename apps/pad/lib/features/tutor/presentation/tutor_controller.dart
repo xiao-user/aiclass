@@ -32,6 +32,7 @@ abstract class TutorViewState with _$TutorViewState {
 
     /// AI 正在做什么（"正在看题…"），收到第一块内容后清空。
     String? statusText,
+    @Default(<TutorActivity>[]) List<TutorActivity> activities,
     AppException? error,
 
     /// 用于「重试」。
@@ -197,7 +198,13 @@ class TutorController extends Notifier<TutorViewState> {
     );
     _persist(updated, immediate: true);
     _trackInput(input, session);
-    _consume(_tutor.sendInput(sessionId: sessionId, input: input));
+    _consume(
+      _tutor.sendInput(
+        sessionId: sessionId,
+        input: input,
+        eventId: updated.turns.last.id,
+      ),
+    );
   }
 
   /// 重新发送上一次输入（网络错误、超时之后）。
@@ -217,7 +224,14 @@ class TutorController extends Notifier<TutorViewState> {
               problem: session.problem,
               context: _context(),
             )
-          : _tutor.sendInput(sessionId: sessionId, input: input),
+          : _tutor.sendInput(
+              sessionId: sessionId,
+              input: input,
+              eventId: session.turns
+                  .where((turn) => turn.role == TurnRole.student)
+                  .lastOrNull
+                  ?.id,
+            ),
     );
   }
 
@@ -252,6 +266,7 @@ class TutorController extends Notifier<TutorViewState> {
 
   void _consume(Stream<TutorEvent> events) {
     unawaited(_subscription?.cancel());
+    state = state.copyWith(activities: const [], statusText: null);
     _sentAt = DateTime.now();
     _firstContentLogged = false;
     _subscription = events.listen(
@@ -270,9 +285,23 @@ class TutorController extends Notifier<TutorViewState> {
     if (session == null) return;
     switch (event) {
       case TurnStarted(:final status):
-        state = state.copyWith(statusText: status);
-      case StatusEvent(:final text):
-        state = state.copyWith(statusText: text);
+        state = state.copyWith(
+          statusText: state.activities.isEmpty ? status : null,
+        );
+      case StatusEvent(:final text, :final activity):
+        if (activity == null) {
+          state = state.copyWith(statusText: text);
+        } else {
+          final exists = state.activities.any((item) => item.id == activity.id);
+          state = state.copyWith(
+            statusText: null,
+            activities: [
+              for (final item in state.activities)
+                if (item.id == activity.id) activity else item,
+              if (!exists) activity,
+            ],
+          );
+        }
         return;
       case TutorErrorEvent(:final code, :final message):
         _onError(ServerException(message, code: code));

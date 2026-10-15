@@ -9,6 +9,11 @@ import 'package:aiclass_pad/features/practice/data/practice_providers.dart';
 import 'package:aiclass_pad/features/practice/domain/practice_models.dart';
 import 'package:aiclass_pad/features/practice/domain/practice_repository.dart';
 import 'package:aiclass_pad/features/practice/presentation/practice_flow_controller.dart';
+import 'package:aiclass_pad/features/tutor/data/tutor_providers.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_repositories.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
+import 'package:aiclass_pad/features/tutor/tutor.dart';
 import 'package:aiclass_pad/shared/data/settings_providers.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/parent_settings.dart';
@@ -94,6 +99,53 @@ class _OfflineHints implements PracticeRepository {
   @override
   Future<CheckResult> check(String problemId, PlayerAnswer answer) =>
       inner.check(problemId, answer);
+}
+
+class _CompletedTutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> startSession({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) async* {
+    yield const TutorEvent.turnStarted(turnId: 'completed');
+    yield const TutorEvent.turnCompleted(
+      turnId: 'completed',
+      phase: TutorPhase.completed,
+      awaiting: AwaitingInput(),
+      hint: HintState(),
+      outcome: SessionOutcome(
+        solved: false,
+        hintsUsed: 0,
+        maxHintLevel: 0,
+        wrongAttempts: 0,
+        evidenceEligible: false,
+      ),
+    );
+  }
+
+  @override
+  Stream<TutorEvent> sendInput({
+    required String sessionId,
+    required StudentInput input,
+    String? eventId,
+  }) => const Stream.empty();
+  @override
+  Future<void> prepare({
+    required Problem problem,
+    required Grade grade,
+    TutorContext? context,
+  }) async {}
+  @override
+  Future<void> cancel(String sessionId) async {}
+  @override
+  Future<void> restore({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+    required List<StudentInput> history,
+    List<TutorConversationMessage> conversation = const [],
+  }) async {}
 }
 
 Future<AppHarness> startSession(
@@ -302,6 +354,59 @@ void main() {
   });
 
   group('一组练习', () {
+    testWidgets('从错答进入AI带练：冻结原始作答与判分上下文', (tester) async {
+      final h = await startSession(tester);
+      await answerCurrent(h, correct: false);
+      final before = h.container.read(practiceFlowProvider) as FlowActive;
+      final draft = before.draft!;
+      await tester.tap(find.text('AI 带我做这题'));
+      await h.settle(30);
+      final recent = await tester.runAsync(
+        () => h.container
+            .read(tutorSessionRepositoryProvider)
+            .startedSince(DateTime(2000)),
+      );
+      final session = recent!.singleWhere(
+        (s) => s.context?.initialAttempt != null,
+      );
+      expect(session.problem.id, before.problem.id);
+      expect(session.context!.teachingPolicyVersion, 1);
+      expect(session.fromPractice, isTrue);
+      expect(session.context!.initialAttempt!.kind, draft.kind.name);
+      expect(session.context!.initialAttempt!.value, draft.value);
+      expect(session.context!.initialAttempt!.reportedCorrect, false);
+      expect(session.context!.initialAttempt!.hintsUsed, before.hints.length);
+      expect(session.context!.practiceHintsUsed, before.hints.length);
+      expect(h.location, AppRoutes.tutor(session.id));
+      await h.finish();
+    });
+
+    testWidgets('带练完成后继续同一组练习，不显示回到首页或再拍一道', (tester) async {
+      final h = await startSession(
+        tester,
+        overrides: [
+          tutorRepositoryProvider.overrideWithValue(_CompletedTutor()),
+        ],
+      );
+      await answerCurrent(h, correct: false);
+      final before = h.container.read(practiceFlowProvider) as FlowActive;
+      await tester.tap(find.text('AI 带我做这题'));
+      await h.settle(30);
+      expect(find.text('继续练习'), findsOneWidget);
+      expect(find.text('回到首页'), findsNothing);
+      expect(find.text('再拍一道'), findsNothing);
+      await tester.tap(find.text('继续练习'));
+      await h.settle(25);
+      expect(h.location, AppRoutes.practiceSession);
+      final after = h.container.read(practiceFlowProvider) as FlowActive;
+      expect(after.session.id, before.session.id);
+      expect(after.index, before.index);
+      expect(after.planned.id, before.planned.id);
+      expect(after.phase, QuestionPhase.feedback);
+      expect(tester.takeException(), isNull);
+      await h.finish();
+    });
+
     testWidgets('从头做到尾：答题、反馈、小结，掌握度和错题本都更新了', (tester) async {
       final h = AppHarness(tester);
       await h.start();
@@ -750,6 +855,65 @@ void main() {
       final check = tester.getRect(find.text('检查'));
       expect(hint.top, lessThan(check.top));
       expect(find.text('提示 L1'), findsOneWidget);
+      await h.finish();
+    });
+  });
+
+  group('tutor preparation', () {
+    testWidgets(
+      'only help intent and wrong feedback prepare the current problem once per stage',
+      (tester) async {
+        final prepared = <String>[];
+        final h = await startSession(
+          tester,
+          overrides: [
+            prepareTutorProvider.overrideWithValue(
+              (problem, [grade]) => prepared.add(problem.id),
+            ),
+          ],
+        );
+        final current = h.container.read(practiceFlowProvider) as FlowActive;
+        expect(prepared, isEmpty);
+        await answerCurrent(h, correct: false, check: false);
+        expect(prepared, isEmpty);
+        await tapHelp(h, '给我一个提示');
+        expect(prepared, [current.problem.id]);
+        await tester.tap(find.text('我不会'));
+        await h.settle(10);
+        await tester.tap(find.text('再给一点提示').last);
+        await h.settle(20);
+        expect(prepared, [current.problem.id]);
+        await tester.tap(find.text('检查'));
+        await h.settle(20);
+        expect(prepared, [
+          current.problem.id,
+          current.problem.id,
+        ], reason: 'refresh after learning evidence is committed');
+        await tester.tap(find.text('继续'));
+        await h.settle(20);
+        expect(
+          prepared.length,
+          2,
+          reason: 'do not prepare the next problem without intent',
+        );
+        await h.finish();
+      },
+    );
+
+    testWidgets('correct feedback does not start unused preparation', (
+      tester,
+    ) async {
+      final prepared = <String>[];
+      final h = await startSession(
+        tester,
+        overrides: [
+          prepareTutorProvider.overrideWithValue(
+            (problem, [grade]) => prepared.add(problem.id),
+          ),
+        ],
+      );
+      await answerCurrent(h);
+      expect(prepared, isEmpty);
       await h.finish();
     });
   });

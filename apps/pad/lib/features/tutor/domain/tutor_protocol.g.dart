@@ -223,6 +223,26 @@ const _$TutorCommandEnumMap = {
   TutorCommand.skipVariant: 'skip_variant',
 };
 
+_TutorActivity _$TutorActivityFromJson(Map<String, dynamic> json) =>
+    _TutorActivity(
+      id: json['id'] as String,
+      skill: json['skill'] as String,
+      operation: json['operation'] as String,
+      state: json['state'] as String,
+      tool: json['tool'] as String?,
+      summary: json['summary'] as String?,
+    );
+
+Map<String, dynamic> _$TutorActivityToJson(_TutorActivity instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'skill': instance.skill,
+      'operation': instance.operation,
+      'state': instance.state,
+      'tool': ?instance.tool,
+      'summary': ?instance.summary,
+    };
+
 TurnStarted _$TurnStartedFromJson(Map<String, dynamic> json) => TurnStarted(
   turnId: json['turnId'] as String,
   phase: $enumDecodeNullable(_$TutorPhaseEnumMap, json['phase']),
@@ -251,6 +271,9 @@ const _$TutorPhaseEnumMap = {
 StatusEvent _$StatusEventFromJson(Map<String, dynamic> json) => StatusEvent(
   turnId: json['turnId'] as String,
   text: json['text'] as String,
+  activity: json['activity'] == null
+      ? null
+      : TutorActivity.fromJson(json['activity'] as Map<String, dynamic>),
   $type: json['event'] as String?,
 );
 
@@ -258,6 +281,7 @@ Map<String, dynamic> _$StatusEventToJson(StatusEvent instance) =>
     <String, dynamic>{
       'turnId': instance.turnId,
       'text': instance.text,
+      'activity': ?instance.activity?.toJson(),
       'event': instance.$type,
     };
 

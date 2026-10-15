@@ -6,6 +6,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/utils/clock.dart';
+import '../../../shared/data/learning_memory_access.dart';
 import '../../../shared/data/profile_repository.dart';
 import '../../../shared/data/settings_providers.dart';
 import '../../../shared/demo/demo_content.dart';
@@ -29,22 +30,30 @@ final tutorRepositoryProvider = Provider<TutorRepository>((ref) {
     ServiceMode.remote => RemoteTutorRepository(
       sse: ref.watch(sseClientProvider),
       dio: ref.watch(dioProvider),
+      headers: ref.watch(learningMemoryAccessProvider)?.headers,
     ),
   };
 });
 
 /// 学生选中一道题、还没点"开始讲题"时调用：让网关先备课（失败也不影响讲题）。
 /// 其他功能（拍题）通过它使用讲题模块，不直接碰数据层。
-final prepareTutorProvider = Provider<void Function(Problem, Grade)>((ref) {
+final prepareTutorProvider = Provider<void Function(Problem, [Grade?])>((ref) {
   final tutor = ref.watch(tutorRepositoryProvider);
   final buildContext = ref.watch(tutorContextProvider);
-  return (problem, grade) => unawaited(() async {
-    final context = await buildContext(problem);
-    await tutor.prepare(
-      problem: problem,
-      grade: grade,
-      context: context.copyWith(grade: grade),
-    );
+  return (problem, [grade]) => unawaited(() async {
+    try {
+      final context = await buildContext(problem);
+      final effective = grade == null
+          ? context
+          : context.copyWith(grade: grade);
+      await tutor.prepare(
+        problem: problem,
+        grade: effective.grade,
+        context: effective,
+      );
+    } on Object {
+      // Best effort: preparing must never interrupt practice or opening a tutor.
+    }
   }());
 });
 
@@ -54,6 +63,7 @@ final tutorContextProvider = Provider<Future<TutorContext> Function(Problem)>((
   return (problem) async {
     final profile = ref.read(currentProfileProvider);
     final base = TutorContext(
+      teachingPolicyVersion: 1,
       grade: profile?.grade ?? Grade.grade7,
       textbook: profile?.textbook ?? TextbookEdition.pep,
       hintStrictness: ref.read(parentSettingsProvider).hintStrictness,

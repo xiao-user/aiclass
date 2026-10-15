@@ -686,6 +686,7 @@ class _ScriptedTutor implements TutorRepository {
   Stream<TutorEvent> sendInput({
     required String sessionId,
     required StudentInput input,
+    String? eventId,
   }) => _stream(sessionId);
 
   @override

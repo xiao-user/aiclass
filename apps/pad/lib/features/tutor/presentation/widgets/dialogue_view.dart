@@ -2,8 +2,10 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
+import '../../domain/tutor_protocol.dart';
 import '../../domain/tutor_session.dart';
 import 'block_views.dart';
+import 'tutor_thinking_trace.dart';
 
 /// 对话区。新内容到达时自动滚到底部；学生手动往上翻时停止跟随，并出现「回到最新」。
 class DialogueView extends StatefulWidget {
@@ -11,6 +13,8 @@ class DialogueView extends StatefulWidget {
     super.key,
     required this.turns,
     this.statusText,
+    this.activities = const [],
+    this.responding = false,
     this.header,
     this.bottomPadding = AppSpacing.xxl,
     this.padding,
@@ -18,6 +22,8 @@ class DialogueView extends StatefulWidget {
 
   final List<TutorTurn> turns;
   final String? statusText;
+  final List<TutorActivity> activities;
+  final bool responding;
 
   /// 列表最前面的一项（拍题讲题页的识别结果卡）：跟着对话一起滚，不是一轮对话。
   final Widget? header;
@@ -98,6 +104,10 @@ class _DialogueViewState extends State<DialogueView> {
     final status = widget.statusText;
     final header = widget.header;
     final lead = header == null ? 0 : 1;
+    final hasTrace = widget.activities.isNotEmpty;
+    final traceAt =
+        widget.turns.lastIndexWhere((turn) => turn.role == TurnRole.student) +
+        1;
     return Stack(
       children: [
         NotificationListener<ScrollNotification>(
@@ -112,7 +122,11 @@ class _DialogueViewState extends State<DialogueView> {
                   AppSpacing.l,
                   widget.bottomPadding,
                 ),
-            itemCount: lead + widget.turns.length + (status == null ? 0 : 1),
+            itemCount:
+                lead +
+                widget.turns.length +
+                (hasTrace ? 1 : 0) +
+                (status == null ? 0 : 1),
             itemBuilder: (context, index) {
               if (header != null && index == 0) {
                 return Padding(
@@ -120,7 +134,20 @@ class _DialogueViewState extends State<DialogueView> {
                   child: header,
                 );
               }
-              final at = index - lead;
+              var at = index - lead;
+              if (hasTrace) {
+                if (at == traceAt) {
+                  return TutorThinkingTrace(
+                    activities: widget.activities,
+                    responding: widget.responding,
+                    interrupted:
+                        !widget.responding &&
+                        (widget.turns.lastOrNull?.role != TurnRole.tutor ||
+                            widget.turns.last.interrupted),
+                  );
+                }
+                if (at > traceAt) at--;
+              }
               if (at == widget.turns.length) {
                 return _StatusLine(text: status!);
               }

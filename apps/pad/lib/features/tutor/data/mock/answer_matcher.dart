@@ -1,3 +1,5 @@
+import 'package:math_expressions/math_expressions.dart';
+
 import '../../domain/tutor_protocol.dart';
 
 /// 模拟服务判断学生作答是否正确。正式环境由网关用题库答案和计算工具判断。
@@ -59,7 +61,11 @@ final class NumberAnswer extends AnswerSpec {
   final double tolerance;
 
   @override
-  bool canEvaluate(StudentInput input) => _numberOf(input) != null;
+  bool canEvaluate(StudentInput input) => switch (input) {
+    NumberInput(:final value) => _numericAttempt(value).recognized,
+    TextInput(:final text) => _numericAttempt(text).recognized,
+    _ => false,
+  };
 
   @override
   bool matches(StudentInput input) {
@@ -107,20 +113,46 @@ final class AnyAnswer extends AnswerSpec {
   };
 }
 
-/// 解析学生输入的数字：支持全角字符、负号、小数、分数（3/4）、带单位（96元）。
-double? parseStudentNumber(String raw) {
-  var s = _normalize(raw);
-  // 去掉末尾的单位等非数字字符
-  s = s.replaceAll(RegExp(r'[^0-9./\-]+$'), '');
-  if (s.isEmpty) return null;
-  final fraction = RegExp(r'^(-?\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)$').firstMatch(s);
-  if (fraction != null) {
-    final numerator = double.parse(fraction.group(1)!);
-    final denominator = double.parse(fraction.group(2)!);
-    return denominator == 0 ? null : numerator / denominator;
+/// 数值或经校验的四则计算；等式链每段都必须一致。
+double? parseStudentNumber(String raw) => _numericAttempt(raw).value;
+
+({bool recognized, double? value}) _numericAttempt(String raw) {
+  final text = _normalize(raw).replaceAll(
+    RegExp(r'(?:[米厘分毫千公里元角度个人块平方立升克秒时天岁次本件只条张辆顷吨斤]+|cm|mm|km|kg|m|g|s|h)$'),
+    '',
+  );
+  if (text.isEmpty || text.length > 200) {
+    return (recognized: false, value: null);
   }
-  if (!RegExp(r'^-?\d+(?:\.\d+)?$').hasMatch(s)) return null;
-  return double.parse(s);
+  var parts = text.split('=');
+  if (parts.length > 1 && RegExp(r'^[a-z]$').hasMatch(parts.first)) {
+    parts = parts.sublist(1);
+  }
+  if (parts.length > 8) return (recognized: false, value: null);
+  final values = parts.map(_scalarNumber).toList();
+  if (values.any((v) => v == null)) return (recognized: false, value: null);
+  final result = values.last!;
+  if (values.any(
+    (v) => (v! - result).abs() > 1e-9 * (result.abs() > 1 ? result.abs() : 1),
+  )) {
+    return (recognized: true, value: null);
+  }
+  return (recognized: true, value: result);
+}
+
+double? _scalarNumber(String raw) {
+  final text = raw
+      .replaceAll('×', '*')
+      .replaceAll('÷', '/')
+      .replaceAll('·', '*');
+  if (!RegExp(r'^[0-9.+*/^()\-]+$').hasMatch(text)) return null;
+  try {
+    final expression = GrammarParser().parse(text);
+    final result = RealEvaluator(ContextModel()).evaluate(expression);
+    return result.isFinite ? result.toDouble() : null;
+  } on Object {
+    return null;
+  }
 }
 
 String _normalize(String raw) {

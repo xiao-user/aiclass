@@ -39,6 +39,7 @@ class _Tutor implements TutorRepository {
   Stream<TutorEvent> sendInput({
     required String sessionId,
     required StudentInput input,
+    String? eventId,
   }) => events.stream;
   @override
   Future<void> cancel(String sessionId) async {}

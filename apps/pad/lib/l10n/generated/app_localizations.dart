@@ -3794,6 +3794,132 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{name} · 本次练习 {before}% → {after}%'**
   String graphChangedEvidence(String name, int before, int after);
+
+  /// No description provided for @tutorContinuePractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续练习'**
+  String get tutorContinuePractice;
+
+  /// No description provided for @tutorReturnPractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回练习'**
+  String get tutorReturnPractice;
+
+  /// No description provided for @tutorResponseExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开答题面板'**
+  String get tutorResponseExpand;
+
+  /// No description provided for @tutorResponseCollapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'点按收起答题面板以手动输入'**
+  String get tutorResponseCollapse;
+
+  /// No description provided for @tutorResponseResize.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动调整答题面板高度'**
+  String get tutorResponseResize;
+
+  /// No description provided for @tutorResponseShrink.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起答题面板'**
+  String get tutorResponseShrink;
+
+  /// No description provided for @tutorThinking.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考进度'**
+  String get tutorThinking;
+
+  /// No description provided for @tutorThinkingDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲解已准备好'**
+  String get tutorThinkingDone;
+
+  /// No description provided for @tutorActivityPrepare.
+  ///
+  /// In zh, this message translates to:
+  /// **'准备当前题的讲解'**
+  String get tutorActivityPrepare;
+
+  /// No description provided for @tutorActivitySolve.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立核对题目'**
+  String get tutorActivitySolve;
+
+  /// No description provided for @tutorActivityJudge.
+  ///
+  /// In zh, this message translates to:
+  /// **'核对你的回答'**
+  String get tutorActivityJudge;
+
+  /// No description provided for @tutorActivityDecide.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择适合你的讲法'**
+  String get tutorActivityDecide;
+
+  /// No description provided for @tutorActivityReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'核验接下来的问题'**
+  String get tutorActivityReview;
+
+  /// No description provided for @tutorActivityRespond.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成讲解'**
+  String get tutorActivityRespond;
+
+  /// No description provided for @tutorActivityGeneric.
+  ///
+  /// In zh, this message translates to:
+  /// **'处理当前学习任务'**
+  String get tutorActivityGeneric;
+
+  /// No description provided for @tutorActivityValidation.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理讲解内容'**
+  String get tutorActivityValidation;
+
+  /// No description provided for @tutorActivityTool.
+  ///
+  /// In zh, this message translates to:
+  /// **'验算数学关系'**
+  String get tutorActivityTool;
+
+  /// No description provided for @tutorActivityFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次尝试未完成'**
+  String get tutorActivityFailed;
+
+  /// No description provided for @tutorActivityLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择互动问题'**
+  String get tutorActivityLocal;
+
+  /// No description provided for @tutorThinkingStopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'本轮思考已暂停'**
+  String get tutorThinkingStopped;
+
+  /// No description provided for @tutorActivityBackground.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台继续核验'**
+  String get tutorActivityBackground;
 }
 
 class _AppLocalizationsDelegate

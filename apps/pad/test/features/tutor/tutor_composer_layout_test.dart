@@ -7,6 +7,7 @@ import 'package:aiclass_pad/features/tutor/domain/tutor_block.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_repositories.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
+import 'package:aiclass_pad/features/tutor/presentation/tutor_controller.dart';
 import 'package:aiclass_pad/features/tutor/presentation/widgets/dialogue_view.dart';
 import 'package:aiclass_pad/features/tutor/presentation/widgets/problem_panel.dart';
 import 'package:aiclass_pad/shared/data/settings_providers.dart';
@@ -34,6 +35,7 @@ class _ControlledTutor implements TutorRepository {
   Stream<TutorEvent> sendInput({
     required String sessionId,
     required StudentInput input,
+    String? eventId,
   }) {
     inputs.add(input);
     return events.stream;
@@ -124,17 +126,25 @@ void main() {
             .backgroundColor,
         AppPalette.brand,
       );
-      final workspace = find.byWidgetPredicate(
-        (w) =>
-            w is DecoratedBox &&
-            w.decoration is ShapeDecoration &&
-            (w.decoration as ShapeDecoration).shape == AppShapes.panel,
+      final workspace = find.descendant(
+        of: find.byType(AppStudyLayout),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is ShapeDecoration &&
+              (w.decoration as ShapeDecoration).shape == AppShapes.panel,
+        ),
       );
       expect(workspace, findsOneWidget);
       final paper = tester.getRect(workspace);
       expect(paper.left, AppSpacing.l);
       expect(size.width - paper.right, AppSpacing.l);
-      expect(size.height - paper.bottom, AppSpacing.l);
+      final dock = tester.getRect(find.byType(AppTutorResponseDock));
+      expect(dock.left, AppSpacing.l);
+      expect(dock.right, size.width - AppSpacing.l);
+      expect(dock.bottom, size.height - AppSpacing.l);
+      expect(paper.bottom, size.height - AppSpacing.l);
+      expect(dock.top, lessThan(paper.bottom), reason: '浮块覆盖页面，不能把主工作区挤成上下分屏');
       final back = find.byWidgetPredicate(
         (w) => w is AppStudyHeaderButton && w.label == '返回',
       );
@@ -160,6 +170,11 @@ void main() {
         expect(question.width / dialogue.width, closeTo(4 / 5, 0.001));
       }
       final panel = find.byType(AppTutorResponsePanel);
+      expect(
+        tester.getSize(panel).height,
+        lessThanOrEqualTo(size.height * AppSizes.tutorDockDefaultShare),
+        reason: '默认内容高度有上限，窄窗不遮掉问题',
+      );
       final field = find.byType(AppTextField);
       expect(find.byType(AiBadge), findsNothing);
       expect(find.text('内容由AI生成'), findsOneWidget);
@@ -190,7 +205,24 @@ void main() {
       final hint = find.byWidgetPredicate(
         (w) => w is AppTutorQuickAction && w.emphasis,
       );
-      expect(tester.getRect(panel).bottom, lessThan(tester.getRect(hint).top));
+      expect(tester.widget<AppTutorResponsePanel>(panel).floating, isTrue);
+      final beforePanelSize = tester.getRect(workspace);
+      final panelHandle = find.bySemanticsLabel('拖动调整答题面板高度');
+      await tester.tap(panelHandle);
+      await h.settle(6);
+      expect(tester.getSize(panel).height, AppSizes.minTouchTarget);
+      expect(
+        tester.getRect(workspace),
+        beforePanelSize,
+        reason: '收起浮块不改变主面板尺寸',
+      );
+      expect(
+        tester.getRect(field).center.dy,
+        lessThan(tester.getRect(panel).top),
+        reason: '收起后可以手动输入',
+      );
+      await tester.tap(panelHandle);
+      await h.settle(6);
       expect(tester.getRect(hint).bottom, lessThan(tester.getRect(field).top));
       final keyboard = find.byWidgetPredicate(
         (w) => w is AppTutorComposerButton && !w.primary,
@@ -215,11 +247,50 @@ void main() {
         tester.getRect(send).left,
         greaterThan(tester.getRect(field).right),
       );
+      if (size.width < AppBreakpoints.medium) {
+        tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+        await h.settle(6);
+        expect(tester.takeException(), isNull, reason: '手动输入时保留题目与输入空间');
+        expect(panel, findsNothing, reason: '软键盘展开时临时收起选项，awaiting 保持');
+        tester.view.resetViewInsets();
+        await h.settle(6);
+        expect(panel, findsOneWidget, reason: '收起键盘后恢复同一轮互动选项');
+      }
+      final handle = find.bySemanticsLabel('拖动调整答题面板高度');
+      final initialHeight = tester.getSize(panel).height;
+      await tester.drag(handle, const Offset(0, -1000));
+      await h.settle(6);
+      expect(tester.getSize(panel).height, greaterThanOrEqualTo(initialHeight));
+      expect(
+        tester.getSize(panel).height,
+        lessThanOrEqualTo(size.height * AppSizes.tutorDockMaxShare),
+      );
+      expect(tester.takeException(), isNull, reason: '拖到上限仍保留原题、对话与输入空间');
+      await tester.drag(handle, const Offset(0, 1000));
+      await h.settle(6);
+      expect(tester.getSize(panel).height, lessThanOrEqualTo(initialHeight));
+      expect(
+        tester.getRect(workspace),
+        beforePanelSize,
+        reason: '拖拽仅改变浮块，不压缩原题页面',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(handle);
+      await h.settle(6);
       await tester.ensureVisible(find.widgetWithText(AppOptionTile, 'B'));
       await h.settle(6);
       await tester.tap(find.widgetWithText(AppOptionTile, 'B'));
       await h.settle(6);
       expect(tutor.inputs.single, const StudentInput.choice(key: 'b'));
+      final sentSession = h.container
+          .read(tutorControllerProvider(session.id))
+          .session!;
+      expect(
+        sentSession.turns
+            .lastWhere((t) => t.role == TurnRole.student)
+            .displayText,
+        'B. 2',
+      );
       expect(panel, findsNothing, reason: '回复期间收起上一轮作答模块');
       expect(find.byIcon(AppIcons.send), findsNothing);
       expect(find.byIcon(AppIcons.pause), findsOneWidget);
@@ -232,6 +303,8 @@ void main() {
       expect(tester.widget<AppTextField>(field).controller?.text, '我先自己算');
       expect(find.byIcon(AppIcons.send), findsOneWidget);
       expect(find.text('内容由AI生成'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('拖动调整答题面板高度'));
+      await h.settle(6);
       await tester.tap(send);
       await h.settle(6);
       expect(tutor.inputs.last, const StudentInput.text(text: '我先自己算'));

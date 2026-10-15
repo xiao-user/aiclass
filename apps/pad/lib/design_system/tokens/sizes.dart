@@ -171,6 +171,10 @@ abstract final class AppSizes {
   static const double tableColumnMinWidth = 56;
 
   /// 讲题对话里 AI 卡片、学生气泡的最大宽度。
+  static const double tutorDockMaxShare = 0.7;
+  static const double tutorDockDefaultShare = 0.4;
+  static const double tutorDockHandleWidth = 40;
+  static const double tutorDockHandleHeight = 4;
   static const double aiCardMaxWidth = 760;
   static const double studentBubbleMaxWidth = 520;
 }

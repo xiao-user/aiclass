@@ -10,6 +10,7 @@ import '../../../core/network/gateway_endpoint.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/data/learning_memory_access.dart';
 import '../../../shared/data/problem_image_store.dart';
 import '../../../shared/data/profile_repository.dart';
 import '../../../shared/data/settings_providers.dart';
@@ -307,9 +308,14 @@ class _DeveloperSection extends ConsumerWidget {
           title: Text(l10n.devReset),
           subtitle: Text(l10n.devResetDesc),
           onTap: () async {
-            await ref.read(appDatabaseProvider).clearAll();
-            await ref.read(problemImageStoreProvider).deleteAll();
-            ref.read(currentProfileProvider.notifier).reset();
+            final memory = ref.read(learningMemoryAccessProvider);
+            final database = ref.read(appDatabaseProvider);
+            final images = ref.read(problemImageStoreProvider);
+            final profile = ref.read(currentProfileProvider.notifier);
+            await memory?.forget();
+            await database.clearAll();
+            await images.deleteAll();
+            if (context.mounted) profile.reset();
           },
         ),
       ],

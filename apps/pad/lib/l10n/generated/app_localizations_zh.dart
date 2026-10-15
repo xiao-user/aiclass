@@ -2079,4 +2079,67 @@ class AppLocalizationsZh extends AppLocalizations {
   String graphChangedEvidence(String name, int before, int after) {
     return '$name · 本次练习 $before% → $after%';
   }
+
+  @override
+  String get tutorContinuePractice => '继续练习';
+
+  @override
+  String get tutorReturnPractice => '返回练习';
+
+  @override
+  String get tutorResponseExpand => '展开答题面板';
+
+  @override
+  String get tutorResponseCollapse => '点按收起答题面板以手动输入';
+
+  @override
+  String get tutorResponseResize => '拖动调整答题面板高度';
+
+  @override
+  String get tutorResponseShrink => '收起答题面板';
+
+  @override
+  String get tutorThinking => '思考进度';
+
+  @override
+  String get tutorThinkingDone => '讲解已准备好';
+
+  @override
+  String get tutorActivityPrepare => '准备当前题的讲解';
+
+  @override
+  String get tutorActivitySolve => '独立核对题目';
+
+  @override
+  String get tutorActivityJudge => '核对你的回答';
+
+  @override
+  String get tutorActivityDecide => '选择适合你的讲法';
+
+  @override
+  String get tutorActivityReview => '核验接下来的问题';
+
+  @override
+  String get tutorActivityRespond => '生成讲解';
+
+  @override
+  String get tutorActivityGeneric => '处理当前学习任务';
+
+  @override
+  String get tutorActivityValidation => '整理讲解内容';
+
+  @override
+  String get tutorActivityTool => '验算数学关系';
+
+  @override
+  String get tutorActivityFailed => '本次尝试未完成';
+
+  @override
+  String get tutorActivityLocal => '选择互动问题';
+
+  @override
+  String get tutorThinkingStopped => '本轮思考已暂停';
+
+  @override
+  String get tutorActivityBackground => '后台继续核验';
 }

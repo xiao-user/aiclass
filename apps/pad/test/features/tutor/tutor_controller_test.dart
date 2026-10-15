@@ -21,6 +21,7 @@ class _ScriptedTutor implements TutorRepository {
   /// 最近一次请求的事件流：每次开始讲题或发送输入都换一个新的。
   var events = StreamController<TutorEvent>();
   final sent = <StudentInput>[];
+  final eventIds = <String?>[];
   List<StudentInput>? restoredHistory;
 
   Stream<TutorEvent> _next() =>
@@ -37,8 +38,10 @@ class _ScriptedTutor implements TutorRepository {
   Stream<TutorEvent> sendInput({
     required String sessionId,
     required StudentInput input,
+    String? eventId,
   }) {
     sent.add(input);
+    eventIds.add(eventId);
     return _next();
   }
 
@@ -79,6 +82,45 @@ void main() {
       retry: (_, _) => null,
     );
     addTearDown(container.dispose);
+  });
+
+  test('真实运行进度按活动ID更新，不作为正文或对话证据', () async {
+    final session = await store.create(const Problem(id: 'p1', stem: '题目'));
+    final provider = tutorControllerProvider(session.id);
+    final sub = container.listen(provider, (_, _) {});
+    await pumpEventQueue();
+    const started = TutorActivity(
+      id: 'a',
+      skill: 'tutor.decide',
+      operation: 'model',
+      state: 'running',
+    );
+    tutor.events.add(
+      const TutorEvent.status(
+        turnId: 'pending',
+        text: '旧客户端兼容文字',
+        activity: started,
+      ),
+    );
+    await pumpEventQueue();
+    expect(container.read(provider).activities, [started]);
+    expect(container.read(provider).statusText, isNull);
+    expect(container.read(provider).session!.turns, isEmpty);
+    tutor.events.add(
+      TutorEvent.status(
+        turnId: 'pending',
+        text: '',
+        activity: started.copyWith(state: 'completed'),
+      ),
+    );
+    tutor.events.add(const TutorEvent.turnStarted(turnId: 't1', status: '旧占位'));
+    await pumpEventQueue();
+    expect(container.read(provider).activities.single.state, 'completed');
+    expect(container.read(provider).statusText, isNull);
+    expect(container.read(provider).session!.conversation, isEmpty);
+    container.read(provider.notifier).stop();
+    sub.close();
+    await pumpEventQueue();
   });
 
   test('AI 回复到一半时离开讲题页：补存已收到的内容，且不抛异常', () async {
@@ -141,6 +183,11 @@ void main() {
     tutor.events.add(const TutorEvent.turnStarted(turnId: 't2'));
     await pumpEventQueue();
     controller.stop();
+    final firstId = tutor.eventIds.single;
+    controller.retry();
+    expect(firstId, isNotEmpty);
+    expect(tutor.eventIds, [firstId, firstId]);
+    controller.stop();
 
     final vm = container.read(provider);
     expect(vm.responding, isFalse);
@@ -178,6 +225,7 @@ void main() {
 
     container.read(provider.notifier).retry();
     expect(tutor.sent, [answer]);
+    expect(tutor.eventIds, ['s1']);
     expect(container.read(provider).resumeInterrupted, isFalse);
     expect(container.read(provider).responding, isTrue);
   });

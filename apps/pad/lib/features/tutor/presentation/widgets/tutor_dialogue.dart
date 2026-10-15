@@ -54,6 +54,8 @@ class TutorDialogueList extends ConsumerWidget {
     return DialogueView(
       turns: session.turns,
       statusText: vm.statusText,
+      activities: vm.activities,
+      responding: vm.responding,
       header: header,
       bottomPadding: bottomPadding,
       padding: padding,
@@ -73,6 +75,8 @@ class TutorFooter extends ConsumerWidget {
     required this.onHome,
     required this.onNextProblem,
     this.nextLabel,
+    this.homeLabel,
+    this.showHome = true,
     this.nextIcon = AppIcons.camera,
     this.endedPanel,
     this.onSend,
@@ -87,6 +91,8 @@ class TutorFooter extends ConsumerWidget {
   /// 结束卡的主按钮（默认"再拍一道"）。
   final VoidCallback onNextProblem;
   final String? nextLabel;
+  final String? homeLabel;
+  final bool showHome;
   final IconData nextIcon;
   final Widget? endedPanel;
   final VoidCallback? onSend;
@@ -145,6 +151,8 @@ class TutorFooter extends ConsumerWidget {
             onHome: onHome,
             onNextProblem: onNextProblem,
             nextLabel: nextLabel,
+            homeLabel: homeLabel,
+            showHome: showHome,
             nextIcon: nextIcon,
           )
         else if (session.abandoned && endedPanel != null)
@@ -156,6 +164,7 @@ class TutorFooter extends ConsumerWidget {
                 ? null
                 : inputMaxHeight! - attributionHeight,
             compact: compactInput,
+            inlineChoices: false,
             // AI 回复期间先收起上一步的选项；回复被打断时，仍按上一步等待输入
             awaiting: vm.responding ? const AwaitingInput() : session.awaiting,
             hint: session.hint,

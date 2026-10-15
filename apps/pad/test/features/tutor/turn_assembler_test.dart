@@ -106,4 +106,43 @@ void main() {
       isA<UnsupportedBlock>(),
     );
   });
+
+  test('服务端重放同一轮时替换中断内容，动态选项仍按完成事件更新', () {
+    final session = applyAll(const [
+      TutorEvent.turnStarted(turnId: 't1'),
+      TutorEvent.blockStarted(
+        turnId: 't1',
+        blockId: 'b1',
+        blockType: 'question',
+      ),
+      TutorEvent.blockDelta(turnId: 't1', blockId: 'b1', delta: '部分提问'),
+    ]);
+    final restarted = TurnAssembler.apply(
+      TurnAssembler.markInterrupted(session),
+      const TutorEvent.turnStarted(turnId: 't1'),
+      now,
+    );
+    final result = [
+      const TutorEvent.blockCompleted(
+        turnId: 't1',
+        block: TutorBlock.question(id: 'b1', markdown: '完整提问'),
+      ),
+      const TutorEvent.turnCompleted(
+        turnId: 't1',
+        phase: TutorPhase.strategy,
+        awaiting: AwaitingInput(
+          kind: AwaitingKind.choice,
+          choices: [InputChoice(key: 'a', text: '选项')],
+        ),
+        hint: HintState(),
+      ),
+    ].fold(restarted, (s, e) => TurnAssembler.apply(s, e, now));
+    expect(result.turns, hasLength(1));
+    expect(
+      (result.turns.single.blocks.single as QuestionBlock).markdown,
+      '完整提问',
+    );
+    expect(result.awaiting.choices.single.text, '选项');
+    expect(result.isStreaming, isFalse);
+  });
 }
