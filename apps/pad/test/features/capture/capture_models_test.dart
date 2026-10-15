@@ -56,7 +56,7 @@ void main() {
     });
 
     test('只算看得见的那一块：落在被裁掉的一条里的角不算拍全', () {
-      // 预览铺满屏幕后，左右两边各裁掉约 9.5%（coverVisible）
+      // 指定局部可见范围时，仍不能把范围外的角算作拍全
       const visible = Rect.fromLTRB(0.095, 0, 0.905, 1);
       final inside = paper(rect(0.3, 0.1, 0.7, 0.9));
       expect(inside.completeWithin(visible), isTrue);

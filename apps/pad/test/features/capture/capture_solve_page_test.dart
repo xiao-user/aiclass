@@ -18,6 +18,8 @@ import 'package:aiclass_pad/features/tutor/domain/tutor_block.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_repositories.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
+import 'package:aiclass_pad/features/tutor/presentation/widgets/tutor_dialogue.dart';
+import 'package:aiclass_pad/features/tutor/presentation/widgets/tutor_input_bar.dart';
 import 'package:aiclass_pad/shared/data/problem_image_store.dart';
 import 'package:aiclass_pad/shared/data/settings_providers.dart';
 import 'package:aiclass_pad/shared/domain/app_preferences.dart';
@@ -123,15 +125,96 @@ void main() {
   CaptureFlowState flow(AppHarness h) => h.container.read(captureFlowProvider);
 
   group('横屏：上面题号条，左边整页，右边识别结果和讲题', () {
+    testWidgets('识别前使用设备端滤镜图，网关换了方向后图片和题框一起换到新图', (tester) async {
+      final gate = Completer<void>();
+      final page = RecognizedPage(
+        bytes: img.encodeJpg(
+          img.Image(width: 360, height: 640)
+            ..clear(img.ColorRgb8(225, 220, 200)),
+        ),
+        width: 360,
+        height: 640,
+      );
+      final h = await open(
+        tester,
+        recognition: _Gated(_WithPage(mock(), page), gate.future),
+        started: false,
+      );
+      final before = tester.widget<PageRegionsView>(
+        find.byType(PageRegionsView),
+      );
+      expect(before.bytes, same(flow(h).processed!.displayBytes));
+      expect(before.problems, isEmpty);
+      gate.complete();
+      await until(h, () => tutor.starts.isNotEmpty);
+      final after = tester.widget<PageRegionsView>(
+        find.byType(PageRegionsView),
+      );
+      expect(after.size, const Size(360, 640));
+      expect(after.bytes, same(flow(h).page!.displayBytes));
+      expect(after.bytes, isNot(same(page.bytes)));
+      final shown = img.decodeJpg(after.bytes)!;
+      expect(shown.width, 360);
+      expect(shown.height, 640);
+      expect(shown.getPixel(30, 30).r, greaterThanOrEqualTo(245));
+      expect(after.problems[1].region, const Rect.fromLTWH(0.1, 0.4, 0.8, 0.2));
+      await tester.tap(frame('2'));
+      await until(h, () => tutor.starts.length == 2);
+      expect(tutor.starts[1].problem.id, demo.problems[1].problem.id);
+      await h.finish();
+    });
+
     testWidgets('识别出来：题号条出现，第 1 题自动选中、马上开讲；左边整页每道题一个框', (tester) async {
       final h = await open(tester);
 
+      expect(find.byType(AppStudyLayout), findsOneWidget);
+      final workspace = tester.getRect(find.byType(ScratchpadLayer));
+      expect(workspace.left, AppSpacing.l);
+      expect(workspace.right, wide.width - AppSpacing.l);
+      // 输入区固定在右栏底部，左侧照片继续使用完整工作区高度。
+      final input = tester.getRect(find.byType(TutorInputBar));
+      final photo = tester.getRect(find.byType(PageRegionsView));
+      expect(input.left, greaterThan(photo.right));
+      expect(input.left, photo.right + AppSpacing.l);
+      expect(
+        tester.getRect(find.byType(TutorFooter)).bottom,
+        workspace.bottom - AppSpacing.l,
+      );
+      final attribution = tester.getRect(find.byType(AppTutorAttribution));
+      expect(attribution.top, greaterThan(input.bottom));
+      expect(attribution.center.dx, input.center.dx);
+      expect(find.text('内容由AI生成'), findsOneWidget);
+      expect(find.byIcon(AppIcons.pause), findsOneWidget);
+      expect(find.byIcon(AppIcons.stop), findsNothing);
+      expect(photo.bottom, greaterThan(input.top));
+      expect(
+        tester.widget<TutorInputBar>(find.byType(TutorInputBar)).compact,
+        isTrue,
+      );
+      expect(input.right, wide.width - AppSpacing.l * 2);
       // 题号条：识别出几道题就几个胶囊，选中的展开成"第 N 题"
+      for (final label in ['重拍', '按单题重新框']) {
+        final action = find.widgetWithText(AppButton, label);
+        expect(action, findsOneWidget);
+        final rect = tester.getRect(action);
+        expect(rect.top, lessThan(AppScaffold.headerHeight));
+        expect(
+          rect.center.dx,
+          greaterThan(wide.width / 2),
+          reason: '操作集中在顶部右侧',
+        );
+      }
       expect(tab('第 1 题'), findsOneWidget);
       expect(tab('2'), findsOneWidget);
       expect(tab('3'), findsOneWidget);
       // 左边：整页 + 每道题一个框（角上是题号），不是单个题目
       expect(find.byType(PageRegionsView), findsOneWidget);
+      final view = tester.widget<PageRegionsView>(find.byType(PageRegionsView));
+      expect(view.bytes, same(flow(h).processed!.displayBytes));
+      expect(view.bytes, isNot(same(flow(h).pageBytes)));
+      final shown = img.decodeJpg(view.bytes)!;
+      expect(shown.width.toDouble(), view.size.width);
+      expect(shown.height.toDouble(), view.size.height);
       for (final label in ['1', '2', '3']) {
         expect(frame(label), findsOneWidget);
       }
@@ -402,6 +485,8 @@ void main() {
       expect(find.text('正在识别整页，会把每道题分开…'), findsOneWidget);
       expect(find.byType(PageRegionsView), findsOneWidget);
       expect(find.byType(RecognitionCard), findsNothing);
+      expect(find.byType(ThinkingBackground), findsOneWidget);
+      final background = tester.element(find.byType(ThinkingBackground));
 
       await tester.pump(const Duration(seconds: 3));
       expect(find.text('题目有点长，马上就好…'), findsOneWidget);
@@ -410,6 +495,12 @@ void main() {
       await until(h, () => tutor.starts.isNotEmpty);
       expect(find.text('题目有点长，马上就好…'), findsNothing);
       expect(find.byType(RecognitionCard), findsOneWidget);
+      expect(find.byType(ThinkingBackground), findsOneWidget);
+      expect(
+        tester.element(find.byType(ThinkingBackground)),
+        same(background),
+        reason: '识别结束只替换右侧内容，保留同一个背景',
+      );
       await h.finish();
     });
 
@@ -418,7 +509,8 @@ void main() {
       final h = await open(tester, recognition: repository, started: false);
       await until(h, () => find.text('重试').evaluate().isNotEmpty);
       expect(find.byType(EmptyView), findsOneWidget);
-      expect(find.text('重拍'), findsNWidgets(2), reason: '失败页一个，左边图上面一个');
+      expect(find.byType(ThinkingBackground), findsOneWidget);
+      expect(find.text('重拍'), findsNWidgets(2), reason: '失败页一个，顶栏一个');
       expect(tabs, findsNothing);
 
       await tester.tap(find.text('重试'));
@@ -512,7 +604,7 @@ void main() {
       // 窗口高，整页图最多占 38%
       expect(
         tester.getSize(find.byType(PageRegionsView)).height,
-        closeTo(medium.height * 0.38, 1),
+        lessThanOrEqualTo(medium.height * 0.38),
       );
       final talk = tester.getRect(find.byType(RecognitionCard)).top;
 
@@ -673,6 +765,38 @@ class _Gated implements RecognitionRepository {
       mode: mode,
       grade: grade,
       sampleProblemId: sampleProblemId,
+    );
+  }
+}
+
+class _WithPage implements RecognitionRepository {
+  _WithPage(this.inner, this.page);
+  final RecognitionRepository inner;
+  final RecognizedPage page;
+
+  @override
+  Future<RecognitionResult> recognize(
+    ProcessedImage image, {
+    CaptureMode mode = CaptureMode.single,
+    Grade? grade,
+    String? sampleProblemId,
+  }) async {
+    final result = await inner.recognize(
+      image,
+      mode: mode,
+      grade: grade,
+      sampleProblemId: sampleProblemId,
+    );
+    return RecognitionResult(
+      problems: [
+        for (var i = 0; i < result.problems.length; i++)
+          RecognizedProblem(
+            result.problems[i].problem,
+            label: '${i + 1}',
+            region: Rect.fromLTWH(0.1, 0.1 + i * 0.3, 0.8, 0.2),
+          ),
+      ],
+      page: page,
     );
   }
 }

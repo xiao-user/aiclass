@@ -29,8 +29,8 @@ extension KpStatusStyle on KpStatus {
   HubHue get hue => switch (this) {
     KpStatus.notStarted => HubHue.indigo,
     KpStatus.learning => HubHue.blue,
-    KpStatus.solid => HubHue.teal,
-    KpStatus.mastered => HubHue.green,
+    KpStatus.solid => HubHue.cyan,
+    KpStatus.mastered => HubHue.emerald,
     KpStatus.dueReview => HubHue.amber,
     KpStatus.stuck => HubHue.coral,
   };

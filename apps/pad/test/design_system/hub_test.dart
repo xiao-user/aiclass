@@ -172,6 +172,59 @@ void main() {
       expectInside(noHero, area);
     });
 
+    test('中央主任务组合：左右分组、奇数右上横卡；不同平板尺寸不重叠也不漏入口', () {
+      for (final stage in [
+        const Size(1116, 576),
+        const Size(960, 544),
+        const Size(936, 380),
+      ]) {
+        for (final count in [4, 5, 6]) {
+          final layout = layoutMosaic(
+            area: stage,
+            window: WindowSizeClass.expanded,
+            count: count,
+            hasHero: true,
+            arrangement: HubMosaicArrangement.centered,
+          );
+          expect(layout.cells, hasLength(count));
+          expect(
+            layout.scrolls,
+            stage.height < AppSizes.hubBlockMinHeight * 2 + gap,
+          );
+          expect(
+            layout.hero!.width,
+            greaterThanOrEqualTo(AppSizes.hubHeroMinWidth),
+          );
+          for (final cell in layout.cells.take(2)) {
+            expect(cell.right, lessThan(layout.hero!.left));
+          }
+          for (final cell in layout.cells.skip(2)) {
+            expect(cell.left, greaterThan(layout.hero!.right));
+          }
+          for (final cell in layout.cells) {
+            expect(cell.width, greaterThanOrEqualTo(AppSizes.hubCellMinWidth));
+            expect(
+              cell.height,
+              greaterThanOrEqualTo(AppSizes.hubBlockMinHeight),
+            );
+          }
+          if (count == 5) {
+            expect(layout.cells[2].width, greaterThan(layout.cells[3].width));
+          }
+          expectInside(layout, Size(stage.width, layout.height));
+        }
+      }
+      final narrow = layoutMosaic(
+        area: const Size(700, 700),
+        window: WindowSizeClass.expanded,
+        count: 6,
+        hasHero: true,
+        arrangement: HubMosaicArrangement.centered,
+      );
+      expect(narrow.hero!.left, 0, reason: '三列放不下，退回两区');
+      expectInside(narrow, const Size(700, 700));
+    });
+
     test('竖屏（medium）：主推块在上面（约 1/3 高），下面是两列；奇数时第一块通栏', () {
       const portrait = Size(700, 900);
       final layout = layoutMosaic(
@@ -182,7 +235,17 @@ void main() {
       );
       expect(layout.scrolls, isFalse);
       expect(layout.hero!.width, portrait.width);
-      expect(layout.hero!.height, closeTo((portrait.height - gap) / 3, 0.01));
+      expect(
+        layout.hero!.height,
+        greaterThanOrEqualTo(AppSizes.hubHeroMinHeight),
+      );
+      expect(
+        layout.hero!.height,
+        lessThanOrEqualTo((portrait.height - gap) / 3),
+      );
+      for (final cell in layout.cells) {
+        expect(cell.height, greaterThanOrEqualTo(AppSizes.hubBlockMinHeight));
+      }
       expect(layout.cells[0].width, portrait.width, reason: '5 块：第一块通栏');
       expect(layout.cells[1].width, closeTo((portrait.width - gap) / 2, 0.01));
       expect(layout.cells[0].top, greaterThan(layout.hero!.bottom));
@@ -698,7 +761,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('背景是色相的渐变，圆角是 28 的超椭圆，没有描边', (tester) async {
+    testWidgets('普通色块纯色，白字、圆角28，无渐变、描边和外部光晕', (tester) async {
       await pumpHub(
         tester,
         Center(
@@ -709,7 +772,7 @@ void main() {
           ),
         ),
       );
-      final gradient = tester
+      final fills = tester
           .widgetList<DecoratedBox>(
             find.descendant(
               of: find.byType(HubBlock),
@@ -717,11 +780,10 @@ void main() {
             ),
           )
           .map((d) => d.decoration)
-          .whereType<BoxDecoration>()
-          .map((d) => d.gradient)
-          .whereType<LinearGradient>()
-          .first;
-      expect(gradient.colors, [HubHue.coral.light, HubHue.coral.deep]);
+          .whereType<ShapeDecoration>();
+      expect(fills.single.color, HubHue.coral.fill);
+      expect(fills.every((d) => d.gradient == null), isTrue);
+      expect(styleOf(tester, find.text('块')).color, HubPalette.onHub);
       expect(
         tester
             .widget<ClipRSuperellipse>(
@@ -733,7 +795,7 @@ void main() {
             .borderRadius,
         AppRadii.hubBlock,
       );
-      // 光晕在外面的阴影里；形状本身没有描边
+      // 颜色只负责主次层级，不再按入口画独立彩色块。
       final glow = tester
           .widgetList<DecoratedBox>(
             find.descendant(
@@ -746,26 +808,27 @@ void main() {
           .first;
       expect(glow.shape, isA<RoundedSuperellipseBorder>());
       expect((glow.shape as RoundedSuperellipseBorder).side, BorderSide.none);
-      expect(glow.shadows, isNotEmpty);
+      expect(glow.gradient, isNull);
+      expect(glow.shadows, anyOf(isNull, isEmpty));
     });
 
-    testWidgets('块够宽才放插图，窄了就不放', (tester) async {
+    testWidgets('块够宽才放真实插图，窄了就不放', (tester) async {
       Widget withArt(double width) => Center(
         child: SizedBox(
           width: width,
           height: 200,
           child: const HubBlock(
-            hue: HubHue.teal,
+            hue: HubHue.cyan,
             title: '练习册',
             subtitle: '说明',
-            art: AssetSlot(ArtSlots.homeNextStep),
+            art: SizedBox(key: ValueKey('real-art')),
           ),
         ),
       );
       await pumpHub(tester, withArt(420));
-      expect(find.byType(AssetSlot), findsOneWidget);
+      expect(find.byKey(const ValueKey('real-art')), findsOneWidget);
       await pumpHub(tester, withArt(220));
-      expect(find.byType(AssetSlot), findsNothing);
+      expect(find.byKey(const ValueKey('real-art')), findsNothing);
     });
 
     testWidgets('最矮的块（最小高度）里，图标 + 标题 + 说明 + 胶囊也放得下', (tester) async {
@@ -776,7 +839,7 @@ void main() {
             width: 220,
             height: AppSizes.hubBlockMinHeight,
             child: HubBlock(
-              hue: HubHue.teal,
+              hue: HubHue.cyan,
               icon: AppIcons.knowledge,
               title: '标题',
               subtitle: '一句很长很长很长很长很长很长很长很长很长很长的说明',
@@ -804,7 +867,7 @@ void main() {
         ),
       );
       expect(
-        tester.getCenter(find.byIcon(AppIcons.knowledge)).dy,
+        tester.getCenter(find.byIcon(AppIcons.filled(AppIcons.knowledge))).dy,
         closeTo(tester.getCenter(find.text('知识图谱')).dy, 2),
       );
     });
@@ -1035,7 +1098,7 @@ void main() {
       ),
       HubDestination(icon: AppIcons.knowledge, label: '图谱', hue: HubHue.violet),
       HubDestination(icon: AppIcons.mistakes, label: '错题本', hue: HubHue.coral),
-      HubDestination(icon: AppIcons.me, label: '我的', hue: HubHue.teal),
+      HubDestination(icon: AppIcons.me, label: '我的', hue: HubHue.cyan),
     ];
 
     Widget dock({
@@ -1095,7 +1158,7 @@ void main() {
         expect(style.color, HubPalette.onHubMuted, reason: label);
       }
       expect(find.text('6'), findsOneWidget);
-      expect(styleOf(tester, find.text('6')).color, HubHue.blue.deep);
+      expect(styleOf(tester, find.text('6')).color, HubPalette.blockAccent);
       expect(find.text('0'), findsNothing);
     });
 
@@ -1193,7 +1256,7 @@ void main() {
   });
 
   group('AssetSlot / ArtSlots', () {
-    testWidgets('素材没到位：透明浅占位块，写着素材名，读屏跳过', (tester) async {
+    testWidgets('素材没到位：不显示框、图标或素材名，读屏跳过', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpHub(
         tester,
@@ -1205,24 +1268,24 @@ void main() {
           ),
         ),
       );
-      expect(find.text('home/next-step'), findsOneWidget);
+      expect(find.text('home/next-step'), findsNothing);
       expect(find.bySemanticsLabel('home/next-step'), findsNothing);
-      final decoration =
-          tester
-                  .widget<DecoratedBox>(
-                    find.descendant(
-                      of: find.byType(AssetSlot),
-                      matching: find.byType(DecoratedBox),
-                    ),
-                  )
-                  .decoration
-              as ShapeDecoration;
-      expect(decoration.color, HubPalette.placeholderFill);
-      expect(decoration.color!.a, lessThan(0.2), reason: '透明浅');
+      expect(
+        find.descendant(
+          of: find.byType(AssetSlot),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsNothing,
+      );
+      expect(find.byIcon(AppIcons.artPlaceholder), findsNothing);
+      expect(
+        AssetSlot.available(const AssetSlot(ArtSlots.homeNextStep)),
+        isFalse,
+      );
       handle.dispose();
     });
 
-    testWidgets('太小的占位块只留图标，不放字', (tester) async {
+    testWidgets('小尺寸也不显示占位图标', (tester) async {
       await pumpHub(
         tester,
         const Center(
@@ -1234,7 +1297,7 @@ void main() {
         ),
       );
       expect(find.text('home/try'), findsNothing);
-      expect(find.byIcon(AppIcons.artPlaceholder), findsOneWidget);
+      expect(find.byIcon(AppIcons.artPlaceholder), findsNothing);
     });
 
     test('每个插图位的名字不重复、大小有效、路径在 assets/art/ 下', () {
@@ -1349,7 +1412,7 @@ void main() {
       ),
     );
 
-    testWidgets('很高：什么都放（小字、标签、环、两条理由、小字、插图、行动）', (tester) async {
+    testWidgets('很高：保留提供的内容与行动，未就绪插图不占位', (tester) async {
       await pumpHub(tester, hero(620));
       for (final text in [
         'AI 为你选好的下一步',
@@ -1363,7 +1426,7 @@ void main() {
         expect(find.text(text), findsOneWidget, reason: text);
       }
       expect(find.byType(HubMasteryRing), findsOneWidget);
-      expect(find.byType(AssetSlot), findsOneWidget);
+      expect(find.byType(AssetSlot), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -1425,7 +1488,7 @@ void main() {
             width: 460,
             height: 300,
             child: HubHeroBlock(
-              hue: HubHue.green,
+              hue: HubHue.emerald,
               title: '今天都做完了',
               body: '休息一下，让眼睛放松放松。',
             ),

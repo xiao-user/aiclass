@@ -13,7 +13,7 @@ class AppDatabase {
 
   final Database db;
 
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
   static const String fileName = 'aiclass.db';
 
   static final profiles = stringMapStoreFactory.store('profiles');
@@ -52,10 +52,12 @@ class AppDatabase {
     practiceSessions,
   ];
 
-  static Future<AppDatabase> open() async {
-    final dir = await getApplicationDocumentsDirectory();
+  static Future<AppDatabase> open({String? databasePath}) async {
+    final path =
+        databasePath ??
+        p.join((await getApplicationDocumentsDirectory()).path, fileName);
     final db = await databaseFactoryIo.openDatabase(
-      p.join(dir.path, fileName),
+      path,
       version: schemaVersion,
       onVersionChanged: _migrate,
     );
@@ -73,8 +75,55 @@ class AppDatabase {
     int oldVersion,
     int newVersion,
   ) async {
-    // v1 是初始版本。以后在这里按版本逐级迁移，例如：
-    // if (oldVersion < 2) { ... }
+    if (oldVersion < 2) {
+      await db.transaction((txn) async {
+        for (final record in await practiceRecords.find(txn)) {
+          final json = {...record.value};
+          json.putIfAbsent(
+            'evidenceKind',
+            () => json['source'] == 'review' ? 'selfAssessment' : 'objective',
+          );
+          json.putIfAbsent(
+            'evidenceApplied',
+            () => json['outcome'] != 'skipped',
+          );
+          json.putIfAbsent('viaTutor', () => false);
+          await practiceRecords.record(record.key).put(txn, json);
+        }
+        // 只补齐本地已经有结果的会话；不生成缺失答案、不改历史掌握度。
+        for (final record in await mistakes.find(txn)) {
+          final json = {...record.value};
+          final sessionId = json['sessionId'];
+          if (sessionId is! String) continue;
+          final session = await tutorSessions.record(sessionId).get(txn);
+          final outcome = session?['outcome'];
+          if (outcome is! Map) continue;
+          final answer = json['finalAnswer'];
+          final finalAnswer = outcome['finalAnswer'];
+          if ((answer is! String || answer.trim().isEmpty) &&
+              finalAnswer is String &&
+              finalAnswer.trim().isNotEmpty) {
+            json['finalAnswer'] = finalAnswer;
+          }
+          final methods = json['methodPoints'];
+          if ((methods is! List || methods.isEmpty) &&
+              outcome['methodPoints'] is List) {
+            json['methodPoints'] = outcome['methodPoints'];
+          }
+          json['knowledgePointIds'] = {
+            ...((json['knowledgePointIds'] as List?) ?? const [])
+                .whereType<String>(),
+            ...((outcome['knowledgePointIds'] as List?) ?? const [])
+                .whereType<String>(),
+          }.toList();
+          if (json['errorCause'] == null &&
+              outcome['suggestedErrorCause'] != null) {
+            json['errorCause'] = outcome['suggestedErrorCause'];
+          }
+          await mistakes.record(record.key).put(txn, json);
+        }
+      });
+    }
   }
 
   /// 清除学习数据（错题、讲题记录、草稿、时长、学情、练习记录），保留档案与设置。家长模式中使用。

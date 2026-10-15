@@ -7,7 +7,7 @@ enum SessionEncouragement {
   /// 一个提示都没用就做出来了。
   noHints,
 
-  /// 只用了 L1 / L2 提示，独立完成。
+  /// 只用了 L1 / L2 提示后完成。
   lightHints,
 
   /// 用到了 L3 / L4 提示才做出来。
@@ -21,7 +21,7 @@ extension SessionOutcomeEncouragement on SessionOutcome {
   SessionEncouragement get encouragement {
     if (!solved) return SessionEncouragement.unsolved;
     if (hintsUsed == 0) return SessionEncouragement.noHints;
-    return independent
+    return maxHintLevel < 3
         ? SessionEncouragement.lightHints
         : SessionEncouragement.helped;
   }

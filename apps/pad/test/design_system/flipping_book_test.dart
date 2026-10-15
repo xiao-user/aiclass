@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:aiclass_pad/design_system/design_system.dart';
@@ -11,7 +10,7 @@ import 'design_harness.dart';
 /// 翻页的书（等 AI 的加载动画）：自绘的动画看不到内部状态，所以这里把画面真的画出来，
 /// 比较像素：出现时是从小到大、时间在走、展开以后画面不一样、"减少动态效果"时是静止的。
 void main() {
-  // 底色用中灰：纸（白）、封面（薄荷）、半透明的扇面都和它分得开
+  // 底色用中灰：薄荷青的页片与底色分开，白色透光页和暗投影也能被检查出来。
   const background = Color(0xFF808080);
   final key = GlobalKey();
 
@@ -58,12 +57,14 @@ void main() {
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await boundary.toImage();
       final data = await image.toByteData();
-      return data!.buffer.asUint8List();
+      final bytes = data!.buffer.asUint8List();
+      image.dispose();
+      return bytes;
     });
     return bytes!;
   }
 
-  /// 画面里"不是底色"的像素的外框宽度。[threshold] 是和底色的最小色差：默认 48，忽略很淡的光晕和影子；
+  /// 画面里"不是底色"的像素的外框宽度。[threshold] 是和底色的最小色差：默认 48，忽略很淡的抗锯齿；
   /// 要看淡入中的画面时调小。
   Future<int> paintedWidth(WidgetTester tester, {int threshold = 48}) async {
     final data = await pixels(tester);
@@ -83,49 +84,44 @@ void main() {
     return right < left ? 0 : right - left + 1;
   }
 
-  /// 画面里"白纸"的像素数：书本形态是大片的白纸，展开成半透明的扇面以后纸都染上了薄荷色。
-  Future<int> paperPixels(WidgetTester tester) async {
+  /// 检查最终画出的颜色：前后两段都有渐变青绿封面和白色透光页，不能再出现暗投影。
+  Future<({int mint, int dark, int light, int outside, int shades})>
+  palettePixels(WidgetTester tester) async {
     final data = await pixels(tester);
-    var count = 0;
-    for (var i = 0; i < data.length; i += 4) {
-      if (data[i] > 225 && data[i + 1] > 225 && data[i + 2] > 225) count++;
-    }
-    return count;
-  }
-
-  /// 一帧的几个数：最亮的纸有多白（淡入没结束时到不了 255）、书（不算光晕）画出来多宽、
-  /// [box] 外面被光晕或影子染到的像素有多少。
-  Future<({int paper, int width, int outside})> look(
-    WidgetTester tester,
-    Rect box,
-  ) async {
-    final data = await pixels(tester);
-    var paper = 0;
-    var left = 400;
-    var right = -1;
+    final box = tester.getRect(find.byType(FlippingBook)).inflate(4);
+    var mint = 0;
+    var dark = 0;
+    var light = 0;
+    final shades = <int>{};
     var outside = 0;
     for (var i = 0; i < data.length; i += 4) {
       final r = data[i];
       final g = data[i + 1];
       final b = data[i + 2];
-      paper = math.max(paper, math.min(r, math.min(g, b)));
+      if ((r - 128).abs() <= 6 &&
+          (g - 128).abs() <= 6 &&
+          (b - 128).abs() <= 6) {
+        continue;
+      }
+      if (g > r + 2 && b > r + 2) {
+        mint++;
+        shades.add((r ~/ 16) * 256 + (g ~/ 16) * 16 + b ~/ 16);
+      }
+      // 白色页片会提亮底色；只有向暗处变化的中性色才是投影或灰色字迹。
+      if ((r - g).abs() <= 2 && (g - b).abs() <= 2) {
+        if (r < 108) dark++;
+        if (r > 148) light++;
+      }
       final x = (i ~/ 4) % 400;
       final y = (i ~/ 4) ~/ 400;
-      if ((r - 0x80).abs() > 48 ||
-          (g - 0x80).abs() > 48 ||
-          (b - 0x80).abs() > 48) {
-        if (x < left) left = x;
-        if (x > right) right = x;
-      }
-      if (!box.contains(Offset(x + 0.5, y + 0.5)) &&
-          (r != 0x80 || g != 0x80 || b != 0x80)) {
-        outside++;
-      }
+      if (!box.contains(Offset(x + 0.5, y + 0.5))) outside++;
     }
     return (
-      paper: paper,
-      width: right < left ? 0 : right - left + 1,
+      mint: mint,
+      dark: dark,
+      light: light,
       outside: outside,
+      shades: shades.length,
     );
   }
 
@@ -143,7 +139,7 @@ void main() {
     );
   });
 
-  testWidgets('出现时从小到大：刚出现比稳定以后小得多（淡入的画面也算，只比大小）', (tester) async {
+  testWidgets('轻柔进入：刚出现稍小，稳定后恢复大小', (tester) async {
     await pumpBook(tester);
     await tester.pump(const Duration(milliseconds: 30));
     final first = await paintedWidth(tester, threshold: 8);
@@ -152,28 +148,20 @@ void main() {
     final settled = await paintedWidth(tester, threshold: 8);
 
     expect(settled, greaterThan(AppSizes.loadingBook * 0.8));
-    expect(first, lessThan(settled * 0.75));
+    expect(first, lessThan(settled * 0.9));
   });
 
-  testWidgets('淡入时光晕和影子不被切在画面框上：框外也染得到，淡入结束的那一帧没有突然放开', (tester) async {
+  testWidgets('淡入和展开时没有暗投影、字迹或框外光晕', (tester) async {
     await pumpBook(tester);
-    // 画面框外留 4 像素的边：框边上的抗锯齿不算
-    final box = tester.getRect(find.byType(FlippingBook)).inflate(4);
-    var checked = 0;
-    for (var i = 0; i < 40; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      final frame = await look(tester, box);
-      // 淡入进行中（纸还没到最白）、书已经长到接近原大小：光晕比画面框大，框外一定染到了
-      if (frame.paper < 245 && frame.width > AppSizes.loadingBook * 0.75) {
-        checked++;
-        expect(
-          frame.outside,
-          greaterThan(0),
-          reason: '第 ${i + 1} 帧：光晕被切在画面框上',
-        );
+    for (final expanded in [false, true]) {
+      if (expanded) await pumpBook(tester, expanded: true);
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        final frame = await palettePixels(tester);
+        expect(frame.dark, 0, reason: '第 ${i + 1} 帧出现暗字迹或阴影');
+        expect(frame.outside, 0, reason: '第 ${i + 1} 帧出现框外光晕');
       }
     }
-    expect(checked, greaterThan(0), reason: '没有淡入中的帧可查：时间或阈值要调');
   });
 
   testWidgets('一直在翻：书页每一拍都在封面上方抬起落下，翻几个周期都不停', (tester) async {
@@ -219,25 +207,26 @@ void main() {
     }
   });
 
-  testWidgets('展开成扇形：白纸变成半透明的薄荷色扇面；改回去又是白纸', (tester) async {
-    // 直接以展开的形态出现
-    await pumpBook(tester, expanded: true);
-    await run(tester, 1500);
-    final fanPaper = await paperPixels(tester);
-
-    // 书本形态：大片的白纸
+  testWidgets('展开和收拢保持青绿封面和白色透光页', (tester) async {
     await pumpBook(tester);
-    await run(tester, 1500);
-    final bookPaper = await paperPixels(tester);
-    expect(bookPaper, greaterThan(fanPaper * 4));
+    await run(tester, 1000);
+    final material = await palettePixels(tester);
+    expect(material.shades, greaterThan(6), reason: '封面需要连续渐变，不能是纯色');
+    expect(material.light, greaterThan(50), reason: '半透明白色书页需要提亮底色');
+    final book = await pixels(tester);
+    expect((await palettePixels(tester)).mint, greaterThan(1000));
+    expect((await palettePixels(tester)).dark, 0);
 
-    // 同一本书中途展开：过渡结束以后和直接展开的一样；再收拢：白纸回来
     await pumpBook(tester, expanded: true);
     await run(tester, 2000);
-    expect(await paperPixels(tester), lessThan(bookPaper ~/ 2));
+    expect(await pixels(tester), isNot(book));
+    expect((await palettePixels(tester)).mint, greaterThan(1000));
+    expect((await palettePixels(tester)).dark, 0);
+
     await pumpBook(tester);
     await run(tester, 2000);
-    expect(await paperPixels(tester), greaterThan(fanPaper * 4));
+    expect((await palettePixels(tester)).mint, greaterThan(1000));
+    expect((await palettePixels(tester)).dark, 0);
     expect(tester.takeException(), isNull);
   });
 

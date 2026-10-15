@@ -59,7 +59,7 @@ void main() {
       await h.settle(30);
 
       expect(find.text('今天约定的 2 组练习都做完了'), findsOneWidget);
-      expect(find.textContaining('错题复习不受限制'), findsOneWidget);
+      expect(find.textContaining('到期错题仍可复习'), findsOneWidget);
       expect(find.byType(HubActionPill), findsNothing);
       expect(find.text('开始'), findsNothing);
       expect(find.text('换一组'), findsNothing);
@@ -76,7 +76,7 @@ void main() {
       await h.settle(30);
 
       expect(find.text('今天约定的 1 组练习都做完了'), findsOneWidget);
-      expect(find.text('AI 为你选好的下一步'), findsOneWidget);
+      expect(find.text('AI 推荐'), findsOneWidget);
       expect(find.byType(HubActionPill), findsNothing);
       await h.finish();
     });

@@ -52,6 +52,20 @@ class AppDarkScope extends StatelessWidget {
   );
 }
 
+/// 深色工作区里的浅色内容面板：Material 与 forui 一起切换。
+class AppLightScope extends StatelessWidget {
+  const AppLightScope({super.key, required this.child});
+
+  final Widget child;
+  static final ThemeData _light = AppTheme.light();
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: _light,
+    child: _ForuiThemeScope(child: child),
+  );
+}
+
 /// 把当前的 Material 主题翻译成 forui 主题并提供给子树。
 class _ForuiThemeScope extends StatefulWidget {
   const _ForuiThemeScope({required this.child});

@@ -1,18 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'tokens/palette.dart';
+
 /// Material ColorScheme 之外的语义颜色：学习反馈（对、提示、还差一点、总结）、
 /// 纸张与笔迹、对话气泡、AI 标识、遮罩。
 ///
 /// 页面通常不直接取这里的颜色，而是给组件传 `AppTone`（见 app_tone.dart）。
-/// 每个语义色都有"强调色 / 浅底 / 浅底上的文字"三件套，浅色和深色各一套，
-/// 对比度由 test/design_system/color_contrast_test.dart 保证：
+/// 每个语义色都有"鲜亮标记 / 浅底 / 浅底上的文字"三件套，浅色和深色各一套，
+/// 可读强调色经 AppToneColors 解析，对比度由 test/design_system/color_contrast_test.dart 保证：
 /// 文字 ≥ 4.5:1，图标和描边 ≥ 3:1。
 ///
 /// 对错永远同时用"颜色 + 图标 + 文字"表达，不能只靠颜色；
-/// 答错用 [corrective]（珊瑚橙），不用红色。
+/// 答错用 [corrective]；不可恢复的操作使用 danger 语义。
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
+    required this.brandFill,
+    required this.onBrandFill,
+    required this.brandEdge,
     required this.success,
     required this.successContainer,
     required this.onSuccessContainer,
@@ -39,6 +44,11 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// 全透明（给原生控件设置背景用），不是一个"颜色决定"。
   static const Color transparent = Color(0x00000000);
+
+  /// 品牌鲜亮填充与其文字、底边；可读描边蓝由 ColorScheme.primary 提供。
+  final Color brandFill;
+  final Color onBrandFill;
+  final Color brandEdge;
 
   /// 做对了、独立完成、已掌握。
   final Color success;
@@ -79,57 +89,66 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color scrim;
 
   static const light = AppColors(
-    success: Color(0xFF1B8E4B),
-    successContainer: Color(0xFFE3F5EA),
-    onSuccessContainer: Color(0xFF0F5132),
-    hint: Color(0xFFB87000),
-    hintContainer: Color(0xFFFFF4DB),
-    onHintContainer: Color(0xFF6B4500),
-    corrective: Color(0xFFD65A2E),
-    correctiveContainer: Color(0xFFFDEBE4),
-    onCorrectiveContainer: Color(0xFF7A2E12),
-    summary: Color(0xFF6D4FC2),
-    summaryContainer: Color(0xFFEEE8FF),
-    onSummaryContainer: Color(0xFF2A1A66),
-    paper: Color(0xFFFFFDF8),
-    paperLine: Color(0xFFEFE9DC),
-    scratchPaper: Color(0xD6FFFDF8),
-    inkBlack: Color(0xFF22252A),
-    inkBlue: Color(0xFF2F5BD8),
-    inkRed: Color(0xFFCC3D36),
-    studentBubble: Color(0xFFE6ECFF),
-    onStudentBubble: Color(0xFF1B2B5C),
-    aiBadge: Color(0xFF667085),
+    brandFill: AppPalette.brand,
+    onBrandFill: AppPalette.onBrand,
+    brandEdge: AppPalette.brandEdge,
+    success: AppPalette.success,
+    successContainer: Color(0xFFD7FFB8),
+    onSuccessContainer: Color(0xFF3D7500),
+    hint: AppPalette.hint,
+    hintContainer: Color(0xFFFFF3C2),
+    onHintContainer: Color(0xFF6C5100),
+    corrective: AppPalette.corrective,
+    correctiveContainer: Color(0xFFFFDFE0),
+    onCorrectiveContainer: Color(0xFFB92D35),
+    summary: AppPalette.summary,
+    summaryContainer: Color(0xFFF2DFFF),
+    onSummaryContainer: Color(0xFF74369C),
+    paper: Color(0xFFFFFFFF),
+    paperLine: Color(0xFFE5E5E5),
+    scratchPaper: Color(0xD6FFFFFF),
+    inkBlack: Color(0xFF4B4B4B),
+    inkBlue: Color(0xFF0070A0),
+    inkRed: Color(0xFFB92D35),
+    studentBubble: Color(0xFFDDF4FF),
+    onStudentBubble: Color(0xFF005B85),
+    aiBadge: Color(0xFF707070),
     scrim: Color(0x73000000),
   );
 
   static const dark = AppColors(
-    success: Color(0xFF4CC38A),
-    successContainer: Color(0xFF16372A),
-    onSuccessContainer: Color(0xFFBDEFD4),
-    hint: Color(0xFFF5B942),
-    hintContainer: Color(0xFF3D2F10),
-    onHintContainer: Color(0xFFFFE3A8),
-    corrective: Color(0xFFFF8E66),
-    correctiveContainer: Color(0xFF40241A),
-    onCorrectiveContainer: Color(0xFFFFD3C2),
-    summary: Color(0xFFC9B8FF),
-    summaryContainer: Color(0xFF33285C),
-    onSummaryContainer: Color(0xFFE6DEFF),
-    paper: Color(0xFF1E2126),
-    paperLine: Color(0xFF2C3038),
-    scratchPaper: Color(0xD61E2126),
-    inkBlack: Color(0xFFE8EAED),
-    inkBlue: Color(0xFF8AA8FF),
-    inkRed: Color(0xFFFF7B72),
-    studentBubble: Color(0xFF26324F),
-    onStudentBubble: Color(0xFFDCE4FF),
-    aiBadge: Color(0xFF8A93A3),
+    brandFill: AppPalette.brandOnDark,
+    onBrandFill: AppPalette.onBrand,
+    brandEdge: AppPalette.brandEdge,
+    success: Color(0xFF89E219),
+    successContainer: Color(0xFF24371A),
+    onSuccessContainer: Color(0xFFD7FFB8),
+    hint: Color(0xFFFFC700),
+    hintContainer: Color(0xFF3B3115),
+    onHintContainer: Color(0xFFFFE79A),
+    corrective: Color(0xFFFF6767),
+    correctiveContainer: Color(0xFF45232A),
+    onCorrectiveContainer: Color(0xFFFFDFE0),
+    summary: Color(0xFFD6A2FF),
+    summaryContainer: Color(0xFF352448),
+    onSummaryContainer: Color(0xFFF2DFFF),
+    paper: Color(0xFF202F36),
+    paperLine: Color(0xFF37464F),
+    scratchPaper: Color(0xD6202F36),
+    inkBlack: Color(0xFFF1F7FB),
+    inkBlue: Color(0xFF49C0F8),
+    inkRed: Color(0xFFFF9A9A),
+    studentBubble: Color(0xFF163A4A),
+    onStudentBubble: Color(0xFFDDF4FF),
+    aiBadge: Color(0xFFDCE6EC),
     scrim: Color(0x99000000),
   );
 
   @override
   AppColors copyWith({
+    Color? brandFill,
+    Color? onBrandFill,
+    Color? brandEdge,
     Color? success,
     Color? successContainer,
     Color? onSuccessContainer,
@@ -154,6 +173,9 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? scrim,
   }) {
     return AppColors(
+      brandFill: brandFill ?? this.brandFill,
+      onBrandFill: onBrandFill ?? this.onBrandFill,
+      brandEdge: brandEdge ?? this.brandEdge,
       success: success ?? this.success,
       successContainer: successContainer ?? this.successContainer,
       onSuccessContainer: onSuccessContainer ?? this.onSuccessContainer,
@@ -185,6 +207,9 @@ class AppColors extends ThemeExtension<AppColors> {
     if (other == null) return this;
     Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
     return AppColors(
+      brandFill: mix(brandFill, other.brandFill),
+      onBrandFill: mix(onBrandFill, other.onBrandFill),
+      brandEdge: mix(brandEdge, other.brandEdge),
       success: mix(success, other.success),
       successContainer: mix(successContainer, other.successContainer),
       onSuccessContainer: mix(onSuccessContainer, other.onSuccessContainer),

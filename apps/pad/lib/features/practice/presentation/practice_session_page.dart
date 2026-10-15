@@ -14,6 +14,7 @@ import '../../../shared/domain/problem.dart';
 import '../../../shared/ink/ink_controller.dart';
 import '../../../shared/ink/scratchpad_layer.dart';
 import '../../../shared/widgets/problem_view.dart';
+import '../../graph/graph.dart';
 import '../../learning/learning.dart';
 import '../../tutor/tutor.dart';
 import '../data/practice_providers.dart';
@@ -41,6 +42,7 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
 
   /// 草稿纸弹层开着没有：放在这里，旋转、窗口尺寸切换时不丢。
   bool _scratchOpen = false;
+  bool _openingTutor = false;
 
   @override
   void dispose() {
@@ -98,18 +100,28 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
 
   /// 「AI 带我做」：开一个讲题会话，讲完回来，这题按讲题的结果标成已做。
   Future<void> _askAi(FlowActive flow) async {
+    if (_openingTutor) return;
+    _openingTutor = true;
     final sessions = ref.read(tutorSessionRepositoryProvider);
-    final session = await sessions.create(flow.problem);
-    if (!mounted) return;
-    await context.push(AppRoutes.tutor(session.id));
-    final after = await sessions.get(session.id);
-    final outcome = after?.outcome;
-    await _flow.tutorReturned(
-      completed: outcome != null,
-      solved: outcome?.solved ?? false,
-      maxHintLevel: outcome?.maxHintLevel ?? 0,
-      wrongAttempts: outcome?.wrongAttempts ?? 0,
-    );
+    final controller = _flow;
+    try {
+      final session = await sessions.create(flow.problem);
+      if (!mounted) return;
+      await context.push(AppRoutes.tutor(session.id));
+      if (!mounted) return;
+      final after = await sessions.get(session.id);
+      if (!mounted) return;
+      final outcome = after?.outcome;
+      await controller.tutorReturned(
+        problemId: flow.planned.id,
+        completed: outcome != null,
+        solved: outcome?.solved ?? false,
+        maxHintLevel: outcome?.maxHintLevel ?? 0,
+        wrongAttempts: outcome?.wrongAttempts ?? 0,
+      );
+    } finally {
+      _openingTutor = false;
+    }
   }
 
   /// 这一题还能再要一条提示吗：没超过家长允许的级别，也没有正在取的。
@@ -286,9 +298,20 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     final Widget title;
     final List<Widget> actions;
     if (flow is FlowActive) {
-      title = SegmentedProgress(
-        semanticsLabel: l10n.practiceProgress(flow.index + 1, flow.total),
-        segments: [for (var i = 0; i < flow.total; i++) _segmentOf(flow, i)],
+      title = Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSizes.practiceHeaderWidth,
+          ),
+          child: SegmentedProgress(
+            trackColor: AppStudyColors.pending,
+            currentColor: AppStudyColors.current,
+            semanticsLabel: l10n.practiceProgress(flow.index + 1, flow.total),
+            segments: [
+              for (var i = 0; i < flow.total; i++) _segmentOf(flow, i),
+            ],
+          ),
+        ),
       );
       actions = [
         Padding(
@@ -296,13 +319,17 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
           child: Center(
             child: Text(
               l10n.practiceProgress(flow.index + 1, flow.total),
-              style: context.textStyles.labelLarge,
+              style: context.textStyles.labelLarge?.copyWith(
+                color: HubPalette.onHub,
+              ),
             ),
           ),
         ),
       ];
     } else {
-      title = const SizedBox.shrink();
+      title = Text(
+        flow is FlowDone ? l10n.practiceSessionComplete : l10n.practiceTitle,
+      );
       actions = const [];
     }
 
@@ -311,7 +338,7 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_close());
       },
-      child: AppScaffold(
+      child: AppStudyLayout(
         title: title,
         leading: AppIconButton(
           tooltip: l10n.commonClose,
@@ -330,6 +357,7 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
           final FlowActive active => _ActiveView(
             flow: active,
             skillName: skillName,
+            knowledgeName: nameOf(active.planned.focusKp),
             scratch: _scratch,
             scratchOpen: _scratchOpen,
             onScratchOpenChanged: (open) => setState(() => _scratchOpen = open),
@@ -359,6 +387,9 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
             onAgain: _again,
             onGraph: () {
               final router = GoRouter.of(context);
+              ref
+                  .read(graphReturnFocusProvider.notifier)
+                  .focus(result.changes.where((c) => c.notable).firstOrNull);
               _flow.dismissResult();
               router.go(AppRoutes.graph);
             },
@@ -429,6 +460,7 @@ class _ActiveView extends StatelessWidget {
   const _ActiveView({
     required this.flow,
     required this.skillName,
+    required this.knowledgeName,
     required this.scratch,
     required this.scratchOpen,
     required this.onScratchOpenChanged,
@@ -449,6 +481,7 @@ class _ActiveView extends StatelessWidget {
 
   /// 「练这个细则」的组里细则的名字；别的组是 null。
   final String? skillName;
+  final String knowledgeName;
   final InkController scratch;
   final bool scratchOpen;
   final ValueChanged<bool> onScratchOpenChanged;
@@ -474,8 +507,46 @@ class _ActiveView extends StatelessWidget {
     final isChoice =
         problem.type == ProblemType.choice && problem.options.isNotEmpty;
 
-    final problemCard = AppCard(
-      child: ProblemView(problem: problem, showOptions: false),
+    final problemCard = Padding(
+      padding: const EdgeInsets.all(AppSpacing.l),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: context.scaled(
+            context.windowSize.isCompact
+                ? AppSizes.practiceQuestionCompactHeight
+                : AppSizes.practiceQuestionMinHeight,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Wrap(
+              spacing: AppSpacing.s,
+              runSpacing: AppSpacing.s,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TagChip(label: l10n.problemTypeLabel(problem.type)),
+                Text(
+                  knowledgeName,
+                  style: context.textStyles.bodyMedium?.copyWith(
+                    color: context.colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            ProblemView(
+              problem: problem,
+              showOptions: false,
+              style: problem.stem.length < 160
+                  ? context.textStyles.titleLarge?.copyWith(height: 1.6)
+                  : context.textStyles.bodyLarge,
+            ),
+          ],
+        ),
+      ),
     );
     // 这一组在练哪个细则（整组做完之前一直在，不占顶栏）
     final skillLabel = skillName == null
@@ -517,46 +588,74 @@ class _ActiveView extends StatelessWidget {
           );
 
     // 内容区的页边距：草稿纸的悬浮按钮和弹层也按它摆，弹层正好盖住题卡 + 作答区
-    final margin = PageBody.paddingFor(context.windowSize);
-    final Widget content;
-    if (wide) {
-      content = Padding(
-        padding: margin,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              // 题目和提示按内容高度，超出的滚动；底部留出左下角悬浮按钮的位置
-              child: SingleChildScrollView(
-                padding: EdgeInsets.only(
-                  bottom: AppSizes.fabClearance - margin.bottom,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [?skillLabel, problemCard, ?hints],
+    const margin = EdgeInsets.all(AppSpacing.l);
+    final questionColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [?skillLabel, problemCard, ?hints],
+    );
+    final answerColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          feedback
+              ? l10n.practiceAnswerLocked
+              : isChoice
+              ? l10n.practiceSelectAnswer
+              : l10n.practiceNeedAnswer,
+          style: context.textStyles.titleMedium?.copyWith(
+            color: context.colors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.l),
+        answer,
+      ],
+    );
+    final questionPane = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: context.colors.surfaceContainerLow,
+        shape: AppShapes.card,
+      ),
+      child: questionColumn,
+    );
+    final Widget content = wide
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: 4,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: context.colors.surfaceContainerLow,
+                    shape: AppShapes.card,
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(
+                      bottom: AppSizes.fabClearance,
+                    ),
+                    child: questionColumn,
+                  ),
                 ),
               ),
+              const SizedBox(width: AppSpacing.l),
+              Expanded(
+                flex: 5,
+                child: SingleChildScrollView(child: answerColumn),
+              ),
+            ],
+          )
+        : SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: AppSizes.fabClearance),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                questionPane,
+                const SizedBox(height: AppSpacing.l),
+                answerColumn,
+              ],
             ),
-            const SizedBox(width: AppSpacing.xl),
-            SizedBox(
-              width: AppSizes.practiceAnswerWidth,
-              child: SingleChildScrollView(child: answer),
-            ),
-          ],
-        ),
-      );
-    } else {
-      content = ListView(
-        padding: margin.copyWith(bottom: AppSizes.fabClearance),
-        children: [
-          ?skillLabel,
-          problemCard,
-          ?hints,
-          const SizedBox(height: AppSpacing.l),
-          answer,
-        ],
-      );
-    }
+          );
 
     final check = flow.check;
     final Widget bottom;
@@ -571,48 +670,78 @@ class _ActiveView extends StatelessWidget {
       );
     } else {
       bottom = AppBottomPanel(
-        child: Row(
-          children: [
-            AppButton.text(
-              label: l10n.practiceNotSure,
-              icon: AppIcons.help,
-              onPressed: locked ? null : onHelp,
-            ),
-            const SizedBox(width: AppSpacing.m),
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSizes.practiceCheckWidth,
-                  ),
-                  child: AppButton.primary(
-                    expand: true,
-                    label: l10n.practiceCheck,
-                    loading: flow.phase == QuestionPhase.checking,
-                    onPressed: flow.canSubmit ? onCheck : null,
+        padding: margin,
+        child: Center(
+          heightFactor: 1,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!context.windowSize.isCompact) ...[
+                Text(
+                  flow.canSubmit
+                      ? l10n.practiceSelectedReady
+                      : isChoice
+                      ? l10n.practiceNeedChoice
+                      : l10n.practiceNeedAnswer,
+                  style: context.textStyles.bodyMedium?.copyWith(
+                    color: context.colors.onSurfaceVariant,
                   ),
                 ),
+                const SizedBox(height: AppSpacing.s),
+              ],
+              Row(
+                children: [
+                  AppButton.text(
+                    label: l10n.practiceNotSure,
+                    icon: AppIcons.help,
+                    onPressed: locked ? null : onHelp,
+                  ),
+                  const SizedBox(width: AppSpacing.m),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: AppSizes.practiceCheckWidth,
+                        ),
+                        child: AppButton.primary(
+                          expand: true,
+                          label: l10n.practiceCheck,
+                          icon: AppIcons.check,
+                          loading: flow.phase == QuestionPhase.checking,
+                          onPressed: flow.canSubmit ? onCheck : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
 
     return Column(
       children: [
-        // 草稿纸：内容区左下角的悬浮按钮 + 盖住内容区的弹层；底部的「检查」栏、反馈条在弹层外面
         Expanded(
           child: ScratchpadLayer(
             controller: scratch,
             open: scratchOpen,
             onOpenChanged: onScratchOpenChanged,
             margin: margin,
-            child: content,
+            child: Padding(padding: margin, child: content),
           ),
         ),
-        bottom,
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.l,
+            right: AppSpacing.l,
+            bottom: AppSpacing.l,
+          ),
+          child: ClipRSuperellipse(borderRadius: AppRadii.card, child: bottom),
+        ),
       ],
     );
   }
@@ -638,14 +767,17 @@ class _FeedbackBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final compact = context.windowSize.isCompact;
     final last = flow.session.isComplete;
     final next = AppButton.primary(
       label: last ? l10n.practiceSeeSummary : l10n.practiceContinue,
       onPressed: onNext,
+      icon: AppIcons.arrowForward,
     );
 
     if (check.correct) {
       return AppFeedbackBar(
+        maxWidth: double.infinity,
         tone: AppTone.success,
         icon: AppIcons.success,
         title: l10n.practiceCorrectTitle,
@@ -660,6 +792,7 @@ class _FeedbackBar extends StatelessWidget {
 
     final added = flow.session.answers.lastOrNull?.addedToMistakes ?? false;
     return AppFeedbackBar(
+      maxWidth: double.infinity,
       tone: AppTone.corrective,
       icon: AppIcons.corrective,
       title: l10n.practiceWrongTitle,
@@ -683,8 +816,20 @@ class _FeedbackBar extends StatelessWidget {
             ),
           ] else if (added) ...[
             const SizedBox(height: AppSpacing.xs),
-            Text(l10n.practiceAddedToMistakes),
+            Text(
+              compact
+                  ? l10n.practiceSavedMistakeShort
+                  : l10n.practiceAddedToMistakes,
+              style: context.textStyles.bodyMedium?.copyWith(
+                color: context.tone(AppTone.corrective).onContainer,
+              ),
+            ),
           ],
+          if (compact && check.solution != null && !flow.struggling)
+            AppButton.text(
+              label: l10n.practiceViewSolution,
+              onPressed: onSolution,
+            ),
         ],
       ),
       actions: [
@@ -694,13 +839,13 @@ class _FeedbackBar extends StatelessWidget {
             onPressed: onFixFoundation,
           )
         else ...[
-          if (check.solution != null)
+          if (!compact && check.solution != null)
             AppButton.text(
               label: l10n.practiceViewSolution,
               onPressed: onSolution,
             ),
-          AppButton.outline(
-            label: l10n.practiceAskAi,
+          AppButton.secondary(
+            label: compact ? l10n.practiceAskAiCompact : l10n.practiceAskAi,
             icon: AppIcons.ai,
             onPressed: onAskAi,
           ),

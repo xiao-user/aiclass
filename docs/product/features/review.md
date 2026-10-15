@@ -50,3 +50,7 @@
 ## 埋点
 
 `review_start(due_count)`、`review_item(result, interval_days)`、`review_complete(count, promoted, duration_s)`
+
+## 2026-10-13 业务审查修正（第 1、2、3、4、8 点）
+
+原题「做好了→看答案→自评」流程保留；自评结果同时写入 LearningService，明确为原题自评而非客观变式判分。复习按钮防止重复提交；未补齐最终答案的收藏不进入队列。知识点掌握结论仍须客观作答证据。

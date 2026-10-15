@@ -1,4 +1,3 @@
-import '../../../core/utils/ids.dart';
 import '../../review/domain/review_scheduler.dart';
 import '../../tutor/domain/tutor_protocol.dart';
 import '../../tutor/domain/tutor_session.dart';
@@ -13,6 +12,21 @@ abstract final class MistakeRules {
       outcome.wrongAttempts > 0 ||
       outcome.variantCorrect == false;
 
+  static MistakeEntry enrich(MistakeEntry entry, SessionOutcome outcome) =>
+      entry.copyWith(
+        finalAnswer: entry.finalAnswer?.trim().isNotEmpty == true
+            ? entry.finalAnswer
+            : outcome.finalAnswer,
+        methodPoints: entry.methodPoints.isNotEmpty
+            ? entry.methodPoints
+            : outcome.methodPoints,
+        knowledgePointIds: {
+          ...entry.knowledgePointIds,
+          ...outcome.knowledgePointIds,
+        }.toList(),
+        errorCause: entry.errorCause ?? outcome.suggestedErrorCause,
+      );
+
   static MistakeEntry fromSession(
     TutorSession session,
     SessionOutcome outcome, {
@@ -20,7 +34,7 @@ abstract final class MistakeRules {
     ReviewScheduler scheduler = const ReviewScheduler(),
   }) {
     return MistakeEntry(
-      id: newId(),
+      id: 'tutor:${session.id}',
       problem: session.problem,
       source: MistakeSource.tutor,
       sessionId: session.id,

@@ -53,6 +53,7 @@ class ChoiceAnswerArea extends StatelessWidget {
       children: [
         for (final option in problem.options) ...[
           AppOptionTile(
+            roomy: true,
             letter: option.key.toUpperCase(),
             content: MathText(option.text),
             visual: visualOf(option.key.toLowerCase()),
@@ -60,7 +61,7 @@ class ChoiceAnswerArea extends StatelessWidget {
             semanticsLabel:
                 '${option.key.toUpperCase()}，${option.text.replaceAll(r'$', '')}',
           ),
-          const SizedBox(height: AppSpacing.s),
+          const SizedBox(height: AppSpacing.m),
         ],
       ],
     );

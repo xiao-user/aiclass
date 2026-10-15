@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -22,6 +24,9 @@ class InteractiveBlockView extends StatefulWidget {
 }
 
 class _InteractiveBlockViewState extends State<InteractiveBlockView> {
+  // 只缓存已读取的数据，避免每个互动块重复编码字体。
+  static String? _fontBase64;
+
   WebViewController? _controller;
   late double _height = widget.block.height;
   bool _loaded = false;
@@ -39,8 +44,17 @@ class _InteractiveBlockViewState extends State<InteractiveBlockView> {
 
   Future<void> _load(bool dark) async {
     final shell = await rootBundle.loadString(InteractiveBlockView.shellAsset);
-    final html = shell
+    if (_fontBase64 == null) {
+      final font = await rootBundle.load(AppTypography.fontAsset);
+      _fontBase64 = base64Encode(
+        font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes),
+      );
+    }
+    if (!mounted) return;
+    final html = AppWebTheme.apply(shell)
         .replaceFirst('{{THEME}}', dark ? 'dark' : 'light')
+        .replaceAll('{{FONT_FAMILY}}', AppTypography.fontFamily)
+        .replaceFirst('{{FONT_DATA}}', _fontBase64!)
         .replaceFirst('{{CONTENT}}', widget.block.html);
     final controller = WebViewController();
     await controller.setJavaScriptMode(JavaScriptMode.unrestricted);

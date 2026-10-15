@@ -88,7 +88,7 @@ class _Segment extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.colors;
     final fill = selected ? scheme.primaryContainer : scheme.surface;
-    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    final foreground = selected ? scheme.primary : scheme.onSurface;
     return FTappable.static(
       selected: selected,
       selectable: true,

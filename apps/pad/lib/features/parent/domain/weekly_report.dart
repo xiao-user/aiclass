@@ -17,6 +17,9 @@ class WeeklyReport {
     required this.newMistakes,
     required this.weakPoints,
     required this.suggestions,
+    this.independentCompleted = 0,
+    this.consolidatedMistakes = 0,
+    this.assistedPracticeAnswered = 0,
     this.practiceSets = 0,
     this.practiceAnswered = 0,
     this.practiceRate,
@@ -24,6 +27,9 @@ class WeeklyReport {
     this.stuckPoints = const [],
   });
 
+  final int independentCompleted;
+  final int consolidatedMistakes;
+  final int assistedPracticeAnswered;
   final DateTime weekStart;
   final int studyDays;
   final int totalMinutes;
@@ -112,10 +118,13 @@ class WeeklyReportBuilder {
     LearningSnapshot? learning,
   }) {
     final weekStart = now.startOfWeek;
-    bool thisWeek(DateTime? t) => t != null && !t.isBefore(weekStart);
+    bool thisWeek(DateTime? t) =>
+        t != null && !t.isBefore(weekStart) && !t.isAfter(now);
 
     final weekUsage = usageByDay.entries.where(
-      (e) => e.key.compareTo(weekStart.dateKey) >= 0,
+      (e) =>
+          e.key.compareTo(weekStart.dateKey) >= 0 &&
+          e.key.compareTo(now.dateKey) <= 0,
     );
     final completed = sessions
         .where((s) => s.outcome != null && thisWeek(s.completedAt))
@@ -171,7 +180,9 @@ class WeeklyReportBuilder {
       if (weakPoints.isNotEmpty)
         FocusOnWeakPoint(weakPoints.first.knowledgePointId),
       if (stuck.isNotEmpty) FocusOnStuckPoint(stuck.first),
-      if (independentRate != null && independentRate >= 0.7)
+      if (completed.length >= 3 &&
+          independentRate != null &&
+          independentRate >= 0.7)
         PraiseIndependence((independentRate * 100).round()),
       if (dueCount >= 10) ReviewBacklog(dueCount),
       if (completed.isEmpty && reviewsDone == 0 && practiceSets == 0)
@@ -189,7 +200,22 @@ class WeeklyReportBuilder {
           : withVariant.where((s) => s.outcome!.variantCorrect!).length /
                 withVariant.length,
       reviewsDone: reviewsDone,
-      newlyMastered: mistakes.where((m) => thisWeek(m.masteredAt)).length,
+      newlyMastered: mastered.length,
+      consolidatedMistakes: mistakes
+          .where((m) => thisWeek(m.masteredAt))
+          .length,
+      independentCompleted: completed
+          .where((s) => s.outcome!.independent)
+          .length,
+      assistedPracticeAnswered: answered
+          .where(
+            (r) =>
+                r.viaTutor ||
+                r.hintLevel > 0 ||
+                r.outcome == PracticeOutcome.helped ||
+                r.outcome == PracticeOutcome.tutored,
+          )
+          .length,
       newMistakes: mistakes.where((m) => thisWeek(m.createdAt)).length,
       weakPoints: weakPoints.take(3).toList(growable: false),
       practiceSets: practiceSets,

@@ -43,11 +43,15 @@ abstract class MistakeEntry with _$MistakeEntry {
 
   bool get isActive => masteredAt == null;
 
+  bool get needsEnrichment => finalAnswer?.trim().isNotEmpty != true;
+
+  bool get canReview => isActive && !needsEnrichment;
+
   /// 复习交错时的分组依据：第一个知识点。
   String get primaryKnowledgePoint =>
       knowledgePointIds.isEmpty ? '' : knowledgePointIds.first;
 
   bool isDue(DateTime now) =>
-      isActive &&
+      canReview &&
       review.dueAt.isBefore(DateTime(now.year, now.month, now.day + 1));
 }

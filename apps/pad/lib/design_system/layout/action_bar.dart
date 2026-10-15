@@ -60,9 +60,14 @@ class AppActionBar extends StatelessWidget {
 
 /// 页面底部的固定面板（讲题输入区、讲题结束卡）：底色 + 顶部细线 + 安全区。
 class AppBottomPanel extends StatelessWidget {
-  const AppBottomPanel({super.key, required this.child});
+  const AppBottomPanel({
+    super.key,
+    required this.child,
+    this.padding = AppInsets.bottomPanel,
+  });
 
   final Widget child;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +79,7 @@ class AppBottomPanel extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(padding: AppInsets.bottomPanel, child: child),
+        child: Padding(padding: padding, child: child),
       ),
     );
   }

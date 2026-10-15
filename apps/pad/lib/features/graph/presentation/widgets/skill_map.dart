@@ -29,6 +29,7 @@ class SkillMap extends StatefulWidget {
     this.onBackgroundTap,
     this.selected,
     this.gradeFilter,
+    this.termFilter,
     this.weakOnly = false,
     this.chain = const [],
     this.obscuredRight = 0,
@@ -45,6 +46,7 @@ class SkillMap extends StatefulWidget {
   /// 选中的细则 id；也可以是章级知识点 id（这时它下面的细则都算选中）。
   final String? selected;
   final Grade? gradeFilter;
+  final Term? termFilter;
   final bool weakOnly;
 
   /// 「找卡点」的补学链（章级知识点 id）；空表示没有。
@@ -167,6 +169,11 @@ class _SkillMapState extends State<SkillMap>
     bool dimmed(Skill skill) {
       final kp = widget.points[skill.kpId];
       if (kp == null) return false;
+      if (selected == null &&
+          widget.termFilter != null &&
+          kp.term != widget.termFilter) {
+        return true;
+      }
       if (widget.gradeFilter != null && kp.grade != widget.gradeFilter) {
         return true;
       }

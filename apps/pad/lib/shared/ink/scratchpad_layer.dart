@@ -103,13 +103,14 @@ class _ScratchpadLayerState extends State<ScratchpadLayer>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 底色是弹层自己的半透明纸，画布只画网格和笔迹
+                  // 底色是弹层自己的半透明纸，画布只画笔迹
                   Expanded(
                     // 换了一张纸（拍题讲题页切题）时，画布和工具栏整个换新
                     child: InkSurface(
                       key: ObjectKey(controller),
                       controller: controller,
                       showPaper: false,
+                      showGrid: false,
                     ),
                   ),
                   const AppDivider(),
@@ -172,6 +173,7 @@ class _ScratchpadLayerState extends State<ScratchpadLayer>
                             child: Opacity(
                               opacity: 1 - t,
                               child: AppFab.quiet(
+                                elevated: false,
                                 icon: AppIcons.handwrite,
                                 label: l10n.inkScratchpad,
                                 onPressed: _open,

@@ -86,9 +86,13 @@ class HubMosaicLayout {
   final bool scrolls;
 }
 
+/// 横屏枢纽的主次组合：集中主任务或左右概览。
+enum HubMosaicArrangement { overview, centered }
+
 /// 排马赛克（纯函数，不碰界面，方便测试）。规则见 docs/product/06-hub-style.md 第 3.3 节。
 ///
-/// - 横屏（expanded 及以上）：左边是主推块（占 5/12 宽、通栏高），右边是小块的网格，两行；
+/// - 横屏（expanded 及以上）：centered 主任务居中、入口分布左右；overview 主任务在左，
+///   只有一两张副卡时主区约 2/3 宽，更多副卡或宽度不足时采用 5/12 的两区网格；
 ///   块数是奇数时第一块占两格。右边放不下一整排（每格至少 [minCellWidth]）时，
 ///   主推块先让出宽度（最窄 [minHeroWidth]），还不够才少放一列、多放一行
 /// - 竖屏（medium）：上边是主推块（约占 1/3 高），下边是两列的小块
@@ -101,6 +105,7 @@ HubMosaicLayout layoutMosaic({
   required WindowSizeClass window,
   required int count,
   required bool hasHero,
+  HubMosaicArrangement arrangement = HubMosaicArrangement.overview,
   double gap = AppSpacing.xl,
   double minBlock = AppSizes.hubBlockMinHeight,
   double minHero = AppSizes.hubHeroMinHeight,
@@ -119,9 +124,44 @@ HubMosaicLayout layoutMosaic({
       );
 
   if (window.atLeastExpanded) {
+    if (hasHero && arrangement == HubMosaicArrangement.centered && count >= 4) {
+      final rightCount = count - 2;
+      final rightCols = (rightCount / 2).ceil();
+      final rightMin = rightCols * minCellWidth + gap * (rightCols - 1);
+      final minimum = minHeroWidth + minCellWidth + rightMin + gap * 2;
+      if (width >= minimum) {
+        final heroWidth = math.min(
+          math.max(minHeroWidth, (width - gap * 2) / 3),
+          width - gap * 2 - minCellWidth - rightMin,
+        );
+        final sideRoom = width - gap * 2 - heroWidth;
+        final rightWidth = math.max(sideRoom / 2, rightMin);
+        final leftWidth = sideRoom - rightWidth;
+        final height = math.max(
+          available,
+          math.max(minHero, minBlock * 2 + gap),
+        );
+        final centerLeft = leftWidth + gap;
+        final rightLeft = centerLeft + heroWidth + gap;
+        return done(Rect.fromLTWH(centerLeft, 0, heroWidth, height), [
+          ..._fillGrid(Rect.fromLTWH(0, 0, leftWidth, height), 2, 2, 1, gap),
+          ..._fillGrid(
+            Rect.fromLTWH(rightLeft, 0, rightWidth, height),
+            rightCount,
+            2,
+            rightCols,
+            gap,
+          ),
+        ], height);
+      }
+    }
     var rows = count <= 1 ? 1 : 2;
     var cols = count == 0 ? 0 : (count / rows).ceil();
-    var heroWidth = hasHero ? (width - gap) * 5 / 12 : 0.0;
+    var heroWidth = hasHero
+        ? count == 0
+              ? width
+              : (width - gap) * (count <= 2 ? 2 / 3 : 5 / 12)
+        : 0.0;
     if (hasHero && count > 0) {
       // 右边放不下一整排小块：主推块先让出一点宽度，免得为了几 dp 多出一行、把舞台撑得滚动
       final wanted = cols * minCellWidth + gap * (cols - 1);
@@ -280,7 +320,16 @@ List<Rect> _fillGrid(Rect area, int count, int rows, int cols, double gap) {
 /// 块的位置和大小由 [layoutMosaic] 算；装得下时不滚动，装不下（compact、"特大"字号）才滚动。
 /// 每个块错开入场（[StaggerIn]）。放进 `Expanded` 里用。
 class HubMosaic extends StatelessWidget {
-  const HubMosaic({super.key, this.hero, this.blocks = const []});
+  const HubMosaic({
+    super.key,
+    this.hero,
+    this.blocks = const [],
+    this.arrangement = HubMosaicArrangement.overview,
+    this.minBlockHeight = AppSizes.hubBlockMinHeight,
+  });
+
+  final HubMosaicArrangement arrangement;
+  final double minBlockHeight;
 
   /// 主推块（整个页面唯一的行动胶囊所在）。
   final Widget? hero;
@@ -307,8 +356,9 @@ class HubMosaic extends StatelessWidget {
           window: window,
           count: blocks.length,
           hasHero: hero != null,
+          arrangement: arrangement,
           gap: insets.gap,
-          minBlock: context.scaled(AppSizes.hubBlockMinHeight),
+          minBlock: context.scaled(minBlockHeight),
           minHero: context.scaled(AppSizes.hubHeroMinHeight),
         );
         final stage = Padding(

@@ -21,6 +21,9 @@ class TagChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.tone(tone);
+    final foreground = tone == AppTone.brand
+        ? colors.accent
+        : colors.onContainer;
     return FBadge.raw(
       variant: FBadgeVariant.secondary,
       style: FBadgeStyleDelta.delta(
@@ -35,14 +38,14 @@ class TagChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: AppIconSizes.xs, color: colors.onContainer),
+              Icon(icon, size: AppIconSizes.xs, color: foreground),
               const SizedBox(width: AppSpacing.xs),
             ],
             Flexible(
               child: Text(
                 label,
                 style: context.textStyles.labelMedium?.copyWith(
-                  color: colors.onContainer,
+                  color: foreground,
                 ),
               ),
             ),
@@ -73,7 +76,7 @@ class StepNumber extends StatelessWidget {
           child: Text(
             '$number',
             style: context.textStyles.labelMedium?.copyWith(
-              color: scheme.onPrimaryContainer,
+              color: scheme.primary,
             ),
           ),
         ),
@@ -103,7 +106,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// "AI 生成"标识：所有 AI 输出的内容卡片都要带上（生成合成内容标识要求）。
+/// "AI 生成"标识：独立 AI 内容卡片使用；带练对话使用底部常驻标识。
 class AiBadge extends StatelessWidget {
   const AiBadge({super.key, required this.label});
 

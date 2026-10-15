@@ -94,8 +94,8 @@ abstract class SessionOutcome with _$SessionOutcome {
   factory SessionOutcome.fromJson(Map<String, dynamic> json) =>
       _$SessionOutcomeFromJson(json);
 
-  /// 独立完成：做出来了，且没有用到 L3 / L4 提示。
-  bool get independent => solved && maxHintLevel < 3;
+  /// 独立完成：做出来了，零提示、零错误尝试。
+  bool get independent => solved && maxHintLevel == 0 && wrongAttempts == 0;
 }
 
 /// 学生的一次输入。

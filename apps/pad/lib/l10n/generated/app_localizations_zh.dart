@@ -229,7 +229,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String homeTodayMinutes(int minutes) {
-    return '今天已学 $minutes 分钟';
+    return '今天已使用 $minutes 分钟';
   }
 
   @override
@@ -266,13 +266,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWeeklyIndependent => '独立完成';
 
   @override
-  String get homeWeeklyMastered => '新掌握';
+  String get homeWeeklyMastered => '新掌握知识点';
 
   @override
-  String get homeTryTitle => '试一试引导讲题';
+  String get homeTryTitle => '试一试';
 
   @override
-  String get homeTrySubtitle => '用一道示例题，体验 AI 怎么带你把题做出来';
+  String get homeTrySubtitle => '用一道例题，试试 AI 引导';
 
   @override
   String get captureShutter => '拍照';
@@ -506,6 +506,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tutorStop => '停止';
 
   @override
+  String get tutorPause => '暂停回复';
+
+  @override
+  String get tutorAiGeneratedFooter => '内容由AI生成';
+
+  @override
   String get tutorEnd => '结束讲题';
 
   @override
@@ -543,6 +549,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tutorSend => '发送';
+
+  @override
+  String get tutorKeyboard => '输入文字';
 
   @override
   String tutorHintButton(int level) {
@@ -821,7 +830,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String eyeLimitMessage(int minutes) {
-    return '今天已经学习 $minutes 分钟，达到了家长设置的时长。可以把手上这道题做完。';
+    return '今天已经使用 $minutes 分钟，达到了家长设置的时长。可以把手上这道题做完。';
   }
 
   @override
@@ -837,22 +846,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get parentReportTitle => '本周学习报告';
 
   @override
-  String get parentStatDays => '学习天数';
+  String get parentStatDays => '使用天数';
 
   @override
-  String get parentStatMinutes => '学习分钟';
+  String get parentStatMinutes => '使用分钟';
 
   @override
   String get parentStatSessions => '讲题数';
 
   @override
-  String get parentStatIndependent => '独立完成率';
+  String get parentStatIndependent => '独立完成 / 讲题次数';
 
   @override
   String get parentStatReviews => '复习次数';
 
   @override
-  String get parentStatMastered => '新掌握';
+  String get parentStatMastered => '新掌握知识点';
 
   @override
   String get parentPracticeTitle => '练习与掌握';
@@ -957,13 +966,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get parentClearData => '清除本设备上的学习数据';
 
   @override
-  String get parentClearDataSubtitle => '错题、讲题记录、学习时长；保留档案和设置';
+  String get parentClearDataSubtitle => '错题、讲题记录、使用时长；保留档案和设置';
 
   @override
   String get parentClearDataTitle => '确定清除学习数据？';
 
   @override
-  String get parentClearDataMessage => '错题本、讲题记录和学习时长都会被删除，无法恢复。';
+  String get parentClearDataMessage => '错题本、讲题记录和使用时长都会被删除，无法恢复。';
 
   @override
   String get parentClearDataConfirm => '清除';
@@ -1397,7 +1406,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get planReasonDiagnostic => '每一章抽一道，AI 就知道你的基础怎么样';
+  String get planReasonDiagnostic => '从小测开始，了解你的基础';
 
   @override
   String planReasonSkill(String skill, String kp) {
@@ -1411,6 +1420,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get practiceCheck => '检查';
+
+  @override
+  String get practiceSelectAnswer => '选择一个答案';
+
+  @override
+  String get practiceSelectedReady => '选好了，检查一下吧';
+
+  @override
+  String get practiceAnswerLocked => '看看这道题的结果';
+
+  @override
+  String get practiceSessionComplete => '这一组完成了';
+
+  @override
+  String get practiceQuestionResults => '每一道题的收获';
+
+  @override
+  String get practiceOutcomeIndependent => '独立答对';
+
+  @override
+  String get practiceOutcomeHelped => '带提示答对';
+
+  @override
+  String get practiceOutcomeTutored => 'AI 带着完成';
+
+  @override
+  String get practiceOutcomeWrong => '需要再巩固';
+
+  @override
+  String get practiceOutcomeSkipped => '暂时跳过';
 
   @override
   String get practiceContinue => '继续';
@@ -1455,6 +1494,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get practiceAskAi => 'AI 带我做这题';
+
+  @override
+  String get practiceAskAiCompact => 'AI 帮我理解';
+
+  @override
+  String get practiceSavedMistakeShort => '已加入错题本';
 
   @override
   String get practiceSkip => '跳过这题';
@@ -1805,11 +1850,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get graphExpandSkills => '展开细则';
 
   @override
-  String get graphSkillLegend => '细则的颜色是它所在章的状态，掌握度按章记';
+  String get graphSkillLegend => '细则颜色表示所在章的整体状态，细则暂无独立作答证据。';
 
   @override
   String graphSkillSemantics(String name, String kp) {
-    return '$name，$kp';
+    return '$name，暂无独立作答证据，所在章：$kp';
   }
 
   @override
@@ -1896,16 +1941,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get homeNextStepTitle => 'AI 为你选好的下一步';
+  String get homeNextStepTitle => 'AI 推荐';
 
   @override
-  String get homeGraphTitle => '我的知识图谱';
+  String get homeGraphTitle => '我的知识点';
 
   @override
   String get homeGraphAction => '看图谱';
 
   @override
-  String get homeGraphCold => '做一组小测，点亮你的图谱';
+  String homeGraphCounts(int mastered, int notMastered) {
+    return '已掌握 $mastered\n未掌握 $notMastered';
+  }
+
+  @override
+  String get homeGraphCold => '小测后点亮图谱';
 
   @override
   String homeGraphSummary(int mastered, int solid, int learning) {
@@ -1921,7 +1971,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get practiceChaptersBlockTitle => '按章节练';
 
   @override
-  String get practiceChaptersBlockBody => '从课本的每一章开始，一章一章补';
+  String get practiceChaptersBlockBody => '按课本章节练习';
 
   @override
   String hubWeeklySummary(int sessions, int independent) {
@@ -1964,10 +2014,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get meHubSettingsTitle => '设置';
 
   @override
-  String get meHubSettingsBody => '护眼、字号、声音与隐私';
+  String get meHubSettingsBody => '显示、声音与隐私';
 
   @override
-  String get meHubParentBody => '查看学习报告、调整每日限制';
+  String get meHubParentBody => '学习报告与每日限制';
 
   @override
   String meHubAboutBody(String version) {
@@ -1975,5 +2025,58 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get meHubDevBody => '服务模式、网关地址、题库浏览';
+  String get meHubDevBody => '服务与题库';
+
+  @override
+  String get hubDiagnosticTitle => '摸底小测';
+
+  @override
+  String get hubQuotaBody => '休息一下吧，到期错题仍可复习';
+
+  @override
+  String get hubDueLabel => '道待复习';
+
+  @override
+  String hubDueEstimate(int minutes) {
+    return '道待复习 · 约 $minutes 分钟';
+  }
+
+  @override
+  String hubDueTitle(int count) {
+    return '$count 道待复习';
+  }
+
+  @override
+  String get hubMistakesLabel => '道错题';
+
+  @override
+  String hubWeeklyDetail(int count) {
+    return '已讲完\n独立完成 $count 道';
+  }
+
+  @override
+  String get mistakesPendingAnswer => '待补全答案';
+
+  @override
+  String parentEvidenceSummary(int assisted, int consolidated) {
+    return '其中辅助完成 $assisted 题 · 已巩固错题 $consolidated 道';
+  }
+
+  @override
+  String graphChapterStatus(String status) {
+    return '本章整体：$status';
+  }
+
+  @override
+  String get graphFilterCurrentTerm => '本学期';
+
+  @override
+  String graphRecentFocus(String name) {
+    return '最近练习：$name';
+  }
+
+  @override
+  String graphChangedEvidence(String name, int before, int after) {
+    return '$name · 本次练习 $before% → $after%';
+  }
 }

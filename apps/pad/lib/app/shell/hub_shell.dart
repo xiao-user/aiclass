@@ -62,29 +62,34 @@ class _HubShellState extends ConsumerState<HubShell> {
               destinations: [
                 HubDestination(
                   icon: AppIcons.learn,
+                  iconAsset: HubAssets.home,
                   label: l10n.navLearn,
                   hue: HubHue.indigo,
                 ),
                 HubDestination(
                   icon: AppIcons.practice,
+                  iconAsset: HubAssets.practice,
                   label: l10n.navPractice,
                   hue: HubHue.blue,
                   badgeCount: dueCount,
                 ),
                 HubDestination(
                   icon: AppIcons.knowledge,
+                  iconAsset: HubAssets.graph,
                   label: l10n.navGraph,
                   hue: HubHue.violet,
                 ),
                 HubDestination(
                   icon: AppIcons.mistakes,
+                  iconAsset: HubAssets.mistakes,
                   label: l10n.navMistakes,
                   hue: HubHue.coral,
                 ),
                 HubDestination(
                   icon: AppIcons.me,
+                  iconAsset: HubAssets.me,
                   label: l10n.navMe,
-                  hue: HubHue.teal,
+                  hue: HubHue.cyan,
                 ),
               ],
               selectedIndex: widget.navigationShell.currentIndex,

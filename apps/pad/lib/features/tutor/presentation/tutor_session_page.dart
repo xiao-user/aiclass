@@ -79,14 +79,31 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
     final provider = tutorControllerProvider(widget.sessionId);
     final vm = ref.watch(provider);
     ref.listen(provider, (p, n) => reactToTutorChange(context, p, n));
-    final controller = ref.read(provider.notifier);
     final session = vm.session;
 
     if (vm.loading) {
-      return const AppScaffold(showHeader: false, body: LoadingView());
+      return AppStudyLayout(
+        backgroundColor: AppPalette.brand,
+        title: Text(l10n.tutorTitle),
+        leading: AppStudyHeaderButton(
+          label: l10n.commonBack,
+          icon: AppIcons.arrowBack,
+          iconOnly: true,
+          onPressed: _exit,
+        ),
+        body: const LoadingView(),
+      );
     }
     if (session == null) {
-      return AppScaffold(
+      return AppStudyLayout(
+        backgroundColor: AppPalette.brand,
+        title: Text(l10n.tutorTitle),
+        leading: AppStudyHeaderButton(
+          label: l10n.commonBack,
+          icon: AppIcons.arrowBack,
+          iconOnly: true,
+          onPressed: _exit,
+        ),
         body: ErrorView(
           message: l10n.errorMessage(vm.error ?? Exception()),
           retryLabel: l10n.tutorBackHome,
@@ -101,8 +118,12 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
         _problemCollapsedByStudent ?? context.windowSize.isCompact;
 
     // 对话区底下的提示条和输入区（讲完了是结束卡）
-    final bottom = TutorFooter(
+    Widget footer({double? maxHeight}) => TutorFooter(
       sessionId: widget.sessionId,
+      inputMaxHeight: maxHeight,
+      inputPadding: wide
+          ? const EdgeInsets.only(top: AppSpacing.l)
+          : const EdgeInsets.all(AppSpacing.l),
       onHome: () => context.go(AppRoutes.home),
       onNextProblem: () => context.go(AppRoutes.capture),
       // 竖屏 / 窄窗里输入区在弹层外面：发出去（含「给我提示」）就收起草稿纸，免得盖住 AI 的回复
@@ -114,7 +135,9 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
     // 竖屏 / 窄窗里草稿纸的悬浮按钮盖在对话区的左下角：列表底部留出它的位置
     final dialogueView = TutorDialogueList(
       sessionId: widget.sessionId,
-      bottomPadding: wide ? AppSpacing.xxl : AppSizes.fabClearance,
+      padding: EdgeInsets.only(
+        bottom: wide ? AppSpacing.xxl : AppSizes.fabClearance,
+      ),
     );
 
     Widget scratchpad({required Widget child}) => ScratchpadLayer(
@@ -126,81 +149,86 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
       child: child,
     );
 
-    return AppScaffold(
+    return AppStudyLayout(
+      backgroundColor: AppPalette.brand,
       // 顶栏的标题位置是步骤条：知道做到哪了、还剩几步
-      title: TutorPhaseBar(phase: session.phase),
-      leading: AppIconButton(
-        tooltip: l10n.commonBack,
+      title: TutorPhaseBar(phase: session.phase, studyHeader: true),
+      leading: AppStudyHeaderButton(
+        label: l10n.commonBack,
+        iconOnly: true,
         onPressed: _exit,
         icon: AppIcons.arrowBack,
       ),
       actions: [
-        if (vm.responding)
-          AppButton.text(
-            onPressed: controller.stop,
-            icon: AppIcons.stop,
-            label: l10n.tutorStop,
-          ),
         if (outcome == null)
-          AppButton.text(onPressed: _confirmAbandon, label: l10n.tutorEnd),
+          AppStudyHeaderButton(
+            onPressed: _confirmAbandon,
+            label: l10n.tutorEnd,
+          ),
       ],
-      body: wide
-          // 横屏：弹层盖住整个内容区（左题右对话，包括右栏底部的输入区）
-          ? scratchpad(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: MediaQuery.sizeOf(context).width * 0.45,
-                    child: ProblemPanel(problem: session.problem),
+      body: LayoutBuilder(
+        builder: (context, constraints) => wide
+            // 横屏：弹层盖住整个内容区（左题右对话，包括右栏底部的输入区）
+            ? scratchpad(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.l),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: 4,
+                        child: ProblemPanel(problem: session.problem),
+                      ),
+                      const SizedBox(width: AppSpacing.l),
+                      Expanded(
+                        flex: 5,
+                        child: Column(
+                          children: [
+                            Expanded(child: dialogueView),
+                            footer(),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const AppDivider(vertical: true),
+                ),
+              )
+            // 竖屏 / 窄窗：弹层盖住题目卡和对话区，提示条和输入区在它下面
+            : Column(
+                children: [
                   Expanded(
-                    child: Column(
-                      children: [
-                        Expanded(child: dialogueView),
-                        bottom,
-                      ],
+                    child: scratchpad(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.l),
+                        child: Column(
+                          children: [
+                            ProblemCard(
+                              problem: session.problem,
+                              collapsed: problemCollapsed,
+                              // 带配图的长题展开后不能把对话区和输入区挤没：超出的在卡片里滚动
+                              maxHeight:
+                                  MediaQuery.sizeOf(context).height *
+                                  _portraitCardShare,
+                              onToggle: () => setState(
+                                () => _problemCollapsedByStudent =
+                                    !problemCollapsed,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.l),
+                            Expanded(child: dialogueView),
+                          ],
+                        ),
+                      ),
                     ),
+                  ),
+                  footer(
+                    maxHeight:
+                        constraints.maxHeight *
+                        (context.windowSize.isCompact ? 0.45 : 0.55),
                   ),
                 ],
               ),
-            )
-          // 竖屏 / 窄窗：弹层盖住题目卡和对话区，提示条和输入区在它下面
-          : Column(
-              children: [
-                Expanded(
-                  child: scratchpad(
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.l,
-                            AppSpacing.s,
-                            AppSpacing.l,
-                            0,
-                          ),
-                          child: ProblemCard(
-                            problem: session.problem,
-                            collapsed: problemCollapsed,
-                            // 带配图的长题展开后不能把对话区和输入区挤没：超出的在卡片里滚动
-                            maxHeight:
-                                MediaQuery.sizeOf(context).height *
-                                _portraitCardShare,
-                            onToggle: () => setState(
-                              () => _problemCollapsedByStudent =
-                                  !problemCollapsed,
-                            ),
-                          ),
-                        ),
-                        Expanded(child: dialogueView),
-                      ],
-                    ),
-                  ),
-                ),
-                bottom,
-              ],
-            ),
+      ),
     );
   }
 }

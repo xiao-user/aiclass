@@ -115,9 +115,12 @@ class MasteryModel {
     required ProblemType type,
     required DateTime now,
     double weight = 1.0,
+    bool objective = true,
   }) {
     assert(outcome.counts, '不计入的作答（跳过）不应该更新学情');
-    final evidence = outcome.evidence ?? 0.0;
+    final evidence = !objective && outcome == PracticeOutcome.independent
+        ? PracticeOutcome.helped.evidence!
+        : outcome.evidence ?? 0.0;
     var base = current ?? KpMastery(kpId: kpId, theta: prior);
     base = _forget(base, prior, now);
 
@@ -132,14 +135,23 @@ class MasteryModel {
       -_maxTheta,
       _maxTheta,
     );
-    final recent = [...base.recent, outcome.isRight];
+    final recent = objective ? [...base.recent, outcome.isRight] : base.recent;
     var next = base.copyWith(
       theta: theta,
-      n: base.n + weight,
+      n: base.n + (objective ? weight : 0),
       lastAt: now,
       recent: recent.length > 5 ? recent.sublist(recent.length - 5) : recent,
     );
-    next = _schedule(next, outcome, now);
+    // 自评可以回退或保持复习间隔，不能晋升知识点的掌握结论。
+    if (objective || outcome == PracticeOutcome.wrong || next.review != null) {
+      next = _schedule(
+        next,
+        !objective && outcome == PracticeOutcome.independent
+            ? PracticeOutcome.helped
+            : outcome,
+        now,
+      );
+    }
     return next;
   }
 

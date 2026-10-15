@@ -320,9 +320,21 @@ class TutorController extends Notifier<TutorViewState> {
       'variant_correct': outcome.variantCorrect,
     });
     final record = MistakeRules.shouldRecord(outcome);
-    // 学生在拍题讲题页已经把这道题存入错题本了（记着这次讲题的编号）：不再重复记一条
-    final existing = await _hasMistakeOf(mistakes, session.id);
-    if (record && !existing) {
+    final all = await mistakes.getAll();
+    final existing =
+        all.where((e) => e.id == session.mistakeId).firstOrNull ??
+        all.where((e) => e.sessionId == session.id).firstOrNull ??
+        all
+            .where(
+              (e) =>
+                  e.isActive &&
+                  e.problem.id == session.problem.id &&
+                  (e.source == MistakeSource.practice || e.sessionId == null),
+            )
+            .firstOrNull;
+    if (existing != null) {
+      await mistakes.save(MistakeRules.enrich(existing, outcome));
+    } else if (record) {
       await mistakes.save(
         MistakeRules.fromSession(session, outcome, now: _now),
       );
@@ -331,21 +343,7 @@ class TutorController extends Notifier<TutorViewState> {
     await _recordEvidence(learning, session, outcome);
     await preferences.update((p) => p.copyWith(demoTried: true));
     if (ref.mounted) {
-      state = state.copyWith(recordedMistake: record || existing);
-    }
-  }
-
-  /// 错题本里已经有这次讲题的错题。查不出来不影响讲题，按没有算。
-  Future<bool> _hasMistakeOf(
-    MistakeRepository mistakes,
-    String sessionId,
-  ) async {
-    try {
-      final all = await mistakes.getAll();
-      return all.any((entry) => entry.sessionId == sessionId);
-    } on Object catch (error, stack) {
-      _log.warning('check existing mistake failed', error, stack);
-      return false;
+      state = state.copyWith(recordedMistake: record || existing != null);
     }
   }
 
@@ -360,12 +358,11 @@ class TutorController extends Notifier<TutorViewState> {
     final kps = outcome.knowledgePointIds.isNotEmpty
         ? outcome.knowledgePointIds
         : session.problem.knowledgePointIds;
-    if (kps.isEmpty) return;
     try {
       final service = await learning;
       await service.record(
         PracticeRecord(
-          id: newId(),
+          id: 'tutor:${session.id}',
           problemId: session.problem.id,
           kpIds: kps,
           outcome: PracticeOutcome.fromTutor(

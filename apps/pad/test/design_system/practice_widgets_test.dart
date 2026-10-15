@@ -10,6 +10,7 @@ void main() {
       WidgetTester tester,
       OptionVisual visual, {
       VoidCallback? onTap,
+      bool roomy = false,
     }) => tester.pumpWidget(
       designApp(
         Center(
@@ -21,6 +22,7 @@ void main() {
               visual: visual,
               onTap: onTap,
               semanticsLabel: 'B，选项内容',
+              roomy: roomy,
             ),
           ),
         ),
@@ -32,6 +34,55 @@ void main() {
       await pumpTile(tester, OptionVisual.idle, onTap: () => taps++);
       await tester.tap(find.text('选项内容'));
       expect(taps, 1);
+    });
+
+    testWidgets('普通与大选项：未选、选中和按压时本体与厚度层轮廓一致', (tester) async {
+      for (final roomy in [false, true]) {
+        for (final visual in [OptionVisual.idle, OptionVisual.selected]) {
+          await pumpTile(tester, visual, roomy: roomy, onTap: () {});
+          await tester.pumpAndSettle();
+          void checkShapes() {
+            final edge = tester.widget<DecoratedBox>(
+              find.byKey(PressDepth.edgeKey),
+            );
+            final body = tester.widget<AnimatedContainer>(
+              find
+                  .descendant(
+                    of: find.byType(AppOptionTile),
+                    matching: find.byType(AnimatedContainer),
+                  )
+                  .first,
+            );
+            final face = (body.decoration as ShapeDecoration).shape;
+            final base = (edge.decoration as ShapeDecoration).shape;
+            expect(base, roomy ? AppShapes.panel : AppShapes.control);
+            expect(AppShapes.radiusOf(face), AppShapes.radiusOf(base));
+            expect(
+              (face as RoundedSuperellipseBorder).side.color,
+              (edge.decoration as ShapeDecoration).color,
+            );
+            if (visual == OptionVisual.selected) {
+              expect(
+                (edge.decoration as ShapeDecoration).color,
+                Color.lerp(
+                  AppTheme.light().colorScheme.primaryContainer,
+                  AppColors.light.brandFill,
+                  0.5,
+                ),
+              );
+            }
+          }
+
+          checkShapes();
+          final gesture = await tester.startGesture(
+            tester.getCenter(find.byType(AppOptionTile)),
+          );
+          await tester.pump(const Duration(milliseconds: 150));
+          checkShapes();
+          await gesture.up();
+          await tester.pumpAndSettle();
+        }
+      }
     });
 
     testWidgets('判分之后（对、错、退后）不能再点', (tester) async {
@@ -56,6 +107,21 @@ void main() {
     testWidgets('字母徽章：未判分时显示字母', (tester) async {
       await pumpTile(tester, OptionVisual.idle, onTap: () {});
       expect(find.text('B'), findsOneWidget);
+    });
+
+    testWidgets('选中、答对、答错：实色字母徽章使用白字', (tester) async {
+      for (final visual in [
+        OptionVisual.selected,
+        OptionVisual.correct,
+        OptionVisual.wrong,
+      ]) {
+        await pumpTile(tester, visual, roomy: true);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<Text>(find.text('B')).style?.color,
+          AppPalette.paperWhite,
+        );
+      }
     });
 
     testWidgets('判分后字母换成图标：对是对勾，错是纠正图标（对错不只靠颜色）', (tester) async {
@@ -176,6 +242,61 @@ void main() {
   });
 
   group('分段进度条', () {
+    testWidgets('工作区：当前题白60%、待答白30%，完成题保留语义色', (tester) async {
+      await tester.pumpWidget(
+        designApp(
+          const SegmentedProgress(
+            currentColor: AppStudyColors.current,
+            trackColor: AppStudyColors.pending,
+            segments: [
+              SegmentState.current,
+              SegmentState.pending,
+              SegmentState.success,
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final colors = tester
+          .widgetList<ColoredBox>(
+            find.descendant(
+              of: find.byType(SegmentedProgress),
+              matching: find.byType(ColoredBox),
+            ),
+          )
+          .map((box) => box.color);
+      expect(
+        colors,
+        containsAll([
+          AppStudyColors.current,
+          AppStudyColors.pending,
+          AppColors.light.success,
+        ]),
+      );
+    });
+
+    testWidgets('深色工作区可使用白色未完成轨道，完成段仍按结果着色', (tester) async {
+      await tester.pumpWidget(
+        designApp(
+          const SegmentedProgress(
+            trackColor: HubPalette.onHub,
+            segments: [SegmentState.pending, SegmentState.success],
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      final colors = tester
+          .widgetList<ColoredBox>(
+            find.descendant(
+              of: find.byType(SegmentedProgress),
+              matching: find.byType(ColoredBox),
+            ),
+          )
+          .map((box) => box.color);
+      expect(colors.where((color) => color == HubPalette.onHub).length, 3);
+      expect(colors, contains(AppColors.light.success));
+    });
+
     testWidgets('每题一格，数量对', (tester) async {
       await tester.pumpWidget(
         designApp(

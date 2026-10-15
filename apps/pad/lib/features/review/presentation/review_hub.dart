@@ -30,7 +30,7 @@ class ReviewHub extends ConsumerWidget {
 
     return HubMosaic(
       hero: HubHeroBlock(
-        hue: done ? HubHue.green : HubHue.amber,
+        hue: done ? HubHue.emerald : HubHue.amber,
         tag: HubPill(
           icon: done ? AppIcons.done : AppIcons.review,
           label: l10n.practiceReviewCardTitle,
@@ -57,7 +57,7 @@ class ReviewHub extends ConsumerWidget {
           ),
         ),
         _StatBlock(
-          hue: HubHue.green,
+          hue: HubHue.emerald,
           icon: AppIcons.trophy,
           label: l10n.reviewMasteredTotal,
           value: mastered,
@@ -70,7 +70,7 @@ class ReviewHub extends ConsumerWidget {
         ),
         if (all.isNotEmpty)
           HubBlock(
-            hue: HubHue.teal,
+            hue: HubHue.cyan,
             builder: (context, inner) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

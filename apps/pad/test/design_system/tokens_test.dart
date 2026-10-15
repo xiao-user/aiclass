@@ -209,7 +209,7 @@ void main() {
 
       test('Material 派生的 tertiary 已被"总结"紫取代（不是粉色）', () {
         final colors = theme.extension<AppColors>()!;
-        expect(theme.colorScheme.tertiary, colors.summary);
+        expect(theme.colorScheme.tertiary, colors.onSummaryContainer);
         expect(theme.colorScheme.tertiaryContainer, colors.summaryContainer);
       });
     });

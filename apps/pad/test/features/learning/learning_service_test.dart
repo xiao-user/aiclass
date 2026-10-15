@@ -113,7 +113,11 @@ void main() {
       );
       expect(snap.masteryOf('C'), first);
       expect(snap.evidenceOf('C'), 1);
-      expect(await repository.recentRecords(), hasLength(1));
+      expect(await repository.recentRecords(), hasLength(2));
+      expect(
+        (await repository.recentRecords()).where((r) => r.evidenceApplied),
+        hasLength(1),
+      );
     });
 
     test('隔了一天，同一道题可以再计一次', () async {
@@ -157,6 +161,72 @@ void main() {
       );
       expect((await again.snapshot()).hasEvidence('C'), isTrue);
     });
+  });
+
+  test('同一活动 ID 的并发重试只留一次活动和证据', () async {
+    final event = answer(['C'], PracticeOutcome.independent);
+    await Future.wait([service.record(event), service.record(event)]);
+    expect(await repository.recentRecords(), hasLength(1));
+    expect((await service.snapshot()).evidenceOf('C'), 1);
+  });
+
+  test('原题自评不晋升客观证据或知识点掌握，之后客观判分仍可计入', () async {
+    await repository.saveMastery([
+      KpMastery(
+        kpId: 'C',
+        theta: 3,
+        n: 8,
+        review: ReviewState(level: 5, dueAt: now),
+      ),
+    ]);
+    final subjective =
+        answer(['C'], PracticeOutcome.independent, problemId: 'self').copyWith(
+          source: PracticeSource.review,
+          evidenceKind: EvidenceKind.selfAssessment,
+        );
+    final snap = await service.record(subjective);
+    expect(snap.evidenceOf('C'), 8);
+    expect(snap.mastery['C']!.masteredAt, isNull);
+    expect(snap.mastery['C']!.review!.level, 5);
+    now = snap.mastery['C']!.review!.dueAt;
+    final objective = await service.record(
+      answer(['C'], PracticeOutcome.independent, problemId: 'self'),
+    );
+    expect(objective.evidenceOf('C'), 9);
+    expect(objective.mastery['C']!.masteredAt, now);
+  });
+
+  test('原题自评做错会影响薄弱反馈与复习，不增加客观证据', () async {
+    await repository.saveMastery([
+      KpMastery(
+        kpId: 'C',
+        theta: 3,
+        n: 8,
+        masteredAt: now,
+        review: ReviewState(level: 5, dueAt: now.add(const Duration(days: 10))),
+      ),
+    ]);
+    final snap = await service.record(
+      answer(['C'], PracticeOutcome.wrong).copyWith(
+        source: PracticeSource.review,
+        evidenceKind: EvidenceKind.selfAssessment,
+      ),
+    );
+    expect(snap.mastery['C']!.theta, lessThan(3));
+    expect(snap.evidenceOf('C'), 8);
+    expect(snap.mastery['C']!.masteredAt, isNull);
+    expect(snap.mastery['C']!.review!.level, 0);
+  });
+
+  test('旧作答 JSON 缺少新字段时保持客观证据的兼容含义', () {
+    final json = answer(['C'], PracticeOutcome.independent).toJson()
+      ..remove('evidenceKind')
+      ..remove('evidenceApplied')
+      ..remove('viaTutor');
+    final legacy = PracticeRecord.fromJson(json);
+    expect(legacy.evidenceKind, EvidenceKind.objective);
+    expect(legacy.evidenceApplied, isTrue);
+    expect(legacy.viaTutor, isFalse);
   });
 
   group('学情快照', () {

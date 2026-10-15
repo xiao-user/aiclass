@@ -141,7 +141,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         shapeOf(tester, find.widgetWithText(AppButton, '结束')).color,
-        AppTheme.light().colorScheme.primary,
+        AppColors.light.brandFill,
       );
     });
 

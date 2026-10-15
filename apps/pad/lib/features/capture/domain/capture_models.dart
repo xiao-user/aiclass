@@ -94,8 +94,8 @@ class LiveDocument {
   /// 贴着画面边缘（capture.md「实时找边」）。
   bool get complete => completeWithin(_whole);
 
-  /// 纸在 [area]（按整帧归一化）里拍全了。预览铺满屏幕时两边会裁掉一条
-  /// （`coverVisible`），落在被裁部分里的角学生看不见，不能算拍全。
+  /// 纸在 [area]（按整帧归一化）里拍全了。满屏预览的裁切区域不可见，
+  /// 落在裁切区域的纸角不能算拍全。
   bool completeWithin(Rect area) => quad.corners.every(
     (c) =>
         c.dx > area.left + _edge &&
@@ -154,7 +154,14 @@ class RawPixels {
 
 /// 自动扫描动画要的两张图（capture.md「自动扫描」）。
 class ScanPreview {
-  const ScanPreview({required this.photo, required this.paper});
+  const ScanPreview({
+    required this.photo,
+    required this.paper,
+    required this.quad,
+  });
+
+  /// 动画实际使用的纸角，归一化到转正后的照片（可能来自照片找边回退）。
+  final Quad quad;
 
   /// 摆正方向的照片（缩小过）：动画从它开始，纸从照片里"站直"。
   final RawPixels photo;
@@ -163,16 +170,21 @@ class ScanPreview {
   final RawPixels paper;
 }
 
-/// 矫正、增强、压缩后准备上传的题目图片。
+/// 矫正、压缩后准备上传的题目图片，和同尺寸的显示用滤镜图。
 class ProcessedImage {
   const ProcessedImage({
     required this.bytes,
     required this.width,
     required this.height,
     required this.quality,
+    this.displayBytes,
   });
 
+  /// 上传、裁题用图。整页保留颜色，单题照片已增强，手写不增强。
   final Uint8List bytes;
+
+  /// 仅供显示的文稿滤镜图，几何形状、尺寸与 [bytes] 相同；为空时显示 [bytes]。
+  final Uint8List? displayBytes;
   final int width;
   final int height;
   final ImageQuality quality;
@@ -241,9 +253,14 @@ class RecognizedPage {
     required this.bytes,
     required this.width,
     required this.height,
+    this.displayBytes,
   });
 
+  /// 网关原图，保留颜色供裁题使用。
   final Uint8List bytes;
+
+  /// 同尺寸文稿滤镜图；为空时显示网关原图，不能使用设备端的旧图。
+  final Uint8List? displayBytes;
   final int width;
   final int height;
 }

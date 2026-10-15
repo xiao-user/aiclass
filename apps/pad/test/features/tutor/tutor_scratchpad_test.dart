@@ -92,6 +92,7 @@ void main() {
       final h = await open(tester, size: wideSize);
       final layer = layerRect(tester);
       final fab = tester.getRect(find.byType(AppFab));
+      expect(tester.widget<AppFab>(find.byType(AppFab)).elevated, isFalse);
       expect(find.text('草稿纸'), findsOneWidget);
       expect(fab.left, layer.left + margin);
       expect(fab.bottom, layer.bottom - margin);
@@ -112,6 +113,10 @@ void main() {
 
       expect(panelRect(tester), layer.deflate(margin));
       expect(find.byType(InkSurface), findsOneWidget);
+      expect(
+        tester.widget<InkSurface>(find.byType(InkSurface)).showGrid,
+        isFalse,
+      );
       final input = tester.getRect(find.byType(EditableText).first);
       expect(
         panelRect(tester).contains(input.center),

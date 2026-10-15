@@ -372,7 +372,9 @@ class _ReportView extends ConsumerWidget {
       ),
       StatTile(
         icon: AppIcons.star,
-        value: _percent(report.independentRate),
+        value: report.sessionsCompleted == 0
+            ? '—'
+            : '${report.independentCompleted}/${report.sessionsCompleted}',
         label: l10n.parentStatIndependent,
       ),
       StatTile(
@@ -380,7 +382,7 @@ class _ReportView extends ConsumerWidget {
         value: '${report.reviewsDone}',
         label: l10n.parentStatReviews,
       ),
-      // 北极星指标：新掌握的题数，有了就用成功语气突出
+      // 知识点掌握与错题巩固分别统计。
       StatTile(
         icon: AppIcons.trophy,
         value: '${report.newlyMastered}',
@@ -426,6 +428,14 @@ class _ReportView extends ConsumerWidget {
                         _percent(report.practiceRate),
                       ),
                 style: context.textStyles.bodyLarge,
+              ),
+              const SizedBox(height: AppSpacing.s),
+              Text(
+                l10n.parentEvidenceSummary(
+                  report.assistedPracticeAnswered,
+                  report.consolidatedMistakes,
+                ),
+                style: context.textStyles.bodyMedium,
               ),
               if (report.masteredPoints.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.m),

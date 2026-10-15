@@ -213,10 +213,12 @@ abstract final class AppForuiOverlays {
             ),
         cursorColor: scheme.primary,
         constraints: BoxConstraints(minHeight: minHeight),
-        contentPadding: const EdgeInsetsGeometryDelta.value(
+        contentPadding: EdgeInsetsGeometryDelta.value(
           EdgeInsets.symmetric(
             horizontal: AppSpacing.l,
-            vertical: AppSpacing.m,
+            vertical: minHeight < AppSizes.buttonLarge
+                ? AppSpacing.s
+                : AppSpacing.m,
           ),
         ),
       );

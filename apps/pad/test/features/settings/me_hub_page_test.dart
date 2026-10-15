@@ -20,7 +20,7 @@ void main() {
     final h = await open(tester);
     expect(find.text('小明'), findsOneWidget);
     expect(find.text('八年级 · 人教版'), findsOneWidget);
-    expect(find.textContaining('今天已学'), findsOneWidget);
+    expect(find.textContaining('今天已使用'), findsOneWidget);
     expect(find.text('修改档案'), findsOneWidget);
     expect(find.byType(HubActionPill), findsOneWidget);
     expect(

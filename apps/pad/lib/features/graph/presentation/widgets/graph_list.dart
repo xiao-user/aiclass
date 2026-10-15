@@ -18,6 +18,7 @@ class GraphList extends StatelessWidget {
     required this.onSelect,
     this.selected,
     this.gradeFilter,
+    this.termFilter,
     this.weakOnly = false,
   });
 
@@ -27,9 +28,17 @@ class GraphList extends StatelessWidget {
   final ValueChanged<String> onSelect;
   final String? selected;
   final Grade? gradeFilter;
+  final Term? termFilter;
   final bool weakOnly;
 
   bool _show(KnowledgePoint p) {
+    final picked = selected;
+    if (p.id == picked ||
+        (picked != null &&
+            snapshot?.graph.ancestors(picked).contains(p.id) == true)) {
+      return true;
+    }
+    if (termFilter != null && p.term != termFilter) return false;
     if (gradeFilter != null && p.grade != gradeFilter) return false;
     if (!weakOnly) return true;
     final status = snapshot?.statusOf(p.id) ?? KpStatus.notStarted;
@@ -151,7 +160,7 @@ class _Row extends StatelessWidget {
             ),
             TagChip(
               label: l10n.kpStatusLabel(status),
-              icon: status.icon,
+              icon: AppIcons.filled(status.icon),
               tone: status.tone,
             ),
           ],

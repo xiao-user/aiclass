@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:aiclass_pad/core/error/app_exception.dart';
+import 'package:aiclass_pad/features/capture/data/image_pipeline.dart';
 import 'package:aiclass_pad/features/capture/data/recognition_repositories.dart';
 import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
 import 'package:aiclass_pad/features/capture/domain/recognition_repository.dart';
@@ -61,6 +64,8 @@ void main() {
     expect(state().mode, CaptureMode.page);
     expect(state().processed, isNotNull);
     expect(state().pageBytes, isNotNull);
+    expect(state().displayPageBytes, same(state().processed!.displayBytes));
+    expect(state().displayPageBytes, isNot(same(state().pageBytes)));
     expect(state().pageSize, isNotNull);
     // 自动找到的是接近纸张的真实四角（按宽高归一化）
     expect(
@@ -72,8 +77,115 @@ void main() {
     expect(state().recognized, hasLength(3));
     expect(state().recognized.every((r) => r.region != null), isTrue);
     expect(state().error, isNull);
+    expect(state().displayPageBytes, same(state().processed!.displayBytes));
     // 整页模式先不保存图片：学生选了哪道题才裁哪道
     expect(state().problems.every((p) => p.imagePath == null), isTrue);
+  });
+
+  group('网关矫正图的显示滤镜', () {
+    // 网关换成竖版，尺寸与设备端上传图不同；题目区域包含红色图形。
+    final colored = img.Image(width: 360, height: 640)
+      ..clear(img.ColorRgb8(225, 220, 200));
+    img.fillRect(
+      colored,
+      x1: 100,
+      y1: 280,
+      x2: 140,
+      y2: 320,
+      color: img.ColorRgb8(200, 25, 30),
+    );
+    final page = RecognizedPage(
+      bytes: img.encodeJpg(colored),
+      width: 360,
+      height: 640,
+    );
+
+    ProviderContainer withPage(
+      RecognizedPage page, {
+      ImagePipeline pipeline = const ImagePipeline(),
+    }) {
+      final local = ProviderContainer(
+        overrides: [
+          documentsDirectoryProvider.overrideWith((ref) async => documents),
+          recognitionRepositoryProvider.overrideWithValue(
+            _PageRecognition(page),
+          ),
+          imagePipelineProvider.overrideWithValue(pipeline),
+        ],
+        retry: (_, _) => null,
+      );
+      addTearDown(local.dispose);
+      return local;
+    }
+
+    test('切换到网关同尺寸滤镜图，题框坐标不变，裁题仍保留颜色', () async {
+      final local = withPage(page);
+      final controller = local.read(captureFlowProvider.notifier);
+      await controller.begin(photo, CaptureSource.gallery);
+      await until2(local, (s) => s.stage == CaptureStage.recognized);
+      final current = local.read(captureFlowProvider);
+      expect(current.pageBytes, same(page.bytes));
+      expect(current.pageSize, const Size(360, 640));
+      expect(current.processed!.width, isNot(360));
+      final display = img.decodeJpg(current.displayPageBytes!)!;
+      expect(display.width, 360);
+      expect(display.height, 640);
+      expect(display.getPixel(30, 30).r, greaterThanOrEqualTo(245));
+      final figure = display.getPixel(120, 300);
+      expect((figure.r - figure.b).abs(), lessThanOrEqualTo(3));
+      expect(figure.r, lessThan(150), reason: '图形在原来的坐标');
+      expect(
+        current.recognized.single.region,
+        const Rect.fromLTWH(0.2, 0.4, 0.3, 0.2),
+      );
+      final chosen = await controller.choose(0);
+      final crop = img.decodeJpg(
+        File('${documents.path}/${chosen!.problem.imagePath}')
+            .readAsBytesSync(),
+      )!;
+      expect(
+        crop.any((p) => p.r > p.g + 100 && p.r > p.b + 100),
+        isTrue,
+        reason: '裁出的题目包含彩色图形',
+      );
+    });
+
+    test('网关图滤镜失败仍可识题，并显示当前坐标的网关图', () async {
+      final broken = RecognizedPage(
+        bytes: Uint8List(64),
+        width: 360,
+        height: 640,
+      );
+      final local = withPage(broken);
+      await local
+          .read(captureFlowProvider.notifier)
+          .begin(photo, CaptureSource.camera);
+      await until2(local, (s) => s.stage == CaptureStage.recognized);
+      final current = local.read(captureFlowProvider);
+      expect(current.displayPageBytes, same(broken.bytes));
+      expect(
+        current.displayPageBytes,
+        isNot(same(current.processed!.displayBytes)),
+      );
+      expect(current.error, isNull);
+    });
+
+    test('重拍时上一张的网关滤镜结果不能覆盖新流程', () async {
+      final pipeline = _GatedFilter();
+      final local = withPage(page, pipeline: pipeline);
+      final controller = local.read(captureFlowProvider.notifier);
+      await controller.begin(photo, CaptureSource.camera);
+      await pipeline.started.future;
+      // 已收到旧题目，但网关图仍在加滤镜；新照片是无需网关整页的单题。
+      await controller.begin(photo, CaptureSource.sample);
+      await until2(local, (s) => s.stage == CaptureStage.recognized);
+      pipeline.gate.complete(page.bytes);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final current = local.read(captureFlowProvider);
+      expect(current.mode, CaptureMode.single);
+      expect(current.page, isNull);
+      expect(current.displayPageBytes, same(current.processed!.bytes));
+    });
   });
 
   test('整页：第一次选中一道题时裁出它的图，只裁一次', () async {
@@ -193,6 +305,8 @@ void main() {
     expect(state().recognized, hasLength(1));
     // 单题：上传的图就是这道题
     expect(state().page, isNull);
+    expect(state().processed!.displayBytes, isNull);
+    expect(state().displayPageBytes, same(state().processed!.bytes));
   });
 
   test('重新框的时候，上一次还在途中的识别结果不会写进新的流程', () async {
@@ -385,4 +499,45 @@ class _EmptyRecognition implements RecognitionRepository {
     Grade? grade,
     String? sampleProblemId,
   }) async => const RecognitionResult(problems: []);
+}
+
+class _PageRecognition implements RecognitionRepository {
+  _PageRecognition(this.page);
+  final RecognizedPage page;
+
+  @override
+  Future<RecognitionResult> recognize(
+    ProcessedImage image, {
+    CaptureMode mode = CaptureMode.single,
+    Grade? grade,
+    String? sampleProblemId,
+  }) async {
+    final result = await MockRecognitionRepository(
+      () async => loadDemoContent(),
+      latency: Duration.zero,
+    ).recognize(image, mode: mode);
+    return RecognitionResult(
+      problems: [
+        RecognizedProblem(
+          result.problems.first.problem,
+          label: '1',
+          region: mode == CaptureMode.page
+              ? const Rect.fromLTWH(0.2, 0.4, 0.3, 0.2)
+              : null,
+        ),
+      ],
+      page: mode == CaptureMode.page ? page : null,
+    );
+  }
+}
+
+class _GatedFilter extends ImagePipeline {
+  final started = Completer<void>();
+  final gate = Completer<Uint8List>();
+
+  @override
+  Future<Uint8List> filterDocument(Uint8List bytes) {
+    started.complete();
+    return gate.future;
+  }
 }

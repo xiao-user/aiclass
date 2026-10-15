@@ -181,7 +181,7 @@ void main() {
       expect(fillOf(), AppTheme.light().colorScheme.primary);
       await pumpIn(tester, bar(0.5, tone: AppTone.success));
       await tester.pumpAndSettle();
-      expect(fillOf(), AppColors.light.success);
+      expect(fillOf(), AppColors.light.onSuccessContainer);
     });
   });
 
@@ -215,7 +215,7 @@ void main() {
     testWidgets('已掌握：整条变成功绿，不管 filled 是多少', (tester) async {
       await pumpIn(tester, meter(filled: 2, mastered: true));
       await tester.pumpAndSettle();
-      expect(segments(tester).toSet(), {AppColors.light.success});
+      expect(segments(tester).toSet(), {AppColors.light.onSuccessContainer});
     });
 
     testWidgets('filled 超出总段数时不越界', (tester) async {

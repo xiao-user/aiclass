@@ -25,11 +25,18 @@ class NextStepBlock extends ConsumerWidget {
     final l10n = context.l10n;
     final nameOf = ref.watch(kpNameProvider);
 
-    Widget actions(String label, {Widget? second}) => Row(
+    Widget actions(
+      String label, {
+      Widget? second,
+      bool preserveForeground = false,
+    }) => Wrap(
+      spacing: AppSpacing.m,
+      runSpacing: AppSpacing.s,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        HubActionPill(label: label),
-        if (second != null) ...[const SizedBox(width: AppSpacing.m), second],
-        if (extra != null) ...[const SizedBox(width: AppSpacing.m), extra!],
+        HubActionPill(label: label, preserveForeground: preserveForeground),
+        ?second,
+        ?extra,
       ],
     );
 
@@ -41,15 +48,16 @@ class NextStepBlock extends ConsumerWidget {
           session.size,
         );
         return HubHeroBlock(
+          art: const HubIllustration(asset: HubAssets.practice),
           title: l10n.practiceResumeTitle,
           lines: ['$title · $progress'],
           lineIcon: AppIcons.practice,
-          art: const AssetSlot(ArtSlots.homeNextStep),
           semanticsLabel:
               '${l10n.practiceResumeTitle}，$title，$progress，${l10n.practiceResumeAction}',
           onTap: () => resumeSession(context, ref, session),
           actions: actions(
             l10n.practiceResumeAction,
+            preserveForeground: true,
             second: HubPill(
               label: l10n.practiceResumeDiscard,
               onTap: () async {
@@ -61,33 +69,35 @@ class NextStepBlock extends ConsumerWidget {
         );
       case QuotaStep(:final limit):
         return HubHeroBlock(
-          hue: HubHue.green,
+          art: const HubIllustration(asset: HubAssets.practice),
+          hue: HubHue.emerald,
           caption: l10n.homeNextStepTitle,
           title: l10n.practiceQuotaTitle(limit),
-          body: l10n.practiceQuotaBody,
-          art: const AssetSlot(ArtSlots.homeWeekly),
+          body: l10n.hubQuotaBody,
         );
       case PlanStep(:final plan):
         final snapshot = ref.watch(learningSnapshotProvider).value;
         final diagnostic = plan.kind == PracticeSetKind.diagnostic;
         final title = diagnostic
-            ? l10n.practiceDiagnosticTitle(plan.size)
+            ? l10n.hubDiagnosticTitle
             : nameOf(plan.focusKp);
         final reasons = [
           for (final r in plan.reasons) l10n.planReasonText(r, nameOf),
         ];
-        final meta =
-            '${l10n.practiceCardMeta(plan.size, plan.estimatedMinutes)}'
-            ' · ${l10n.practicePredicted((plan.predictedSuccess * 100).round())}';
+        final meta = l10n.practiceCardMeta(plan.size, plan.estimatedMinutes);
         return HubHeroBlock(
+          art: const HubIllustration(asset: HubAssets.practice),
           // "AI 为你选好的下一步"是 AI 推荐的标识（最上面一行小字），标签是这一组的种类
           caption: l10n.homeNextStepTitle,
-          tag: HubPill(
-            icon: plan.kind.icon,
-            label: l10n.practiceKindLabel(plan.kind),
-          ),
+          tag: diagnostic
+              ? null
+              : HubPill(
+                  action: true,
+                  icon: plan.kind.icon,
+                  label: l10n.practiceKindLabel(plan.kind),
+                ),
           title: title,
-          lines: reasons.take(2).toList(),
+          lines: diagnostic ? const [] : reasons.take(1).toList(),
           meta: meta,
           ring: diagnostic
               ? null
@@ -95,7 +105,6 @@ class NextStepBlock extends ConsumerWidget {
                   value: snapshot?.masteryOf(plan.focusKp),
                   emptyLabel: l10n.kpStatusNotStarted,
                 ),
-          art: const AssetSlot(ArtSlots.homeNextStep),
           semanticsLabel:
               '${l10n.homeNextStepTitle}，$title，${l10n.practiceStart}',
           onTap: () => startPlan(context, ref, plan),
@@ -117,9 +126,7 @@ class PlanBlock extends ConsumerWidget {
     final l10n = context.l10n;
     final nameOf = ref.watch(kpNameProvider);
     final diagnostic = plan.kind == PracticeSetKind.diagnostic;
-    final title = diagnostic
-        ? l10n.practiceDiagnosticTitle(plan.size)
-        : nameOf(plan.focusKp);
+    final title = diagnostic ? l10n.hubDiagnosticTitle : nameOf(plan.focusKp);
     final reason = plan.reasons.isEmpty
         ? l10n.practiceCardMeta(plan.size, plan.estimatedMinutes)
         : l10n.planReasonText(plan.reasons.first, nameOf);
@@ -128,12 +135,8 @@ class PlanBlock extends ConsumerWidget {
       icon: plan.kind.icon,
       title: title,
       subtitle: reason,
-      art: AssetSlot(
-        plan.kind == PracticeSetKind.challenge
-            ? ArtSlots.practiceChallenge
-            : ArtSlots.homeNextStep,
-      ),
       footer: HubPill(
+        action: true,
         icon: plan.kind.icon,
         label: l10n.practiceKindLabel(plan.kind),
       ),
@@ -158,9 +161,13 @@ class ReviewBlock extends StatelessWidget {
       hue: HubHue.amber,
       icon: AppIcons.review,
       title: l10n.practiceReviewCardTitle,
-      subtitle: l10n.practiceReviewCardMessage(count),
-      art: const AssetSlot(ArtSlots.homeReview),
-      footer: HubPill(icon: AppIcons.play, label: l10n.reviewStart),
+      value: count.toString(),
+      subtitle: l10n.hubDueLabel,
+      footer: HubPill(
+        action: true,
+        icon: AppIcons.play,
+        label: l10n.reviewStart,
+      ),
       onTap: onStart,
     );
   }
@@ -176,11 +183,9 @@ class ChaptersBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return HubBlock(
-      hue: HubHue.teal,
+      hue: HubHue.cyan,
       icon: AppIcons.knowledge,
       title: l10n.practiceChaptersBlockTitle,
-      subtitle: l10n.practiceChaptersBlockBody,
-      art: const AssetSlot(ArtSlots.practiceChapters),
       onTap: onOpen,
     );
   }

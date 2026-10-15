@@ -165,7 +165,7 @@ app  →  features  →  shared  →  design_system / core
   - 简单的行内公式（只含数字、字母、`+ − = ( ) %` 等，如 `20\%`、`0.8x`）直接按文字排版、字母斜体：与中文一起正常断行，不会把句号挤到下一行行首；含 `^`、`\frac` 等的公式才用公式组件
   - 公式块：`MathDisplay`，可横向滚动
   - 函数图：`FunctionPlotView` 原生绘制
-  - 互动内容：`InteractiveBlockView`，在 WebView 中运行，**禁止跳转任何外部链接**，通过 `AiClass.postMessage` 回报高度
+  - 互动内容：`InteractiveBlockView`，在 WebView 中运行，**禁止跳转任何外部链接**，通过 `AiClass.postMessage` 回报高度；外壳以 data URL 嵌入 App 的全局糖圆体字体，保持离线可用，字体加载后重新回报高度
   - 未知类型：解析为 `UnsupportedBlock`，提示升级，不崩溃
 - 每张 AI 卡片带"AI 生成"标识（生成合成内容标识要求）
 - 新增块类型的步骤：更新协议文档 → `TutorBlock` 加一个工厂 → `TutorBlockView` 加一个分支 → `dart run build_runner build`
@@ -175,8 +175,8 @@ app  →  features  →  shared  →  design_system / core
 | 能力 | 当前实现 | 以后替换 |
 |---|---|---|
 | 手写 | `shared/ink`：`InkSurface` 在 iPad / 安卓平板上用原生低延迟组件（`packages/native_ink`：PencilKit / Jetpack Ink），其他平台和原生出错时用 Flutter 绘制；笔迹数据、撤销重做、橡皮、防误触都在 `InkController`（[native-ink.md](native-ink.md)） | 鸿蒙 Pen Kit（M2） |
-| 拍照 | `camera` 插件；无相机时走相册，开发环境可用示例图片。预览里实时找边：找完一帧马上取下一帧（取到就停流），`FrameSampler` 缩成长边 256 px，`LiveDocumentDetector` 在 isolate 里用同一个找边算法，`QuadTracker` 确认、平滑后画出来；`SteadyGate` 判断"拿稳了"，自动拍，拍完播扫描动画（`ScanResultAnimation`：透视拉平 → 文稿滤镜 → 收缩到左下角）。**相机方向**：iOS 的相机插件读机身的物理朝向（平放时当竖屏），所以由 `core/platform/interface_orientation.dart` 向原生层（`AppDelegate.swift`）要界面方向，再 `lockCaptureOrientation`；预览用 `CoverFit` 铺满（裁掉多出的部分） | 鸿蒙的相机方向、取帧另行适配 |
-| 图片处理 | `ImagePipeline`：纯 Dart（`image` 包），isolate 中完成找纸张四角（`DocumentDetector`：找四条边，白纸白桌也能找）、矫正、质量检查、文稿滤镜（`DocumentFilter`：去阴影、白底黑字）、压缩；`scanPreview` 给相机页的扫描动画出小图 | 曲面矫正可换原生实现，接口不变 |
+| 拍照 | `camera` 插件；无相机时走相册，开发环境可用示例图片。预览里实时找边：找完一帧马上取下一帧（取到就停流），`FrameSampler` 缩成长边 256 px，`LiveDocumentDetector` 在 isolate 里用同一个找边算法，`QuadTracker` 确认、平滑后画出来；`SteadyGate` 判断"拿稳了"，自动拍，拍完播扫描动画（`ScanResultAnimation`：透视拉平 → 文稿滤镜 → 收缩到左下角）。**相机方向**：iOS 的相机插件读机身的物理朝向（平放时当竖屏），所以由 `core/platform/interface_orientation.dart` 向原生层（`AppDelegate.swift`）要界面方向，再 `lockCaptureOrientation`；iOS 使用 `ResolutionPreset.max` 取得完整传感器画面，其他平台保留 `veryHigh`；预览用 `CoverFit` 满屏显示，仅做铺满所需裁切，按钮保持浮层布局；实时找边与自动扫描按 `coverVisible` 判断实际可见范围，扫描动画共用 `coverRect` 映射 | 鸿蒙的相机方向、取帧另行适配 |
+| 图片处理 | `ImagePipeline`：纯 Dart（`image` 包），isolate 中完成找纸张四角（`DocumentDetector`：找四条边，白纸白桌也能找）、矫正、质量检查、文稿滤镜（`DocumentFilter`：去阴影、白底黑字）、压缩；整页上传与裁题保留彩色，另生成同尺寸滤镜图供讲题页显示，网关再次矫正时对新图加滤镜以保持题框对齐；`scanPreview` 给相机页的扫描动画出小图 | 曲面矫正可换原生实现，接口不变 |
 | 题目识别 | `RecognitionRepository`：远程网关 / 模拟 | — |
 | 讲题 | `TutorRepository`：远程 SSE / 模拟引擎 | — |
 | 界面大小（安卓） | `MainActivity` 用 `DisplayDensity`（纯逻辑，`android/app/src/main/kotlin`）按面板真实 ppi 调整 Activity 的 density，让 1 dp ≈ 1/132 英寸，Flutter 的像素比随之变化；`core/platform/display_info.dart` 读出决策结果，`DisplayMetricsReporter` 启动后上报 `display_metrics`（规则见 [02-pad-experience.md](../product/02-pad-experience.md) 第 3.3 节） | 鸿蒙在它的原生层按同一规则做（M2） |
@@ -322,3 +322,7 @@ design_system/
 - 时间一律从 `clockProvider` 取，便于测试
 - 生成的代码（`*.freezed.dart`、`*.g.dart`、`l10n/generated/`）提交到仓库，新拉代码无需先生成就能编译；修改模型后运行 `make gen`
 - lint 规则见 `analysis_options.yaml`（strict-casts / strict-inference 等），`flutter analyze` 必须零问题
+
+## 2026-10-13 学习活动与证据存储
+
+`PracticeRecord` 增加证据来源（objective/selfAssessment/activityOnly）、是否应用证据、AI 带练标记。LearningService 串行处理并以稳定活动 ID 幂等；活动与掌握变化在同一数据库事务提交。24 小时窗口只抑制证据，不抑制活动。自评低权重作用于反馈，不增加客观证据次数；客观作答不会被之前的自评挡住。数据库 v2 为旧记录补齐兼容字段，旧活动不重算掌握度。同一会话已经在本地完成的待补全错题，从现有答案和方法补齐，保留学生标注、错因和复习历史。

@@ -1,33 +1,34 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../app_colors.dart';
 import '../tokens.dart';
 import 'spring.dart';
+import 'thinking_cover_material.dart';
 
 /// 翻页的书：等 AI 的时候放在屏幕中间的加载动画。
 ///
 /// 两个形态用同一套几何，可以单独用，也可以接起来用：
-/// - [expanded] 为 false：一本摊开的书，两页错开半拍轮流翻，一直翻下去（"正在读、正在分析"）；
-/// - [expanded] 为 true：书页从翻动的两页里一层层分出来，展开成半透明的扇面，慢慢地扫过去（"正在构思"）。
+/// - [expanded] 为 false：一本摊开的书，四页错开四分之一拍轮流翻（"正在读、正在分析"）；
+/// - [expanded] 为 true：书页从翻动的四页里一层层分出来，展开成半透明的扇面，慢慢地扫过去（"正在构思"）。
 ///
 /// 中途把 [expanded] 从 false 改成 true，是同一本书接着翻、页子逐渐散开，不会重来；改回去则收拢。
 /// 出现时从小到大弹出来（弹簧），同时就开始翻页。
 ///
-/// **为什么是自绘**：页子绕书脊转动的透视、翻动时的弯曲、半透明叠层，用一组纯 Dart 的几何
+/// **为什么是自绘**：页子绕书脊转动的透视、翻动时的弯曲、半透明页片，用一组纯 Dart 的几何
 /// 就能画出来，不需要美术资源、不引入动画库，颜色和时长走令牌，"减少动态效果"时是一张静止的画
 /// （书摊开，一页翻到一半；展开时是定格的扇面），放到鸿蒙上也一样能跑。
 ///
-/// 大小固定：宽 [size]、高 [size] × [FlippingBook.aspect]。封面的薄荷到水青渐变取
-/// `HubPalette.actionTop / actionBottom`，纸色跟随主题。
+/// 大小固定：宽 [size]、高 [size] × [FlippingBook.aspect]。前后两段都是青绿渐变封面和半透明白色透光页片，
+/// 不画厚度、阴影或字迹；材质色取 `ThinkingPalette`。
+/// 画布透明，背景由父级决定。[playing] 可暂停 / 恢复，组件自行维护动画状态。
 class FlippingBook extends StatefulWidget {
   const FlippingBook({
     super.key,
     this.expanded = false,
     this.size = AppSizes.loadingBook,
+    this.playing = true,
     this.semanticsLabel,
   });
 
@@ -36,6 +37,9 @@ class FlippingBook extends StatefulWidget {
 
   /// 画面的宽。
   final double size;
+
+  /// 是否播放。暂停时保留当前画面；初次暂停时直接显示静止形态。
+  final bool playing;
 
   /// 读屏文字；不传就不读（旁边通常已经有一句文字说明）。
   final String? semanticsLabel;
@@ -50,7 +54,7 @@ class FlippingBook extends StatefulWidget {
 class _FlippingBookState extends State<FlippingBook>
     with TickerProviderStateMixin {
   /// 展开 / 收拢用时：比一般的状态切换慢，页子要一层层分开才看得清。
-  static const Duration _expandDuration = Duration(milliseconds: 1100);
+  static const Duration _expandDuration = Duration(milliseconds: 1250);
   static const Curve _expandCurve = Cubic(0.65, 0, 0.35, 1);
 
   final _clock = _BookClock();
@@ -61,40 +65,63 @@ class _FlippingBookState extends State<FlippingBook>
   );
   late final AnimationController _enter = AnimationController(
     vsync: this,
-    duration: AppSprings.snappy.duration,
+    duration: AppSprings.gentle.duration,
   );
   late final Ticker _ticker = createTicker(_onTick);
 
-  Duration _last = Duration.zero;
+  Duration? _last;
   bool _reduceMotion = false;
   bool _started = false;
+  bool _running = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncMotion();
+  }
+
+  void _syncMotion() {
     final reduce = context.reduceMotion;
-    if (_started && reduce == _reduceMotion) return;
+    final running =
+        widget.playing && !reduce && TickerMode.valuesOf(context).enabled;
+    final first = !_started;
+    if (!first && running == _running && reduce == _reduceMotion) return;
     _started = true;
     _reduceMotion = reduce;
+    _running = running;
+    _last = null;
     if (reduce) {
       // 一张静止的画：书摊开，一页翻到一半
       _ticker.stop();
       _clock.freeze();
       _enter.value = 1;
       _expand.value = widget.expanded ? 1 : 0;
-    } else {
-      _last = Duration.zero;
+    } else if (running) {
       if (!_ticker.isActive) _ticker.start();
       if (_enter.value < 1 && !_enter.isAnimating) _enter.forward();
+      final target = widget.expanded ? 1.0 : 0.0;
+      if (_expand.value != target) {
+        _expand.animateTo(
+          target,
+          duration: _expandDuration,
+          curve: _expandCurve,
+        );
+      }
+    } else {
+      _ticker.stop();
+      _enter.stop();
+      _expand.stop();
+      if (first) _enter.value = 1;
     }
   }
 
   @override
   void didUpdateWidget(FlippingBook oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.playing != widget.playing) _syncMotion();
     if (oldWidget.expanded == widget.expanded) return;
     final target = widget.expanded ? 1.0 : 0.0;
-    if (_reduceMotion) {
+    if (!_running) {
       _expand.value = target;
     } else {
       _expand.animateTo(target, duration: _expandDuration, curve: _expandCurve);
@@ -102,9 +129,11 @@ class _FlippingBookState extends State<FlippingBook>
   }
 
   void _onTick(Duration elapsed) {
-    final dt =
-        (elapsed - _last).inMicroseconds / Duration.microsecondsPerSecond;
+    final previous = _last;
     _last = elapsed;
+    if (previous == null) return;
+    final dt =
+        (elapsed - previous).inMicroseconds / Duration.microsecondsPerSecond;
     // 页面被挡住、切到后台再回来时会有很大的间隔：不要让书一下子翻很多页
     _clock.advance(dt.clamp(0.0, 0.1), _expand.value);
   }
@@ -155,8 +184,8 @@ class _BookClock extends ChangeNotifier {
   static const double startPhase = 0.25;
 
   /// 一页从右翻到左要多久：书本形态 / 扇形形态。
-  static const double bookSeconds = 1.6;
-  static const double fanSeconds = 2.8;
+  static const double bookSeconds = 1.8;
+  static const double fanSeconds = 3.2;
 
   /// 整本书上下轻轻浮动一个来回。
   static const double floatSeconds = 3.4;
@@ -178,84 +207,59 @@ class _BookClock extends ChangeNotifier {
   }
 }
 
-/// 一本书用到的颜色。
+/// 前后两段共用的材质：封面渐变与半透明白色亮页，不用暗部制造厚度。
 @immutable
 class _BookPalette {
   const _BookPalette({
-    required this.coverTop,
-    required this.coverBottom,
+    required this.cyan,
+    required this.mint,
+    required this.light,
     required this.paper,
-    required this.ink,
-    required this.glass,
-    required this.glassDeep,
-    required this.shadow,
   });
 
   factory _BookPalette.of(BuildContext context) {
-    final scheme = context.colors;
-    final dark = context.isDark;
+    final cover = ThinkingCoverMaterial.of(context);
     return _BookPalette(
-      coverTop: HubPalette.actionTop,
-      coverBottom: HubPalette.actionBottom,
-      // 纸永远是浅的、字永远是深的：深色主题下书页也是微微压暗的白纸，不融进背景
-      paper: dark
-          ? Color.lerp(scheme.onSurface, scheme.surface, 0.1)!
-          : scheme.surfaceContainerLowest,
-      ink: dark ? scheme.surface : scheme.onSurface,
-      glass: HubPalette.actionBottom,
-      glassDeep: Color.lerp(
-        HubPalette.actionBottom,
-        const Color(0xFF000000),
-        0.45,
-      )!,
-      shadow: dark ? const Color(0xFF000000) : scheme.onSurface,
+      cyan: cover.cyan,
+      mint: cover.mint,
+      light: cover.light,
+      paper: ThinkingPalette.white,
     );
   }
 
-  final Color coverTop;
-  final Color coverBottom;
+  final Color cyan;
+  final Color mint;
+  final Color light;
   final Color paper;
-
-  /// 纸上的字、页边的线。
-  final Color ink;
-
-  /// 展开成扇形以后书页的色调，和书页侧立起来时的暗部（比 [glass] 深一档）。
-  final Color glass;
-  final Color glassDeep;
-  final Color shadow;
 
   @override
   bool operator ==(Object other) =>
       other is _BookPalette &&
-      other.coverTop == coverTop &&
-      other.coverBottom == coverBottom &&
-      other.paper == paper &&
-      other.ink == ink &&
-      other.glass == glass &&
-      other.glassDeep == glassDeep &&
-      other.shadow == shadow;
+      other.cyan == cyan &&
+      other.mint == mint &&
+      other.light == light &&
+      other.paper == paper;
 
   @override
-  int get hashCode =>
-      Object.hash(coverTop, coverBottom, paper, ink, glass, glassDeep, shadow);
+  int get hashCode => Object.hash(cyan, mint, light, paper);
 }
 
 // ---- 几何：长度单位是"一页的宽"，书脊在 x = 0，页子向两边各伸出 1 ----
 
-/// 一页的高；封面比纸多出来的边；封面的厚度。
-const double _pageHeight = 1.28;
-const double _coverMargin = 0.11;
-const double _coverThickness = 0.07;
+/// 一页的高；单层封面比纸多出来的边。
+const double _pageHeight = 1.42;
+const double _coverMargin = 0.04;
 
 /// 沿页宽切成多少片（弯曲的页子用折线逼近）。
 const int _slices = 10;
 
-/// 展开时一共几页在翻；书本形态只有 [_heroPages] 里的两页可见。
+/// 展开时七页在翻；书本形态四页可见，主角两页更清楚，辅助两页更透明。
 const int _fanPages = 7;
 const List<int> _heroPages = [0, 3];
+const List<int> _bookPages = [0, 2, 3, 5];
 
-/// 每页的相位偏移：书本形态下，除了两页主角，其余几页先和主角叠在一起（看不见），展开时才分开。
-const List<double> _bookOffsets = [0, 0, 0, 0.5, 0.5, 0.5, 0.5];
+/// 四张可见页每隔四分之一拍翻起，其余页展开时再分开；相位顺序不交叉。
+const List<double> _bookOffsets = [0, 0, 0.25, 0.5, 0.5, 0.75, 0.75];
 
 /// 相机：页子抬起来时变大（透视）、往上抬（俯视的角度）。
 class _Camera {
@@ -272,13 +276,11 @@ class _Camera {
   Offset project(double x, double v, double z) =>
       Offset(x * scale(z), v * scale(z) - lift * z);
 
-  static _Camera of(double expand) => _Camera(
-    distance: _lerp(4.4, 3.5, expand),
-    lift: _lerp(0.34, 0.5, expand),
-  );
+  static _Camera of(double expand) =>
+      _Camera(distance: _lerp(4.4, 4, expand), lift: _lerp(0.34, 0.42, expand));
 }
 
-/// 一页在某个角度下的形状：从书脊出发，沿页宽 [_slices] 片，每片的方向是 [angles]。
+/// 一页在某个角度下的形状：从书脊出发，沿页宽 [_slices] 片累积弯曲。
 class _PageMesh {
   _PageMesh(double theta, double curl) {
     // 弯曲：外缘比靠书脊的一侧转得快（像手捏着外角翻），翻到一半时弯得最厉害，平放时是平的
@@ -290,7 +292,6 @@ class _PageMesh {
     for (var i = 0; i < _slices; i++) {
       final u = (i + 0.5) / _slices;
       final angle = theta + bend * (u - 0.5);
-      angles[i] = angle;
       x += math.cos(angle) / _slices;
       z += math.sin(angle) / _slices;
       xs[i + 1] = x;
@@ -300,7 +301,6 @@ class _PageMesh {
 
   final List<double> xs = List.filled(_slices + 1, 0);
   final List<double> zs = List.filled(_slices + 1, 0);
-  final List<double> angles = List.filled(_slices, 0);
 
   /// 页面上离书脊 [u]（0～1）、离页面中线 [v] 的那一点，投影到画面上。
   Offset at(double u, double v, _Camera camera) {
@@ -317,21 +317,6 @@ class _PageMesh {
   /// 外缘离画面的"高度"，用来给页子排前后。
   double get height => zs[_slices];
 }
-
-/// 光从左上前方来（单位向量，x 朝右、z 朝向观众）；侧立的页子最多被压暗这么多。
-const Offset _light = Offset(-0.4, 0.92);
-const double _shade = 0.17;
-
-/// 纸上的几行字：离页面中线的位置、从离书脊多远写到多远、粗细。
-const List<({double v, double from, double to, double weight})> _textLines = [
-  (v: -0.42, from: 0.17, to: 0.55, weight: 1.7),
-  (v: -0.27, from: 0.17, to: 0.86, weight: 1),
-  (v: -0.15, from: 0.17, to: 0.78, weight: 1),
-  (v: -0.03, from: 0.17, to: 0.88, weight: 1),
-  (v: 0.09, from: 0.17, to: 0.7, weight: 1),
-  (v: 0.21, from: 0.17, to: 0.84, weight: 1),
-  (v: 0.33, from: 0.17, to: 0.5, weight: 1),
-];
 
 class _BookPainter extends CustomPainter {
   _BookPainter({
@@ -350,137 +335,53 @@ class _BookPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final e = expand.value.clamp(0.0, 1.0);
     final entering = enter.value;
-    final pop = AppSprings.snappy.transform(entering);
+    final pop = AppSprings.gentle.transform(entering);
     final fade = (entering / 0.35).clamp(0.0, 1.0);
 
-    // 单位长度（一页的宽）的像素数：书连封面占画面宽的 88%
+    // 单位长度（一页的宽）的像素数：书连单层封面占画面宽的 83%
     final unit = size.width * 0.4;
     final bob = math.sin(clock.seconds * 2 * math.pi / _BookClock.floatSeconds);
-    final scale = _lerp(0.55, 1, pop) * _lerp(1, 1.08, e);
+    final scale = _lerp(0.78, 1, pop) * _lerp(1, 1.04, e);
 
     if (fade < 1) {
-      // 淡入时整本书先画进一个离屏层。层要比画面框大一圈：光晕和影子比框大，层只有框那么大的话，
-      // 它们会被硬切在框上，淡入结束（不再用离屏层）的那一帧又突然放开
+      // 整本书一起淡入；翻页本身从第一帧就开始。
       canvas.saveLayer(
-        (Offset.zero & size).inflate(unit * 2),
+        Offset.zero & size,
         Paint()..color = Color.fromRGBO(0, 0, 0, fade),
       );
     }
     canvas.save();
-    canvas.translate(size.width / 2, size.height * 0.6 + bob * unit * 0.03);
+    canvas.translate(size.width / 2, size.height * 0.62 + bob * unit * 0.012);
     canvas.scale(unit * scale);
 
-    _paintGlow(canvas, e);
-    _paintCover(canvas, e);
-    _paintStack(canvas, e, left: true);
-    _paintStack(canvas, e, left: false);
+    _paintCover(canvas);
     _paintFlyingPages(canvas, e);
 
     canvas.restore();
     if (fade < 1) canvas.restore();
   }
 
-  // ---- 背景光和落在桌面上的影子 ----
+  // ---- 单层渐变封面：颜色连续过渡，不加厚度或投影 ----
 
-  void _paintGlow(Canvas canvas, double e) {
-    final glow = Rect.fromCircle(center: const Offset(0, -0.1), radius: 1.75);
-    canvas.drawRect(
-      glow,
-      Paint()
-        ..shader = ui.Gradient.radial(glow.center, glow.width / 2, [
-          palette.glass.withValues(alpha: 0.2 + 0.16 * e),
-          palette.glass.withValues(alpha: 0),
-        ]),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: const Offset(0, _pageHeight / 2 + 0.3),
-        width: 2.5,
-        height: 0.3,
-      ),
-      Paint()
-        ..color = palette.shadow.withValues(alpha: 0.16)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.1),
-    );
-  }
-
-  // ---- 封面：下面一层是厚度，上面是渐变的面 ----
-
-  void _paintCover(Canvas canvas, double e) {
-    final dim = _lerp(1, 0.55, e);
+  void _paintCover(Canvas canvas) {
     const face = Rect.fromLTRB(
       -1 - _coverMargin,
-      -_pageHeight / 2 - _coverMargin * 0.8,
+      -_pageHeight / 2 - _coverMargin,
       1 + _coverMargin,
       _pageHeight / 2 + _coverMargin,
     );
-    const radius = 0.13;
-    canvas.drawRSuperellipse(
-      RSuperellipse.fromRectXY(
-        face.shift(const Offset(0, _coverThickness)),
-        radius,
-        radius,
-      ),
-      Paint()
-        ..color = Color.lerp(
-          palette.coverBottom,
-          const Color(0xFF000000),
-          0.28,
-        )!.withValues(alpha: dim),
-    );
-    canvas.drawRSuperellipse(
-      RSuperellipse.fromRectXY(face, radius, radius),
-      Paint()
-        ..shader = ui.Gradient.linear(face.topLeft, face.bottomRight, [
-          palette.coverTop.withValues(alpha: dim),
-          palette.coverBottom.withValues(alpha: dim),
-        ]),
-    );
-    // 封面上沿一道细高光
-    canvas.drawRSuperellipse(
-      RSuperellipse.fromRectXY(face.deflate(0.012), radius, radius),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.02
-        ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.35 * dim),
-    );
+    final shape = RSuperellipse.fromRectXY(face, 0.09, 0.09);
+    canvas.save();
+    canvas.clipRSuperellipse(shape);
+    ThinkingCoverMaterial(
+      cyan: palette.cyan,
+      mint: palette.mint,
+      light: palette.light,
+    ).paint(canvas, face);
+    canvas.restore();
   }
 
-  // ---- 左右两叠静止的书页 ----
-
-  void _paintStack(Canvas canvas, double e, {required bool left}) {
-    const camera = _Camera(distance: 4.4, lift: 0);
-    final mesh = _PageMesh(left ? math.pi : 0, 0);
-    final alpha = _lerp(1, 0.72, e);
-    // 下面几层只露出一条纸边，让人看出是一叠
-    for (var layer = 2; layer >= 0; layer--) {
-      canvas.save();
-      canvas.translate((left ? -1 : 1) * layer * 0.012, layer * 0.024);
-      _paintPage(
-        canvas,
-        mesh,
-        camera,
-        paper: Color.lerp(palette.paper, palette.ink, layer * 0.05)!,
-        alpha: alpha,
-        outline: true,
-      );
-      canvas.restore();
-    }
-    // 书脊两侧的暗部
-    final path = _outline(mesh, camera);
-    final dir = left ? -1.0 : 1.0;
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = ui.Gradient.linear(Offset.zero, Offset(dir * 0.36, 0), [
-          palette.shadow.withValues(alpha: 0.2 * alpha),
-          palette.shadow.withValues(alpha: 0),
-        ]),
-    );
-    _paintText(canvas, mesh, camera, alpha: 0.2 * (1 - e) * alpha);
-  }
-
-  // ---- 翻动的页子：书本形态两页，展开以后七页 ----
+  // ---- 翻动的页子：书本形态四页，展开以后七页 ----
 
   void _paintFlyingPages(Canvas canvas, double e) {
     final camera = _Camera.of(e);
@@ -488,61 +389,30 @@ class _BookPainter extends CustomPainter {
     final pages = <_Flyer>[];
     for (var k = 0; k < _fanPages; k++) {
       final hero = _heroPages.contains(k);
+      final bookAlpha = hero ? 0.92 : (_bookPages.contains(k) ? 0.55 : 0.0);
       final offset = _lerp(_bookOffsets[k], k / _fanPages, e);
       final progress = (clock.phase + offset) % 1;
       final theta = math.pi * _flip(progress);
-      // 主角从不透明的纸慢慢变成半透明；其余的页子随展开逐渐出现
-      final alpha = hero
-          ? _lerp(1, 0.62, e)
-          : 0.55 * math.pow(e, 1.3).toDouble();
-      if (alpha < 0.01) continue;
-      pages.add(_Flyer(_PageMesh(theta, curl), alpha, theta));
+      // 书本形态更早渐隐、缓慢渐显；归零后才跨过循环边界，避免整片纸突然消失。
+      // 1.8 秒的一拍里，渐显 360 ms、渐隐 540 ms；展开后两端各 416 ms。
+      final fadeIn = _lerp(0.20, 0.13, e);
+      final fadeOut = _lerp(0.30, 0.13, e);
+      final visibility =
+          _smootherStep(progress / fadeIn) *
+          _smootherStep((1 - progress) / fadeOut);
+      final alpha =
+          visibility *
+          (hero
+              ? _lerp(bookAlpha, 0.70, e)
+              : _lerp(bookAlpha, 0.58, math.pow(e, 1.3).toDouble()));
+      if (alpha <= 0) continue;
+      pages.add(_Flyer(_PageMesh(theta, curl), alpha));
     }
     // 离画面近的后画
     pages.sort((a, b) => a.mesh.height.compareTo(b.mesh.height));
     for (final page in pages) {
-      _paintFlyer(canvas, page, camera, e);
+      _paintPage(canvas, page.mesh, camera, alpha: page.alpha);
     }
-  }
-
-  void _paintFlyer(Canvas canvas, _Flyer page, _Camera camera, double e) {
-    final mesh = page.mesh;
-    final lift = math.sin(page.theta);
-    final paper = Color.lerp(palette.paper, palette.glass, 0.45 * e)!;
-    // 页子投在下面书页上的影子：只有书本形态有，抬得越高越淡越散
-    if (e < 0.6 && lift > 0.05) {
-      canvas.save();
-      canvas.translate(-0.04 * lift, 0.07 * lift);
-      canvas.drawPath(
-        _outline(mesh, camera),
-        Paint()
-          ..color = palette.shadow.withValues(
-            alpha: 0.1 * lift * (1 - e / 0.6) * page.alpha,
-          )
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 0.05 + 0.06 * lift),
-      );
-      canvas.restore();
-    }
-    _paintPage(
-      canvas,
-      mesh,
-      camera,
-      paper: paper,
-      alpha: page.alpha,
-      outline: true,
-      shaded: true,
-      glassEdge: e,
-      shadeColor: Color.lerp(palette.shadow, palette.glassDeep, e)!,
-      shade: _lerp(_shade, _shade * 0.6, e),
-    );
-    // 页子侧立起来时字挤成一排横杠，不好看：越接近侧立字越淡
-    final edgeOn = math.pow(lift, 8).toDouble();
-    _paintText(
-      canvas,
-      mesh,
-      camera,
-      alpha: 0.16 * (1 - e) * page.alpha * (1 - edgeOn),
-    );
   }
 
   // ---- 一页 ----
@@ -584,95 +454,35 @@ class _BookPainter extends CustomPainter {
     Canvas canvas,
     _PageMesh mesh,
     _Camera camera, {
-    required Color paper,
     required double alpha,
-    bool outline = false,
-    bool shaded = false,
-    double glassEdge = 0,
-    Color? shadeColor,
-    double shade = _shade,
   }) {
     final path = _outline(mesh, camera);
-    final fill = Paint();
     final bounds = path.getBounds();
-    if (shaded && bounds.width > 0.001) {
-      // 每一片按朝向打光：正对着光最亮，侧立起来最暗；用一条横向渐变画出来，片与片之间没有接缝
-      final colors = <Color>[];
-      final stops = <double>[];
-      var previous = 0.0;
-      for (var i = 0; i < _slices; i++) {
-        final angle = mesh.angles[i];
-        final facing =
-            (-math.sin(angle) * _light.dx + math.cos(angle) * _light.dy)
-                .abs()
-                .clamp(0.0, 1.0);
-        colors.add(
-          Color.lerp(
-            paper,
-            shadeColor ?? palette.shadow,
-            shade * (1 - facing),
-          )!.withValues(alpha: alpha),
-        );
-        final centre = camera
-            .project(
-              (mesh.xs[i] + mesh.xs[i + 1]) / 2,
-              0,
-              (mesh.zs[i] + mesh.zs[i + 1]) / 2,
-            )
-            .dx;
-        final stop = ((centre - bounds.left) / bounds.width).clamp(0.0, 1.0);
-        stops.add(math.max(stop, previous));
-        previous = stops.last;
-      }
-      fill.shader = ui.Gradient.linear(
-        bounds.centerLeft,
-        bounds.centerRight,
-        colors,
-        stops,
-      );
-    } else {
-      fill.color = paper.withValues(alpha: alpha);
-    }
-    canvas.drawPath(path, fill);
-    if (outline) {
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.018
-          ..strokeJoin = StrokeJoin.round
-          ..color = Color.lerp(
-            palette.ink.withValues(alpha: 0.12 * alpha),
-            palette.glass.withValues(alpha: 0.7 * alpha),
-            glassEdge,
-          )!,
-      );
-    }
-  }
-
-  /// 纸上的几行字：和纸一起弯、一起变形。
-  void _paintText(
-    Canvas canvas,
-    _PageMesh mesh,
-    _Camera camera, {
-    required double alpha,
-  }) {
-    if (alpha < 0.01) return;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..color = palette.ink.withValues(alpha: alpha);
-    const width = 0.032;
-    for (final line in _textLines) {
-      final path = Path();
-      const steps = 6;
-      for (var i = 0; i <= steps; i++) {
-        final u = _lerp(line.from, line.to, i / steps);
-        final p = mesh.at(u, line.v, camera);
-        i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
-      }
-      canvas.drawPath(path, paint..strokeWidth = width * line.weight);
-    }
+    // 页片是白色透光层，亮度集中在上缘，底部逐渐透明；不是青色的实心纸。
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            palette.paper.withValues(alpha: 0.68 * alpha),
+            palette.paper.withValues(alpha: 0.42 * alpha),
+            palette.paper.withValues(alpha: 0.26 * alpha),
+          ],
+          stops: const [0, 0.55, 1],
+        ).createShader(bounds),
+    );
+    // 很淡的白色柔边，提亮轮廓但不形成硬描边或落地阴影。
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.012
+        ..strokeJoin = StrokeJoin.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.012)
+        ..color = palette.paper.withValues(alpha: 0.16 * alpha),
+    );
   }
 
   @override
@@ -683,19 +493,24 @@ class _BookPainter extends CustomPainter {
       old.enter != enter;
 }
 
-/// 一页正在翻的页子：形状、不透明度、翻到了多少度（0 = 平放在右边，π = 平放在左边）。
+/// 一张正在翻的薄页片：形状与不透明度。
 class _Flyer {
-  const _Flyer(this.mesh, this.alpha, this.theta);
+  const _Flyer(this.mesh, this.alpha);
 
   final _PageMesh mesh;
   final double alpha;
-  final double theta;
 }
 
 /// 翻一页的进度（0～1）→ 翻过的比例（0～1）：起落慢、中间快，像手把纸带过去。
 double _flip(double t) => (1 - math.cos(math.pi * t)) / 2;
 
 double _lerp(double a, double b, double t) => a + (b - a) * t;
+
+/// 渐显 / 渐隐两端的速度和加速度都为零，中间保留清楚的半透明页片。
+double _smootherStep(double t) {
+  final clamped = t.clamp(0.0, 1.0);
+  return clamped * clamped * clamped * (10 + clamped * (-15 + 6 * clamped));
+}
 
 /// 从 [from] 朝 [to] 走 [distance]，但不超过两点距离的 45%（边很短时圆角跟着变小）。
 Offset _toward(Offset from, Offset to, double distance) {

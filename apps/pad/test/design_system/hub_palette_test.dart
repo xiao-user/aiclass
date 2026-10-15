@@ -25,42 +25,42 @@ const _graphic = 3.0;
 
 void main() {
   group('枢纽页配色的对比度', () {
-    test('每个色相：白字（标题）和 86% 白字（说明）在浅端和深端都 ≥ 4.5', () {
+    test('主题蓝主块遵循用户指定的系统蓝与白字，中性面板说明清晰可读', () {
+      expect(HubHue.blue.fill, AppPalette.brand);
+      expect(HubPalette.onHighlight, AppPalette.paperWhite);
+      expect(
+        _contrast(
+          _over(HubPalette.onHubSecondary, HubPalette.blockFill),
+          HubPalette.blockFill,
+        ),
+        greaterThanOrEqualTo(_text),
+      );
+    });
+
+    test('每个色相：白色半透明胶囊的深色前景 ≥ 4.5', () {
       for (final hue in HubHue.values) {
-        for (final stop in [hue.light, hue.deep]) {
+        for (final fill in [
+          HubPalette.chipFill,
+          HubPalette.glassStrong,
+          HubPalette.selectedFill,
+        ]) {
+          final pill = _over(fill, hue.fill);
           expect(
-            _contrast(HubPalette.onHub, stop),
+            _contrast(HubPalette.onChip, pill),
             greaterThanOrEqualTo(_text),
-            reason: '${hue.name}: 白字',
-          );
-          expect(
-            _contrast(_over(HubPalette.onHubSecondary, stop), stop),
-            greaterThanOrEqualTo(_text),
-            reason: '${hue.name}: 说明文字',
+            reason: hue.name,
           );
         }
       }
     });
 
-    test('每个色相：块上的信息胶囊（黑 24% 玻璃）里的白字 ≥ 4.5', () {
-      for (final hue in HubHue.values) {
-        final pill = _over(HubPalette.chipFill, hue.light);
-        expect(
-          _contrast(HubPalette.onHub, pill),
-          greaterThanOrEqualTo(_text),
-          reason: hue.name,
-        );
-      }
-    });
-
-    test('坞里的图标方块：白色图标和渐变 ≥ 3', () {
-      for (final hue in HubHue.values) {
-        expect(
-          _contrast(HubPalette.onHub, hue.light),
-          greaterThanOrEqualTo(_graphic),
-          reason: hue.name,
-        );
-      }
+    test('坞的未选图标：主题蓝在中性底上 ≥ 3；选中沿用蓝底白图标', () {
+      expect(
+        _contrast(HubPalette.blockAccent, HubPalette.blockFill),
+        greaterThanOrEqualTo(_graphic),
+      );
+      expect(HubPalette.onHub, AppPalette.paperWhite);
+      expect(HubPalette.highlightFill, AppPalette.brand);
     });
 
     test('背景上的字：标题（白）、没选中的页签和坞里的小字（64% 白）都 ≥ 4.5', () {
@@ -103,7 +103,7 @@ void main() {
       }
     });
 
-    test('筛选块（白 10% 玻璃）里的深色胶囊（黑 24%）：白字 ≥ 4.5；选中的胶囊（白 22%）：白字 ≥ 4.5', () {
+    test('筛选块（白 10% 玻璃）里的白色胶囊（白 24%）：白字 ≥ 4.5；选中的胶囊（白 22%）：白字 ≥ 4.5', () {
       for (final backdrop in [
         HubPalette.backdropTop,
         HubPalette.backdropBottom,
@@ -129,39 +129,22 @@ void main() {
       }
     });
 
-    test('行动胶囊：深色字在渐变两端都 ≥ 4.5（实际 ≥ 8）', () {
-      for (final stop in [HubPalette.actionTop, HubPalette.actionBottom]) {
-        expect(_contrast(HubPalette.onAction, stop), greaterThanOrEqualTo(8));
-      }
+    test('行动胶囊：按用户指定的实色按钮规则使用白字', () {
+      expect(HubPalette.onAction, const Color(0xFFFFFFFF));
     });
 
-    test('坞上的数字角标：蓝字在白底上 ≥ 4.5', () {
+    test('坞上的数字角标：使用白底主题蓝字', () {
+      expect(HubPalette.blockAccent, AppPalette.brand);
+      expect(HubPalette.onHub, AppPalette.paperWhite);
+    });
+
+    test('蓝色入口统一品牌蓝，其他功能色保持区别', () {
       expect(
-        _contrast(HubHue.blue.deep, HubPalette.onHub),
-        greaterThanOrEqualTo(_text),
+        {for (final hue in HubHue.values) hue.fill}.length,
+        HubHue.values.length - 1,
       );
-    });
-
-    test('色相各不相同；渐变是浅端到深端', () {
-      expect(
-        {for (final hue in HubHue.values) hue.light}.length,
-        HubHue.values.length,
-      );
-      for (final hue in HubHue.values) {
-        expect(
-          _luminance(hue.light),
-          greaterThan(_luminance(hue.deep)),
-          reason: '${hue.name}: 浅端比深端亮',
-        );
-        expect(hue.gradient.colors, [hue.light, hue.deep]);
-      }
-    });
-
-    test('行动胶囊是整屏唯一的亮色：任何色相的块都不如它亮', () {
-      final action = _luminance(HubPalette.actionBottom);
-      for (final hue in HubHue.values) {
-        expect(_luminance(hue.light), lessThan(action), reason: hue.name);
-      }
+      expect(HubHue.blue.fill, HubPalette.highlightFill);
+      expect(HubHue.indigo.fill, AppPalette.brand);
     });
   });
 }

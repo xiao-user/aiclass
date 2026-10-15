@@ -28,10 +28,12 @@ class MeHubPage extends ConsumerWidget {
         HubTopBar(title: l10n.navMe),
         Expanded(
           child: HubMosaic(
+            arrangement: HubMosaicArrangement.centered,
             hero: profile == null
                 ? null
                 : HubHeroBlock(
-                    hue: HubHue.teal,
+                    art: const HubIllustration(asset: HubAssets.me),
+                    hue: HubHue.cyan,
                     tag: HubPill(
                       icon: AppIcons.learn,
                       label:
@@ -42,43 +44,45 @@ class MeHubPage extends ConsumerWidget {
                     ring: AppAvatar(
                       initial: profile.nickname.characters.firstOrNull,
                     ),
-                    art: const AssetSlot(ArtSlots.meProfile),
                     semanticsLabel:
                         '${profile.nickname}，${l10n.settingsEditProfile}',
                     onTap: () => showEditProfileDialog(context, ref),
                     actions: HubActionPill(label: l10n.settingsEditProfile),
                   ),
             blocks: [
-              HubBlock(
-                hue: HubHue.indigo,
-                icon: AppIcons.settings,
-                title: l10n.meHubSettingsTitle,
-                subtitle: l10n.meHubSettingsBody,
-                art: const AssetSlot(ArtSlots.meSettings),
-                onTap: () => context.push(AppRoutes.settings),
+              HubSummaryPanel(
+                builder: (context, inner) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    HubSummaryRow(
+                      icon: AppIcons.settings,
+                      title: l10n.meHubSettingsTitle,
+                      onTap: () => context.push(AppRoutes.settings),
+                    ),
+                    const SizedBox(height: AppSpacing.m),
+                    HubSummaryRow(
+                      icon: AppIcons.info,
+                      title: l10n.settingsAbout,
+                      value: l10n.meHubAboutBody(config.appVersion),
+                    ),
+                    if (config.showDeveloperOptions) ...[
+                      const SizedBox(height: AppSpacing.m),
+                      HubSummaryRow(
+                        icon: AppIcons.gateway,
+                        title: l10n.devTitle,
+                        onTap: () => context.push(AppRoutes.settings),
+                      ),
+                    ],
+                  ],
+                ),
               ),
               HubBlock(
                 hue: HubHue.rose,
                 icon: AppIcons.family,
                 title: l10n.parentTitle,
-                subtitle: l10n.meHubParentBody,
-                art: const AssetSlot(ArtSlots.meParent),
                 onTap: () => context.push(AppRoutes.parentGate),
               ),
-              HubBlock(
-                hue: HubHue.blue,
-                icon: AppIcons.info,
-                title: l10n.settingsAbout,
-                subtitle: l10n.meHubAboutBody(config.appVersion),
-              ),
-              if (config.showDeveloperOptions)
-                HubBlock(
-                  hue: HubHue.violet,
-                  icon: AppIcons.gateway,
-                  title: l10n.devTitle,
-                  subtitle: l10n.meHubDevBody,
-                  onTap: () => context.push(AppRoutes.settings),
-                ),
             ],
           ),
         ),

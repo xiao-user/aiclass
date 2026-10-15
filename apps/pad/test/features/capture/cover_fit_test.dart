@@ -28,6 +28,18 @@ void main() {
       expect(visible.width, closeTo(0.811, 0.003));
     });
 
+    test('4:3 的完整相机画面铺满 iPad：只做约 1.08 倍缩放，裁切约 7.3%', () {
+      final rect = coverRect(ipad, 4 / 3);
+      final visible = coverVisible(ipad, 4 / 3);
+      expect(rect.width, ipad.width);
+      expect(rect.height / ipad.height, closeTo(1.0793, 0.002));
+      expect(visible.left, 0);
+      expect(visible.right, 1);
+      expect(visible.height, closeTo(0.9266, 0.002));
+      expect(visible.top, closeTo(1 - visible.bottom, 1e-9));
+      expect(visible.height, greaterThan(coverVisible(ipad, wide).width));
+    });
+
     test('竖着的画面（9:16）放进横屏：宽度刚好，上下被裁', () {
       final rect = coverRect(ipad, 9 / 16);
       expect(rect.width, closeTo(ipad.width, 1e-9));

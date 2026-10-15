@@ -9,7 +9,7 @@ abstract final class AppRadii {
   /// 缩略图、题目图。
   static const double s = 8;
 
-  /// 按钮、输入框、选项块、提示块、菜单、提示条。
+  /// 输入框、选项徽章、提示块、菜单、提示条。
   static const double m = 12;
 
   /// 卡片。
@@ -20,6 +20,9 @@ abstract final class AppRadii {
 
   /// 枢纽页的功能块（深色枢纽页专用）。里面的胶囊、图标底不大于它。
   static const double hub = 28;
+
+  /// 所有文字按钮使用独立的 16 dp 超椭圆。
+  static const BorderRadius button = BorderRadius.all(Radius.circular(l));
 
   static const BorderRadius image = BorderRadius.all(Radius.circular(s));
   static const BorderRadius control = BorderRadius.all(Radius.circular(m));
@@ -33,6 +36,10 @@ abstract final class AppRadii {
   /// 底部面板：只有上边两个角是圆的。
   static const BorderRadius sheet = BorderRadius.vertical(
     top: Radius.circular(xl),
+  );
+
+  static const BorderRadius tutorSheet = BorderRadius.vertical(
+    top: Radius.circular(32),
   );
 
   /// 学生的对话气泡：三个大圆角，右下角是小"尾巴"角。

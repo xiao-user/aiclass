@@ -517,7 +517,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeTodayMinutes.
   ///
   /// In zh, this message translates to:
-  /// **'今天已学 {minutes} 分钟'**
+  /// **'今天已使用 {minutes} 分钟'**
   String homeTodayMinutes(int minutes);
 
   /// No description provided for @homeCaptureTitle.
@@ -589,19 +589,19 @@ abstract class AppLocalizations {
   /// No description provided for @homeWeeklyMastered.
   ///
   /// In zh, this message translates to:
-  /// **'新掌握'**
+  /// **'新掌握知识点'**
   String get homeWeeklyMastered;
 
   /// No description provided for @homeTryTitle.
   ///
   /// In zh, this message translates to:
-  /// **'试一试引导讲题'**
+  /// **'试一试'**
   String get homeTryTitle;
 
   /// No description provided for @homeTrySubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'用一道示例题，体验 AI 怎么带你把题做出来'**
+  /// **'用一道例题，试试 AI 引导'**
   String get homeTrySubtitle;
 
   /// No description provided for @captureShutter.
@@ -1048,6 +1048,18 @@ abstract class AppLocalizations {
   /// **'停止'**
   String get tutorStop;
 
+  /// No description provided for @tutorPause.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停回复'**
+  String get tutorPause;
+
+  /// No description provided for @tutorAiGeneratedFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容由AI生成'**
+  String get tutorAiGeneratedFooter;
+
   /// No description provided for @tutorEnd.
   ///
   /// In zh, this message translates to:
@@ -1125,6 +1137,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'发送'**
   String get tutorSend;
+
+  /// No description provided for @tutorKeyboard.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入文字'**
+  String get tutorKeyboard;
 
   /// No description provided for @tutorHintButton.
   ///
@@ -1621,7 +1639,7 @@ abstract class AppLocalizations {
   /// No description provided for @eyeLimitMessage.
   ///
   /// In zh, this message translates to:
-  /// **'今天已经学习 {minutes} 分钟，达到了家长设置的时长。可以把手上这道题做完。'**
+  /// **'今天已经使用 {minutes} 分钟，达到了家长设置的时长。可以把手上这道题做完。'**
   String eyeLimitMessage(int minutes);
 
   /// No description provided for @eyeLimitDismiss.
@@ -1651,13 +1669,13 @@ abstract class AppLocalizations {
   /// No description provided for @parentStatDays.
   ///
   /// In zh, this message translates to:
-  /// **'学习天数'**
+  /// **'使用天数'**
   String get parentStatDays;
 
   /// No description provided for @parentStatMinutes.
   ///
   /// In zh, this message translates to:
-  /// **'学习分钟'**
+  /// **'使用分钟'**
   String get parentStatMinutes;
 
   /// No description provided for @parentStatSessions.
@@ -1669,7 +1687,7 @@ abstract class AppLocalizations {
   /// No description provided for @parentStatIndependent.
   ///
   /// In zh, this message translates to:
-  /// **'独立完成率'**
+  /// **'独立完成 / 讲题次数'**
   String get parentStatIndependent;
 
   /// No description provided for @parentStatReviews.
@@ -1681,7 +1699,7 @@ abstract class AppLocalizations {
   /// No description provided for @parentStatMastered.
   ///
   /// In zh, this message translates to:
-  /// **'新掌握'**
+  /// **'新掌握知识点'**
   String get parentStatMastered;
 
   /// No description provided for @parentPracticeTitle.
@@ -1849,7 +1867,7 @@ abstract class AppLocalizations {
   /// No description provided for @parentClearDataSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'错题、讲题记录、学习时长；保留档案和设置'**
+  /// **'错题、讲题记录、使用时长；保留档案和设置'**
   String get parentClearDataSubtitle;
 
   /// No description provided for @parentClearDataTitle.
@@ -1861,7 +1879,7 @@ abstract class AppLocalizations {
   /// No description provided for @parentClearDataMessage.
   ///
   /// In zh, this message translates to:
-  /// **'错题本、讲题记录和学习时长都会被删除，无法恢复。'**
+  /// **'错题本、讲题记录和使用时长都会被删除，无法恢复。'**
   String get parentClearDataMessage;
 
   /// No description provided for @parentClearDataConfirm.
@@ -2646,7 +2664,7 @@ abstract class AppLocalizations {
   /// No description provided for @planReasonDiagnostic.
   ///
   /// In zh, this message translates to:
-  /// **'每一章抽一道，AI 就知道你的基础怎么样'**
+  /// **'从小测开始，了解你的基础'**
   String get planReasonDiagnostic;
 
   /// No description provided for @planReasonSkill.
@@ -2666,6 +2684,66 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'检查'**
   String get practiceCheck;
+
+  /// No description provided for @practiceSelectAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择一个答案'**
+  String get practiceSelectAnswer;
+
+  /// No description provided for @practiceSelectedReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'选好了，检查一下吧'**
+  String get practiceSelectedReady;
+
+  /// No description provided for @practiceAnswerLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'看看这道题的结果'**
+  String get practiceAnswerLocked;
+
+  /// No description provided for @practiceSessionComplete.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一组完成了'**
+  String get practiceSessionComplete;
+
+  /// No description provided for @practiceQuestionResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'每一道题的收获'**
+  String get practiceQuestionResults;
+
+  /// No description provided for @practiceOutcomeIndependent.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立答对'**
+  String get practiceOutcomeIndependent;
+
+  /// No description provided for @practiceOutcomeHelped.
+  ///
+  /// In zh, this message translates to:
+  /// **'带提示答对'**
+  String get practiceOutcomeHelped;
+
+  /// No description provided for @practiceOutcomeTutored.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 带着完成'**
+  String get practiceOutcomeTutored;
+
+  /// No description provided for @practiceOutcomeWrong.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要再巩固'**
+  String get practiceOutcomeWrong;
+
+  /// No description provided for @practiceOutcomeSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时跳过'**
+  String get practiceOutcomeSkipped;
 
   /// No description provided for @practiceContinue.
   ///
@@ -2750,6 +2828,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'AI 带我做这题'**
   String get practiceAskAi;
+
+  /// No description provided for @practiceAskAiCompact.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 帮我理解'**
+  String get practiceAskAiCompact;
+
+  /// No description provided for @practiceSavedMistakeShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加入错题本'**
+  String get practiceSavedMistakeShort;
 
   /// No description provided for @practiceSkip.
   ///
@@ -3354,13 +3444,13 @@ abstract class AppLocalizations {
   /// No description provided for @graphSkillLegend.
   ///
   /// In zh, this message translates to:
-  /// **'细则的颜色是它所在章的状态，掌握度按章记'**
+  /// **'细则颜色表示所在章的整体状态，细则暂无独立作答证据。'**
   String get graphSkillLegend;
 
   /// No description provided for @graphSkillSemantics.
   ///
   /// In zh, this message translates to:
-  /// **'{name}，{kp}'**
+  /// **'{name}，暂无独立作答证据，所在章：{kp}'**
   String graphSkillSemantics(String name, String kp);
 
   /// No description provided for @graphSkillSectionPitfalls.
@@ -3492,13 +3582,13 @@ abstract class AppLocalizations {
   /// No description provided for @homeNextStepTitle.
   ///
   /// In zh, this message translates to:
-  /// **'AI 为你选好的下一步'**
+  /// **'AI 推荐'**
   String get homeNextStepTitle;
 
   /// No description provided for @homeGraphTitle.
   ///
   /// In zh, this message translates to:
-  /// **'我的知识图谱'**
+  /// **'我的知识点'**
   String get homeGraphTitle;
 
   /// No description provided for @homeGraphAction.
@@ -3507,10 +3597,16 @@ abstract class AppLocalizations {
   /// **'看图谱'**
   String get homeGraphAction;
 
+  /// No description provided for @homeGraphCounts.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握 {mastered}\n未掌握 {notMastered}'**
+  String homeGraphCounts(int mastered, int notMastered);
+
   /// No description provided for @homeGraphCold.
   ///
   /// In zh, this message translates to:
-  /// **'做一组小测，点亮你的图谱'**
+  /// **'小测后点亮图谱'**
   String get homeGraphCold;
 
   /// No description provided for @homeGraphSummary.
@@ -3534,7 +3630,7 @@ abstract class AppLocalizations {
   /// No description provided for @practiceChaptersBlockBody.
   ///
   /// In zh, this message translates to:
-  /// **'从课本的每一章开始，一章一章补'**
+  /// **'按课本章节练习'**
   String get practiceChaptersBlockBody;
 
   /// No description provided for @hubWeeklySummary.
@@ -3600,13 +3696,13 @@ abstract class AppLocalizations {
   /// No description provided for @meHubSettingsBody.
   ///
   /// In zh, this message translates to:
-  /// **'护眼、字号、声音与隐私'**
+  /// **'显示、声音与隐私'**
   String get meHubSettingsBody;
 
   /// No description provided for @meHubParentBody.
   ///
   /// In zh, this message translates to:
-  /// **'查看学习报告、调整每日限制'**
+  /// **'学习报告与每日限制'**
   String get meHubParentBody;
 
   /// No description provided for @meHubAboutBody.
@@ -3618,8 +3714,86 @@ abstract class AppLocalizations {
   /// No description provided for @meHubDevBody.
   ///
   /// In zh, this message translates to:
-  /// **'服务模式、网关地址、题库浏览'**
+  /// **'服务与题库'**
   String get meHubDevBody;
+
+  /// No description provided for @hubDiagnosticTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'摸底小测'**
+  String get hubDiagnosticTitle;
+
+  /// No description provided for @hubQuotaBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'休息一下吧，到期错题仍可复习'**
+  String get hubQuotaBody;
+
+  /// No description provided for @hubDueLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'道待复习'**
+  String get hubDueLabel;
+
+  /// No description provided for @hubDueEstimate.
+  ///
+  /// In zh, this message translates to:
+  /// **'道待复习 · 约 {minutes} 分钟'**
+  String hubDueEstimate(int minutes);
+
+  /// No description provided for @hubDueTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 道待复习'**
+  String hubDueTitle(int count);
+
+  /// No description provided for @hubMistakesLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'道错题'**
+  String get hubMistakesLabel;
+
+  /// No description provided for @hubWeeklyDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'已讲完\n独立完成 {count} 道'**
+  String hubWeeklyDetail(int count);
+
+  /// No description provided for @mistakesPendingAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'待补全答案'**
+  String get mistakesPendingAnswer;
+
+  /// No description provided for @parentEvidenceSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'其中辅助完成 {assisted} 题 · 已巩固错题 {consolidated} 道'**
+  String parentEvidenceSummary(int assisted, int consolidated);
+
+  /// No description provided for @graphChapterStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'本章整体：{status}'**
+  String graphChapterStatus(String status);
+
+  /// No description provided for @graphFilterCurrentTerm.
+  ///
+  /// In zh, this message translates to:
+  /// **'本学期'**
+  String get graphFilterCurrentTerm;
+
+  /// No description provided for @graphRecentFocus.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近练习：{name}'**
+  String graphRecentFocus(String name);
+
+  /// No description provided for @graphChangedEvidence.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · 本次练习 {before}% → {after}%'**
+  String graphChangedEvidence(String name, int before, int after);
 }
 
 class _AppLocalizationsDelegate

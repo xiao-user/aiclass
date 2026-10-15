@@ -196,22 +196,33 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     final sessionId = _sessionIds[index];
     final now = ref.read(clockProvider).now();
     final repository = ref.read(mistakeRepositoryProvider);
+    final sessions = ref.read(tutorSessionRepositoryProvider);
     final analytics = ref.read(analyticsProvider);
     final toaster = AppToaster.of(context);
     final message = context.l10n.solveSavedMistake;
     setState(() => _saved.add(index));
-    await repository.save(
-      MistakeEntry(
-        id: newId(),
-        problem: problem,
-        source: MistakeSource.manual,
-        // 记下是哪次讲题存的：这次讲完时不再因为用了提示重复加一条
-        sessionId: sessionId,
-        knowledgePointIds: problem.knowledgePointIds,
-        createdAt: now,
-        review: const ReviewScheduler().initial(now),
-      ),
-    );
+    final all = await repository.getAll();
+    final existing = all
+        .where((e) => e.sessionId == sessionId && sessionId != null)
+        .firstOrNull;
+    final entry =
+        existing ??
+        MistakeEntry(
+          // 同一会话的手动收藏与自动入本共用 ID，避免同时完成时重复写入。
+          id: sessionId == null ? newId() : 'tutor:$sessionId',
+          problem: problem,
+          source: MistakeSource.manual,
+          sessionId: sessionId,
+          knowledgePointIds: problem.knowledgePointIds,
+          createdAt: now,
+          review: const ReviewScheduler().initial(now),
+        );
+    await repository.save(entry);
+    final session = sessionId == null ? null : await sessions.get(sessionId);
+    if (session?.outcome case final outcome?) {
+      final latest = await repository.getById(entry.id) ?? entry;
+      await repository.save(MistakeRules.enrich(latest, outcome));
+    }
     analytics.track('mistake_add', {'source': 'manual'});
     if (mounted) showAppToastOn(toaster, message, tone: AppTone.success);
   }
@@ -284,7 +295,7 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     final flow = ref.watch(captureFlowProvider);
     ref.listen(captureFlowProvider, _onFlowChanged);
 
-    final bytes = flow.pageBytes;
+    final bytes = flow.displayPageBytes;
     final size = flow.pageSize;
     final back = AppIconButton(
       tooltip: l10n.commonBack,
@@ -319,11 +330,7 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
         ),
     };
     final activeId = recognized ? _sessionIds[selected] : null;
-    final responding =
-        activeId != null &&
-        ref.watch(
-          tutorControllerProvider(activeId).select((vm) => vm.responding),
-        );
+
     final activeOpen = (progress[selected] ?? _Progress.open) == _Progress.open;
 
     final wide = context.windowSize.atLeastExpanded;
@@ -338,8 +345,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       names: names,
       selected: recognized ? selected : null,
       onSelect: (index) => _select(index, via: 'frame'),
-      onRetake: flow.canRetake ? _retake : null,
-      onRecrop: flow.mode == CaptureMode.page && recognized ? _recrop : null,
       collapsible: !wide,
       collapsed: imageCollapsed,
       maxHeight: maxHeight,
@@ -421,60 +426,65 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       child: child,
     );
 
+    final inputPanel = ClipRSuperellipse(
+      borderRadius: AppRadii.card,
+      child: footer,
+    );
     final Widget body;
     if (wide) {
-      // 横屏：弹层盖住整个内容区（左整页、右讲题，包括右栏底部的输入区）
-      body = scratchpad(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: MediaQuery.sizeOf(context).width * 0.45,
-              child: Padding(
-                // 底部让开左下角的草稿纸按钮
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.l,
-                  AppSpacing.s,
-                  AppSpacing.l,
-                  AppSizes.fabClearance,
-                ),
-                // 横屏的整页图撑满左栏，不用限高
-                child: page(0),
-              ),
-            ),
-            const AppDivider(vertical: true),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ?qualityBanner,
-                  Expanded(child: talk),
-                  footer,
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      // 竖屏 / 窄窗：弹层盖住整页图和对话区，提示条和输入区在它下面
+      // 照片使用左栏完整高度，输入与提示固定在右栏底部。
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ?qualityBanner,
           Expanded(
             child: scratchpad(
-              child: LayoutBuilder(
-                builder: (context, constraints) => Column(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.l),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.l,
-                        AppSpacing.s,
-                        AppSpacing.l,
-                        0,
+                    Expanded(
+                      flex: 4,
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: AppSizes.fabClearance,
+                        ),
+                        child: page(0),
                       ),
-                      child: page(
+                    ),
+                    const SizedBox(width: AppSpacing.l),
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: talk),
+                          inputPanel,
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ?qualityBanner,
+          Expanded(
+            child: scratchpad(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.l),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      page(
                         math.max(
                           _pageMinHeight,
                           math.min(
@@ -485,59 +495,95 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
                           ),
                         ),
                       ),
-                    ),
-                    ?qualityBanner,
-                    Expanded(child: talk),
-                  ],
+                      Expanded(child: talk),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          footer,
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.l,
+              right: AppSpacing.l,
+              bottom: AppSpacing.l,
+            ),
+            child: inputPanel,
+          ),
         ],
       );
     }
 
-    return AppScaffold(
+    final questionTabs = recognized
+        ? AppQuestionTabs(
+            tabs: [
+              for (var i = 0; i < problems.length; i++)
+                QuestionTab(
+                  label: problems[i].label ?? '${i + 1}',
+                  selectedLabel: names[i],
+                  semanticsLabel: progress[i] == _Progress.done
+                      ? l10n.solveTabDone(names[i])
+                      : names[i],
+                  done: progress[i] == _Progress.done,
+                ),
+            ],
+            selected: selected,
+            onSelected: (index) => _select(index, via: 'tab'),
+          )
+        : null;
+
+    return AppStudyLayout(
       // 顶栏的标题位置是题号条：识别出几道题就有几个胶囊
-      title: recognized
-          ? AppQuestionTabs(
-              tabs: [
-                for (var i = 0; i < problems.length; i++)
-                  QuestionTab(
-                    label: problems[i].label ?? '${i + 1}',
-                    selectedLabel: names[i],
-                    semanticsLabel: progress[i] == _Progress.done
-                        ? l10n.solveTabDone(names[i])
-                        : names[i],
-                    done: progress[i] == _Progress.done,
-                  ),
-              ],
-              selected: selected,
-              onSelected: (index) => _select(index, via: 'tab'),
-            )
-          : null,
+      background: const ThinkingBackground(),
+      title: context.windowSize.isCompact ? null : questionTabs,
+      bottom: context.windowSize.isCompact ? questionTabs : null,
       leading: back,
       actions: [
-        if (activeId != null && responding)
-          AppButton.text(
-            onPressed: () =>
-                ref.read(tutorControllerProvider(activeId).notifier).stop(),
-            icon: AppIcons.stop,
-            label: l10n.tutorStop,
-          ),
+        if (flow.canRetake)
+          if (context.windowSize.isCompact)
+            AppIconButton(
+              onPressed: _retake,
+              icon: AppIcons.camera,
+              tooltip: l10n.solveRetake,
+            )
+          else
+            AppButton.text(
+              onPressed: _retake,
+              icon: AppIcons.camera,
+              label: l10n.solveRetake,
+            ),
+        if (flow.mode == CaptureMode.page && recognized)
+          if (context.windowSize.isCompact)
+            AppIconButton(
+              onPressed: _recrop,
+              icon: AppIcons.crop,
+              tooltip: l10n.solveRecropSingle,
+            )
+          else
+            AppButton.text(
+              onPressed: _recrop,
+              icon: AppIcons.crop,
+              label: l10n.solveRecropSingle,
+            ),
         if (activeId != null && activeOpen)
-          AppButton.text(
-            onPressed: () => _confirmEnd(activeId),
-            label: l10n.tutorEnd,
-          ),
+          if (context.windowSize.isCompact)
+            AppIconButton(
+              onPressed: () => _confirmEnd(activeId),
+              icon: AppIcons.close,
+              tooltip: l10n.tutorEnd,
+            )
+          else
+            AppButton.text(
+              onPressed: () => _confirmEnd(activeId),
+              label: l10n.tutorEnd,
+            ),
       ],
       body: body,
     );
   }
 }
 
-/// 左边的整页：图片 + 每道题的框，上面一行是「重拍」「按单题重新框」。
+/// 左边的整页：图片 + 每道题的框；重拍和重新框选在页面顶栏。
 /// 竖屏 / 窄窗里可以收起，只留这一行。
 class _PageImage extends StatelessWidget {
   const _PageImage({
@@ -547,8 +593,6 @@ class _PageImage extends StatelessWidget {
     required this.names,
     required this.selected,
     required this.onSelect,
-    required this.onRetake,
-    required this.onRecrop,
     required this.collapsible,
     required this.collapsed,
     required this.maxHeight,
@@ -561,8 +605,6 @@ class _PageImage extends StatelessWidget {
   final List<String> names;
   final int? selected;
   final ValueChanged<int> onSelect;
-  final VoidCallback? onRetake;
-  final VoidCallback? onRecrop;
   final bool collapsible;
   final bool collapsed;
   final double maxHeight;
@@ -571,26 +613,6 @@ class _PageImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final actions = Wrap(
-      alignment: WrapAlignment.end,
-      children: [
-        if (onRetake != null)
-          AppButton.text(
-            onPressed: onRetake,
-            size: AppButtonSize.small,
-            icon: AppIcons.camera,
-            label: l10n.solveRetake,
-          ),
-        if (onRecrop != null)
-          AppButton.text(
-            onPressed: onRecrop,
-            size: AppButtonSize.small,
-            icon: AppIcons.crop,
-            label: l10n.solveRecropSingle,
-          ),
-      ],
-    );
-    final hasActions = onRetake != null || onRecrop != null;
     final view = PageRegionsView(
       bytes: bytes,
       size: size,
@@ -610,12 +632,6 @@ class _PageImage extends StatelessWidget {
             icon: collapsed ? AppIcons.expandMore : AppIcons.expandLess,
             label: collapsed ? l10n.solveShowPage : l10n.solveHidePage,
           ),
-        Expanded(
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: actions,
-          ),
-        ),
       ],
     );
 
@@ -631,10 +647,7 @@ class _PageImage extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (hasActions) header,
-        Expanded(child: view),
-      ],
+      children: [Expanded(child: view)],
     );
   }
 }
@@ -783,6 +796,7 @@ class _FooterPane extends StatelessWidget {
   Widget build(BuildContext context) {
     return TutorFooter(
       sessionId: sessionId,
+      compactInput: true,
       onHome: onHome,
       onNextProblem: onNext,
       nextLabel: nextLabel,

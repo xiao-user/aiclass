@@ -27,7 +27,7 @@ void main() {
       );
     });
 
-    test('只用了 L1 / L2 提示，独立完成', () {
+    test('只用了 L1 / L2 提示后完成', () {
       expect(
         outcome(hintsUsed: 1, maxHintLevel: 1).encouragement,
         SessionEncouragement.lightHints,
@@ -60,20 +60,12 @@ void main() {
       );
     });
 
-    test('与"独立完成"的定义一致：独立完成 ⇔ 没解出之外的 noHints / lightHints', () {
-      for (final solved in [true, false]) {
-        for (var level = 0; level <= 4; level++) {
-          final o = outcome(
-            solved: solved,
-            hintsUsed: level,
-            maxHintLevel: level,
-          );
-          final praised =
-              o.encouragement == SessionEncouragement.noHints ||
-              o.encouragement == SessionEncouragement.lightHints;
-          expect(praised, o.independent, reason: 'solved=$solved level=$level');
-        }
-      }
+    test('少量提示仍鼓励过程，但不计为独立完成', () {
+      final assisted = outcome(hintsUsed: 1, maxHintLevel: 1);
+      expect(assisted.encouragement, SessionEncouragement.lightHints);
+      expect(assisted.independent, isFalse);
+      expect(outcome(wrongAttempts: 1).independent, isFalse);
+      expect(outcome().independent, isTrue);
     });
   });
 

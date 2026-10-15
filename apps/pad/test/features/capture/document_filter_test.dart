@@ -214,7 +214,7 @@ void main() {
   });
 
   group('字很淡的页面（拍糊、分辨率低、铅笔字）', () {
-    // 不做淡字处理的算法（黑点永远是 0.5），用来对照
+    // 不做淡字处理的算法（黑点保持默认值），用来对照
     const plain = DocumentFilter(clearInk: 5, faintInk: 6);
 
     Uint8List runPlain(Uint8List rgb) => plain.grayPlane(rgb, width, height);
@@ -231,11 +231,11 @@ void main() {
       return sum / count;
     }
 
-    test('最暗的字只比纸暗三成：比黑点固定的算法黑得多，纸仍然白', () {
+    test('最暗的字只比纸暗三成：增强为可读的中灰，保留铅笔深浅，纸仍然白', () {
       final p = page(paper: 215, ink: 150, noise: 4);
       final gray = run(p.rgb);
-      expect(inkMean(runPlain(p.rgb), p.ink), greaterThan(90));
-      expect(inkMean(gray, p.ink), lessThan(65));
+      expect(inkMean(gray, p.ink), lessThan(inkMean(runPlain(p.rgb), p.ink)));
+      expect(inkMean(gray, p.ink), inInclusiveRange(80, 160));
       expect(whiteShare(gray, p.ink), greaterThan(0.97));
     });
 
@@ -243,7 +243,7 @@ void main() {
       final p = page(paper: 215, ink: 172, noise: 3);
       final gray = run(p.rgb);
       expect(inkMean(gray, p.ink), lessThan(inkMean(runPlain(p.rgb), p.ink)));
-      expect(inkMean(gray, p.ink), lessThan(150));
+      expect(inkMean(gray, p.ink), inInclusiveRange(130, 200));
       expect(whiteShare(gray, p.ink), greaterThan(0.97));
     });
 
@@ -259,7 +259,7 @@ void main() {
       }
     });
 
-    test('字很淡时纸面个别的暗点不会变成黑点（提高黑点的同时有模糊压住）', () {
+    test('字很淡时纸面个别的暗点保持浅灰，不压成黑点，也不靠全量模糊抹掉笔画', () {
       // 页面下方的空白处，每隔 11 像素一个孤立的暗点（比纸暗两成）
       final specks = [
         for (final y in [292, 304])
@@ -276,13 +276,11 @@ void main() {
         },
       );
       final gray = run(p.rgb);
-      final old = runPlain(p.rgb);
       for (final at in specks) {
-        // 黑点提高后不模糊的话，暗点会是深灰（约 90）；黑点固定的算法里它是浅灰（约 200）
-        expect(gray[at], greaterThanOrEqualTo(235));
-        expect(gray[at], greaterThan(old[at]));
+        expect(gray[at], greaterThanOrEqualTo(200));
+        expect(gray[at] - inkMean(gray, p.ink), greaterThan(60));
       }
-      expect(inkMean(gray, p.ink), lessThan(65));
+      expect(inkMean(gray, p.ink), inInclusiveRange(80, 160));
     });
 
     test('淡的程度连续变化：字越淡，比黑点固定的算法多拉黑得越多', () {
@@ -298,6 +296,52 @@ void main() {
       expect(darkening[1], greaterThan(darkening[0]));
       expect(darkening[2], greaterThan(darkening[1]));
     });
+  });
+
+  test('中灰笔画保留连续层次，深灰边缘不再被一律压黑', () {
+    const values = [80, 110, 140, 170];
+    final p = page(
+      extra: (rgb, ink) {
+        for (var row = 0; row < values.length; row++) {
+          final y = 200 + row * 10;
+          for (var x = 100; x < 400; x++) {
+            final i = (y * width + x) * 3;
+            rgb[i] = rgb[i + 1] = rgb[i + 2] = values[row];
+          }
+        }
+      },
+    );
+    final gray = run(p.rgb);
+    final levels = [
+      for (var row = 0; row < values.length; row++)
+        gray[(200 + row * 10) * width + 240],
+    ];
+    expect(levels.first, greaterThan(0), reason: '纸面亮度四成的笔画保留灰色边缘');
+    for (var i = 1; i < levels.length; i++) {
+      expect(levels[i] - levels[i - 1], greaterThan(25));
+    }
+    expect(levels.last, lessThan(245), reason: '淡灰线没有被洗白');
+  });
+
+  test('整页都是淡铅笔字时，1 像素细线不被去噪抹淡，周围纸面仍干净', () {
+    final p = page(
+      paper: 215,
+      ink: 150,
+      noise: 3,
+      extra: (rgb, ink) {
+        for (var x = 100; x < 400; x++) {
+          final i = (250 * width + x) * 3;
+          rgb[i] = rgb[i + 1] = rgb[i + 2] = 150;
+        }
+      },
+    );
+    final gray = run(p.rgb);
+    final line = [for (var x = 120; x < 380; x++) gray[250 * width + x]];
+    expect(
+      line.reduce((a, b) => a + b) / line.length,
+      inInclusiveRange(80, 175),
+    );
+    expect(gray[245 * width + 240], greaterThanOrEqualTo(250));
   });
 
   test('很小的图（1 像素宽 / 高、几个像素）也能处理，大小不变', () {

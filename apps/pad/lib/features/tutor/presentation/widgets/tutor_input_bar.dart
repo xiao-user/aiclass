@@ -17,12 +17,20 @@ class TutorInputBar extends StatefulWidget {
     required this.hint,
     required this.responding,
     required this.onSend,
+    required this.onStop,
+    this.compact = false,
+    this.padding = const EdgeInsets.all(AppSpacing.l),
+    this.maxHeight,
   });
 
   final AwaitingInput awaiting;
   final HintState hint;
   final bool responding;
   final SendInput onSend;
+  final VoidCallback onStop;
+  final bool compact;
+  final EdgeInsetsGeometry padding;
+  final double? maxHeight;
 
   @override
   State<TutorInputBar> createState() => _TutorInputBarState();
@@ -31,8 +39,6 @@ class TutorInputBar extends StatefulWidget {
 class _TutorInputBarState extends State<TutorInputBar> {
   final _text = TextEditingController();
   final _focus = FocusNode();
-
-  static const _mathKeys = ['/', '√', '²', 'π', '(', ')', '−', 'x'];
 
   @override
   void dispose() {
@@ -59,25 +65,6 @@ class _TutorInputBarState extends State<TutorInputBar> {
     _text.clear();
   }
 
-  void _insert(String symbol) {
-    final value = _text.value;
-    final selection = value.selection.isValid
-        ? value.selection
-        : TextSelection.collapsed(offset: value.text.length);
-    final text = value.text.replaceRange(
-      selection.start,
-      selection.end,
-      symbol,
-    );
-    _text.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(
-        offset: selection.start + symbol.length,
-      ),
-    );
-    _focus.requestFocus();
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -85,101 +72,152 @@ class _TutorInputBarState extends State<TutorInputBar> {
     final choices = awaiting.kind == AwaitingKind.choice
         ? awaiting.choices
         : const <InputChoice>[];
+    // A workspace height cap must still leave room for the persistent controls
+    // when the software keyboard reduces the available height.
+    final composerHeight =
+        context.scaled(AppSizes.buttonLarge + AppSizes.minTouchTarget) +
+        AppSpacing.s +
+        widget.padding.resolve(Directionality.of(context)).vertical;
+    final workspaceHeight = widget.maxHeight?.clamp(
+      composerHeight,
+      double.infinity,
+    );
 
-    return AppBottomPanel(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (choices.isNotEmpty) ...[
-            _ChoiceList(
-              choices: choices,
-              onChoose: (choice) => widget.onSend(
-                StudentInput.choice(key: choice.key),
-                '${choice.key.toUpperCase()}. ${choice.text}',
+    final quickActions = Wrap(
+      spacing: AppSpacing.s,
+      runSpacing: AppSpacing.s,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _HintButton(
+          hint: widget.hint,
+          onPressed: () => widget.onSend(
+            StudentInput.hintRequest(level: widget.hint.nextLevel),
+            l10n.tutorAskHint(widget.hint.nextLevel),
+          ),
+        ),
+        for (final (command, label) in [
+          (TutorCommand.dontUnderstand, l10n.tutorQuickDontUnderstand),
+          (TutorCommand.rephrase, l10n.tutorQuickRephrase),
+          (TutorCommand.iSolvedIt, l10n.tutorQuickSolved),
+        ])
+          AppTutorQuickAction(
+            label: label,
+            onPressed: () =>
+                widget.onSend(StudentInput.command(command: command), label),
+          ),
+      ],
+    );
+
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight:
+              workspaceHeight ??
+              (MediaQuery.sizeOf(context).height -
+                      MediaQuery.viewInsetsOf(context).bottom) *
+                  (context.windowSize.isCompact ? 0.55 : 0.75),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (choices.isNotEmpty)
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight:
+                        (MediaQuery.sizeOf(context).height -
+                            MediaQuery.viewInsetsOf(context).bottom) *
+                        0.6,
+                  ),
+                  child: AppTutorResponsePanel(
+                    child: _ChoiceList(
+                      choices: choices,
+                      onChoose: (choice) => widget.onSend(
+                        StudentInput.choice(key: choice.key),
+                        '${choice.key.toUpperCase()}. ${choice.text}',
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.m),
-          ],
-          if (awaiting.kind != AwaitingKind.choice)
             Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.s),
-              child: Wrap(
-                spacing: AppSpacing.s,
+              padding: widget.padding,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final key in _mathKeys)
-                    AppChip(label: key, onPressed: () => _insert(key)),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: context.windowSize.isCompact
+                        ? SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: quickActions,
+                          )
+                        : quickActions,
+                  ),
+                  const SizedBox(height: AppSpacing.s),
+                  Row(
+                    children: [
+                      AppTutorComposerButton(
+                        icon: AppIcons.keyboard,
+                        tooltip: l10n.tutorKeyboard,
+                        onPressed: _focus.requestFocus,
+                      ),
+                      const SizedBox(width: AppSpacing.m),
+                      Expanded(
+                        child: AppTutorSurface(
+                          blackOverlay: true,
+                          child: AppTextField(
+                            compact: widget.compact,
+                            composer: true,
+                            controller: _text,
+                            focusNode: _focus,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _submitText(),
+                            keyboardType: _numeric
+                                ? const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                    signed: true,
+                                  )
+                                : TextInputType.text,
+                            hint:
+                                awaiting.placeholder ??
+                                (awaiting.kind == AwaitingKind.choice
+                                    ? l10n.tutorInputChoiceHint
+                                    : l10n.tutorInputHint),
+                            // 单位离输入框的右边框留一格，不贴边
+                            suffix: _numeric && awaiting.unit != null
+                                ? Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: AppSpacing.m,
+                                    ),
+                                    child: Text(awaiting.unit!),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.m),
+                      AppTutorComposerButton(
+                        tooltip: widget.responding
+                            ? l10n.tutorPause
+                            : l10n.tutorSend,
+                        onPressed: widget.responding
+                            ? widget.onStop
+                            : _submitText,
+                        icon: widget.responding
+                            ? AppIcons.pause
+                            : AppIcons.send,
+                        primary: true,
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
-          Row(
-            children: [
-              Expanded(
-                child: AppTextField(
-                  controller: _text,
-                  focusNode: _focus,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _submitText(),
-                  keyboardType: _numeric
-                      ? const TextInputType.numberWithOptions(
-                          decimal: true,
-                          signed: true,
-                        )
-                      : TextInputType.text,
-                  hint:
-                      awaiting.placeholder ??
-                      (awaiting.kind == AwaitingKind.choice
-                          ? l10n.tutorInputChoiceHint
-                          : l10n.tutorInputHint),
-                  // 单位离输入框的右边框留一格，不贴边
-                  suffix: _numeric && awaiting.unit != null
-                      ? Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            end: AppSpacing.m,
-                          ),
-                          child: Text(awaiting.unit!),
-                        )
-                      : null,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.s),
-              AppIconButton(
-                tooltip: l10n.tutorSend,
-                kind: AppIconButtonKind.filled,
-                size: AppIconButtonSize.large,
-                onPressed: _submitText,
-                icon: AppIcons.arrowUp,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.m),
-          Wrap(
-            spacing: AppSpacing.s,
-            runSpacing: AppSpacing.s,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _HintButton(
-                hint: widget.hint,
-                onPressed: () => widget.onSend(
-                  StudentInput.hintRequest(level: widget.hint.nextLevel),
-                  l10n.tutorAskHint(widget.hint.nextLevel),
-                ),
-              ),
-              for (final (command, label) in [
-                (TutorCommand.dontUnderstand, l10n.tutorQuickDontUnderstand),
-                (TutorCommand.rephrase, l10n.tutorQuickRephrase),
-                (TutorCommand.iSolvedIt, l10n.tutorQuickSolved),
-              ])
-                AppChip(
-                  label: label,
-                  onPressed: () => widget.onSend(
-                    StudentInput.command(command: command),
-                    label,
-                  ),
-                ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -198,10 +236,8 @@ class _ChoiceList extends StatelessWidget {
   /// 选项的大致宽度（以一个汉字的宽度为 1）不超过这么多，才排成一排等宽的块。
   static const _compactWidth = 8.0;
 
-  /// 整行选项块占窗口高度的比例上限。
-  static const _maxHeightShare = 0.4;
-
   Widget _tile(InputChoice choice) => AppOptionTile(
+    tutor: true,
     letter: choice.key.toUpperCase(),
     content: MathText(choice.text),
     visual: OptionVisual.idle,
@@ -220,14 +256,16 @@ class _ChoiceList extends StatelessWidget {
         builder: (context, constraints) {
           // 一排放几块：每块不窄于 optionTileMinWidth，块数不超过选项数
           final fit =
-              (constraints.maxWidth + AppSpacing.s) ~/
-              (AppSizes.optionTileMinWidth + AppSpacing.s);
-          final columns = fit.clamp(1, choices.length);
+              (constraints.maxWidth + AppSpacing.xl) ~/
+              (context.scaled(AppSizes.optionTileMinWidth) + AppSpacing.xl);
+          final fitted = fit.clamp(1, choices.length);
+          // Four choices use a balanced two-by-two grid instead of an orphan row.
+          final columns = choices.length == 4 && fitted == 3 ? 2 : fitted;
           final width =
-              (constraints.maxWidth - AppSpacing.s * (columns - 1)) / columns;
+              (constraints.maxWidth - AppSpacing.xl * (columns - 1)) / columns;
           return Wrap(
-            spacing: AppSpacing.s,
-            runSpacing: AppSpacing.s,
+            spacing: AppSpacing.xl,
+            runSpacing: AppSpacing.xl,
             children: [
               for (final choice in choices)
                 SizedBox(width: width, child: _tile(choice)),
@@ -236,21 +274,15 @@ class _ChoiceList extends StatelessWidget {
         },
       );
     }
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * _maxHeightShare,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final choice in choices) ...[
-              _tile(choice),
-              const SizedBox(height: AppSpacing.s),
-            ],
-          ],
-        ),
-      ),
+    // The existing action area owns scrolling for the AI-provided choices.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final choice in choices) ...[
+          _tile(choice),
+          const SizedBox(height: AppSpacing.s),
+        ],
+      ],
     );
   }
 }
@@ -274,25 +306,13 @@ class _HintButton extends StatelessWidget {
     };
     // 未解锁原因显示在按钮里的第二行，而不是按钮旁边：
     // 输入区高度保持不变，选项按钮不会在学生点击时突然移位
-    return AppButton.tonal(
-      tone: AppTone.hint,
+    return AppTutorQuickAction(
       // 未解锁时也允许点击：网关会回复原因，学生能看到为什么还不能看
       onPressed: hint.exhausted ? null : onPressed,
       icon: AppIcons.hint,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.tutorHintButton(hint.nextLevel)),
-          if (lockedText != null && !hint.available)
-            Text(
-              lockedText,
-              style: context.textStyles.labelMedium?.copyWith(
-                color: context.tone(AppTone.hint).onContainer,
-              ),
-            ),
-        ],
-      ),
+      emphasis: true,
+      label: l10n.tutorHintButton(hint.nextLevel),
+      helper: !hint.available ? lockedText : null,
     );
   }
 }

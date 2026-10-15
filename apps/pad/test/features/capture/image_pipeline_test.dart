@@ -174,6 +174,39 @@ void main() {
       expect(await pipeline.scanPreview(shot.jpeg, other), isNull);
     });
 
+    test('启用照片找边回退：没有预览纸角和预览比例不同都能生成扫描素材', () async {
+      final shot = photographed();
+      for (final live in [
+        null,
+        LiveDocument(Quad.inset(), aspectRatio: 9 / 16),
+      ]) {
+        final preview = await pipeline.scanPreview(
+          shot.jpeg,
+          live,
+          detectFallback: true,
+        );
+        expect(preview, isNotNull);
+        expect(
+          preview!.quad.farthestFrom(shot.live.quad),
+          lessThan(0.04),
+          reason: '必须使用实际照片重新找到的纸角，不套用不匹配的预览坐标',
+        );
+        expect(preview.paper.aspectRatio, closeTo(210 / 297, 0.05));
+      }
+    });
+
+    test('照片也找不到完整纸张：扫描整张照片，不伪造纸角', () async {
+      final photo = img.Image(width: 600, height: 400)
+        ..clear(img.ColorRgb8(180, 180, 180));
+      final preview = await pipeline.scanPreview(
+        img.encodeJpg(photo),
+        null,
+        detectFallback: true,
+      );
+      expect(preview!.quad, Quad.inset(horizontal: 0, vertical: 0));
+      expect(preview.paper.aspectRatio, closeTo(600 / 400, 0.02));
+    });
+
     test('不是图片：报错', () async {
       final shot = photographed();
       await expectLater(
@@ -208,6 +241,70 @@ void main() {
     // 灰度：三个通道（JPEG 压缩后）几乎一样
     expect((paper.r - paper.b).abs(), lessThanOrEqualTo(3));
     expect((line.r - line.g).abs(), lessThanOrEqualTo(3));
+    expect(processed.displayBytes, isNull, reason: '已增强的单题复用上传图');
+  });
+
+  test('整页显示加滤镜：上传仍保留颜色，显示图白底黑字且几何与质量检查不变', () async {
+    final photo = img.Image(width: 600, height: 400)
+      ..clear(img.ColorRgb8(232, 230, 210));
+    img.drawLine(
+      photo,
+      x1: 100,
+      y1: 200,
+      x2: 500,
+      y2: 200,
+      color: img.ColorRgb8(30, 30, 35),
+      thickness: 5,
+    );
+    final prepared = await pipeline.prepare(img.encodeJpg(photo));
+    final quad = Quad.inset(horizontal: 0.02, vertical: 0.02);
+    final original = await pipeline.process(prepared, quad, enhance: false);
+    final processed = await pipeline.process(
+      prepared,
+      quad,
+      enhance: false,
+      filterDisplay: true,
+    );
+    expect(processed.bytes, orderedEquals(original.bytes));
+    expect(processed.quality.brightness, original.quality.brightness);
+    expect(processed.quality.sharpness, original.quality.sharpness);
+    final upload = img.decodeJpg(processed.bytes)!;
+    expect(
+      (upload.getPixel(30, 30).r - upload.getPixel(30, 30).b).abs(),
+      greaterThan(15),
+    );
+    final display = img.decodeJpg(processed.displayBytes!)!;
+    expect(display.width, processed.width);
+    expect(display.height, processed.height);
+    expect(display.getPixel(30, 30).r, greaterThanOrEqualTo(245));
+    expect(
+      display.getPixel(display.width ~/ 2, display.height ~/ 2).r,
+      lessThanOrEqualTo(60),
+    );
+  });
+
+  test('网关图加滤镜只改色阶：超过上传上限也不缩放，非居中字的位置不变', () async {
+    final page = img.Image(width: 2100, height: 240)
+      ..clear(img.ColorRgb8(225, 220, 200));
+    img.fillRect(
+      page,
+      x1: 100,
+      y1: 50,
+      x2: 180,
+      y2: 70,
+      color: img.ColorRgb8(20, 20, 20),
+    );
+    final display = img.decodeJpg(
+      await pipeline.filterDocument(img.encodeJpg(page)),
+    )!;
+    expect(display.width, 2100);
+    expect(display.height, 240);
+    expect(display.getPixel(140, 60).r, lessThanOrEqualTo(60));
+    expect(display.getPixel(1000, 100).r, greaterThanOrEqualTo(245));
+    await expectLater(
+      pipeline.filterDocument(Uint8List(64)),
+      throwsA(isA<UnknownException>()),
+    );
   });
 }
 

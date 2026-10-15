@@ -19,24 +19,32 @@ enum SegmentState {
   /// 带着帮助做对（提示、讲题带过）。
   helped,
 
-  /// 答错（珊瑚橙）。
+  /// 答错（纠正红）。
   corrective,
 
   /// 跳过。
   skipped,
 }
 
-/// 一组练习的进度：每题一格，做完变色（答对绿、带帮助琥珀、答错珊瑚橙）。
+/// 一组练习的进度：每题一格，做完变色（答对绿、带帮助明黄、答错红）。
 /// 格子填满时用弹簧从左到右填进去，略冲过头再落回。
 class SegmentedProgress extends StatelessWidget {
   const SegmentedProgress({
     super.key,
     required this.segments,
     this.semanticsLabel,
+    this.trackColor,
+    this.currentColor,
+    this.successColor,
   });
 
   final List<SegmentState> segments;
   final String? semanticsLabel;
+
+  /// 深色工作区可指定白色未完成轨道；其他页面沿用主题容器色。
+  final Color? trackColor;
+  final Color? currentColor;
+  final Color? successColor;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +58,14 @@ class SegmentedProgress extends StatelessWidget {
         children: [
           for (var i = 0; i < segments.length; i++) ...[
             if (i > 0) const SizedBox(width: AppSpacing.xs),
-            Expanded(child: _Segment(state: segments[i])),
+            Expanded(
+              child: _Segment(
+                state: segments[i],
+                trackColor: trackColor,
+                currentColor: currentColor,
+                successColor: successColor,
+              ),
+            ),
           ],
         ],
       ),
@@ -59,20 +74,29 @@ class SegmentedProgress extends StatelessWidget {
 }
 
 class _Segment extends StatelessWidget {
-  const _Segment({required this.state});
+  const _Segment({
+    required this.state,
+    this.trackColor,
+    this.currentColor,
+    this.successColor,
+  });
 
   final SegmentState state;
+  final Color? trackColor;
+  final Color? currentColor;
+  final Color? successColor;
 
   @override
   Widget build(BuildContext context) {
-    final track = context.colors.surfaceContainerHigh;
+    final track = trackColor ?? context.colors.surfaceContainerHigh;
     final spring = AppSprings.bouncy;
     final fill = switch (state) {
-      SegmentState.success => context.tone(AppTone.success).accent,
-      SegmentState.helped => context.tone(AppTone.hint).accent,
-      SegmentState.corrective => context.tone(AppTone.corrective).accent,
+      SegmentState.success =>
+        successColor ?? context.tone(AppTone.success).marker,
+      SegmentState.helped => context.tone(AppTone.hint).marker,
+      SegmentState.corrective => context.tone(AppTone.corrective).marker,
       SegmentState.skipped => context.colors.outline,
-      SegmentState.current => context.colors.primary,
+      SegmentState.current => context.tone(AppTone.brand).marker,
       SegmentState.pending => track,
     };
     final filled =
@@ -86,7 +110,7 @@ class _Segment extends StatelessWidget {
           children: [
             ColoredBox(
               color: state == SegmentState.current
-                  ? fill.withValues(alpha: 0.35)
+                  ? currentColor ?? fill.withValues(alpha: 0.35)
                   : track,
             ),
             TweenAnimationBuilder<double>(

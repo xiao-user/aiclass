@@ -19,7 +19,12 @@ abstract final class AppShapes {
     borderRadius: AppRadii.image,
   );
 
-  /// 按钮、输入框、选项块、提示块、菜单、提示条。
+  /// 文字按钮：本体、底边与焦点使用同一条连续曲率轮廓。
+  static const RoundedSuperellipseBorder button = RoundedSuperellipseBorder(
+    borderRadius: AppRadii.button,
+  );
+
+  /// 输入框、选项徽章、提示块、菜单、提示条。
   static const RoundedSuperellipseBorder control = RoundedSuperellipseBorder(
     borderRadius: AppRadii.control,
   );
@@ -42,6 +47,10 @@ abstract final class AppShapes {
   /// 底部面板：只有上边两个角是圆的。
   static const RoundedSuperellipseBorder sheet = RoundedSuperellipseBorder(
     borderRadius: AppRadii.sheet,
+  );
+
+  static const RoundedSuperellipseBorder tutorSheet = RoundedSuperellipseBorder(
+    borderRadius: AppRadii.tutorSheet,
   );
 
   /// 标签、筛选块、进度条：完全的胶囊形。

@@ -24,6 +24,8 @@ abstract class SessionAnswer with _$SessionAnswer {
 
     /// 这次答错，新加入了错题本。
     @Default(false) bool addedToMistakes,
+    @Default(false) bool viaTutor,
+    @Default(false) bool remedialCompleted,
   }) = _SessionAnswer;
 
   factory SessionAnswer.fromJson(Map<String, dynamic> json) =>
@@ -57,8 +59,9 @@ abstract class PracticeSession with _$PracticeSession {
 
   int get correct => answers.where((a) => a.outcome.isRight).length;
 
-  int get independent =>
-      answers.where((a) => a.outcome == PracticeOutcome.independent).length;
+  int get independent => answers
+      .where((a) => !a.viaTutor && a.outcome == PracticeOutcome.independent)
+      .length;
 
   int get wrong =>
       answers.where((a) => a.outcome == PracticeOutcome.wrong).length;

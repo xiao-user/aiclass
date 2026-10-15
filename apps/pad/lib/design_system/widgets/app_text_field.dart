@@ -2,6 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../forui/superellipse_input_border.dart';
+import '../tokens.dart';
+
 /// 统一的输入框：白底 + 细边框，聚焦时品牌蓝粗边框（输入框必须一眼看出来）。
 ///
 /// 外观来自主题；多行输入用 [maxLines] / [minLines]。页面里不直接用 `TextField` / `FTextField`。
@@ -28,6 +31,8 @@ class AppTextField extends StatelessWidget {
     this.textAlign = TextAlign.start,
     this.prefix,
     this.suffix,
+    this.compact = false,
+    this.composer = false,
   });
 
   final TextEditingController? controller;
@@ -52,15 +57,47 @@ class AppTextField extends StatelessWidget {
   final TextAlign textAlign;
   final Widget? prefix;
   final Widget? suffix;
+  final bool compact;
+  final bool composer;
 
   @override
   Widget build(BuildContext context) {
     return FTextField(
+      style: composer
+          ? context.theme.textFieldStyles.lg.copyWith(
+              color: FVariants(Colors.transparent, variants: const {}),
+              border: FVariants(
+                const SuperellipseInputBorder(
+                  borderRadius: AppRadii.pill,
+                  borderSide: BorderSide.none,
+                ),
+                variants: {
+                  [
+                    FTextFieldVariantConstraint.focused,
+                  ]: SuperellipseInputBorder(
+                    borderRadius: AppRadii.pill,
+                    borderSide: BorderSide(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                },
+              ),
+              constraints: const BoxConstraints(
+                minHeight: AppSizes.buttonLarge,
+              ),
+              contentPadding: const EdgeInsetsGeometryDelta.value(
+                EdgeInsets.symmetric(
+                  horizontal: AppSpacing.l,
+                  vertical: AppSpacing.m,
+                ),
+              ),
+            )
+          : const FTextFieldStyleDelta.context(),
       control: FTextFieldControl.managed(
         controller: controller,
         onChange: onChanged == null ? null : (value) => onChanged!(value.text),
       ),
-      size: FTextFieldSizeVariant.lg,
+      size: compact ? FTextFieldSizeVariant.md : FTextFieldSizeVariant.lg,
       label: label == null ? null : Text(label!),
       hint: hint,
       description: helper == null ? null : Text(helper!),

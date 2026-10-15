@@ -55,28 +55,24 @@ class MistakeHubPage extends ConsumerWidget {
       ];
       final due = active.where((e) => e.isDue(now)).length;
       final mastered = entries.length - active.length;
-      final weekStart = now.startOfWeek;
-      final added = entries
-          .where((e) => !e.createdAt.isBefore(weekStart))
-          .length;
       final knowledge = _top(active.map((e) => e.primaryKnowledgePoint));
       final causes = _top(active.map((e) => e.errorCause?.name ?? ''));
       final minutes = (due * 50 / 60).ceil();
 
       stage = HubMosaic(
+        minBlockHeight: AppSizes.hubSummaryMinHeight,
         hero: HubHeroBlock(
-          hue: due > 0 ? HubHue.amber : HubHue.green,
-          tag: HubPill(
-            icon: due > 0 ? AppIcons.review : AppIcons.done,
-            label: l10n.mistakesFilterDue,
+          art: HubIllustration(
+            asset: due > 0 ? HubAssets.mistakes : HubAssets.practice,
           ),
-          title: due > 0
-              ? l10n.mistakesDueBanner(due)
-              : l10n.reviewAllDoneTitle,
+          hue: due > 0 ? HubHue.amber : HubHue.emerald,
+          tag: due > 0
+              ? HubPill(icon: AppIcons.review, label: l10n.mistakesFilterDue)
+              : null,
+          title: due > 0 ? l10n.hubDueTitle(due) : l10n.reviewAllDoneTitle,
           body: due > 0
               ? l10n.reviewEstimate(minutes)
               : l10n.reviewAllDoneMessage,
-          art: const AssetSlot(ArtSlots.homeReview),
           semanticsLabel: due > 0
               ? '${l10n.mistakesDueBanner(due)}，${l10n.reviewStart}'
               : l10n.reviewAllDoneTitle,
@@ -84,91 +80,98 @@ class MistakeHubPage extends ConsumerWidget {
           actions: due > 0 ? HubActionPill(label: l10n.reviewStart) : null,
         ),
         blocks: [
-          HubBlock(
-            hue: HubHue.coral,
-            icon: AppIcons.mistakes,
-            title: l10n.mistakesHubAll,
-            subtitle: l10n.mistakesHubTotal(entries.length, added),
-            art: const AssetSlot(ArtSlots.homeMistakes),
-            onTap: () => _open(context, ref, const MistakeFilter()),
-          ),
-          if (knowledge.isNotEmpty)
-            HubBlock(
-              hue: HubHue.violet,
-              semanticsLabel: l10n.mistakesHubByKnowledge,
-              builder: (context, inner) => _TopRows(
-                icon: AppIcons.knowledge,
-                title: l10n.mistakesHubByKnowledge,
-                rows: [
-                  for (final (id, count) in knowledge)
-                    (
-                      l10n.mistakesHubRow(catalog?.nameOf(id) ?? id, count),
-                      () => _open(
-                        context,
-                        ref,
-                        MistakeFilter(knowledgePointId: id),
-                      ),
+          HubSummaryPanel(
+            builder: (context, inner) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                HubSummaryRow(
+                  icon: AppIcons.mistakes,
+                  title: l10n.mistakesHubAll,
+                  onTap: () => _open(context, ref, const MistakeFilter()),
+                ),
+                if (mastered > 0)
+                  HubSummaryRow(
+                    icon: AppIcons.trophy,
+                    title: l10n.mistakesFilterMastered,
+                    subtitle: l10n.mistakesHubMasteredBody(mastered),
+                    onTap: () => _open(
+                      context,
+                      ref,
+                      const MistakeFilter(status: MistakeStatusFilter.mastered),
                     ),
-                ],
-              ),
-            ),
-          if (causes.isNotEmpty)
-            HubBlock(
-              hue: HubHue.blue,
-              semanticsLabel: l10n.mistakesHubByCause,
-              builder: (context, inner) => _TopRows(
-                icon: AppIcons.thinking,
-                title: l10n.mistakesHubByCause,
-                rows: [
-                  for (final (name, count) in causes)
-                    (
-                      l10n.mistakesHubRow(
-                        l10n.errorCauseLabel(ErrorCause.values.byName(name)),
-                        count,
-                      ),
-                      () => _open(
-                        context,
-                        ref,
-                        MistakeFilter(cause: ErrorCause.values.byName(name)),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          if (mastered > 0)
-            HubBlock(
-              hue: HubHue.green,
-              icon: AppIcons.trophy,
-              title: l10n.mistakesFilterMastered,
-              subtitle: l10n.mistakesHubMasteredBody(mastered),
-              onTap: () => _open(
-                context,
-                ref,
-                const MistakeFilter(status: MistakeStatusFilter.mastered),
-              ),
-            ),
-          if (active.isNotEmpty)
-            HubBlock(
-              hue: HubHue.indigo,
-              semanticsLabel: l10n.mistakesHubRecent,
-              onTap: () => context.push(AppRoutes.mistake(active.first.id)),
-              builder: (context, inner) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  HubBlockHeader(
+                  ),
+                const SizedBox(height: AppSpacing.m),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (knowledge.isNotEmpty)
+                        Expanded(
+                          child: _TopRows(
+                            icon: AppIcons.knowledge,
+                            title: l10n.mistakesHubByKnowledge,
+                            rows: [
+                              for (final (id, count) in knowledge)
+                                (
+                                  l10n.mistakesHubRow(
+                                    catalog?.nameOf(id) ?? id,
+                                    count,
+                                  ),
+                                  () => _open(
+                                    context,
+                                    ref,
+                                    MistakeFilter(knowledgePointId: id),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      if (knowledge.isNotEmpty && causes.isNotEmpty)
+                        const SizedBox(width: AppSpacing.m),
+                      if (causes.isNotEmpty)
+                        Expanded(
+                          child: _TopRows(
+                            icon: AppIcons.thinking,
+                            title: l10n.mistakesHubByCause,
+                            rows: [
+                              for (final (name, count) in causes)
+                                (
+                                  l10n.mistakesHubRow(
+                                    l10n.errorCauseLabel(
+                                      ErrorCause.values.byName(name),
+                                    ),
+                                    count,
+                                  ),
+                                  () => _open(
+                                    context,
+                                    ref,
+                                    MistakeFilter(
+                                      cause: ErrorCause.values.byName(name),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (active.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.m),
+                  HubSummaryRow(
                     icon: AppIcons.calendar,
                     title: l10n.mistakesHubRecent,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Expanded(
-                    child: ProblemSnippet(
+                    onTap: () =>
+                        context.push(AppRoutes.mistake(active.first.id)),
+                    detail: ProblemSnippet(
                       problem: active.first.problem,
-                      maxLines: 3,
+                      maxLines: 2,
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
+          ),
         ],
       );
     }
@@ -220,30 +223,27 @@ class _TopRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        HubBlockHeader(icon: icon, title: title),
-        const SizedBox(height: AppSpacing.xs),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // 每行是 48 的触控高度
-              final fit = (constraints.maxHeight / AppSizes.minTouchTarget)
-                  .floor()
-                  .clamp(0, rows.length);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  for (final (label, onTap) in rows.take(fit))
-                    HubPill(label: label, onTap: onTap),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final header = context.scaled(AppIconSizes.l) + AppSpacing.m;
+        final fit =
+            ((constraints.maxHeight - header + AppSpacing.s) /
+                    (AppSizes.hubActionHeight + AppSpacing.s))
+                .floor()
+                .clamp(0, rows.length);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            HubBlockHeader(icon: icon, title: title),
+            const SizedBox(height: AppSpacing.m),
+            for (var index = 0; index < fit; index++) ...[
+              if (index > 0) const SizedBox(height: AppSpacing.s),
+              HubPill(label: rows[index].$1, onTap: rows[index].$2),
+            ],
+          ],
+        );
+      },
     );
   }
 }

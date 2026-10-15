@@ -363,7 +363,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       final service = await servicePromise;
       await service.record(
         PracticeRecord(
-          id: newId(),
+          id: 'practice:${session.id}:${s.index}',
           problemId: planned.id,
           kpIds: kps,
           outcome: outcome,
@@ -425,7 +425,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       final service = await servicePromise;
       await service.record(
         PracticeRecord(
-          id: newId(),
+          id: 'practice:${session.id}:${s.index}',
           problemId: planned.id,
           kpIds: planned.kpIds,
           outcome: PracticeOutcome.skipped,
@@ -450,12 +450,36 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     bool solved = false,
     int maxHintLevel = 0,
     int wrongAttempts = 0,
+    String? problemId,
   }) async {
     final s = state;
     if (s is! FlowActive || s.phase == QuestionPhase.checking || _busy) return;
+    // 已判分后去补讲：当前题已经有作答，回来仍看这次反馈，不重复追加或跳题。
+    if (problemId != null && s.planned.id != problemId) return;
+    if (s.phase == QuestionPhase.feedback) {
+      if (!completed) return;
+      _busy = true;
+      final sessions = ref.read(practiceSessionRepositoryProvider);
+      try {
+        final updated = s.session.copyWith(
+          answers: [
+            for (final answer in s.session.answers)
+              answer.problemId == s.planned.id
+                  ? answer.copyWith(remedialCompleted: true)
+                  : answer,
+          ],
+        );
+        await sessions.save(updated);
+        if (_isCurrent(s)) state = s.copyWith(session: updated);
+      } finally {
+        _busy = false;
+      }
+      return;
+    }
     _busy = true;
     final sessions = ref.read(practiceSessionRepositoryProvider);
     final clock = ref.read(clockProvider);
+    final learning = ref.read(learningServiceProvider.future);
     try {
       final now = clock.now();
       final planned = s.planned;
@@ -476,11 +500,31 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         kpIds: planned.kpIds,
         difficulty: planned.difficulty,
         durationMs: durationMs,
+        hintLevel: maxHintLevel,
+        viaTutor: true,
       );
       final session = s.session.copyWith(
         answers: [...s.session.answers, answer],
       );
       await sessions.save(session);
+      final service = await learning;
+      await service.record(
+        PracticeRecord(
+          id: 'practice:${session.id}:${s.index}',
+          problemId: planned.id,
+          kpIds: planned.kpIds,
+          outcome: outcome,
+          difficulty: planned.difficulty,
+          type: planned.type,
+          source: sourceOfKind(session.plan.kind),
+          setId: session.id,
+          at: now,
+          durationMs: durationMs,
+          hintLevel: maxHintLevel,
+          viaTutor: true,
+          evidenceKind: EvidenceKind.activityOnly,
+        ),
+      );
       if (_isCurrent(s)) await _advance(s.copyWith(session: session));
     } finally {
       _busy = false;

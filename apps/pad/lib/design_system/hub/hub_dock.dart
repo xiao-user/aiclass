@@ -16,22 +16,26 @@ import 'hub_layout.dart';
 class HubDestination {
   const HubDestination({
     required this.icon,
+    this.iconAsset,
     required this.label,
     required this.hue,
     this.badgeCount = 0,
   });
 
   final IconData icon;
+
+  /// 原色导航 PNG；为空时使用语义图标。
+  final String? iconAsset;
   final String label;
 
-  /// 图标方块的色相；对应的功能块用同一个色相。
+  /// 入口所属色相；原色导航素材保持自身色彩。
   final HubHue hue;
 
   /// 大于 0 时方块右上角显示数字（白底蓝字，不用红色：红点会把"有 2 道要复习"变成催促）。
   final int badgeCount;
 }
 
-/// 主导航：浮在页面底部的五个目的地（渐变超椭圆方块 + 小字）。
+/// 主导航：浮在页面底部的五个目的地（原色素材图标 + 小字）。
 /// 所有窗口尺寸都是它；规范见 docs/product/06-hub-style.md 第 3.5 节。
 ///
 /// **没有外层的长条、背景模糊和描边**，方块和小字直接浮在背景上。选中的只靠**大小**区分：
@@ -166,6 +170,7 @@ class _DockItem extends StatelessWidget {
                     Transform.scale(scale: base * press, child: child),
                 child: _Tile(
                   destination: destination,
+                  emphasis: emphasis,
                   size: tile,
                   iconSize: compact ? AppIconSizes.m : AppIconSizes.m + 4,
                 ),
@@ -190,11 +195,13 @@ class _DockItem extends StatelessWidget {
 class _Tile extends StatelessWidget {
   const _Tile({
     required this.destination,
+    required this.emphasis,
     required this.size,
     required this.iconSize,
   });
 
   final HubDestination destination;
+  final double emphasis;
   final double size;
   final double iconSize;
 
@@ -203,22 +210,41 @@ class _Tile extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        DecoratedBox(
-          decoration: ShapeDecoration(
-            gradient: destination.hue.gradient,
-            shape: AppShapes.of(BorderRadius.circular(size * 0.3)),
-          ),
-          child: SizedBox.square(
-            dimension: size,
-            child: Center(
-              child: Icon(
-                destination.icon,
-                size: iconSize,
-                color: HubPalette.onHub,
+        if (destination.iconAsset case final asset?)
+          Image.asset(
+            asset,
+            key: ValueKey(asset),
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+            excludeFromSemantics: true,
+          )
+        else
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: Color.lerp(
+                HubPalette.blockFill,
+                HubPalette.highlightFill,
+                emphasis,
+              ),
+              shape: AppShapes.of(BorderRadius.circular(size * 0.3)),
+            ),
+            child: SizedBox.square(
+              dimension: size,
+              child: Center(
+                child: Icon(
+                  destination.icon,
+                  size: iconSize,
+                  color: Color.lerp(
+                    HubPalette.blockAccent,
+                    HubPalette.onHub,
+                    emphasis,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
         if (destination.badgeCount > 0)
           PositionedDirectional(
             top: -AppSpacing.xs,
@@ -250,7 +276,7 @@ class _Badge extends StatelessWidget {
         child: Text(
           '$count',
           style: context.textStyles.labelMedium?.copyWith(
-            color: HubHue.blue.deep,
+            color: HubPalette.blockAccent,
             fontWeight: FontWeight.w700,
           ),
         ),

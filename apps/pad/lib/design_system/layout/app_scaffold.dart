@@ -26,6 +26,7 @@ class AppScaffold extends StatelessWidget {
     this.bottom,
     this.bottomBar,
     this.backgroundColor,
+    this.background,
     this.showHeader = true,
     this.automaticallyImplyLeading = true,
     this.resizeToAvoidBottomInset = true,
@@ -38,6 +39,9 @@ class AppScaffold extends StatelessWidget {
   final Widget? bottom;
   final Widget? bottomBar;
   final Color? backgroundColor;
+
+  /// 铺满整页的装饰背景；对比色仍由 backgroundColor / 当前主题决定。
+  final Widget? background;
   final bool showHeader;
   final bool automaticallyImplyLeading;
   final bool resizeToAvoidBottomInset;
@@ -48,7 +52,7 @@ class AppScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final background = backgroundColor ?? scheme.surface;
+    final backgroundColorValue = backgroundColor ?? scheme.surface;
 
     Widget? header;
     if (showHeader) {
@@ -68,11 +72,11 @@ class AppScaffold extends StatelessWidget {
               ),
               titleTextStyle: TextStyleDelta.value(
                 context.textStyles.titleLarge!.copyWith(
-                  color: _onBackground(background, scheme),
+                  color: _onBackground(backgroundColorValue, scheme),
                   height: 1,
                 ),
               ),
-              systemOverlayStyle: background.computeLuminance() < 0.5
+              systemOverlayStyle: backgroundColorValue.computeLuminance() < 0.5
                   ? SystemUiOverlayStyle.light
                   : SystemUiOverlayStyle.dark,
             ),
@@ -85,16 +89,26 @@ class AppScaffold extends StatelessWidget {
       );
     }
 
-    return FScaffold(
+    final scaffold = FScaffold(
       childPad: false,
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
       scaffoldStyle: FScaffoldStyleDelta.delta(
-        backgroundColor: background,
+        backgroundColor: background == null
+            ? backgroundColorValue
+            : AppColors.transparent,
         footerDecoration: const DecorationDelta.value(BoxDecoration()),
       ),
       header: header,
       footer: bottomBar,
       child: body,
+    );
+    // 背景出现 / 消失时保持前景在同一位置，照片缩放、滚动等 State 不重建。
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(child: background ?? const SizedBox.shrink()),
+        scaffold,
+      ],
     );
   }
 

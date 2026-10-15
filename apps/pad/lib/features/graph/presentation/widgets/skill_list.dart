@@ -20,6 +20,7 @@ class SkillList extends StatelessWidget {
     required this.onSelect,
     this.selected,
     this.gradeFilter,
+    this.termFilter,
     this.weakOnly = false,
   });
 
@@ -32,9 +33,17 @@ class SkillList extends StatelessWidget {
   /// 选中的细则 id，或章级知识点 id。
   final String? selected;
   final Grade? gradeFilter;
+  final Term? termFilter;
   final bool weakOnly;
 
   bool _show(KnowledgePoint p) {
+    final picked = catalog.byId(selected ?? '')?.kpId ?? selected;
+    if (p.id == picked ||
+        (picked != null &&
+            snapshot?.graph.ancestors(picked).contains(p.id) == true)) {
+      return true;
+    }
+    if (termFilter != null && p.term != termFilter) return false;
     if (gradeFilter != null && p.grade != gradeFilter) return false;
     if (!weakOnly) return true;
     final status = snapshot?.statusOf(p.id) ?? KpStatus.notStarted;

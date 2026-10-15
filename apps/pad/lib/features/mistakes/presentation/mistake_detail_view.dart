@@ -38,10 +38,11 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
   }
 
   Future<void> _redo(MistakeEntry entry) async {
-    final session = await ref
-        .read(tutorSessionRepositoryProvider)
-        .create(entry.problem);
-    ref.read(analyticsProvider).track('mistake_redo');
+    final store = ref.read(tutorSessionRepositoryProvider);
+    final analytics = ref.read(analyticsProvider);
+    final session = await store.create(entry.problem);
+    await store.save(session.copyWith(mistakeId: entry.id));
+    analytics.track('mistake_redo');
     if (mounted) await context.push(AppRoutes.tutor(session.id));
   }
 
@@ -131,7 +132,9 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
               ),
             ),
             TagChip(
-              label: entry.isActive
+              label: entry.needsEnrichment
+                  ? l10n.mistakesPendingAnswer
+                  : entry.isActive
                   ? l10n.dueLabel(entry.review.dueAt, now)
                   : l10n.mistakesStatusMastered,
               icon: AppIcons.review,

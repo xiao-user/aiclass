@@ -17,6 +17,11 @@ _PracticeRecord _$PracticeRecordFromJson(Map<String, dynamic> json) =>
       source: $enumDecode(_$PracticeSourceEnumMap, json['source']),
       at: DateTime.parse(json['at'] as String),
       setId: json['setId'] as String?,
+      evidenceKind:
+          $enumDecodeNullable(_$EvidenceKindEnumMap, json['evidenceKind']) ??
+          EvidenceKind.objective,
+      evidenceApplied: json['evidenceApplied'] as bool? ?? true,
+      viaTutor: json['viaTutor'] as bool? ?? false,
       durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
       hintLevel: (json['hintLevel'] as num?)?.toInt() ?? 0,
     );
@@ -32,6 +37,9 @@ Map<String, dynamic> _$PracticeRecordToJson(_PracticeRecord instance) =>
       'source': _$PracticeSourceEnumMap[instance.source]!,
       'at': instance.at.toIso8601String(),
       'setId': ?instance.setId,
+      'evidenceKind': _$EvidenceKindEnumMap[instance.evidenceKind]!,
+      'evidenceApplied': instance.evidenceApplied,
+      'viaTutor': instance.viaTutor,
       'durationMs': instance.durationMs,
       'hintLevel': instance.hintLevel,
     };
@@ -57,4 +65,10 @@ const _$PracticeSourceEnumMap = {
   PracticeSource.diagnostic: 'diagnostic',
   PracticeSource.tutor: 'tutor',
   PracticeSource.review: 'review',
+};
+
+const _$EvidenceKindEnumMap = {
+  EvidenceKind.objective: 'objective',
+  EvidenceKind.selfAssessment: 'selfAssessment',
+  EvidenceKind.activityOnly: 'activityOnly',
 };

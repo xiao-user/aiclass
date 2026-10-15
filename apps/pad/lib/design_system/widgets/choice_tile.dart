@@ -30,7 +30,9 @@ class ChoiceTile extends StatelessWidget {
     final fill = selected
         ? scheme.primaryContainer
         : scheme.surfaceContainerLowest;
-    final border = selected ? scheme.primary : scheme.outlineVariant;
+    final border = selected
+        ? Color.lerp(fill, scheme.primary, 0.5)!
+        : scheme.outlineVariant;
     final side = BorderSide(color: border, width: AppSizes.borderStrong);
     return FTappable.static(
       selected: selected,
@@ -45,7 +47,7 @@ class ChoiceTile extends StatelessWidget {
         final pressed = variants.contains(FTappableVariant.pressed);
         return PressDepth(
           enabled: onTap != null,
-          edgeColor: edgeOf(border),
+          edgeColor: border,
           child: AnimatedContainer(
             duration: context.motion(AppMotion.fast),
             curve: AppMotion.standard,
@@ -77,9 +79,7 @@ class ChoiceTile extends StatelessWidget {
                   children: [
                     DefaultTextStyle.merge(
                       style: context.textStyles.titleMedium?.copyWith(
-                        color: selected
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurface,
+                        color: selected ? scheme.primary : scheme.onSurface,
                       ),
                       child: title,
                     ),

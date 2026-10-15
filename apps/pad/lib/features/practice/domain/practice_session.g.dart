@@ -18,6 +18,8 @@ _SessionAnswer _$SessionAnswerFromJson(Map<String, dynamic> json) =>
       hintLevel: (json['hintLevel'] as num?)?.toInt() ?? 0,
       answerLabel: json['answerLabel'] as String?,
       addedToMistakes: json['addedToMistakes'] as bool? ?? false,
+      viaTutor: json['viaTutor'] as bool? ?? false,
+      remedialCompleted: json['remedialCompleted'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$SessionAnswerToJson(_SessionAnswer instance) =>
@@ -30,6 +32,8 @@ Map<String, dynamic> _$SessionAnswerToJson(_SessionAnswer instance) =>
       'hintLevel': instance.hintLevel,
       'answerLabel': ?instance.answerLabel,
       'addedToMistakes': instance.addedToMistakes,
+      'viaTutor': instance.viaTutor,
+      'remedialCompleted': instance.remedialCompleted,
     };
 
 const _$PracticeOutcomeEnumMap = {

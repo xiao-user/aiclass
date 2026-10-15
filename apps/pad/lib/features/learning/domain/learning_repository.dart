@@ -11,6 +11,11 @@ abstract interface class LearningRepository {
 
   Future<void> addRecord(PracticeRecord record);
 
+  Future<PracticeRecord?> recordById(String id);
+
+  /// 活动与它应用的掌握变化在同一事务中保存。
+  Future<void> saveActivity(PracticeRecord record, Iterable<KpMastery> changes);
+
   /// 最近的作答记录，新的在前。
   Future<List<PracticeRecord>> recentRecords({int limit = 100});
 
@@ -18,5 +23,9 @@ abstract interface class LearningRepository {
   Future<Set<String>> recentProblemIds({int limit = 500});
 
   /// [since] 之后，这道题是不是已经有过一次计入学情的作答。
-  Future<bool> hasEvidenceFor(String problemId, {required DateTime since});
+  Future<bool> hasEvidenceFor(
+    String problemId, {
+    required DateTime since,
+    EvidenceKind kind = EvidenceKind.objective,
+  });
 }

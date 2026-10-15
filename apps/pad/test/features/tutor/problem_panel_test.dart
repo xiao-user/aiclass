@@ -104,7 +104,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     final card = tester.getRect(find.byType(ProblemCard));
-    expect(card.top, AppSpacing.l);
+    expect(card.top, 0, reason: '统一边距由页面工作区提供，纸面内不再套一层外边距');
     expect(
       card.bottom,
       closeTo(820 - AppSizes.fabClearance, 1),
@@ -129,7 +129,7 @@ void main() {
       ),
     );
     final card = tester.getRect(find.byType(ProblemCard));
-    expect(card.top, AppSpacing.l);
+    expect(card.top, 0, reason: '统一边距由页面工作区提供，纸面内不再套一层外边距');
     expect(card.height, lessThan(200));
     expect(find.byType(InkSurface), findsNothing, reason: '草稿纸在悬浮层里，左栏本身不画它');
   });

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_colors.dart';
 import '../app_tone.dart';
 import '../motion/flipping_book.dart';
+import '../motion/rotating_pages.dart';
 import '../tokens.dart';
 import 'app_button.dart';
 import 'app_progress.dart';
@@ -33,15 +34,26 @@ class LoadingView extends StatelessWidget {
   }
 }
 
-/// 等 AI 的整页等待（识别整页、备课）：翻页的书 + 一句说明。
+/// 等 AI 时的视觉形态；构思页片是独立动画，原翻页书的展开行为仍由 deep 控制。
+enum ThinkingVisual { book, pages }
+
+/// 等 AI 的整页等待（识别整页、备课）：动画 + 一句说明。
 ///
 /// 等了一阵还没好（约 3 秒）把 [deep] 改成 true：同一本书的书页散开成扇形继续翻，
 /// 说明文字淡入新的一句（"题目有点长，马上就好…"）。不要在每次重建时换 `key`，否则书会重新弹出来。
 /// [message] 要说清楚在做什么，不要写"加载中"。
 class ThinkingView extends StatelessWidget {
-  const ThinkingView({super.key, required this.message, this.deep = false});
+  const ThinkingView({
+    super.key,
+    required this.message,
+    this.deep = false,
+    this.visual = ThinkingVisual.book,
+    this.playing = true,
+  });
 
   final String message;
+  final ThinkingVisual visual;
+  final bool playing;
 
   /// false：书本翻页；true：展开成扇形（见 [FlippingBook.expanded]）。
   final bool deep;
@@ -55,18 +67,23 @@ class ThinkingView extends StatelessWidget {
       builder: (context, constraints) {
         // 书随窗口缩小：窄窗、字号放大、上面还有别的内容时，先让书小一点，再让文字占地方
         final room = constraints.maxHeight - context.scaled(_captionHeight);
+        final pages = visual == ThinkingVisual.pages;
+        final aspect = pages ? RotatingPages.aspect : FlippingBook.aspect;
         final size = math.min(
-          AppSizes.loadingBook,
+          pages ? AppSizes.loadingPages : AppSizes.loadingBook,
           math.max(
             AppSizes.minTouchTarget * 2,
-            math.min(constraints.maxWidth * 0.9, room / FlippingBook.aspect),
+            math.min(constraints.maxWidth * 0.9, room / aspect),
           ),
         );
         return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              FlippingBook(expanded: deep, size: size),
+              if (pages)
+                RotatingPages(size: size, playing: playing)
+              else
+                FlippingBook(expanded: deep, size: size, playing: playing),
               const SizedBox(height: AppSpacing.l),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -134,11 +151,7 @@ class EmptyView extends StatelessWidget {
               ),
               child: SizedBox.square(
                 dimension: AppIconSizes.hero,
-                child: Icon(
-                  icon,
-                  size: AppIconSizes.xl,
-                  color: colors.onContainer,
-                ),
+                child: Icon(icon, size: AppIconSizes.xl, color: colors.accent),
               ),
             ),
             const SizedBox(height: AppSpacing.l),

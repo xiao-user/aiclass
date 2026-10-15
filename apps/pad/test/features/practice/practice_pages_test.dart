@@ -16,6 +16,7 @@ import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:aiclass_pad/shared/ink/ink_models.dart';
 import 'package:aiclass_pad/shared/ink/ink_surface.dart';
 import 'package:aiclass_pad/shared/ink/scratchpad_layer.dart';
+import 'package:aiclass_pad/shared/widgets/problem_view.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -126,7 +127,7 @@ void main() {
       await h.settle(20);
 
       expect(find.text('摸底小测'), findsWidgets);
-      expect(find.textContaining('先做一组'), findsOneWidget);
+      expect(find.text('摸底小测'), findsOneWidget);
       expect(find.text('开始'), findsOneWidget);
       // 新学生没有挑战组
       expect(find.text('挑战一下'), findsNothing);
@@ -266,14 +267,14 @@ void main() {
       await h.start();
       h.go(AppRoutes.practice);
       await h.settle(20);
-      expect(find.textContaining('先做一组'), findsOneWidget);
+      expect(find.text('摸底小测'), findsOneWidget);
 
       // 比如在别处讲完了一道题：学情有了
       await h.practiced({
         'm7a-rational': List.filled(3, PracticeOutcome.independent),
       });
       await h.settle(40);
-      expect(find.textContaining('先做一组'), findsNothing);
+      expect(find.text('摸底小测'), findsNothing);
       expect(find.text('为你精选'), findsWidgets);
       await h.finish();
     });
@@ -364,7 +365,7 @@ void main() {
       await h.settle(30);
       // 回到练习首页：已经有学情，不再是摸底
       expect(find.text('为你精选'), findsWidgets);
-      expect(find.textContaining('先做一组'), findsNothing);
+      expect(find.text('摸底小测'), findsNothing);
       await h.finish();
     });
 
@@ -485,12 +486,9 @@ void main() {
   });
 
   group('草稿纸（悬浮按钮 + 弹层）', () {
-    // 作答区的页边距：横屏 左右 32、上下 24；中等窗口四边 24
-    const wideMargin = EdgeInsets.symmetric(
-      horizontal: AppSpacing.xxl,
-      vertical: AppSpacing.xl,
-    );
-    const portraitMargin = EdgeInsets.all(AppSpacing.xl);
+    // 工作区统一四边 16：内容、悬浮按钮和展开的草稿纸沿用同一边距。
+    const wideMargin = EdgeInsets.all(AppSpacing.l);
+    const portraitMargin = EdgeInsets.all(AppSpacing.l);
 
     Rect layerRect(WidgetTester tester) =>
         tester.getRect(find.byType(ScratchpadLayer));
@@ -508,6 +506,14 @@ void main() {
       expect(find.text('草稿纸'), findsOneWidget);
       expect(fab.left, layer.left + wideMargin.left);
       expect(fab.bottom, layer.bottom - wideMargin.bottom);
+      final footer = tester.getRect(find.byType(AppBottomPanel));
+      expect(footer.left, layer.left + wideMargin.left);
+      expect(footer.right, layer.right - wideMargin.right);
+      expect(
+        tester.getRect(find.byType(AppStudyLayout)).bottom - footer.bottom,
+        2 * AppSpacing.l,
+        reason: '外壳与答题面板底部各留16，与左右一致',
+      );
       expect(find.byType(InkSurface), findsNothing);
       expect(
         tester.getRect(find.text('检查')).top,
@@ -519,7 +525,7 @@ void main() {
     testWidgets('横屏：点开的弹层四边留的就是作答区的页边距，盖住题目和作答；点「收起」回去', (tester) async {
       final h = await startSession(tester);
       final layer = layerRect(tester);
-      final problem = tester.getCenter(find.byType(AppCard).first);
+      final problem = tester.getCenter(find.byType(ProblemView));
       await toggle(h);
 
       expect(panelRect(tester), wideMargin.deflateRect(layer));
@@ -672,7 +678,7 @@ void main() {
       await h.finish();
     });
 
-    testWidgets('用了提示做对：反馈条说"用提示做出来的"，进度条这一格是琥珀色（带帮助）', (tester) async {
+    testWidgets('用了提示做对：反馈条说"用提示做出来的"，进度条这一格是明黄色（带帮助）', (tester) async {
       final h = await startSession(tester);
       await tapHelp(h, '给我一个提示');
       await answerCurrent(h);

@@ -60,6 +60,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   _CameraStatus _status = _CameraStatus.initializing;
   bool _torchOn = false;
   bool _busy = false;
+
+  /// 相机拍下后的素材准备期只保留定格画面，不显示独立 loading。
+  bool _cameraShot = false;
   int _sampleIndex = 0;
 
   /// 预览所在的整块区域（预览铺满它）和相册入口：算"屏幕上看得见多少"、动画往哪里收都靠它们。
@@ -94,8 +97,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   _Scan? _scan;
   Timer? _scanClear;
 
-  /// 动画要的图最多等多久：等太久就不播了，直接进拍题讲题页。
-  static const _scanTimeout = Duration(milliseconds: 1500);
+  /// 高分辨率照片解码与实际图片处理并行，不能用 1.5 秒门槛丢弃有效过渡。
+  /// 保留上限，异常时仍能进入讲题。
+  static const _scanTimeout = Duration(seconds: 4);
 
   /// 进了拍题讲题页以后，缩略图再留多久（拍题讲题页滑进来盖住相机页之后才撤掉）。
   static const _scanLinger = Duration(milliseconds: 700);
@@ -220,7 +224,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       );
       final controller = CameraController(
         camera,
-        ResolutionPreset.veryHigh,
+        defaultTargetPlatform == TargetPlatform.iOS
+            ? ResolutionPreset.max
+            : ResolutionPreset.veryHigh,
         enableAudio: false,
         // 实时找边要读预览帧：iOS 取 BGRA（不用换算颜色），安卓取 YUV（相机原生格式）
         imageFormatGroup: defaultTargetPlatform == TargetPlatform.iOS
@@ -228,6 +234,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
             : ImageFormatGroup.yuv420,
       );
       await controller.initialize();
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await controller.setZoomLevel(1);
+      }
       // 先让相机按界面的方向取景，再显示预览：不然会先闪一下竖着的画面
       final following = await _followInterface(controller);
       if (!mounted) {
@@ -482,34 +491,68 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     if (controller == null || _busy || controller.value.isTakingPicture) return;
     // 预览里已经标出了纸张：照片上找不到时用这个位置
     final live = _live;
-    // 整张纸在屏幕上都看得见，才播扫描动画（有角在屏幕外，"收进左下角"没有意义）；
-    // 开着"减少动态效果"时不播
+    // 预览纸角不完整时改用拍下的照片找边，仍播放扫描过渡。
+    // 开着"减少动态效果"时不播。
     final plan =
         live != null &&
             !context.reduceMotion &&
             live.completeWithin(_visibleArea(controller))
-        ? _ScanPlan(live, previewAspectRatio(controller.value))
+        ? live
         : null;
+    final animate = !context.reduceMotion;
     // 拍过了：按快门拍的也算，同一张纸不会马上又被自动拍一次
     _gate.spend(live?.quad);
     _tracker.reset();
     setState(() {
       _busy = true;
+      _cameraShot = true;
       _live = null;
       _aim = _Aim.searching;
       _flash++;
     });
     try {
       final file = await controller.takePicture();
+      await _holdPreview(controller, hold: true);
       final bytes = await file.readAsBytes();
       // 原始照片不保存（capture.md「隐私」）：相机插件把照片写在缓存目录里，读出来就删掉
       await _deleteQuietly(file.path);
-      await _loadShot(bytes, live: live, plan: plan, auto: auto);
+      await _loadShot(
+        bytes,
+        live: live,
+        plan: plan,
+        animate: animate,
+        auto: auto,
+      );
     } on CameraException catch (e) {
       _log.warning('takePicture failed: ${e.code}');
       _showError();
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && identical(controller, _controller)) {
+        await _holdPreview(controller, hold: false);
+      }
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _cameraShot = false;
+        });
+      }
+    }
+  }
+
+  /// 原生暂停保留最后一帧，不增加另一套照片解码与素材等待。
+  Future<void> _holdPreview(
+    CameraController controller, {
+    required bool hold,
+  }) async {
+    try {
+      if (hold) {
+        await controller.pausePreview();
+      } else {
+        await controller.resumePreview();
+      }
+    } catch (error) {
+      // 暂停只是视觉衔接：平台不支持或相机已释放时不影响拍题。
+      _log.info('preview ${hold ? 'pause' : 'resume'} unavailable: $error');
     }
   }
 
@@ -575,7 +618,8 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   Future<void> _loadShot(
     Uint8List bytes, {
     required LiveDocument? live,
-    required _ScanPlan? plan,
+    required LiveDocument? plan,
+    required bool animate,
     required bool auto,
   }) async {
     final loading = ref
@@ -583,43 +627,55 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         .begin(bytes, CaptureSource.camera, live: live);
     var played = false;
     int? millis;
-    if (plan != null) {
+    String? skipReason = animate ? null : 'reduced_motion';
+    if (animate) {
       final watch = Stopwatch()..start();
-      final scan = await _prepareScan(bytes, plan);
+      final (scan, reason) = await _prepareScan(bytes, plan);
       millis = watch.elapsedMilliseconds;
       played = scan != null && await _play(scan);
+      skipReason = reason ?? (played ? null : 'target_unavailable');
     }
     _analytics.track('scan_result', {
       'trigger': auto ? 'auto' : 'manual',
       'played': played,
       'duration_ms': millis,
+      'skip_reason': skipReason,
     });
     await _enter(loading);
   }
 
   /// 动画要的图：照片转正后缩小，和矫正、加了文稿滤镜的纸（在 isolate 里算），再变成能画的图。
-  /// 算不出来、等太久、照片和预览对不上，都返回 null：不播动画，直接进拍题讲题页。
-  Future<_Scan?> _prepareScan(Uint8List bytes, _ScanPlan plan) async {
+  /// 预览不能用时，改用照片找边。算不出来或等太久时才跳过动画。
+  Future<(_Scan?, String?)> _prepareScan(
+    Uint8List bytes,
+    LiveDocument? document,
+  ) async {
     try {
       final preview = await _pipeline
-          .scanPreview(bytes, plan.document)
+          .scanPreview(bytes, document, detectFallback: true)
           .timeout(_scanTimeout);
-      if (preview == null) return null;
+      if (preview == null) return (null, 'no_preview');
       final photo = await decodeRawPixels(preview.photo);
       final paper = await decodeRawPixels(preview.paper);
-      return _Scan(
-        photo: photo,
-        paper: paper,
-        quad: plan.document.quad,
-        frameAspectRatio: plan.frameAspectRatio,
+      return (
+        _Scan(
+          photo: photo,
+          paper: paper,
+          quad: preview.quad,
+          frameAspectRatio: preview.photo.aspectRatio,
+        ),
+        null,
       );
     } on TimeoutException {
-      _log.info('scan preview timed out');
+      _log.info(
+        'scan preview timed out after ${_scanTimeout.inMilliseconds} ms',
+      );
+      return (null, 'timeout');
     } catch (error) {
       // 动画只是锦上添花，出错不影响拍题
       _log.info('scan preview failed: $error');
+      return (null, 'prepare_failed');
     }
-    return null;
   }
 
   /// 播放动画，等它播完；返回播没播。
@@ -817,9 +873,13 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                 ),
               ),
             ),
-            // 照片处理好之前预览暗下去；动画开始以后，由动画自己接手画面
+            // 相机准备素材时保留定格画面，直接衔接扫描；只阻止重复点击。
+            // 相册、示例导入仍有独立处理提示。
             if (_busy && _scan == null)
-              BusyOverlay(message: l10n.captureProcessing),
+              if (_cameraShot)
+                const AbsorbPointer(child: SizedBox.expand())
+              else
+                BusyOverlay(message: l10n.captureProcessing),
             if (_scan case final scan?)
               ScanResultAnimation(
                 key: ObjectKey(scan),
@@ -836,15 +896,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       ),
     );
   }
-}
-
-/// 预览里整张纸都看得见时，拍照要播的扫描动画的参数：纸在预览里的四个角，
-/// 和预览的宽高比（照片按同样的框铺在屏幕上，四个角才对得上）。
-class _ScanPlan {
-  const _ScanPlan(this.document, this.frameAspectRatio);
-
-  final LiveDocument document;
-  final double frameAspectRatio;
 }
 
 /// 正在播的（或刚播完、缩略图还留在左下角的）扫描动画：用到的两张图，和播完的信号。

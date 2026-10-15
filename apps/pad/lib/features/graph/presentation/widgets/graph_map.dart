@@ -25,7 +25,9 @@ class GraphMap extends StatefulWidget {
     required this.onSelect,
     this.onBackgroundTap,
     this.selected,
+    this.focusId,
     this.gradeFilter,
+    this.termFilter,
     this.weakOnly = false,
     this.chain = const [],
     this.chainToken = 0,
@@ -42,8 +44,12 @@ class GraphMap extends StatefulWidget {
   final VoidCallback? onBackgroundTap;
   final String? selected;
 
+  /// 初始与练习返回定位；不改变节点选择交互。
+  final String? focusId;
+
   /// 只高亮这个年级（其他淡出）；null 是全部。
   final Grade? gradeFilter;
+  final Term? termFilter;
 
   /// 只高亮薄弱的点（学习中、卡点、该复习）。
   final bool weakOnly;
@@ -88,6 +94,9 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
     if (widget.obscuredRight < old.obscuredRight) {
       // 面板收起：它多放行的那一段没了，画布平滑回到范围里
       _reveal.settle(context.motion(AppMotion.normal));
+    }
+    if (widget.focusId != old.focusId) {
+      _fittedFor = null;
     }
     if (widget.selected != old.selected && widget.selected != null) {
       _revealSelected(widget.selected!);
@@ -144,13 +153,30 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
     _reveal.cancel();
     final size = widget.layout.size;
     if (size.isEmpty || viewport.isEmpty) return;
+    var scope = Offset.zero & size;
+    final focus = widget.points[widget.focusId];
+    if (focus != null) {
+      final ids = {focus.id, ...focus.prerequisiteIds};
+      Rect? region;
+      for (final id in ids) {
+        final center = widget.layout.positions[id];
+        if (center == null) continue;
+        final rect = Rect.fromCenter(
+          center: center,
+          width: GraphLayout.columnWidth,
+          height: GraphLayout.rowHeight,
+        );
+        region = region?.expandToInclude(rect) ?? rect;
+      }
+      if (region != null) scope = region.inflate(AppSpacing.l);
+    }
     final scale = math
-        .min(viewport.width / size.width, viewport.height / size.height)
+        .min(viewport.width / scope.width, viewport.height / scope.height)
         .clamp(_minScale, 1.0);
-    final dx = (viewport.width - size.width * scale) / 2;
-    final dy = (viewport.height - size.height * scale) / 2;
+    final dx = viewport.width / 2 - scope.center.dx * scale;
+    final dy = viewport.height / 2 - scope.center.dy * scale;
     _transform.value = Matrix4.identity()
-      ..translateByDouble(dx, math.max(dy, 0), 0, 1)
+      ..translateByDouble(dx, dy, 0, 1)
       ..scaleByDouble(scale, scale, 1, 1);
   }
 
@@ -172,6 +198,11 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
     final chainSet = widget.chain.toSet();
 
     bool dimmed(KnowledgePoint p) {
+      if (selected == null &&
+          widget.termFilter != null &&
+          p.term != widget.termFilter) {
+        return true;
+      }
       if (widget.gradeFilter != null && p.grade != widget.gradeFilter) {
         return true;
       }
@@ -392,7 +423,7 @@ class _Node extends StatelessWidget {
         child: SizedBox.square(
           dimension: GraphLayout.nodeDiameter - 2 * AppSpacing.m,
           child: Icon(
-            status.icon,
+            AppIcons.filled(status.icon),
             size: AppIconSizes.m,
             color: status == KpStatus.notStarted
                 ? context.colors.onSurfaceVariant
@@ -503,6 +534,7 @@ class _EdgesPainter extends CustomPainter {
   final GraphLayout layout;
   final _EdgeColors colors;
   final String? selected;
+
   final Set<String> upstream;
   final Set<String> downstream;
   final List<String> chain;

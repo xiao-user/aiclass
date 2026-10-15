@@ -1,6 +1,7 @@
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
+import 'package:aiclass_pad/features/mistakes/data/mistake_providers.dart';
 import 'package:aiclass_pad/features/mistakes/domain/mistake_filter.dart';
 import 'package:aiclass_pad/features/mistakes/presentation/mistake_book_controller.dart';
 import 'package:aiclass_pad/features/review/presentation/review_session_page.dart';
@@ -41,10 +42,27 @@ void main() {
 
   testWidgets('有错题：主推块写几道到期，其余是全部、按知识点、按错因、最近错题；不滚动', (tester) async {
     final h = await open(tester);
-    expect(find.text('有 2 道错题到了复习时间'), findsOneWidget);
+    expect(find.text('2 道待复习'), findsOneWidget);
     expect(find.text('开始复习'), findsOneWidget);
     expect(find.text('全部错题'), findsOneWidget);
-    expect(find.text('共 3 道 · 本周新增 3 道'), findsWidgets, reason: '块里一条，顶带的胶囊一条');
+    expect(
+      find.byType(HubSummaryPanel),
+      findsOneWidget,
+      reason: '分类与最近题目共用一个中性面板',
+    );
+    expect(find.byType(HubBlock), findsNWidgets(2));
+    // 示例日期随当天移动；本周新增按实际周起点计算，不能写死成全部新增。
+    final now = h.container.read(clockProvider).now();
+    final added = h.container
+        .read(allMistakesProvider)
+        .requireValue
+        .where((e) => !e.createdAt.isBefore(now.startOfWeek))
+        .length;
+    expect(
+      find.text('共 3 道 · 本周新增 $added 道'),
+      findsOneWidget,
+      reason: '仅在顶部展示，不在块中重复',
+    );
     expect(find.text('按知识点'), findsOneWidget);
     expect(find.text('按错因'), findsOneWidget);
     expect(find.text('最近错题'), findsOneWidget);

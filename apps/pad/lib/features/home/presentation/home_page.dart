@@ -43,12 +43,15 @@ class HomePage extends ConsumerWidget {
 
     final blocks = <Widget>[
       if (session != null) _ContinueBlock(session: session),
-      const _CaptureBlock(),
-      _TodayBlock(due: due),
-      if (snapshot != null) _GraphBlock(snapshot: snapshot),
+      _CaptureBlock(showTry: showTry),
+      if (due > 0) _TodayBlock(due: due),
+      if (snapshot != null || weekly.hasData || due == 0)
+        _LearningOverview(
+          snapshot: snapshot,
+          stats: weekly,
+          reviewDone: due == 0,
+        ),
       if (recent.isNotEmpty) _MistakesBlock(latest: recent.first),
-      if (weekly.hasData) _WeeklyBlock(stats: weekly),
-      if (showTry) const _TryBlock(),
     ];
 
     return Column(
@@ -56,6 +59,7 @@ class HomePage extends ConsumerWidget {
         const _TopBar(),
         Expanded(
           child: HubMosaic(
+            arrangement: HubMosaicArrangement.centered,
             hero: step == null ? null : NextStepBlock(step: step),
             blocks: blocks.take(HubMosaic.maxBlocks).toList(),
           ),
@@ -65,7 +69,7 @@ class HomePage extends ConsumerWidget {
   }
 }
 
-/// 本周的讲题成果：讲完几道、其中几道独立完成、复习中新掌握几道。
+/// 本周成果：讲完题量、独立完成题量，以及新掌握的知识点数。
 class _Weekly {
   const _Weekly({
     required this.sessions,
@@ -90,7 +94,8 @@ _Weekly _weeklyStats(WidgetRef ref) {
           )
           .toList();
   final mastered =
-      (ref.watch(allMistakesProvider).value ?? const <MistakeEntry>[])
+      (ref.watch(learningSnapshotProvider).value?.mastery.values ??
+              const <KpMastery>[])
           .where(
             (m) => m.masteredAt != null && !m.masteredAt!.isBefore(weekStart),
           )
@@ -138,7 +143,8 @@ void _track(WidgetRef ref, String action) =>
 /// 拍题块：卡住的题拍下来，AI 一步步带着做。坞上没有拍题球，拍题的入口就在这里，
 /// 也带着手写提问和相册两个入口。
 class _CaptureBlock extends ConsumerWidget {
-  const _CaptureBlock();
+  const _CaptureBlock({required this.showTry});
+  final bool showTry;
 
   void _go(
     BuildContext context,
@@ -154,14 +160,13 @@ class _CaptureBlock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     return HubBlock(
-      hue: HubHue.teal,
+      hue: HubHue.cyan,
       icon: AppIcons.camera,
       title: l10n.homeCaptureTitle,
-      subtitle: l10n.homeCaptureSubtitle,
-      art: const AssetSlot(ArtSlots.homeCapture),
       onTap: () => _go(context, ref, 'capture', AppRoutes.capture),
       footer: Wrap(
         spacing: AppSpacing.s,
+        runSpacing: AppSpacing.s,
         children: [
           HubPill(
             icon: AppIcons.handwrite,
@@ -178,6 +183,12 @@ class _CaptureBlock extends ConsumerWidget {
               '${AppRoutes.capture}?source=gallery',
             ),
           ),
+          if (showTry)
+            HubPill(
+              icon: AppIcons.ai,
+              label: l10n.homeTryTitle,
+              onTap: () => _startDemo(context, ref),
+            ),
         ],
       ),
     );
@@ -200,20 +211,14 @@ class _ContinueBlock extends ConsumerWidget {
         _track(ref, 'continue');
         context.push(AppRoutes.tutor(session.id));
       },
-      builder: (context, inner) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          HubBlockHeader(
-            icon: AppIcons.playCircle,
-            title: l10n.homeContinueTitle,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Expanded(
-            child: ProblemSnippet(problem: session.problem, maxLines: 2),
-          ),
-          const SizedBox(height: AppSpacing.s),
-          HubPill(icon: AppIcons.play, label: l10n.homeContinueAction),
-        ],
+      icon: AppIcons.playCircle,
+      title: l10n.homeContinueTitle,
+      detail: ProblemSnippet(problem: session.problem, maxLines: 2),
+      detailMaxLines: 2,
+      footer: HubPill(
+        action: true,
+        icon: AppIcons.play,
+        label: l10n.homeContinueAction,
       ),
     );
   }
@@ -230,16 +235,17 @@ class _TodayBlock extends ConsumerWidget {
     final l10n = context.l10n;
     final done = due == 0;
     return HubBlock(
-      hue: done ? HubHue.green : HubHue.amber,
+      hue: done ? HubHue.emerald : HubHue.amber,
       icon: done ? AppIcons.done : AppIcons.review,
       title: l10n.homeTodayTask,
+      inlineHeader: true,
+      value: done ? null : due.toString(),
       subtitle: done
           ? l10n.reviewAllDoneTitle
-          : '${l10n.reviewTodayCount(due)} · ${l10n.reviewEstimate((due * secondsPerReviewItem / 60).ceil())}',
-      art: const AssetSlot(ArtSlots.homeReview),
+          : l10n.hubDueEstimate((due * secondsPerReviewItem / 60).ceil()),
       footer: done
           ? null
-          : HubPill(icon: AppIcons.play, label: l10n.reviewStart),
+          : HubPill(action: true, icon: AppIcons.play, label: l10n.reviewStart),
       onTap: done
           ? null
           : () {
@@ -250,34 +256,110 @@ class _TodayBlock extends ConsumerWidget {
   }
 }
 
-/// 我的知识图谱的一瞥：几个数字加一个入口。卡住的知识点放在这里提醒，不吓人。
-class _GraphBlock extends StatelessWidget {
-  const _GraphBlock({required this.snapshot});
-
-  final LearningSnapshot snapshot;
+/// 图谱与真实周数据合并，不为每个指标再增加彩色卡片。
+class _LearningOverview extends StatelessWidget {
+  const _LearningOverview({
+    required this.snapshot,
+    required this.stats,
+    required this.reviewDone,
+  });
+  final LearningSnapshot? snapshot;
+  final _Weekly stats;
+  final bool reviewDone;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final cold = snapshot.isEmpty;
-    final counts = snapshot.countByStatus();
-    final stuck = snapshot.stuck.length;
-    return HubBlock(
-      hue: HubHue.violet,
-      icon: AppIcons.knowledge,
-      title: l10n.homeGraphTitle,
-      subtitle: cold
-          ? l10n.homeGraphCold
-          : l10n.homeGraphSummary(
-              counts[KpStatus.mastered] ?? 0,
-              counts[KpStatus.solid] ?? 0,
-              counts[KpStatus.learning] ?? 0,
+    final cold = snapshot?.isEmpty ?? true;
+    final counts = snapshot?.countByStatus() ?? const <KpStatus, int>{};
+    final metrics = <Widget>[
+      if (stats.sessions > 0)
+        HubMetric(
+          value: stats.sessions.toString(),
+          label: l10n.homeWeeklySessions,
+        ),
+      if (stats.independent > 0)
+        HubMetric(
+          value: stats.independent.toString(),
+          label: l10n.homeWeeklyIndependent,
+        ),
+      if (stats.mastered > 0)
+        HubMetric(
+          value: stats.mastered.toString(),
+          label: l10n.homeWeeklyMastered,
+        ),
+    ];
+    return HubSummaryPanel(
+      builder: (context, inner) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (snapshot != null)
+            HubSummaryRow(
+              icon: AppIcons.textbook,
+              title: l10n.homeGraphTitle,
+              showChevron: false,
+              detail: Text(
+                l10n.homeGraphCounts(
+                  counts[KpStatus.mastered] ?? 0,
+                  counts.values.fold(0, (total, count) => total + count) -
+                      (counts[KpStatus.mastered] ?? 0),
+                ),
+                style: context.textStyles.bodyMedium?.copyWith(
+                  color: HubPalette.onHubSecondary,
+                ),
+              ),
+              onTap: () =>
+                  context.go(cold ? AppRoutes.practice : AppRoutes.graph),
             ),
-      art: const AssetSlot(ArtSlots.homeGraph),
-      footer: stuck > 0
-          ? HubPill(icon: AppIcons.alert, label: l10n.homeStuckHint(stuck))
-          : null,
-      onTap: () => context.go(cold ? AppRoutes.practice : AppRoutes.graph),
+          if ((snapshot?.stuck.length ?? 0) > 0 &&
+              inner.maxHeight >= context.scaled(AppSizes.hubBlockMinHeight))
+            HubPill(
+              icon: AppIcons.alert,
+              label: l10n.homeStuckHint(snapshot!.stuck.length),
+            ),
+          const Spacer(),
+          if (metrics.isNotEmpty &&
+              inner.maxHeight >=
+                  context.scaled(
+                    AppSizes.hubBlockMinHeight +
+                        AppSpacing.xl +
+                        ((snapshot?.stuck.length ?? 0) > 0
+                            ? AppSizes.hubPillHeight
+                            : 0) +
+                        (reviewDone
+                            ? AppFontSizes.bodySmall * 1.5 + AppSpacing.s
+                            : 0),
+                  )) ...[
+            Text(
+              l10n.homeWeeklyTitle,
+              style: context.textStyles.titleSmall?.copyWith(
+                color: HubPalette.onHub,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < metrics.length; i++) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.s),
+                  Expanded(child: metrics[i]),
+                ],
+              ],
+            ),
+          ],
+          if (reviewDone) ...[
+            const SizedBox(height: AppSpacing.s),
+            Text(
+              l10n.reviewAllDoneTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.textStyles.bodySmall?.copyWith(
+                color: HubPalette.onHubSecondary,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -293,78 +375,29 @@ class _MistakesBlock extends ConsumerWidget {
     final l10n = context.l10n;
     return HubBlock(
       hue: HubHue.coral,
+      neutral: true,
       semanticsLabel: l10n.homeRecentMistakes,
       onTap: () {
         _track(ref, 'mistake');
         context.push(AppRoutes.mistake(latest.id));
       },
-      builder: (context, inner) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          HubBlockHeader(
-            icon: AppIcons.mistakes,
-            title: l10n.homeRecentMistakes,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Expanded(child: ProblemSnippet(problem: latest.problem, maxLines: 3)),
-          const SizedBox(height: AppSpacing.s),
-          HubPill(
-            label: l10n.commonSeeAll,
-            onTap: () => context.go(AppRoutes.mistakes),
-          ),
-        ],
+      icon: AppIcons.mistakes,
+      title: l10n.homeRecentMistakes,
+      detail: ProblemSnippet(problem: latest.problem, maxLines: 3),
+      footer: HubPill(
+        action: true,
+        label: l10n.commonSeeAll,
+        onTap: () => context.go(AppRoutes.mistakes),
       ),
     );
   }
 }
 
-/// 本周进步：讲完几道、独立完成几道；"新掌握"是北极星指标，有了才突出。
-class _WeeklyBlock extends StatelessWidget {
-  const _WeeklyBlock({required this.stats});
-
-  final _Weekly stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return HubBlock(
-      hue: HubHue.green,
-      icon: AppIcons.trophy,
-      title: l10n.homeWeeklyTitle,
-      subtitle: l10n.hubWeeklySummary(stats.sessions, stats.independent),
-      art: const AssetSlot(ArtSlots.homeWeekly),
-      footer: stats.mastered > 0
-          ? HubPill(
-              icon: AppIcons.award,
-              label: l10n.hubWeeklyMastered(stats.mastered),
-            )
-          : null,
-    );
-  }
-}
-
-class _TryBlock extends ConsumerWidget {
-  const _TryBlock();
-
-  Future<void> _start(BuildContext context, WidgetRef ref) async {
-    _track(ref, 'try_demo');
-    final demo = await ref.read(demoContentProvider.future);
-    final session = await ref
-        .read(tutorSessionRepositoryProvider)
-        .create(demo.problems.first.problem);
-    if (context.mounted) await context.push(AppRoutes.tutor(session.id));
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    return HubBlock(
-      hue: HubHue.rose,
-      icon: AppIcons.ai,
-      title: l10n.homeTryTitle,
-      subtitle: l10n.homeTrySubtitle,
-      art: const AssetSlot(ArtSlots.homeTry),
-      onTap: () => _start(context, ref),
-    );
-  }
+Future<void> _startDemo(BuildContext context, WidgetRef ref) async {
+  _track(ref, 'try_demo');
+  final demo = await ref.read(demoContentProvider.future);
+  final session = await ref
+      .read(tutorSessionRepositoryProvider)
+      .create(demo.problems.first.problem);
+  if (context.mounted) await context.push(AppRoutes.tutor(session.id));
 }

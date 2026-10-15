@@ -1,22 +1,29 @@
 import 'package:flutter/painting.dart';
 
-/// 枢纽页（底部的坞里的五个页面）专用的色值：深色沉浸的背景、功能块的渐变、玻璃和胶囊。
+import 'palette.dart';
+
+/// 枢纽页（底部的坞里的五个页面）专用的色值：深色沉浸的背景、功能块的纯色、玻璃和胶囊。
 ///
 /// 页面不直接取这里的颜色：功能块传 [HubHue]，其余由 `Hub*` 组件（design_system/hub/）自己取。
 /// 枢纽页永远是深色的，不随系统的浅色 / 深色变化（和相机界面的 `AppCameraColors` 一样）。
 /// 选色的依据和对比度见 docs/product/06-hub-style.md 第 3.2、3.6 节；
-/// `test/design_system/hub_palette_test.dart` 保证每一组文字都 ≥ 4.5:1。
+/// `test/design_system/hub_palette_test.dart` 覆盖中性底、玻璃面板与胶囊的对比度。
 abstract final class HubPalette {
   // ---- 背景 ----
 
-  /// 页面底的竖向渐变（靛蓝）。白字对比度 15 / 18。
-  static const Color backdropTop = Color(0xFF1B1F58);
-  static const Color backdropBottom = Color(0xFF0E1136);
+  /// 页面底的竖向渐变（偏蓝炭灰），保持中性、不染绿。
+  static const Color backdropTop = Color(0xFF171B26);
+  static const Color backdropBottom = Color(0xFF11151F);
 
-  /// 三团模糊的光：右上紫、左下蓝、中间一点青。
-  static const Color glowViolet = Color(0xFF7C5CFF);
-  static const Color glowBlue = Color(0xFF2F6BFF);
-  static const Color glowTeal = Color(0xFF19C2C9);
+  /// 两团低亮度冷蓝光，保持背景层次，不混入绿色。
+  static const Color glowTop = Color(0xFF425B86);
+  static const Color glowBottom = Color(0xFF294C74);
+
+  /// 主块与次块的统一平涂底色。
+  static const Color highlightFill = AppPalette.brand;
+  static const Color onHighlight = AppPalette.paperWhite;
+  static const Color blockFill = Color(0xFF262B36);
+  static const Color blockAccent = AppPalette.brand;
 
   // ---- 文字 ----
 
@@ -31,8 +38,12 @@ abstract final class HubPalette {
 
   // ---- 玻璃与胶囊 ----
 
-  /// 块上的信息胶囊：黑 24% 的深色玻璃，白字对比度比块本身更高。
-  static const Color chipFill = Color(0x3D000000);
+  /// 块上的胶囊：白 24%，文字和图标统一白色。
+  static const Color chipFill = Color(0x3DFFFFFF);
+  static const Color onChip = Color(0xFF0F2434);
+
+  /// 图谱未选中筛选胶囊：黑 24%，保留原有紧凑深色呈现。
+  static const Color graphChipFill = Color(0x3D000000);
 
   /// 顶带的状态胶囊底：白 10%。
   static const Color glassFill = Color(0x1AFFFFFF);
@@ -45,11 +56,11 @@ abstract final class HubPalette {
   static const Color selectedFill = Color(0x38FFFFFF);
 
   /// 一整块深色玻璃的底：深靛蓝 55%。图谱的节点区（后层）用它，没有描边。
-  static const Color panelFill = Color(0x8C0B0E2E);
+  static const Color panelFill = Color(0xA6111622);
 
   /// 叠在画布上的前层面板的底：深靛蓝 94%，几乎不透——后面的节点透出来会和面板上的字打架。
   /// 图谱的详情面板用它，靠柔和的投影和后层分开（没有描边）。
-  static const Color overlayFill = Color(0xF00B0E2E);
+  static const Color overlayFill = Color(0xFA1B2030);
 
   /// 前层面板的投影：黑 45%。
   static const Color overlayShadow = Color(0x73000000);
@@ -63,52 +74,40 @@ abstract final class HubPalette {
 
   // ---- 行动胶囊（整屏唯一"响亮"的颜色） ----
 
-  /// 亮绿 → 青的渐变，深色字（对比度 ≥ 8.5）。
-  static const Color actionTop = Color(0xFF7BE495);
-  static const Color actionBottom = Color(0xFF34D1B2);
-  static const Color onAction = Color(0xFF06241C);
+  /// 明亮天蓝的渐变，白字，与实色按钮一致。
+  static const Color actionTop = Color(0xFF49C0F8);
+  static const Color actionBottom = Color(0xFF1CB0F6);
+  static const Color onAction = Color(0xFFFFFFFF);
 }
 
-/// 功能块的色相：每个功能一个，坞里的图标方块和对应的块同色。
-///
-/// 都是低亮度的"宝石色"：白字落在浅端也有 ≥ 5.5:1 的对比度，说明文字（86% 白）≥ 4.5:1，
-/// 夜里看一大块也不刺眼。颜色按功能固定，不按"好坏"着色（06 第 3.2 节的表）。
+/// 功能块的纯色：按入口固定，蓝色直接引用系统品牌色。
+/// 色块白字沿用用户指定的搭配；不渲染空间渐变。
 enum HubHue {
   /// 练习、下一步（品牌色）。
-  blue(Color(0xFF2E59EF), Color(0xFF1F3BAA)),
+  blue(AppPalette.brand),
 
   /// 学习（首页）、继续上次。
-  indigo(Color(0xFF4B55D6), Color(0xFF2E34A0)),
+  indigo(AppPalette.brand),
 
   /// 知识图谱、挑战。
-  violet(Color(0xFF6B4BE0), Color(0xFF4A2DAA)),
+  violet(Color(0xFF8752EB)),
 
   /// 按章节练、我的。
-  teal(Color(0xFF097378), Color(0xFF0A4E78)),
+  cyan(Color(0xFF14B8CF)),
 
   /// 本周进步、已掌握。
-  green(Color(0xFF117850), Color(0xFF0B5A3C)),
+  emerald(Color(0xFF16BCAA)),
 
-  /// 复习（"该复习了"）。
-  amber(Color(0xFF9D5509), Color(0xFF7A3F06)),
+  /// 复习。
+  amber(Color(0xFFF39A28)),
 
-  /// 错题（纠正语气，不是红色）。
-  coral(Color(0xFFB54028), Color(0xFF8A2A16)),
+  /// 错题。
+  coral(Color(0xFFD65C78)),
 
   /// 试一试、家长模式。
-  rose(Color(0xFFB6376D), Color(0xFF86224F));
+  rose(Color(0xFFB465C7));
 
-  const HubHue(this.light, this.deep);
+  const HubHue(this.fill);
 
-  /// 渐变的浅端（左上）：文字对比度按它算。
-  final Color light;
-
-  /// 渐变的深端（右下）。
-  final Color deep;
-
-  LinearGradient get gradient => LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [light, deep],
-  );
+  final Color fill;
 }

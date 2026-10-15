@@ -70,10 +70,18 @@ dev_dependencies:
   camera_platform_interface: ^2.13.0
 
 flutter:
-  uses-material-design: true
   generate: true
+  fonts:
+    - family: CentralIcons
+      fonts:
+        - asset: assets/icons/central_icons.ttf
+    - family: MaoKenTangYuan
+      fonts:
+        - asset: assets/fonts/mao_ken_tang_yuan_beta.ttf
   assets:
+    - assets/tutor/
     - assets/art/
+    - assets/navigation/
     - assets/data/
     - assets/data/textbooks/
     - assets/sounds/

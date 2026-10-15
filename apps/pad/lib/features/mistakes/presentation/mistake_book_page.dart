@@ -335,7 +335,9 @@ class MistakeListTile extends ConsumerWidget {
                 )
               else
                 TagChip(
-                  label: l10n.dueLabel(entry.review.dueAt, now),
+                  label: entry.needsEnrichment
+                      ? l10n.mistakesPendingAnswer
+                      : l10n.dueLabel(entry.review.dueAt, now),
                   icon: AppIcons.review,
                   tone: entry.isDue(now) ? AppTone.hint : AppTone.neutral,
                 ),

@@ -182,6 +182,7 @@ void main() {
       );
     await h.settle(10);
     expect(h.feedback.player.sounds, isNot(contains(AppSound.complete)));
+    expect(find.text('内容由AI生成'), findsOneWidget);
     await h.finish();
 
     final (h2, tutor2) = await open(tester);
@@ -204,6 +205,7 @@ void main() {
       );
     await h2.settle(10);
     expect(h2.feedback.player.sounds, contains(AppSound.complete));
+    expect(find.text('内容由AI生成'), findsOneWidget);
     await h2.finish();
   });
 

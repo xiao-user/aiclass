@@ -12,6 +12,18 @@ import '../support/app_harness.dart';
 
 /// 枢纽页的外壳（docs/product/06-hub-style.md）：底部的坞、两层页面、一屏装得下不滚动。
 void main() {
+  Finder dockIcon(IconData icon) => find.byKey(
+    ValueKey(
+      {
+        AppIcons.learn: HubAssets.home,
+        AppIcons.practice: HubAssets.practice,
+        AppIcons.knowledge: HubAssets.graph,
+        AppIcons.mistakes: HubAssets.mistakes,
+        AppIcons.me: HubAssets.me,
+      }[icon]!,
+    ),
+  );
+
   /// 五个枢纽页（图谱本身是一张可以平移缩放的画布，不在"不滚动"的检查里）。
   const hubs = [
     AppRoutes.home,
@@ -33,10 +45,7 @@ void main() {
       };
       double tile(IconData icon) => tester
           .getRect(
-            find.descendant(
-              of: find.byType(HubDock),
-              matching: find.byIcon(icon),
-            ),
+            find.descendant(of: find.byType(HubDock), matching: dockIcon(icon)),
           )
           .width;
       for (final (route, current) in [
@@ -151,10 +160,7 @@ void main() {
     /// 坞里某个图标方块的宽度（选中的是满尺寸，其余是 [HubDock.unselectedScale]）。
     double tile(WidgetTester tester, IconData icon) => tester
         .getRect(
-          find.descendant(
-            of: find.byType(HubDock),
-            matching: find.byIcon(icon),
-          ),
+          find.descendant(of: find.byType(HubDock), matching: dockIcon(icon)),
         )
         .width;
 

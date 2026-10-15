@@ -34,6 +34,30 @@ abstract final class AppForuiTheme {
     return FThemeData(
       debugLabel: scheme.brightness == Brightness.dark ? 'dark' : 'light',
       colors: foruiColors,
+      icons: const FIcons(
+        arrowLeft: FIcon(AppIcons.arrowBack),
+        calendar: FIcon(AppIcons.calendar),
+        check: FIcon(AppIcons.check),
+        chevronDown: FIcon(AppIcons.expandMore),
+        chevronLeft: FIcon(AppIcons.chevronLeft),
+        chevronRight: FIcon(AppIcons.chevronRight),
+        chevronUp: FIcon(AppIcons.expandLess),
+        chevronsUpDown: FIcon(AppIcons.sort),
+        circleAlert: FIcon(AppIcons.alert),
+        clock4: FIcon(AppIcons.timer),
+        ellipsis: FIcon(AppIcons.more),
+        error: FIcon(AppIcons.alert),
+        eye: FIcon(AppIcons.show),
+        eyeClosed: FIcon(AppIcons.hide),
+        gripHorizontal: FIcon(AppIcons.gripHorizontal),
+        gripVertical: FIcon(AppIcons.gripVertical),
+        loader: FIcon(AppIcons.loading),
+        loaderCircle: FIcon(AppIcons.loadingCircle),
+        loaderPinwheel: FIcon(AppIcons.loading),
+        search: FIcon(AppIcons.search),
+        userRound: FIcon(AppIcons.me),
+        x: FIcon(AppIcons.close),
+      ),
       // 触控优先：按钮、输入框、列表项都用触控尺寸，这是学生用手指和笔操作的平板 App
       touch: true,
       breakpoints: const FBreakpoints(
@@ -118,8 +142,7 @@ abstract final class AppForuiTheme {
     }
 
     final typeface = FTypeface(
-      // 不指定字体：用系统字体，汉字在各平台上都取系统自带的中文字体
-      fontFamily: _systemFont,
+      fontFamily: family ?? AppTypography.fontFamily,
       xs3: text(AppFontSizes.labelSmall - 2, 1),
       xs2: text(AppFontSizes.labelSmall - 1, 1),
       xs: text(AppFontSizes.bodySmall, 1.5),
@@ -137,9 +160,6 @@ abstract final class AppForuiTheme {
     );
     return FTypography(display: typeface, body: typeface);
   }
-
-  /// forui 要求字体族名非空，只用于记录；各字号的 `TextStyle` 里并没有指定字体族。
-  static const _systemFont = 'system';
 
   static FStyle _style(FColors colors, FTypography typography) {
     return FStyle.inherit(

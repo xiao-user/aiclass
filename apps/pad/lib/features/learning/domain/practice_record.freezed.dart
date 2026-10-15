@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PracticeRecord {
 
- String get id; String get problemId; List<String> get kpIds; PracticeOutcome get outcome; int get difficulty; ProblemType get type; PracticeSource get source; DateTime get at; String? get setId; int get durationMs; int get hintLevel;
+ String get id; String get problemId; List<String> get kpIds; PracticeOutcome get outcome; int get difficulty; ProblemType get type; PracticeSource get source; DateTime get at; String? get setId; EvidenceKind get evidenceKind; bool get evidenceApplied; bool get viaTutor; int get durationMs; int get hintLevel;
 /// Create a copy of PracticeRecord
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $PracticeRecordCopyWith<PracticeRecord> get copyWith => _$PracticeRecordCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as PracticeRecord;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PracticeRecord&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.problemId, _this.problemId) || other.problemId == _this.problemId)&&const DeepCollectionEquality().equals(other.kpIds, _this.kpIds)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.difficulty, _this.difficulty) || other.difficulty == _this.difficulty)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.at, _this.at) || other.at == _this.at)&&(identical(other.setId, _this.setId) || other.setId == _this.setId)&&(identical(other.durationMs, _this.durationMs) || other.durationMs == _this.durationMs)&&(identical(other.hintLevel, _this.hintLevel) || other.hintLevel == _this.hintLevel));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PracticeRecord&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.problemId, _this.problemId) || other.problemId == _this.problemId)&&const DeepCollectionEquality().equals(other.kpIds, _this.kpIds)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.difficulty, _this.difficulty) || other.difficulty == _this.difficulty)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.at, _this.at) || other.at == _this.at)&&(identical(other.setId, _this.setId) || other.setId == _this.setId)&&(identical(other.evidenceKind, _this.evidenceKind) || other.evidenceKind == _this.evidenceKind)&&(identical(other.evidenceApplied, _this.evidenceApplied) || other.evidenceApplied == _this.evidenceApplied)&&(identical(other.viaTutor, _this.viaTutor) || other.viaTutor == _this.viaTutor)&&(identical(other.durationMs, _this.durationMs) || other.durationMs == _this.durationMs)&&(identical(other.hintLevel, _this.hintLevel) || other.hintLevel == _this.hintLevel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PracticeRecord;
-  return Object.hash(runtimeType,_this.id,_this.problemId,const DeepCollectionEquality().hash(_this.kpIds),_this.outcome,_this.difficulty,_this.type,_this.source,_this.at,_this.setId,_this.durationMs,_this.hintLevel);
+  return Object.hash(runtimeType,_this.id,_this.problemId,const DeepCollectionEquality().hash(_this.kpIds),_this.outcome,_this.difficulty,_this.type,_this.source,_this.at,_this.setId,_this.evidenceKind,_this.evidenceApplied,_this.viaTutor,_this.durationMs,_this.hintLevel);
 }
 
 @override
 String toString() {
   final _this = this as PracticeRecord;
-  return 'PracticeRecord(id: ${_this.id}, problemId: ${_this.problemId}, kpIds: ${_this.kpIds}, outcome: ${_this.outcome}, difficulty: ${_this.difficulty}, type: ${_this.type}, source: ${_this.source}, at: ${_this.at}, setId: ${_this.setId}, durationMs: ${_this.durationMs}, hintLevel: ${_this.hintLevel})';
+  return 'PracticeRecord(id: ${_this.id}, problemId: ${_this.problemId}, kpIds: ${_this.kpIds}, outcome: ${_this.outcome}, difficulty: ${_this.difficulty}, type: ${_this.type}, source: ${_this.source}, at: ${_this.at}, setId: ${_this.setId}, evidenceKind: ${_this.evidenceKind}, evidenceApplied: ${_this.evidenceApplied}, viaTutor: ${_this.viaTutor}, durationMs: ${_this.durationMs}, hintLevel: ${_this.hintLevel})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $PracticeRecordCopyWith<$Res>  {
   factory $PracticeRecordCopyWith(PracticeRecord value, $Res Function(PracticeRecord) _then) = _$PracticeRecordCopyWithImpl;
 @useResult
 $Res call({
- String id, String problemId, List<String> kpIds, PracticeOutcome outcome, int difficulty, ProblemType type, PracticeSource source, DateTime at, String? setId, int durationMs, int hintLevel
+ String id, String problemId, List<String> kpIds, PracticeOutcome outcome, int difficulty, ProblemType type, PracticeSource source, DateTime at, String? setId, EvidenceKind evidenceKind, bool evidenceApplied, bool viaTutor, int durationMs, int hintLevel
 });
 
 
@@ -71,7 +71,7 @@ class _$PracticeRecordCopyWithImpl<$Res>
 
 /// Create a copy of PracticeRecord
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? problemId = null,Object? kpIds = null,Object? outcome = null,Object? difficulty = null,Object? type = null,Object? source = null,Object? at = null,Object? setId = freezed,Object? durationMs = null,Object? hintLevel = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? problemId = null,Object? kpIds = null,Object? outcome = null,Object? difficulty = null,Object? type = null,Object? source = null,Object? at = null,Object? setId = freezed,Object? evidenceKind = null,Object? evidenceApplied = null,Object? viaTutor = null,Object? durationMs = null,Object? hintLevel = null,}) {
   return _then(PracticeRecord(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,problemId: null == problemId ? _self.problemId : problemId // ignore: cast_nullable_to_non_nullable
@@ -82,7 +82,10 @@ as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nu
 as ProblemType,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as PracticeSource,at: null == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
 as DateTime,setId: freezed == setId ? _self.setId : setId // ignore: cast_nullable_to_non_nullable
-as String?,durationMs: null == durationMs ? _self.durationMs : durationMs // ignore: cast_nullable_to_non_nullable
+as String?,evidenceKind: null == evidenceKind ? _self.evidenceKind : evidenceKind // ignore: cast_nullable_to_non_nullable
+as EvidenceKind,evidenceApplied: null == evidenceApplied ? _self.evidenceApplied : evidenceApplied // ignore: cast_nullable_to_non_nullable
+as bool,viaTutor: null == viaTutor ? _self.viaTutor : viaTutor // ignore: cast_nullable_to_non_nullable
+as bool,durationMs: null == durationMs ? _self.durationMs : durationMs // ignore: cast_nullable_to_non_nullable
 as int,hintLevel: null == hintLevel ? _self.hintLevel : hintLevel // ignore: cast_nullable_to_non_nullable
 as int,
   ));
@@ -169,10 +172,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String problemId,  List<String> kpIds,  PracticeOutcome outcome,  int difficulty,  ProblemType type,  PracticeSource source,  DateTime at,  String? setId,  int durationMs,  int hintLevel)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String problemId,  List<String> kpIds,  PracticeOutcome outcome,  int difficulty,  ProblemType type,  PracticeSource source,  DateTime at,  String? setId,  EvidenceKind evidenceKind,  bool evidenceApplied,  bool viaTutor,  int durationMs,  int hintLevel)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PracticeRecord() when $default != null:
-return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficulty,_that.type,_that.source,_that.at,_that.setId,_that.durationMs,_that.hintLevel);case _:
+return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficulty,_that.type,_that.source,_that.at,_that.setId,_that.evidenceKind,_that.evidenceApplied,_that.viaTutor,_that.durationMs,_that.hintLevel);case _:
   return orElse();
 
 }
@@ -190,10 +193,10 @@ return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficu
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String problemId,  List<String> kpIds,  PracticeOutcome outcome,  int difficulty,  ProblemType type,  PracticeSource source,  DateTime at,  String? setId,  int durationMs,  int hintLevel)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String problemId,  List<String> kpIds,  PracticeOutcome outcome,  int difficulty,  ProblemType type,  PracticeSource source,  DateTime at,  String? setId,  EvidenceKind evidenceKind,  bool evidenceApplied,  bool viaTutor,  int durationMs,  int hintLevel)  $default,) {final _that = this;
 switch (_that) {
 case _PracticeRecord():
-return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficulty,_that.type,_that.source,_that.at,_that.setId,_that.durationMs,_that.hintLevel);case _:
+return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficulty,_that.type,_that.source,_that.at,_that.setId,_that.evidenceKind,_that.evidenceApplied,_that.viaTutor,_that.durationMs,_that.hintLevel);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -210,10 +213,10 @@ return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficu
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String problemId,  List<String> kpIds,  PracticeOutcome outcome,  int difficulty,  ProblemType type,  PracticeSource source,  DateTime at,  String? setId,  int durationMs,  int hintLevel)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String problemId,  List<String> kpIds,  PracticeOutcome outcome,  int difficulty,  ProblemType type,  PracticeSource source,  DateTime at,  String? setId,  EvidenceKind evidenceKind,  bool evidenceApplied,  bool viaTutor,  int durationMs,  int hintLevel)?  $default,) {final _that = this;
 switch (_that) {
 case _PracticeRecord() when $default != null:
-return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficulty,_that.type,_that.source,_that.at,_that.setId,_that.durationMs,_that.hintLevel);case _:
+return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficulty,_that.type,_that.source,_that.at,_that.setId,_that.evidenceKind,_that.evidenceApplied,_that.viaTutor,_that.durationMs,_that.hintLevel);case _:
   return null;
 
 }
@@ -225,7 +228,7 @@ return $default(_that.id,_that.problemId,_that.kpIds,_that.outcome,_that.difficu
 @JsonSerializable()
 
 class _PracticeRecord implements PracticeRecord {
-  const _PracticeRecord({required this.id, required this.problemId, required  List<String> kpIds, required this.outcome, required this.difficulty, required this.type, required this.source, required this.at, this.setId, this.durationMs = 0, this.hintLevel = 0}): _kpIds = kpIds;
+  const _PracticeRecord({required this.id, required this.problemId, required  List<String> kpIds, required this.outcome, required this.difficulty, required this.type, required this.source, required this.at, this.setId, this.evidenceKind = EvidenceKind.objective, this.evidenceApplied = true, this.viaTutor = false, this.durationMs = 0, this.hintLevel = 0}): _kpIds = kpIds;
   factory _PracticeRecord.fromJson(Map<String, dynamic> json) => _$PracticeRecordFromJson(json);
 
 @override final  String id;
@@ -243,6 +246,9 @@ class _PracticeRecord implements PracticeRecord {
 @override final  PracticeSource source;
 @override final  DateTime at;
 @override final  String? setId;
+@override@JsonKey() final  EvidenceKind evidenceKind;
+@override@JsonKey() final  bool evidenceApplied;
+@override@JsonKey() final  bool viaTutor;
 @override@JsonKey() final  int durationMs;
 @override@JsonKey() final  int hintLevel;
 
@@ -259,18 +265,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PracticeRecord&&(identical(other.id, id) || other.id == id)&&(identical(other.problemId, problemId) || other.problemId == problemId)&&const DeepCollectionEquality().equals(other.kpIds, _kpIds)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty)&&(identical(other.type, type) || other.type == type)&&(identical(other.source, source) || other.source == source)&&(identical(other.at, at) || other.at == at)&&(identical(other.setId, setId) || other.setId == setId)&&(identical(other.durationMs, durationMs) || other.durationMs == durationMs)&&(identical(other.hintLevel, hintLevel) || other.hintLevel == hintLevel));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PracticeRecord&&(identical(other.id, id) || other.id == id)&&(identical(other.problemId, problemId) || other.problemId == problemId)&&const DeepCollectionEquality().equals(other.kpIds, _kpIds)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty)&&(identical(other.type, type) || other.type == type)&&(identical(other.source, source) || other.source == source)&&(identical(other.at, at) || other.at == at)&&(identical(other.setId, setId) || other.setId == setId)&&(identical(other.evidenceKind, evidenceKind) || other.evidenceKind == evidenceKind)&&(identical(other.evidenceApplied, evidenceApplied) || other.evidenceApplied == evidenceApplied)&&(identical(other.viaTutor, viaTutor) || other.viaTutor == viaTutor)&&(identical(other.durationMs, durationMs) || other.durationMs == durationMs)&&(identical(other.hintLevel, hintLevel) || other.hintLevel == hintLevel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,problemId,const DeepCollectionEquality().hash(_kpIds),outcome,difficulty,type,source,at,setId,durationMs,hintLevel);
+    return Object.hash(runtimeType,id,problemId,const DeepCollectionEquality().hash(_kpIds),outcome,difficulty,type,source,at,setId,evidenceKind,evidenceApplied,viaTutor,durationMs,hintLevel);
 }
 
 @override
 String toString() {
-    return 'PracticeRecord(id: $id, problemId: $problemId, kpIds: $kpIds, outcome: $outcome, difficulty: $difficulty, type: $type, source: $source, at: $at, setId: $setId, durationMs: $durationMs, hintLevel: $hintLevel)';
+    return 'PracticeRecord(id: $id, problemId: $problemId, kpIds: $kpIds, outcome: $outcome, difficulty: $difficulty, type: $type, source: $source, at: $at, setId: $setId, evidenceKind: $evidenceKind, evidenceApplied: $evidenceApplied, viaTutor: $viaTutor, durationMs: $durationMs, hintLevel: $hintLevel)';
 }
 
 
@@ -281,7 +287,7 @@ abstract mixin class _$PracticeRecordCopyWith<$Res> implements $PracticeRecordCo
   factory _$PracticeRecordCopyWith(_PracticeRecord value, $Res Function(_PracticeRecord) _then) = __$PracticeRecordCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String problemId, List<String> kpIds, PracticeOutcome outcome, int difficulty, ProblemType type, PracticeSource source, DateTime at, String? setId, int durationMs, int hintLevel
+ String id, String problemId, List<String> kpIds, PracticeOutcome outcome, int difficulty, ProblemType type, PracticeSource source, DateTime at, String? setId, EvidenceKind evidenceKind, bool evidenceApplied, bool viaTutor, int durationMs, int hintLevel
 });
 
 
@@ -298,7 +304,7 @@ class __$PracticeRecordCopyWithImpl<$Res>
 
 /// Create a copy of PracticeRecord
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? problemId = null,Object? kpIds = null,Object? outcome = null,Object? difficulty = null,Object? type = null,Object? source = null,Object? at = null,Object? setId = freezed,Object? durationMs = null,Object? hintLevel = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? problemId = null,Object? kpIds = null,Object? outcome = null,Object? difficulty = null,Object? type = null,Object? source = null,Object? at = null,Object? setId = freezed,Object? evidenceKind = null,Object? evidenceApplied = null,Object? viaTutor = null,Object? durationMs = null,Object? hintLevel = null,}) {
   return _then(_PracticeRecord(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,problemId: null == problemId ? _self.problemId : problemId // ignore: cast_nullable_to_non_nullable
@@ -309,7 +315,10 @@ as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nu
 as ProblemType,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as PracticeSource,at: null == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
 as DateTime,setId: freezed == setId ? _self.setId : setId // ignore: cast_nullable_to_non_nullable
-as String?,durationMs: null == durationMs ? _self.durationMs : durationMs // ignore: cast_nullable_to_non_nullable
+as String?,evidenceKind: null == evidenceKind ? _self.evidenceKind : evidenceKind // ignore: cast_nullable_to_non_nullable
+as EvidenceKind,evidenceApplied: null == evidenceApplied ? _self.evidenceApplied : evidenceApplied // ignore: cast_nullable_to_non_nullable
+as bool,viaTutor: null == viaTutor ? _self.viaTutor : viaTutor // ignore: cast_nullable_to_non_nullable
+as bool,durationMs: null == durationMs ? _self.durationMs : durationMs // ignore: cast_nullable_to_non_nullable
 as int,hintLevel: null == hintLevel ? _self.hintLevel : hintLevel // ignore: cast_nullable_to_non_nullable
 as int,
   ));

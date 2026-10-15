@@ -59,7 +59,7 @@ typedef _Progress =
 /// 按钮样式的唯一来源：[AppButton]、[AppIconButton] 和 forui 主题里的按钮样式都从这里取，
 /// 所以即使有第三方组件里出现 forui 的按钮，外观也一致。
 abstract final class AppButtonStyles {
-  static const ShapeBorder _shape = AppShapes.control;
+  static const ShapeBorder _shape = AppShapes.button;
 
   /// 某个 外观 + 语气 组合的（底色, 文字色）。底色为 null 表示透明。
   static (Color?, Color) colorsOf({
@@ -70,13 +70,13 @@ abstract final class AppButtonStyles {
   }) {
     final t = AppToneColors.resolve(tone, scheme, colors);
     return switch (kind) {
-      AppButtonKind.filled => (t.solid, t.onSolid ?? t.onContainer),
-      AppButtonKind.tonal => (t.container, t.onContainer),
+      AppButtonKind.filled => (t.solid ?? t.marker, AppPalette.paperWhite),
+      AppButtonKind.tonal => (t.container, colors.brandFill),
       AppButtonKind.outlined || AppButtonKind.text => (
-        null,
+        kind == AppButtonKind.outlined ? scheme.surfaceContainerLowest : null,
         switch (tone) {
-          // 品牌蓝直接放在页面底色上作文字，对比度 ≥ 4.5（测试保证）
-          AppTone.brand => scheme.primary,
+          // 品牌按钮前景使用主题天蓝，遵循用户指定的视觉。
+          AppTone.brand => colors.brandFill,
           AppTone.danger => scheme.error,
           _ => t.onContainer,
         },
@@ -161,8 +161,9 @@ abstract final class AppButtonStyles {
     final BorderSide side = kind == AppButtonKind.outlined
         ? BorderSide(
             color: tone == AppTone.brand || tone == AppTone.neutral
-                ? scheme.outline
+                ? scheme.outlineVariant
                 : toneColors.accent,
+            width: AppSizes.borderStrong,
           )
         : BorderSide.none;
     final ShapeBorder idleShape = AppShapes.withSide(shape, side);
@@ -300,13 +301,7 @@ class AppButton extends StatelessWidget {
     this.size,
     this.expand = false,
     this.loading = false,
-  }) : assert((label != null) != (child != null), 'label 和 child 必须且只能传一个'),
-       assert(
-         kind != AppButtonKind.filled ||
-             tone == AppTone.brand ||
-             tone == AppTone.danger,
-         '实心按钮只能是 brand 或 danger；其他语气请用 tonal',
-       );
+  }) : assert((label != null) != (child != null), 'label 和 child 必须且只能传一个');
 
   const AppButton.primary({
     Key? key,
@@ -512,18 +507,23 @@ class AppButton extends StatelessWidget {
       onTap: loading ? null : onPressed,
       child: guarded,
     );
-    // 实心和浅底按钮有"底边"，按下时下沉、松手弹回（有分量的按压）
+    // 实心、浅底和描边按钮有"底边"，按下时下沉、松手弹回（有分量的按压）
     final (background, _) = AppButtonStyles.colorsOf(
       scheme: Theme.of(context).colorScheme,
       colors: Theme.of(context).extension<AppColors>()!,
       kind: kind,
       tone: tone,
     );
-    final chunky = kind == AppButtonKind.filled || kind == AppButtonKind.tonal;
+    final chunky = kind != AppButtonKind.text;
     final pressable = chunky && background != null
         ? PressDepth(
             enabled: onPressed != null,
-            edgeColor: edgeOf(background),
+            shape: AppShapes.button,
+            edgeColor: kind == AppButtonKind.outlined
+                ? context.colors.outlineVariant
+                : kind == AppButtonKind.filled
+                ? context.tone(tone).edge ?? edgeOf(background)
+                : edgeOf(background),
             child: padded,
           )
         : padded;
@@ -579,7 +579,10 @@ class AppIconButton extends StatelessWidget {
     final disabledBg = AppButtonStyles.disabledBackground(scheme);
 
     // (底色, 图标色, 禁用底色, 禁用图标色)
-    final (Color?, Color, Color?, Color) palette = switch (kind) {
+    final effectiveKind = selected && kind == AppIconButtonKind.standard
+        ? AppIconButtonKind.tonal
+        : kind;
+    final (Color?, Color, Color?, Color) palette = switch (effectiveKind) {
       AppIconButtonKind.standard => (
         null,
         scheme.onSurfaceVariant,
@@ -588,13 +591,13 @@ class AppIconButton extends StatelessWidget {
       ),
       AppIconButtonKind.tonal => (
         scheme.primaryContainer,
-        scheme.onPrimaryContainer,
+        context.appColors.brandFill,
         disabledBg,
         disabledFg,
       ),
       AppIconButtonKind.filled => (
-        scheme.primary,
-        scheme.onPrimary,
+        context.appColors.brandFill,
+        context.appColors.onBrandFill,
         disabledBg,
         disabledFg,
       ),

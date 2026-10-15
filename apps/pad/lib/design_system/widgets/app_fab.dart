@@ -12,7 +12,7 @@ import 'app_button.dart';
 /// - [AppFab.extended]：图标 + 文字，高 56
 /// - [AppFab.large]：只有图标的方块，[AppSizes.fabLarge] 见方
 /// - [AppFab.small]：只有图标的方块，[AppSizes.minTouchTarget] 见方（"回到最新"这类附属操作）
-/// - [AppFab.quiet]：图标 + 文字，高 56，**浅品牌底 + 品牌色字**，带轻阴影。随时可以点开、
+/// - [AppFab.quiet]：图标 + 文字，高 56，**浅品牌底 + 品牌色字**，默认带轻阴影（草稿纸入口关闭）。随时可以点开、
 ///   但不是这一屏要做的事（草稿纸）：不抢主按钮；和其他悬浮按钮一样不出声、没有触感
 class AppFab extends StatelessWidget {
   const AppFab.extended({
@@ -30,8 +30,8 @@ class AppFab extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.elevated = true,
   }) : tooltip = null,
-       elevated = true,
        _kind = _FabKind.extended,
        _quiet = true;
 

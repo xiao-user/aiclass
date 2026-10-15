@@ -4,10 +4,12 @@ import 'dart:io';
 import 'package:aiclass_pad/app/router/app_router.dart';
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/analytics/analytics.dart';
+import 'package:aiclass_pad/core/error/app_exception.dart';
 import 'package:aiclass_pad/core/platform/interface_orientation.dart';
 import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/capture/data/frame_sampler.dart';
+import 'package:aiclass_pad/features/capture/data/image_pipeline.dart';
 import 'package:aiclass_pad/features/capture/data/live_document_detector.dart';
 import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
 import 'package:aiclass_pad/features/capture/presentation/widgets/scan_result_animation.dart';
@@ -24,14 +26,13 @@ import '../../design_system/design_harness.dart';
 import '../../support/app_harness.dart';
 
 /// 相机页（capture.md「方向与画面」「自动扫描」）：用假相机和假的实时找边顶替真的，
-/// 从打开相机一直点到拍题讲题页，看页面自己的那部分逻辑：方向跟着界面、预览铺满、
+/// 从打开相机一直点到拍题讲题页，看页面自己的那部分逻辑：方向跟着界面、满屏取景、
 /// 拿稳自动拍、扫描动画、不重复拍。
 void main() {
   /// 默认的相机平台（第一次要用时才取：创建它要先有 binding）。
   CameraPlatform? originalPlatform;
 
-  /// 纸在预览里的位置：整张在画面里，也在屏幕上看得见的范围里（预览铺满 1180×820 的屏幕，
-  /// 16:9 的画面左右各裁掉约 9.5%），占画面约三分之一。
+  /// 纸在预览里的位置：整张在满屏取景里，占画面约三分之一。
   const paper = Quad(
     Offset(0.30, 0.10),
     Offset(0.70, 0.13),
@@ -39,12 +40,12 @@ void main() {
     Offset(0.28, 0.87),
   );
 
-  /// 纸的左边两个角落在被裁掉的那一条里：整帧里是全的，屏幕上看不全。
+  /// 纸的上边两个角在整帧内，但落在 4:3 满屏预览裁掉的上沿里。
   const cutOff = Quad(
-    Offset(0.05, 0.10),
-    Offset(0.70, 0.13),
+    Offset(0.30, 0.02),
+    Offset(0.70, 0.03),
     Offset(0.72, 0.90),
-    Offset(0.04, 0.87),
+    Offset(0.28, 0.87),
   );
 
   late Directory directory;
@@ -91,6 +92,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(1180, 820),
     bool autoScan = true,
+    ImagePipeline? pipeline,
   }) async {
     originalPlatform ??= CameraPlatform.instance;
     CameraPlatform.instance = camera;
@@ -98,6 +100,7 @@ void main() {
     await h.start(
       size: size,
       overrides: [
+        if (pipeline != null) imagePipelineProvider.overrideWithValue(pipeline),
         liveDocumentDetectorProvider.overrideWithValue(detector),
         interfaceOrientationSourceProvider.overrideWithValue(interface),
         clockProvider.overrideWithValue(clock),
@@ -158,28 +161,46 @@ void main() {
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('预览铺满整个屏幕，不留黑边：16:9 的画面放大到盖住 1180×820，多出来的两边裁掉', (tester) async {
+  testWidgets('iOS 4:3、1× 铺满屏幕，仅裁掉上下少量画面', (tester) async {
     await open(tester);
     final preview = tester.getRect(find.byType(CameraPreview));
     final screen = Offset.zero & tester.view.physicalSize;
-    expect(preview.top, closeTo(0, 0.5));
-    expect(preview.bottom, closeTo(screen.bottom, 0.5));
-    expect(preview.left, lessThan(0));
-    expect(preview.right, greaterThan(screen.right));
-    expect(preview.width / preview.height, closeTo(16 / 9, 0.01));
+    expect(camera.resolution, ResolutionPreset.max);
+    expect(camera.zoomLevels, [1.0]);
+    expect(preview.left, closeTo(screen.left, 0.5));
+    expect(preview.right, closeTo(screen.right, 0.5));
+    expect(preview.top, lessThan(screen.top));
+    expect(preview.bottom, greaterThan(screen.bottom));
+    expect(preview.height / screen.height, closeTo(1.0793, 0.002));
+    expect(preview.width / preview.height, closeTo(4 / 3, 0.01));
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('竖屏：画面是竖的（9:16），一样铺满', (tester) async {
+  testWidgets('竖屏 3:4 同样铺满屏幕，不留黑边', (tester) async {
     interface.current = DeviceOrientation.portraitUp;
     await open(tester, size: const Size(820, 1180));
     final preview = tester.getRect(find.byType(CameraPreview));
     final screen = Offset.zero & tester.view.physicalSize;
-    expect(preview.left, lessThanOrEqualTo(0.5));
-    expect(preview.right, greaterThanOrEqualTo(screen.right - 0.5));
-    expect(preview.top, lessThan(0));
-    expect(preview.bottom, greaterThan(screen.bottom));
-    expect(preview.height / preview.width, closeTo(16 / 9, 0.01));
+    expect(preview.left, lessThan(screen.left));
+    expect(preview.right, greaterThan(screen.right));
+    expect(preview.top, closeTo(screen.top, 0.5));
+    expect(preview.bottom, closeTo(screen.bottom, 0.5));
+    expect(preview.height / preview.width, closeTo(4 / 3, 0.01));
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('旧预览曾裁掉的左侧纸角，现在可见且可自动拍', (tester) async {
+    detector.quad = const Quad(
+      Offset(0.05, 0.10),
+      Offset(0.70, 0.13),
+      Offset(0.72, 0.90),
+      Offset(0.04, 0.87),
+    );
+    await open(tester);
+    expect(find.text(holding), findsOneWidget);
+    await run(tester, 60, until: () => camera.pictures > 0);
+    expect(camera.pictures, 1);
+    await run(tester, 120, until: () => !onCamera(), real: slow);
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -211,6 +232,8 @@ void main() {
     await run(tester, 80, until: onCamera);
     expect(onCamera(), isTrue);
     await run(tester, 80);
+    expect(camera.previewPaused, isFalse);
+    expect(camera.resumes, 1);
     expect(camera.pictures, 1);
 
     // 纸拿走再放回来：重新准备好，又拍一次。框要先消失（QuadTracker 还留 0.5 秒），
@@ -235,9 +258,77 @@ void main() {
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('纸有角落在屏幕上看不见的那一条里：提示"把整页拍进来"，不自动拍；按快门拍照，不播动画，直接进拍题讲题页', (
-    tester,
-  ) async {
+  testWidgets('动画素材超过原来的 1.5 秒门槛：自动拍后仍先播扫描，再进入识别', (tester) async {
+    final pipeline = _HeldScanPipeline();
+    await open(tester, pipeline: pipeline);
+    await run(tester, 60, until: () => camera.pictures > 0);
+    await run(tester, 36);
+    expect(onCamera(), isTrue, reason: '素材晚一点准备好，不应直接跳到识别');
+    expect(animating(), isFalse);
+    expect(find.byType(BusyOverlay), findsNothing);
+    expect(find.text('正在处理'), findsNothing);
+    expect(camera.previewPaused, isTrue);
+    await tester.tap(shutter, warnIfMissed: false);
+    await run(tester, 2);
+    expect(camera.pictures, 1, reason: '准备期间仍阻止重复拍照');
+    pipeline.release.complete();
+    await run(tester, 80, until: animating, real: slow);
+    expect(animating(), isTrue);
+    expect(onCamera(), isTrue);
+    await run(tester, 120, until: () => !onCamera(), real: slow);
+    final result = events.named('scan_result').single;
+    expect(result['played'], isTrue);
+    expect(result['skip_reason'], isNull);
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('平台不能暂停预览：没有前置 loading，仍正常播放扫描过渡', (tester) async {
+    final pipeline = _HeldScanPipeline();
+    camera.pauseUnsupported = true;
+    await open(tester, pipeline: pipeline);
+    await run(tester, 60, until: () => camera.pictures > 0);
+    await run(tester, 10);
+    expect(find.byType(BusyOverlay), findsNothing);
+    expect(camera.previewPaused, isFalse);
+    pipeline.release.complete();
+    await run(tester, 80, until: animating, real: slow);
+    expect(animating(), isTrue);
+    await run(tester, 120, until: () => !onCamera(), real: slow);
+    expect(h.location, AppRoutes.solve);
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('实际图片处理失败：恢复预览，留在相机，不留下 loading 或定格状态', (tester) async {
+    final pipeline = _HeldScanPipeline()..prepareFails = true;
+    await open(tester, pipeline: pipeline);
+    await run(tester, 60, until: () => camera.pictures > 0);
+    await run(tester, 10);
+    expect(camera.previewPaused, isTrue);
+    pipeline.release.complete();
+    await run(tester, 80, until: animating, real: slow);
+    await run(tester, 120, until: () => !camera.previewPaused, real: slow);
+    expect(onCamera(), isTrue);
+    expect(camera.previewPaused, isFalse);
+    expect(camera.resumes, 1);
+    expect(find.byType(BusyOverlay), findsNothing);
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('动画素材一直没好：4 秒后安全进入识别，并记录 timeout', (tester) async {
+    final pipeline = _HeldScanPipeline();
+    await open(tester, pipeline: pipeline);
+    await run(tester, 60, until: () => camera.pictures > 0);
+    await run(tester, 120, until: () => !onCamera());
+    expect(h.location, AppRoutes.solve);
+    expect(animating(), isFalse);
+    final result = events.named('scan_result').single;
+    expect(result['played'], isFalse);
+    expect(result['skip_reason'], 'timeout');
+    pipeline.release.complete();
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('纸角落在满屏裁切区域：不自动拍；手动拍后在照片重新找边并播扫描动画', (tester) async {
     detector.quad = cutOff;
     await open(tester);
     await run(tester, 40);
@@ -245,13 +336,32 @@ void main() {
     expect(camera.pictures, 0);
 
     await tester.tap(shutter);
+    await run(tester, 80, until: animating, real: slow);
+    expect(find.byType(ScanResultAnimation), findsOneWidget);
     await run(tester, 120, until: () => !onCamera(), real: slow);
     expect(camera.pictures, 1);
     expect(find.byType(ScanResultAnimation), findsNothing);
     expect(h.location, AppRoutes.solve);
     final result = events.named('scan_result').single;
     expect(result['trigger'], 'manual');
-    expect(result['played'], isFalse);
+    expect(result['played'], isTrue);
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('预览没有纸角：手动拍后从实际照片找边，仍播放扫描过渡', (tester) async {
+    detector.quad = null;
+    await open(tester, autoScan: false);
+    await tester.tap(shutter);
+    await run(tester, 80, until: animating, real: slow);
+    expect(find.byType(ScanResultAnimation), findsOneWidget);
+    final scan = tester.widget<ScanResultAnimation>(
+      find.byType(ScanResultAnimation),
+    );
+    expect(scan.quad.farthestFrom(paper), lessThan(0.04));
+    expect(scan.frameAspectRatio, closeTo(4 / 3, 0.01));
+    await run(tester, 120, until: () => !onCamera(), real: slow);
+    expect(h.location, AppRoutes.solve);
+    expect(events.named('scan_result').single['played'], isTrue);
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -300,6 +410,7 @@ void main() {
     expect(find.byType(ScanResultAnimation), findsNothing);
     expect(h.location, AppRoutes.solve);
     expect(events.named('scan_result').single['played'], isFalse);
+    expect(events.named('scan_result').single['skip_reason'], 'reduced_motion');
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }
@@ -312,9 +423,9 @@ Quad _shifted(Quad q, double dx) => Quad(
   q.bottomLeft + Offset(dx, 0),
 );
 
-/// 一张 16:9 的照片：深色桌面上斜放着一张纸，纸上有几行字。
+/// 一张 4:3 的照片：深色桌面上斜放着一张纸，纸上有几行字。
 Uint8List _photograph(Quad paper) {
-  const width = 640, height = 360;
+  const width = 640, height = 480;
   final photo = img.Image(width: width, height: height)
     ..clear(img.ColorRgb8(50, 55, 60));
   final c = [
@@ -380,11 +491,11 @@ class _FakeDetector extends LiveDocumentDetector {
   Future<LiveDetection?> detect(
     CameraFrame frame, {
     required int quarterTurns,
-  }) async => LiveDetection(quad, aspectRatio: 16 / 9);
+  }) async => LiveDetection(quad, aspectRatio: 4 / 3);
 }
 
-/// 假相机：不碰硬件，记下页面对它做了什么。预览 1920×1080，预览帧是一小块 BGRA，
-/// 拍照给出一张 16:9 的照片（写在临时目录里，和真的相机插件一样）。
+/// 假相机：不碰硬件，记下页面对它做了什么。预览 4032×3024，预览帧是一小块 BGRA，
+/// 拍照给出一张 4:3 的照片（写在临时目录里，和真的相机插件一样）。
 class _FakeCamera extends CameraPlatform {
   _FakeCamera(this.directory, this.photo);
 
@@ -394,6 +505,11 @@ class _FakeCamera extends CameraPlatform {
   /// 页面让相机锁定过的方向，按先后。
   final locked = <DeviceOrientation>[];
   var pictures = 0;
+  bool previewPaused = false;
+  bool pauseUnsupported = false;
+  var resumes = 0;
+  ResolutionPreset? resolution;
+  final zoomLevels = <double>[];
 
   /// 最近一张照片写在哪。
   String? lastPath;
@@ -413,7 +529,10 @@ class _FakeCamera extends CameraPlatform {
   Future<int> createCameraWithSettings(
     CameraDescription camera,
     MediaSettings mediaSettings,
-  ) async => 1;
+  ) async {
+    resolution = mediaSettings.resolutionPreset;
+    return 1;
+  }
 
   @override
   Future<void> initializeCamera(
@@ -423,8 +542,8 @@ class _FakeCamera extends CameraPlatform {
     _initialized.add(
       CameraInitializedEvent(
         cameraId,
-        1920,
-        1080,
+        4032,
+        3024,
         ExposureMode.auto,
         false,
         FocusMode.auto,
@@ -453,6 +572,18 @@ class _FakeCamera extends CameraPlatform {
     int cameraId,
     DeviceOrientation orientation,
   ) async => locked.add(orientation);
+
+  @override
+  Future<void> pausePreview(int cameraId) async {
+    if (pauseUnsupported) throw UnimplementedError('pausePreview');
+    previewPaused = true;
+  }
+
+  @override
+  Future<void> resumePreview(int cameraId) async {
+    previewPaused = false;
+    resumes++;
+  }
 
   @override
   Future<XFile> takePicture(int cameraId) async {
@@ -501,8 +632,39 @@ class _FakeCamera extends CameraPlatform {
   }
 
   @override
+  Future<void> setZoomLevel(int cameraId, double zoom) async =>
+      zoomLevels.add(zoom);
+
+  @override
   Future<void> setFlashMode(int cameraId, FlashMode mode) async {}
 
   @override
   Future<void> dispose(int cameraId) async {}
+}
+
+/// 控制动画素材的到达时间，实际识别处理仍使用真实图片管线。
+class _HeldScanPipeline extends ImagePipeline {
+  final release = Completer<void>();
+  bool prepareFails = false;
+
+  @override
+  Future<PreparedImage> prepare(Uint8List raw, {bool detectDocument = false}) {
+    if (prepareFails) throw const UnknownException('test prepare failure');
+    return super.prepare(raw, detectDocument: detectDocument);
+  }
+
+  @override
+  Future<ScanPreview?> scanPreview(
+    Uint8List raw,
+    LiveDocument? document, {
+    bool detectFallback = false,
+  }) async {
+    final preview = await super.scanPreview(
+      raw,
+      document,
+      detectFallback: detectFallback,
+    );
+    await release.future;
+    return preview;
+  }
 }

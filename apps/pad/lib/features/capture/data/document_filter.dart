@@ -5,26 +5,26 @@ import 'package:image/image.dart' as img;
 
 /// 文稿滤镜（capture.md「设备端处理」）：把拍下的纸变成白底黑字，去掉阴影和底色渐变。
 ///
-/// 不是硬二值化：笔画的深浅、边缘的抗锯齿、铅笔字都保留，只是纸全白、字更黑。
+/// 自然灰度文稿：去阴影、净化纸面，保留笔画深浅、抗锯齿和铅笔字，避免强黑白效果。
 /// 纯 Dart，所有平台一样；耗时和像素数成正比（100 万像素约几十毫秒，要放进 isolate）。
 ///
 /// 做法：
 /// 1. 每一小块纸取偏亮的那一档当作这块纸本来的亮度（字再密也拉不低它），平滑成一张"底色图"
 /// 2. 原图除以底色图：阴影、台灯的亮暗渐变都变成 1，字是 1 以下的数
-/// 3. 按黑点、白点拉开色阶：白点以上全白（纸纹、噪点消失），黑点以下全黑，中间平滑过渡
+/// 3. 温和拉开色阶：只把很深的笔画压黑，保留中灰笔画、边缘和细线的连续过渡
 /// 4. 字很淡的照片（拍糊了、分辨率低、铅笔字）：最暗的 1% 像素也只比纸暗一小截，按同一个黑点拉，
-///    字会发灰、细笔画洗掉。这时把黑点提到 [faintBlackPoint]，并在拉色阶前先做一次 3×3 模糊
-///    压住黑点提高后冒出来的纸面麻点；程度按字有多淡连续变化，字够黑的清晰照片完全不动
+///    字会发灰。这时适度提高黑点到 [faintBlackPoint]，先做最多 35% 的 3×3 去噪混合，
+///    限制噪点同时保住细笔画；程度按字有多淡连续变化，字够黑时不做淡字处理
 ///
 /// 大块的深色（粗黑线框、黑色实心块）不当成纸的底色：底色图有个下限（整张纸亮度的
 /// [floor] 倍），低于它的地方按下限算，实心块仍然是黑的；纸上的阴影一般没有这么深。
 class DocumentFilter {
   const DocumentFilter({
-    this.blackPoint = 0.5,
-    this.whitePoint = 0.92,
+    this.blackPoint = 0.25,
+    this.whitePoint = 0.96,
     this.percentile = 0.9,
     this.floor = 0.55,
-    this.faintBlackPoint = 0.72,
+    this.faintBlackPoint = 0.5,
     this.clearInk = 0.5,
     this.faintInk = 0.7,
   }) : assert(faintInk > clearInk),
@@ -44,7 +44,7 @@ class DocumentFilter {
   /// 底色图的下限，按整张纸亮度的比例。
   final double floor;
 
-  /// 字很淡的照片用的黑点：最暗的字也只比纸暗三成时，要把它拉成黑的，不然字发灰。
+  /// 淡字增强的黑点上限：保留深浅，不把铅笔字和边缘都压成纯黑。
   final double faintBlackPoint;
 
   /// 最暗的 1% 像素比纸暗到这个比例以下，算字清晰：用 [blackPoint]、不模糊。
@@ -60,6 +60,9 @@ class DocumentFilter {
   /// 看"字有多暗"取的像素比例：最暗的 1% 基本就是笔画（字再稀也有这么多；
   /// 太小会被灰尘、黑边这类个别点带偏）。
   static const double _inkShare = 0.01;
+
+  /// 全量模糊会把细铅笔线抹淡，只混入少量去噪结果。
+  static const double _maxFaintSmoothing = 0.35;
 
   /// 小块的边长（像素）：比一个字大，比阴影的渐变小。
   static int cellSize(int width, int height) =>
@@ -100,7 +103,7 @@ class DocumentFilter {
     var black = blackPoint;
     final faint = _faintness(plane);
     if (faint > 0) {
-      _soften(plane, width, height, faint);
+      _soften(plane, width, height, faint * _maxFaintSmoothing);
       black += (faintBlackPoint - blackPoint) * faint;
     }
     _stretch(plane, black);

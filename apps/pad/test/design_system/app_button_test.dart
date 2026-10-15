@@ -9,6 +9,59 @@ import 'design_harness.dart';
 
 void main() {
   group('AppButton 种类和尺寸', () {
+    testWidgets('蓝、绿等实色按钮的文字与图标统一白色', (tester) async {
+      for (final tone in AppTone.values) {
+        await pumpDesign(
+          tester,
+          AppButton(
+            label: '按钮',
+            tone: tone,
+            icon: AppIcons.check,
+            onPressed: _noop,
+          ),
+        );
+        expect(
+          textStyleOf(tester, find.text('按钮')).color,
+          AppPalette.paperWhite,
+        );
+        expect(
+          iconThemeOf(tester, find.byIcon(AppIcons.check)).color,
+          AppPalette.paperWhite,
+        );
+      }
+    });
+
+    testWidgets('品牌浅底、描边与文字按钮：文字和图标使用主题蓝', (tester) async {
+      for (final brightness in Brightness.values) {
+        final colors = brightness == Brightness.light
+            ? AppColors.light
+            : AppColors.dark;
+        for (final kind in [
+          AppButtonKind.tonal,
+          AppButtonKind.outlined,
+          AppButtonKind.text,
+        ]) {
+          await tester.pumpWidget(
+            designApp(
+              AppButton(
+                label: '按钮',
+                kind: kind,
+                icon: AppIcons.check,
+                onPressed: _noop,
+              ),
+              brightness: brightness,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(textStyleOf(tester, find.text('按钮')).color, colors.brandFill);
+          expect(
+            iconThemeOf(tester, find.byIcon(AppIcons.check)).color,
+            colors.brandFill,
+          );
+        }
+      }
+    });
+
     testWidgets('六种写法都能渲染文字和图标', (tester) async {
       const buttons = <Widget>[
         AppButton.primary(label: '主', onPressed: _noop, icon: AppIcons.check),
@@ -73,7 +126,7 @@ void main() {
       );
     });
 
-    testWidgets('圆角是 control（12）', (tester) async {
+    testWidgets('本体、底边与焦点使用同一 button 超椭圆（16）', (tester) async {
       await pumpDesign(
         tester,
         const AppButton.primary(label: '主', onPressed: _noop),
@@ -81,7 +134,13 @@ void main() {
       final shape =
           shapeOf(tester, find.byType(AppButton)).shape
               as RoundedSuperellipseBorder;
-      expect(shape.borderRadius, AppRadii.control);
+      expect(shape.borderRadius, AppRadii.button);
+      final edge = tester.widget<DecoratedBox>(find.byKey(PressDepth.edgeKey));
+      expect((edge.decoration as ShapeDecoration).shape, AppShapes.button);
+      expect(
+        (edge.decoration as ShapeDecoration).color,
+        AppColors.light.brandEdge,
+      );
     });
 
     testWidgets('小按钮外面补的那一圈也能点', (tester) async {
@@ -111,7 +170,7 @@ void main() {
       expect(tester.getSize(find.byType(FButton)).width, 400);
     });
 
-    testWidgets('label 和 child 二选一；实心按钮只能是 brand 或 danger', (tester) async {
+    testWidgets('label 和 child 二选一', (tester) async {
       expect(
         () => AppButton(onPressed: () {}),
         throwsAssertionError,
@@ -121,11 +180,6 @@ void main() {
         () => AppButton(label: 'a', child: const Text('b'), onPressed: () {}),
         throwsAssertionError,
         reason: '两个内容',
-      );
-      expect(
-        () => AppButton(label: 'a', tone: AppTone.success, onPressed: () {}),
-        throwsAssertionError,
-        reason: '成功语气的实心白字对比度不够',
       );
     });
 
@@ -392,7 +446,7 @@ void main() {
       expect(tester.widget<FButton>(find.byType(FButton)).onPress, isNotNull);
       expect(
         shapeOf(tester, find.byType(AppButton)).color,
-        AppTheme.light().colorScheme.primary,
+        AppColors.light.brandFill,
       );
     });
 
@@ -422,7 +476,10 @@ void main() {
             ? AppTheme.light()
             : AppTheme.dark();
         final buttons = find.byType(AppButton);
-        expect(shapeOf(tester, buttons.at(0)).color, theme.colorScheme.primary);
+        expect(
+          shapeOf(tester, buttons.at(0)).color,
+          theme.extension<AppColors>()!.brandFill,
+        );
         expect(shapeOf(tester, buttons.at(1)).color, theme.colorScheme.error);
       });
     }
@@ -460,7 +517,7 @@ void main() {
       expect(backgrounds, isNot(contains(theme.colorScheme.errorContainer)));
     });
 
-    testWidgets('描边按钮有 1 dp 描边、没有底色；文字按钮两者都没有', (tester) async {
+    testWidgets('描边按钮白底、2 dp 浅灰描边与底边；文字按钮保持透明', (tester) async {
       await pumpDesign(
         tester,
         const Column(
@@ -472,10 +529,13 @@ void main() {
       );
       final buttons = find.byType(AppButton);
       final outline = shapeOf(tester, buttons.at(0));
-      expect(outline.color, isNull);
+      expect(
+        outline.color,
+        AppTheme.light().colorScheme.surfaceContainerLowest,
+      );
       expect(
         (outline.shape as RoundedSuperellipseBorder).side.width,
-        AppSizes.borderThin,
+        AppSizes.borderStrong,
       );
       final text = shapeOf(tester, buttons.at(1));
       expect(text.color, isNull);
@@ -551,6 +611,14 @@ void main() {
       await pumpDesign(tester, build(selected: false));
       expect(find.byIcon(AppIcons.flashlightOff), findsOneWidget);
       await pumpDesign(tester, build(selected: true));
+      expect(
+        shapeOf(tester, find.byType(AppIconButton)).color,
+        AppTheme.light().colorScheme.primaryContainer,
+      );
+      expect(
+        iconThemeOf(tester, find.byIcon(AppIcons.flashlightOn)).color,
+        AppColors.light.brandFill,
+      );
       expect(find.byIcon(AppIcons.flashlightOn), findsOneWidget);
     });
 

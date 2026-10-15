@@ -16,6 +16,7 @@ class _FakeGateway implements HttpClientAdapter {
 
   final Map<String, ResponseBody Function()> routes;
   final requests = <RequestOptions>[];
+  final uploads = <Uint8List>[];
 
   @override
   Future<ResponseBody> fetch(
@@ -24,6 +25,13 @@ class _FakeGateway implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    if (requestStream != null) {
+      final body = BytesBuilder();
+      await for (final chunk in requestStream) {
+        body.add(chunk);
+      }
+      uploads.add(body.takeBytes());
+    }
     final route = routes[options.path];
     return route?.call() ??
         ResponseBody.fromString('{"error":{"code":"not_found"}}', 404);
@@ -76,6 +84,7 @@ void main() {
   late RemoteRecognitionRepository repository;
   final image = ProcessedImage(
     bytes: Uint8List.fromList([1, 2, 3]),
+    displayBytes: Uint8List.fromList([9, 8, 7, 6]),
     width: 10,
     height: 10,
     quality: const ImageQuality(
@@ -112,6 +121,17 @@ void main() {
     );
 
     final form = gateway.requests.first.data as FormData;
+    final body = latin1.decode(gateway.uploads.single);
+    expect(
+      body.contains(latin1.decode(image.bytes)),
+      isTrue,
+      reason: '整页上传彩色原图',
+    );
+    expect(
+      body.contains(latin1.decode(image.displayBytes!)),
+      isFalse,
+      reason: '显示滤镜图不上传',
+    );
     expect(
       {for (final f in form.fields) f.key: f.value},
       {'mode': 'page', 'grade': 'grade8'},

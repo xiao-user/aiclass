@@ -17,6 +17,7 @@ class AppChip extends StatelessWidget {
     this.trailing,
     this.selected = false,
     this.onPressed,
+    this.compact = false,
   });
 
   final String label;
@@ -24,6 +25,7 @@ class AppChip extends StatelessWidget {
   final Widget? trailing;
   final bool selected;
   final VoidCallback? onPressed;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +33,7 @@ class AppChip extends StatelessWidget {
     final fill = selected
         ? scheme.primaryContainer
         : scheme.surfaceContainerLowest;
-    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    final foreground = selected ? scheme.primary : scheme.onSurface;
     final shown = selected ? AppIcons.check : icon;
 
     Widget chip(Color color) => DecoratedBox(
@@ -46,7 +48,9 @@ class AppChip extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSizes.chipHeight),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? AppSpacing.s : AppSpacing.m,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -57,9 +61,11 @@ class AppChip extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  style: context.textStyles.labelLarge?.copyWith(
-                    color: foreground,
-                  ),
+                  style:
+                      (compact
+                              ? context.textStyles.labelMedium
+                              : context.textStyles.labelLarge)
+                          ?.copyWith(color: foreground),
                 ),
               ),
               if (trailing != null) ...[

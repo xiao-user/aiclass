@@ -13,7 +13,7 @@ final todayReviewQueueProvider = Provider<List<MistakeEntry>>((ref) {
     all,
     now: ref.watch(clockProvider).now(),
     stateOf: (e) => e.review,
-    isActive: (e) => e.isActive,
+    isActive: (e) => e.canReview,
     groupOf: (e) => e.primaryKnowledgePoint,
   );
 });
@@ -26,7 +26,7 @@ final reviewForecastProvider = Provider<List<int>>((ref) {
     now: ref.watch(clockProvider).now(),
     days: 7,
     stateOf: (e) => e.review,
-    isActive: (e) => e.isActive,
+    isActive: (e) => e.canReview,
   );
 });
 

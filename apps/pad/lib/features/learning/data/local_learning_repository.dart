@@ -42,6 +42,26 @@ class LocalLearningRepository implements LearningRepository {
         _sortField: record.at.millisecondsSinceEpoch,
       });
 
+  @override
+  Future<PracticeRecord?> recordById(String id) async {
+    final json = await AppDatabase.practiceRecords.record(id).get(_db);
+    return json == null ? null : PracticeRecord.fromJson(json);
+  }
+
+  @override
+  Future<void> saveActivity(
+    PracticeRecord record,
+    Iterable<KpMastery> changes,
+  ) => _db.transaction((txn) async {
+    await AppDatabase.practiceRecords.record(record.id).put(txn, {
+      ...record.toJson(),
+      _sortField: record.at.millisecondsSinceEpoch,
+    });
+    for (final m in changes) {
+      await AppDatabase.kpMastery.record(m.kpId).put(txn, m.toJson());
+    }
+  });
+
   Finder _latest(int limit) =>
       Finder(sortOrders: [SortOrder(_sortField, false)], limit: limit);
 
@@ -60,6 +80,7 @@ class LocalLearningRepository implements LearningRepository {
   Future<bool> hasEvidenceFor(
     String problemId, {
     required DateTime since,
+    EvidenceKind kind = EvidenceKind.objective,
   }) async {
     final count = await AppDatabase.practiceRecords.count(
       _db,
@@ -67,6 +88,10 @@ class LocalLearningRepository implements LearningRepository {
         Filter.equals('problemId', problemId),
         Filter.greaterThanOrEquals(_sortField, since.millisecondsSinceEpoch),
         Filter.notEquals('outcome', PracticeOutcome.skipped.name),
+        Filter.notEquals('evidenceApplied', false),
+        Filter.notEquals('evidenceKind', EvidenceKind.activityOnly.name),
+        if (kind == EvidenceKind.objective)
+          Filter.notEquals('evidenceKind', EvidenceKind.selfAssessment.name),
       ]),
     );
     return count > 0;

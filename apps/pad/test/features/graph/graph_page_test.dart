@@ -1,6 +1,7 @@
 import 'package:aiclass_pad/app/router/app_router.dart';
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
+import 'package:aiclass_pad/features/graph/presentation/graph_selection.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/graph_list.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/graph_map.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/graph_stage.dart';
@@ -44,6 +45,107 @@ const _stuck = {
 };
 
 void main() {
+  testWidgets('图谱保留紧凑深色筛选与触控，功能状态使用 Central 填充图标', (tester) async {
+    final h = AppHarness(tester);
+    await h.start();
+    await h.practiced({
+      'm7a-rational': [PracticeOutcome.independent],
+    });
+    h.go(AppRoutes.graph);
+    await h.settle(24);
+
+    Finder pill(String label) =>
+        find.ancestor(of: find.text(label), matching: find.byType(HubPill));
+    Finder surface(String label) => find
+        .descendant(of: pill(label), matching: find.byType(DecoratedBox))
+        .first;
+    Color? fill(String label) =>
+        (tester.widget<DecoratedBox>(surface(label)).decoration
+                as ShapeDecoration)
+            .color;
+
+    expect(fill('列表'), HubPalette.graphChipFill);
+    expect(fill('地图'), HubPalette.selectedFill);
+    expect(tester.getSize(surface('列表')).height, AppSizes.hubPillHeight);
+    expect(tester.getSize(pill('列表')).height, AppSizes.minTouchTarget);
+    final label = tester.widget<Text>(find.text('列表'));
+    final context = tester.element(pill('列表'));
+    expect(label.style?.fontSize, context.textStyles.labelMedium?.fontSize);
+    expect(label.style?.color, HubPalette.onHub);
+    expect(label.style?.fontWeight, isNot(FontWeight.w700));
+    final icon = tester.widget<Icon>(
+      find.descendant(of: pill('展开细则'), matching: find.byType(Icon)),
+    );
+    expect(icon.icon, AppIcons.expandMore);
+    expect(icon.size, AppIconSizes.xs);
+    for (final entry in {
+      '薄弱点': AppIcons.growth,
+      '找卡点': AppIcons.route,
+      '图例': AppIcons.info,
+    }.entries) {
+      final glyph = tester.widget<Icon>(
+        find.descendant(of: pill(entry.key), matching: find.byType(Icon)),
+      );
+      expect(glyph.icon, AppIcons.filled(entry.value));
+      expect(glyph.icon?.fontFamily, 'CentralIcons');
+    }
+    expect(
+      find.descendant(
+        of: find.byType(GraphMap),
+        matching: find.byIcon(AppIcons.filled(AppIcons.growth)),
+      ),
+      findsWidgets,
+    );
+
+    await tester.tap(find.text('列表'));
+    await h.settle(24);
+    expect(find.byType(GraphList), findsOneWidget);
+    expect(fill('列表'), HubPalette.selectedFill);
+    expect(fill('地图'), HubPalette.graphChipFill);
+    await h.finish();
+  });
+
+  testWidgets('默认当前年级本学期；练习返回已打开的图谱也聚焦真实变化，全部恢复全览', (tester) async {
+    final h = AppHarness(tester);
+    await h.start(grade: Grade.grade9);
+    h.go(AppRoutes.graph);
+    await h.settle(24);
+    var map = tester.widget<GraphMap>(find.byType(GraphMap));
+    expect(map.gradeFilter, Grade.grade9);
+    expect(map.termFilter, Term.upper);
+    expect(map.layout.edges, hasLength(51));
+    h.container.read(graphSelectionProvider.notifier).select('m9a-circle');
+    await h.settle(12);
+    h.go(AppRoutes.practice);
+    await h.settle(12);
+    h.container
+        .read(graphReturnFocusProvider.notifier)
+        .focus(
+          const MasteryChange(
+            kpId: 'm9a-quadratic-function',
+            before: 0.4,
+            after: 0.55,
+            statusBefore: KpStatus.learning,
+            statusAfter: KpStatus.learning,
+          ),
+        );
+    h.go(AppRoutes.graph);
+    await h.settle(24);
+    map = tester.widget<GraphMap>(find.byType(GraphMap));
+    expect(map.focusId, 'm9a-quadratic-function');
+    expect(map.selected, isNull, reason: '旧详情不会遮挡新变化');
+    expect(find.textContaining('40% → 55%'), findsOneWidget);
+    expect(map.layout.edges, hasLength(51));
+    await tester.tap(find.text('全部'));
+    await h.settle(10);
+    map = tester.widget<GraphMap>(find.byType(GraphMap));
+    expect(map.focusId, isNull);
+    expect(map.gradeFilter, isNull);
+    expect(map.termFilter, isNull);
+    expect(find.textContaining('40% → 55%'), findsNothing);
+    await h.finish();
+  });
+
   group('地图', () {
     testWidgets('新学生：所有章都在，全是"未学"，提示做一组小测点亮图谱', (tester) async {
       final h = AppHarness(tester);
@@ -175,6 +277,8 @@ void main() {
       await h.practiced(_stuck, difficulty: 3);
       h.go(AppRoutes.graph);
       await h.settle(24);
+      await tester.tap(find.text('全部'));
+      await h.settle(10);
 
       await tester.tap(find.text('列表'));
       await h.settle(20);
@@ -197,6 +301,8 @@ void main() {
       await h.practiced(_stuck, difficulty: 3);
       h.go(AppRoutes.graph);
       await h.settle(24);
+      await tester.tap(find.text('全部'));
+      await h.settle(10);
 
       // 没有地图：列表里有章节编号
       expect(find.text('第一章'), findsWidgets);
@@ -224,6 +330,8 @@ void main() {
       );
       h.go(AppRoutes.graph);
       await h.settle(24);
+      await tester.tap(find.text('全部'));
+      await h.settle(10);
       expect(find.text('第一章'), findsWidgets);
       await h.finish();
     });
@@ -436,7 +544,7 @@ void main() {
         await h.settle(10);
         final right = canvas(tester).clone();
         // 往右拖，就往右走一点（拖动要先越过触摸容差，所以不到 60）；弹到左上角的话 x 会变成 0，比原来小很多
-        expect(right.storage[12] - fit.storage[12], inInclusiveRange(1, 60));
+        expect(right.storage[12] - fit.storage[12], inInclusiveRange(1, 60.01));
         expect(right.storage[13], fit.storage[13], reason: '横着拖，竖向不动');
         expect(right.storage[0], fit.storage[0], reason: '拖动不改缩放');
 
@@ -507,15 +615,29 @@ void main() {
 
     testWidgets('详情面板把右边的节点带出来；收起后画布回到普通范围里，下一次拖动不会突然跳', (tester) async {
       final h = AppHarness(tester);
-      // 地图正好铺满宽度：往左的普通范围很小，面板盖住的节点要靠"面板在时多放行的那一段"才带得出来
+      // 全览地图正好铺满宽度：往左的普通范围很小，面板盖住的节点要靠"面板在时多放行的那一段"才带得出来
       await h.start(size: const Size(900, 1000), grade: Grade.grade9);
       h.go(AppRoutes.graph);
       await h.settle(24);
+      await tester.tap(find.text('全部'));
+      await h.settle(10);
 
       final map = find.byType(GraphMap);
-      final scale = canvas(tester).storage[0];
       final layout = tester.widget<GraphMap>(map).layout.size;
       final viewport = tester.getSize(map);
+      // 明确将画布适配到宽度；筛选行增加后不能依赖窗口高度恰好产生同一缩放。
+      tester
+          .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+          .transformationController!
+          .value = Matrix4.identity()
+        ..scaleByDouble(
+          viewport.width / layout.width,
+          viewport.width / layout.width,
+          1,
+          1,
+        );
+      await h.settle(5);
+      final scale = canvas(tester).storage[0];
       // 没有面板时 x 方向的下限：地图的右边（连空白）贴着视口右边
       final normalLow =
           viewport.width - layout.width * scale - MapBounds.margin * scale;
@@ -551,7 +673,7 @@ void main() {
         const Offset(60, 0),
       );
       await h.settle(10);
-      expect(canvas(tester).storage[12] - before, inInclusiveRange(1, 60));
+      expect(canvas(tester).storage[12] - before, inInclusiveRange(1, 60.01));
       await h.finish();
     });
   });

@@ -664,10 +664,30 @@ void main() {
   });
 
   group('AI 带我做', () {
+    test('答错后的补讲返回：不重复记题、不跳题，保留原判分反馈', () async {
+      await answer(correct: false);
+      final answerBefore = active().session.answers.single;
+      await flow().tutorReturned(
+        completed: true,
+        solved: true,
+        maxHintLevel: 3,
+      );
+      expect(active().index, 0);
+      expect(active().phase, QuestionPhase.feedback);
+      expect(active().check!.correct, isFalse);
+      expect(active().session.answers, [
+        answerBefore.copyWith(remedialCompleted: true),
+      ]);
+      await flow().next();
+      expect(active().index, 1);
+    });
+
     setUp(() async => flow().start(await plan()));
 
     test('讲完回来：这题标成已做，进度条按讲题的结果上色，证据由讲题那边记', () async {
       final kp = active().planned.kpIds.first;
+      final setId = active().session.id;
+      final problemId = active().planned.id;
       await flow().tutorReturned(
         completed: true,
         solved: true,
@@ -678,6 +698,19 @@ void main() {
       expect(active().session.answers.single.outcome, PracticeOutcome.tutored);
       // 这里不重复记（讲题完成时已经记过）
       expect((await snapshot()).hasEvidence(kp), isFalse);
+      final records = await container
+          .read(learningRepositoryProvider)
+          .recentRecords();
+      expect(records.single.setId, setId);
+      expect(records.single.viaTutor, isTrue);
+      expect(records.single.evidenceApplied, isFalse);
+      await flow().tutorReturned(
+        completed: true,
+        solved: true,
+        problemId: problemId,
+      );
+      expect(active().index, 1, reason: '迟到的同题回调不能完成下一题');
+      expect(active().session.answers, hasLength(1));
     });
 
     test('一个提示都没用就做出来：独立完成', () async {

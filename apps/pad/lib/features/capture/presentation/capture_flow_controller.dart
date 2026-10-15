@@ -50,7 +50,7 @@ class CaptureFlowState {
   final PreparedImage? prepared;
   final Quad? quad;
 
-  /// 矫正、压缩后上传的那张图：拍题讲题页一打开左边显示的就是它。
+  /// 矫正、压缩后的上传图，和同尺寸显示图。
   final ProcessedImage? processed;
   final List<RecognizedProblem> recognized;
 
@@ -61,9 +61,15 @@ class CaptureFlowState {
 
   List<Problem> get problems => [for (final r in recognized) r.problem];
 
-  /// 拍题讲题页左边显示的整页：识别结果出来后用网关矫正的那张（题的位置相对于它），
-  /// 之前用上传的那张。
+  /// 裁题用的整页：有网关矫正图时以它为准（题的位置相对于它），否则用上传图。
   Uint8List? get pageBytes => page?.bytes ?? processed?.bytes;
+
+  /// 讲题页显示的滤镜图，始终与当前题框使用同一张底图的坐标。
+  Uint8List? get displayPageBytes {
+    final page = this.page;
+    if (page != null) return page.displayBytes ?? page.bytes;
+    return processed?.displayBytes ?? processed?.bytes;
+  }
 
   Size? get pageSize {
     final page = this.page;
@@ -235,6 +241,7 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
         enhance:
             state.mode == CaptureMode.single &&
             state.source != CaptureSource.handwriting,
+        filterDisplay: state.mode == CaptureMode.page,
       );
       if (!_current(generation)) return false;
       state = state.copyWith(stage: CaptureStage.ready, processed: processed);
@@ -291,6 +298,7 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
     final generation = _generation;
     // await 之后不能再用 ref（页面可能已关闭），依赖先取好
     final repository = ref.read(recognitionRepositoryProvider);
+    final pipeline = ref.read(imagePipelineProvider);
     final images = ref.read(problemImageStoreProvider);
     final saveImages = ref.read(preferencesProvider).saveProblemImages;
     final grade = ref.read(currentProfileProvider)?.grade;
@@ -308,6 +316,23 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
       if (result.problems.isEmpty) {
         throw const RecognitionFailedException('no problem in image');
       }
+      if (!_current(generation)) return false;
+      var page = result.page;
+      if (mode == CaptureMode.page && page != null) {
+        try {
+          final displayBytes = await pipeline.filterDocument(page.bytes);
+          page = RecognizedPage(
+            bytes: page.bytes,
+            width: page.width,
+            height: page.height,
+            displayBytes: displayBytes,
+          );
+        } catch (error, stack) {
+          // 显示增强失败不影响识别；保留网关图，题框仍然对齐。
+          _log.warning('page display filter failed', error, stack);
+        }
+      }
+      if (!_current(generation)) return false;
       // 单题：上传的图就是这道题；整页：学生第一次选中哪道才裁哪道（见 choose）
       final imagePath = saveImages && mode == CaptureMode.single
           ? await images.save(processed.bytes)
@@ -321,7 +346,7 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
               r.problem.copyWith(imagePath: imagePath ?? r.problem.imagePath),
             ),
         ],
-        page: result.page,
+        page: page,
       );
       _analytics.track('recognition_result', {
         'success': true,

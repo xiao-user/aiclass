@@ -151,7 +151,7 @@ class _RecommendStage extends ConsumerWidget {
                   label: l10n.practiceReroll,
                   onTap: controller.reroll,
                 )
-              : HubPill(label: l10n.practiceRerollLimit);
+              : HubPill(action: true, label: l10n.practiceRerollLimit);
         }
 
         return HubMosaic(

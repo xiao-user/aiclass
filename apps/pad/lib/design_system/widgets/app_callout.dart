@@ -21,6 +21,7 @@ class AppCallout extends StatelessWidget {
     this.actionLabel,
     this.onAction,
   }) : banner = false,
+       hub = false,
        assert((message != null) != (child != null), 'message 和 child 二选一');
 
   const AppCallout.banner({
@@ -32,8 +33,22 @@ class AppCallout extends StatelessWidget {
     this.actionLabel,
     this.onAction,
   }) : banner = true,
+       hub = false,
        label = null,
        assert((message != null) != (child != null), 'message 和 child 二选一');
+
+  /// 枢纽页内的冷蓝提示面，内容和行动仍沿用普通提示块的交互。
+  const AppCallout.hub({
+    super.key,
+    this.icon,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+  }) : tone = AppTone.brand,
+       banner = false,
+       hub = true,
+       label = null,
+       child = null;
 
   final AppTone tone;
 
@@ -49,10 +64,13 @@ class AppCallout extends StatelessWidget {
 
   /// 横幅：撑满一行、无圆角。
   final bool banner;
+  final bool hub;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.tone(tone);
+    final foreground = hub ? HubPalette.onHub : colors.onContainer;
+    final background = hub ? HubPalette.blockFill : colors.container;
     final bodyStyle = banner
         ? context.textStyles.bodyMedium
         : context.textStyles.bodyLarge;
@@ -72,7 +90,7 @@ class AppCallout extends StatelessWidget {
             child: Icon(
               icon ?? tone.icon,
               size: AppIconSizes.s,
-              color: colors.onContainer,
+              color: foreground,
             ),
           ),
         ),
@@ -87,16 +105,13 @@ class AppCallout extends StatelessWidget {
                 Text(
                   label!,
                   style: context.textStyles.labelLarge?.copyWith(
-                    color: colors.onContainer,
+                    color: foreground,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
               ],
               child ??
-                  Text(
-                    message!,
-                    style: bodyStyle?.copyWith(color: colors.onContainer),
-                  ),
+                  Text(message!, style: bodyStyle?.copyWith(color: foreground)),
             ],
           ),
         ),
@@ -114,8 +129,8 @@ class AppCallout extends StatelessWidget {
 
     return DecoratedBox(
       decoration: banner
-          ? BoxDecoration(color: colors.container)
-          : ShapeDecoration(color: colors.container, shape: AppShapes.control),
+          ? BoxDecoration(color: background)
+          : ShapeDecoration(color: background, shape: AppShapes.control),
       child: Padding(
         padding: banner ? AppInsets.banner : AppInsets.callout,
         child: content,

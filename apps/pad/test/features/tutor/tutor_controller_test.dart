@@ -190,7 +190,10 @@ void main() {
     );
 
     /// 开讲、收到讲完的最后一轮（带结果），等记错题的异步写入做完。
-    Future<TutorViewState> finish(String sessionId) async {
+    Future<TutorViewState> finish(
+      String sessionId, {
+      SessionOutcome outcome = unsolved,
+    }) async {
       final provider = tutorControllerProvider(sessionId);
       final subscription = container.listen(provider, (_, _) {});
       addTearDown(subscription.close);
@@ -198,12 +201,12 @@ void main() {
       tutor.events
         ..add(const TutorEvent.turnStarted(turnId: 't1'))
         ..add(
-          const TutorEvent.turnCompleted(
+          TutorEvent.turnCompleted(
             turnId: 't1',
             phase: TutorPhase.completed,
-            awaiting: AwaitingInput(),
-            hint: HintState(),
-            outcome: unsolved,
+            awaiting: const AwaitingInput(),
+            hint: const HintState(),
+            outcome: outcome,
           ),
         );
       await pumpEventQueue();
@@ -237,11 +240,60 @@ void main() {
             ),
           );
 
-      final vm = await finish(session.id);
+      final vm = await finish(
+        session.id,
+        outcome: const SessionOutcome(
+          solved: true,
+          hintsUsed: 0,
+          maxHintLevel: 0,
+          wrongAttempts: 0,
+          finalAnswer: '5',
+          methodPoints: ['要点'],
+          knowledgePointIds: ['m7a-rational'],
+        ),
+      );
 
       final all = await container.read(mistakeRepositoryProvider).getAll();
       expect(all.map((entry) => entry.id), ['m-manual']);
+      expect(all.single.finalAnswer, '5');
+      expect(all.single.methodPoints, ['要点']);
+      expect(all.single.knowledgePointIds, ['m7a-rational']);
       // 界面上仍然显示"已记入错题本"
+      expect(vm.recordedMistake, isTrue);
+    });
+
+    test('从旧收藏重做讲题：显式补齐原记录，不重复创建', () async {
+      final now = DateTime(2026, 10, 11, 9);
+      const problem = Problem(id: 'p1', stem: '题目');
+      final original = MistakeEntry(
+        id: 'm-original',
+        problem: problem,
+        source: MistakeSource.manual,
+        sessionId: 'old-session',
+        createdAt: now,
+        masteredAt: now,
+        review: const ReviewScheduler().initial(now),
+      );
+      await container.read(mistakeRepositoryProvider).save(original);
+      final session = await store.create(problem);
+      await store.save(session.copyWith(mistakeId: original.id));
+      final vm = await finish(
+        session.id,
+        outcome: const SessionOutcome(
+          solved: true,
+          hintsUsed: 0,
+          maxHintLevel: 0,
+          wrongAttempts: 0,
+          finalAnswer: '5',
+          methodPoints: ['要点'],
+        ),
+      );
+      final all = await container.read(mistakeRepositoryProvider).getAll();
+      expect(all, hasLength(1));
+      expect(
+        all.single,
+        original.copyWith(finalAnswer: '5', methodPoints: ['要点']),
+      );
       expect(vm.recordedMistake, isTrue);
     });
 

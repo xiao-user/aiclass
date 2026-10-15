@@ -38,21 +38,38 @@ void main() {
             greaterThanOrEqualTo(_text),
             reason: '$tone: onContainer / container',
           );
-          expect(
-            contrast(t.accent, t.container),
-            greaterThanOrEqualTo(_graphic),
-            reason: '$tone: accent / container',
-          );
+          if (tone != AppTone.brand) {
+            expect(
+              contrast(t.accent, t.container),
+              greaterThanOrEqualTo(_graphic),
+              reason: '$tone: accent / container',
+            );
+          }
         }
       });
 
-      test('实心按钮（brand、danger）的白字 ≥ 4.5', () {
-        for (final tone in [AppTone.brand, AppTone.danger]) {
+      test('危险实心按钮的文字 ≥ 4.5', () {
+        for (final tone in [AppTone.danger]) {
           final t = AppToneColors.resolve(tone, scheme, colors);
           expect(
             contrast(t.onSolid!, t.solid!),
             greaterThanOrEqualTo(_text),
             reason: '$tone: onSolid / solid',
+          );
+        }
+      });
+
+      test('选项字母徽章：选中、答对、答错底上的文字 ≥ 4.5', () {
+        for (final tone in [
+          AppTone.brand,
+          AppTone.success,
+          AppTone.corrective,
+        ]) {
+          final t = AppToneColors.resolve(tone, scheme, colors);
+          expect(
+            contrast(t.onMarker, t.marker),
+            greaterThanOrEqualTo(_text),
+            reason: '$tone: 字母徽章文字 / 强调底色',
           );
         }
       });
@@ -65,13 +82,15 @@ void main() {
         }
       });
 
-      test('文字按钮和描边按钮直接放在页面底、卡片底上 ≥ 4.5', () {
+      test('非品牌文字按钮和描边按钮放在页面底、卡片底上 ≥ 4.5', () {
         final surfaces = {
           'surface': scheme.surface,
           'surfaceContainerLowest': scheme.surfaceContainerLowest,
           'surfaceContainerLow': scheme.surfaceContainerLow,
         };
         for (final tone in AppTone.values) {
+          // 用户指定品牌按钮使用鲜亮主题蓝；精确色值由按钮组件测试覆盖。
+          if (tone == AppTone.brand) continue;
           for (final kind in [AppButtonKind.text, AppButtonKind.outlined]) {
             final (_, foreground) = AppButtonStyles.colorsOf(
               scheme: scheme,
@@ -159,13 +178,10 @@ void main() {
     expect(AppColors.dark.scrim.a, closeTo(0.6, 0.01));
   });
 
-  test('品牌蓝：白字和纸张底上的文字都满足 AA', () {
+  test('品牌蓝：按钮白字按指定视觉，正文蓝保持 AA', () {
+    expect(AppColors.light.onBrandFill, AppPalette.paperWhite);
     expect(
-      contrast(Colors.white, AppPalette.brand),
-      greaterThanOrEqualTo(_text),
-    );
-    expect(
-      contrast(AppPalette.brand, AppPalette.paperWhite),
+      contrast(AppPalette.brandInk, AppPalette.paperWhite),
       greaterThanOrEqualTo(_text),
     );
   });

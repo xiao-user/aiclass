@@ -185,23 +185,49 @@ class PracticeResultView extends StatelessWidget {
       ],
     ];
 
-    // 下一步：再来一组是这一屏唯一的主按钮；今天的组数做满了就是「完成」
+    // 下一步固定在底部，最后一个始终是主行动。
     final actions = <Widget>[
-      if (_quotaReached)
-        AppButton.primary(label: l10n.practiceResultDone, onPressed: onDone)
-      else
-        AppButton.primary(label: l10n.practiceResultAgain, onPressed: onAgain),
-      const SizedBox(height: AppSpacing.s),
+      if (!_quotaReached)
+        AppButton.text(label: l10n.practiceResultDone, onPressed: onDone),
       AppButton.outline(
         label: l10n.practiceResultGraph,
         icon: AppIcons.knowledge,
         onPressed: onGraph,
       ),
-      if (!_quotaReached) ...[
-        const SizedBox(height: AppSpacing.xs),
-        AppButton.text(label: l10n.practiceResultDone, onPressed: onDone),
-      ],
+      if (_quotaReached)
+        AppButton.primary(label: l10n.practiceResultDone, onPressed: onDone)
+      else
+        AppButton.primary(
+          label: l10n.practiceResultAgain,
+          icon: AppIcons.arrowForward,
+          onPressed: onAgain,
+        ),
     ];
+    final score = AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...headline,
+          const SizedBox(height: AppSpacing.xl),
+          Text(
+            l10n.practiceQuestionResults,
+            style: context.textStyles.titleSmall,
+          ),
+          const SizedBox(height: AppSpacing.m),
+          Wrap(
+            spacing: AppSpacing.s,
+            runSpacing: AppSpacing.s,
+            children: [
+              for (var i = 0; i < session.answers.length; i++)
+                _QuestionResult(
+                  index: i + 1,
+                  outcome: session.answers[i].outcome,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
 
     final Widget content;
     if (context.windowSize.atLeastExpanded) {
@@ -209,18 +235,8 @@ class PracticeResultView extends StatelessWidget {
       content = Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: AppSizes.practiceResultSideWidth,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...headline,
-                const SizedBox(height: AppSpacing.xl),
-                ...actions,
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xxl),
+          SizedBox(width: AppSizes.practiceResultSideWidth, child: score),
+          const SizedBox(width: AppSpacing.l),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -233,24 +249,48 @@ class PracticeResultView extends StatelessWidget {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ...headline,
+          score,
           const SizedBox(height: AppSpacing.xl),
           ...details,
-          const SizedBox(height: AppSpacing.xl),
-          ...actions,
         ],
       );
     }
 
-    return Stack(
+    return Column(
       children: [
-        SingleChildScrollView(
-          child: PageBody(maxWidth: AppSizes.contentMedium, child: content),
-        ),
-        if (celebrate)
-          const Positioned.fill(
-            child: ConfettiBurst(origin: Alignment(0, -0.5)),
+        Expanded(
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                child: PageBody(
+                  maxWidth: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.l),
+                  child: content,
+                ),
+              ),
+              if (celebrate)
+                const Positioned.fill(
+                  child: ConfettiBurst(origin: Alignment(0, -0.5)),
+                ),
+            ],
           ),
+        ),
+        AppBottomPanel(
+          padding: const EdgeInsets.all(AppSpacing.l),
+          child: Center(
+            heightFactor: 1,
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: AppSpacing.m,
+                runSpacing: AppSpacing.s,
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: actions,
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -320,6 +360,71 @@ class _ChangeRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _QuestionResult extends StatelessWidget {
+  const _QuestionResult({required this.index, required this.outcome});
+
+  final int index;
+  final PracticeOutcome outcome;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final (tone, icon, label) = switch (outcome) {
+      PracticeOutcome.independent => (
+        AppTone.success,
+        AppIcons.check,
+        l10n.practiceOutcomeIndependent,
+      ),
+      PracticeOutcome.helped => (
+        AppTone.hint,
+        AppIcons.hint,
+        l10n.practiceOutcomeHelped,
+      ),
+      PracticeOutcome.tutored => (
+        AppTone.hint,
+        AppIcons.ai,
+        l10n.practiceOutcomeTutored,
+      ),
+      PracticeOutcome.wrong => (
+        AppTone.corrective,
+        AppIcons.corrective,
+        l10n.practiceOutcomeWrong,
+      ),
+      PracticeOutcome.skipped => (
+        AppTone.neutral,
+        AppIcons.arrowForward,
+        l10n.practiceOutcomeSkipped,
+      ),
+    };
+    final colors = context.tone(tone);
+    return Semantics(
+      label: '${l10n.practiceKpProblemTitle(index)}，$label',
+      excludeSemantics: true,
+      child: Container(
+        width: context.scaled(AppSizes.practiceResultItemWidth),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.s),
+        decoration: ShapeDecoration(
+          color: colors.container,
+          shape: AppShapes.control,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$index',
+              style: context.textStyles.labelLarge?.copyWith(
+                color: colors.onContainer,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Icon(icon, size: AppIconSizes.s, color: colors.onContainer),
+          ],
+        ),
       ),
     );
   }

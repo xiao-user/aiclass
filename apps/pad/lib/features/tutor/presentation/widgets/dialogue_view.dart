@@ -13,6 +13,7 @@ class DialogueView extends StatefulWidget {
     this.statusText,
     this.header,
     this.bottomPadding = AppSpacing.xxl,
+    this.padding,
   });
 
   final List<TutorTurn> turns;
@@ -24,6 +25,7 @@ class DialogueView extends StatefulWidget {
   /// 列表底部留多少空。左下角有悬浮的草稿纸按钮盖在对话区上面时（竖屏 / 窄窗），
   /// 要传 [AppSizes.fabClearance]，最后一条消息才不会被它盖住。
   final double bottomPadding;
+  final EdgeInsetsGeometry? padding;
 
   @override
   State<DialogueView> createState() => _DialogueViewState();
@@ -102,12 +104,14 @@ class _DialogueViewState extends State<DialogueView> {
           onNotification: _onScroll,
           child: ListView.builder(
             controller: _scroll,
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.l,
-              AppSpacing.l,
-              AppSpacing.l,
-              widget.bottomPadding,
-            ),
+            padding:
+                widget.padding ??
+                EdgeInsets.fromLTRB(
+                  AppSpacing.l,
+                  AppSpacing.l,
+                  AppSpacing.l,
+                  widget.bottomPadding,
+                ),
             itemCount: lead + widget.turns.length + (status == null ? 0 : 1),
             itemBuilder: (context, index) {
               if (header != null && index == 0) {
@@ -136,7 +140,7 @@ class _DialogueViewState extends State<DialogueView> {
                     : StaggerIn(
                         index: 0,
                         play: animate,
-                        child: _TutorCard(turn: turn),
+                        child: _TutorReply(turn: turn),
                       ),
               );
             },
@@ -160,8 +164,8 @@ class _DialogueViewState extends State<DialogueView> {
   }
 }
 
-class _TutorCard extends StatelessWidget {
-  const _TutorCard({required this.turn});
+class _TutorReply extends StatelessWidget {
+  const _TutorReply({required this.turn});
 
   final TutorTurn turn;
 
@@ -175,34 +179,23 @@ class _TutorCard extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSizes.aiCardMaxWidth),
-        child: AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final block in turn.blocks)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.m),
-                  child: TutorBlockView(
-                    block: block,
-                    streaming: turn.streaming,
-                  ),
-                ),
-              Row(
-                children: [
-                  AiBadge(label: l10n.aiGeneratedLabel),
-                  if (turn.interrupted) ...[
-                    const SizedBox(width: AppSpacing.m),
-                    Text(
-                      l10n.tutorInterrupted,
-                      style: context.textStyles.labelMedium?.copyWith(
-                        color: context.tone(AppTone.hint).onContainer,
-                      ),
-                    ),
-                  ],
-                ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final block in turn.blocks)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.m),
+                child: TutorBlockView(block: block, streaming: turn.streaming),
               ),
-            ],
-          ),
+            if (turn.interrupted)
+              Text(
+                l10n.tutorInterrupted,
+                style: context.textStyles.labelMedium?.copyWith(
+                  color: context.tone(AppTone.hint).onContainer,
+                ),
+              ),
+          ],
         ),
       ),
     );

@@ -19,9 +19,20 @@ abstract final class AppFontSizes {
 
   /// 只用于徽标（如"AI 生成"），功能性文字不小于 [labelMedium]。
   static const double labelSmall = 13;
+
+  static const double tutorOption = 20;
+  static const double tutorAttribution = 12;
 }
 
 abstract final class AppTypography {
+  static const fontFamily = 'MaoKenTangYuan';
+  static const fontAsset = 'assets/fonts/mao_ken_tang_yuan_beta.ttf';
+  static const fontFamilyFallback = [
+    'PingFang SC',
+    'HarmonyOS Sans SC',
+    'Noto Sans CJK SC',
+  ];
+
   static TextTheme textTheme(TextTheme base, ColorScheme scheme) {
     return base
         .copyWith(

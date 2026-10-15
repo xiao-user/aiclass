@@ -31,33 +31,40 @@ class ProblemCard extends StatelessWidget {
       showImage: !collapsed,
       maxLines: collapsed ? 1 : null,
     );
-    final card = AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Text(
-                l10n.tutorProblemTitle,
-                style: context.textStyles.titleMedium,
-              ),
-              const Spacer(),
-              if (onToggle != null)
-                AppButton.text(
-                  onPressed: onToggle,
-                  size: AppButtonSize.small,
-                  icon: collapsed ? AppIcons.expandMore : AppIcons.expandLess,
-                  label: collapsed ? l10n.commonExpand : l10n.commonCollapse,
+    final card = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: context.colors.surfaceContainerLow,
+        shape: AppShapes.card,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.l),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Text(
+                  l10n.tutorProblemTitle,
+                  style: context.textStyles.titleMedium,
                 ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s),
-          if (maxHeight == null)
-            view
-          else
-            Flexible(child: SingleChildScrollView(child: view)),
-        ],
+                const Spacer(),
+                if (onToggle != null)
+                  AppButton.text(
+                    onPressed: onToggle,
+                    size: AppButtonSize.small,
+                    icon: collapsed ? AppIcons.expandMore : AppIcons.expandLess,
+                    label: collapsed ? l10n.commonExpand : l10n.commonCollapse,
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.s),
+            if (maxHeight == null)
+              view
+            else
+              Flexible(child: SingleChildScrollView(child: view)),
+          ],
+        ),
       ),
     );
     final limit = maxHeight;
@@ -82,19 +89,20 @@ class ProblemPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.l,
-        AppSpacing.l,
-        AppSpacing.l,
-        AppSizes.fabClearance,
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: context.colors.surfaceContainerLow,
+        shape: AppShapes.card,
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Align(
-          alignment: Alignment.topCenter,
-          child: ProblemCard(
-            problem: problem,
-            maxHeight: constraints.maxHeight,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSizes.fabClearance),
+        child: LayoutBuilder(
+          builder: (context, constraints) => Align(
+            alignment: Alignment.topCenter,
+            child: ProblemCard(
+              problem: problem,
+              maxHeight: constraints.maxHeight,
+            ),
           ),
         ),
       ),

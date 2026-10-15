@@ -42,6 +42,9 @@ abstract class TutorSession with _$TutorSession {
     @Default(AwaitingInput()) AwaitingInput awaiting,
     @Default(HintState()) HintState hint,
     SessionOutcome? outcome,
+
+    /// 从错题详情重做时关联原收藏；仅本地使用，不参与网关协议。
+    String? mistakeId,
     required DateTime startedAt,
     DateTime? updatedAt,
     DateTime? completedAt,

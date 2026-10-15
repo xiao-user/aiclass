@@ -23,9 +23,12 @@ abstract final class AppSizes {
   /// 护眼休息的倒计时圆环。
   static const double countdownRing = 120;
 
-  /// 翻页的书（等 AI 时的加载动画 `FlippingBook`）的画面宽；书连封面占其中的 88%，
+  /// 翻页的书（等 AI 时的加载动画 `FlippingBook`）的画面宽；书连单层封面占其中的 83%，
   /// 上面留出翻起来的页子的高度。
   static const double loadingBook = 208;
+
+  /// 绕轴从右向左旋转的构思页片（`RotatingPages`）的画面宽。
+  static const double loadingPages = 280;
 
   static const double shutterButton = 72;
   static const double pinKey = 76;
@@ -51,6 +54,14 @@ abstract final class AppSizes {
   /// 一排等宽的选项块里，每块至少这么宽；放不下就换行（讲题输入区）。
   static const double optionTileMinWidth = 150;
 
+  /// Figma 带练输入与作答模块。
+  static const double tutorQuickActionHeight = 40;
+  static const double tutorComposerActionWidth = 72;
+  static const double tutorOptionHeight = 64;
+  static const double tutorOptionDepth = 6;
+  static const double tutorGlowCanvasWidth = 1280;
+  static const double tutorSurfaceShadowBlur = 24;
+
   /// 页面里只有一个主按钮、居中摆放时的最大宽度（引导的欢迎页和完成页）。
   static const double primaryActionMaxWidth = 360;
 
@@ -68,6 +79,13 @@ abstract final class AppSizes {
   /// 一组练习里，横屏时右边作答区的宽度；底部「检查」按钮的最大宽度。
   static const double practiceAnswerWidth = 440;
   static const double practiceCheckWidth = 320;
+  static const double practiceStageWidth = 1040;
+  static const double practiceQuestionMinHeight = 248;
+  static const double practiceQuestionCompactHeight = 144;
+  static const double practiceOptionHeight = 80;
+  static const double practiceOptionBadge = 40;
+  static const double practiceHeaderWidth = 720;
+  static const double practiceResultItemWidth = 40;
 
   /// 内容区左下角有悬浮的草稿纸按钮（高 56 + 离下边的页边距）：它下面的长列表、对话、题目卡
   /// 的底部要留出这么多空（替换原来的底部内边距），免得最后一行被盖住。
@@ -112,7 +130,10 @@ abstract final class AppSizes {
   static const double hubRoomyHeight = 760;
 
   /// 功能块、主推块的最小高度：舞台放不下时才滚动，块保持这个高度。里面是文字，用的时候乘字号缩放。
-  static const double hubBlockMinHeight = 168;
+  static const double hubBlockMinHeight = 184;
+
+  /// 分类与最近题目组成的完整信息面板。
+  static const double hubSummaryMinHeight = 416;
   static const double hubHeroMinHeight = 264;
 
   /// 横屏马赛克里，右边的小块要放下一整排（每块 [hubCellMinWidth]）时，主推块最窄能让到多宽。
@@ -128,6 +149,9 @@ abstract final class AppSizes {
   /// 信息胶囊的视觉高度（触控区域补足到 [minTouchTarget]）、行动胶囊的高度。
   static const double hubPillHeight = 32;
   static const double hubActionHeight = 48;
+
+  /// 色块内操作与主行动的最小宽度；使用时随字号缩放。
+  static const double hubActionMinWidth = 112;
 
   /// 文字页签下面的指示线。
   static const double hubTabIndicatorWidth = 28;

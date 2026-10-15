@@ -6,8 +6,10 @@ import '../feedback/app_feedback.dart';
 import '../tokens.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/mastery_ring.dart';
+import 'art_slot.dart';
+import 'hub_block_scope.dart';
 
-/// 功能块：枢纽页上的一个入口。色相渐变、超椭圆大圆角、半透明光晕，**没有描边**，整块可点
+/// 功能块：枢纽页上的一个入口。纯色、超椭圆大圆角，**没有描边**，整块可点
 /// （按压时轻微缩小并提亮）。规范见 docs/product/06-hub-style.md 第 3.2 节。
 ///
 /// 块里的东西很少：一个图标、一个标题（1 行）、一句说明（最多 2 行）、至多一个胶囊、一块插图位。
@@ -19,11 +21,16 @@ class HubBlock extends StatelessWidget {
     required this.hue,
     this.title,
     this.subtitle,
+    this.detail,
+    this.detailMaxLines = 3,
+    this.value,
     this.icon,
+    this.inlineHeader = false,
     this.art,
     this.footer,
     this.onTap,
     this.featured = false,
+    this.neutral = false,
     this.semanticsLabel,
     this.subtitleMaxLines,
     this.child,
@@ -34,8 +41,18 @@ class HubBlock extends StatelessWidget {
   final String? title;
   final String? subtitle;
 
-  /// 标题上面的小图标（深色玻璃圆底）。
+  /// 真实内容摘要（例如题干）；和 subtitle 二选一，按剩余空间显示。
+  final Widget? detail;
+  final int detailMaxLines;
+
+  /// 数据入口的真实数量，作为内容区的视觉重点。
+  final String? value;
+
+  /// 标题旁或上方的白色图标。
   final IconData? icon;
+
+  /// 数据块的图标和标题始终同排，窄窗保留紧凑布局。
+  final bool inlineHeader;
 
   /// 插图位（`AssetSlot`）：块够宽（≥ [artMinBlockWidth]）才放，占右边约 4 成，靠下。
   final Widget? art;
@@ -48,6 +65,9 @@ class HubBlock extends StatelessWidget {
 
   /// 主推块：内边距和字号都大一档。
   final bool featured;
+
+  /// 信息面板使用中性纯色，减少装饰性的功能色块。
+  final bool neutral;
 
   /// 读屏的说法；默认是"标题，说明"。
   final String? semanticsLabel;
@@ -79,11 +99,13 @@ class HubBlock extends StatelessWidget {
       EdgeInsets.all(featured ? AppSpacing.xl : AppSpacing.l);
 
   String? get _label =>
-      semanticsLabel ?? [?title, ?subtitle].join('，').nullIfEmpty;
+      semanticsLabel ?? [?title, ?value, ?subtitle].join('，').nullIfEmpty;
 
   @override
   Widget build(BuildContext context) {
     Widget surface({required bool pressed}) => _HubSurface(
+      featured: featured,
+      neutral: neutral,
       hue: hue,
       pressed: pressed,
       child: LayoutBuilder(
@@ -117,18 +139,19 @@ class HubBlock extends StatelessWidget {
   ) {
     final styles = context.textStyles;
     final titleStyle = (featured ? styles.headlineSmall : styles.titleLarge)
-        ?.copyWith(color: HubPalette.onHub);
+        ?.copyWith(color: context.hubBlockText);
     final subtitleStyle = (featured ? styles.bodyLarge : styles.bodyMedium)
-        ?.copyWith(color: HubPalette.onHubSecondary);
+        ?.copyWith(color: context.hubBlockSecondary);
 
     // 按块的大小取舍：宽块把插图放在右边；窄而高的块把插图放在说明和胶囊之间；
     // 窄块的图标徽章放在标题上面（宽块里和标题一行）；又窄又矮的块只留标题和说明
     final wideArt =
-        art != null && blockWidth >= context.scaled(artMinBlockWidth);
+        AssetSlot.available(art) &&
+        blockWidth >= context.scaled(artMinBlockWidth);
     final narrow = inner.maxWidth < context.scaled(_inlineBadgeMinInnerWidth);
     final tall = inner.maxHeight >= context.scaled(_stackedMinInnerHeight);
     final tallArt =
-        art != null &&
+        AssetSlot.available(art) &&
         !wideArt &&
         inner.maxHeight >= context.scaled(_stackedArtMinInnerHeight);
 
@@ -142,12 +165,12 @@ class HubBlock extends StatelessWidget {
             Text(
               title!,
               style: titleStyle,
-              maxLines: featured ? 2 : 1,
+              maxLines: featured || tall ? 2 : 1,
               overflow: TextOverflow.ellipsis,
             ),
           );
     Widget? head;
-    if (icon != null && !narrow) {
+    if (icon != null && (!narrow || inlineHeader)) {
       head = Row(
         children: [
           _IconBadge(icon: icon!),
@@ -172,7 +195,16 @@ class HubBlock extends StatelessWidget {
       head = titleText;
     }
 
-    final subtitleText = subtitle == null
+    final subtitleText = detail != null
+        ? SizedBox(
+            height:
+                MediaQuery.textScalerOf(context)
+                    .scale(AppFontSizes.bodyMedium) *
+                (subtitleStyle?.height ?? 1.55) *
+                detailMaxLines,
+            child: detail,
+          )
+        : subtitle == null
         ? null
         : quiet(
             _FitText(
@@ -181,6 +213,112 @@ class HubBlock extends StatelessWidget {
               maxLines: subtitleMaxLines ?? (featured ? 3 : 2),
             ),
           );
+
+    // 图标、标题和状态集中在下方；空间不足时改为紧凑标题行。
+    if (!AssetSlot.available(art)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, available) {
+                final showTopIcon =
+                    !inlineHeader &&
+                    tall &&
+                    icon != null &&
+                    available.maxHeight >=
+                        context.scaled(
+                          AppIconSizes.l +
+                              AppSpacing.m +
+                              AppFontSizes.titleLarge *
+                                  (titleStyle?.height ?? 1.4),
+                        );
+                final compactHeader =
+                    (tall && !showTopIcon) ||
+                    available.maxHeight < context.scaled(AppIconSizes.l);
+                final compactHead = Row(
+                  children: [
+                    if (icon != null) ...[
+                      Icon(
+                        AppIcons.filled(icon!),
+                        size: AppIconSizes.m,
+                        color: context.hubBlockText,
+                      ),
+                      const SizedBox(width: AppSpacing.m),
+                    ],
+                    if (title != null)
+                      Expanded(
+                        child: quiet(
+                          Text(
+                            title!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: styles.titleMedium?.copyWith(
+                              color: context.hubBlockText,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (showTopIcon) ...[
+                      Icon(
+                        AppIcons.filled(icon!),
+                        size: AppIconSizes.l,
+                        color: context.hubBlockText,
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                    ],
+                    if (showTopIcon)
+                      ?titleText
+                    else if (compactHeader)
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.bottomStart,
+                          child: SizedBox(
+                            width: available.maxWidth,
+                            child: compactHead,
+                          ),
+                        ),
+                      )
+                    else
+                      ?head,
+                    if (value != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      quiet(
+                        Text(
+                          value!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              (tall
+                                      ? styles.displaySmall
+                                      : styles.headlineSmall)
+                                  ?.copyWith(color: context.hubBlockText),
+                        ),
+                      ),
+                    ],
+                    if (subtitleText != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Flexible(child: subtitleText),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+          if (footer != null) ...[
+            const SizedBox(height: AppSpacing.m),
+            Align(alignment: AlignmentDirectional.centerStart, child: footer),
+          ],
+        ],
+      );
+    }
 
     // 宽块：左边文字、右边插图，胶囊横跨整块放在最下面（窄了两个胶囊才不用叠成两行）
     final footerRow = footer == null
@@ -257,37 +395,36 @@ extension on String {
   String? get nullIfEmpty => isEmpty ? null : this;
 }
 
-/// 块的底：渐变 + 超椭圆圆角 + 光晕（没有描边）；按下时提亮。
+/// 块的底：纯色 + 超椭圆圆角（没有描边）；按下时提亮。
 class _HubSurface extends StatelessWidget {
   const _HubSurface({
+    required this.featured,
+    required this.neutral,
     required this.hue,
     required this.pressed,
     required this.child,
   });
 
+  final bool featured;
+  final bool neutral;
   final HubHue hue;
   final bool pressed;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      // 光晕：和块同色，往下偏一点，不用重阴影
-      decoration: ShapeDecoration(
-        shape: AppShapes.hubBlock,
-        shadows: [
-          BoxShadow(
-            color: hue.deep.withValues(alpha: 0.38),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ClipRSuperellipse(
-        borderRadius: AppRadii.hubBlock,
-        child: DecoratedBox(
-          decoration: BoxDecoration(gradient: hue.gradient),
-          // 按下时整块盖一层淡白
+    return HubBlockScope(
+      highlighted: featured && !neutral,
+      colored: !neutral,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: neutral
+              ? HubPalette.blockFill
+              : (featured ? HubHue.blue : hue).fill,
+          shape: AppShapes.hubBlock,
+        ),
+        child: ClipRSuperellipse(
+          borderRadius: AppRadii.hubBlock,
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
@@ -414,17 +551,17 @@ class HubProgressBar extends StatelessWidget {
           duration: context.motion(AppMotion.slow),
           curve: AppMotion.standard,
           builder: (context, t, _) => DecoratedBox(
-            decoration: const ShapeDecoration(
-              color: HubPalette.glassStrong,
-              shape: StadiumBorder(),
+            decoration: ShapeDecoration(
+              color: context.hubBlockTrack,
+              shape: const StadiumBorder(),
             ),
             child: FractionallySizedBox(
               alignment: AlignmentDirectional.centerStart,
               widthFactor: t,
-              child: const DecoratedBox(
+              child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: HubPalette.onHub,
-                  shape: StadiumBorder(),
+                  color: context.hubBlockText,
+                  shape: const StadiumBorder(),
                 ),
               ),
             ),
@@ -435,7 +572,7 @@ class HubProgressBar extends StatelessWidget {
   }
 }
 
-/// 块的标题行：深色玻璃圆底的图标 + 标题，排在一行。自己排内容的块用它，和标准块的标题一致。
+/// 块的标题行：白色图标 + 标题，排在一行。自己排内容的块用它，和标准块的标题一致。
 class HubBlockHeader extends StatelessWidget {
   const HubBlockHeader({
     super.key,
@@ -460,7 +597,7 @@ class HubBlockHeader extends StatelessWidget {
       maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
       style: (large ? styles.headlineSmall : styles.titleLarge)?.copyWith(
-        color: HubPalette.onHub,
+        color: context.hubBlockText,
       ),
     );
     if (icon == null) return text;
@@ -493,10 +630,10 @@ class HubMasteryRing extends StatelessWidget {
       value: value,
       size: size,
       emptyLabel: emptyLabel,
-      colors: const MasteryRingColors(
-        fill: HubPalette.onHub,
-        track: HubPalette.glassStrong,
-        label: HubPalette.onHub,
+      colors: MasteryRingColors(
+        fill: context.hubBlockText,
+        track: context.hubBlockTrack,
+        label: context.hubBlockText,
       ),
     );
   }
@@ -509,15 +646,10 @@ class _IconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: HubPalette.chipFill,
-        shape: BoxShape.circle,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.s),
-        child: Icon(icon, size: AppIconSizes.m, color: HubPalette.onHub),
-      ),
+    return Icon(
+      AppIcons.filled(icon),
+      size: AppIconSizes.l,
+      color: context.hubBlockText,
     );
   }
 }
@@ -560,8 +692,11 @@ class _FitText extends StatelessWidget {
   }
 }
 
-/// 信息胶囊：黑 24% 的深色玻璃 + 白字，高 32。
-/// 传了 [onTap] 就是一个小按钮（触控区域补足到 48，视觉不变）；否则只是展示。
+/// 图谱筛选保留紧凑视觉，标准操作胶囊与其他枢纽页一致。
+enum HubPillAppearance { standard, graphFilter }
+
+/// 白色半透明胶囊：状态标签高 32，标准操作胶囊高 48。
+/// [onTap] 或 [action] 表示操作；图谱外观视觉高 32，触控仍补足 48。
 class HubPill extends StatelessWidget {
   const HubPill({
     super.key,
@@ -570,49 +705,79 @@ class HubPill extends StatelessWidget {
     this.onTap,
     this.glass = false,
     this.selected = false,
+    this.action = false,
+    this.appearance = HubPillAppearance.standard,
   });
+
+  final HubPillAppearance appearance;
 
   final String label;
   final IconData? icon;
   final VoidCallback? onTap;
 
+  /// 整块可点时，底部动作也用统一按钮尺寸。
+  final bool action;
+
   /// 选中态（年级、筛选）：玻璃更亮、字加粗；读屏报告"已选中"。
   final bool selected;
 
-  /// 放在背景上（顶带的状态胶囊）：白 10% 的玻璃；默认是放在块上的深色玻璃。
+  /// 放在背景上（顶带的状态胶囊）：白 10%；默认是块上的白 24% 填充。
   final bool glass;
 
   @override
   Widget build(BuildContext context) {
+    final graphFilter = appearance == HubPillAppearance.graphFilter;
+    final actionable = !graphFilter && (action || onTap != null);
+    final cardAction = actionable && !glass;
+    const foreground = HubPalette.onHub;
+    final fill = graphFilter ? HubPalette.graphChipFill : context.hubBlockChip;
     Widget pill({bool pressed = false}) => DecoratedBox(
       decoration: ShapeDecoration(
         color: pressed
             ? HubPalette.glassStrong
             : selected
             ? HubPalette.selectedFill
-            : (glass ? HubPalette.glassFill : HubPalette.chipFill),
+            : (glass ? HubPalette.glassFill : fill),
         shape: AppShapes.pill,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSizes.hubPillHeight),
+        constraints: BoxConstraints(
+          minWidth: cardAction ? context.scaled(AppSizes.hubActionMinWidth) : 0,
+          minHeight: actionable
+              ? AppSizes.hubActionHeight
+              : AppSizes.hubPillHeight,
+        ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m),
+          padding: EdgeInsets.symmetric(
+            horizontal: cardAction ? AppSpacing.l : AppSpacing.m,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: AppIconSizes.xs, color: HubPalette.onHub),
-                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  !glass && !graphFilter ? AppIcons.filled(icon!) : icon!,
+                  size: actionable ? AppIconSizes.s : AppIconSizes.xs,
+                  color: foreground,
+                ),
+                SizedBox(width: actionable ? AppSpacing.s : AppSpacing.xs),
               ],
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: context.textStyles.labelMedium?.copyWith(
-                    color: HubPalette.onHub,
-                    fontWeight: selected ? FontWeight.w700 : null,
-                  ),
+                  style:
+                      (actionable
+                              ? context.textStyles.labelLarge
+                              : context.textStyles.labelMedium)
+                          ?.copyWith(
+                            color: foreground,
+                            fontWeight: selected || actionable
+                                ? FontWeight.w700
+                                : null,
+                          ),
                 ),
               ),
             ],
@@ -635,7 +800,7 @@ class HubPill extends StatelessWidget {
   }
 }
 
-/// 行动胶囊：亮绿 → 青的渐变、深色字、右边一个箭头，高 48。
+/// 主行动胶囊：白字与白色箭头，高 48；继续可显式保留原浅底配色。
 /// **一个枢纽页最多一个**（一屏一个主按钮）；点一下有 `press` 的声音和触感。
 class HubActionPill extends StatelessWidget {
   const HubActionPill({
@@ -643,7 +808,11 @@ class HubActionPill extends StatelessWidget {
     required this.label,
     this.onPressed,
     this.expand = false,
+    this.preserveForeground = false,
   });
+
+  /// Continue actions retain the original light background and blue foreground.
+  final bool preserveForeground;
 
   final String label;
 
@@ -655,20 +824,32 @@ class HubActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final light = preserveForeground && context.hubHighlighted;
+    final foreground = light ? HubPalette.blockAccent : HubPalette.onAction;
     Widget pill({bool pressed = false}) => DecoratedBox(
       decoration: ShapeDecoration(
-        gradient: LinearGradient(
-          colors: [
-            HubPalette.actionTop,
-            pressed ? HubPalette.actionTop : HubPalette.actionBottom,
-          ],
-        ),
+        color: light
+            ? AppPalette.paperWhite
+            : context.hubHighlighted
+            ? (pressed ? HubPalette.glassStrong : HubPalette.chipFill)
+            : null,
+        gradient: context.hubHighlighted
+            ? null
+            : LinearGradient(
+                colors: [
+                  HubPalette.actionTop,
+                  pressed ? HubPalette.actionTop : HubPalette.actionBottom,
+                ],
+              ),
         shape: const StadiumBorder(),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSizes.hubActionHeight),
+        constraints: BoxConstraints(
+          minHeight: AppSizes.hubActionHeight,
+          minWidth: context.scaled(AppSizes.hubActionMinWidth),
+        ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
           child: Row(
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -679,16 +860,16 @@ class HubActionPill extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: context.textStyles.labelLarge?.copyWith(
-                    color: HubPalette.onAction,
+                    color: foreground,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               const SizedBox(width: AppSpacing.s),
-              const Icon(
+              Icon(
                 AppIcons.arrowForward,
                 size: AppIconSizes.s,
-                color: HubPalette.onAction,
+                color: foreground,
               ),
             ],
           ),

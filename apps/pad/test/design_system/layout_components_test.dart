@@ -37,6 +37,61 @@ Future<void> pumpPage(
 
 void main() {
   group('AppScaffold', () {
+    testWidgets('装饰背景切换时，前景组件的状态保留', (tester) async {
+      var showBackground = true;
+      late StateSetter update;
+      await pumpFull(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) {
+            update = setState;
+            return AppScaffold(
+              background: showBackground ? const ThinkingBackground() : null,
+              body: const FlippingBook(),
+            );
+          },
+        ),
+      );
+      final foreground = tester.state(find.byType(FlippingBook));
+      update(() => showBackground = false);
+      await tester.pump();
+      expect(tester.state(find.byType(FlippingBook)), same(foreground));
+      update(() => showBackground = true);
+      await tester.pump();
+      expect(tester.state(find.byType(FlippingBook)), same(foreground));
+    });
+
+    testWidgets('整页背景铺到顶栏后面，不改变文字对比色或挡住按钮', (tester) async {
+      var pressed = false;
+      await pumpFull(
+        tester,
+        AppScaffold(
+          background: const ThinkingBackground(),
+          title: const Text('识别题目'),
+          actions: [
+            AppIconButton(
+              icon: AppIcons.clear,
+              tooltip: '返回',
+              onPressed: () => pressed = true,
+            ),
+          ],
+          body: const SizedBox(),
+        ),
+        window: const Size(800, 600),
+      );
+      expect(
+        tester.getRect(find.byType(ThinkingBackground)),
+        const Rect.fromLTWH(0, 0, 800, 600),
+      );
+      expect(
+        textStyleOf(tester, find.text('识别题目')).color,
+        AppTheme.light().colorScheme.onSurface,
+      );
+      await tester.tap(find.byIcon(AppIcons.clear));
+      await tester.pumpAndSettle();
+      expect(pressed, isTrue);
+    });
+
     testWidgets('顶栏：标题靠左、操作靠右，最小高度 64', (tester) async {
       await pumpFull(
         tester,
@@ -559,7 +614,7 @@ void main() {
         tester.getSize(find.byKey(const Key('small'))),
         const Size.square(AppSizes.minTouchTarget),
       );
-      final primary = AppTheme.light().colorScheme.primary;
+      final primary = AppColors.light.brandFill;
       for (final key in const [Key('extended'), Key('large'), Key('small')]) {
         expect(shapeOf(tester, find.byKey(key)).color, primary, reason: '$key');
       }
@@ -653,7 +708,10 @@ void main() {
             isNot(shapeOf(tester, find.byKey(const Key('extended'))).color),
           );
           expect(shape.shadows, isNotEmpty);
-          expect(textStyleOf(tester, find.text('草稿纸')).color, tone.onContainer);
+          expect(
+            textStyleOf(tester, find.text('草稿纸')).color,
+            theme.extension<AppColors>()!.brandFill,
+          );
           expect(
             find.descendant(
               of: quiet,

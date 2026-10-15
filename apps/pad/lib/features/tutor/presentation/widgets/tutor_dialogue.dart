@@ -19,6 +19,7 @@ class TutorDialogueList extends ConsumerWidget {
     required this.sessionId,
     this.header,
     this.bottomPadding = AppSpacing.xxl,
+    this.padding,
   });
 
   final String? sessionId;
@@ -26,6 +27,7 @@ class TutorDialogueList extends ConsumerWidget {
 
   /// 列表底部留多少空，见 [DialogueView.bottomPadding]。
   final double bottomPadding;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,6 +37,7 @@ class TutorDialogueList extends ConsumerWidget {
         turns: const [],
         header: header,
         bottomPadding: bottomPadding,
+        padding: padding,
       );
     }
     final vm = ref.watch(tutorControllerProvider(id));
@@ -45,6 +48,7 @@ class TutorDialogueList extends ConsumerWidget {
         turns: const [],
         header: header,
         bottomPadding: bottomPadding,
+        padding: padding,
       );
     }
     return DialogueView(
@@ -52,6 +56,7 @@ class TutorDialogueList extends ConsumerWidget {
       statusText: vm.statusText,
       header: header,
       bottomPadding: bottomPadding,
+      padding: padding,
     );
   }
 }
@@ -71,6 +76,9 @@ class TutorFooter extends ConsumerWidget {
     this.nextIcon = AppIcons.camera,
     this.endedPanel,
     this.onSend,
+    this.compactInput = false,
+    this.inputPadding = const EdgeInsets.all(AppSpacing.l),
+    this.inputMaxHeight,
   });
 
   final String sessionId;
@@ -83,6 +91,11 @@ class TutorFooter extends ConsumerWidget {
   final Widget? endedPanel;
   final VoidCallback? onSend;
 
+  /// 拍题右栏的紧凑输入区，独立讲题页沿用默认尺寸。
+  final bool compactInput;
+  final EdgeInsetsGeometry inputPadding;
+  final double? inputMaxHeight;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -92,6 +105,11 @@ class TutorFooter extends ConsumerWidget {
     if (session == null) return const SizedBox.shrink();
     final controller = ref.read(provider.notifier);
     final outcome = session.outcome;
+    final padding = inputPadding.resolve(Directionality.of(context));
+    final attributionHeight =
+        context.scaled(AppFontSizes.tutorAttribution) +
+        AppSpacing.s +
+        padding.bottom;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -133,15 +151,32 @@ class TutorFooter extends ConsumerWidget {
           endedPanel!
         else
           TutorInputBar(
+            padding: padding.copyWith(bottom: 0),
+            maxHeight: inputMaxHeight == null
+                ? null
+                : inputMaxHeight! - attributionHeight,
+            compact: compactInput,
             // AI 回复期间先收起上一步的选项；回复被打断时，仍按上一步等待输入
             awaiting: vm.responding ? const AwaitingInput() : session.awaiting,
             hint: session.hint,
             responding: vm.responding,
+            onStop: controller.stop,
             onSend: (input, display) {
               onSend?.call();
               controller.send(input, displayText: display);
             },
           ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            padding.left,
+            AppSpacing.s,
+            padding.right,
+            padding.bottom,
+          ),
+          child: Center(
+            child: AppTutorAttribution(label: l10n.tutorAiGeneratedFooter),
+          ),
+        ),
       ],
     );
   }

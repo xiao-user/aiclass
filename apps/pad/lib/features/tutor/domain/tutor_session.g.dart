@@ -59,6 +59,7 @@ _TutorSession _$TutorSessionFromJson(Map<String, dynamic> json) =>
       outcome: json['outcome'] == null
           ? null
           : SessionOutcome.fromJson(json['outcome'] as Map<String, dynamic>),
+      mistakeId: json['mistakeId'] as String?,
       startedAt: DateTime.parse(json['startedAt'] as String),
       updatedAt: json['updatedAt'] == null
           ? null
@@ -78,6 +79,7 @@ Map<String, dynamic> _$TutorSessionToJson(_TutorSession instance) =>
       'awaiting': instance.awaiting.toJson(),
       'hint': instance.hint.toJson(),
       'outcome': ?instance.outcome?.toJson(),
+      'mistakeId': ?instance.mistakeId,
       'startedAt': instance.startedAt.toIso8601String(),
       'updatedAt': ?instance.updatedAt?.toIso8601String(),
       'completedAt': ?instance.completedAt?.toIso8601String(),

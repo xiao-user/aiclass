@@ -4,40 +4,52 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>
+  @font-face {
+    font-family: '{{FONT_FAMILY}}';
+    src: url('data:font/ttf;base64,{{FONT_DATA}}') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
   :root {
-    --ink: #22252A;
-    --fill: #E6ECFF;
-    --accent: #E0663A;
-    --button: #3D6DF2;
-    --button-ink: #FFFFFF;
+    --ink: {{LIGHT_INK}};
+    --fill: {{LIGHT_FILL}};
+    --accent: {{LIGHT_ACCENT}};
+    --button: {{LIGHT_BUTTON}};
+    --button-edge: {{LIGHT_EDGE}};
+    --button-ink: {{LIGHT_ON_BUTTON}};
   }
   [data-theme="dark"] {
-    --ink: #E8EAED;
-    --fill: #26324F;
-    --accent: #FF8E66;
-    --button: #7C9BFF;
-    --button-ink: #0E1013;
+    --ink: {{DARK_INK}};
+    --fill: {{DARK_FILL}};
+    --accent: {{DARK_ACCENT}};
+    --button: {{DARK_BUTTON}};
+    --button-edge: {{DARK_EDGE}};
+    --button-ink: {{DARK_ON_BUTTON}};
   }
   html, body {
     margin: 0;
     padding: 0;
     background: transparent;
     color: var(--ink);
-    font: 16px/1.6 -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", sans-serif;
+    font: 16px/1.6 '{{FONT_FAMILY}}', -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", sans-serif;
     -webkit-user-select: none;
     user-select: none;
   }
   body { padding: 8px 4px; }
+  body * { font-family: inherit; }
   svg text { fill: var(--ink); font-size: 16px; }
   button {
     font: inherit;
     min-height: 48px;
     padding: 10px 18px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 16px;
     background: var(--button);
     color: var(--button-ink);
+    box-shadow: 0 4px 0 var(--button-edge);
   }
+  button:active { transform: translateY(4px); box-shadow: none; }
   p { margin: 8px 0; }
 </style>
 </head>
@@ -52,6 +64,7 @@
       }
     }
     window.addEventListener('load', report);
+    if (document.fonts) document.fonts.ready.then(report);
     if (window.ResizeObserver) new ResizeObserver(report).observe(document.body);
     setTimeout(report, 300);
   })();

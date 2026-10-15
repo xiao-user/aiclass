@@ -1,0 +1,824 @@
+{
+  "packages": {
+    "outlined": {
+      "name": "@central-icons-react/round-outlined-radius-3-stroke-2",
+      "version": "1.2.13",
+      "integrity": "sha512-CTM4Oop0zqtImm5LSol7MKfnH2pqfE7JhPgZKJYgA8JSOFuxPUyvHl8/GV9GkdFzeP7lFOSyLpYVCCIVed0QyQ=="
+    },
+    "filled": {
+      "name": "@central-icons-react/round-filled-radius-3-stroke-2",
+      "version": "1.2.13",
+      "integrity": "sha512-M7W0ycGwJFCp0akzb6bhcCxUzJTcDwAMQC3cJGQVZqb6gqieMquZF2hs2Q+xgm/04DCsMY41rkX8ooQhuCnbwA=="
+    }
+  },
+  "fontFamily": "CentralIcons",
+  "semanticIcons": {
+    "learn": "IconGraduateCap",
+    "mistakes": "IconBook",
+    "review": "IconCalendarRepeat",
+    "me": "IconUser",
+    "camera": "IconCamera1",
+    "cameraOff": "IconCameraOff",
+    "gallery": "IconImages1",
+    "handwrite": "IconPencilLine",
+    "check": "IconCheckmark1",
+    "success": "IconCircleCheck",
+    "done": "IconCheckCircle2",
+    "doneAll": "IconDoubleCheckmark1",
+    "hint": "IconLightBulb",
+    "alert": "IconExclamationCircle",
+    "info": "IconCircleInfo",
+    "help": "IconQuestionmarkCircle",
+    "trophy": "IconTrophy",
+    "ai": "IconSparklesThree",
+    "timer": "IconStopwatch",
+    "edit": "IconPencil",
+    "close": "IconCrossMedium",
+    "knowledge": "IconAgentNetwork",
+    "textbook": "IconBookSimple",
+    "offline": "IconWifiNoSignal",
+    "cloudOff": "IconCloudOff",
+    "show": "IconEyeOpen",
+    "hide": "IconEyeSlash",
+    "undo": "IconArrowUndoUp",
+    "redo": "IconArrowRedoDown",
+    "star": "IconStar",
+    "retry": "IconArrowRotateCounterClockwise",
+    "corrective": "IconArrowRotateLeftRight",
+    "reset": "IconArrowRotateLeftRight",
+    "diagnosis": "IconRadar",
+    "play": "IconPlay",
+    "playCircle": "IconPlayCircle",
+    "recognizeFailed": "IconSquareChecklistMagnifyingGlass",
+    "chevronRight": "IconChevronRight",
+    "expandMore": "IconChevronBottom",
+    "expandLess": "IconChevronTop",
+    "wave": "IconHand5Finger",
+    "verified": "IconShieldCheck",
+    "trendingUp": "IconTrending1",
+    "tap": "IconHandTouch",
+    "stop": "IconStopCircle",
+    "rotate": "IconRotate360Right",
+    "thinking": "IconBrainSideview",
+    "pin": "IconKey1",
+    "logout": "IconArrowOutOfBox",
+    "lock": "IconLock",
+    "box": "IconPackage",
+    "flashlightOn": "IconTorch",
+    "flashlightOff": "IconNoFlash",
+    "practice": "IconChecklist",
+    "challenge": "IconTargetArrow",
+    "route": "IconDirection1",
+    "growth": "IconGrowth",
+    "award": "IconMedal",
+    "notStarted": "IconCircleDashed",
+    "clearFilter": "IconFilter2",
+    "family": "IconPeopleGroup2",
+    "calendar": "IconCalendarDays",
+    "scanDocument": "IconScanTextSparkle",
+    "autoScan": "IconScanTextSparkle",
+    "autoScanOff": "IconFocusSquare",
+    "clear": "IconTrashCan",
+    "delete": "IconTrashCan",
+    "crop": "IconCrop",
+    "bookmark": "IconBookmark",
+    "blur": "IconFocusZoomIn",
+    "textSize": "IconTextSize",
+    "sound": "IconVolumeFull",
+    "haptics": "IconHapticFeedback",
+    "rest": "IconMoon",
+    "backspace": "IconArrowLeftX",
+    "eraser": "IconEraser",
+    "log": "IconFileText",
+    "gateway": "IconServer",
+    "questionBank": "IconLibrary",
+    "search": "IconMagnifyingGlass",
+    "shuffle": "IconShuffle",
+    "arrowUp": "IconArrowUp",
+    "arrowDown": "IconArrowDown",
+    "arrowForward": "IconArrowRight",
+    "arrowBack": "IconArrowLeft",
+    "settings": "IconSettingsGear1",
+    "artPlaceholder": "IconImages1",
+    "chevronLeft": "IconChevronLeft",
+    "sort": "IconSortArrowUpDown",
+    "more": "IconDotGrid1x3Horizontal",
+    "gripHorizontal": "IconDotGrid2x3",
+    "gripVertical": "IconDotGrid2x3",
+    "loading": "IconLoader",
+    "loadingCircle": "IconLoadingCircle",
+    "keyboard": "IconKeyboard",
+    "send": "IconSend",
+    "pause": "IconPause"
+  },
+  "filledSemanticIcons": {
+    "learn": "IconGraduateCap",
+    "mistakes": "IconBook",
+    "review": "IconCalendarRepeat",
+    "me": "IconUser",
+    "camera": "IconCamera1",
+    "gallery": "IconImages1",
+    "handwrite": "IconPencilLine",
+    "success": "IconCircleCheck",
+    "done": "IconCheckCircle2",
+    "hint": "IconLightBulb",
+    "alert": "IconExclamationCircle",
+    "info": "IconCircleInfo",
+    "help": "IconQuestionmarkCircle",
+    "trophy": "IconTrophy",
+    "ai": "IconSparklesThree",
+    "timer": "IconStopwatch",
+    "edit": "IconPencil",
+    "knowledge": "IconAgentNetwork",
+    "textbook": "IconBookSimple",
+    "diagnosis": "IconRadar",
+    "play": "IconPlay",
+    "playCircle": "IconPlayCircle",
+    "verified": "IconShieldCheck",
+    "thinking": "IconBrainSideview",
+    "pin": "IconKey1",
+    "box": "IconPackage",
+    "practice": "IconChecklist",
+    "challenge": "IconTargetArrow",
+    "route": "IconDirection1",
+    "growth": "IconGrowth",
+    "award": "IconMedal",
+    "family": "IconPeopleGroup2",
+    "calendar": "IconCalendarDays",
+    "bookmark": "IconBookmark",
+    "rest": "IconMoon",
+    "log": "IconFileText",
+    "gateway": "IconServer",
+    "questionBank": "IconLibrary",
+    "search": "IconMagnifyingGlass",
+    "shuffle": "IconShuffle",
+    "settings": "IconSettingsGear1"
+  },
+  "glyphs": {
+    "IconAgentNetwork": {
+      "codePoint": 57344,
+      "sourceSha256": "c76f660473b1797642db6bdeac68b21376e8944ef227e0689e56a8bd0ee308ad",
+      "variant": "outlined"
+    },
+    "IconArrowDown": {
+      "codePoint": 57345,
+      "sourceSha256": "f3bf500e59a6950104987124022921a46ef52922f127098b6814b15c3891ea7d",
+      "variant": "outlined"
+    },
+    "IconArrowLeft": {
+      "codePoint": 57346,
+      "sourceSha256": "2dd391b586abea86f6b0569857a6a57e215961243133719300ea3d90dc7638fe",
+      "variant": "outlined"
+    },
+    "IconArrowLeftX": {
+      "codePoint": 57347,
+      "sourceSha256": "e5d8a11b8a35584ff5b438c2e3e31d2294015468e9cc3ec43a850decf330f54e",
+      "variant": "outlined"
+    },
+    "IconArrowOutOfBox": {
+      "codePoint": 57348,
+      "sourceSha256": "b340b74c42ca6534bfd20a5b55d0b4b41ba06ba4f7b558c56407635e5239e445",
+      "variant": "outlined"
+    },
+    "IconArrowRedoDown": {
+      "codePoint": 57349,
+      "sourceSha256": "f9118982af8cb1ab16f57d4f19acb204da84e7d2841169175f59e8a1558131da",
+      "variant": "outlined"
+    },
+    "IconArrowRight": {
+      "codePoint": 57350,
+      "sourceSha256": "4092d17aeaea3031160a9acdbe6bd8fbd9f81b1517a7a34959fa389d19c06fad",
+      "variant": "outlined"
+    },
+    "IconArrowRotateCounterClockwise": {
+      "codePoint": 57351,
+      "sourceSha256": "e4f3fb7e5f7c34eee8a5beac3e5e82a0aeb1f0efe1df0f4a87a622611082bf7c",
+      "variant": "outlined"
+    },
+    "IconArrowRotateLeftRight": {
+      "codePoint": 57352,
+      "sourceSha256": "375edca6c0f621d1976d038f6121450f00a60c79562a3e6abf64d080191de8e4",
+      "variant": "outlined"
+    },
+    "IconArrowUndoUp": {
+      "codePoint": 57353,
+      "sourceSha256": "70f0af9a1125d335af33ccd14404c0e668a250afc26bf3026177228975287038",
+      "variant": "outlined"
+    },
+    "IconArrowUp": {
+      "codePoint": 57354,
+      "sourceSha256": "1a9c57db738f0b93422a8af6e9aaa6636f08d04702f3a122c4369b87d5af6960",
+      "variant": "outlined"
+    },
+    "IconBook": {
+      "codePoint": 57355,
+      "sourceSha256": "7e3ebfe87edee7cd0c6878f8b496675a1530f244395f7f418672b3b75e68af93",
+      "variant": "outlined"
+    },
+    "IconBookSimple": {
+      "codePoint": 57356,
+      "sourceSha256": "d81b5a89165cca494fc078cfb3211472276cd2a738a7884059c44100cc89ee46",
+      "variant": "outlined"
+    },
+    "IconBookmark": {
+      "codePoint": 57357,
+      "sourceSha256": "554186af3955710c086986d7ef113d1eb5be48dd569f3929d1b2076f73ee0614",
+      "variant": "outlined"
+    },
+    "IconBrainSideview": {
+      "codePoint": 57358,
+      "sourceSha256": "8c51e99eaf958dd333da26fe58c18bde3e8cc9166062bb5714fe64ff34267238",
+      "variant": "outlined"
+    },
+    "IconCalendarDays": {
+      "codePoint": 57359,
+      "sourceSha256": "a4d07f0fbfc80e48bf4b4b569dd1dda310890ac3f10dd1c18c9748fe1fb022e7",
+      "variant": "outlined"
+    },
+    "IconCalendarRepeat": {
+      "codePoint": 57360,
+      "sourceSha256": "6f285a4e8ae93151c8a5be27afb777377a661dd9ac1186491ef849f07a7fa325",
+      "variant": "outlined"
+    },
+    "IconCamera1": {
+      "codePoint": 57361,
+      "sourceSha256": "9b147d0f4725ec3487f1dac505be769a0309a2654e7680e9ce54fc2e58cbcace",
+      "variant": "outlined"
+    },
+    "IconCameraOff": {
+      "codePoint": 57362,
+      "sourceSha256": "2e5152eed222464e60347e760d800b4395ed5bd0d8b7e0c537cc4967e96145ed",
+      "variant": "outlined"
+    },
+    "IconCheckCircle2": {
+      "codePoint": 57363,
+      "sourceSha256": "45d40cd0b5ba954d38794a22b6744514b7244aebf59c37969aed5cde1b8543ac",
+      "variant": "outlined"
+    },
+    "IconChecklist": {
+      "codePoint": 57364,
+      "sourceSha256": "3f40cfdc1002861a2701de0b5de485d2956e0662db0f8fdaa74006b06f18a921",
+      "variant": "outlined"
+    },
+    "IconCheckmark1": {
+      "codePoint": 57365,
+      "sourceSha256": "b953d35de3d49a6f1444756c77abfbb0949f6cf804f51229a465f512f5df1632",
+      "variant": "outlined"
+    },
+    "IconChevronBottom": {
+      "codePoint": 57366,
+      "sourceSha256": "31121780bb8911003fa75d9fbd05936e1e9e6392a325bcd6268dd193ee393aca",
+      "variant": "outlined"
+    },
+    "IconChevronLeft": {
+      "codePoint": 57367,
+      "sourceSha256": "eec2fec77d42107b039d3f4a7dd7073105e74848df73679ac6107e035f161691",
+      "variant": "outlined"
+    },
+    "IconChevronRight": {
+      "codePoint": 57368,
+      "sourceSha256": "5e10dbf75b66915504fb1ef3128b8c58e981bb41a19bd5ee9d9baddb25d43240",
+      "variant": "outlined"
+    },
+    "IconChevronTop": {
+      "codePoint": 57369,
+      "sourceSha256": "c4120034ae9dcc08aeec3719d967b0a3a633092d6daf4cacacfcbed01ed2eea5",
+      "variant": "outlined"
+    },
+    "IconCircleCheck": {
+      "codePoint": 57370,
+      "sourceSha256": "e7e4a2d0ae101897e14464108fb2df9850561bb7f1d4dd9316af8d031e880000",
+      "variant": "outlined"
+    },
+    "IconCircleDashed": {
+      "codePoint": 57371,
+      "sourceSha256": "eb82dd43536062c0693e7166840e2c40606d0469ee96cf59999295c17ac05c8e",
+      "variant": "outlined"
+    },
+    "IconCircleInfo": {
+      "codePoint": 57372,
+      "sourceSha256": "7332694da5d82a6066111bb2d8a53f0a3763c25f9e2b9959cd23fa3f7159a4d4",
+      "variant": "outlined"
+    },
+    "IconCloudOff": {
+      "codePoint": 57373,
+      "sourceSha256": "9e53f46718c5e5a124a4d787d21f52a1cb0f7495a4bc11653a4380e55e5d584b",
+      "variant": "outlined"
+    },
+    "IconCrop": {
+      "codePoint": 57374,
+      "sourceSha256": "fb0a82405110780ffbd48c9cb796062e538aa82ad5d7bd552601d5bf9879de92",
+      "variant": "outlined"
+    },
+    "IconCrossMedium": {
+      "codePoint": 57375,
+      "sourceSha256": "f5f346e81b05a847080cd2a9e3acf5e88119c4d20746a331bc7ad019148e3bae",
+      "variant": "outlined"
+    },
+    "IconDirection1": {
+      "codePoint": 57376,
+      "sourceSha256": "a152d8373c2074ef549c47c4666a645b5922229333638441fae884836b39be54",
+      "variant": "outlined"
+    },
+    "IconDotGrid1x3Horizontal": {
+      "codePoint": 57377,
+      "sourceSha256": "cadeed7f4cc33888fadbb85f91139baf1b81aee262e9488aa071b0e60c3b0adc",
+      "variant": "outlined"
+    },
+    "IconDotGrid2x3": {
+      "codePoint": 57378,
+      "sourceSha256": "c807bc014ba68dd0ba2d35be0407d595a56cd502ed07b27863fe7937a814a34d",
+      "variant": "outlined"
+    },
+    "IconDoubleCheckmark1": {
+      "codePoint": 57379,
+      "sourceSha256": "d0a0ab97c9cde7e48527c4163545c812b5c24cfed4c2b1226b2e194f4f2d08d3",
+      "variant": "outlined"
+    },
+    "IconEraser": {
+      "codePoint": 57380,
+      "sourceSha256": "6e5d6f60f967a4b73466e386f2ad50e1bb76819468ac2ebc4df8b8cd63ba6fae",
+      "variant": "outlined"
+    },
+    "IconExclamationCircle": {
+      "codePoint": 57381,
+      "sourceSha256": "cb936aa89cc3dced3730ef54ff46e947458cc3135fe656b06cfd051c3cce8d5b",
+      "variant": "outlined"
+    },
+    "IconEyeOpen": {
+      "codePoint": 57382,
+      "sourceSha256": "c17c4d497a2e08235b3e12648fc81fc680b4f1c9a5fb3672dd0dbfaca4c5e89a",
+      "variant": "outlined"
+    },
+    "IconEyeSlash": {
+      "codePoint": 57383,
+      "sourceSha256": "1f4b2eb182a85828562994f52168c3e7c9bd5b173775185336a61ac5fc099212",
+      "variant": "outlined"
+    },
+    "IconFileText": {
+      "codePoint": 57384,
+      "sourceSha256": "1f74a95fb7a3dfd019cad7e2ad889417fdff255a923b5a99a506b70bdf0f344f",
+      "variant": "outlined"
+    },
+    "IconFilter2": {
+      "codePoint": 57385,
+      "sourceSha256": "7b88b19e7ece23a6dc7ba4f2ca17170894d3d0d15e2053b45f5c94e5595c0230",
+      "variant": "outlined"
+    },
+    "IconFocusSquare": {
+      "codePoint": 57386,
+      "sourceSha256": "61f4393b4aebbb72e333ec1e5c69d5a61cec8d9ba9024ff177c0a4ac8bbd4508",
+      "variant": "outlined"
+    },
+    "IconFocusZoomIn": {
+      "codePoint": 57387,
+      "sourceSha256": "f9c62e9b15f883cffc9647d866d065a6234a825d3f5d69f57df9fece79e336ed",
+      "variant": "outlined"
+    },
+    "IconGraduateCap": {
+      "codePoint": 57388,
+      "sourceSha256": "01d43fbf6b2cab169448f71a96dd62b6ed32edf56cb075ea5e3766d356688070",
+      "variant": "outlined"
+    },
+    "IconGrowth": {
+      "codePoint": 57389,
+      "sourceSha256": "cb64c3838b0e9c91f83a0b6e2b7c3769f7fc3e1861c2838c4f6b7634710948e2",
+      "variant": "outlined"
+    },
+    "IconHand5Finger": {
+      "codePoint": 57390,
+      "sourceSha256": "9dd4b08223930b94ee3a66d05f73503fe6a6a7538173bfb55b1967897068fea9",
+      "variant": "outlined"
+    },
+    "IconHandTouch": {
+      "codePoint": 57391,
+      "sourceSha256": "61d66dcea51f4104b986d92cb546f8fcae321d3c3813f89947629fd8962bd5fc",
+      "variant": "outlined"
+    },
+    "IconHapticFeedback": {
+      "codePoint": 57392,
+      "sourceSha256": "b228d89d615d2d2089405595eb1b803b8e2453dbcaee967d345d3bc2b1253aa6",
+      "variant": "outlined"
+    },
+    "IconImages1": {
+      "codePoint": 57393,
+      "sourceSha256": "de68d5073c8a0ce5698286311f386dc63249b8b498c57364d83aeb2bdb6d75c3",
+      "variant": "outlined"
+    },
+    "IconKey1": {
+      "codePoint": 57394,
+      "sourceSha256": "79cb52f3250378edc8721938dbf50e0834a3db9a1b76a3b8ff5addc8e719fdba",
+      "variant": "outlined"
+    },
+    "IconKeyboard": {
+      "codePoint": 57395,
+      "sourceSha256": "e9b695f21b70bf4b6df1bd0520b11163108fe8e53c6c6fdb80e9b786635947ac",
+      "variant": "outlined"
+    },
+    "IconLibrary": {
+      "codePoint": 57396,
+      "sourceSha256": "f202f3ae730437e2f8961bd205faadd6168bf8bc0e80800a47bcc08f77ead6b1",
+      "variant": "outlined"
+    },
+    "IconLightBulb": {
+      "codePoint": 57397,
+      "sourceSha256": "cc4d6cc4a3c8f648bfca59807a4dcf3fa9c60b082e35dd7284ce1b40bee96a1a",
+      "variant": "outlined"
+    },
+    "IconLoader": {
+      "codePoint": 57398,
+      "sourceSha256": "2057865290195f95c8ac7a33a24dd6f933337b1bcfb7abcfb8f558a15adb745a",
+      "variant": "outlined"
+    },
+    "IconLoadingCircle": {
+      "codePoint": 57399,
+      "sourceSha256": "3f287a1814e5878a339a9bef2ec14bbebddf43e7faf170516b1d87934b58f823",
+      "variant": "outlined"
+    },
+    "IconLock": {
+      "codePoint": 57400,
+      "sourceSha256": "8756fb1611132bd46a8046c8ab838afc8ebff772c24c3cfdf2498f2d59ad2123",
+      "variant": "outlined"
+    },
+    "IconMagnifyingGlass": {
+      "codePoint": 57401,
+      "sourceSha256": "4ff159270b5ce6860688a70920c5a76ed2b16820125cf31526806e5b6c863fc9",
+      "variant": "outlined"
+    },
+    "IconMedal": {
+      "codePoint": 57402,
+      "sourceSha256": "83baf94029e0bf80516121ac2873a8a78c32c2a4e2c9bb6b6f4b34288ad6001b",
+      "variant": "outlined"
+    },
+    "IconMoon": {
+      "codePoint": 57403,
+      "sourceSha256": "ccfd75c99df002cd0eaffb6384b4daef278c39fbcbab672906b26da757bd91a6",
+      "variant": "outlined"
+    },
+    "IconNoFlash": {
+      "codePoint": 57404,
+      "sourceSha256": "b6c1eeeb486b5f4b11a6288349a721b493beef4dcf3997febab1217c5d507afd",
+      "variant": "outlined"
+    },
+    "IconPackage": {
+      "codePoint": 57405,
+      "sourceSha256": "3e79367a308e474e96b75cbbdf061a1f702d9067785febee2ace4e9120ad6f27",
+      "variant": "outlined"
+    },
+    "IconPause": {
+      "codePoint": 57406,
+      "sourceSha256": "91f893c21dbf48fa5e3c35d5a3e8178231c696bc1423902657c1f2b5f4201a3f",
+      "variant": "outlined"
+    },
+    "IconPencil": {
+      "codePoint": 57407,
+      "sourceSha256": "95e1e6fc5193a660e9830c493bd57819f9d609d47d7ab4b757cd0fdff3b167df",
+      "variant": "outlined"
+    },
+    "IconPencilLine": {
+      "codePoint": 57408,
+      "sourceSha256": "1020bb1a7e3ac4caf861ec8c15102c46adf7a4f204f67990c94b7d91f211e1fd",
+      "variant": "outlined"
+    },
+    "IconPeopleGroup2": {
+      "codePoint": 57409,
+      "sourceSha256": "f872c30e3769a988bb2d8df8dc26784efb16f7e30c4ba2f48848e0b86760b7e2",
+      "variant": "outlined"
+    },
+    "IconPlay": {
+      "codePoint": 57410,
+      "sourceSha256": "009467ccf61498b8146c9cbf7241aa090ed813717d5be5499f83f16adda5b64c",
+      "variant": "outlined"
+    },
+    "IconPlayCircle": {
+      "codePoint": 57411,
+      "sourceSha256": "e790c97ef72df6c86f772ee23d035e1b68bb8188a6abf0d6e7c08339a1f3dd4c",
+      "variant": "outlined"
+    },
+    "IconQuestionmarkCircle": {
+      "codePoint": 57412,
+      "sourceSha256": "ffde75ba162f247c3f64fc441e73e120be886b761c0a34b283209d11f933968f",
+      "variant": "outlined"
+    },
+    "IconRadar": {
+      "codePoint": 57413,
+      "sourceSha256": "b4d68caa3b594a4f303c240073bb1b56ed9d310b9be29cbb41b04e8da7fa0975",
+      "variant": "outlined"
+    },
+    "IconRotate360Right": {
+      "codePoint": 57414,
+      "sourceSha256": "f2471a86d3d9e0ee9f49098d21ceb419b59cff615fc25b8d87d06d3674a16b9e",
+      "variant": "outlined"
+    },
+    "IconScanTextSparkle": {
+      "codePoint": 57415,
+      "sourceSha256": "8abfb8361f9394912846349b425d83a9656d1d49dcf0fd4ef5ce9fa21bc47941",
+      "variant": "outlined"
+    },
+    "IconSend": {
+      "codePoint": 57416,
+      "sourceSha256": "3b08e021e4ea289e7b1618d7a547a7eedb9e91d1e1eb3a56f0340f1f76c9932c",
+      "variant": "outlined"
+    },
+    "IconServer": {
+      "codePoint": 57417,
+      "sourceSha256": "3723d28218af4f24036f32ea41d14c7dc4219c6bf5fc28e2e19b748f1d20d518",
+      "variant": "outlined"
+    },
+    "IconSettingsGear1": {
+      "codePoint": 57418,
+      "sourceSha256": "bedd34de1a0d9e5a5bae2686dd9dd2ce4e5f90923a5f62ed4cee6c6970c5242c",
+      "variant": "outlined"
+    },
+    "IconShieldCheck": {
+      "codePoint": 57419,
+      "sourceSha256": "ab5e4f145c9e3ed8f0df02335c965d0d993461a54f0af94dc27d9ba841c296bb",
+      "variant": "outlined"
+    },
+    "IconShuffle": {
+      "codePoint": 57420,
+      "sourceSha256": "bc5ce764bfd63af674989c242fd50ffbfc44b4e4b04c8c40d770dc1921fa3127",
+      "variant": "outlined"
+    },
+    "IconSortArrowUpDown": {
+      "codePoint": 57421,
+      "sourceSha256": "ca2a3c88f3a92519057fcd544f727adbe2fa5ed62a1e045f0e0272ec5a4f9c00",
+      "variant": "outlined"
+    },
+    "IconSparklesThree": {
+      "codePoint": 57422,
+      "sourceSha256": "d60199411cb5932a40ee27894ec2868c5fd9b1f55448352b74ab6c1e217862ff",
+      "variant": "outlined"
+    },
+    "IconSquareChecklistMagnifyingGlass": {
+      "codePoint": 57423,
+      "sourceSha256": "2f9433964883d170da9e5e2929c2853e328e2084145648f7880d2bcd781985a8",
+      "variant": "outlined"
+    },
+    "IconStar": {
+      "codePoint": 57424,
+      "sourceSha256": "18576ef248e1834d17e8863d78046cb5ecb9e71319c3678e55b10cd343cc59bc",
+      "variant": "outlined"
+    },
+    "IconStopCircle": {
+      "codePoint": 57425,
+      "sourceSha256": "382c8c9c4c3a4225eed28fa2334fca2a07c725d9eb5b783df1368f25718d4794",
+      "variant": "outlined"
+    },
+    "IconStopwatch": {
+      "codePoint": 57426,
+      "sourceSha256": "84030302f9f6ddd29a067e53b94bdb9a4926a4ba0f32b70a8cc45b449ac193a8",
+      "variant": "outlined"
+    },
+    "IconTargetArrow": {
+      "codePoint": 57427,
+      "sourceSha256": "e0cf80ffda830d06d41bfc0de7df6d2e67c62c94310669f9f667ce1f2720fdbd",
+      "variant": "outlined"
+    },
+    "IconTextSize": {
+      "codePoint": 57428,
+      "sourceSha256": "3a81b8e62f629746e620ab585571ec7972195779a50affa60270d6a49298698d",
+      "variant": "outlined"
+    },
+    "IconTorch": {
+      "codePoint": 57429,
+      "sourceSha256": "64767471251fbe3695087db8c67e3dc4f7bc70f2592e2aca014946139d1fd4c9",
+      "variant": "outlined"
+    },
+    "IconTrashCan": {
+      "codePoint": 57430,
+      "sourceSha256": "07d9592b85c7d5d56c19c32f0f5c93057b0ff90095bce06795384c2bd0fdbb4c",
+      "variant": "outlined"
+    },
+    "IconTrending1": {
+      "codePoint": 57431,
+      "sourceSha256": "b31a6ad45cc695fb3b281af69aba5ee39410536799fcc95882106eb215b97527",
+      "variant": "outlined"
+    },
+    "IconTrophy": {
+      "codePoint": 57432,
+      "sourceSha256": "d407832ed685bf199701c23e1323c6f3d9999ccd9a876653152341923aa4128a",
+      "variant": "outlined"
+    },
+    "IconUser": {
+      "codePoint": 57433,
+      "sourceSha256": "f8a3b0606252ecd4dfcd063a23cf7b910169322a615156295810fee926659680",
+      "variant": "outlined"
+    },
+    "IconVolumeFull": {
+      "codePoint": 57434,
+      "sourceSha256": "86071be539694b229c114b01031ef7c567f0df83de022e51c41d39a4b363099a",
+      "variant": "outlined"
+    },
+    "IconWifiNoSignal": {
+      "codePoint": 57435,
+      "sourceSha256": "77be3bf8abcad4b4d28e660bcdb45ce196812c50edf3738de2fcc0538c7e27ba",
+      "variant": "outlined"
+    },
+    "FilledIconAgentNetwork": {
+      "codePoint": 57436,
+      "sourceSha256": "acbafdf2caff31acfcbc46ddfa3c6f1d62322f2cb8d36dea0f08899c29914321",
+      "variant": "filled"
+    },
+    "FilledIconBook": {
+      "codePoint": 57437,
+      "sourceSha256": "0e9a176841de682b5a2259cf35b120db220ccf03ba837c4119e6aced1614fa65",
+      "variant": "filled"
+    },
+    "FilledIconBookSimple": {
+      "codePoint": 57438,
+      "sourceSha256": "366e6ee1db520cffdfd6eb12a5ba8a2dc269924f3bbc0b207387749d77366f0f",
+      "variant": "filled"
+    },
+    "FilledIconBookmark": {
+      "codePoint": 57439,
+      "sourceSha256": "36108b91b2bd67b465c8bd6256de343155616c7389a9aa3bfb8098b9d7632039",
+      "variant": "filled"
+    },
+    "FilledIconBrainSideview": {
+      "codePoint": 57440,
+      "sourceSha256": "e37c63c5448e2c42a8eeebba5cbf5c048923553d84af8a5dceaf943c478762bc",
+      "variant": "filled"
+    },
+    "FilledIconCalendarDays": {
+      "codePoint": 57441,
+      "sourceSha256": "fc5eceb1e7a13f60ce92338294d1a1d4f90b5fd621393bf6b79973216e10b704",
+      "variant": "filled"
+    },
+    "FilledIconCalendarRepeat": {
+      "codePoint": 57442,
+      "sourceSha256": "ae1c03cd42f53f5d3ee2e6f20594d65eea86421abcd822542c1c99141f53cef5",
+      "variant": "filled"
+    },
+    "FilledIconCamera1": {
+      "codePoint": 57443,
+      "sourceSha256": "fda2ec75963db75c2739a41a7b93cccdc3d9121621f82a9545d767ede02896db",
+      "variant": "filled"
+    },
+    "FilledIconCheckCircle2": {
+      "codePoint": 57444,
+      "sourceSha256": "6692c71b4490a53a0dceaf671f3e0f61c324b1a237ab745edace9c04afd8cb73",
+      "variant": "filled"
+    },
+    "FilledIconChecklist": {
+      "codePoint": 57445,
+      "sourceSha256": "ef04ffb483d26fa162a6837fccb7e3580b3427fbbb39ee59232f865ea7055fbd",
+      "variant": "filled"
+    },
+    "FilledIconCircleCheck": {
+      "codePoint": 57446,
+      "sourceSha256": "f80afb6758381c4b3042d9464ec3d81bd1ab5fe75a4c3e39ba37990f8c6086b5",
+      "variant": "filled"
+    },
+    "FilledIconCircleInfo": {
+      "codePoint": 57447,
+      "sourceSha256": "510eb2cffc87d033aee0dfd2e52c8716da57a725af65dc10cf7f594ca0a0df1b",
+      "variant": "filled"
+    },
+    "FilledIconDirection1": {
+      "codePoint": 57448,
+      "sourceSha256": "31271229ae3f3b9cad6731c6c240c50cc5590d96ac4a36728b29ac38c1d814cc",
+      "variant": "filled"
+    },
+    "FilledIconExclamationCircle": {
+      "codePoint": 57449,
+      "sourceSha256": "0841012ac58a2a8df3c62406e6c5004db881d55df5e5810b3ac38e8c392949f5",
+      "variant": "filled"
+    },
+    "FilledIconFileText": {
+      "codePoint": 57450,
+      "sourceSha256": "7ef9c64ff0aea0d47c8ffa32c85c2bf08bcb07a239c7bd71ba13b3a88028b2b5",
+      "variant": "filled"
+    },
+    "FilledIconGraduateCap": {
+      "codePoint": 57451,
+      "sourceSha256": "7d3d34091221cd6e9d92d49645314cac28ea845d2008fc61fcbb85aee038806e",
+      "variant": "filled"
+    },
+    "FilledIconGrowth": {
+      "codePoint": 57452,
+      "sourceSha256": "0455bfbafc02f2dfa70124621b7cfd5ba9e9b48c779d73ff8e54425322ea1a94",
+      "variant": "filled"
+    },
+    "FilledIconImages1": {
+      "codePoint": 57453,
+      "sourceSha256": "f00a9735eb8b98c1b16653b6593fd812ef67894b2060853ce85e1d671ae34a04",
+      "variant": "filled"
+    },
+    "FilledIconKey1": {
+      "codePoint": 57454,
+      "sourceSha256": "768cad4a82b2f0cfc3fc6b76fab1fc5fb5b76b82142212a7bc8ac0808d3eea4a",
+      "variant": "filled"
+    },
+    "FilledIconLibrary": {
+      "codePoint": 57455,
+      "sourceSha256": "00101df635115e60a967cbc93e2bb994fa1ded24dd8534b0fdda4321fdb2b8de",
+      "variant": "filled"
+    },
+    "FilledIconLightBulb": {
+      "codePoint": 57456,
+      "sourceSha256": "793df867d6fbe510abc20670b903e5c2d91f0bea342ed702451013d9dcff776a",
+      "variant": "filled"
+    },
+    "FilledIconMagnifyingGlass": {
+      "codePoint": 57457,
+      "sourceSha256": "cec79dca87449bb6a14c4c6b5029831b44433dfe07848034435ce4e0b3169046",
+      "variant": "filled"
+    },
+    "FilledIconMedal": {
+      "codePoint": 57458,
+      "sourceSha256": "dff81fd9c300d5905105eae6f841c7d830d333167828095a282815ca0ff42d51",
+      "variant": "filled"
+    },
+    "FilledIconMoon": {
+      "codePoint": 57459,
+      "sourceSha256": "f5cfedb5795e4472531cab678ff55d0abae6455e82ac699ddd26e1a7a5c49b97",
+      "variant": "filled"
+    },
+    "FilledIconPackage": {
+      "codePoint": 57460,
+      "sourceSha256": "f8bd68a93f5f19549e2c1ad357f9171d13c8f3308f15c61c1d3feeb8d08f687b",
+      "variant": "filled"
+    },
+    "FilledIconPencil": {
+      "codePoint": 57461,
+      "sourceSha256": "95973ef195c488dc7acdf0c192640a5f1fb9d5c46fdbbc4c9a8655abb96c7c65",
+      "variant": "filled"
+    },
+    "FilledIconPencilLine": {
+      "codePoint": 57462,
+      "sourceSha256": "363feac4de666532af71d1cacd1b5485449644ebbd05d008ba9174eab0ff1e2e",
+      "variant": "filled"
+    },
+    "FilledIconPeopleGroup2": {
+      "codePoint": 57463,
+      "sourceSha256": "c3b3a462421ac87f6ce7520b9419b8cda6488b89c1962d2c2759c80bffc31a5a",
+      "variant": "filled"
+    },
+    "FilledIconPlay": {
+      "codePoint": 57464,
+      "sourceSha256": "c824061fdd20d14f2479df168c82b745a45eeba47a959c1ad1bfde344b65d0b1",
+      "variant": "filled"
+    },
+    "FilledIconPlayCircle": {
+      "codePoint": 57465,
+      "sourceSha256": "17a54a2df2eb01b526a26d70ba89785e9eb21d0cfdda4a74ba16cb232fc30212",
+      "variant": "filled"
+    },
+    "FilledIconQuestionmarkCircle": {
+      "codePoint": 57466,
+      "sourceSha256": "e013c4e17b6109847b4cd66353a7ede9b27f915f3f7fc1c08e675b215c0b0188",
+      "variant": "filled"
+    },
+    "FilledIconRadar": {
+      "codePoint": 57467,
+      "sourceSha256": "46054c584dc6733597c483beca7c37576ee4ec5a7b5a075ced8672c4e81c74f9",
+      "variant": "filled"
+    },
+    "FilledIconServer": {
+      "codePoint": 57468,
+      "sourceSha256": "bced29d8fb43daf0967a17ad8b373414317cc6f7aa34d36ce7ae9eef6f972924",
+      "variant": "filled"
+    },
+    "FilledIconSettingsGear1": {
+      "codePoint": 57469,
+      "sourceSha256": "48c1eb4d9ec914a668128fe0fe4dcbbc0605c22950a98f496cc0d599ccd76d68",
+      "variant": "filled"
+    },
+    "FilledIconShieldCheck": {
+      "codePoint": 57470,
+      "sourceSha256": "06254e8758d3f29292a8838458a6f362b0b2312227bf3671291fb3e9c551dd5a",
+      "variant": "filled"
+    },
+    "FilledIconShuffle": {
+      "codePoint": 57471,
+      "sourceSha256": "606674db7574d201335f85f82099e83598a85908b9adba8cad0d8f63966dbd23",
+      "variant": "filled"
+    },
+    "FilledIconSparklesThree": {
+      "codePoint": 57472,
+      "sourceSha256": "cd2cd91b07bc3686ec687321df4c7b12d2edf1f2945556a4c0e992ff9e96d2eb",
+      "variant": "filled"
+    },
+    "FilledIconStopwatch": {
+      "codePoint": 57473,
+      "sourceSha256": "40194063f00cbc0305ed0f8476351f55853288d4cc6ae908e8aa61633a91cc8e",
+      "variant": "filled"
+    },
+    "FilledIconTargetArrow": {
+      "codePoint": 57474,
+      "sourceSha256": "1e0d341431df38a42b650d18e8c65b89e554235cdf57641c95e1865e1e0a1531",
+      "variant": "filled"
+    },
+    "FilledIconTrophy": {
+      "codePoint": 57475,
+      "sourceSha256": "303ae5a09fcd14764f960638eb1d10255e58c2a5ec1eee8ec73d137b3d7dd127",
+      "variant": "filled"
+    },
+    "FilledIconUser": {
+      "codePoint": 57476,
+      "sourceSha256": "2c724707191dd01146b669a87d7054e4cf3ecc32e9822cc6fe5958395fad7fc2",
+      "variant": "filled"
+    }
+  }
+}

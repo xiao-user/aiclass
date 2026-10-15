@@ -43,6 +43,7 @@ void main() {
     source: MistakeSource.tutor,
     knowledgePointIds: [kp],
     createdAt: createdAt,
+    finalAnswer: '标准答案',
     masteredAt: masteredAt,
     review: ReviewState(dueAt: due ?? now.add(const Duration(days: 1))),
   );
@@ -51,7 +52,7 @@ void main() {
     final report = const WeeklyReportBuilder().build(
       now: now,
       sessions: [
-        session(DateTime(2026, 9, 29, 20), maxHint: 1, variant: true),
+        session(DateTime(2026, 9, 29, 20), maxHint: 0, variant: true),
         session(DateTime(2026, 9, 30, 20), maxHint: 3, variant: false),
         session(DateTime(2026, 9, 25, 20), maxHint: 0), // 上周，不计入
       ],
@@ -78,10 +79,43 @@ void main() {
     expect(report.sessionsCompleted, 2);
     expect(report.independentRate, 0.5);
     expect(report.variantCorrectRate, 0.5);
-    expect(report.newlyMastered, 1);
+    expect(report.newlyMastered, 0);
+    expect(report.consolidatedMistakes, 1);
     expect(report.weakPoints.first.knowledgePointId, 'm7a-linear-eq-app');
     expect(report.weakPoints.first.count, 2);
     expect(report.suggestions.first, isA<FocusOnWeakPoint>());
+  });
+
+  test('少量提示和错误尝试不混入独立完成统计', () {
+    final withHint = session(DateTime(2026, 9, 29), maxHint: 1);
+    final withWrong = session(DateTime(2026, 9, 30), maxHint: 0).copyWith(
+      outcome: const SessionOutcome(
+        solved: true,
+        hintsUsed: 0,
+        maxHintLevel: 0,
+        wrongAttempts: 1,
+      ),
+    );
+    final report = const WeeklyReportBuilder().build(
+      now: now,
+      sessions: [withHint, withWrong],
+      mistakes: const [],
+      usageByDay: const {},
+    );
+    expect(report.independentCompleted, 0);
+    expect(report.sessionsCompleted, 2);
+  });
+
+  test('仅一次讲题时展示样本量，不生成高独立率表扬结论', () {
+    final report = const WeeklyReportBuilder().build(
+      now: now,
+      sessions: [session(DateTime(2026, 9, 29), maxHint: 0)],
+      mistakes: const [],
+      usageByDay: const {},
+    );
+    expect(report.independentCompleted, 1);
+    expect(report.sessionsCompleted, 1);
+    expect(report.suggestions.whereType<PraiseIndependence>(), isEmpty);
   });
 
   test('没有任何学习记录时，建议家长提醒孩子开始使用', () {
@@ -174,6 +208,26 @@ void main() {
       expect(report.practiceRate, closeTo(2 / 3, 1e-9), reason: '带提示答对也算对');
     });
 
+    test('答前 AI 带练和用提示后答错均保留辅助完成题量', () {
+      final report = build(
+        practice: [
+          record('1', PracticeOutcome.independent, setId: 's1').copyWith(
+            viaTutor: true,
+            evidenceKind: EvidenceKind.activityOnly,
+            evidenceApplied: false,
+          ),
+          record(
+            '2',
+            PracticeOutcome.wrong,
+            setId: 's1',
+          ).copyWith(hintLevel: 1),
+        ],
+      );
+      expect(report.practiceSets, 1);
+      expect(report.practiceAnswered, 2);
+      expect(report.assistedPracticeAnswered, 2);
+    });
+
     test('没做练习：组数 0、答对率没有（界面显示"本周还没有做练习"）', () {
       final report = build();
       expect(report.practiceSets, 0);
@@ -204,6 +258,7 @@ void main() {
         now: now,
       );
       expect(build(learning: snapshot).masteredPoints, ['A']);
+      expect(build(learning: snapshot).newlyMastered, 1);
     });
 
     test('仍在卡点的知识点：最近连续答错、并且前置也弱；建议里有"留意卡点"', () {

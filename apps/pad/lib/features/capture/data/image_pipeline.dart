@@ -47,37 +47,64 @@ class ImagePipeline {
   }
 
   /// 透视矫正 + 质量检查 + 增强 + 压缩。
+  /// [filterDisplay]：上传不增强时，另出一张同尺寸文稿滤镜图供显示。
   Future<ProcessedImage> process(
     PreparedImage image,
     Quad quad, {
     bool enhance = true,
+    bool filterDisplay = false,
   }) {
     final bytes = image.bytes;
     final focalLength = image.focalLength;
-    return Isolate.run(() => _process(bytes, quad, enhance, focalLength));
+    return Isolate.run(
+      () => _process(bytes, quad, enhance, filterDisplay, focalLength),
+    );
   }
+
+  /// 网关矫正图的显示版本：仅套滤镜，不缩放、不旋转、不再次矫正，题框坐标不变。
+  Future<Uint8List> filterDocument(Uint8List bytes) => Isolate.run(() {
+    final image = img.decodeImage(bytes);
+    if (image == null) {
+      throw const UnknownException('unsupported image format');
+    }
+    return img.encodeJpg(
+      const DocumentFilter().apply(image),
+      quality: uploadJpegQuality,
+    );
+  });
 
   /// 自动扫描动画要的两张图（capture.md「自动扫描」）：摆正方向的照片，和按 [document]
   /// 矫正、加文稿滤镜之后的纸。
   ///
   /// [document] 是预览里找到的四边形，坐标按预览帧归一化；照片和预览的宽高比对不上
-  /// （两边取景范围不同，[LiveDocument.fits]）时返回 null，调用方直接跳过动画。
-  Future<ScanPreview?> scanPreview(Uint8List raw, LiveDocument document) =>
-      Isolate.run(() => _scanPreview(raw, document));
+  /// （两边取景范围不同，[LiveDocument.fits]）时不能沿用预览坐标。
+  /// [detectFallback] 开启时在实际照片重新找边；找不到则扫描整张照片。
+  Future<ScanPreview?> scanPreview(
+    Uint8List raw,
+    LiveDocument? document, {
+    bool detectFallback = false,
+  }) => Isolate.run(() => _scanPreview(raw, document, detectFallback));
 
-  static ScanPreview? _scanPreview(Uint8List raw, LiveDocument document) {
+  static ScanPreview? _scanPreview(
+    Uint8List raw,
+    LiveDocument? document,
+    bool detectFallback,
+  ) {
     final decoded = img.decodeImage(raw);
     if (decoded == null) {
       throw const UnknownException('unsupported image format');
     }
     final oriented = img.bakeOrientation(decoded);
-    if (!document.fits(oriented.width / oriented.height)) return null;
+    final fits = document?.fits(oriented.width / oriented.height) ?? false;
+    if (!fits && !detectFallback) return null;
+    final quad = fits
+        ? document!.quad
+        : const DocumentDetector(allowPartial: false).detect(oriented) ??
+              Quad.inset(horizontal: 0, vertical: 0);
 
     final w = oriented.width.toDouble();
     final h = oriented.height.toDouble();
-    final p = [
-      for (final c in document.quad.corners) Offset(c.dx * w, c.dy * h),
-    ];
+    final p = [for (final c in quad.corners) Offset(c.dx * w, c.dy * h)];
     final size = Perspective.outputSize(
       p,
       width: w,
@@ -125,6 +152,7 @@ class ImagePipeline {
 
     final photo = _limit(oriented, scanPhotoMaxSide);
     return ScanPreview(
+      quad: quad,
       photo: RawPixels(
         rgba: photo.getBytes(order: img.ChannelOrder.rgba, alpha: 255),
         width: photo.width,
@@ -189,6 +217,7 @@ class ImagePipeline {
     Uint8List bytes,
     Quad quad,
     bool enhance,
+    bool filterDisplay,
     double? focalLength,
   ) {
     final source = img.decodeJpg(bytes)!;
@@ -232,9 +261,19 @@ class ImagePipeline {
 
     final quality = measureQuality(image);
     image = _limit(image, uploadMaxSide);
-    if (enhance) image = const DocumentFilter().apply(image);
+    // 彩色上传图先编码，再生成显示图；已增强的单题直接复用上传图，不重复加滤镜。
+    final original = enhance
+        ? null
+        : img.encodeJpg(image, quality: uploadJpegQuality);
+    final filtered = enhance || filterDisplay
+        ? img.encodeJpg(
+            const DocumentFilter().apply(image),
+            quality: uploadJpegQuality,
+          )
+        : null;
     return ProcessedImage(
-      bytes: img.encodeJpg(image, quality: uploadJpegQuality),
+      bytes: original ?? filtered!,
+      displayBytes: enhance ? null : filtered,
       width: image.width,
       height: image.height,
       quality: quality,

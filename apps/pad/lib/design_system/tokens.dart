@@ -10,4 +10,5 @@ export 'tokens/radii.dart';
 export 'tokens/shapes.dart';
 export 'tokens/sizes.dart';
 export 'tokens/spacing.dart';
+export 'tokens/thinking_palette.dart';
 export 'tokens/typography.dart';

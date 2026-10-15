@@ -43,7 +43,7 @@ class HubScope extends StatelessWidget {
   }
 }
 
-/// 枢纽页的背景：靛蓝竖向渐变 + 三团模糊的光 + 极淡的点阵。画一次就不再变。
+/// 枢纽页的背景：偏蓝炭灰竖向渐变 + 两团低亮度冷蓝光 + 极淡的点阵。
 class HubBackdrop extends StatelessWidget {
   const HubBackdrop({super.key});
 
@@ -90,19 +90,8 @@ class _BackdropPainter extends CustomPainter {
       );
     }
 
-    glow(
-      Offset(size.width * 0.9, 0),
-      reach * 0.55,
-      HubPalette.glowViolet,
-      0.28,
-    );
-    glow(Offset(0, size.height), reach * 0.6, HubPalette.glowBlue, 0.26);
-    glow(
-      Offset(size.width * 0.55, size.height * 0.62),
-      reach * 0.3,
-      HubPalette.glowTeal,
-      0.12,
-    );
+    glow(Offset(size.width * 0.9, 0), reach * 0.55, HubPalette.glowTop, 0.12);
+    glow(Offset(0, size.height), reach * 0.6, HubPalette.glowBottom, 0.10);
 
     final dots = <Offset>[
       for (var y = _dotGap / 2; y < size.height; y += _dotGap)

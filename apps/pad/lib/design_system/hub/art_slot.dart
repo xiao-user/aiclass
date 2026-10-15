@@ -1,9 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../app_colors.dart';
-import '../tokens.dart';
-
-/// 一块插图的"预订单"：名字、画什么、多大。素材没到位时页面显示透明浅占位块；
+/// 一块插图的"预订单"：名字、画什么、多大。素材没到位时不展示、不占用布局空间；
 /// 到位后把 [ready] 改成 true（并把 PNG 放进 `assets/art/<名字>.png`），页面不用改。
 ///
 /// 清单和画法的要求见 docs/product/06-hub-style.md 第 7 节；`hub_test` 检查这里的每一项都在文档里。
@@ -17,7 +14,7 @@ class ArtSlot {
     this.ready = false,
   });
 
-  /// 文件名（不含扩展名），也是占位块上显示的字：`home/next-step`。
+  /// 文件名（不含扩展名），例如：`home/next-step`。
   final String name;
 
   /// 画什么（给画师 / 生成素材的人看）。
@@ -140,10 +137,8 @@ abstract final class ArtSlots {
   ];
 }
 
-/// 插图位：素材到位（[ArtSlot.ready]）就显示图，否则是一块透明的浅色占位块
-/// （白 8% 的底、白 24% 的细线、居中的小图标和素材名）。读屏跳过它（插图只是装饰）。
-///
-/// 占位块填满父级给的空间；放在 `HubBlock.art` 里时，父级决定大小。
+/// 插图素材：仅展示已就绪的图片；未就绪时不显示任何占位内容。
+/// 装饰性图片不参与读屏。父级可通过 [available] 决定是否分配空间。
 class AssetSlot extends StatelessWidget {
   const AssetSlot(
     this.slot, {
@@ -156,6 +151,9 @@ class AssetSlot extends StatelessWidget {
   final BoxFit fit;
   final AlignmentGeometry alignment;
 
+  static bool available(Widget? art) =>
+      art != null && (art is! AssetSlot || art.slot.ready);
+
   @override
   Widget build(BuildContext context) {
     if (slot.ready) {
@@ -163,52 +161,6 @@ class AssetSlot extends StatelessWidget {
         child: Image.asset(slot.assetPath, fit: fit, alignment: alignment),
       );
     }
-    return ExcludeSemantics(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // 太小的占位块里放不下字，只留一个图标
-          final room =
-              constraints.maxWidth >= AppSizes.hubDockTile * 2 &&
-              constraints.maxHeight >= AppSizes.hubDockTile * 1.5;
-          return DecoratedBox(
-            decoration: ShapeDecoration(
-              color: HubPalette.placeholderFill,
-              shape: AppShapes.of(
-                AppRadii.card,
-                side: const BorderSide(color: HubPalette.placeholderStroke),
-              ),
-            ),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    AppIcons.artPlaceholder,
-                    size: AppIconSizes.m,
-                    color: HubPalette.onHubMuted,
-                  ),
-                  if (room) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.s,
-                      ),
-                      child: Text(
-                        slot.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.textStyles.labelMedium?.copyWith(
-                          color: HubPalette.onHubMuted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
+    return const SizedBox.shrink();
   }
 }

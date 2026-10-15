@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../app_colors.dart';
 import '../feedback/app_feedback.dart';
 import '../tokens.dart';
+import 'art_slot.dart';
 import 'hub_block.dart';
+import 'hub_block_scope.dart';
 
 /// 主推块：枢纽页最大的一块，整页唯一的行动胶囊所在（"AI 为你选好的下一步"、"待复习"）。
 ///
-/// 排法：顶行（标签 + 右上角的环）→ 标题 → 说明（"为什么"，每条一行）→ 一行小字 → 插图位 → 底部的行动。
+/// 排法：顶端身份 → 真实插图 → 下方任务与简短状态 → 底部行动。仅真实插图参与布局。
 /// 按块里可用的高度取舍：放不下的部分直接不放（先去插图，再去小字、说明、环），
 /// 最矮（舞台装不下、块保持最小高度）时只剩标签、标题和行动胶囊。
 class HubHeroBlock extends StatelessWidget {
@@ -46,7 +48,7 @@ class HubHeroBlock extends StatelessWidget {
   final List<String> lines;
   final IconData lineIcon;
 
-  /// 标题下面的一行小字（"6 题 · 约 12 分钟 · 预计答对率 64%"）。
+  /// 标题下面的一行小字（"6 题 · 约 12 分钟"）。
   final String? meta;
 
   /// 右上角的环（`HubMasteryRing`）；块够高才放。
@@ -106,9 +108,12 @@ class HubHeroBlock extends StatelessWidget {
     if (showCaption) room -= captionHeight;
     final showRing =
         ring != null && inner.maxHeight >= context.scaled(_ringMinHeight);
+    final tagHeight = tag is HubPill && (tag as HubPill).action
+        ? AppSizes.hubActionHeight
+        : AppSizes.hubPillHeight;
     final headerHeight = showRing
         ? AppSizes.masteryRingSmall
-        : (tag == null ? 0.0 : AppSizes.hubPillHeight);
+        : (tag == null ? 0.0 : tagHeight);
     final headerFits = headerHeight > 0 && room >= headerHeight + AppSpacing.m;
     if (headerFits) room -= headerHeight + AppSpacing.m;
 
@@ -124,7 +129,8 @@ class HubHeroBlock extends StatelessWidget {
         ? 0
         : math.min(3, math.max(0, (room / lineHeight).floor()));
     room -= bodyLines * lineHeight;
-    final showArt = art != null && room >= context.scaled(_artMinHeight);
+    final showArt =
+        AssetSlot.available(art) && room >= context.scaled(_artMinHeight);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,10 +140,10 @@ class HubHeroBlock extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: AppSpacing.s),
             child: Row(
               children: [
-                const Icon(
-                  AppIcons.ai,
+                Icon(
+                  AppIcons.filled(AppIcons.ai),
                   size: AppIconSizes.xs,
-                  color: HubPalette.onHubSecondary,
+                  color: context.hubBlockSecondary,
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
@@ -146,7 +152,7 @@ class HubHeroBlock extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: styles.labelLarge?.copyWith(
-                      color: HubPalette.onHubSecondary,
+                      color: context.hubBlockSecondary,
                     ),
                   ),
                 ),
@@ -170,11 +176,20 @@ class HubHeroBlock extends StatelessWidget {
             ),
           ),
         if (headerFits) const SizedBox(height: AppSpacing.m),
+        if (showArt)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
+              child: art,
+            ),
+          )
+        else
+          const Spacer(),
         Text(
           title,
           maxLines: room >= titleLine ? 2 : 1,
           overflow: TextOverflow.ellipsis,
-          style: styles.headlineSmall?.copyWith(color: HubPalette.onHub),
+          style: styles.headlineSmall?.copyWith(color: context.hubBlockText),
         ),
         for (final line in lines.take(shownLines))
           Padding(
@@ -185,9 +200,9 @@ class HubHeroBlock extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xs),
                   child: Icon(
-                    lineIcon,
+                    AppIcons.filled(lineIcon),
                     size: AppIconSizes.xs,
-                    color: HubPalette.onHubSecondary,
+                    color: context.hubBlockSecondary,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
@@ -197,7 +212,7 @@ class HubHeroBlock extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: styles.bodyLarge?.copyWith(
-                      color: HubPalette.onHubSecondary,
+                      color: context.hubBlockSecondary,
                     ),
                   ),
                 ),
@@ -212,7 +227,7 @@ class HubHeroBlock extends StatelessWidget {
               maxLines: bodyLines,
               overflow: TextOverflow.ellipsis,
               style: styles.bodyLarge?.copyWith(
-                color: HubPalette.onHubSecondary,
+                color: context.hubBlockSecondary,
               ),
             ),
           ),
@@ -224,19 +239,11 @@ class HubHeroBlock extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: styles.labelLarge?.copyWith(
-                color: HubPalette.onHubSecondary,
+                color: context.hubBlockSecondary,
               ),
             ),
           ),
-        if (showArt)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
-              child: art,
-            ),
-          )
-        else
-          const Spacer(),
+        if (actions != null) const SizedBox(height: AppSpacing.m),
         ?actions,
       ],
     );

@@ -164,8 +164,8 @@ class SkillDetailPanel extends ConsumerWidget {
                 ),
               ),
               TagChip(
-                label: l10n.kpStatusLabel(status),
-                icon: status.icon,
+                label: l10n.graphChapterStatus(l10n.kpStatusLabel(status)),
+                icon: AppIcons.filled(status.icon),
                 tone: status.tone,
               ),
             ],

@@ -37,26 +37,45 @@ class LearningService {
   /// 同一道题在这段时间内只计一次证据：练习里答错了、马上让 AI 带着讲一遍，不能算两次。
   static const evidenceWindow = Duration(hours: 24);
 
-  /// 记下一次作答。[PracticeRecord.kpIds] 里第一个是这道题主要考的知识点。
-  ///
-  /// 跳过的题只留记录（不再重复推），不更新学情；同一道题 [evidenceWindow] 内已经计过证据，
-  /// 后面的作答不再重复计入（也不再留记录）。返回更新之后的快照。
-  Future<LearningSnapshot> record(PracticeRecord record) async {
-    if (record.outcome.counts &&
-        await _repository.hasEvidenceFor(
+  // 串行应用证据，避免讲题完成与返回练习同时写入时互相覆盖。
+  Future<void> _pending = Future.value();
+
+  /// 每次活动都保存；同题窗口去重只影响掌握证据。相同活动 ID 重试是幂等的。
+  Future<LearningSnapshot> record(PracticeRecord record) {
+    final result = _pending.then((_) => _record(record));
+    _pending = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
+  }
+
+  Future<LearningSnapshot> _record(PracticeRecord record) async {
+    if (await _repository.recordById(record.id) != null) return snapshot();
+    final apply =
+        record.outcome.counts &&
+        record.evidenceKind != EvidenceKind.activityOnly &&
+        !await _repository.hasEvidenceFor(
           record.problemId,
           since: record.at.subtract(evidenceWindow),
-        )) {
+          kind: record.evidenceKind,
+        );
+    if (!apply) {
+      await _repository.saveActivity(
+        record.copyWith(evidenceApplied: false),
+        const [],
+      );
       return snapshot();
     }
-    await _repository.addRecord(record);
-    if (!record.outcome.counts) return snapshot();
 
     final kps = [
       for (final kp in record.kpIds)
         if (graph.contains(kp)) kp,
     ];
-    if (kps.isEmpty) return snapshot();
+    if (kps.isEmpty) {
+      await _repository.saveActivity(
+        record.copyWith(evidenceApplied: false),
+        const [],
+      );
+      return snapshot();
+    }
 
     final current = await _repository.loadMastery();
     final updated = [
@@ -72,10 +91,16 @@ class LearningService {
           difficulty: record.difficulty,
           type: record.type,
           now: record.at,
-          weight: entry.value,
+          weight:
+              entry.value *
+              (record.evidenceKind == EvidenceKind.selfAssessment ? 0.25 : 1),
+          objective: record.evidenceKind == EvidenceKind.objective,
         ),
     ];
-    await _repository.saveMastery(updated);
+    await _repository.saveActivity(
+      record.copyWith(evidenceApplied: true),
+      updated,
+    );
     return snapshot();
   }
 }
