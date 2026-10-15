@@ -193,8 +193,44 @@ AgentDefinition 显式声明目标、Skills / Tools、上下文/记忆字段和�
 
 “获得帮助”的记账以实际送达的内容为准，而不是模型自己写的 method 标签：`explain` 只有在过滤后确实有说明句送达时才计一次 L1 帮助；`prerequisite` 只有在确实换到另一个问题时才计；`diagnose` / `socratic` / `verify` 不计。同一资源上的 L1 记账随提示阶梯保存，学生之后主动要提示会从 L2 起。
 
-### 13.4 后续（未实现）
 
-- 带练的回合流水线（判题、证据、决策、出块、提交）目前在 `tutor/service.py`，与会话缓存和接口混在一起；按第 4 节，应由 Agent 持有、服务只留会话与接口。
-- 面向其他学习任务（自主答疑、精准练习、知识点补弱、复习规划）需要通用的任务接口（按 Agent ID 创建任务、发送输入、取事件流），现在只有 `/v1/tutor/*`。
+## 14. 结构重构：Agent 持有自己的回合，平台只管运行（2026-10-15）
+
+### 14.1 为什么还要重构
+
+第 10 节把执行器抽成了通用的 AgentRunner，但带练的“Agent”仍是一层薄外壳：
+
+- `TutorService` 一个类里同时是接口适配、会话缓存与锁、取消、恢复，以及整条回合流水线（判题、证据、教学决策、出块、对话记忆、提交），1,265 行；`TutorAgent` 只把服务的回调转交给 Runner。决策并不在 Agent 里。
+- 第二种学习任务想接入，只能再抄一份“会话缓存 + 锁 + 取消 + 恢复 + 清除/过期 + 事件映射”的管道，Runner 的复用到不了服务层。
+- 会话上的“待回滚”闭包、临时字段与 Runner 已有的失败回滚重复；回合内的临时状态散在会话对象里。
+- 两种教学路径（固定脚本与 AI 决策）靠十几处 `teachingPolicyVersion` 判断区分，Agent 循环里看不出“策略是可替换的”。
+
+### 14.2 目标结构
+
+**平台（`harness/`，不含任何领域）**
+
+- `TaskManager`（`harness/manager.py`）：所有 Agent 服务共用的任务生命周期。活跃任务缓存（每个任务一把锁、一个取消标志、空闲过期）；创建、恢复（进程重启后接管最后提交的检查点）、运行一个事件、取消；清除某学习作用域的全部任务；按保留期清理。它不认识题目、教学或协议。
+- `TaskContext` 增加取消查询（`ctx.cancelled`）：Agent 不再自己持有取消标志，回合内协作式停止只问上下文。
+- 其余（`AgentRunner`、`TaskRuntime`、`ExecutionScope`、预算、记忆）不变。
+
+**带练 Agent（`tutor/`）**
+
+- `TutorAgent`（`agent.py`）：持有一个任务的全部领域状态（题目、教学引擎、脚本、对话、证据、冻结的学习记录）和 `snapshot / restore`。`execute` 就是一个回合：**观察**（判题、记证据）→ **决策**（策略选出下一步）→ **行动**（出块）→ **提交**（交给 Runner 的结果门禁）。回合内的临时状态放在每次运行新建的 `Turn` 里，不再挂在会话上。
+- `TeachingStrategy`（`strategy.py`）：教学策略可替换。`AdaptiveStrategy`：AI 每轮根据证据决策（`tutor.decide`、必要时 `tutor.review_question`），失败、无模型、预算用尽时降级为引擎里已有的固定资源；`ScriptedStrategy`：固定脚本顺序（旧会话、`teachingPolicyVersion=0`）。换策略不改 Agent 循环；`teachingPolicyVersion` 只在创建任务时选一次策略。
+- `observe.py`（判题与证据，含判题缓存）、`decide.py`（自适应决策、审核、泄漏过滤与降级）、`deliver.py`（出块、对话记忆）：回合的三个阶段，按需要的依赖显式传入。
+- `TutorService`（`service.py`）：只做接口适配。把 `StartSessionRequest` / 学生输入变成任务事件，把运行事件映射回 `TutorEvent`；还有 `restore`（按历史重建旧会话）、`prepare`（预热备课）、`forget`（清除学习数据）。
+
+### 14.3 接入下一个 Agent
+
+1. 写 `AgentDefinition`（目标、能力、上下文/记忆、预算、结果门禁）与 Agent 类（`snapshot / restore / execute`）。
+2. 服务里用 `TaskManager`：`create` 一个任务，`run` 一个事件；缓存、锁、取消、恢复、清除、保留期都不用再写。
+3. 写协议适配和路由（把运行事件映射成该 Agent 的对外事件）。
+
+`tests/harness/test_manager.py` 用一个与带练无关的测试 Agent 验证这套生命周期。尚没有第二个对外的正式 Agent。
+
+### 14.4 仍未实现
+
+- 上级学习 Agent 委派子 Agent（Runner 的 `CallAgent`）：需要子任务的预算继承和事件嵌套，等有第二个正式 Agent 再做。
+- 带练内部仍由引擎规则决定提示阶梯、收尾与变式；让 AI 参与这些决策（自适应提示、自适应收尾/变式）是下一步产品问题，不在本次结构重构里。
+- 通用的“按 Agent ID 创建任务”的 HTTP 接口：目前只有 `/v1/tutor/*`。
 
