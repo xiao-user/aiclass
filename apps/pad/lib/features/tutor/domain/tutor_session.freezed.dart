@@ -339,7 +339,7 @@ $StudentInputCopyWith<$Res>? get input {
 mixin _$TutorSession {
 
  String get id; Problem get problem; List<TutorTurn> get turns; TutorPhase get phase; AwaitingInput get awaiting; HintState get hint; SessionOutcome? get outcome;/// 从错题详情重做时关联原收藏；仅本地使用，不参与网关协议。
- String? get mistakeId; DateTime get startedAt; DateTime? get updatedAt; DateTime? get completedAt; bool get abandoned;
+ String? get mistakeId; DateTime get startedAt; DateTime? get updatedAt; DateTime? get completedAt; bool get abandoned; TutorContext? get context; bool get completionRecorded;
 /// Create a copy of TutorSession
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -353,20 +353,20 @@ $TutorSessionCopyWith<TutorSession> get copyWith => _$TutorSessionCopyWithImpl<T
 @override
 bool operator ==(Object other) {
   final _this = this as TutorSession;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorSession&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.problem, _this.problem) || other.problem == _this.problem)&&const DeepCollectionEquality().equals(other.turns, _this.turns)&&(identical(other.phase, _this.phase) || other.phase == _this.phase)&&(identical(other.awaiting, _this.awaiting) || other.awaiting == _this.awaiting)&&(identical(other.hint, _this.hint) || other.hint == _this.hint)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.mistakeId, _this.mistakeId) || other.mistakeId == _this.mistakeId)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.completedAt, _this.completedAt) || other.completedAt == _this.completedAt)&&(identical(other.abandoned, _this.abandoned) || other.abandoned == _this.abandoned));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorSession&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.problem, _this.problem) || other.problem == _this.problem)&&const DeepCollectionEquality().equals(other.turns, _this.turns)&&(identical(other.phase, _this.phase) || other.phase == _this.phase)&&(identical(other.awaiting, _this.awaiting) || other.awaiting == _this.awaiting)&&(identical(other.hint, _this.hint) || other.hint == _this.hint)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.mistakeId, _this.mistakeId) || other.mistakeId == _this.mistakeId)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.completedAt, _this.completedAt) || other.completedAt == _this.completedAt)&&(identical(other.abandoned, _this.abandoned) || other.abandoned == _this.abandoned)&&(identical(other.context, _this.context) || other.context == _this.context)&&(identical(other.completionRecorded, _this.completionRecorded) || other.completionRecorded == _this.completionRecorded));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as TutorSession;
-  return Object.hash(runtimeType,_this.id,_this.problem,const DeepCollectionEquality().hash(_this.turns),_this.phase,_this.awaiting,_this.hint,_this.outcome,_this.mistakeId,_this.startedAt,_this.updatedAt,_this.completedAt,_this.abandoned);
+  return Object.hash(runtimeType,_this.id,_this.problem,const DeepCollectionEquality().hash(_this.turns),_this.phase,_this.awaiting,_this.hint,_this.outcome,_this.mistakeId,_this.startedAt,_this.updatedAt,_this.completedAt,_this.abandoned,_this.context,_this.completionRecorded);
 }
 
 @override
 String toString() {
   final _this = this as TutorSession;
-  return 'TutorSession(id: ${_this.id}, problem: ${_this.problem}, turns: ${_this.turns}, phase: ${_this.phase}, awaiting: ${_this.awaiting}, hint: ${_this.hint}, outcome: ${_this.outcome}, mistakeId: ${_this.mistakeId}, startedAt: ${_this.startedAt}, updatedAt: ${_this.updatedAt}, completedAt: ${_this.completedAt}, abandoned: ${_this.abandoned})';
+  return 'TutorSession(id: ${_this.id}, problem: ${_this.problem}, turns: ${_this.turns}, phase: ${_this.phase}, awaiting: ${_this.awaiting}, hint: ${_this.hint}, outcome: ${_this.outcome}, mistakeId: ${_this.mistakeId}, startedAt: ${_this.startedAt}, updatedAt: ${_this.updatedAt}, completedAt: ${_this.completedAt}, abandoned: ${_this.abandoned}, context: ${_this.context}, completionRecorded: ${_this.completionRecorded})';
 }
 
 
@@ -377,11 +377,11 @@ abstract mixin class $TutorSessionCopyWith<$Res>  {
   factory $TutorSessionCopyWith(TutorSession value, $Res Function(TutorSession) _then) = _$TutorSessionCopyWithImpl;
 @useResult
 $Res call({
- String id, Problem problem, List<TutorTurn> turns, TutorPhase phase, AwaitingInput awaiting, HintState hint, SessionOutcome? outcome, String? mistakeId, DateTime startedAt, DateTime? updatedAt, DateTime? completedAt, bool abandoned
+ String id, Problem problem, List<TutorTurn> turns, TutorPhase phase, AwaitingInput awaiting, HintState hint, SessionOutcome? outcome, String? mistakeId, DateTime startedAt, DateTime? updatedAt, DateTime? completedAt, bool abandoned, TutorContext? context, bool completionRecorded
 });
 
 
-$ProblemCopyWith<$Res> get problem;$AwaitingInputCopyWith<$Res> get awaiting;$HintStateCopyWith<$Res> get hint;$SessionOutcomeCopyWith<$Res>? get outcome;
+$ProblemCopyWith<$Res> get problem;$AwaitingInputCopyWith<$Res> get awaiting;$HintStateCopyWith<$Res> get hint;$SessionOutcomeCopyWith<$Res>? get outcome;$TutorContextCopyWith<$Res>? get context;
 
 }
 /// @nodoc
@@ -394,7 +394,7 @@ class _$TutorSessionCopyWithImpl<$Res>
 
 /// Create a copy of TutorSession
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? problem = null,Object? turns = null,Object? phase = null,Object? awaiting = null,Object? hint = null,Object? outcome = freezed,Object? mistakeId = freezed,Object? startedAt = null,Object? updatedAt = freezed,Object? completedAt = freezed,Object? abandoned = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? problem = null,Object? turns = null,Object? phase = null,Object? awaiting = null,Object? hint = null,Object? outcome = freezed,Object? mistakeId = freezed,Object? startedAt = null,Object? updatedAt = freezed,Object? completedAt = freezed,Object? abandoned = null,Object? context = freezed,Object? completionRecorded = null,}) {
   return _then(TutorSession(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
@@ -408,6 +408,8 @@ as String?,startedAt: null == startedAt ? _self.startedAt : startedAt // ignore:
 as DateTime,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,completedAt: freezed == completedAt ? _self.completedAt : completedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,abandoned: null == abandoned ? _self.abandoned : abandoned // ignore: cast_nullable_to_non_nullable
+as bool,context: freezed == context ? _self.context : context // ignore: cast_nullable_to_non_nullable
+as TutorContext?,completionRecorded: null == completionRecorded ? _self.completionRecorded : completionRecorded // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -416,7 +418,7 @@ as bool,
 @override
 @pragma('vm:prefer-inline')
 $ProblemCopyWith<$Res> get problem {
-  
+
   return $ProblemCopyWith<$Res>(_self.problem, (value) {
     return _then(_self.copyWith(problem: value));
   });
@@ -425,7 +427,7 @@ $ProblemCopyWith<$Res> get problem {
 @override
 @pragma('vm:prefer-inline')
 $AwaitingInputCopyWith<$Res> get awaiting {
-  
+
   return $AwaitingInputCopyWith<$Res>(_self.awaiting, (value) {
     return _then(_self.copyWith(awaiting: value));
   });
@@ -434,7 +436,7 @@ $AwaitingInputCopyWith<$Res> get awaiting {
 @override
 @pragma('vm:prefer-inline')
 $HintStateCopyWith<$Res> get hint {
-  
+
   return $HintStateCopyWith<$Res>(_self.hint, (value) {
     return _then(_self.copyWith(hint: value));
   });
@@ -449,6 +451,18 @@ $SessionOutcomeCopyWith<$Res>? get outcome {
 
   return $SessionOutcomeCopyWith<$Res>(_self.outcome!, (value) {
     return _then(_self.copyWith(outcome: value));
+  });
+}/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TutorContextCopyWith<$Res>? get context {
+    if (_self.context == null) {
+    return null;
+  }
+
+  return $TutorContextCopyWith<$Res>(_self.context!, (value) {
+    return _then(_self.copyWith(context: value));
   });
 }
 }
@@ -532,10 +546,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  Problem problem,  List<TutorTurn> turns,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome,  String? mistakeId,  DateTime startedAt,  DateTime? updatedAt,  DateTime? completedAt,  bool abandoned)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  Problem problem,  List<TutorTurn> turns,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome,  String? mistakeId,  DateTime startedAt,  DateTime? updatedAt,  DateTime? completedAt,  bool abandoned,  TutorContext? context,  bool completionRecorded)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TutorSession() when $default != null:
-return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_that.hint,_that.outcome,_that.mistakeId,_that.startedAt,_that.updatedAt,_that.completedAt,_that.abandoned);case _:
+return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_that.hint,_that.outcome,_that.mistakeId,_that.startedAt,_that.updatedAt,_that.completedAt,_that.abandoned,_that.context,_that.completionRecorded);case _:
   return orElse();
 
 }
@@ -553,10 +567,10 @@ return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  Problem problem,  List<TutorTurn> turns,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome,  String? mistakeId,  DateTime startedAt,  DateTime? updatedAt,  DateTime? completedAt,  bool abandoned)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  Problem problem,  List<TutorTurn> turns,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome,  String? mistakeId,  DateTime startedAt,  DateTime? updatedAt,  DateTime? completedAt,  bool abandoned,  TutorContext? context,  bool completionRecorded)  $default,) {final _that = this;
 switch (_that) {
 case _TutorSession():
-return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_that.hint,_that.outcome,_that.mistakeId,_that.startedAt,_that.updatedAt,_that.completedAt,_that.abandoned);case _:
+return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_that.hint,_that.outcome,_that.mistakeId,_that.startedAt,_that.updatedAt,_that.completedAt,_that.abandoned,_that.context,_that.completionRecorded);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -573,10 +587,10 @@ return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  Problem problem,  List<TutorTurn> turns,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome,  String? mistakeId,  DateTime startedAt,  DateTime? updatedAt,  DateTime? completedAt,  bool abandoned)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  Problem problem,  List<TutorTurn> turns,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome,  String? mistakeId,  DateTime startedAt,  DateTime? updatedAt,  DateTime? completedAt,  bool abandoned,  TutorContext? context,  bool completionRecorded)?  $default,) {final _that = this;
 switch (_that) {
 case _TutorSession() when $default != null:
-return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_that.hint,_that.outcome,_that.mistakeId,_that.startedAt,_that.updatedAt,_that.completedAt,_that.abandoned);case _:
+return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_that.hint,_that.outcome,_that.mistakeId,_that.startedAt,_that.updatedAt,_that.completedAt,_that.abandoned,_that.context,_that.completionRecorded);case _:
   return null;
 
 }
@@ -588,7 +602,7 @@ return $default(_that.id,_that.problem,_that.turns,_that.phase,_that.awaiting,_t
 @JsonSerializable()
 
 class _TutorSession extends TutorSession {
-  const _TutorSession({required this.id, required this.problem,  List<TutorTurn> turns = const <TutorTurn>[], this.phase = TutorPhase.understand, this.awaiting = const AwaitingInput(), this.hint = const HintState(), this.outcome, this.mistakeId, required this.startedAt, this.updatedAt, this.completedAt, this.abandoned = false}): _turns = turns,super._();
+  const _TutorSession({required this.id, required this.problem,  List<TutorTurn> turns = const <TutorTurn>[], this.phase = TutorPhase.understand, this.awaiting = const AwaitingInput(), this.hint = const HintState(), this.outcome, this.mistakeId, required this.startedAt, this.updatedAt, this.completedAt, this.abandoned = false, this.context, this.completionRecorded = false}): _turns = turns,super._();
   factory _TutorSession.fromJson(Map<String, dynamic> json) => _$TutorSessionFromJson(json);
 
 @override final  String id;
@@ -610,6 +624,8 @@ class _TutorSession extends TutorSession {
 @override final  DateTime? updatedAt;
 @override final  DateTime? completedAt;
 @override@JsonKey() final  bool abandoned;
+@override final  TutorContext? context;
+@override@JsonKey() final  bool completionRecorded;
 
 /// Create a copy of TutorSession
 /// with the given fields replaced by the non-null parameter values.
@@ -624,18 +640,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorSession&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&const DeepCollectionEquality().equals(other.turns, _turns)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.mistakeId, mistakeId) || other.mistakeId == mistakeId)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.abandoned, abandoned) || other.abandoned == abandoned));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorSession&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&const DeepCollectionEquality().equals(other.turns, _turns)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.mistakeId, mistakeId) || other.mistakeId == mistakeId)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.abandoned, abandoned) || other.abandoned == abandoned)&&(identical(other.context, context) || other.context == context)&&(identical(other.completionRecorded, completionRecorded) || other.completionRecorded == completionRecorded));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,problem,const DeepCollectionEquality().hash(_turns),phase,awaiting,hint,outcome,mistakeId,startedAt,updatedAt,completedAt,abandoned);
+    return Object.hash(runtimeType,id,problem,const DeepCollectionEquality().hash(_turns),phase,awaiting,hint,outcome,mistakeId,startedAt,updatedAt,completedAt,abandoned,context,completionRecorded);
 }
 
 @override
 String toString() {
-    return 'TutorSession(id: $id, problem: $problem, turns: $turns, phase: $phase, awaiting: $awaiting, hint: $hint, outcome: $outcome, mistakeId: $mistakeId, startedAt: $startedAt, updatedAt: $updatedAt, completedAt: $completedAt, abandoned: $abandoned)';
+    return 'TutorSession(id: $id, problem: $problem, turns: $turns, phase: $phase, awaiting: $awaiting, hint: $hint, outcome: $outcome, mistakeId: $mistakeId, startedAt: $startedAt, updatedAt: $updatedAt, completedAt: $completedAt, abandoned: $abandoned, context: $context, completionRecorded: $completionRecorded)';
 }
 
 
@@ -646,11 +662,11 @@ abstract mixin class _$TutorSessionCopyWith<$Res> implements $TutorSessionCopyWi
   factory _$TutorSessionCopyWith(_TutorSession value, $Res Function(_TutorSession) _then) = __$TutorSessionCopyWithImpl;
 @override @useResult
 $Res call({
- String id, Problem problem, List<TutorTurn> turns, TutorPhase phase, AwaitingInput awaiting, HintState hint, SessionOutcome? outcome, String? mistakeId, DateTime startedAt, DateTime? updatedAt, DateTime? completedAt, bool abandoned
+ String id, Problem problem, List<TutorTurn> turns, TutorPhase phase, AwaitingInput awaiting, HintState hint, SessionOutcome? outcome, String? mistakeId, DateTime startedAt, DateTime? updatedAt, DateTime? completedAt, bool abandoned, TutorContext? context, bool completionRecorded
 });
 
 
-@override $ProblemCopyWith<$Res> get problem;@override $AwaitingInputCopyWith<$Res> get awaiting;@override $HintStateCopyWith<$Res> get hint;@override $SessionOutcomeCopyWith<$Res>? get outcome;
+@override $ProblemCopyWith<$Res> get problem;@override $AwaitingInputCopyWith<$Res> get awaiting;@override $HintStateCopyWith<$Res> get hint;@override $SessionOutcomeCopyWith<$Res>? get outcome;@override $TutorContextCopyWith<$Res>? get context;
 
 }
 /// @nodoc
@@ -663,7 +679,7 @@ class __$TutorSessionCopyWithImpl<$Res>
 
 /// Create a copy of TutorSession
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? problem = null,Object? turns = null,Object? phase = null,Object? awaiting = null,Object? hint = null,Object? outcome = freezed,Object? mistakeId = freezed,Object? startedAt = null,Object? updatedAt = freezed,Object? completedAt = freezed,Object? abandoned = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? problem = null,Object? turns = null,Object? phase = null,Object? awaiting = null,Object? hint = null,Object? outcome = freezed,Object? mistakeId = freezed,Object? startedAt = null,Object? updatedAt = freezed,Object? completedAt = freezed,Object? abandoned = null,Object? context = freezed,Object? completionRecorded = null,}) {
   return _then(_TutorSession(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
@@ -677,6 +693,8 @@ as String?,startedAt: null == startedAt ? _self.startedAt : startedAt // ignore:
 as DateTime,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,completedAt: freezed == completedAt ? _self.completedAt : completedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,abandoned: null == abandoned ? _self.abandoned : abandoned // ignore: cast_nullable_to_non_nullable
+as bool,context: freezed == context ? _self.context : context // ignore: cast_nullable_to_non_nullable
+as TutorContext?,completionRecorded: null == completionRecorded ? _self.completionRecorded : completionRecorded // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -686,7 +704,7 @@ as bool,
 @override
 @pragma('vm:prefer-inline')
 $ProblemCopyWith<$Res> get problem {
-  
+
   return $ProblemCopyWith<$Res>(_self.problem, (value) {
     return _then(_self.copyWith(problem: value));
   });
@@ -695,7 +713,7 @@ $ProblemCopyWith<$Res> get problem {
 @override
 @pragma('vm:prefer-inline')
 $AwaitingInputCopyWith<$Res> get awaiting {
-  
+
   return $AwaitingInputCopyWith<$Res>(_self.awaiting, (value) {
     return _then(_self.copyWith(awaiting: value));
   });
@@ -704,7 +722,7 @@ $AwaitingInputCopyWith<$Res> get awaiting {
 @override
 @pragma('vm:prefer-inline')
 $HintStateCopyWith<$Res> get hint {
-  
+
   return $HintStateCopyWith<$Res>(_self.hint, (value) {
     return _then(_self.copyWith(hint: value));
   });
@@ -720,6 +738,18 @@ $SessionOutcomeCopyWith<$Res>? get outcome {
   return $SessionOutcomeCopyWith<$Res>(_self.outcome!, (value) {
     return _then(_self.copyWith(outcome: value));
   });
+}/// Create a copy of TutorSession
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TutorContextCopyWith<$Res>? get context {
+    if (_self.context == null) {
+    return null;
+  }
+
+  return $TutorContextCopyWith<$Res>(_self.context!, (value) {
+    return _then(_self.copyWith(context: value));
+  });
 }
 }
 
@@ -727,7 +757,7 @@ $SessionOutcomeCopyWith<$Res>? get outcome {
 /// @nodoc
 mixin _$TutorContext {
 
- Grade get grade; TextbookEdition get textbook; HintStrictness get hintStrictness; List<String> get weakKnowledgePointIds;
+ Grade get grade; TextbookEdition get textbook; HintStrictness get hintStrictness; List<String> get weakKnowledgePointIds; List<TutorKnowledgeState> get knowledgeStates; List<ErrorCause> get recentErrorCauses;
 /// Create a copy of TutorContext
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -741,20 +771,20 @@ $TutorContextCopyWith<TutorContext> get copyWith => _$TutorContextCopyWithImpl<T
 @override
 bool operator ==(Object other) {
   final _this = this as TutorContext;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorContext&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.textbook, _this.textbook) || other.textbook == _this.textbook)&&(identical(other.hintStrictness, _this.hintStrictness) || other.hintStrictness == _this.hintStrictness)&&const DeepCollectionEquality().equals(other.weakKnowledgePointIds, _this.weakKnowledgePointIds));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorContext&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.textbook, _this.textbook) || other.textbook == _this.textbook)&&(identical(other.hintStrictness, _this.hintStrictness) || other.hintStrictness == _this.hintStrictness)&&const DeepCollectionEquality().equals(other.weakKnowledgePointIds, _this.weakKnowledgePointIds)&&const DeepCollectionEquality().equals(other.knowledgeStates, _this.knowledgeStates)&&const DeepCollectionEquality().equals(other.recentErrorCauses, _this.recentErrorCauses));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as TutorContext;
-  return Object.hash(runtimeType,_this.grade,_this.textbook,_this.hintStrictness,const DeepCollectionEquality().hash(_this.weakKnowledgePointIds));
+  return Object.hash(runtimeType,_this.grade,_this.textbook,_this.hintStrictness,const DeepCollectionEquality().hash(_this.weakKnowledgePointIds),const DeepCollectionEquality().hash(_this.knowledgeStates),const DeepCollectionEquality().hash(_this.recentErrorCauses));
 }
 
 @override
 String toString() {
   final _this = this as TutorContext;
-  return 'TutorContext(grade: ${_this.grade}, textbook: ${_this.textbook}, hintStrictness: ${_this.hintStrictness}, weakKnowledgePointIds: ${_this.weakKnowledgePointIds})';
+  return 'TutorContext(grade: ${_this.grade}, textbook: ${_this.textbook}, hintStrictness: ${_this.hintStrictness}, weakKnowledgePointIds: ${_this.weakKnowledgePointIds}, knowledgeStates: ${_this.knowledgeStates}, recentErrorCauses: ${_this.recentErrorCauses})';
 }
 
 
@@ -765,7 +795,7 @@ abstract mixin class $TutorContextCopyWith<$Res>  {
   factory $TutorContextCopyWith(TutorContext value, $Res Function(TutorContext) _then) = _$TutorContextCopyWithImpl;
 @useResult
 $Res call({
- Grade grade, TextbookEdition textbook, HintStrictness hintStrictness, List<String> weakKnowledgePointIds
+ Grade grade, TextbookEdition textbook, HintStrictness hintStrictness, List<String> weakKnowledgePointIds, List<TutorKnowledgeState> knowledgeStates, List<ErrorCause> recentErrorCauses
 });
 
 
@@ -782,13 +812,15 @@ class _$TutorContextCopyWithImpl<$Res>
 
 /// Create a copy of TutorContext
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? grade = null,Object? textbook = null,Object? hintStrictness = null,Object? weakKnowledgePointIds = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? grade = null,Object? textbook = null,Object? hintStrictness = null,Object? weakKnowledgePointIds = null,Object? knowledgeStates = null,Object? recentErrorCauses = null,}) {
   return _then(TutorContext(
 grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
 as Grade,textbook: null == textbook ? _self.textbook : textbook // ignore: cast_nullable_to_non_nullable
 as TextbookEdition,hintStrictness: null == hintStrictness ? _self.hintStrictness : hintStrictness // ignore: cast_nullable_to_non_nullable
 as HintStrictness,weakKnowledgePointIds: null == weakKnowledgePointIds ? _self.weakKnowledgePointIds : weakKnowledgePointIds // ignore: cast_nullable_to_non_nullable
-as List<String>,
+as List<String>,knowledgeStates: null == knowledgeStates ? _self.knowledgeStates : knowledgeStates // ignore: cast_nullable_to_non_nullable
+as List<TutorKnowledgeState>,recentErrorCauses: null == recentErrorCauses ? _self.recentErrorCauses : recentErrorCauses // ignore: cast_nullable_to_non_nullable
+as List<ErrorCause>,
   ));
 }
 
@@ -873,10 +905,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Grade grade,  TextbookEdition textbook,  HintStrictness hintStrictness,  List<String> weakKnowledgePointIds)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Grade grade,  TextbookEdition textbook,  HintStrictness hintStrictness,  List<String> weakKnowledgePointIds,  List<TutorKnowledgeState> knowledgeStates,  List<ErrorCause> recentErrorCauses)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TutorContext() when $default != null:
-return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowledgePointIds);case _:
+return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowledgePointIds,_that.knowledgeStates,_that.recentErrorCauses);case _:
   return orElse();
 
 }
@@ -894,10 +926,10 @@ return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowle
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Grade grade,  TextbookEdition textbook,  HintStrictness hintStrictness,  List<String> weakKnowledgePointIds)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Grade grade,  TextbookEdition textbook,  HintStrictness hintStrictness,  List<String> weakKnowledgePointIds,  List<TutorKnowledgeState> knowledgeStates,  List<ErrorCause> recentErrorCauses)  $default,) {final _that = this;
 switch (_that) {
 case _TutorContext():
-return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowledgePointIds);case _:
+return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowledgePointIds,_that.knowledgeStates,_that.recentErrorCauses);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -914,10 +946,10 @@ return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowle
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Grade grade,  TextbookEdition textbook,  HintStrictness hintStrictness,  List<String> weakKnowledgePointIds)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Grade grade,  TextbookEdition textbook,  HintStrictness hintStrictness,  List<String> weakKnowledgePointIds,  List<TutorKnowledgeState> knowledgeStates,  List<ErrorCause> recentErrorCauses)?  $default,) {final _that = this;
 switch (_that) {
 case _TutorContext() when $default != null:
-return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowledgePointIds);case _:
+return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowledgePointIds,_that.knowledgeStates,_that.recentErrorCauses);case _:
   return null;
 
 }
@@ -929,7 +961,7 @@ return $default(_that.grade,_that.textbook,_that.hintStrictness,_that.weakKnowle
 @JsonSerializable()
 
 class _TutorContext implements TutorContext {
-  const _TutorContext({required this.grade, required this.textbook, required this.hintStrictness,  List<String> weakKnowledgePointIds = const <String>[]}): _weakKnowledgePointIds = weakKnowledgePointIds;
+  const _TutorContext({required this.grade, required this.textbook, required this.hintStrictness,  List<String> weakKnowledgePointIds = const <String>[],  List<TutorKnowledgeState> knowledgeStates = const <TutorKnowledgeState>[],  List<ErrorCause> recentErrorCauses = const <ErrorCause>[]}): _weakKnowledgePointIds = weakKnowledgePointIds,_knowledgeStates = knowledgeStates,_recentErrorCauses = recentErrorCauses;
   factory _TutorContext.fromJson(Map<String, dynamic> json) => _$TutorContextFromJson(json);
 
 @override final  Grade grade;
@@ -940,6 +972,20 @@ class _TutorContext implements TutorContext {
   if (_weakKnowledgePointIds is EqualUnmodifiableListView) return _weakKnowledgePointIds;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_weakKnowledgePointIds);
+}
+
+ final  List<TutorKnowledgeState> _knowledgeStates;
+@override@JsonKey() List<TutorKnowledgeState> get knowledgeStates {
+  if (_knowledgeStates is EqualUnmodifiableListView) return _knowledgeStates;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_knowledgeStates);
+}
+
+ final  List<ErrorCause> _recentErrorCauses;
+@override@JsonKey() List<ErrorCause> get recentErrorCauses {
+  if (_recentErrorCauses is EqualUnmodifiableListView) return _recentErrorCauses;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_recentErrorCauses);
 }
 
 
@@ -956,18 +1002,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorContext&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness)&&const DeepCollectionEquality().equals(other.weakKnowledgePointIds, _weakKnowledgePointIds));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorContext&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&(identical(other.hintStrictness, hintStrictness) || other.hintStrictness == hintStrictness)&&const DeepCollectionEquality().equals(other.weakKnowledgePointIds, _weakKnowledgePointIds)&&const DeepCollectionEquality().equals(other.knowledgeStates, _knowledgeStates)&&const DeepCollectionEquality().equals(other.recentErrorCauses, _recentErrorCauses));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,grade,textbook,hintStrictness,const DeepCollectionEquality().hash(_weakKnowledgePointIds));
+    return Object.hash(runtimeType,grade,textbook,hintStrictness,const DeepCollectionEquality().hash(_weakKnowledgePointIds),const DeepCollectionEquality().hash(_knowledgeStates),const DeepCollectionEquality().hash(_recentErrorCauses));
 }
 
 @override
 String toString() {
-    return 'TutorContext(grade: $grade, textbook: $textbook, hintStrictness: $hintStrictness, weakKnowledgePointIds: $weakKnowledgePointIds)';
+    return 'TutorContext(grade: $grade, textbook: $textbook, hintStrictness: $hintStrictness, weakKnowledgePointIds: $weakKnowledgePointIds, knowledgeStates: $knowledgeStates, recentErrorCauses: $recentErrorCauses)';
 }
 
 
@@ -978,7 +1024,7 @@ abstract mixin class _$TutorContextCopyWith<$Res> implements $TutorContextCopyWi
   factory _$TutorContextCopyWith(_TutorContext value, $Res Function(_TutorContext) _then) = __$TutorContextCopyWithImpl;
 @override @useResult
 $Res call({
- Grade grade, TextbookEdition textbook, HintStrictness hintStrictness, List<String> weakKnowledgePointIds
+ Grade grade, TextbookEdition textbook, HintStrictness hintStrictness, List<String> weakKnowledgePointIds, List<TutorKnowledgeState> knowledgeStates, List<ErrorCause> recentErrorCauses
 });
 
 
@@ -995,13 +1041,15 @@ class __$TutorContextCopyWithImpl<$Res>
 
 /// Create a copy of TutorContext
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? grade = null,Object? textbook = null,Object? hintStrictness = null,Object? weakKnowledgePointIds = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? grade = null,Object? textbook = null,Object? hintStrictness = null,Object? weakKnowledgePointIds = null,Object? knowledgeStates = null,Object? recentErrorCauses = null,}) {
   return _then(_TutorContext(
 grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
 as Grade,textbook: null == textbook ? _self.textbook : textbook // ignore: cast_nullable_to_non_nullable
 as TextbookEdition,hintStrictness: null == hintStrictness ? _self.hintStrictness : hintStrictness // ignore: cast_nullable_to_non_nullable
 as HintStrictness,weakKnowledgePointIds: null == weakKnowledgePointIds ? _self._weakKnowledgePointIds : weakKnowledgePointIds // ignore: cast_nullable_to_non_nullable
-as List<String>,
+as List<String>,knowledgeStates: null == knowledgeStates ? _self._knowledgeStates : knowledgeStates // ignore: cast_nullable_to_non_nullable
+as List<TutorKnowledgeState>,recentErrorCauses: null == recentErrorCauses ? _self._recentErrorCauses : recentErrorCauses // ignore: cast_nullable_to_non_nullable
+as List<ErrorCause>,
   ));
 }
 

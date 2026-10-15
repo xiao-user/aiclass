@@ -46,7 +46,9 @@ void reactToTutorChange(
     }
   }
   final finished = before?.outcome == null && after.outcome != null;
-  if (finished && (after.outcome?.solved ?? false)) {
+  if (finished &&
+      (after.outcome?.solved ?? false) &&
+      (after.outcome?.evidenceEligible ?? false)) {
     feedback.fire(FeedbackEvent.complete);
   }
 }

@@ -64,4 +64,31 @@ void main() {
     expect(session.lastReplyUnfinished, isTrue);
     expect(session.lastInput, isNull);
   });
+  test('模型上下文只含完整回合，不含中断输入或回复', () {
+    final session = sessionOf([
+      reply('intro'),
+      student('s1', a),
+      reply('r1'),
+      student('s2', b),
+      reply('r2', interrupted: true),
+    ]);
+    expect(session.conversation.map((m) => m.role), [
+      'tutor',
+      'student',
+      'tutor',
+    ]);
+    expect(
+      session.conversation.where((m) => m.role == 'student').single.content,
+      'a',
+    );
+  });
+
+  test('模型对话上下文有长度上限', () {
+    final turns = <TutorTurn>[reply('intro')];
+    for (var i = 0; i < 20; i++) {
+      turns.add(student('s$i', a));
+      turns.add(reply('r$i'));
+    }
+    expect(sessionOf(turns).conversation.length, 12);
+  });
 }

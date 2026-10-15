@@ -89,6 +89,30 @@ class SessionOutcome(Wire):
     method_points: list[str] = []
     knowledge_point_ids: list[str] = []
     suggested_error_cause: ErrorCause | None = None
+    evidence_eligible: bool = True
+    variant_outcome: VariantOutcome | None = None
+
+
+class VariantOutcome(Wire):
+    problem: Problem
+    correct: bool | None = None
+    hints_used: int = 0
+    max_hint_level: int = 0
+    wrong_attempts: int = 0
+    final_answer: str | None = None
+    method_points: list[str] = []
+    evidence_eligible: bool = True
+
+
+class KnowledgeState(Wire):
+    knowledge_point_id: str
+    mastery: float = Field(ge=0, le=1)
+    evidence_count: float = Field(ge=0)
+
+
+class ConversationMessage(Wire):
+    role: Literal["student", "tutor"]
+    content: str = Field(max_length=1200)
 
 
 class TutorContext(Wire):
@@ -96,6 +120,8 @@ class TutorContext(Wire):
     textbook: TextbookEdition = TextbookEdition.pep
     hint_strictness: HintStrictness = HintStrictness.standard
     weak_knowledge_point_ids: list[str] = []
+    knowledge_states: list[KnowledgeState] = Field(default_factory=list, max_length=12)
+    recent_error_causes: list[ErrorCause] = Field(default_factory=list, max_length=5)
 
 
 # ---------------------------------------------------------------- 请求体
@@ -115,6 +141,7 @@ class RestoreSessionRequest(Wire):
     problem: Problem
     context: TutorContext = TutorContext()
     history: list[StudentInput] = []
+    conversation: list[ConversationMessage] = Field(default_factory=list, max_length=12)
 
 
 # ---------------------------------------------------------------- SSE 事件

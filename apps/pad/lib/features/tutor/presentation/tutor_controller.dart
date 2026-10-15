@@ -95,7 +95,7 @@ class TutorController extends Notifier<TutorViewState> {
   }
 
   Future<void> _load() async {
-    final session = await _store.get(sessionId);
+    var session = await _store.get(sessionId);
     if (!ref.mounted) return;
     if (session == null) {
       state = state.copyWith(
@@ -105,6 +105,13 @@ class TutorController extends Notifier<TutorViewState> {
       return;
     }
     if (session.turns.isEmpty) {
+      final context =
+          session.context ??
+          await ref.read(tutorContextProvider)(session.problem);
+      if (!ref.mounted) return;
+      session = session.copyWith(context: context);
+      await _store.save(session);
+      if (!ref.mounted) return;
       state = TutorViewState(
         session: session,
         loading: false,
@@ -138,14 +145,19 @@ class TutorController extends Notifier<TutorViewState> {
         problem: restored.problem,
         context: _context(),
         history: restored.inputHistory,
+        conversation: restored.conversation,
       );
       if (!ref.mounted) return;
       _scheduleHintUnlock(restored.hint);
       _restartIdleTimer();
+    } else if (!restored.completionRecorded && restored.outcome != null) {
+      await _finishRecording(restored, restored.outcome!);
     }
   }
 
   TutorContext _context() {
+    final saved = state.session?.context;
+    if (saved != null) return saved;
     final profile = ref.read(currentProfileProvider);
     return TutorContext(
       grade: profile?.grade ?? Grade.grade7,
@@ -281,7 +293,7 @@ class TutorController extends Notifier<TutorViewState> {
       _scheduleHintUnlock(updated.hint);
       _restartIdleTimer();
       final outcome = event.outcome;
-      if (outcome != null) unawaited(_onCompleted(updated, outcome));
+      if (outcome != null) unawaited(_finishRecording(updated, outcome));
     } else {
       _persist(updated);
     }
@@ -300,6 +312,21 @@ class TutorController extends Notifier<TutorViewState> {
       error: AppException.from(error),
     );
     if (interrupted != null) _persist(interrupted, immediate: true);
+  }
+
+  Future<void> _finishRecording(
+    TutorSession session,
+    SessionOutcome outcome,
+  ) async {
+    try {
+      await _onCompleted(session, outcome);
+    } on Object catch (error, stack) {
+      _log.warning(
+        'record tutor completion failed; will retry on resume',
+        error,
+        stack,
+      );
+    }
   }
 
   Future<void> _onCompleted(
@@ -340,17 +367,33 @@ class TutorController extends Notifier<TutorViewState> {
       );
       _analytics.track('mistake_add', {'source': 'tutor'});
     }
-    await _recordEvidence(learning, session, outcome);
+    final variant = outcome.variantOutcome;
+    var recordedVariant = false;
+    if (variant != null && MistakeRules.shouldRecordVariant(variant)) {
+      final entry = MistakeRules.fromVariant(session, variant, now: _now);
+      if (await mistakes.getById(entry.id) == null) {
+        await mistakes.save(entry);
+        _analytics.track('mistake_add', {'source': 'tutor_variant'});
+      }
+      recordedVariant = true;
+    }
+    final evidenceRecorded = await _recordEvidence(learning, session, outcome);
     await preferences.update((p) => p.copyWith(demoTried: true));
+    if (evidenceRecorded) {
+      final latest = await _store.get(session.id) ?? session;
+      await _store.save(latest.copyWith(completionRecorded: true));
+    }
     if (ref.mounted) {
-      state = state.copyWith(recordedMistake: record || existing != null);
+      state = state.copyWith(
+        recordedMistake: record || existing != null || recordedVariant,
+      );
     }
   }
 
   /// 讲题的结果也是学情的证据（docs/product/04-learning-system.md 第 4 节）：
   /// 独立做出来、用了提示、被带着做完，对掌握度的影响不一样。
   /// 记不上也不影响讲题本身。
-  Future<void> _recordEvidence(
+  Future<bool> _recordEvidence(
     Future<LearningService> learning,
     TutorSession session,
     SessionOutcome outcome,
@@ -365,22 +408,55 @@ class TutorController extends Notifier<TutorViewState> {
           id: 'tutor:${session.id}',
           problemId: session.problem.id,
           kpIds: kps,
-          outcome: PracticeOutcome.fromTutor(
-            solved: outcome.solved,
-            maxHintLevel: outcome.maxHintLevel,
-            wrongAttempts: outcome.wrongAttempts,
-          ),
+          outcome: !outcome.evidenceEligible
+              ? PracticeOutcome.skipped
+              : PracticeOutcome.fromTutor(
+                  solved: outcome.solved,
+                  maxHintLevel: outcome.maxHintLevel,
+                  wrongAttempts: outcome.wrongAttempts,
+                ),
           // 拍题来的题没有难度标注，按中等算
           difficulty: 2,
           type: session.problem.type,
           source: PracticeSource.tutor,
+          evidenceKind: outcome.evidenceEligible
+              ? EvidenceKind.objective
+              : EvidenceKind.activityOnly,
           at: _now,
           durationMs: _now.difference(session.startedAt).inMilliseconds,
           hintLevel: outcome.maxHintLevel,
         ),
       );
+      final variant = outcome.variantOutcome;
+      if (variant != null) {
+        final eligible = variant.evidenceEligible && variant.correct != null;
+        await service.record(
+          PracticeRecord(
+            id: 'tutor:${session.id}:variant',
+            problemId: variant.problem.id,
+            kpIds: variant.problem.knowledgePointIds,
+            outcome: eligible
+                ? PracticeOutcome.fromTutor(
+                    solved: variant.correct!,
+                    maxHintLevel: variant.maxHintLevel,
+                    wrongAttempts: variant.wrongAttempts,
+                  )
+                : PracticeOutcome.skipped,
+            difficulty: 2,
+            type: variant.problem.type,
+            source: PracticeSource.tutor,
+            at: _now,
+            hintLevel: variant.maxHintLevel,
+            evidenceKind: eligible
+                ? EvidenceKind.objective
+                : EvidenceKind.activityOnly,
+          ),
+        );
+      }
+      return true;
     } on Object catch (error, stack) {
       _log.warning('record learning evidence failed', error, stack);
+      return false;
     }
   }
 

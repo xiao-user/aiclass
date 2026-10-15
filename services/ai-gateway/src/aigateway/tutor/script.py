@@ -94,6 +94,7 @@ class ScriptVariant:
     step: ScriptStep
     # 变式题做错两次后展示的讲解
     solution: list[RawBlock] = field(default_factory=list)
+    final_answer: str | None = None
 
     @staticmethod
     def from_json(json: dict[str, Any]) -> ScriptVariant:
@@ -101,6 +102,7 @@ class ScriptVariant:
             problem=Problem.model_validate(json["problem"]),
             step=ScriptStep.from_json(json["step"]),
             solution=_blocks(json.get("solution")),
+            final_answer=json.get("finalAnswer"),
         )
 
 
@@ -112,6 +114,8 @@ class TutorScript:
     variant: ScriptVariant | None = None
     # 备课时两次求解不一致或验算不通过（ai-gateway.md 5.6）
     uncertain: bool = False
+    can_solve: bool = True
+    knowledge_point_ids: list[str] = field(default_factory=list)
 
     @staticmethod
     def from_json(json: dict[str, Any]) -> TutorScript:
@@ -120,6 +124,7 @@ class TutorScript:
             steps=[ScriptStep.from_json(s) for s in json["steps"]],
             summary=ScriptSummary.from_json(json["summary"]),
             variant=ScriptVariant.from_json(json["variant"]) if json.get("variant") else None,
+            can_solve=bool(json.get("canSolve", True)),
         )
 
 
@@ -164,6 +169,7 @@ def opening_intro() -> list[RawBlock]:
 def offline_script() -> TutorScript:
     """没有配置模型、题目又不在题库里时使用：只练"读懂题意"。"""
     return TutorScript(
+        can_solve=False,
         intro=[
             {
                 "type": "text",

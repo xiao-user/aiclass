@@ -478,13 +478,14 @@ async def test_question_that_gives_the_answer_away_is_rewritten_once(tmp_path):
     )
 
 
-async def test_plan_that_still_leaks_after_the_rewrite_is_used_and_reviewed(tmp_path):
+async def test_plan_that_still_leaks_after_the_rewrite_is_rejected_and_reviewed(tmp_path):
     service, _, review = build(
         tmp_path, plans=(leaky(), leaky("还是说一下：打八折后是 160 元。乘以多少？"))
     )
-    prepared = await service.ensure(SHIRT, "grade7")
-    assert prepared.plan.steps[0].question.startswith("还是说一下")  # 照用，不让学生干等
-    item = review.recent()[0]
+    with pytest.raises(ValueError, match="仍泄露答案"):
+        await service.ensure(SHIRT, "grade7")
+    assert service.peek(SHIRT, "grade7") is None
+    item = next(item for item in review.recent() if item["kind"] == "question_leaks_answer")
     assert (
         item["kind"] == "question_leaks_answer"
         and item["steps"] == [1]
@@ -565,3 +566,28 @@ async def test_problems_without_figures_are_sent_as_plain_text(tmp_path):
     await service.ensure(SHIRT, "grade7")
     assert all(not user_message(r).has_images for r in model.requests)
     assert all("配有" not in user_message(r).content for r in model.requests)
+
+
+async def test_learning_background_changes_cache_and_reaches_planning_model(tmp_path):
+    from aigateway.protocol.tutor import KnowledgeState, TutorContext
+
+    weak = TutorContext(
+        weak_knowledge_point_ids=["m7a-rational"],
+        knowledge_states=[
+            KnowledgeState(knowledge_point_id="m7a-rational", mastery=0.2, evidence_count=4),
+        ],
+    )
+    solid = TutorContext(
+        knowledge_states=[
+            KnowledgeState(knowledge_point_id="m7a-rational", mastery=0.9, evidence_count=4),
+        ]
+    )
+    assert plan_key(SHIRT, "grade7", weak) != plan_key(SHIRT, "grade7", solid)
+    service, model, _ = build(tmp_path, plans=(PLAN, PLAN))
+    await service.ensure(SHIRT, "grade7", context=weak)
+    await service.ensure(SHIRT, "grade7", context=solid)
+    assert asked(model, "讲题脚本") == 2
+    prompts = [
+        str(r.messages[1].content) for r in model.requests if "讲题脚本" in r.messages[0].content
+    ]
+    assert "掌握 20%" in prompts[0] and "掌握 90%" in prompts[1]

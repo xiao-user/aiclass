@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 from typing import Literal
@@ -13,8 +14,8 @@ from ..harness.models.base import ChatMessage, Tier
 from ..harness.skill import Skill, student_content
 from ..harness.tools.mathtools import MathError, evaluate
 from ..protocol.base import AwaitingKind, ErrorCause, ProblemType, TutorPhase
-from ..protocol.problem import Problem
-from ..protocol.tutor import AwaitingInput, InputChoice
+from ..protocol.problem import Problem, ProblemOption
+from ..protocol.tutor import AwaitingInput, ConversationMessage, InputChoice, TutorContext
 from .answers import (
     AnswerSpec,
     ChoiceAnswer,
@@ -22,6 +23,7 @@ from .answers import (
     NumberAnswer,
     TextAnswer,
 )
+from .context import conversation_text, teaching_background
 from .script import ScriptMistake, ScriptStep, ScriptSummary, ScriptVariant, TutorScript
 
 # ---------------------------------------------------------------- 备课：生成讲题脚本
@@ -102,6 +104,14 @@ class LessonPlan(_ModelOutput):
     knowledge_point_ids: list[str] = Field(default_factory=list)
     variant: PlannedVariant | None = None
 
+    @model_validator(mode="after")
+    def _must_verify_final_answer(self) -> LessonPlan:
+        if self.steps[-1].phase != "answer":
+            raise ValueError("最后一步必须是 answer，由学生提交最终答案后才能完成")
+        if not self.final_answer.strip():
+            raise ValueError("final_answer 不能为空")
+        return self
+
     @field_validator("method_points", mode="before")
     @classmethod
     def _first_points(cls, value: object) -> object:
@@ -131,6 +141,7 @@ class PlanInput:
     feedback: str | None = None
     # 题目配图（data URL），随消息一起发给能看图的模型；题目有配图而这里是空的，说明图片没能提供
     figures: tuple[str, ...] = ()
+    context: TutorContext | None = None
 
 
 PLAN_INSTRUCTIONS = """\
@@ -144,7 +155,8 @@ PLAN_INSTRUCTIONS = """\
 6. variant 出一道同类题：同一种方法，换数字或情境，答案最好是一个数。
 7. knowledge_point_ids 只能从给出的知识点目录中选。
 8. 选择题：最后一步 answer.kind=choice，value 是正确选项的 key（小写字母，选项见题目）；final_value 也填这个 key。
-9. 如果题目后附有「参考解答」，你的最终答案必须与参考答案一致；解析只是帮你弄清解法，讲题脚本仍要设计成一步步引导学生，不能把解析直接抄给学生。"""
+9. 如果题目后附有「参考解答」，你的最终答案必须与参考答案一致；解析只是帮你弄清解法，讲题脚本仍要设计成一步步引导学生，不能把解析直接抄给学生。
+10. 结合教学背景调整路径：有客观证据的薄弱前置先设计简短确认，把容易卡的推导拆小；有基础的步骤可合并。仍遵守阶段和最后一步答案验证，不编造教材知识点或把无记录当成不会。"""
 
 
 def _plan_messages(data: PlanInput) -> list[ChatMessage]:
@@ -163,6 +175,7 @@ def _plan_messages(data: PlanInput) -> list[ChatMessage]:
             f"知识点目录：\n{data.knowledge_catalog}\n\n"
             + student_content("题目", problem.stem + (f"\n{options}" if options else ""))
             + _figure_note(problem, data.figures)
+            + teaching_background(data.context)
             + reference
             + (f"\n{data.feedback}\n" if data.feedback else ""),
             data.figures,
@@ -249,17 +262,33 @@ def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
     variant = None
     if plan.variant is not None:
         v = plan.variant
+        variant_identity = json.dumps(
+            [v.stem, v.answer.model_dump()], sort_keys=True, ensure_ascii=False
+        )
         variant = ScriptVariant(
             problem=Problem(
-                id=f"{problem.id}-variant",
+                id=f"{problem.id}-variant-{hashlib.sha256(variant_identity.encode()).hexdigest()[:12]}",
                 subject=problem.subject,
                 grade=problem.grade,
                 type=ProblemType.choice if v.answer.kind == "choice" else ProblemType.solve,
                 stem=v.stem,
-                knowledge_point_ids=problem.knowledge_point_ids,
+                options=[ProblemOption(key=c.key, text=c.text) for c in v.answer.choices],
+                knowledge_point_ids=problem.knowledge_point_ids or plan.knowledge_point_ids,
             ),
             step=_step("variant", TutorPhase.variant, v.question, v.answer, [], [], "对了！"),
             solution=[{"type": "steps", "title": "讲解", "items": v.solution_steps}],
+            final_answer=(
+                next(
+                    (
+                        f"{c.key.upper()}. {c.text}"
+                        for c in v.answer.choices
+                        if c.key.lower() == v.answer.value.lower()
+                    ),
+                    v.answer.value,
+                )
+                if v.answer.kind == "choice"
+                else v.answer.value
+            ),
         )
     return TutorScript(
         intro=[],
@@ -271,6 +300,7 @@ def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
             suggested_error_cause=plan.likely_error_cause,
         ),
         variant=variant,
+        knowledge_point_ids=problem.knowledge_point_ids or plan.knowledge_point_ids,
     )
 
 
@@ -372,13 +402,15 @@ def _awaiting(answer: PlannedAnswer) -> AwaitingInput:
 
 @dataclass(frozen=True)
 class RespondInput:
-    situation: Literal["cannot_evaluate", "rephrase"]
+    situation: Literal["cannot_evaluate", "rephrase", "scaffold"]
     problem_stem: str
     step_question: str
     step_hints: tuple[str, ...]
     awaiting: AwaitingInput
     student_text: str
     has_figure: bool = False  # 这道题有配图（回应学生的模型看不到图）
+    context: TutorContext | None = None
+    conversation: tuple[ConversationMessage, ...] = ()
 
 
 RESPOND_INSTRUCTIONS = """\
@@ -387,6 +419,8 @@ RESPOND_INSTRUCTIONS = """\
 - cannot_evaluate：学生在这一步说了一句话（可能是提问、困惑或无关的话）。先用一两句话回应他；
   如果他问概念，就解释概念但不要算出结果；然后把他引回这一步的问题。
 - rephrase：学生没听懂这一步。换一种更容易懂的说法重新问，可以举生活中的例子，但不能给出结果。
+- scaffold：学生连续答错，结合刚才的错误与已确认薄弱点，拆小当前问题或解释前置概念，再回到当前问题；不替学生算，不更改步骤和选项。
+结合已完成对话避免重复学生已经理解的解释；学情只调整讲法，不代替判题，不宣称已掌握或已加入复习。
 只用下面的标签输出 1～3 个块，不要输出其他内容：
 <block type="text">讲解</block>
 <block type="question">问题</block>
@@ -404,11 +438,13 @@ def _respond_messages(data: RespondInput) -> list[ChatMessage]:
     return [
         ChatMessage.user(
             f"情况：{data.situation}\n"
-            f"题目：{data.problem_stem}\n"
+            + student_content("题目", data.problem_stem)
             + ("（这道题配有图，你看不到：不要描述图里的内容。）\n" if data.has_figure else "")
             + f"当前这一步的问题：{data.step_question}\n"
             f"这一步期望学生回答：{expect}\n"
             f"这一步的提示（从浅到深，不要超过 L1 的程度）：\n{hints}\n\n"
+            + teaching_background(data.context)
+            + conversation_text(data.conversation)
             + student_content("学生说", data.student_text)
         )
     ]

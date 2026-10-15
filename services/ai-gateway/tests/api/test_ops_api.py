@@ -347,7 +347,12 @@ def reference_app(settings, plan_choice_key: str, solve_key: str = "b"):
         },
         name="test:reasoning",
     )
-    app = create_app(settings, router=ModelRouter({Tier.reasoning: [reasoning]}))
+    judge = ScriptedModel(
+        [json.dumps({"verdict": "correct", "confidence": 0.95, "feedback": ""})], name="test:judge"
+    )
+    app = create_app(
+        settings, router=ModelRouter({Tier.reasoning: [reasoning], Tier.light: [judge]})
+    )
     entry = BankEntry(
         problem=Problem(
             id="bank-1",

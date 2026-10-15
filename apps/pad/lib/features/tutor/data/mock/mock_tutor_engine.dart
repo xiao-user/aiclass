@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import '../../../../core/utils/clock.dart';
 import '../../../../shared/domain/problem.dart';
 import '../../domain/hint_policy.dart';
+import '../../domain/open_answer_judgment.dart';
 import '../../domain/tutor_block.dart';
 import '../../domain/tutor_protocol.dart';
+import 'answer_matcher.dart';
 import 'tutor_script.dart';
 
 /// 模拟流式输出的节奏。测试中使用 [MockTiming.instant]。
@@ -91,6 +93,9 @@ class MockTutorEngine {
   int _variantAttempts = 0;
   int _variantHintLevel = 0;
   bool? _variantCorrect;
+  bool? _variantAnswerCorrect;
+  int _variantHintsUsed = 0;
+  bool _mainSolved = false;
 
   ScriptStep get _step =>
       _inVariant ? script.variant!.step : script.steps[_stepIndex];
@@ -98,7 +103,7 @@ class MockTutorEngine {
   TurnPlan planStart() =>
       _plan(status: '正在看题…', blocks: [...script.intro, ..._step.ask]);
 
-  TurnPlan plan(StudentInput input) {
+  TurnPlan plan(StudentInput input, {OpenAnswerJudgment? judgment}) {
     if (_completed) {
       return _plan(
         status: '正在思考…',
@@ -111,7 +116,7 @@ class MockTutorEngine {
       TextInput(:final text) when _asksForAnswer(text) => _onAnswerRequested(),
       NumberInput(:final value) when _asksForAnswer(value) =>
         _onAnswerRequested(),
-      _ => _onAnswer(input),
+      _ => _onAnswer(input, judgment),
     };
   }
 
@@ -165,8 +170,35 @@ class MockTutorEngine {
 
   // ---------------------------------------------------------------- 各类输入
 
-  TurnPlan _onAnswer(StudentInput input) {
+  TurnPlan _onAnswer(StudentInput input, OpenAnswerJudgment? judgment) {
     final step = _step;
+    if (step.accept is! AnyAnswer && step.accept is! TextAnswer) {
+      judgment = null;
+    }
+    if (script.canSolve && step.accept is AnyAnswer && judgment == null) {
+      judgment = const OpenAnswerJudgment(
+        OpenAnswerVerdict.uncertain,
+        feedback: '模拟模式不能确认这一步的自由回答，请用示例题的选项或数字继续。',
+      );
+    }
+    if (judgment != null) {
+      if (judgment.confidence < 0.7 ||
+          judgment.verdict == OpenAnswerVerdict.uncertain ||
+          judgment.verdict == OpenAnswerVerdict.offTopic) {
+        return _plan(
+          status: '正在看你的回答…',
+          blocks: [
+            _feedback(
+              FeedbackTone.neutral,
+              judgment.feedback.isEmpty
+                  ? '还不能确认这一步，请再说说你的想法。'
+                  : judgment.feedback,
+            ),
+          ],
+        );
+      }
+      if (judgment.verdict == OpenAnswerVerdict.correct) return _onCorrect();
+    }
     if (!step.accept.canEvaluate(input)) {
       return _plan(
         status: '正在看你的回答…',
@@ -179,7 +211,7 @@ class MockTutorEngine {
         ],
       );
     }
-    if (step.accept.matches(input)) return _onCorrect();
+    if (judgment == null && step.accept.matches(input)) return _onCorrect();
 
     _attemptsInStep++;
     _attemptsSinceHint++;
@@ -193,7 +225,9 @@ class MockTutorEngine {
         .where((m) => m.match.matches(input))
         .firstOrNull;
     final blocks = <Object>[
-      if (targeted != null)
+      if (judgment != null && judgment.feedback.isNotEmpty)
+        _feedback(FeedbackTone.corrective, judgment.feedback)
+      else if (targeted != null)
         _feedback(FeedbackTone.corrective, targeted.feedback)
       else if (step.onWrong.isNotEmpty)
         ...step.onWrong
@@ -203,10 +237,11 @@ class MockTutorEngine {
 
     if (_inVariant && _variantAttempts >= 2) {
       _variantCorrect = false;
+      _variantAnswerCorrect = false;
       return _complete([
         ...blocks,
         ...script.variant!.solution,
-        _feedback(FeedbackTone.neutral, '没关系，这道同类题我已经放进你的复习计划，过两天再来挑战它。'),
+        _feedback(FeedbackTone.neutral, '没关系，先看看这道同类题的讲解，之后再独立试一次。'),
       ]);
     }
     if (_attemptsInStep >= 2 && _hintLevel == 0) {
@@ -226,9 +261,10 @@ class MockTutorEngine {
 
     if (_inVariant) {
       _variantCorrect = _variantHintLevel < 3;
+      _variantAnswerCorrect = true;
       return _complete([
         ...blocks,
-        _feedback(FeedbackTone.positive, '同类题也做对了，说明你真的掌握了这个方法！'),
+        _feedback(FeedbackTone.positive, '同类题也做对了！'),
       ]);
     }
     if (_stepIndex < script.steps.length - 1) {
@@ -237,6 +273,7 @@ class MockTutorEngine {
       return _plan(status: '正在检查你的这一步…', blocks: [...blocks, ..._step.ask]);
     }
 
+    _mainSolved = script.canSolve && step.phase == TutorPhase.answer;
     blocks
       ..addAll(script.summary.extra)
       ..add({
@@ -271,6 +308,7 @@ class MockTutorEngine {
     _attemptsSinceHint = 0;
     _lastHintAt = clock.now();
     if (_inVariant) {
+      _variantHintsUsed++;
       _variantHintLevel = math.max(_variantHintLevel, _hintLevel);
     } else {
       _hintsUsed++;
@@ -346,7 +384,7 @@ class MockTutorEngine {
         if (!_inVariant) return _plan(status: '好的…', blocks: const []);
         _variantCorrect = null;
         return _complete([
-          _feedback(FeedbackTone.neutral, '好的，这道同类题我放进复习计划了。今天辛苦啦！'),
+          _feedback(FeedbackTone.neutral, '好的，今天先到这里。这道同类题之后再练。'),
         ]);
     }
   }
@@ -368,6 +406,9 @@ class MockTutorEngine {
     final variantAttempts = _variantAttempts;
     final variantHintLevel = _variantHintLevel;
     final variantCorrect = _variantCorrect;
+    final variantAnswerCorrect = _variantAnswerCorrect;
+    final variantHintsUsed = _variantHintsUsed;
+    final mainSolved = _mainSolved;
     return () {
       _stepIndex = stepIndex;
       _inVariant = inVariant;
@@ -383,6 +424,9 @@ class MockTutorEngine {
       _variantAttempts = variantAttempts;
       _variantHintLevel = variantHintLevel;
       _variantCorrect = variantCorrect;
+      _variantAnswerCorrect = variantAnswerCorrect;
+      _variantHintsUsed = variantHintsUsed;
+      _mainSolved = mainSolved;
     };
   }
 
@@ -420,11 +464,13 @@ class MockTutorEngine {
       phase: TutorPhase.completed,
       awaiting: const AwaitingInput(),
       outcome: SessionOutcome(
-        solved: true,
+        solved: _mainSolved,
+        evidenceEligible: _mainSolved,
         hintsUsed: _hintsUsed,
         maxHintLevel: _maxHintLevel,
         wrongAttempts: _wrongAttempts,
         variantCorrect: _variantCorrect,
+        variantOutcome: _variantOutcome(),
         finalAnswer: script.summary.finalAnswer,
         methodPoints: script.summary.points,
         knowledgePointIds: problem.knowledgePointIds,
@@ -432,6 +478,38 @@ class MockTutorEngine {
             ? script.summary.suggestedErrorCause
             : null,
       ),
+    );
+  }
+
+  VariantOutcome? _variantOutcome() {
+    final variant = script.variant;
+    if (!_inVariant || variant == null) return null;
+    final answer = variant.step.accept;
+    final label = switch (answer) {
+      NumberAnswer(:final value) =>
+        value == value.roundToDouble()
+            ? value.toInt().toString()
+            : value.toString(),
+      ChoiceAnswer(:final keys) =>
+        variant.step.awaiting.choices
+            .where((c) => keys.contains(c.key.toLowerCase()))
+            .map((c) => '${c.key.toUpperCase()}. ${c.text}')
+            .join('；'),
+      TextAnswer(:final accepted) => accepted.join('；'),
+      _ => null,
+    };
+    final points = [
+      for (final b in variant.solution)
+        ...((b['items'] as List<dynamic>?) ?? const []).cast<String>(),
+    ];
+    return VariantOutcome(
+      problem: variant.problem,
+      correct: _variantAnswerCorrect,
+      hintsUsed: _variantHintsUsed,
+      maxHintLevel: _variantHintLevel,
+      wrongAttempts: _variantAttempts,
+      finalAnswer: label,
+      methodPoints: points.isEmpty ? script.summary.points : points,
     );
   }
 

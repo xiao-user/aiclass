@@ -88,7 +88,10 @@ def app_for(settings, entry: BankEntry):
         name="test:reasoning",
     )
     config = settings.model_copy(update={"bank_dir": BANK_DIR})
-    app = create_app(config, router=ModelRouter({Tier.reasoning: [reasoning]}))
+    judge = ScriptedModel(
+        [json.dumps({"verdict": "correct", "confidence": 0.95, "feedback": ""})], name="test:judge"
+    )
+    app = create_app(config, router=ModelRouter({Tier.reasoning: [reasoning], Tier.light: [judge]}))
     return app, reasoning
 
 

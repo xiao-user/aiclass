@@ -49,6 +49,8 @@ abstract class TutorSession with _$TutorSession {
     DateTime? updatedAt,
     DateTime? completedAt,
     @Default(false) bool abandoned,
+    TutorContext? context,
+    @Default(false) bool completionRecorded,
   }) = _TutorSession;
 
   const TutorSession._();
@@ -85,6 +87,53 @@ abstract class TutorSession with _$TutorSession {
     return null;
   }
 
+  /// 只把完整回合用于模型上下文；中断回复及其输入都不发送。
+  List<TutorConversationMessage> get conversation {
+    final messages = <TutorConversationMessage>[];
+    for (var i = 0; i < turns.length; i++) {
+      final turn = turns[i];
+      if (turn.role == TurnRole.student) {
+        if (i + 1 >= turns.length || !_isCompletedReply(turns[i + 1])) continue;
+        final text =
+            turn.displayText ??
+            switch (turn.input) {
+              TextInput(:final text) => text,
+              NumberInput(:final value) => value,
+              ChoiceInput(:final key) => key,
+              CommandInput(:final command) => command.name,
+              _ => '请求提示',
+            };
+        messages.add(
+          TutorConversationMessage(role: 'student', content: _bounded(text)),
+        );
+      } else if (_isCompletedReply(turn)) {
+        final text = turn.blocks
+            .map(
+              (b) => switch (b) {
+                TextBlock(:final markdown) ||
+                QuestionBlock(:final markdown) ||
+                HintBlock(:final markdown) ||
+                FeedbackBlock(:final markdown) => markdown,
+                _ => '',
+              },
+            )
+            .where((s) => s.isNotEmpty)
+            .join('\n');
+        if (text.isNotEmpty) {
+          messages.add(
+            TutorConversationMessage(role: 'tutor', content: _bounded(text)),
+          );
+        }
+      }
+    }
+    return messages
+        .skip(messages.length > 12 ? messages.length - 12 : 0)
+        .toList();
+  }
+
+  static String _bounded(String text) =>
+      String.fromCharCodes(text.runes.take(1200));
+
   static bool _isCompletedReply(TutorTurn turn) =>
       turn.role == TurnRole.tutor && !turn.streaming && !turn.interrupted;
 }
@@ -97,6 +146,8 @@ abstract class TutorContext with _$TutorContext {
     required TextbookEdition textbook,
     required HintStrictness hintStrictness,
     @Default(<String>[]) List<String> weakKnowledgePointIds,
+    @Default(<TutorKnowledgeState>[]) List<TutorKnowledgeState> knowledgeStates,
+    @Default(<ErrorCause>[]) List<ErrorCause> recentErrorCauses,
   }) = _TutorContext;
 
   factory TutorContext.fromJson(Map<String, dynamic> json) =>

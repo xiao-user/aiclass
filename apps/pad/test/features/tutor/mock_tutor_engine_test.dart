@@ -190,4 +190,37 @@ void main() {
     expect(session.awaiting, plan.awaiting);
     expect(session.isStreaming, isFalse);
   });
+  test('模拟读题收尾不冒充原题已解出', () {
+    final item = demo.problems.first;
+    final engine = MockTutorEngine(
+      sessionId: 'generic',
+      problem: item.problem,
+      script: TutorScript.generic(),
+      policy: const HintPolicy(HintStrictness.standard),
+      clock: clock,
+    );
+    final outcome = engine
+        .plan(const StudentInput.text(text: '随便说一句'))
+        .outcome!;
+    expect(outcome.solved, isFalse);
+    expect(outcome.evidenceEligible, isFalse);
+    expect(outcome.independent, isFalse);
+  });
+
+  test('模拟选择题接受输入字母，变式结果独立返回', () {
+    final engine = engineFor('demo-discount')..planStart();
+    expect(
+      engine.plan(const StudentInput.text(text: 'B')).phase,
+      TutorPhase.strategy,
+    );
+    engine.plan(number('96'));
+    engine.plan(choiceA);
+    engine.plan(number('120'));
+    engine.plan(number('999'));
+    final outcome = engine.plan(number('998')).outcome!;
+    expect(outcome.wrongAttempts, 0);
+    expect(outcome.variantOutcome!.wrongAttempts, 2);
+    expect(outcome.variantOutcome!.correct, isFalse);
+    expect(outcome.variantOutcome!.finalAnswer, '200');
+  });
 }

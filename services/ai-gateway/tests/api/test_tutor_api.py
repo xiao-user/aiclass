@@ -142,7 +142,7 @@ PLAN = {
 SHIRT = {"id": "prb_new", "stem": "一件衣服原价 200 元，打八折后售价是多少元？"}
 
 
-def generative_app(settings, *, solve_value="160", respond=(), plans=(PLAN,)):
+def generative_app(settings, *, solve_value="160", respond=(), plans=(PLAN,), judgments=None):
     reasoning = ScriptedModel(
         {
             "讲题脚本": [json.dumps(p, ensure_ascii=False) for p in plans],
@@ -150,7 +150,20 @@ def generative_app(settings, *, solve_value="160", respond=(), plans=(PLAN,)):
         },
         name="test:reasoning",
     )
-    light = ScriptedModel(list(respond), name="test:light")
+    light = ScriptedModel(
+        {
+            "判断学生对当前问题": [
+                json.dumps(j)
+                for j in (
+                    judgments
+                    if judgments is not None
+                    else [{"verdict": "correct", "confidence": 0.95, "feedback": ""}] * 20
+                )
+            ],
+            "耐心的初中数学老师": list(respond),
+        },
+        name="test:light",
+    )
     return create_app(
         settings, router=ModelRouter({Tier.reasoning: [reasoning], Tier.light: [light]})
     )
@@ -282,3 +295,150 @@ async def test_token_auth(settings):
             "/v1/tutor/sessions", json=start_body(), headers={"Authorization": "Bearer t-2"}
         )
         assert allowed.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "verdict,confidence,wrong",
+    [
+        ("partial", 0.9, 1),
+        ("incorrect", 0.9, 1),
+        ("off_topic", 0.9, 0),
+        ("uncertain", 0.9, 0),
+        ("correct", 0.4, 0),
+    ],
+)
+async def test_semantic_judge_does_not_advance_until_confirmed(
+    settings, verdict, confidence, wrong
+):
+    app = generative_app(
+        settings,
+        judgments=[
+            {"verdict": verdict, "confidence": confidence, "feedback": "请补充已知与所求。"},
+            {"verdict": "correct", "confidence": 0.95, "feedback": ""},
+        ],
+    )
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
+        first = await turn(client, "s1", {"type": "text", "text": "随便说一句"})
+        assert completed(first)["phase"] == "understand"
+        assert completed(first)["awaiting"]["kind"] == "text"
+        await turn(client, "s1", {"type": "text", "text": "已知原价和折扣，求售价"})
+        await turn(client, "s1", {"type": "text", "text": "A"})
+        await turn(client, "s1", {"type": "number", "value": "160"})
+        final = completed(await turn(client, "s1", {"type": "number", "value": "135"}))["outcome"]
+        assert final["solved"] and final["wrongAttempts"] == wrong
+        assert final["variantOutcome"]["correct"] is True
+
+
+async def test_failed_semantic_judge_keeps_progress_and_does_not_count_error(settings):
+    app = generative_app(settings, judgments=[])
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
+        result = await turn(client, "s1", {"type": "text", "text": "已知原价，求售价"})
+    assert completed(result)["phase"] == "understand"
+    session = app.state.container.tutor.sessions.get("s1")
+    assert session.engine._wrong_attempts == 0
+
+
+async def test_committed_semantic_judgment_survives_restart_without_new_model_judgment(settings):
+    app = generative_app(settings)
+    answer = {"type": "text", "text": "已知原价和折扣，求售价"}
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
+        await turn(client, "s1", answer)
+    restarted = generative_app(settings, judgments=[])
+    async with client_for(restarted) as client:
+        restored = await client.post(
+            "/v1/tutor/sessions/s1/restore",
+            json={
+                "problem": SHIRT,
+                "context": start_body()["context"],
+                "history": [answer],
+            },
+        )
+        assert restored.status_code == 204
+        assert (
+            completed(await turn(client, "s1", {"type": "text", "text": "A"}))["awaiting"]["kind"]
+            == "number"
+        )
+
+
+async def test_cancelled_judgment_is_not_persisted_or_added_to_context(settings):
+    from aigateway.protocol.tutor import TextInput
+
+    app = generative_app(settings)
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
+    service = app.state.container.tutor
+    session = service.sessions.get("s1")
+    stream = service.send("s1", TextInput(text="已知原价和折扣，求售价"))
+    async for event in stream:
+        if event.event == "turn_started":
+            await service.cancel("s1")
+            break
+    await stream.aclose()
+    assert not service._judgment_path(session).exists()
+    assert session.input_count == 0
+    assert all(m.role != "student" for m in session.conversation)
+    assert session.engine.step.phase.value == "understand"
+
+
+async def test_assisted_response_receives_frozen_learning_and_completed_history(settings):
+    app = generative_app(settings, respond=['<block type="text">我们先看折扣的含义。</block>'])
+    body = start_body(problem=SHIRT)
+    body["context"].update(
+        {
+            "weakKnowledgePointIds": ["m7a-linear-eq-app"],
+            "knowledgeStates": [
+                {"knowledgePointId": "m7a-linear-eq-app", "mastery": 0.3, "evidenceCount": 3}
+            ],
+            "recentErrorCauses": ["misread"],
+        }
+    )
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=body)
+        await turn(client, "s1", {"type": "text", "text": "已知原价和折扣，求售价"})
+        await turn(client, "s1", {"type": "command", "command": "rephrase"})
+    session = app.state.container.tutor.sessions.get("s1")
+    assert session.context.knowledge_states[0].mastery == 0.3
+    assert any("已知原价和折扣" in m.content for m in session.conversation)
+    assert any("折扣的含义" in m.content for m in session.conversation)
+    model = app.state.container.harness.router._tiers[Tier.light][0]
+    request = next(r for r in model.requests if "耐心的初中数学老师" in r.messages[0].content)
+    text = str(request.messages[1].content)
+    assert "掌握 30%" in text and "misread" in text and "最近已完成的对话" in text
+
+
+async def test_stopping_slow_judgment_releases_session_without_waiting_for_model(settings):
+    import asyncio
+
+    from aigateway.protocol.tutor import TextInput
+
+    app = generative_app(settings)
+    began = asyncio.Event()
+
+    class SlowJudge:
+        name = "test:slow-judge"
+
+        async def stream(self, request):
+            began.set()
+            await asyncio.Event().wait()
+            yield  # 不会产出任何内容
+
+    app.state.container.harness.router._tiers[Tier.light] = [SlowJudge()]
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
+    service = app.state.container.tutor
+
+    async def collect():
+        return [event async for event in service.send("s1", TextInput(text="已知原价，求售价"))]
+
+    request = asyncio.create_task(collect())
+    await asyncio.wait_for(began.wait(), timeout=1)
+    await service.cancel("s1")
+    events = await asyncio.wait_for(request, timeout=1)
+    session = service.sessions.get("s1")
+    assert not session.lock.locked()
+    assert session.input_count == 0
+    assert not service._judgment_path(session).exists()
+    assert all(event.event != "turn_completed" for event in events)

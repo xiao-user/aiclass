@@ -118,6 +118,7 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
         solved: outcome?.solved ?? false,
         maxHintLevel: outcome?.maxHintLevel ?? 0,
         wrongAttempts: outcome?.wrongAttempts ?? 0,
+        evidenceEligible: outcome?.evidenceEligible ?? false,
       );
     } finally {
       _openingTutor = false;

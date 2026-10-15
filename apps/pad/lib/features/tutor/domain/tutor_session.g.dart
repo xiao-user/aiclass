@@ -68,6 +68,10 @@ _TutorSession _$TutorSessionFromJson(Map<String, dynamic> json) =>
           ? null
           : DateTime.parse(json['completedAt'] as String),
       abandoned: json['abandoned'] as bool? ?? false,
+      context: json['context'] == null
+          ? null
+          : TutorContext.fromJson(json['context'] as Map<String, dynamic>),
+      completionRecorded: json['completionRecorded'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$TutorSessionToJson(_TutorSession instance) =>
@@ -84,6 +88,8 @@ Map<String, dynamic> _$TutorSessionToJson(_TutorSession instance) =>
       'updatedAt': ?instance.updatedAt?.toIso8601String(),
       'completedAt': ?instance.completedAt?.toIso8601String(),
       'abandoned': instance.abandoned,
+      'context': ?instance.context?.toJson(),
+      'completionRecorded': instance.completionRecorded,
     };
 
 const _$TutorPhaseEnumMap = {
@@ -96,28 +102,41 @@ const _$TutorPhaseEnumMap = {
   TutorPhase.completed: 'completed',
 };
 
-_TutorContext _$TutorContextFromJson(Map<String, dynamic> json) =>
-    _TutorContext(
-      grade: $enumDecode(_$GradeEnumMap, json['grade']),
-      textbook: $enumDecode(_$TextbookEditionEnumMap, json['textbook']),
-      hintStrictness: $enumDecode(
-        _$HintStrictnessEnumMap,
-        json['hintStrictness'],
-      ),
-      weakKnowledgePointIds:
-          (json['weakKnowledgePointIds'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          const <String>[],
-    );
+_TutorContext _$TutorContextFromJson(
+  Map<String, dynamic> json,
+) => _TutorContext(
+  grade: $enumDecode(_$GradeEnumMap, json['grade']),
+  textbook: $enumDecode(_$TextbookEditionEnumMap, json['textbook']),
+  hintStrictness: $enumDecode(_$HintStrictnessEnumMap, json['hintStrictness']),
+  weakKnowledgePointIds:
+      (json['weakKnowledgePointIds'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const <String>[],
+  knowledgeStates:
+      (json['knowledgeStates'] as List<dynamic>?)
+          ?.map((e) => TutorKnowledgeState.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <TutorKnowledgeState>[],
+  recentErrorCauses:
+      (json['recentErrorCauses'] as List<dynamic>?)
+          ?.map((e) => $enumDecode(_$ErrorCauseEnumMap, e))
+          .toList() ??
+      const <ErrorCause>[],
+);
 
-Map<String, dynamic> _$TutorContextToJson(_TutorContext instance) =>
-    <String, dynamic>{
-      'grade': _$GradeEnumMap[instance.grade]!,
-      'textbook': _$TextbookEditionEnumMap[instance.textbook]!,
-      'hintStrictness': _$HintStrictnessEnumMap[instance.hintStrictness]!,
-      'weakKnowledgePointIds': instance.weakKnowledgePointIds,
-    };
+Map<String, dynamic> _$TutorContextToJson(
+  _TutorContext instance,
+) => <String, dynamic>{
+  'grade': _$GradeEnumMap[instance.grade]!,
+  'textbook': _$TextbookEditionEnumMap[instance.textbook]!,
+  'hintStrictness': _$HintStrictnessEnumMap[instance.hintStrictness]!,
+  'weakKnowledgePointIds': instance.weakKnowledgePointIds,
+  'knowledgeStates': instance.knowledgeStates.map((e) => e.toJson()).toList(),
+  'recentErrorCauses': instance.recentErrorCauses
+      .map((e) => _$ErrorCauseEnumMap[e]!)
+      .toList(),
+};
 
 const _$GradeEnumMap = {
   Grade.grade7: 'grade7',
@@ -139,4 +158,12 @@ const _$HintStrictnessEnumMap = {
   HintStrictness.lenient: 'lenient',
   HintStrictness.standard: 'standard',
   HintStrictness.strict: 'strict',
+};
+
+const _$ErrorCauseEnumMap = {
+  ErrorCause.misread: 'misread',
+  ErrorCause.concept: 'concept',
+  ErrorCause.method: 'method',
+  ErrorCause.calculation: 'calculation',
+  ErrorCause.careless: 'careless',
 };

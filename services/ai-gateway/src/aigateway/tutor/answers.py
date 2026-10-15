@@ -47,10 +47,24 @@ class ChoiceAnswer(AnswerSpec):
     keys: frozenset[str]
 
     def can_evaluate(self, input: StudentInput) -> bool:
-        return isinstance(input, ChoiceInput)
+        return isinstance(input, ChoiceInput) or (
+            isinstance(input, TextInput) and bool(re.fullmatch(r"[A-Fa-f]", input.text.strip()))
+        )
 
     def matches(self, input: StudentInput) -> bool:
-        return isinstance(input, ChoiceInput) and input.key.lower() in self.keys
+        key = (
+            input.key
+            if isinstance(input, ChoiceInput)
+            else (input.text.strip() if isinstance(input, TextInput) else "")
+        )
+        return key.lower() in self.keys
+
+    def protected_values(self) -> tuple[str, ...]:
+        return tuple(
+            f"{prefix}{key}"
+            for key in self.keys
+            for prefix in ("选", "选择", "选项是", "答案是", "答案为")
+        )
 
 
 @dataclass(frozen=True)

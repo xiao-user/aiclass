@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../shared/domain/enums.dart';
+import '../../../shared/domain/problem.dart';
 import 'tutor_block.dart';
 
 part 'tutor_protocol.freezed.dart';
@@ -87,6 +88,8 @@ abstract class SessionOutcome with _$SessionOutcome {
     @Default(<String>[]) List<String> methodPoints,
     @Default(<String>[]) List<String> knowledgePointIds,
     ErrorCause? suggestedErrorCause,
+    @Default(true) bool evidenceEligible,
+    VariantOutcome? variantOutcome,
   }) = _SessionOutcome;
 
   const SessionOutcome._();
@@ -95,7 +98,47 @@ abstract class SessionOutcome with _$SessionOutcome {
       _$SessionOutcomeFromJson(json);
 
   /// 独立完成：做出来了，零提示、零错误尝试。
-  bool get independent => solved && maxHintLevel == 0 && wrongAttempts == 0;
+  bool get independent =>
+      evidenceEligible && solved && maxHintLevel == 0 && wrongAttempts == 0;
+}
+
+@freezed
+abstract class VariantOutcome with _$VariantOutcome {
+  const factory VariantOutcome({
+    required Problem problem,
+    bool? correct,
+    @Default(0) int hintsUsed,
+    @Default(0) int maxHintLevel,
+    @Default(0) int wrongAttempts,
+    String? finalAnswer,
+    @Default(<String>[]) List<String> methodPoints,
+    @Default(true) bool evidenceEligible,
+  }) = _VariantOutcome;
+
+  factory VariantOutcome.fromJson(Map<String, dynamic> json) =>
+      _$VariantOutcomeFromJson(json);
+}
+
+@freezed
+abstract class TutorKnowledgeState with _$TutorKnowledgeState {
+  const factory TutorKnowledgeState({
+    required String knowledgePointId,
+    required double mastery,
+    required double evidenceCount,
+  }) = _TutorKnowledgeState;
+
+  factory TutorKnowledgeState.fromJson(Map<String, dynamic> json) =>
+      _$TutorKnowledgeStateFromJson(json);
+}
+
+@freezed
+abstract class TutorConversationMessage with _$TutorConversationMessage {
+  const factory TutorConversationMessage({
+    required String role,
+    required String content,
+  }) = _TutorConversationMessage;
+  factory TutorConversationMessage.fromJson(Map<String, dynamic> json) =>
+      _$TutorConversationMessageFromJson(json);
 }
 
 /// 学生的一次输入。

@@ -127,10 +127,19 @@ class WeeklyReportBuilder {
           e.key.compareTo(now.dateKey) <= 0,
     );
     final completed = sessions
-        .where((s) => s.outcome != null && thisWeek(s.completedAt))
+        .where(
+          (s) =>
+              s.outcome != null &&
+              s.outcome!.evidenceEligible &&
+              thisWeek(s.completedAt),
+        )
         .toList();
     final withVariant = completed
-        .where((s) => s.outcome!.variantCorrect != null)
+        .where(
+          (s) =>
+              s.outcome!.variantCorrect != null &&
+              (s.outcome!.variantOutcome?.evidenceEligible ?? true),
+        )
         .toList();
 
     final weakCounts = <String, int>{};

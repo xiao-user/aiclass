@@ -6,9 +6,14 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/utils/clock.dart';
+import '../../../shared/data/profile_repository.dart';
+import '../../../shared/data/settings_providers.dart';
 import '../../../shared/demo/demo_content.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
+import '../../learning/learning.dart';
+import '../../mistakes/mistakes.dart';
+import '../domain/tutor_protocol.dart';
 import '../domain/tutor_repositories.dart';
 import '../domain/tutor_session.dart';
 import 'local_tutor_session_repository.dart';
@@ -32,8 +37,72 @@ final tutorRepositoryProvider = Provider<TutorRepository>((ref) {
 /// 其他功能（拍题）通过它使用讲题模块，不直接碰数据层。
 final prepareTutorProvider = Provider<void Function(Problem, Grade)>((ref) {
   final tutor = ref.watch(tutorRepositoryProvider);
-  return (problem, grade) =>
-      unawaited(tutor.prepare(problem: problem, grade: grade));
+  final buildContext = ref.watch(tutorContextProvider);
+  return (problem, grade) => unawaited(() async {
+    final context = await buildContext(problem);
+    await tutor.prepare(
+      problem: problem,
+      grade: grade,
+      context: context.copyWith(grade: grade),
+    );
+  }());
+});
+
+final tutorContextProvider = Provider<Future<TutorContext> Function(Problem)>((
+  ref,
+) {
+  return (problem) async {
+    final profile = ref.read(currentProfileProvider);
+    final base = TutorContext(
+      grade: profile?.grade ?? Grade.grade7,
+      textbook: profile?.textbook ?? TextbookEdition.pep,
+      hintStrictness: ref.read(parentSettingsProvider).hintStrictness,
+    );
+    if (profile == null) return base;
+    final learning = ref.read(learningServiceProvider.future);
+    final mistakes = ref.read(mistakeRepositoryProvider);
+    try {
+      final snapshot = await (await learning).snapshot();
+      final relevant = <String>{
+        ...problem.knowledgePointIds,
+        for (final kp in problem.knowledgePointIds)
+          ...snapshot.graph.ancestors(kp),
+      };
+      if (relevant.isEmpty) {
+        relevant.addAll(snapshot.forRequest(limit: 12).map((m) => m.kpId));
+      }
+      final known = relevant.where(snapshot.hasEvidence).take(12).toList();
+      final all = await mistakes.getAll();
+      final related =
+          all.where((e) => e.knowledgePointIds.any(relevant.contains)).toList()
+            ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return base.copyWith(
+        knowledgeStates: [
+          for (final kp in known)
+            TutorKnowledgeState(
+              knowledgePointId: kp,
+              mastery: snapshot.masteryOf(kp)!,
+              evidenceCount: snapshot.evidenceOf(kp),
+            ),
+        ],
+        weakKnowledgePointIds: known
+            .where(
+              (kp) =>
+                  snapshot.evidenceOf(kp) >= 2 && snapshot.masteryOf(kp)! < 0.6,
+            )
+            .toList(),
+        recentErrorCauses: related
+            .map((e) => e.errorCause)
+            .whereType<ErrorCause>()
+            .toSet()
+            .take(5)
+            .toList(),
+      );
+    } on Object {
+      // 学情读取失败不能阻止学生开始讲题。
+      return base;
+    }
+  };
 });
 
 final tutorSessionRepositoryProvider = Provider<TutorSessionRepository>(

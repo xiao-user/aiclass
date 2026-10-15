@@ -28,6 +28,7 @@ from aigateway.protocol.tutor import (
 )
 from aigateway.tutor.engine import TutorEngine
 from aigateway.tutor.hint_policy import HintPolicy
+from aigateway.tutor.judging import Judgment
 from aigateway.tutor.script import ScriptSummary, TutorScript, offline_script, understand_step
 
 A, B, C = ChoiceInput(key="a"), ChoiceInput(key="b"), ChoiceInput(key="c")
@@ -215,7 +216,12 @@ def test_extend_appends_planned_steps_after_understanding(content_dir, clock):
     )
     engine.plan_start()
     engine.extend(discount.script)
-    assert engine.plan(TextInput(text="已知进价和利润率，求标价")).phase == TutorPhase.understand
+    assert (
+        engine.plan(
+            TextInput(text="已知进价和利润率，求标价"), Judgment(verdict="correct", confidence=0.95)
+        ).phase
+        == TutorPhase.understand
+    )
     assert engine.plan(B).phase == TutorPhase.strategy
 
 

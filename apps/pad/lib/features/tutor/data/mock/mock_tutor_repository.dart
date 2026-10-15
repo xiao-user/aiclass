@@ -69,6 +69,7 @@ class MockTutorRepository implements TutorRepository {
     required Problem problem,
     required TutorContext context,
     required List<StudentInput> history,
+    List<TutorConversationMessage> conversation = const [],
   }) async {
     if (_engines.containsKey(sessionId)) return;
     final engine = await _createEngine(sessionId, problem, context)
@@ -86,6 +87,7 @@ class MockTutorRepository implements TutorRepository {
   Future<void> prepare({
     required Problem problem,
     required Grade grade,
+    TutorContext? context,
   }) async {}
 
   void _discardPending(String sessionId) =>

@@ -28,8 +28,11 @@ from ..protocol.tutor import (
     SessionOutcome,
     StudentInput,
     TextInput,
+    VariantOutcome,
 )
+from .answers import AnyAnswer, ChoiceAnswer, ExpressionAnswer, NumberAnswer, TextAnswer
 from .hint_policy import HintPolicy
+from .judging import Judgment
 from .script import ScriptStep, TutorScript
 
 
@@ -37,7 +40,7 @@ from .script import ScriptStep, TutorScript
 class Assist:
     """需要模型协助的情况。fallback 仍在计划的 blocks 里，模型不可用时直接用。"""
 
-    kind: Literal["cannot_evaluate", "rephrase"]
+    kind: Literal["cannot_evaluate", "rephrase", "scaffold"]
     student_text: str = ""
 
 
@@ -98,6 +101,9 @@ class TutorEngine:
         self._variant_attempts = 0
         self._variant_hint_level = 0
         self._variant_correct: bool | None = None
+        self._variant_answer_correct: bool | None = None
+        self._variant_hints_used = 0
+        self._main_solved = False
 
     # ------------------------------------------------------------ 查询
 
@@ -141,7 +147,7 @@ class TutorEngine:
             blocks.append(_feedback(FeedbackTone.neutral, UNCERTAIN_NOTICE))
         return self._plan(status="正在看题…", blocks=[*blocks, *self.step.ask])
 
-    def plan(self, input: StudentInput) -> TurnPlan:
+    def plan(self, input: StudentInput, judgment: Judgment | None = None) -> TurnPlan:
         if self._completed:
             return self._plan(
                 status="正在思考…",
@@ -161,7 +167,16 @@ class TutorEngine:
             case NumberInput(value=value) if _asks_for_answer(value):
                 return self._on_answer_requested()
             case _:
-                return self._on_answer(input)
+                return self._on_answer(input, judgment)
+
+    def needs_judgment(self, input: StudentInput) -> bool:
+        return (
+            not self.completed
+            and self.script.can_solve
+            and isinstance(input, TextInput | NumberInput)
+            and isinstance(self.step.accept, AnyAnswer | TextAnswer)
+            and not _asks_for_answer(input.text if isinstance(input, TextInput) else input.value)
+        )
 
     def plan_message(self, blocks: list[Any]) -> TurnPlan:
         """不改变教学状态的一轮，例如提醒学生回到题目上。"""
@@ -197,6 +212,9 @@ class TutorEngine:
             self._variant_attempts,
             self._variant_hint_level,
             self._variant_correct,
+            self._variant_answer_correct,
+            self._variant_hints_used,
+            self._main_solved,
         )
 
         def restore() -> None:
@@ -215,14 +233,35 @@ class TutorEngine:
                 self._variant_attempts,
                 self._variant_hint_level,
                 self._variant_correct,
+                self._variant_answer_correct,
+                self._variant_hints_used,
+                self._main_solved,
             ) = saved
 
         return restore
 
     # ------------------------------------------------------------ 各类输入
 
-    def _on_answer(self, input: StudentInput) -> TurnPlan:
+    def _on_answer(self, input: StudentInput, judgment: Judgment | None = None) -> TurnPlan:
         step = self.step
+        if not self.needs_judgment(input):
+            judgment = None
+        if self.needs_judgment(input) and judgment is None:
+            judgment = Judgment(verdict="uncertain", confidence=0)
+        if judgment is not None:
+            if judgment.confidence < 0.7 or judgment.verdict in ("uncertain", "off_topic"):
+                return self._plan(
+                    status="正在看你的回答…",
+                    blocks=[
+                        _feedback(
+                            FeedbackTone.neutral,
+                            judgment.feedback or "还不能确认这一步，请再说说你的想法。",
+                        )
+                    ],
+                )
+            if judgment.verdict == "correct":
+                return self._on_correct()
+            return self._on_wrong(input, judgment.feedback or "再检查一下条件，补充你的想法。")
         if not step.accept.can_evaluate(input):
             fallback = {
                 "number": "我没太看懂。这一步只需要输入一个数，比如 96 或 3/4。",
@@ -237,6 +276,11 @@ class TutorEngine:
         if step.accept.matches(input):
             return self._on_correct()
 
+        return self._on_wrong(input)
+
+    def _on_wrong(self, input: StudentInput, feedback: str | None = None) -> TurnPlan:
+        step = self.step
+
         self._attempts_in_step += 1
         self._attempts_since_hint += 1
         if self._in_variant:
@@ -245,7 +289,9 @@ class TutorEngine:
             self._wrong_attempts += 1
 
         targeted = next((m for m in step.mistakes if m.match.matches(input)), None)
-        if targeted is not None:
+        if feedback:
+            blocks: list[Any] = [_feedback(FeedbackTone.corrective, feedback)]
+        elif targeted is not None:
             blocks: list[Any] = [_feedback(FeedbackTone.corrective, targeted.feedback)]
         elif step.on_wrong:
             blocks = [*step.on_wrong]
@@ -254,6 +300,7 @@ class TutorEngine:
 
         if self._in_variant and self._variant_attempts >= 2:
             self._variant_correct = False
+            self._variant_answer_correct = False
             assert self.script.variant is not None
             return self._complete(
                 [
@@ -261,7 +308,7 @@ class TutorEngine:
                     *self.script.variant.solution,
                     _feedback(
                         FeedbackTone.neutral,
-                        "没关系，这道同类题我已经放进你的复习计划，过两天再来挑战它。",
+                        "没关系，先看看这道同类题的讲解，之后再独立试一次。",
                     ),
                 ]
             )
@@ -269,7 +316,14 @@ class TutorEngine:
             blocks.append(
                 _feedback(FeedbackTone.neutral, "卡住了也没关系，可以点下面的「给我提示」。")
             )
-        return self._plan(status="正在检查你的这一步…", blocks=blocks)
+        text = input.text if isinstance(input, TextInput) else getattr(input, "value", "")
+        return self._plan(
+            status="正在检查你的这一步…",
+            blocks=blocks,
+            assist=Assist("scaffold", text)
+            if self.assist_available and self._attempts_in_step >= 2 and not self._in_variant
+            else None,
+        )
 
     def _on_correct(self) -> TurnPlan:
         step = self.step
@@ -278,10 +332,11 @@ class TutorEngine:
         )
         if self._in_variant:
             self._variant_correct = self._variant_hint_level < 3
+            self._variant_answer_correct = True
             return self._complete(
                 [
                     *blocks,
-                    _feedback(FeedbackTone.positive, "同类题也做对了，说明你真的掌握了这个方法！"),
+                    _feedback(FeedbackTone.positive, "同类题也做对了！"),
                 ]
             )
         if self._step_index < len(self.script.steps) - 1:
@@ -290,6 +345,7 @@ class TutorEngine:
             return self._plan(status="正在检查你的这一步…", blocks=[*blocks, *self.step.ask])
 
         summary = self.script.summary
+        self._main_solved = self.script.can_solve and step.phase == TutorPhase.answer
         blocks.extend(summary.extra)
         blocks.append({"type": "summary", "title": summary.title, "points": summary.points})
         variant = self.script.variant
@@ -318,6 +374,7 @@ class TutorEngine:
         self._attempts_since_hint = 0
         self._last_hint_at = self._now()
         if self._in_variant:
+            self._variant_hints_used += 1
             self._variant_hint_level = max(self._variant_hint_level, self._hint_level)
         else:
             self._hints_used += 1
@@ -397,11 +454,7 @@ class TutorEngine:
                     return self._plan(status="好的…", blocks=[])
                 self._variant_correct = None
                 return self._complete(
-                    [
-                        _feedback(
-                            FeedbackTone.neutral, "好的，这道同类题我放进复习计划了。今天辛苦啦！"
-                        )
-                    ]
+                    [_feedback(FeedbackTone.neutral, "好的，今天先到这里。这道同类题之后再练。")]
                 )
 
     # ------------------------------------------------------------ 内部工具
@@ -441,16 +494,50 @@ class TutorEngine:
             phase=TutorPhase.completed,
             awaiting=AwaitingInput(),
             outcome=SessionOutcome(
-                solved=True,
+                solved=self._main_solved,
+                evidence_eligible=self._main_solved and not self.script.uncertain,
                 hints_used=self._hints_used,
                 max_hint_level=self._max_hint_level,
                 wrong_attempts=self._wrong_attempts,
                 variant_correct=self._variant_correct,
                 final_answer=summary.final_answer,
                 method_points=summary.points,
-                knowledge_point_ids=self.problem.knowledge_point_ids,
+                knowledge_point_ids=self.problem.knowledge_point_ids
+                or self.script.knowledge_point_ids,
+                variant_outcome=self._variant_outcome(),
                 suggested_error_cause=summary.suggested_error_cause if struggled else None,
             ),
+        )
+
+    def _variant_outcome(self) -> VariantOutcome | None:
+        variant = self.script.variant
+        if not self._in_variant or variant is None:
+            return None
+        answer = variant.step.accept
+        label = variant.final_answer
+        if not label:
+            if isinstance(answer, NumberAnswer):
+                label = f"{answer.value:g}"
+            elif isinstance(answer, ExpressionAnswer):
+                label = answer.expression
+            elif isinstance(answer, ChoiceAnswer):
+                label = "；".join(
+                    f"{c.key.upper()}. {c.text}"
+                    for c in variant.step.awaiting.choices
+                    if c.key.lower() in answer.keys
+                )
+            elif isinstance(answer, TextAnswer):
+                label = "；".join(answer.accepted)
+        methods = [str(item) for block in variant.solution for item in block.get("items", [])]
+        return VariantOutcome(
+            problem=variant.problem,
+            correct=self._variant_answer_correct,
+            hints_used=self._variant_hints_used,
+            max_hint_level=self._variant_hint_level,
+            wrong_attempts=self._variant_attempts,
+            final_answer=label,
+            method_points=methods or self.script.summary.points,
+            evidence_eligible=not self.script.uncertain,
         )
 
     def _plan(

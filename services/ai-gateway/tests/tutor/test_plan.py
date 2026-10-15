@@ -120,3 +120,30 @@ def test_options_with_different_letters_are_left_as_the_model_wrote_them():
     ]
     script = plan_to_script(choice_plan(three), BANK_PROBLEM)
     assert [c.key for c in script.steps[-1].awaiting.choices] == ["a", "b", "c"]
+
+
+def test_generated_choice_variant_keeps_its_own_options_and_identity():
+    raw = choice_plan([{"key": "a", "text": "120"}, {"key": "c", "text": "160"}]).model_dump()
+    raw["variant"] = {
+        "stem": "3+4的结果是（ ）",
+        "question": "选出结果",
+        "solution_steps": ["把两个数相加"],
+        "answer": {
+            "kind": "choice",
+            "value": "b",
+            "choices": [{"key": "a", "text": "6"}, {"key": "b", "text": "7"}],
+        },
+    }
+    first = plan_to_script(LessonPlan.model_validate(raw), Problem(id="p", stem="原题"))
+    assert [(o.key, o.text) for o in first.variant.problem.options] == [("a", "6"), ("b", "7")]
+    assert first.variant.final_answer == "B. 7"
+    raw["variant"]["answer"]["choices"][1]["text"] = "8"
+    second = plan_to_script(LessonPlan.model_validate(raw), Problem(id="p", stem="原题"))
+    assert first.variant.problem.id != second.variant.problem.id
+
+
+def test_plan_without_a_final_answer_check_is_rejected():
+    raw = choice_plan([{"key": "a", "text": "120"}, {"key": "c", "text": "160"}]).model_dump()
+    raw["steps"][-1]["phase"] = "solve"
+    with pytest.raises(ValidationError, match="最后一步必须是 answer"):
+        LessonPlan.model_validate(raw)

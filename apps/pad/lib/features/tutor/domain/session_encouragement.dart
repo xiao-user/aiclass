@@ -19,7 +19,7 @@ enum SessionEncouragement {
 
 extension SessionOutcomeEncouragement on SessionOutcome {
   SessionEncouragement get encouragement {
-    if (!solved) return SessionEncouragement.unsolved;
+    if (!solved || !evidenceEligible) return SessionEncouragement.unsolved;
     if (hintsUsed == 0) return SessionEncouragement.noHints;
     return maxHintLevel < 3
         ? SessionEncouragement.lightHints

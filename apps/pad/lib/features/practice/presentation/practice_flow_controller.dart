@@ -448,6 +448,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
   Future<void> tutorReturned({
     required bool completed,
     bool solved = false,
+    bool evidenceEligible = true,
     int maxHintLevel = 0,
     int wrongAttempts = 0,
     String? problemId,
@@ -483,7 +484,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     try {
       final now = clock.now();
       final planned = s.planned;
-      final outcome = completed
+      final outcome = completed && evidenceEligible
           ? PracticeOutcome.fromTutor(
               solved: solved,
               maxHintLevel: maxHintLevel,

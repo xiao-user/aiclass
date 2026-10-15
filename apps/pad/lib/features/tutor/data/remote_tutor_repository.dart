@@ -43,6 +43,7 @@ class RemoteTutorRepository implements TutorRepository {
     required Problem problem,
     required TutorContext context,
     required List<StudentInput> history,
+    List<TutorConversationMessage> conversation = const [],
   }) async {
     try {
       await _dio.post<void>(
@@ -51,6 +52,9 @@ class RemoteTutorRepository implements TutorRepository {
           'problem': problem.toJson(),
           'context': context.toJson(),
           'history': [for (final input in history) input.toJson()],
+          'conversation': [
+            for (final message in conversation) message.toJson(),
+          ],
         },
       );
     } on DioException {
@@ -69,13 +73,17 @@ class RemoteTutorRepository implements TutorRepository {
   }
 
   @override
-  Future<void> prepare({required Problem problem, required Grade grade}) async {
+  Future<void> prepare({
+    required Problem problem,
+    required Grade grade,
+    TutorContext? context,
+  }) async {
     try {
       await _dio.post<void>(
         '/v1/problems/prepare',
         data: {
           'problem': problem.toJson(),
-          'context': {'grade': grade.name},
+          'context': context?.toJson() ?? {'grade': grade.name},
         },
       );
     } on DioException {

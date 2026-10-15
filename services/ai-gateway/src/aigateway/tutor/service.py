@@ -9,6 +9,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
@@ -20,6 +22,7 @@ from ..bank import BankEntry, QuestionBank, Reference
 from ..config import Settings
 from ..harness import GuardContext, Harness, KeywordModeration, Trace
 from ..harness.blocks import BlockClosed, BlockOpened, BlockText
+from ..harness.guards import AnswerLeakGuard, run_output_guards
 from ..harness.models.base import Tier
 from ..protocol.base import FeedbackTone, Grade, TutorCommand
 from ..protocol.blocks import block_text
@@ -29,6 +32,7 @@ from ..protocol.tutor import (
     BlockDelta,
     BlockStarted,
     CommandInput,
+    ConversationMessage,
     ErrorEvent,
     HintRequestInput,
     RestoreSessionRequest,
@@ -41,8 +45,10 @@ from ..protocol.tutor import (
     TutorContext,
     TutorEvent,
 )
+from .answers import TextAnswer
 from .engine import TurnPlan, TutorEngine
 from .hint_policy import HintPolicy
+from .judging import JUDGE_SKILL, JudgeInput, Judgment
 from .planning import PlanService, PreparedPlan
 from .script import TutorScript, offline_script, opening_intro, understand_step
 from .skills import RESPOND_SKILL, RespondInput, plan_to_script
@@ -68,6 +74,10 @@ class TutorSession:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     cancelled: asyncio.Event = field(default_factory=asyncio.Event)
     touched: float = field(default_factory=time.monotonic)
+    conversation: list[ConversationMessage] = field(default_factory=list)
+    pending_input: StudentInput | None = None
+    pending_judgment: dict[str, Any] | None = None
+    input_count: int = 0
 
     def discard_pending(self) -> None:
         """上一轮没有完整发出：回到它开始前的状态。"""
@@ -75,6 +85,8 @@ class TutorSession:
             _, rollback = self.pending
             self.pending = None
             rollback()
+        self.pending_input = None
+        self.pending_judgment = None
 
 
 class SessionStore:
@@ -120,6 +132,16 @@ class TutorService:
         self._now = now
         self._moderation = KeywordModeration()
         self.sessions = SessionStore()
+        # 只留恢复所需的已提交判题；与备课缓存保持相同保留期。
+        directory = settings.data_dir / "tutor_judgments"
+        cutoff = time.time() - settings.plan_cache_days * 86400
+        if directory.is_dir():
+            for path in directory.glob("*.json"):
+                try:
+                    if path.stat().st_mtime < cutoff:
+                        path.unlink()
+                except OSError:
+                    log.warning("could not expire judgment %s", path.name)
 
     # ------------------------------------------------------------ 对外接口
 
@@ -159,8 +181,15 @@ class TutorService:
                 async for event in self._await_plan(session):
                     yield event
             rollback = engine.checkpoint()
-            plan = engine.plan(student_input)
+            judgment = None
+            if engine.needs_judgment(student_input):
+                yield StatusEvent(turn_id="pending", text="正在检查你的想法…")
+                judgment = await self._judge(session, student_input)
+            if session.cancelled.is_set():
+                return
+            plan = engine.plan(student_input, judgment)
             session.pending = (plan.turn_id, rollback)
+            session.pending_input = student_input
             stream = (
                 self._stream_assisted(session, plan)
                 if plan.assist and self._harness.available(Tier.light)
@@ -186,7 +215,15 @@ class TutorService:
             await self._merge_plan(session)
         session.engine.plan_start()
         for item in request.history:
-            session.engine.plan(item)
+            judgment = (
+                await self._judge(session, item) if session.engine.needs_judgment(item) else None
+            )
+            plan = session.engine.plan(item, judgment)
+            session.input_count += 1
+            self._remember(session, item, plan.blocks)
+            session.pending_judgment = None
+        if request.conversation:
+            session.conversation = list(request.conversation)
         self.sessions.put(session)
 
     # ------------------------------------------------------------ 会话与脚本
@@ -236,19 +273,19 @@ class TutorService:
             session.planned = False
             if background:
                 session.plan_task = self.plans.ensure(
-                    problem, context.grade.value, reference, session_id
+                    problem, context.grade.value, reference, session_id, context
                 )
         log.info("tutor session %s: source=%s", session_id, source)
         return session
 
-    def prepare(self, problem: Problem, grade: Grade) -> bool:
+    def prepare(self, problem: Problem, grade: Grade, context: TutorContext | None = None) -> bool:
         """预热备课：学生还没点"开始讲题"，先把课备好。题库脚本题、没有模型时用不着，返回 False。"""
         if self._blocked(problem.stem) or not self._harness.available(Tier.reasoning):
             return False
         entry = self._lookup(problem)
         if entry is not None and entry.script is not None:
             return False
-        self.plans.prepare(problem, grade.value, entry.reference if entry else None)
+        self.plans.prepare(problem, grade.value, entry.reference if entry else None, context)
         return True
 
     async def _await_plan(self, session: TutorSession) -> AsyncIterator[TutorEvent]:
@@ -262,7 +299,11 @@ class TutorService:
         try:
             if session.plan_task is None:
                 session.plan_task = self.plans.ensure(
-                    session.problem, session.context.grade.value, session.reference, session.id
+                    session.problem,
+                    session.context.grade.value,
+                    session.reference,
+                    session.id,
+                    session.context,
                 )
             prepared = await asyncio.wait_for(asyncio.shield(session.plan_task), PLAN_TIMEOUT_S)
             script = replace(
@@ -273,6 +314,7 @@ class TutorService:
         if script is None:
             # 备课失败：读懂题意之后直接收尾
             script = TutorScript(
+                can_solve=False,
                 intro=[],
                 steps=[],
                 summary=replace(
@@ -326,6 +368,13 @@ class TutorService:
     ) -> AsyncIterator[TutorEvent]:
         assert plan.assist is not None
         yield TurnStarted(turn_id=plan.turn_id, phase=plan.phase, status=plan.status)
+        scaffold = plan.assist.kind == "scaffold"
+        if scaffold:
+            for block in plan.blocks:
+                async for event in self._stream_block(plan.turn_id, block):
+                    if session.cancelled.is_set():
+                        return
+                    yield event
         engine = session.engine
         step = engine.step
         question = next((b["markdown"] for b in step.ask if b.get("type") == "question"), "")
@@ -337,9 +386,12 @@ class TutorService:
             awaiting=step.awaiting,
             student_text=plan.assist.student_text,
             has_figure=bool(session.problem.figures),
+            context=session.context,
+            conversation=tuple(session.conversation),
         )
         guard = GuardContext(protected=engine.protected_answers(), public_text=session.problem.stem)
         produced = False
+        completed_blocks = []
         opened: dict[str, BlockOpened] = {}
         try:
             async for event in self._harness.stream_blocks(
@@ -362,23 +414,152 @@ class TutorService:
                     )
                 elif isinstance(event, BlockClosed):
                     produced = True
+                    completed_blocks.append(event.block)
                     yield BlockCompleted(turn_id=plan.turn_id, block=event.block)
         except Exception as error:
             log.warning("tutor.respond failed for %s: %r", session.id, error)
-        if not produced:
+        if not produced and not scaffold:
             for block in plan.blocks:
                 async for event in self._stream_block(plan.turn_id, block):
                     yield event
-        if self._commit(session, plan):
+        remembered = [*plan.blocks, *completed_blocks] if scaffold else completed_blocks
+        if self._commit(session, plan, remembered if produced or scaffold else plan.blocks):
             yield _turn_completed(plan)
 
-    def _commit(self, session: TutorSession, plan: TurnPlan) -> bool:
+    def _commit(
+        self, session: TutorSession, plan: TurnPlan, blocks: list[Any] | None = None
+    ) -> bool:
         """发出 turn_completed，这一轮才生效。"""
         if session.cancelled.is_set():
             return False
         if session.pending is not None and session.pending[0] == plan.turn_id:
             session.pending = None
+        self._remember(
+            session, session.pending_input, blocks if blocks is not None else plan.blocks
+        )
+        if session.pending_input is not None:
+            if session.pending_judgment is not None:
+                self._save_judgment(session)
+            session.input_count += 1
+        session.pending_input = None
+        session.pending_judgment = None
         return True
+
+    def _remember(
+        self, session: TutorSession, input: StudentInput | None, blocks: list[Any]
+    ) -> None:
+        if input is not None:
+            text = getattr(input, "text", getattr(input, "value", getattr(input, "key", "")))
+            if isinstance(input, CommandInput):
+                text = input.command.value
+            if isinstance(input, HintRequestInput):
+                text = "请求提示"
+            session.conversation.append(ConversationMessage(role="student", content=text[:1200]))
+        text = "\n".join(block_text(b) or "" for b in blocks).strip()
+        if text:
+            session.conversation.append(ConversationMessage(role="tutor", content=text[:1200]))
+        session.conversation = session.conversation[-12:]
+
+    def _judgment_path(self, session: TutorSession):
+        return (
+            self._settings.data_dir
+            / "tutor_judgments"
+            / (hashlib.sha256(session.id.encode()).hexdigest() + ".json")
+        )
+
+    async def _judge(self, session: TutorSession, input: StudentInput) -> Judgment:
+        step = session.engine.step
+        question = "\n".join(str(b.get("markdown", "")) for b in step.ask)
+        identity = {
+            "question": question,
+            "input": input.to_wire(),
+            "context": session.context.to_wire(),
+            "problem": session.problem.to_wire(),
+        }
+        try:
+            saved = json.loads(self._judgment_path(session).read_text("utf-8"))
+            entry = saved.get(str(session.input_count), {})
+            if entry.get("identity") == identity:
+                return Judgment.model_validate(entry["judgment"])
+        except (OSError, ValueError, KeyError):
+            pass
+        if not self._harness.available(Tier.light):
+            result = Judgment(
+                verdict="uncertain",
+                confidence=0,
+                feedback="这一步的文字回答暂时无法确认，请稍后重试，或用选项和数字继续作答。",
+            )
+            session.pending_judgment = {"identity": identity, "judgment": result.model_dump()}
+            return result
+        expected = step.accept.accepted if isinstance(step.accept, TextAnswer) else ()
+        text = input.text if isinstance(input, TextInput) else getattr(input, "value", "")
+        try:
+            result = await self._run_judgment(
+                session,
+                JudgeInput(
+                    session.problem.stem,
+                    question,
+                    text,
+                    expected,
+                    session.context,
+                    tuple(session.conversation),
+                    figures=self.plans.figure_data(session.problem),
+                    has_figure=bool(session.problem.figures),
+                ),
+            )
+            if session.cancelled.is_set():
+                return result
+            guarded = run_output_guards(
+                result.feedback,
+                (KeywordModeration(), AnswerLeakGuard()),
+                GuardContext(
+                    protected=session.engine.protected_answers(), public_text=session.problem.stem
+                ),
+            )
+            result = result.model_copy(update={"feedback": guarded.text})
+            session.pending_judgment = {"identity": identity, "judgment": result.model_dump()}
+            return result
+        except Exception as error:
+            log.warning("tutor.judge failed for %s: %r", session.id, error)
+            result = Judgment(
+                verdict="uncertain",
+                confidence=0,
+                feedback="暂时没能确认这一步的回答，请稍后重试；你的进度保留着。",
+            )
+            session.pending_judgment = {"identity": identity, "judgment": result.model_dump()}
+            return result
+
+    async def _run_judgment(self, session: TutorSession, data: JudgeInput) -> Judgment:
+        task = asyncio.create_task(
+            self._harness.run(JUDGE_SKILL, data, trace=Trace("tutor.judge", session_id=session.id))
+        )
+        cancelled = asyncio.create_task(session.cancelled.wait())
+        try:
+            done, _ = await asyncio.wait(
+                (task, cancelled), timeout=15, return_when=asyncio.FIRST_COMPLETED
+            )
+            if cancelled in done:
+                return Judgment(verdict="uncertain", confidence=0)
+            if task not in done:
+                raise TimeoutError("semantic judgment timed out")
+            return task.result()
+        finally:
+            for pending in (task, cancelled):
+                if not pending.done():
+                    pending.cancel()
+            await asyncio.gather(task, cancelled, return_exceptions=True)
+
+    def _save_judgment(self, session: TutorSession) -> None:
+        path = self._judgment_path(session)
+        try:
+            entries = json.loads(path.read_text("utf-8")) if path.exists() else {}
+            entries[str(session.input_count)] = session.pending_judgment
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temp = path.with_suffix(".tmp")
+            temp.write_text(json.dumps(entries, ensure_ascii=False), "utf-8")
+            temp.replace(path)
+        except (OSError, ValueError) as error:
+            log.warning("could not persist tutor judgment: %r", error)
 
     def _blocked(self, text: str) -> bool:
         return self._moderation.check(text, GuardContext()).action == "block"

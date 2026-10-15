@@ -868,7 +868,7 @@ as int?,
 mixin _$SessionOutcome {
 
  bool get solved; int get hintsUsed; int get maxHintLevel; int get wrongAttempts; bool? get variantCorrect;/// 讲题结束后才下发的标准答案与方法要点。
- String? get finalAnswer; List<String> get methodPoints; List<String> get knowledgePointIds; ErrorCause? get suggestedErrorCause;
+ String? get finalAnswer; List<String> get methodPoints; List<String> get knowledgePointIds; ErrorCause? get suggestedErrorCause; bool get evidenceEligible; VariantOutcome? get variantOutcome;
 /// Create a copy of SessionOutcome
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -882,20 +882,20 @@ $SessionOutcomeCopyWith<SessionOutcome> get copyWith => _$SessionOutcomeCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as SessionOutcome;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionOutcome&&(identical(other.solved, _this.solved) || other.solved == _this.solved)&&(identical(other.hintsUsed, _this.hintsUsed) || other.hintsUsed == _this.hintsUsed)&&(identical(other.maxHintLevel, _this.maxHintLevel) || other.maxHintLevel == _this.maxHintLevel)&&(identical(other.wrongAttempts, _this.wrongAttempts) || other.wrongAttempts == _this.wrongAttempts)&&(identical(other.variantCorrect, _this.variantCorrect) || other.variantCorrect == _this.variantCorrect)&&(identical(other.finalAnswer, _this.finalAnswer) || other.finalAnswer == _this.finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _this.methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.suggestedErrorCause, _this.suggestedErrorCause) || other.suggestedErrorCause == _this.suggestedErrorCause));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionOutcome&&(identical(other.solved, _this.solved) || other.solved == _this.solved)&&(identical(other.hintsUsed, _this.hintsUsed) || other.hintsUsed == _this.hintsUsed)&&(identical(other.maxHintLevel, _this.maxHintLevel) || other.maxHintLevel == _this.maxHintLevel)&&(identical(other.wrongAttempts, _this.wrongAttempts) || other.wrongAttempts == _this.wrongAttempts)&&(identical(other.variantCorrect, _this.variantCorrect) || other.variantCorrect == _this.variantCorrect)&&(identical(other.finalAnswer, _this.finalAnswer) || other.finalAnswer == _this.finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _this.methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.suggestedErrorCause, _this.suggestedErrorCause) || other.suggestedErrorCause == _this.suggestedErrorCause)&&(identical(other.evidenceEligible, _this.evidenceEligible) || other.evidenceEligible == _this.evidenceEligible)&&(identical(other.variantOutcome, _this.variantOutcome) || other.variantOutcome == _this.variantOutcome));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SessionOutcome;
-  return Object.hash(runtimeType,_this.solved,_this.hintsUsed,_this.maxHintLevel,_this.wrongAttempts,_this.variantCorrect,_this.finalAnswer,const DeepCollectionEquality().hash(_this.methodPoints),const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.suggestedErrorCause);
+  return Object.hash(runtimeType,_this.solved,_this.hintsUsed,_this.maxHintLevel,_this.wrongAttempts,_this.variantCorrect,_this.finalAnswer,const DeepCollectionEquality().hash(_this.methodPoints),const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.suggestedErrorCause,_this.evidenceEligible,_this.variantOutcome);
 }
 
 @override
 String toString() {
   final _this = this as SessionOutcome;
-  return 'SessionOutcome(solved: ${_this.solved}, hintsUsed: ${_this.hintsUsed}, maxHintLevel: ${_this.maxHintLevel}, wrongAttempts: ${_this.wrongAttempts}, variantCorrect: ${_this.variantCorrect}, finalAnswer: ${_this.finalAnswer}, methodPoints: ${_this.methodPoints}, knowledgePointIds: ${_this.knowledgePointIds}, suggestedErrorCause: ${_this.suggestedErrorCause})';
+  return 'SessionOutcome(solved: ${_this.solved}, hintsUsed: ${_this.hintsUsed}, maxHintLevel: ${_this.maxHintLevel}, wrongAttempts: ${_this.wrongAttempts}, variantCorrect: ${_this.variantCorrect}, finalAnswer: ${_this.finalAnswer}, methodPoints: ${_this.methodPoints}, knowledgePointIds: ${_this.knowledgePointIds}, suggestedErrorCause: ${_this.suggestedErrorCause}, evidenceEligible: ${_this.evidenceEligible}, variantOutcome: ${_this.variantOutcome})';
 }
 
 
@@ -906,11 +906,11 @@ abstract mixin class $SessionOutcomeCopyWith<$Res>  {
   factory $SessionOutcomeCopyWith(SessionOutcome value, $Res Function(SessionOutcome) _then) = _$SessionOutcomeCopyWithImpl;
 @useResult
 $Res call({
- bool solved, int hintsUsed, int maxHintLevel, int wrongAttempts, bool? variantCorrect, String? finalAnswer, List<String> methodPoints, List<String> knowledgePointIds, ErrorCause? suggestedErrorCause
+ bool solved, int hintsUsed, int maxHintLevel, int wrongAttempts, bool? variantCorrect, String? finalAnswer, List<String> methodPoints, List<String> knowledgePointIds, ErrorCause? suggestedErrorCause, bool evidenceEligible, VariantOutcome? variantOutcome
 });
 
 
-
+$VariantOutcomeCopyWith<$Res>? get variantOutcome;
 
 }
 /// @nodoc
@@ -923,7 +923,7 @@ class _$SessionOutcomeCopyWithImpl<$Res>
 
 /// Create a copy of SessionOutcome
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? solved = null,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? variantCorrect = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? knowledgePointIds = null,Object? suggestedErrorCause = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? solved = null,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? variantCorrect = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? knowledgePointIds = null,Object? suggestedErrorCause = freezed,Object? evidenceEligible = null,Object? variantOutcome = freezed,}) {
   return _then(SessionOutcome(
 solved: null == solved ? _self.solved : solved // ignore: cast_nullable_to_non_nullable
 as bool,hintsUsed: null == hintsUsed ? _self.hintsUsed : hintsUsed // ignore: cast_nullable_to_non_nullable
@@ -934,10 +934,24 @@ as bool?,finalAnswer: freezed == finalAnswer ? _self.finalAnswer : finalAnswer /
 as String?,methodPoints: null == methodPoints ? _self.methodPoints : methodPoints // ignore: cast_nullable_to_non_nullable
 as List<String>,knowledgePointIds: null == knowledgePointIds ? _self.knowledgePointIds : knowledgePointIds // ignore: cast_nullable_to_non_nullable
 as List<String>,suggestedErrorCause: freezed == suggestedErrorCause ? _self.suggestedErrorCause : suggestedErrorCause // ignore: cast_nullable_to_non_nullable
-as ErrorCause?,
+as ErrorCause?,evidenceEligible: null == evidenceEligible ? _self.evidenceEligible : evidenceEligible // ignore: cast_nullable_to_non_nullable
+as bool,variantOutcome: freezed == variantOutcome ? _self.variantOutcome : variantOutcome // ignore: cast_nullable_to_non_nullable
+as VariantOutcome?,
   ));
 }
+/// Create a copy of SessionOutcome
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$VariantOutcomeCopyWith<$Res>? get variantOutcome {
+    if (_self.variantOutcome == null) {
+    return null;
+  }
 
+  return $VariantOutcomeCopyWith<$Res>(_self.variantOutcome!, (value) {
+    return _then(_self.copyWith(variantOutcome: value));
+  });
+}
 }
 
 
@@ -1019,10 +1033,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause,  bool evidenceEligible,  VariantOutcome? variantOutcome)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SessionOutcome() when $default != null:
-return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause);case _:
+return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause,_that.evidenceEligible,_that.variantOutcome);case _:
   return orElse();
 
 }
@@ -1040,10 +1054,10 @@ return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttem
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause,  bool evidenceEligible,  VariantOutcome? variantOutcome)  $default,) {final _that = this;
 switch (_that) {
 case _SessionOutcome():
-return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause);case _:
+return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause,_that.evidenceEligible,_that.variantOutcome);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1060,10 +1074,10 @@ return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttem
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause,  bool evidenceEligible,  VariantOutcome? variantOutcome)?  $default,) {final _that = this;
 switch (_that) {
 case _SessionOutcome() when $default != null:
-return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause);case _:
+return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause,_that.evidenceEligible,_that.variantOutcome);case _:
   return null;
 
 }
@@ -1075,7 +1089,7 @@ return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttem
 @JsonSerializable()
 
 class _SessionOutcome extends SessionOutcome {
-  const _SessionOutcome({required this.solved, required this.hintsUsed, required this.maxHintLevel, required this.wrongAttempts, this.variantCorrect, this.finalAnswer,  List<String> methodPoints = const <String>[],  List<String> knowledgePointIds = const <String>[], this.suggestedErrorCause}): _methodPoints = methodPoints,_knowledgePointIds = knowledgePointIds,super._();
+  const _SessionOutcome({required this.solved, required this.hintsUsed, required this.maxHintLevel, required this.wrongAttempts, this.variantCorrect, this.finalAnswer,  List<String> methodPoints = const <String>[],  List<String> knowledgePointIds = const <String>[], this.suggestedErrorCause, this.evidenceEligible = true, this.variantOutcome}): _methodPoints = methodPoints,_knowledgePointIds = knowledgePointIds,super._();
   factory _SessionOutcome.fromJson(Map<String, dynamic> json) => _$SessionOutcomeFromJson(json);
 
 @override final  bool solved;
@@ -1100,6 +1114,8 @@ class _SessionOutcome extends SessionOutcome {
 }
 
 @override final  ErrorCause? suggestedErrorCause;
+@override@JsonKey() final  bool evidenceEligible;
+@override final  VariantOutcome? variantOutcome;
 
 /// Create a copy of SessionOutcome
 /// with the given fields replaced by the non-null parameter values.
@@ -1114,18 +1130,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionOutcome&&(identical(other.solved, solved) || other.solved == solved)&&(identical(other.hintsUsed, hintsUsed) || other.hintsUsed == hintsUsed)&&(identical(other.maxHintLevel, maxHintLevel) || other.maxHintLevel == maxHintLevel)&&(identical(other.wrongAttempts, wrongAttempts) || other.wrongAttempts == wrongAttempts)&&(identical(other.variantCorrect, variantCorrect) || other.variantCorrect == variantCorrect)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.suggestedErrorCause, suggestedErrorCause) || other.suggestedErrorCause == suggestedErrorCause));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionOutcome&&(identical(other.solved, solved) || other.solved == solved)&&(identical(other.hintsUsed, hintsUsed) || other.hintsUsed == hintsUsed)&&(identical(other.maxHintLevel, maxHintLevel) || other.maxHintLevel == maxHintLevel)&&(identical(other.wrongAttempts, wrongAttempts) || other.wrongAttempts == wrongAttempts)&&(identical(other.variantCorrect, variantCorrect) || other.variantCorrect == variantCorrect)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.suggestedErrorCause, suggestedErrorCause) || other.suggestedErrorCause == suggestedErrorCause)&&(identical(other.evidenceEligible, evidenceEligible) || other.evidenceEligible == evidenceEligible)&&(identical(other.variantOutcome, variantOutcome) || other.variantOutcome == variantOutcome));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,solved,hintsUsed,maxHintLevel,wrongAttempts,variantCorrect,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),const DeepCollectionEquality().hash(_knowledgePointIds),suggestedErrorCause);
+    return Object.hash(runtimeType,solved,hintsUsed,maxHintLevel,wrongAttempts,variantCorrect,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),const DeepCollectionEquality().hash(_knowledgePointIds),suggestedErrorCause,evidenceEligible,variantOutcome);
 }
 
 @override
 String toString() {
-    return 'SessionOutcome(solved: $solved, hintsUsed: $hintsUsed, maxHintLevel: $maxHintLevel, wrongAttempts: $wrongAttempts, variantCorrect: $variantCorrect, finalAnswer: $finalAnswer, methodPoints: $methodPoints, knowledgePointIds: $knowledgePointIds, suggestedErrorCause: $suggestedErrorCause)';
+    return 'SessionOutcome(solved: $solved, hintsUsed: $hintsUsed, maxHintLevel: $maxHintLevel, wrongAttempts: $wrongAttempts, variantCorrect: $variantCorrect, finalAnswer: $finalAnswer, methodPoints: $methodPoints, knowledgePointIds: $knowledgePointIds, suggestedErrorCause: $suggestedErrorCause, evidenceEligible: $evidenceEligible, variantOutcome: $variantOutcome)';
 }
 
 
@@ -1136,11 +1152,11 @@ abstract mixin class _$SessionOutcomeCopyWith<$Res> implements $SessionOutcomeCo
   factory _$SessionOutcomeCopyWith(_SessionOutcome value, $Res Function(_SessionOutcome) _then) = __$SessionOutcomeCopyWithImpl;
 @override @useResult
 $Res call({
- bool solved, int hintsUsed, int maxHintLevel, int wrongAttempts, bool? variantCorrect, String? finalAnswer, List<String> methodPoints, List<String> knowledgePointIds, ErrorCause? suggestedErrorCause
+ bool solved, int hintsUsed, int maxHintLevel, int wrongAttempts, bool? variantCorrect, String? finalAnswer, List<String> methodPoints, List<String> knowledgePointIds, ErrorCause? suggestedErrorCause, bool evidenceEligible, VariantOutcome? variantOutcome
 });
 
 
-
+@override $VariantOutcomeCopyWith<$Res>? get variantOutcome;
 
 }
 /// @nodoc
@@ -1153,7 +1169,7 @@ class __$SessionOutcomeCopyWithImpl<$Res>
 
 /// Create a copy of SessionOutcome
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? solved = null,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? variantCorrect = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? knowledgePointIds = null,Object? suggestedErrorCause = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? solved = null,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? variantCorrect = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? knowledgePointIds = null,Object? suggestedErrorCause = freezed,Object? evidenceEligible = null,Object? variantOutcome = freezed,}) {
   return _then(_SessionOutcome(
 solved: null == solved ? _self.solved : solved // ignore: cast_nullable_to_non_nullable
 as bool,hintsUsed: null == hintsUsed ? _self.hintsUsed : hintsUsed // ignore: cast_nullable_to_non_nullable
@@ -1164,7 +1180,885 @@ as bool?,finalAnswer: freezed == finalAnswer ? _self.finalAnswer : finalAnswer /
 as String?,methodPoints: null == methodPoints ? _self._methodPoints : methodPoints // ignore: cast_nullable_to_non_nullable
 as List<String>,knowledgePointIds: null == knowledgePointIds ? _self._knowledgePointIds : knowledgePointIds // ignore: cast_nullable_to_non_nullable
 as List<String>,suggestedErrorCause: freezed == suggestedErrorCause ? _self.suggestedErrorCause : suggestedErrorCause // ignore: cast_nullable_to_non_nullable
-as ErrorCause?,
+as ErrorCause?,evidenceEligible: null == evidenceEligible ? _self.evidenceEligible : evidenceEligible // ignore: cast_nullable_to_non_nullable
+as bool,variantOutcome: freezed == variantOutcome ? _self.variantOutcome : variantOutcome // ignore: cast_nullable_to_non_nullable
+as VariantOutcome?,
+  ));
+}
+
+/// Create a copy of SessionOutcome
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$VariantOutcomeCopyWith<$Res>? get variantOutcome {
+    if (_self.variantOutcome == null) {
+    return null;
+  }
+
+  return $VariantOutcomeCopyWith<$Res>(_self.variantOutcome!, (value) {
+    return _then(_self.copyWith(variantOutcome: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$VariantOutcome {
+
+ Problem get problem; bool? get correct; int get hintsUsed; int get maxHintLevel; int get wrongAttempts; String? get finalAnswer; List<String> get methodPoints; bool get evidenceEligible;
+/// Create a copy of VariantOutcome
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$VariantOutcomeCopyWith<VariantOutcome> get copyWith => _$VariantOutcomeCopyWithImpl<VariantOutcome>(this as VariantOutcome, _$identity);
+
+  /// Serializes this VariantOutcome to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as VariantOutcome;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is VariantOutcome&&(identical(other.problem, _this.problem) || other.problem == _this.problem)&&(identical(other.correct, _this.correct) || other.correct == _this.correct)&&(identical(other.hintsUsed, _this.hintsUsed) || other.hintsUsed == _this.hintsUsed)&&(identical(other.maxHintLevel, _this.maxHintLevel) || other.maxHintLevel == _this.maxHintLevel)&&(identical(other.wrongAttempts, _this.wrongAttempts) || other.wrongAttempts == _this.wrongAttempts)&&(identical(other.finalAnswer, _this.finalAnswer) || other.finalAnswer == _this.finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _this.methodPoints)&&(identical(other.evidenceEligible, _this.evidenceEligible) || other.evidenceEligible == _this.evidenceEligible));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as VariantOutcome;
+  return Object.hash(runtimeType,_this.problem,_this.correct,_this.hintsUsed,_this.maxHintLevel,_this.wrongAttempts,_this.finalAnswer,const DeepCollectionEquality().hash(_this.methodPoints),_this.evidenceEligible);
+}
+
+@override
+String toString() {
+  final _this = this as VariantOutcome;
+  return 'VariantOutcome(problem: ${_this.problem}, correct: ${_this.correct}, hintsUsed: ${_this.hintsUsed}, maxHintLevel: ${_this.maxHintLevel}, wrongAttempts: ${_this.wrongAttempts}, finalAnswer: ${_this.finalAnswer}, methodPoints: ${_this.methodPoints}, evidenceEligible: ${_this.evidenceEligible})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $VariantOutcomeCopyWith<$Res>  {
+  factory $VariantOutcomeCopyWith(VariantOutcome value, $Res Function(VariantOutcome) _then) = _$VariantOutcomeCopyWithImpl;
+@useResult
+$Res call({
+ Problem problem, bool? correct, int hintsUsed, int maxHintLevel, int wrongAttempts, String? finalAnswer, List<String> methodPoints, bool evidenceEligible
+});
+
+
+$ProblemCopyWith<$Res> get problem;
+
+}
+/// @nodoc
+class _$VariantOutcomeCopyWithImpl<$Res>
+    implements $VariantOutcomeCopyWith<$Res> {
+  _$VariantOutcomeCopyWithImpl(this._self, this._then);
+
+  final VariantOutcome _self;
+  final $Res Function(VariantOutcome) _then;
+
+/// Create a copy of VariantOutcome
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? problem = null,Object? correct = freezed,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? finalAnswer = freezed,Object? methodPoints = null,Object? evidenceEligible = null,}) {
+  return _then(VariantOutcome(
+problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
+as Problem,correct: freezed == correct ? _self.correct : correct // ignore: cast_nullable_to_non_nullable
+as bool?,hintsUsed: null == hintsUsed ? _self.hintsUsed : hintsUsed // ignore: cast_nullable_to_non_nullable
+as int,maxHintLevel: null == maxHintLevel ? _self.maxHintLevel : maxHintLevel // ignore: cast_nullable_to_non_nullable
+as int,wrongAttempts: null == wrongAttempts ? _self.wrongAttempts : wrongAttempts // ignore: cast_nullable_to_non_nullable
+as int,finalAnswer: freezed == finalAnswer ? _self.finalAnswer : finalAnswer // ignore: cast_nullable_to_non_nullable
+as String?,methodPoints: null == methodPoints ? _self.methodPoints : methodPoints // ignore: cast_nullable_to_non_nullable
+as List<String>,evidenceEligible: null == evidenceEligible ? _self.evidenceEligible : evidenceEligible // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+/// Create a copy of VariantOutcome
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ProblemCopyWith<$Res> get problem {
+
+  return $ProblemCopyWith<$Res>(_self.problem, (value) {
+    return _then(_self.copyWith(problem: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [VariantOutcome].
+extension VariantOutcomePatterns on VariantOutcome {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _VariantOutcome value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _VariantOutcome() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _VariantOutcome value)  $default,){
+final _that = this;
+switch (_that) {
+case _VariantOutcome():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _VariantOutcome value)?  $default,){
+final _that = this;
+switch (_that) {
+case _VariantOutcome() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Problem problem,  bool? correct,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  String? finalAnswer,  List<String> methodPoints,  bool evidenceEligible)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _VariantOutcome() when $default != null:
+return $default(_that.problem,_that.correct,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.finalAnswer,_that.methodPoints,_that.evidenceEligible);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Problem problem,  bool? correct,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  String? finalAnswer,  List<String> methodPoints,  bool evidenceEligible)  $default,) {final _that = this;
+switch (_that) {
+case _VariantOutcome():
+return $default(_that.problem,_that.correct,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.finalAnswer,_that.methodPoints,_that.evidenceEligible);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Problem problem,  bool? correct,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  String? finalAnswer,  List<String> methodPoints,  bool evidenceEligible)?  $default,) {final _that = this;
+switch (_that) {
+case _VariantOutcome() when $default != null:
+return $default(_that.problem,_that.correct,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.finalAnswer,_that.methodPoints,_that.evidenceEligible);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _VariantOutcome implements VariantOutcome {
+  const _VariantOutcome({required this.problem, this.correct, this.hintsUsed = 0, this.maxHintLevel = 0, this.wrongAttempts = 0, this.finalAnswer,  List<String> methodPoints = const <String>[], this.evidenceEligible = true}): _methodPoints = methodPoints;
+  factory _VariantOutcome.fromJson(Map<String, dynamic> json) => _$VariantOutcomeFromJson(json);
+
+@override final  Problem problem;
+@override final  bool? correct;
+@override@JsonKey() final  int hintsUsed;
+@override@JsonKey() final  int maxHintLevel;
+@override@JsonKey() final  int wrongAttempts;
+@override final  String? finalAnswer;
+ final  List<String> _methodPoints;
+@override@JsonKey() List<String> get methodPoints {
+  if (_methodPoints is EqualUnmodifiableListView) return _methodPoints;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_methodPoints);
+}
+
+@override@JsonKey() final  bool evidenceEligible;
+
+/// Create a copy of VariantOutcome
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$VariantOutcomeCopyWith<_VariantOutcome> get copyWith => __$VariantOutcomeCopyWithImpl<_VariantOutcome>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$VariantOutcomeToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _VariantOutcome&&(identical(other.problem, problem) || other.problem == problem)&&(identical(other.correct, correct) || other.correct == correct)&&(identical(other.hintsUsed, hintsUsed) || other.hintsUsed == hintsUsed)&&(identical(other.maxHintLevel, maxHintLevel) || other.maxHintLevel == maxHintLevel)&&(identical(other.wrongAttempts, wrongAttempts) || other.wrongAttempts == wrongAttempts)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _methodPoints)&&(identical(other.evidenceEligible, evidenceEligible) || other.evidenceEligible == evidenceEligible));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,problem,correct,hintsUsed,maxHintLevel,wrongAttempts,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),evidenceEligible);
+}
+
+@override
+String toString() {
+    return 'VariantOutcome(problem: $problem, correct: $correct, hintsUsed: $hintsUsed, maxHintLevel: $maxHintLevel, wrongAttempts: $wrongAttempts, finalAnswer: $finalAnswer, methodPoints: $methodPoints, evidenceEligible: $evidenceEligible)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$VariantOutcomeCopyWith<$Res> implements $VariantOutcomeCopyWith<$Res> {
+  factory _$VariantOutcomeCopyWith(_VariantOutcome value, $Res Function(_VariantOutcome) _then) = __$VariantOutcomeCopyWithImpl;
+@override @useResult
+$Res call({
+ Problem problem, bool? correct, int hintsUsed, int maxHintLevel, int wrongAttempts, String? finalAnswer, List<String> methodPoints, bool evidenceEligible
+});
+
+
+@override $ProblemCopyWith<$Res> get problem;
+
+}
+/// @nodoc
+class __$VariantOutcomeCopyWithImpl<$Res>
+    implements _$VariantOutcomeCopyWith<$Res> {
+  __$VariantOutcomeCopyWithImpl(this._self, this._then);
+
+  final _VariantOutcome _self;
+  final $Res Function(_VariantOutcome) _then;
+
+/// Create a copy of VariantOutcome
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? problem = null,Object? correct = freezed,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? finalAnswer = freezed,Object? methodPoints = null,Object? evidenceEligible = null,}) {
+  return _then(_VariantOutcome(
+problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
+as Problem,correct: freezed == correct ? _self.correct : correct // ignore: cast_nullable_to_non_nullable
+as bool?,hintsUsed: null == hintsUsed ? _self.hintsUsed : hintsUsed // ignore: cast_nullable_to_non_nullable
+as int,maxHintLevel: null == maxHintLevel ? _self.maxHintLevel : maxHintLevel // ignore: cast_nullable_to_non_nullable
+as int,wrongAttempts: null == wrongAttempts ? _self.wrongAttempts : wrongAttempts // ignore: cast_nullable_to_non_nullable
+as int,finalAnswer: freezed == finalAnswer ? _self.finalAnswer : finalAnswer // ignore: cast_nullable_to_non_nullable
+as String?,methodPoints: null == methodPoints ? _self._methodPoints : methodPoints // ignore: cast_nullable_to_non_nullable
+as List<String>,evidenceEligible: null == evidenceEligible ? _self.evidenceEligible : evidenceEligible // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+/// Create a copy of VariantOutcome
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ProblemCopyWith<$Res> get problem {
+
+  return $ProblemCopyWith<$Res>(_self.problem, (value) {
+    return _then(_self.copyWith(problem: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$TutorKnowledgeState {
+
+ String get knowledgePointId; double get mastery; double get evidenceCount;
+/// Create a copy of TutorKnowledgeState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TutorKnowledgeStateCopyWith<TutorKnowledgeState> get copyWith => _$TutorKnowledgeStateCopyWithImpl<TutorKnowledgeState>(this as TutorKnowledgeState, _$identity);
+
+  /// Serializes this TutorKnowledgeState to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as TutorKnowledgeState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorKnowledgeState&&(identical(other.knowledgePointId, _this.knowledgePointId) || other.knowledgePointId == _this.knowledgePointId)&&(identical(other.mastery, _this.mastery) || other.mastery == _this.mastery)&&(identical(other.evidenceCount, _this.evidenceCount) || other.evidenceCount == _this.evidenceCount));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as TutorKnowledgeState;
+  return Object.hash(runtimeType,_this.knowledgePointId,_this.mastery,_this.evidenceCount);
+}
+
+@override
+String toString() {
+  final _this = this as TutorKnowledgeState;
+  return 'TutorKnowledgeState(knowledgePointId: ${_this.knowledgePointId}, mastery: ${_this.mastery}, evidenceCount: ${_this.evidenceCount})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TutorKnowledgeStateCopyWith<$Res>  {
+  factory $TutorKnowledgeStateCopyWith(TutorKnowledgeState value, $Res Function(TutorKnowledgeState) _then) = _$TutorKnowledgeStateCopyWithImpl;
+@useResult
+$Res call({
+ String knowledgePointId, double mastery, double evidenceCount
+});
+
+
+
+
+}
+/// @nodoc
+class _$TutorKnowledgeStateCopyWithImpl<$Res>
+    implements $TutorKnowledgeStateCopyWith<$Res> {
+  _$TutorKnowledgeStateCopyWithImpl(this._self, this._then);
+
+  final TutorKnowledgeState _self;
+  final $Res Function(TutorKnowledgeState) _then;
+
+/// Create a copy of TutorKnowledgeState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? knowledgePointId = null,Object? mastery = null,Object? evidenceCount = null,}) {
+  return _then(TutorKnowledgeState(
+knowledgePointId: null == knowledgePointId ? _self.knowledgePointId : knowledgePointId // ignore: cast_nullable_to_non_nullable
+as String,mastery: null == mastery ? _self.mastery : mastery // ignore: cast_nullable_to_non_nullable
+as double,evidenceCount: null == evidenceCount ? _self.evidenceCount : evidenceCount // ignore: cast_nullable_to_non_nullable
+as double,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [TutorKnowledgeState].
+extension TutorKnowledgeStatePatterns on TutorKnowledgeState {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _TutorKnowledgeState value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _TutorKnowledgeState() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _TutorKnowledgeState value)  $default,){
+final _that = this;
+switch (_that) {
+case _TutorKnowledgeState():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _TutorKnowledgeState value)?  $default,){
+final _that = this;
+switch (_that) {
+case _TutorKnowledgeState() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String knowledgePointId,  double mastery,  double evidenceCount)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _TutorKnowledgeState() when $default != null:
+return $default(_that.knowledgePointId,_that.mastery,_that.evidenceCount);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String knowledgePointId,  double mastery,  double evidenceCount)  $default,) {final _that = this;
+switch (_that) {
+case _TutorKnowledgeState():
+return $default(_that.knowledgePointId,_that.mastery,_that.evidenceCount);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String knowledgePointId,  double mastery,  double evidenceCount)?  $default,) {final _that = this;
+switch (_that) {
+case _TutorKnowledgeState() when $default != null:
+return $default(_that.knowledgePointId,_that.mastery,_that.evidenceCount);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _TutorKnowledgeState implements TutorKnowledgeState {
+  const _TutorKnowledgeState({required this.knowledgePointId, required this.mastery, required this.evidenceCount});
+  factory _TutorKnowledgeState.fromJson(Map<String, dynamic> json) => _$TutorKnowledgeStateFromJson(json);
+
+@override final  String knowledgePointId;
+@override final  double mastery;
+@override final  double evidenceCount;
+
+/// Create a copy of TutorKnowledgeState
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$TutorKnowledgeStateCopyWith<_TutorKnowledgeState> get copyWith => __$TutorKnowledgeStateCopyWithImpl<_TutorKnowledgeState>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$TutorKnowledgeStateToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorKnowledgeState&&(identical(other.knowledgePointId, knowledgePointId) || other.knowledgePointId == knowledgePointId)&&(identical(other.mastery, mastery) || other.mastery == mastery)&&(identical(other.evidenceCount, evidenceCount) || other.evidenceCount == evidenceCount));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,knowledgePointId,mastery,evidenceCount);
+}
+
+@override
+String toString() {
+    return 'TutorKnowledgeState(knowledgePointId: $knowledgePointId, mastery: $mastery, evidenceCount: $evidenceCount)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$TutorKnowledgeStateCopyWith<$Res> implements $TutorKnowledgeStateCopyWith<$Res> {
+  factory _$TutorKnowledgeStateCopyWith(_TutorKnowledgeState value, $Res Function(_TutorKnowledgeState) _then) = __$TutorKnowledgeStateCopyWithImpl;
+@override @useResult
+$Res call({
+ String knowledgePointId, double mastery, double evidenceCount
+});
+
+
+
+
+}
+/// @nodoc
+class __$TutorKnowledgeStateCopyWithImpl<$Res>
+    implements _$TutorKnowledgeStateCopyWith<$Res> {
+  __$TutorKnowledgeStateCopyWithImpl(this._self, this._then);
+
+  final _TutorKnowledgeState _self;
+  final $Res Function(_TutorKnowledgeState) _then;
+
+/// Create a copy of TutorKnowledgeState
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? knowledgePointId = null,Object? mastery = null,Object? evidenceCount = null,}) {
+  return _then(_TutorKnowledgeState(
+knowledgePointId: null == knowledgePointId ? _self.knowledgePointId : knowledgePointId // ignore: cast_nullable_to_non_nullable
+as String,mastery: null == mastery ? _self.mastery : mastery // ignore: cast_nullable_to_non_nullable
+as double,evidenceCount: null == evidenceCount ? _self.evidenceCount : evidenceCount // ignore: cast_nullable_to_non_nullable
+as double,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$TutorConversationMessage {
+
+ String get role; String get content;
+/// Create a copy of TutorConversationMessage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TutorConversationMessageCopyWith<TutorConversationMessage> get copyWith => _$TutorConversationMessageCopyWithImpl<TutorConversationMessage>(this as TutorConversationMessage, _$identity);
+
+  /// Serializes this TutorConversationMessage to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as TutorConversationMessage;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorConversationMessage&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.content, _this.content) || other.content == _this.content));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as TutorConversationMessage;
+  return Object.hash(runtimeType,_this.role,_this.content);
+}
+
+@override
+String toString() {
+  final _this = this as TutorConversationMessage;
+  return 'TutorConversationMessage(role: ${_this.role}, content: ${_this.content})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TutorConversationMessageCopyWith<$Res>  {
+  factory $TutorConversationMessageCopyWith(TutorConversationMessage value, $Res Function(TutorConversationMessage) _then) = _$TutorConversationMessageCopyWithImpl;
+@useResult
+$Res call({
+ String role, String content
+});
+
+
+
+
+}
+/// @nodoc
+class _$TutorConversationMessageCopyWithImpl<$Res>
+    implements $TutorConversationMessageCopyWith<$Res> {
+  _$TutorConversationMessageCopyWithImpl(this._self, this._then);
+
+  final TutorConversationMessage _self;
+  final $Res Function(TutorConversationMessage) _then;
+
+/// Create a copy of TutorConversationMessage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? role = null,Object? content = null,}) {
+  return _then(TutorConversationMessage(
+role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
+as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [TutorConversationMessage].
+extension TutorConversationMessagePatterns on TutorConversationMessage {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _TutorConversationMessage value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _TutorConversationMessage() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _TutorConversationMessage value)  $default,){
+final _that = this;
+switch (_that) {
+case _TutorConversationMessage():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _TutorConversationMessage value)?  $default,){
+final _that = this;
+switch (_that) {
+case _TutorConversationMessage() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String role,  String content)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _TutorConversationMessage() when $default != null:
+return $default(_that.role,_that.content);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String role,  String content)  $default,) {final _that = this;
+switch (_that) {
+case _TutorConversationMessage():
+return $default(_that.role,_that.content);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String role,  String content)?  $default,) {final _that = this;
+switch (_that) {
+case _TutorConversationMessage() when $default != null:
+return $default(_that.role,_that.content);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _TutorConversationMessage implements TutorConversationMessage {
+  const _TutorConversationMessage({required this.role, required this.content});
+  factory _TutorConversationMessage.fromJson(Map<String, dynamic> json) => _$TutorConversationMessageFromJson(json);
+
+@override final  String role;
+@override final  String content;
+
+/// Create a copy of TutorConversationMessage
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$TutorConversationMessageCopyWith<_TutorConversationMessage> get copyWith => __$TutorConversationMessageCopyWithImpl<_TutorConversationMessage>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$TutorConversationMessageToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorConversationMessage&&(identical(other.role, role) || other.role == role)&&(identical(other.content, content) || other.content == content));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,role,content);
+}
+
+@override
+String toString() {
+    return 'TutorConversationMessage(role: $role, content: $content)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$TutorConversationMessageCopyWith<$Res> implements $TutorConversationMessageCopyWith<$Res> {
+  factory _$TutorConversationMessageCopyWith(_TutorConversationMessage value, $Res Function(_TutorConversationMessage) _then) = __$TutorConversationMessageCopyWithImpl;
+@override @useResult
+$Res call({
+ String role, String content
+});
+
+
+
+
+}
+/// @nodoc
+class __$TutorConversationMessageCopyWithImpl<$Res>
+    implements _$TutorConversationMessageCopyWith<$Res> {
+  __$TutorConversationMessageCopyWithImpl(this._self, this._then);
+
+  final _TutorConversationMessage _self;
+  final $Res Function(_TutorConversationMessage) _then;
+
+/// Create a copy of TutorConversationMessage
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? role = null,Object? content = null,}) {
+  return _then(_TutorConversationMessage(
+role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
+as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 
@@ -1195,7 +2089,7 @@ StudentInput _$StudentInputFromJson(
           return CommandInput.fromJson(
             json
           );
-        
+
           default:
             throw CheckedFromJsonException(
   json,
@@ -1204,7 +2098,7 @@ StudentInput _$StudentInputFromJson(
   'Invalid union type "${json['type']}"!'
 );
         }
-      
+
 }
 
 /// @nodoc
@@ -1794,13 +2688,13 @@ TutorEvent _$TutorEventFromJson(
           return TutorErrorEvent.fromJson(
             json
           );
-        
+
           default:
             return UnknownTutorEvent.fromJson(
   json
 );
         }
-      
+
 }
 
 /// @nodoc
@@ -2399,7 +3293,7 @@ as TutorBlock,
 @override
 @pragma('vm:prefer-inline')
 $TutorBlockCopyWith<$Res> get block {
-  
+
   return $TutorBlockCopyWith<$Res>(_self.block, (value) {
     return _then(_self.copyWith(block: value));
   });
@@ -2491,7 +3385,7 @@ as SessionOutcome?,
 @override
 @pragma('vm:prefer-inline')
 $AwaitingInputCopyWith<$Res> get awaiting {
-  
+
   return $AwaitingInputCopyWith<$Res>(_self.awaiting, (value) {
     return _then(_self.copyWith(awaiting: value));
   });
@@ -2500,7 +3394,7 @@ $AwaitingInputCopyWith<$Res> get awaiting {
 @override
 @pragma('vm:prefer-inline')
 $HintStateCopyWith<$Res> get hint {
-  
+
   return $HintStateCopyWith<$Res>(_self.hint, (value) {
     return _then(_self.copyWith(hint: value));
   });

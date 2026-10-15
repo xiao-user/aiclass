@@ -322,4 +322,20 @@ void main() {
       expect(build().suggestions.single, isA<StartUsing>());
     });
   });
+  test('服务失败或不确定收尾不计解题成就和独立率', () {
+    final valid = session(now, maxHint: 0);
+    final failed = valid.copyWith(
+      id: 'unverified',
+      outcome: valid.outcome!.copyWith(evidenceEligible: false),
+    );
+    final report = const WeeklyReportBuilder().build(
+      now: now,
+      sessions: [valid, failed],
+      mistakes: [],
+      usageByDay: {},
+    );
+    expect(report.sessionsCompleted, 1);
+    expect(report.independentCompleted, 1);
+    expect(report.independentRate, 1);
+  });
 }

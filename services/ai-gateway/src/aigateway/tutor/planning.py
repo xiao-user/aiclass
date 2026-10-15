@@ -30,7 +30,9 @@ from ..figures import FigureLibrary
 from ..harness import Harness, Trace
 from ..harness.tools.mathtools import MathError, equivalent
 from ..ops import ReviewLog
+from ..protocol.base import Grade
 from ..protocol.problem import Problem, ProblemOption
+from ..protocol.tutor import TutorContext
 from .skills import (
     PLAN_SKILL,
     SOLVE_SKILL,
@@ -43,7 +45,7 @@ from .skills import (
 log = logging.getLogger(__name__)
 
 # 改了备课的提示词、脚本结构或校验规则就加一：旧缓存自动失效
-PLAN_VERSION = "2"
+PLAN_VERSION = "3"
 # 没把握的备课结果只缓存一天：它可能是错的，不该让所有学生长期用着
 UNCERTAIN_TTL_DAYS = 1
 
@@ -58,7 +60,7 @@ def _canon(text: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip()
 
 
-def plan_key(problem: Problem, grade: str) -> str:
+def plan_key(problem: Problem, grade: str, context: TutorContext | None = None) -> str:
     """缓存键：年级 + 题干 + 选项 + 配图，一字不差才算同一题（数字差一位就是另一道题）。
 
     配图要算：只有题干"如图，求∠1"、图不同的是两道题。题库的图地址固定，所以同一道题可以共用备课；
@@ -68,6 +70,8 @@ def plan_key(problem: Problem, grade: str) -> str:
     raw = f"{PLAN_VERSION}|{grade}|{_canon(problem.stem)}|{options}"
     if figures:
         raw += f"|fig:{figures}"
+    background = context or TutorContext(grade=Grade(grade))
+    raw += json.dumps(background.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
 
 
@@ -338,6 +342,7 @@ class PlanService:
     ) -> None:
         self._harness = harness
         self._catalog = catalog
+        self._knowledge_ids = {line.partition("：")[0] for line in catalog.splitlines()}
         self._cache = cache
         self._review = review
         # 带配图的题：把图片随提示一起发给能看图的模型（没有就只靠题干文字）
@@ -357,9 +362,10 @@ class PlanService:
         grade: str,
         reference: Reference | None = None,
         session_id: str = "",
+        context: TutorContext | None = None,
     ) -> asyncio.Future[PreparedPlan]:
         """缓存里有就直接给；正在备课就共用那一次；都没有才开始备课。"""
-        key = plan_key(problem, grade)
+        key = plan_key(problem, grade, context)
         cached = self._cache.get(key)
         if cached is not None:
             done: asyncio.Future[PreparedPlan] = asyncio.get_running_loop().create_future()
@@ -367,14 +373,25 @@ class PlanService:
             return done
         task = self._inflight.get(key)
         if task is None:
-            task = asyncio.ensure_future(self._run(key, problem, grade, reference, session_id))
+            task = asyncio.ensure_future(
+                self._run(key, problem, grade, reference, session_id, context)
+            )
             self._inflight[key] = task
             task.add_done_callback(lambda t, k=key: self._finished(k, t))
         return task
 
-    def prepare(self, problem: Problem, grade: str, reference: Reference | None = None) -> None:
+    def prepare(
+        self,
+        problem: Problem,
+        grade: str,
+        reference: Reference | None = None,
+        context: TutorContext | None = None,
+    ) -> None:
         """预热：不等结果。失败了也不吭声，学生真要讲这道题时会再试一次。"""
-        self.ensure(problem, grade, reference)
+        self.ensure(problem, grade, reference, context=context)
+
+    def figure_data(self, problem: Problem) -> tuple[str, ...]:
+        return tuple(self._figures.data_urls(problem)) if self._figures is not None else ()
 
     def stats(self) -> dict[str, Any]:
         return {
@@ -407,6 +424,7 @@ class PlanService:
         grade: str,
         reference: Reference | None,
         session_id: str,
+        context: TutorContext | None = None,
     ) -> PreparedPlan:
         info = (
             None
@@ -416,8 +434,8 @@ class PlanService:
                 reference.analysis,
             )
         )
-        shown = tuple(self._figures.data_urls(problem)) if self._figures is not None else ()
-        data = PlanInput(problem, grade, self._catalog, info, figures=shown)
+        shown = self.figure_data(problem)
+        data = PlanInput(problem, grade, self._catalog, info, figures=shown, context=context)
         options = problem.options
         try:
             if reference is not None:
@@ -438,6 +456,15 @@ class PlanService:
         except Exception as error:
             self._flag("plan_failed", problem, session_id, error=repr(error)[:200])
             raise
+        plan = plan.model_copy(
+            update={
+                "knowledge_point_ids": [
+                    kp
+                    for kp in dict.fromkeys(plan.knowledge_point_ids)
+                    if kp in self._knowledge_ids
+                ]
+            }
+        )
         prepared = PreparedPlan(plan, uncertain)
         self._cache.put(key, prepared)
         if reference is not None and self._verify_bank:
@@ -501,7 +528,7 @@ class PlanService:
 
     async def _plan_checked(self, data: PlanInput, problem: Problem, session_id: str) -> LessonPlan:
         """备课；某一步的提问里写出了答案（见 find_leaks）就带着具体问题让模型重写一次。
-        重写后还是有，就照用（比让学生干等强），记入复核队列。"""
+        重写后还是有，拒绝交付并记入复核队列。"""
         plan = await self._harness.run(
             PLAN_SKILL, data, trace=Trace("tutor.plan", session_id=session_id)
         )
@@ -524,6 +551,8 @@ class PlanService:
                 steps=[leak.step for leak in remaining],
                 numbers=[n for leak in remaining for n in leak.numbers],
             )
+            if find_leaks(plan, problem):
+                raise ValueError("备课重写后仍泄露答案")
         return plan
 
     async def _plan_with_second_opinion(

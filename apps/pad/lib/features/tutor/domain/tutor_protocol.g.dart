@@ -91,6 +91,12 @@ _SessionOutcome _$SessionOutcomeFromJson(Map<String, dynamic> json) =>
         _$ErrorCauseEnumMap,
         json['suggestedErrorCause'],
       ),
+      evidenceEligible: json['evidenceEligible'] as bool? ?? true,
+      variantOutcome: json['variantOutcome'] == null
+          ? null
+          : VariantOutcome.fromJson(
+              json['variantOutcome'] as Map<String, dynamic>,
+            ),
     );
 
 Map<String, dynamic> _$SessionOutcomeToJson(_SessionOutcome instance) =>
@@ -104,6 +110,8 @@ Map<String, dynamic> _$SessionOutcomeToJson(_SessionOutcome instance) =>
       'methodPoints': instance.methodPoints,
       'knowledgePointIds': instance.knowledgePointIds,
       'suggestedErrorCause': ?_$ErrorCauseEnumMap[instance.suggestedErrorCause],
+      'evidenceEligible': instance.evidenceEligible,
+      'variantOutcome': ?instance.variantOutcome?.toJson(),
     };
 
 const _$ErrorCauseEnumMap = {
@@ -113,6 +121,60 @@ const _$ErrorCauseEnumMap = {
   ErrorCause.calculation: 'calculation',
   ErrorCause.careless: 'careless',
 };
+
+_VariantOutcome _$VariantOutcomeFromJson(Map<String, dynamic> json) =>
+    _VariantOutcome(
+      problem: Problem.fromJson(json['problem'] as Map<String, dynamic>),
+      correct: json['correct'] as bool?,
+      hintsUsed: (json['hintsUsed'] as num?)?.toInt() ?? 0,
+      maxHintLevel: (json['maxHintLevel'] as num?)?.toInt() ?? 0,
+      wrongAttempts: (json['wrongAttempts'] as num?)?.toInt() ?? 0,
+      finalAnswer: json['finalAnswer'] as String?,
+      methodPoints:
+          (json['methodPoints'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+      evidenceEligible: json['evidenceEligible'] as bool? ?? true,
+    );
+
+Map<String, dynamic> _$VariantOutcomeToJson(_VariantOutcome instance) =>
+    <String, dynamic>{
+      'problem': instance.problem.toJson(),
+      'correct': ?instance.correct,
+      'hintsUsed': instance.hintsUsed,
+      'maxHintLevel': instance.maxHintLevel,
+      'wrongAttempts': instance.wrongAttempts,
+      'finalAnswer': ?instance.finalAnswer,
+      'methodPoints': instance.methodPoints,
+      'evidenceEligible': instance.evidenceEligible,
+    };
+
+_TutorKnowledgeState _$TutorKnowledgeStateFromJson(Map<String, dynamic> json) =>
+    _TutorKnowledgeState(
+      knowledgePointId: json['knowledgePointId'] as String,
+      mastery: (json['mastery'] as num).toDouble(),
+      evidenceCount: (json['evidenceCount'] as num).toDouble(),
+    );
+
+Map<String, dynamic> _$TutorKnowledgeStateToJson(
+  _TutorKnowledgeState instance,
+) => <String, dynamic>{
+  'knowledgePointId': instance.knowledgePointId,
+  'mastery': instance.mastery,
+  'evidenceCount': instance.evidenceCount,
+};
+
+_TutorConversationMessage _$TutorConversationMessageFromJson(
+  Map<String, dynamic> json,
+) => _TutorConversationMessage(
+  role: json['role'] as String,
+  content: json['content'] as String,
+);
+
+Map<String, dynamic> _$TutorConversationMessageToJson(
+  _TutorConversationMessage instance,
+) => <String, dynamic>{'role': instance.role, 'content': instance.content};
 
 TextInput _$TextInputFromJson(Map<String, dynamic> json) =>
     TextInput(text: json['text'] as String, $type: json['type'] as String?);

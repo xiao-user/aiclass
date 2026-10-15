@@ -14,6 +14,7 @@ class TutorScript {
     required this.steps,
     required this.summary,
     this.variant,
+    this.canSolve = true,
   });
 
   factory TutorScript.fromJson(Map<String, dynamic> json) => TutorScript(
@@ -26,10 +27,12 @@ class TutorScript {
     variant: json['variant'] == null
         ? null
         : ScriptVariant.fromJson(json['variant'] as Map<String, dynamic>),
+    canSolve: json['canSolve'] as bool? ?? true,
   );
 
   /// 没有脚本的题目（模拟模式下学生拍了一道真实的题）使用的通用脚本。
   factory TutorScript.generic() => const TutorScript(
+    canSolve: false,
     intro: [
       {
         'type': 'text',
@@ -68,6 +71,7 @@ class TutorScript {
   final List<ScriptStep> steps;
   final ScriptSummary summary;
   final ScriptVariant? variant;
+  final bool canSolve;
 }
 
 class ScriptStep {

@@ -212,6 +212,10 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 
 ### 4.7 讲题结果 `outcome`
 
+兼容新增 `evidenceEligible`（默认 true，原题结果是否能计客观证据）、`variantOutcome`（可空，含 `problem`、`correct` 可空、`hintsUsed`、`maxHintLevel`、`wrongAttempts`、`finalAnswer`、`methodPoints`、`evidenceEligible`）。变式 `evidenceEligible` 表示答案来源可用；`correct=null` 为跳过，即使来源可用也不计客观证据。读题收尾和备课失败返回 `solved=false,evidenceEligible=false`；答案不确定也不计客观证据。`variantCorrect` 保留兼容。
+
+`context` 新增可选 `knowledgeStates`（`knowledgePointId`、`mastery` 0～1、`evidenceCount`）、`recentErrorCauses`。客户端保存初始 context，恢复沿用；备课缓存区分这些背景。恢复可附 `conversation`（最近已完成的 `role` / `content` 消息）；其内容只作解释上下文，不能作为判题结果或推进指令。
+
 ```json
 {
   "solved": true,
@@ -251,7 +255,7 @@ POST /v1/tutor/sessions/{sessionId}/restore
 { "problem": { "...": "题目" }, "context": { "...": "同开始讲题" }, "history": [ { "type": "choice", "key": "b" } ] }
 ```
 
-网关已有这个会话时直接返回 204；没有时按历史输入重放，重建到同样的状态。模拟服务的 `restore` 做同样的事。
+网关已有会话时返回 204；没有时重放完整输入，语义判题优先复用服务端已提交记录，原题、当前问题、输入与冻结背景须相同。可以附最近 12 条 `conversation`（`role=student/tutor`、`content` 最多 1200 Unicode 字符），只用于解释上下文，不用于授权推进。中断轮次不发送。判题记录随备课缓存过期，过期或脚本变化时需要重新验证。模拟服务使用同一协议。客户端将 `completionRecorded` 与会话保存，落库未完成时下次打开补记，稳定活动 ID 防止重复应用证据。
 
 ### 4.9 备课预热
 

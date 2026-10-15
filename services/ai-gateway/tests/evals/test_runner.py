@@ -130,7 +130,7 @@ def number_plan(first_question: str, second_question: str = "那么售价是多�
 NUMBER_PROBLEM = Problem(id="p", stem="一件衣服原价 200 元，打八折后售价是多少元？")
 
 
-async def test_plan_leaking_the_answer_in_a_question_is_counted():
+async def test_plan_still_leaking_after_rewrite_is_rejected_before_delivery():
     leaky = json.loads(plan_json("c", question="打八折后是 160 元，八折就是乘以多少？"))
     leaky["steps"][1]["answer"] = {"kind": "number", "value": "160"}
     leaky["final_value"] = "160"
@@ -140,7 +140,8 @@ async def test_plan_leaking_the_answer_in_a_question_is_counted():
     problem = NUMBER_PROBLEM.model_copy(update={"id": "q1"})
     numeric = EvalCase("q1", "grade7", problem, Reference("number", "160"))
     report = await evaluate(harness, "", [numeric], suites=["plan"], concurrency=1)
-    assert report.summary()["plan"]["leaked"] == 1
+    assert report.results[0].failed and "仍泄露答案" in report.results[0].failed
+    assert report.summary()["plan"]["leaked"] == 0
 
 
 def test_leak_means_a_computed_result_written_into_a_question():

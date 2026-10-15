@@ -25,6 +25,7 @@ abstract interface class TutorRepository {
     required Problem problem,
     required TutorContext context,
     required List<StudentInput> history,
+    List<TutorConversationMessage> conversation = const [],
   });
 
   /// 停止正在生成的回复。
@@ -32,7 +33,11 @@ abstract interface class TutorRepository {
 
   /// 学生选中一道题、还没点"开始讲题"时，让网关先备课（ai-protocol.md「备课预热」）：
   /// 开始讲题时通常已经备好，不用等。尽力而为，失败不影响讲题；模拟服务不需要备课。
-  Future<void> prepare({required Problem problem, required Grade grade});
+  Future<void> prepare({
+    required Problem problem,
+    required Grade grade,
+    TutorContext? context,
+  });
 }
 
 /// 讲题会话的本地存储。

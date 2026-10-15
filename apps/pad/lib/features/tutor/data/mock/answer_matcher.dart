@@ -40,11 +40,16 @@ final class ChoiceAnswer extends AnswerSpec {
   final Set<String> keys;
 
   @override
-  bool canEvaluate(StudentInput input) => input is ChoiceInput;
+  bool canEvaluate(StudentInput input) =>
+      input is ChoiceInput ||
+      (input is TextInput && RegExp(r'^[A-Fa-f]$').hasMatch(input.text.trim()));
 
   @override
-  bool matches(StudentInput input) =>
-      input is ChoiceInput && keys.contains(input.key.toLowerCase());
+  bool matches(StudentInput input) => switch (input) {
+    ChoiceInput(:final key) => keys.contains(key.toLowerCase()),
+    TextInput(:final text) => keys.contains(text.trim().toLowerCase()),
+    _ => false,
+  };
 }
 
 final class NumberAnswer extends AnswerSpec {
@@ -81,6 +86,7 @@ final class TextAnswer extends AnswerSpec {
   bool matches(StudentInput input) {
     if (input is! TextInput) return false;
     final text = _normalize(input.text);
+    if (RegExp('不是|不等于|不知道|不懂|不确定|为什么').hasMatch(text)) return false;
     return accepted.any((a) => text.contains(_normalize(a)));
   }
 }
