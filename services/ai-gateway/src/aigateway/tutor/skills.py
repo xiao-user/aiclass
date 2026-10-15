@@ -356,13 +356,11 @@ def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
         )
         for i in range(min(3, len(hints))):
             if AnswerLeakGuard().check(hints[i], context).action != "allow":
-                hints[i] = (
-                    "\u5148\u6838\u5bf9\u9898\u76ee\u8981\u6c42\u7684\u6700\u7ec8\u91cf\uff0c\u518d\u68c0\u67e5\u4f60\u7684\u8ba1\u7b97\u3002"
-                )
+                hints[i] = "先核对题目要求的最终量，再检查你的计算。"
         steps[-1] = _step(
             f"p{last + 1}",
             TutorPhase.answer,
-            "\u8bf7\u63d0\u4ea4\u8fd9\u9053\u9898\u7684\u6700\u7ec8\u7b54\u6848\uff0c\u6211\u6765\u6838\u5bf9\u3002",
+            "请提交这道题的最终答案，我来核对。",
             answer,
             hints,
             final.mistakes,
