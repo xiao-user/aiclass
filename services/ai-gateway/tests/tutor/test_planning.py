@@ -591,3 +591,96 @@ async def test_learning_background_changes_cache_and_reaches_planning_model(tmp_
         str(r.messages[1].content) for r in model.requests if "讲题脚本" in r.messages[0].content
     ]
     assert "掌握 20%" in prompts[0] and "掌握 90%" in prompts[1]
+
+
+def test_entry_attempt_is_decision_context_not_shared_preparation_cache_key():
+    from aigateway.protocol.tutor import InitialAttempt, TutorContext
+
+    problem = Problem(id="p", stem="一件衣服200元打八折，售价多少？")
+    base = TutorContext()
+    adaptive = base.model_copy(
+        update={
+            "teaching_policy_version": 1,
+            "initial_attempt": InitialAttempt(kind="number", value="40"),
+        }
+    )
+    assert plan_key(problem, "grade7", base) == plan_key(problem, "grade7", adaptive)
+
+
+def test_multipart_comparison_requires_all_ordered_values_not_display_format():
+    from aigateway.tutor.planning import solutions_disagree
+    from aigateway.tutor.skills import SolveResult
+
+    plan = LessonPlan.model_validate(
+        {**PLAN, "final_values": ["20", "21"], "final_answer": "Perimeter 20; area 21"}
+    )
+    assert not solutions_disagree(
+        plan, SolveResult(final_answer="different labels", final_values=["20.0", "42/2"])
+    )
+    assert solutions_disagree(plan, SolveResult(final_answer="last part only", final_value="21"))
+    assert solutions_disagree(plan, SolveResult(final_answer="swapped", final_values=["21", "20"]))
+    assert solutions_disagree(plan, RuntimeError("verification unavailable"))
+
+
+def test_numbered_original_requires_whole_text_verification_and_rejects_missing_part():
+    from aigateway.tutor.answers import TextAnswer
+    from aigateway.tutor.skills import PlanError, plan_to_script, subquestion_count
+
+    problem = Problem(id="parts", stem="Rectangle 7 by 3. (1) Find perimeter; (2) Find area.")
+    assert subquestion_count(problem) == 2
+    with pytest.raises(PlanError, match="subquestion"):
+        plan_to_script(LessonPlan.model_validate(PLAN), problem)
+    plan = LessonPlan.model_validate(
+        {**PLAN, "final_values": ["20", "21"], "final_answer": "Perimeter 20; area 21"}
+    )
+    script = plan_to_script(plan, problem)
+    assert script.steps[-1].phase == "answer"
+    assert isinstance(script.steps[-1].accept, TextAnswer)
+    assert script.steps[-1].accept.accepted == (plan.final_answer,)
+    assert script.steps[-1].awaiting.kind == "text"
+    assert subquestion_count(Problem(id="single", stem="Compute f(1)+f(2)")) == 1
+
+
+def test_numbered_statements_in_choice_problem_are_not_separate_final_answers():
+    from aigateway.tutor.skills import subquestion_count
+
+    problem = Problem(
+        id="statements", type="choice", stem="Which statements are true? (1) A; (2) B"
+    )
+    assert subquestion_count(problem) == 1
+
+
+def test_final_verification_prompt_never_supplies_single_digit_answer():
+    from aigateway.tutor.skills import plan_to_script
+
+    raw = copy.deepcopy(PLAN)
+    raw["final_value"] = "7"
+    raw["steps"][-1]["question"] = "Substitute x=7 into the original equation and confirm."
+    raw["steps"][-1]["answer"] = {"kind": "text", "value": "x=7"}
+    script = plan_to_script(LessonPlan.model_validate(raw), Problem(id="eq", stem="Solve 3x+5=26"))
+    assert "7" not in script.steps[-1].ask[0]["markdown"]
+    assert script.steps[-1].accept.accepted == ("x=7",)
+
+
+def test_numeric_equation_result_is_not_the_zero_difference():
+    from aigateway.tutor.planning import answers_agree
+    from aigateway.tutor.skills import PlannedAnswer, _accept
+
+    answer = _accept(PlannedAnswer(kind="number", value="12*13=156"))
+    assert answer.value == 156
+    assert answers_agree("12*13=156", "156")
+    assert not answers_agree("12*13=156", "0")
+
+
+def test_private_learning_overlay_does_not_change_shared_preparation_key():
+    from aigateway.protocol.problem import Problem
+    from aigateway.protocol.tutor import TutorContext
+    from aigateway.tutor.context import TeachingContext
+    from aigateway.tutor.planning import plan_key
+
+    base = TutorContext()
+    private = TeachingContext.attach(
+        base, [{"source": {"task": "private"}, "expiresAt": 9999999999}]
+    )
+    problem = Problem(id="q", stem="计算 1+1")
+    assert plan_key(problem, "grade7", base) == plan_key(problem, "grade7", private)

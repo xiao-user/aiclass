@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -73,7 +74,9 @@ class NumberAnswer(AnswerSpec):
     tolerance: float = 1e-6
 
     def can_evaluate(self, input: StudentInput) -> bool:
-        return _number_of(input) is not None
+        if isinstance(input, TextInput | NumberInput):
+            return _numeric_attempt(input.text if isinstance(input, TextInput) else input.value)[0]
+        return False
 
     def matches(self, input: StudentInput) -> bool:
         n = _number_of(input)
@@ -91,7 +94,13 @@ class ExpressionAnswer(AnswerSpec):
     expression: str
 
     def can_evaluate(self, input: StudentInput) -> bool:
-        return isinstance(input, TextInput | NumberInput)
+        if not isinstance(input, TextInput | NumberInput):
+            return False
+        text = input.text if isinstance(input, TextInput) else input.value
+        try:
+            return equivalent(text, text)
+        except MathError:
+            return False
 
     def matches(self, input: StudentInput) -> bool:
         text = input.text if isinstance(input, TextInput) else getattr(input, "value", "")
@@ -141,44 +150,49 @@ def _number_of(input: StudentInput) -> float | None:
     return None
 
 
-_TRAILING_UNIT = re.compile(r"[^0-9./\-]+$")
 _FRACTION = re.compile(r"^(-?\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)$")
-_DECIMAL = re.compile(r"^-?\d+(?:\.\d+)?$")
+_DECIMAL = re.compile(r"^[+-]?\d+(?:\.\d+)?$")
+_UNIT_TAIL = re.compile(
+    r"(?:[米厘分毫千公里元角度个人块平方立升克秒时天岁次本件只条张辆顷吨斤]+|cm|mm|km|kg|m|g|s|h)$"
+)
 
 
-# 含根号、π、乘方、乘号的数值答案（4√6、5π、2.5×10^4）：学生用符号键输入，交给 SymPy 算出数值再比。
-# 这是网关的扩展（客户端模拟服务的 answer_matcher 只认小数和分数；演示题里没有这类答案）
-_SYMBOLIC = re.compile(r"[√π^×÷·]|\\(?:sqrt|pi|frac|times|cdot|div)|sqrt|pi")
-# 末尾的单位：只认常见单位用字（米、厘、平方、元、度……），"π是什么"这样的一句话不是数
-_UNIT_TAIL = re.compile(r"[米厘分毫千公里元角度个人块平方立升克秒时天岁次本件只条张辆顷吨斤]+$")
-
-
-def _symbolic_number(text: str) -> float | None:
+def _scalar_number(text: str) -> float | None:
+    if _DECIMAL.fullmatch(text):
+        value = float(text)
+        return value if math.isfinite(value) else None
+    fraction = _FRACTION.fullmatch(text)
+    if fraction:
+        denominator = float(fraction[2])
+        return float(fraction[1]) / denominator if denominator else None
     try:
-        _, decimal = evaluate(_UNIT_TAIL.sub("", text))  # "4√6米" 去掉单位再算
+        _, value = evaluate(text)
+        return value if value is not None and math.isfinite(value) else None
     except MathError:
         return None
-    return decimal
+
+
+def _numeric_attempt(raw: str) -> tuple[bool, float | None]:
+    text = _UNIT_TAIL.sub("", normalize_answer(raw).strip("$"))
+    if not text or len(text) > 200:
+        return False, None
+    parts = text.split("=")
+    # A variable label may precede a numeric result, but every calculation must agree.
+    if len(parts) > 1 and re.fullmatch(r"[a-z]", parts[0]):
+        parts = parts[1:]
+    if len(parts) > 8:
+        return False, None
+    values = [_scalar_number(part) for part in parts]
+    if not values or any(value is None for value in values):
+        return False, None
+    if any(not math.isclose(value, values[-1], rel_tol=1e-9, abs_tol=1e-9) for value in values):
+        return True, None  # Parsed, contradictory calculation: a real wrong answer.
+    return True, values[-1]
 
 
 def parse_student_number(raw: str) -> float | None:
-    """解析学生输入的数字：支持全角字符、负号、小数、分数（3/4）、带单位（96元），
-    以及带根号、π、乘方的写法（4√6、5π、2.5×10^4）。"""
-    normalized = normalize_answer(raw)
-    if _SYMBOLIC.search(normalized):
-        value = _symbolic_number(normalized)
-        if value is not None:
-            return value
-    s = _TRAILING_UNIT.sub("", normalized)
-    if not s:
-        return None
-    fraction = _FRACTION.match(s)
-    if fraction:
-        denominator = float(fraction.group(2))
-        return None if denominator == 0 else float(fraction.group(1)) / denominator
-    if not _DECIMAL.match(s):
-        return None
-    return float(s)
+    """Numeric answer or verified calculation; never extract an unchecked final digit."""
+    return _numeric_attempt(raw)[1]
 
 
 def normalize_answer(raw: str) -> str:

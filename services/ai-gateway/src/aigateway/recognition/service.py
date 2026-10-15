@@ -18,10 +18,11 @@ from pydantic import BaseModel, Field
 
 from ..bank import QuestionBank
 from ..content import KnowledgePoint
+from ..education.policy import LEARNING_RULES, student_content
 from ..harness import Harness, Trace
 from ..harness.models.base import ChatMessage, ModelUnavailableError, Tier
 from ..harness.runtime import SkillError
-from ..harness.skill import Skill, student_content
+from ..harness.skill import Skill
 from ..protocol.base import Grade
 from ..protocol.problem import (
     PageImage,
@@ -241,6 +242,7 @@ class ClassifyInput:
 
 
 CLASSIFY_SKILL = Skill[ClassifyInput, ClassifyResult](
+    policies=(LEARNING_RULES,),
     name="problem.classify",
     tier=Tier.light,
     instructions="为每道初中数学题选出 1～3 个知识点。只能从给出的知识点目录中选 ID，按相关程度排序。",

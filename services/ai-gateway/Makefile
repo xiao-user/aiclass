@@ -3,7 +3,7 @@ PORT ?= 8787
 OCR ?=
 EXTRAS := $(if $(OCR),--extra ocr,)
 
-.PHONY: setup dev test lint format check eval review docker-build
+.PHONY: setup dev test lint format check eval eval-tutor review docker-build
 
 setup:  ## 安装依赖
 	uv sync $(EXTRAS)
@@ -32,3 +32,6 @@ review:  ## 看最近的人工复核队列（AI 没把握、和题库答案对�
 
 docker-build:  ## 构建部署用的镜像（上下文是仓库根目录）；OCR=1 同时装 PaddleOCR
 	docker build -f Dockerfile -t aiclass-gateway $(if $(OCR),--build-arg OCR=1,) ../..
+
+eval-tutor:  ## Synthetic multi-turn tutor evaluation (uses configured models)
+	uv run python -m aigateway.evals.tutor $(ARGS)

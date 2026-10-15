@@ -237,3 +237,65 @@ def test_offline_script_is_a_single_reading_step(content_dir, clock):
     assert start.awaiting.kind == AwaitingKind.text
     done = engine.plan(TextInput(text="已知进价，求标价"))
     assert done.phase == TutorPhase.completed
+
+
+def test_route_away_and_back_preserves_attempts_and_hint_unlocks(engine_for):
+    engine = engine_for("demo-discount")
+    _, s2, s3, _ = engine.script.steps
+    engine.select_resource(s2)
+    engine.plan(HINT)
+    engine.plan(number("64"))
+    engine.select_resource(s3)
+    engine.select_resource(s2)
+    saved = engine.export_state()
+    assert saved["attempts_in_step"] == 1 and saved["hint_level"] == 1
+    assert engine.plan(HINT).hint.used_level == 2
+    # 经原有顺序推进后，再选择这个资源也不能重置提示。
+    engine.plan(number("96"))
+    engine.select_resource(s2)
+    assert engine.export_state()["hint_level"] == 2
+    assert engine.export_state()["attempts_in_step"] == 1
+
+
+def test_inserting_micro_question_while_on_final_resets_only_new_resource(engine_for):
+    from dataclasses import replace
+
+    from aigateway.tutor.script import ScriptStep
+
+    engine = engine_for("demo-discount")
+    final = engine.script.steps[-1]
+    engine.select_resource(final)
+    engine.plan(HINT)
+    engine.plan(number("76.8"))
+    micro = replace(engine.script.steps[1], id="micro", phase=TutorPhase.strategy)
+    engine.select_resource(micro)
+    assert engine.step.id == "micro"
+    assert engine.export_state()["hint_level"] == 0
+    assert engine.export_state()["attempts_in_step"] == 0
+    engine.select_resource(final)
+    assert engine.export_state()["hint_level"] == 1
+    assert engine.export_state()["attempts_in_step"] == 1
+    assert engine.plan(HINT).hint.used_level == 2
+    assert isinstance(micro, ScriptStep)
+
+
+def test_adaptive_checkpoint_rolls_back_new_resources_and_all_decisions(engine_for):
+    from dataclasses import replace
+
+    engine = engine_for("demo-discount")
+    checkpoint = engine.checkpoint()
+    engine.select_resource(replace(engine.script.steps[1], id="micro"))
+    engine.teaching.generated = 1
+    engine.teaching.decisions.append({"source": "model"})
+    checkpoint()
+    assert not engine.teaching.decisions and engine.teaching.generated == 0
+    assert "micro" not in {step.id for step in engine.script.steps}
+    assert engine.step.id == "s1"
+
+
+def test_adaptive_jump_protects_unanswered_resources_before_current_index(engine_for):
+    engine = engine_for("demo-discount")
+    engine.teaching.calls = 1
+    engine.select_resource(engine.script.steps[-1])
+    protected = {answer.label for answer in engine.protected_answers()}
+    assert "step:s2" in protected and "step:s3" in protected and "final" in protected

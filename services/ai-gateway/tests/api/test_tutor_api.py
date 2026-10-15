@@ -90,11 +90,9 @@ async def test_restore_rebuilds_session_after_gateway_restart(settings):
     async with client_for(app) as client:
         await client.post("/v1/tutor/sessions", json=start_body())
         await turn(client, "s1", {"type": "choice", "key": "b"})
-    # 网关重启：会话丢失
+    # 网关重启：优先恢复已提交检查点，无需客户端重放历史
     restarted = create_app(settings, router=ModelRouter({}))
     async with client_for(restarted) as client:
-        lost = await turn(client, "s1", {"type": "number", "value": "96"})
-        assert lost[0][0] == "error" and lost[0][1]["code"] == "session_not_found"
         body = {
             "problem": DISCOUNT,
             "context": {"grade": "grade7", "textbook": "pep", "hintStrictness": "standard"},

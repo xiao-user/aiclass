@@ -15,7 +15,8 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from .blocks import BlockEvent, BlockStreamParser, GuardHit, SentenceGate
+from .blocks import BlockCodec, BlockEvent, BlockStreamParser, GuardHit, SentenceGate
+from .execution import current_execution
 from .guards import GuardContext
 from .models.base import (
     ChatMessage,
@@ -29,6 +30,7 @@ from .models.base import (
     Usage,
 )
 from .models.router import ModelRouter
+from .progress import activity
 from .skill import Skill
 from .tools.base import ToolRegistry
 from .tracing import Trace
@@ -56,6 +58,8 @@ class Harness:
     # ------------------------------------------------------------ 结构化输出
 
     async def run(self, skill: Skill[In, Out], data: In, *, trace: Trace | None = None) -> Out:
+        if scope := current_execution():
+            scope.skill(skill.name)
         assert skill.output is not None, f"{skill.name} 没有声明输出结构"
         trace = trace or Trace(skill.name)
         model = self._model(skill, trace)
@@ -84,15 +88,21 @@ class Harness:
                 if calls:
                     messages.append(ChatMessage(role="assistant", tool_calls=calls))
                     for call in calls:
-                        with trace.span("tool", call.name, arguments=call.arguments) as span:
-                            result = await self.tools.call(call.name, call.arguments)
+                        with (
+                            activity(skill.name, "tool", tool=call.name),
+                            trace.span("tool", call.name, arguments=call.arguments) as span,
+                        ):
+                            result = await self.tools.call(
+                                call.name, call.arguments, allowed=skill.tools
+                            )
                             span.attrs["result"] = result[:500]
                         messages.append(
                             ChatMessage(role="tool", content=result, tool_call_id=call.id)
                         )
                     continue
                 try:
-                    output = skill.output.model_validate_json(_strip_fence(text))
+                    with activity(skill.name, "validation"):
+                        output = skill.output.model_validate_json(_strip_fence(text))
                 except ValidationError as error:
                     trace.event("step", "invalid_output", errors=str(error)[:500])
                     if repairs >= skill.max_repairs:
@@ -124,19 +134,26 @@ class Harness:
         *,
         id_prefix: str,
         guard_context: GuardContext,
+        codec: BlockCodec,
         trace: Trace | None = None,
     ) -> AsyncIterator[BlockEvent]:
         """产出 BlockOpened / BlockText / BlockClosed / BlockRejected。策略命中记录在追踪里。"""
+        if scope := current_execution():
+            scope.skill(skill.name)
+            scope.charge(model_calls=1, output_tokens=skill.max_tokens)
         trace = trace or Trace(skill.name)
         model = self._model(skill, trace)
         messages = [ChatMessage.system(skill.system_prompt()), *skill.build_messages(data)]
-        parser = BlockStreamParser(id_prefix)
-        gate = SentenceGate(skill.guards, guard_context)
+        parser = BlockStreamParser(id_prefix, codec)
+        gate = SentenceGate(skill.guards, guard_context, codec)
         request = ChatRequest(
-            messages=messages, temperature=skill.temperature, max_tokens=skill.max_tokens
+            messages=messages,
+            temperature=skill.temperature,
+            max_tokens=skill.max_tokens,
+            reasoning_effort=skill.reasoning_effort,
         )
         try:
-            with trace.span("model", model.name) as span:
+            with activity(skill.name, "model"), trace.span("model", model.name) as span:
                 async for chunk in model.stream(request):
                     if isinstance(chunk, TextDelta):
                         for event in parser.feed(chunk.text):
@@ -162,7 +179,7 @@ class Harness:
 
     def _model(self, skill: Skill, trace: Trace) -> ChatModel:
         try:
-            return self.router.get(skill.tier)
+            return self.router.get(skill.tier, first_chunk_s=skill.first_chunk_timeout_s)
         except ModelUnavailableError:
             trace.finish("model unavailable")
             raise
@@ -176,16 +193,19 @@ class Harness:
         trace: Trace,
         step: int,
     ) -> tuple[str, list[ToolCall]]:
+        if scope := current_execution():
+            scope.charge(model_calls=1, output_tokens=skill.max_tokens)
         request = ChatRequest(
             messages=messages,
             tools=tools,
             temperature=skill.temperature,
             max_tokens=skill.max_tokens,
             json_mode=tools is None,
+            reasoning_effort=skill.reasoning_effort,
         )
         parts: list[str] = []
         calls: list[ToolCall] = []
-        with trace.span("model", model.name, step=step) as span:
+        with activity(skill.name, "model"), trace.span("model", model.name, step=step) as span:
             async for chunk in model.stream(request):
                 if isinstance(chunk, TextDelta):
                     parts.append(chunk.text)

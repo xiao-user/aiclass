@@ -262,14 +262,16 @@ class ModelRouter:
     def available(self, tier: Tier) -> bool:
         return bool(self._models(tier))
 
-    def get(self, tier: Tier) -> ChatModel:
+    def get(self, tier: Tier, *, first_chunk_s: float | None = None) -> ChatModel:
         models = self._models(tier)
         if not models:
             raise ModelUnavailableError(f"no model configured for tier {tier}")
         return FallbackModel(
             models,
             tier=tier,
-            first_chunk_s=self._first_chunk_s.get(tier, 0.0),
+            first_chunk_s=self._first_chunk_s.get(tier, 0.0)
+            if first_chunk_s is None
+            else first_chunk_s,
             health=self.health,
             meter=self.meter,
         )

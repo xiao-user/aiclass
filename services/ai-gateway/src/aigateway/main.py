@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from .api import admin, client, practice, problems, recognitions, tutor
+from .api import admin, client, learning, practice, problems, recognitions, tutor
 from .api.errors import install_error_handlers
 from .bank import (
     FIGURES_DIR,
@@ -195,6 +195,7 @@ def create_app(
     app = FastAPI(title="AI 学习机网关", version="0.1.0")
     app.state.container = container
     install_error_handlers(app)
+    app.include_router(learning.router)
     app.include_router(tutor.router)
     app.include_router(problems.router)
     app.include_router(practice.router)

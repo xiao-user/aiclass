@@ -102,6 +102,7 @@ class ChatRequest:
     temperature: float = 0.3
     max_tokens: int | None = None
     json_mode: bool = False
+    reasoning_effort: str | None = None
 
     @property
     def has_images(self) -> bool:

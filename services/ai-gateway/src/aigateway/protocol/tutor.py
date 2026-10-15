@@ -6,6 +6,7 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field, TypeAdapter
 
+from ..harness.progress import RunActivity
 from .base import (
     AwaitingKind,
     ErrorCause,
@@ -115,10 +116,20 @@ class ConversationMessage(Wire):
     content: str = Field(max_length=1200)
 
 
+class InitialAttempt(Wire):
+    kind: Literal["choice", "number", "expression"]
+    value: str = Field(min_length=1, max_length=1200)
+    reported_correct: bool | None = None
+    hints_used: int = Field(default=0, ge=0, le=4)
+
+
 class TutorContext(Wire):
     grade: Grade = Grade.grade7
     textbook: TextbookEdition = TextbookEdition.pep
     hint_strictness: HintStrictness = HintStrictness.standard
+    teaching_policy_version: Literal[0, 1] = 0
+    initial_attempt: InitialAttempt | None = None
+    practice_hints_used: int = Field(default=0, ge=0, le=4)
     weak_knowledge_point_ids: list[str] = []
     knowledge_states: list[KnowledgeState] = Field(default_factory=list, max_length=12)
     recent_error_causes: list[ErrorCause] = Field(default_factory=list, max_length=5)
@@ -135,6 +146,7 @@ class StartSessionRequest(Wire):
 
 class SendInputRequest(Wire):
     input: StudentInput
+    event_id: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class RestoreSessionRequest(Wire):
@@ -158,6 +170,7 @@ class StatusEvent(Wire):
     event: ClassVar[str] = "status"
     turn_id: str
     text: str
+    activity: RunActivity | None = None
 
 
 class BlockStarted(Wire):

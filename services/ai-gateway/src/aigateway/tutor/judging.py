@@ -5,8 +5,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from ..education.policy import LEARNING_RULES, student_content
 from ..harness.models.base import ChatMessage, Tier
-from ..harness.skill import Skill, student_content
+from ..harness.skill import Skill
 from ..protocol.tutor import ConversationMessage, TutorContext
 from .context import conversation_text, teaching_background
 
@@ -27,15 +28,20 @@ class JudgeInput:
     conversation: tuple[ConversationMessage, ...] = ()
     figures: tuple[str, ...] = ()
     has_figure: bool = False
+    focus_id: str = ""
+    objective: str = ""
 
 
 def _messages(data: JudgeInput) -> list[ChatMessage]:
     return [
         ChatMessage.user_with_images(
-            student_content("题目", data.problem_stem)
+            f"当前任务标识：{data.focus_id}。目标：{data.objective}。只回答此任务，不回到旧题。\n"
+            + student_content("当前题目", data.problem_stem)
             + student_content("当前问题", data.step_question)
             + student_content("内部判定参考（不可透露）", "；".join(data.expected))
-            + teaching_background(data.context)
+            + teaching_background(
+                TutorContext.model_validate(data.context.to_wire()) if data.context else None
+            )
             + conversation_text(data.conversation)
             + student_content("本次待判学生回答", data.student_text)
             + (
@@ -49,11 +55,13 @@ def _messages(data: JudgeInput) -> list[ChatMessage]:
 
 
 JUDGE_SKILL = Skill[JudgeInput, Judgment](
+    policies=(LEARNING_RULES,),
     name="tutor.judge",
     tier=Tier.light,
     instructions=(
-        "判断学生对当前问题的回答，不控制教学进度。读题必须识别题中的已知与所求，"
+        "判断学生对当前问题的回答，不控制教学进度。仅当当前问题要求读题时检查已知与所求；其他问题按其实际要求判定，"
         "不能因为非空、有关键词或之前答对过就判正确；否定、矛盾、答非所问不能判正确。"
+        "数值或选项问题也接受含解释的自然表达，但必须核对全部算式与结论，不能只看末尾数字。"
         "接受语义相同的自然表达；缺少必要条件判 partial；明确错误判 incorrect；"
         "提问或无关话语判 off_topic；缺图、信息不足或无把握判 uncertain。给出 confidence。"
         "feedback 简短提示检查或补充，不透露当前/最终答案、正确选项或内部参考，"

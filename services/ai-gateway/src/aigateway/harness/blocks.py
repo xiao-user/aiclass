@@ -8,15 +8,13 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 from pydantic import ValidationError
 
-from ..protocol.blocks import STREAMABLE_TYPES, TUTOR_BLOCK
 from .guards import GuardContext, OutputGuard, run_output_guards
 
 _OPEN = re.compile(r"<block\s+([^>]*)>")
@@ -45,7 +43,7 @@ class BlockText:
 @dataclass(frozen=True)
 class BlockClosed:
     block_id: str
-    block: Any  # 协议中的 TutorBlock
+    block: Any  # Built by the injected domain codec
 
 
 @dataclass(frozen=True)
@@ -59,10 +57,18 @@ class BlockRejected:
 BlockEvent = BlockOpened | BlockText | BlockClosed | BlockRejected
 
 
+class BlockCodec(Protocol):
+    streamable_types: frozenset[str] | set[str]
+
+    def build(self, opened: BlockOpened, body: str) -> Any: ...
+    def with_text(self, block: Any, text: str) -> Any: ...
+
+
 class BlockStreamParser:
     """增量解析标签格式。标签外的文字（模型的多余说明）直接丢弃。"""
 
-    def __init__(self, id_prefix: str) -> None:
+    def __init__(self, id_prefix: str, codec: BlockCodec) -> None:
+        self._codec = codec
         self._id_prefix = id_prefix
         self._counter = 0
         self._buffer = ""
@@ -123,29 +129,9 @@ class BlockStreamParser:
         self._current = None
         body = "".join(self._body).strip()
         try:
-            return BlockClosed(opened.block_id, build_block(opened, body))
+            return BlockClosed(opened.block_id, self._codec.build(opened, body))
         except (ValueError, ValidationError) as error:
             return BlockRejected(opened.block_id, str(error))
-
-
-def build_block(opened: BlockOpened, body: str) -> Any:
-    data: dict[str, Any] = {"id": opened.block_id, "type": opened.block_type}
-    if opened.block_type in STREAMABLE_TYPES:
-        if not body:
-            raise ValueError("empty block")
-        data["markdown"] = body
-        if opened.block_type == "hint":
-            data["level"] = int(opened.attrs.get("level", "1"))
-        if opened.block_type == "feedback":
-            data["tone"] = opened.attrs.get("tone", "neutral")
-    else:
-        payload = json.loads(body) if body else {}
-        if not isinstance(payload, dict):
-            raise ValueError("block body must be a JSON object")
-        data |= payload
-        data["id"] = opened.block_id
-        data["type"] = opened.block_type
-    return TUTOR_BLOCK.validate_python(data)
 
 
 # ---- 按句审核 ----
@@ -169,7 +155,8 @@ class GuardHit:
 class SentenceGate:
     """可流式块的文字按句缓冲，每句过策略后才放出；块结束时用放行后的文字重建整块。"""
 
-    def __init__(self, guards: Sequence[OutputGuard], ctx: GuardContext) -> None:
+    def __init__(self, guards: Sequence[OutputGuard], ctx: GuardContext, codec: BlockCodec) -> None:
+        self._codec = codec
         self._guards = guards
         self._ctx = ctx
         self._open: dict[str, GuardedBlock] = {}
@@ -177,7 +164,7 @@ class SentenceGate:
 
     def process(self, event: BlockEvent) -> Iterator[BlockEvent | GuardHit]:
         match event:
-            case BlockOpened(block_type=kind) if kind in STREAMABLE_TYPES:
+            case BlockOpened(block_type=kind) if kind in self._codec.streamable_types:
                 self._open[event.block_id] = GuardedBlock(event)
                 yield event
             case BlockText(block_id=block_id, text=text) if block_id in self._open:
@@ -191,7 +178,7 @@ class SentenceGate:
                 if not released:
                     yield BlockRejected(block_id, "all sentences blocked")
                     return
-                yield BlockClosed(block_id, event.block.model_copy(update={"markdown": released}))
+                yield BlockClosed(block_id, self._codec.with_text(event.block, released))
             case BlockText():
                 # 非流式块的 JSON 正文不逐段推送
                 return

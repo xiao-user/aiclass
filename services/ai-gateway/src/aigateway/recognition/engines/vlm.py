@@ -8,7 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ...harness.guards import KeywordModeration
+from ...education.guards import KeywordModeration
+from ...education.policy import LEARNING_RULES
 from ...harness.models.base import ChatMessage, Tier
 from ...harness.skill import Skill
 from ...protocol.base import ProblemType
@@ -63,6 +64,7 @@ def _read_messages(data: ReadInput) -> list[ChatMessage]:
 
 
 READ_SKILL = Skill[ReadInput, ReadResult](
+    policies=(LEARNING_RULES,),
     name="recognition.read",
     tier=Tier.vision,
     instructions=READ_INSTRUCTIONS,

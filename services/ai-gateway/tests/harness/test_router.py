@@ -272,3 +272,18 @@ async def test_a_model_that_recovers_leaves_the_report():
     router2 = ModelRouter({Tier.light: [flaky.__class__(["再来"], name="ok:model")]})
     await drain(router2.get(Tier.light), REQUEST)
     assert router2.health.report() == {}
+
+
+async def test_first_chunk_override_is_per_request_and_does_not_relax_other_calls():
+    class Delayed:
+        name = "slow:valid"
+
+        async def stream(self, request):
+            await asyncio.sleep(0.04)
+            yield TextDelta("primary")
+
+    router = ModelRouter(
+        {Tier.light: [Delayed(), ScriptedModel(["backup"])]}, first_chunk_s={Tier.light: 0.01}
+    )
+    assert await text_of(router.get(Tier.light, first_chunk_s=0.2)) == "primary"
+    assert await text_of(router.get(Tier.light)) == "backup"

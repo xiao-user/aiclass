@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ..harness.guards import AnswerLeakGuard, KeywordModeration
+from ..education.guards import AnswerLeakGuard, GuardContext, KeywordModeration, ProtectedAnswer
+from ..education.policy import LEARNING_RULES, student_content
 from ..harness.models.base import ChatMessage, Tier
-from ..harness.skill import Skill, student_content
+from ..harness.skill import Skill
 from ..harness.tools.mathtools import MathError, evaluate
 from ..protocol.base import AwaitingKind, ErrorCause, ProblemType, TutorPhase
 from ..protocol.problem import Problem, ProblemOption
@@ -22,6 +24,7 @@ from .answers import (
     ExpressionAnswer,
     NumberAnswer,
     TextAnswer,
+    parse_student_number,
 )
 from .context import conversation_text, teaching_background
 from .script import ScriptMistake, ScriptStep, ScriptSummary, ScriptVariant, TutorScript
@@ -98,6 +101,12 @@ class LessonPlan(_ModelOutput):
         default=None,
         description="最终答案的数值或式子，用于程序验算，例如 120；选择题填正确选项的 key（小写字母）",
     )
+    final_values: list[str] | None = Field(
+        default=None,
+        min_length=2,
+        max_length=8,
+        description="Multi-part original: all answers in subquestion order, without labels or units; single-part omit.",
+    )
     summary_title: str = Field(description="方法卡标题，例如：打折销售问题")
     method_points: list[str] = Field(min_length=1, max_length=4)
     likely_error_cause: ErrorCause | None = None
@@ -147,8 +156,11 @@ class PlanInput:
 PLAN_INSTRUCTIONS = """\
 你是初中数学教研老师，为一道题设计"一步步引导学生自己做出来"的讲题脚本。
 要求：
-1. 第一步"读懂题意"已经由系统完成，你从"找思路"开始设计 2～5 步，最后一步（phase=answer）问最终答案。
-2. 每一步只问一件事；能用选择题（choice）或填一个数（number）的，就不要用 text。
+1. 为当前题设计 2～5 个可独立使用的教学资源，phase 为 strategy/solve，最后一个（phase=answer）验证原题最终答案。
+   不假设已经读题，也不强制从已知/未知开始；按该题真正需要的概念、推理与典型误解设计问题。
+   这些是供教学 Agent 选择的资源，不是必须依次执行的课程。
+2. 中间资源每一步只问一件事；能用选择题（choice）或填一个数（number）的，就不要用 text。
+   原题有多个小问时，final_values按小问顺序写全所有核验值（不带编号和单位），final_answer完整写全部结论；最后一个资源用text让学生写出全部小问，不能只验证最后一问，也不能改成猜选项。
 3. question 里不能出现这一步的答案；hints 从浅到深，最后一级可以给出这一步的完整解答。
 4. 数值答案必须精确。不确定时调用 calc 或 solve 工具验算。
 5. mistakes 写学生最常见的错误答案（例如用错了基准量），feedback 指出错在哪里但不给正确结果。
@@ -169,6 +181,12 @@ def _plan_messages(data: PlanInput) -> list[ChatMessage]:
         reference = (
             f"\n[参考解答开始]\n参考答案：{data.reference.answer}\n{analysis}[参考解答结束]\n"
         )
+    parts = subquestion_count(problem)
+    part_note = (
+        f"\n本题有{parts}个小问，必须提供恰好{parts}项final_values，按小问顺序写全各项答案。\n"
+        if parts > 1
+        else ""
+    )
     return [
         ChatMessage.user_with_images(
             f"年级：{data.grade}\n"
@@ -177,6 +195,7 @@ def _plan_messages(data: PlanInput) -> list[ChatMessage]:
             + _figure_note(problem, data.figures)
             + teaching_background(data.context)
             + reference
+            + part_note
             + (f"\n{data.feedback}\n" if data.feedback else ""),
             data.figures,
         )
@@ -199,6 +218,7 @@ def _figure_note(problem: Problem, attached: tuple[str, ...]) -> str:
 
 
 PLAN_SKILL = Skill[PlanInput, LessonPlan](
+    policies=(LEARNING_RULES,),
     name="tutor.plan",
     tier=Tier.reasoning,
     instructions=PLAN_INSTRUCTIONS,
@@ -221,12 +241,21 @@ class SolveResult(_ModelOutput):
         default=None, description="最终答案的数值或式子；选择题填正确选项的 key（小写字母）"
     )
 
+    final_values: list[str] | None = Field(
+        default=None,
+        min_length=2,
+        max_length=8,
+        description="Multi-part original: all answers in subquestion order, without labels or units; single-part omit.",
+    )
+
 
 SOLVE_SKILL = Skill[PlanInput, SolveResult](
+    policies=(LEARNING_RULES,),
     name="problem.solve",
     tier=Tier.verify,
     instructions="独立解出这道初中数学题，给出最终答案。可以调用 calc、solve 工具验算。"
-    "选择题的 final_value 填正确选项的 key（小写字母），其他题填数值或式子。",
+    "选择题的 final_value 填正确选项的 key（小写字母），其他题填数值或式子。"
+    "多小问用final_values按小问顺序填写所有数值或式子，不带编号和单位；final_answer写全所有小问的结论。",
     build_messages=_plan_messages,
     output=SolveResult,
     tools=("calc", "solve"),
@@ -244,8 +273,20 @@ class PlanError(ValueError):
     pass
 
 
+def subquestion_count(problem: Problem) -> int:
+    # Numbered statements inside original choice options are not subquestions.
+    if problem.type == ProblemType.choice or problem.options:
+        return 1
+    # Explicit original subquestions, not the generated teaching resources.
+    markers = {int(n) for n in re.findall(r"[（(]\s*([1-8])\s*[)）](?=\s*[^+*/=])", problem.stem)}
+    return len(markers) if len(markers) > 1 and markers == set(range(1, len(markers) + 1)) else 1
+
+
 def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
     """把模型的备课结果转成讲题脚本，同时做程序校验（数值能算、选项存在）。"""
+    parts = subquestion_count(problem)
+    if parts > 1 and len(plan.final_values or []) != parts:
+        raise PlanError("Every original subquestion needs an ordered verification value")
     last = len(plan.steps) - 1
     steps = [
         _step(
@@ -259,6 +300,98 @@ def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
         )
         for i, s in enumerate(plan.steps)
     ]
+    if plan.final_values:
+        final = plan.steps[-1]
+        steps[-1] = _step(
+            f"p{last + 1}",
+            TutorPhase.answer,
+            "请完整写出这道题各小问的答案，我来一起核对。",
+            PlannedAnswer(kind="text", value=plan.final_answer),
+            final.hints,
+            [],
+            final.on_correct,
+        )
+    if (
+        not plan.final_values
+        and not problem.options
+        and problem.type != ProblemType.choice
+        and plan.steps[-1].answer.kind == "choice"
+    ):
+        final = plan.steps[-1]
+        value = plan.final_value
+        if not value or value.lower() == final.answer.value.lower():
+            option = next(
+                (
+                    c.text
+                    for c in final.answer.choices
+                    if c.key.lower() == final.answer.value.lower()
+                ),
+                "",
+            )
+            try:
+                _, decimal = evaluate(option)
+                if decimal is None:
+                    raise MathError("not a numeric option")
+            except MathError as error:
+                raise PlanError(
+                    "Final verification requires an original result, not yes/no"
+                ) from error
+            value = option
+        try:
+            answer = PlannedAnswer(kind="number", value=value)
+            accept = _accept(answer)
+            if isinstance(accept, ExpressionAnswer):
+                from ..harness.tools.mathtools import to_expr
+
+                to_expr(value)
+            elif not isinstance(accept, NumberAnswer):
+                raise ValueError("not a numeric or expression answer")
+        except (ValueError, MathError) as error:
+            raise PlanError(
+                "Original answer cannot be replaced with yes/no confirmation"
+            ) from error
+        hints = list(final.hints)
+        context = GuardContext(
+            protected=[ProtectedAnswer("final", (value,))], public_text=problem.stem
+        )
+        for i in range(min(3, len(hints))):
+            if AnswerLeakGuard().check(hints[i], context).action != "allow":
+                hints[i] = (
+                    "\u5148\u6838\u5bf9\u9898\u76ee\u8981\u6c42\u7684\u6700\u7ec8\u91cf\uff0c\u518d\u68c0\u67e5\u4f60\u7684\u8ba1\u7b97\u3002"
+                )
+        steps[-1] = _step(
+            f"p{last + 1}",
+            TutorPhase.answer,
+            "\u8bf7\u63d0\u4ea4\u8fd9\u9053\u9898\u7684\u6700\u7ec8\u7b54\u6848\uff0c\u6211\u6765\u6838\u5bf9\u3002",
+            answer,
+            hints,
+            final.mistakes,
+            final.on_correct,
+        )
+    final_step = steps[-1]
+    values = tuple(plan.final_values or ([plan.final_value] if plan.final_value else []))
+    guard_context = GuardContext(
+        protected=[
+            *([ProtectedAnswer("final", values)] if values else []),
+            ProtectedAnswer("final-step", final_step.accept.protected_values()),
+        ],
+        public_text=problem.stem,
+    )
+    question = "\n".join(b.get("markdown", "") for b in final_step.ask)
+    if AnswerLeakGuard().check(question, guard_context).action != "allow":
+        # A verification prompt must not supply its own answer, even a single digit.
+        steps[-1] = ScriptStep(
+            id=final_step.id,
+            phase=final_step.phase,
+            ask=[{"type": "question", "markdown": "请提交这道题的最终答案，我来核对。"}],
+            awaiting=final_step.awaiting,
+            accept=final_step.accept,
+            mistakes=final_step.mistakes,
+            hints=final_step.hints,
+            on_correct=final_step.on_correct,
+            on_wrong=final_step.on_wrong,
+            rephrase=final_step.rephrase,
+        )
     variant = None
     if plan.variant is not None:
         v = plan.variant
@@ -358,10 +491,7 @@ def _accept(answer: PlannedAnswer) -> AnswerSpec:
     value = answer.value.strip()
     match answer.kind:
         case "number":
-            try:
-                _, decimal = evaluate(value)
-            except MathError as error:
-                raise PlanError(f"数值答案无法计算：{value}") from error
+            decimal = parse_student_number(value)
             if decimal is None:
                 raise PlanError(f"数值答案不是一个数：{value}")
             return NumberAnswer(decimal, tolerance=max(1e-6, abs(decimal) * 1e-4))
@@ -402,7 +532,7 @@ def _awaiting(answer: PlannedAnswer) -> AwaitingInput:
 
 @dataclass(frozen=True)
 class RespondInput:
-    situation: Literal["cannot_evaluate", "rephrase", "scaffold"]
+    situation: Literal["cannot_evaluate", "rephrase", "scaffold", "teach"]
     problem_stem: str
     step_question: str
     step_hints: tuple[str, ...]
@@ -411,6 +541,10 @@ class RespondInput:
     has_figure: bool = False  # 这道题有配图（回应学生的模型看不到图）
     context: TutorContext | None = None
     conversation: tuple[ConversationMessage, ...] = ()
+    teaching_brief: str = ""
+    focus_id: str = ""
+    objective: str = ""
+    figures: tuple[str, ...] = ()
 
 
 RESPOND_INSTRUCTIONS = """\
@@ -419,6 +553,7 @@ RESPOND_INSTRUCTIONS = """\
 - cannot_evaluate：学生在这一步说了一句话（可能是提问、困惑或无关的话）。先用一两句话回应他；
   如果他问概念，就解释概念但不要算出结果；然后把他引回这一步的问题。
 - rephrase：学生没听懂这一步。换一种更容易懂的说法重新问，可以举生活中的例子，但不能给出结果。
+- teach：已按真实作答选好了下一问。只用1～2句针对学生当前想法的反馈或概念说明，不写问题、不复述选项、不代算；问题由程序随后单独显示。没有已确认判题时，不说学生答对了。不要重复欢迎语或已知/所求的固定开场。
 - scaffold：学生连续答错，结合刚才的错误与已确认薄弱点，拆小当前问题或解释前置概念，再回到当前问题；不替学生算，不更改步骤和选项。
 结合已完成对话避免重复学生已经理解的解释；学情只调整讲法，不代替判题，不宣称已掌握或已加入复习。
 只用下面的标签输出 1～3 个块，不要输出其他内容：
@@ -436,21 +571,28 @@ def _respond_messages(data: RespondInput) -> list[ChatMessage]:
     }.get(data.awaiting.kind, "一句话")
     hints = "\n".join(f"L{i + 1}：{h}" for i, h in enumerate(data.step_hints)) or "（无）"
     return [
-        ChatMessage.user(
-            f"情况：{data.situation}\n"
-            + student_content("题目", data.problem_stem)
-            + ("（这道题配有图，你看不到：不要描述图里的内容。）\n" if data.has_figure else "")
+        ChatMessage.user_with_images(
+            f"情况：{data.situation}\n当前任务标识：{data.focus_id}。目标：{data.objective}。只围绕当前题，不回到旧题。\n"
+            + student_content("本轮教学安排（仅用于组织反馈）", data.teaching_brief)
+            + student_content("当前题目", data.problem_stem)
+            + (
+                "（当前题配有图但未能提供图片：不要推测图中条件。）\n"
+                if data.has_figure and not data.figures
+                else ""
+            )
             + f"当前这一步的问题：{data.step_question}\n"
             f"这一步期望学生回答：{expect}\n"
             f"这一步的提示（从浅到深，不要超过 L1 的程度）：\n{hints}\n\n"
             + teaching_background(data.context)
             + conversation_text(data.conversation)
-            + student_content("学生说", data.student_text)
+            + student_content("学生说", data.student_text),
+            data.figures,
         )
     ]
 
 
 RESPOND_SKILL = Skill[RespondInput, BaseModel](
+    policies=(LEARNING_RULES,),
     name="tutor.respond",
     tier=Tier.light,
     instructions=RESPOND_INSTRUCTIONS,
@@ -458,6 +600,43 @@ RESPOND_SKILL = Skill[RespondInput, BaseModel](
     guards=(KeywordModeration(), AnswerLeakGuard()),
     temperature=0.5,
     max_tokens=600,
+    first_chunk_timeout_s=15.0,
+)
+
+
+class _TeachingNarrativeGuard:
+    name = "teaching_narrative"
+
+    def check(self, sentence, context):
+        from ..harness.guards import GuardResult
+
+        checked = AnswerLeakGuard().check(sentence, context)
+        if sentence.rstrip().endswith(("?", "？")) or checked.action != "allow":
+            return GuardResult(
+                "block",
+                "",
+                self.name,
+                "questions and protected answers belong to verified resources",
+            )
+        return GuardResult.allow(sentence)
+
+
+TEACHING_RESPONSE_SKILL = Skill[RespondInput, BaseModel](
+    policies=(LEARNING_RULES,),
+    name="tutor.explain",
+    tier=Tier.light,
+    instructions="""你是耐心的初中数学老师，正在回应学生刚才这一次作答或困惑。
+本轮教学安排和待答问题已经由教学Agent选定并核验。只写紧扣当前想法的1～2句简短反馈或概念说明。
+直接进入具体内容，不说‘好的/我们开始/我们一起来’等开场，不套用已知/未知、读题、列式的固定步骤。
+不自行判断答对与否，不声称已掌握；没有已确认反馈时，用中性概念说明。
+不写问句，不重复问题或选项，不列计算步骤，不给出当前问题与原题的答案；程序随后会显示已核验的问题。
+最多L1方向；只写与当前这一步有关的概念，学生已理解的部分不重复。
+只输出 <block type="text">简短讲解</block>，不要输出其他块、JSON、内部推理或教学安排标题。""",
+    build_messages=_respond_messages,
+    guards=(KeywordModeration(), _TeachingNarrativeGuard()),
+    temperature=0.3,
+    max_tokens=220,
+    first_chunk_timeout_s=15.0,
 )
 
 

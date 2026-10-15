@@ -15,7 +15,9 @@ class _EmptyStream:
         raise StopAsyncIteration
 
 
-async def _request_kwargs(model: OpenAICompatibleModel) -> dict[str, Any]:
+async def _request_kwargs(
+    model: OpenAICompatibleModel, request: ChatRequest | None = None
+) -> dict[str, Any]:
     """发一次请求，拿到传给 chat.completions.create 的参数（不联网）。"""
     captured: dict[str, Any] = {}
 
@@ -24,7 +26,7 @@ async def _request_kwargs(model: OpenAICompatibleModel) -> dict[str, Any]:
         return _EmptyStream()
 
     model._client.chat.completions.create = create  # type: ignore[method-assign]
-    async for _ in model.stream(ChatRequest([ChatMessage.user("你好")])):
+    async for _ in model.stream(request or ChatRequest([ChatMessage.user("你好")])):
         pass
     return captured
 
@@ -103,3 +105,17 @@ async def test_each_provider_has_its_own_switch(monkeypatch):
     # 没有这个开关的服务商不传，免得请求被拒
     deepseek = _router(monkeypatch, "deepseek", model_light="deepseek:deepseek-chat")
     assert "extra_body" not in await _request_kwargs(deepseek._tiers[Tier.light][0])
+
+
+async def test_request_effort_override_is_isolated_and_unsupported_provider_ignores_it(monkeypatch):
+    router = _router(
+        monkeypatch, "zhipu", model_verify="zhipu:glm-5.3-flash", model_verify_effort="high"
+    )
+    model = router._tiers[Tier.verify][0]
+    request = ChatRequest([ChatMessage.user("核验一个微问题")], reasoning_effort="low")
+    assert (await _request_kwargs(model, request))["extra_body"]["reasoning_effort"] == "low"
+    # 后续整题复核仍使用 high；请求去图后的备用路径也保留当前请求策略。
+    assert (await _request_kwargs(model))["extra_body"]["reasoning_effort"] == "high"
+    assert request.without_images("无图").reasoning_effort == "low"
+    other = _router(monkeypatch, "deepseek", model_verify="deepseek:deepseek-reasoner")
+    assert "extra_body" not in await _request_kwargs(other._tiers[Tier.verify][0], request)

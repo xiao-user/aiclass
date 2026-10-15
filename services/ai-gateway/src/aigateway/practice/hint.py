@@ -20,7 +20,9 @@ from pydantic import BaseModel, Field
 
 from ..bank import BankEntry
 from ..content import KnowledgePoint
-from ..harness import AnswerLeakGuard, GuardContext, Harness, ProtectedAnswer, Skill, SkillError
+from ..education.guards import AnswerLeakGuard, GuardContext, ProtectedAnswer
+from ..education.policy import LEARNING_RULES
+from ..harness import Harness, Skill, SkillError
 from ..harness.models.base import ChatMessage, ModelUnavailableError, Tier
 from ..protocol.practice import HintResponse
 from .service import PracticeService, UnknownProblem
@@ -73,6 +75,7 @@ def _messages(data: HintInput) -> list[ChatMessage]:
 
 
 HINT_SKILL = Skill[HintInput, HintResult](
+    policies=(LEARNING_RULES,),
     name="practice.hint",
     tier=Tier.light,
     instructions=INSTRUCTIONS,

@@ -125,6 +125,8 @@ class TutorScript:
             summary=ScriptSummary.from_json(json["summary"]),
             variant=ScriptVariant.from_json(json["variant"]) if json.get("variant") else None,
             can_solve=bool(json.get("canSolve", True)),
+            uncertain=bool(json.get("uncertain", False)),
+            knowledge_point_ids=list(json.get("knowledgePointIds") or []),
         )
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import StreamingResponse
 
 from ..protocol.tutor import RestoreSessionRequest, SendInputRequest, StartSessionRequest
@@ -30,7 +30,7 @@ async def send_input(
     session_id: str, body: SendInputRequest, container: ContainerDep
 ) -> StreamingResponse:
     return sse_response(
-        container.tutor.send(session_id, body.input), container.settings.heartbeat_s
+        container.tutor.send(session_id, body.input, body.event_id), container.settings.heartbeat_s
     )
 
 
@@ -44,5 +44,8 @@ async def cancel(session_id: str, container: ContainerDep) -> Response:
 async def restore(
     session_id: str, body: RestoreSessionRequest, container: ContainerDep
 ) -> Response:
-    await container.tutor.restore(session_id, body)
+    try:
+        await container.tutor.restore(session_id, body)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     return Response(status_code=204)

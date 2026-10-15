@@ -1,11 +1,12 @@
+import asyncio
 from dataclasses import replace
 
 import pytest
 from pydantic import BaseModel
 
+from aigateway.education.guards import AnswerLeakGuard, GuardContext, ProtectedAnswer
 from aigateway.harness import Harness, Skill, SkillError
 from aigateway.harness.blocks import BlockClosed
-from aigateway.harness.guards import AnswerLeakGuard, GuardContext, ProtectedAnswer
 from aigateway.harness.models import (
     ChatMessage,
     ModelRouter,
@@ -16,6 +17,7 @@ from aigateway.harness.models import (
     ToolCall,
 )
 from aigateway.harness.tools import MATH_TOOLS, ToolRegistry
+from aigateway.tutor.blocks import TUTOR_CODEC
 
 
 class Answer(BaseModel):
@@ -104,6 +106,7 @@ async def test_stream_blocks_applies_guards():
         async for e in harness_with(model, Tier.light).stream_blocks(
             RESPOND,
             "我不懂",
+            codec=TUTOR_CODEC,
             id_prefix="t9",
             guard_context=GuardContext(protected=[ProtectedAnswer("final", ("120",))]),
         )
@@ -146,3 +149,39 @@ async def test_a_skill_may_allow_more_than_one_repair():
     stubborn = ScriptedModel(["not json", '{"value": 1}', "{}"])
     with pytest.raises(SkillError, match="invalid output"):
         await harness_with(stubborn).run(skill, "题目")
+
+
+async def test_undeclared_registered_tool_is_rejected_at_execution():
+    model = ScriptedModel(
+        [
+            ScriptedReply(tool_calls=[ToolCall("bad", "solve", '{"equation":"x+1=2"}')]),
+            '{"value":"1","reason":"fallback"}',
+        ]
+    )
+    await harness_with(model).run(SOLVE, "题目")
+    assert "tool not allowed: solve" in model.requests[1].messages[-1].content
+
+
+async def test_skill_can_wait_for_structured_output_without_changing_tier_default():
+    class Delayed:
+        name = "slow:json"
+
+        async def stream(self, request):
+            from aigateway.harness.models.base import TextDelta
+
+            await asyncio.sleep(0.04)
+            yield TextDelta('{"value":"96","reason":"checked"}')
+
+    router = ModelRouter({Tier.light: [Delayed()]}, first_chunk_s={Tier.light: 0.01})
+    harness = Harness(router, ToolRegistry(MATH_TOOLS))
+    skill = replace(SOLVE, tier=Tier.light, first_chunk_timeout_s=0.2)
+    assert (await harness.run(skill, "synthetic")).value == "96"
+
+
+async def test_skill_effort_override_reaches_model_without_changing_other_skills():
+    model = ScriptedModel(['{"value":"96","reason":"验算"}', '{"value":"96","reason":"验算"}'])
+    harness = harness_with(model)
+    await harness.run(replace(SOLVE, reasoning_effort="low"), "微问题")
+    await harness.run(SOLVE, "整题")
+    assert model.requests[0].reasoning_effort == "low"
+    assert model.requests[1].reasoning_effort is None

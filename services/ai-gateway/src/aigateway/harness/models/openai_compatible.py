@@ -51,6 +51,7 @@ class OpenAICompatibleModel:
         if effort and provider.name in LOWEST_EFFORT:
             extra["reasoning_effort"] = effort
         self._extra_body = extra or None
+        self._supports_effort = provider.name in LOWEST_EFFORT
         # 重试由路由层（换备用模型）负责，这里不重试
         self._client = AsyncOpenAI(
             base_url=provider.base_url,
@@ -73,8 +74,11 @@ class OpenAICompatibleModel:
             kwargs["tools"] = request.tools
         if request.json_mode:
             kwargs["response_format"] = {"type": "json_object"}
-        if self._extra_body:
-            kwargs["extra_body"] = self._extra_body
+        extra_body = dict(self._extra_body or {})
+        if request.reasoning_effort and self._supports_effort:
+            extra_body["reasoning_effort"] = request.reasoning_effort
+        if extra_body:
+            kwargs["extra_body"] = extra_body
 
         stream = await self._client.chat.completions.create(**kwargs)
         pending: dict[int, dict[str, str]] = {}

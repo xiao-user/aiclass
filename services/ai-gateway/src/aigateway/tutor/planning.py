@@ -15,6 +15,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -24,15 +25,19 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from ..bank import Reference
 from ..figures import FigureLibrary
 from ..harness import Harness, Trace
+from ..harness.execution import execution_scope
+from ..harness.progress import ProgressJournal, observe_progress
 from ..harness.tools.mathtools import MathError, equivalent
 from ..ops import ReviewLog
 from ..protocol.base import Grade
 from ..protocol.problem import Problem, ProblemOption
 from ..protocol.tutor import TutorContext
+from .answers import parse_student_number
 from .skills import (
     PLAN_SKILL,
     SOLVE_SKILL,
@@ -40,12 +45,13 @@ from .skills import (
     PlanInput,
     ReferenceInfo,
     SolveResult,
+    subquestion_count,
 )
 
 log = logging.getLogger(__name__)
 
 # 改了备课的提示词、脚本结构或校验规则就加一：旧缓存自动失效
-PLAN_VERSION = "3"
+PLAN_VERSION = "6"
 # 没把握的备课结果只缓存一天：它可能是错的，不该让所有学生长期用着
 UNCERTAIN_TTL_DAYS = 1
 
@@ -70,8 +76,19 @@ def plan_key(problem: Problem, grade: str, context: TutorContext | None = None) 
     raw = f"{PLAN_VERSION}|{grade}|{_canon(problem.stem)}|{options}"
     if figures:
         raw += f"|fig:{figures}"
-    background = context or TutorContext(grade=Grade(grade))
-    raw += json.dumps(background.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)
+    background = (
+        TutorContext.model_validate(context.to_wire())
+        if context
+        else TutorContext(grade=Grade(grade))
+    )
+    raw += json.dumps(
+        background.model_dump(
+            mode="json",
+            exclude={"initial_attempt", "teaching_policy_version", "practice_hints_used"},
+        ),
+        sort_keys=True,
+        ensure_ascii=False,
+    )
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
 
 
@@ -226,6 +243,9 @@ def answers_agree(a: str, b: str, options: Sequence[ProblemOption] = ()) -> bool
     key_a, key_b = _choice_key(a, options), _choice_key(b, options)
     if key_a is not None and key_b is not None:
         return key_a == key_b
+    left, right = parse_student_number(a), parse_student_number(b)
+    if left is not None and right is not None:
+        return math.isclose(left, right, rel_tol=1e-9, abs_tol=1e-9)
     return _equal(_bare(a), _bare(b))
 
 
@@ -235,6 +255,8 @@ def final_answer_of(plan: LessonPlan, options: Sequence[ProblemOption] = ()) -> 
     题目本身不是选择题（没有 options），而备课把最后一步做成了"在几个答案里选一个"时，模型有时把
     final_value 写成选中的**选项字母**（`c`）而不是答案本身（`2/5`）：换成选中选项的内容再去比，
     不然和标准答案永远对不上，白白标成"没把握"。"""
+    if plan.final_values:
+        return json.dumps(plan.final_values, ensure_ascii=False)
     if plan.final_value and plan.final_value.strip():
         value = plan.final_value.strip()
     else:
@@ -257,6 +279,13 @@ def matches_reference(
     final = final_answer_of(plan, options)
     if final is None:
         return False
+    if reference.kind == "number":
+        actual, expected = parse_student_number(final), parse_student_number(reference.value)
+        return (
+            actual is not None
+            and expected is not None
+            and math.isclose(actual, expected, rel_tol=1e-9, abs_tol=1e-9)
+        )
     if reference.kind == "choice":
         return _choice_key(final, options) == reference.value.strip().lower()
     return answers_agree(final, reference.value, options)
@@ -265,6 +294,18 @@ def matches_reference(
 def solutions_disagree(
     plan: LessonPlan, solved: SolveResult | BaseException, options: Sequence[ProblemOption] = ()
 ) -> bool:
+    if plan.final_values or (not isinstance(solved, BaseException) and solved.final_values):
+        if isinstance(solved, BaseException):
+            return True
+        return not (
+            plan.final_values
+            and solved.final_values
+            and len(plan.final_values) == len(solved.final_values)
+            and all(
+                answers_agree(a, b)
+                for a, b in zip(plan.final_values, solved.final_values, strict=True)
+            )
+        )
     final = final_answer_of(plan, options)
     if isinstance(solved, BaseException) or final is None or not solved.final_value:
         return False
@@ -350,6 +391,7 @@ class PlanService:
         # 备课完成后，最多再等第二意见这么久；还没来就先用备课结果（见 _run）
         self._verify_grace_s = verify_grace_s
         self._inflight: dict[str, asyncio.Future[PreparedPlan]] = {}
+        self._progress: WeakKeyDictionary[asyncio.Future, ProgressJournal] = WeakKeyDictionary()
         # 备课已经交出去、还没回来的后台求解：晚到的第二意见（回来后会更新缓存）、题库标准答案的独立核对
         self._late: set[asyncio.Future[Any]] = set()
         # 题库题的标准答案要不要再独立核对一次（多花一次求解的 token，每道题只花一次）
@@ -365,6 +407,8 @@ class PlanService:
         context: TutorContext | None = None,
     ) -> asyncio.Future[PreparedPlan]:
         """缓存里有就直接给；正在备课就共用那一次；都没有才开始备课。"""
+        # Shared preparation never consumes private cross-task records.
+        context = TutorContext.model_validate(context.to_wire()) if context else None
         key = plan_key(problem, grade, context)
         cached = self._cache.get(key)
         if cached is not None:
@@ -373,12 +417,26 @@ class PlanService:
             return done
         task = self._inflight.get(key)
         if task is None:
-            task = asyncio.ensure_future(
-                self._run(key, problem, grade, reference, session_id, context)
-            )
+            journal = ProgressJournal()
+
+            async def observed():
+                try:
+                    with execution_scope(None), observe_progress(journal.publish):
+                        return await self._run(key, problem, grade, reference, session_id, context)
+                finally:
+                    journal.close()
+
+            task = asyncio.ensure_future(observed())
+            self._progress[task] = journal
             self._inflight[key] = task
             task.add_done_callback(lambda t, k=key: self._finished(k, t))
         return task
+
+    async def progress(self, task: asyncio.Future):
+        journal = self._progress.get(task)
+        if journal is not None:
+            async for event in journal.watch():
+                yield event
 
     def prepare(
         self,
@@ -533,14 +591,22 @@ class PlanService:
             PLAN_SKILL, data, trace=Trace("tutor.plan", session_id=session_id)
         )
         leaks = find_leaks(plan, problem)
-        if not leaks:
+        parts = subquestion_count(problem)
+        incomplete = parts > 1 and len(plan.final_values or []) != parts
+        if not leaks and not incomplete:
             return plan
+        feedback = leak_feedback(leaks) if leaks else ""
+        if incomplete:
+            feedback += f"\nOriginal has {parts} subquestions: final_values must contain exactly {parts} ordered answers; do not omit any part."
+
         retry = await self._harness.run(
             PLAN_SKILL,
-            replace(data, feedback=leak_feedback(leaks)),
+            replace(data, feedback=feedback),
             trace=Trace("tutor.plan", session_id=session_id),
         )
         remaining = find_leaks(retry, problem)
+        if parts > 1 and len(retry.final_values or []) != parts:
+            raise ValueError("incomplete multi-part verification values")
         if len(remaining) <= len(leaks):
             plan = retry
         if remaining:

@@ -125,3 +125,27 @@ def test_expression_answer_uses_sympy_equivalence():
     assert spec.matches(TextInput(text="(x+3)(x-3)"))
     assert not spec.matches(TextInput(text="(x-3)^2"))
     assert not spec.matches(TextInput(text="不会"))
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("－7+10=3", 3),
+        ("-7+10", 3),
+        ("x=-7+10=3", 3),
+        ("(1+2)*2=6", 6),
+        ("1+1=3", None),
+        ("-7+10=4", None),
+        ("不是3", None),
+        ("3不对", None),
+        ("4√6=4√6", 9.797958971132712),
+    ],
+)
+def test_complete_calculation_is_verified_not_just_last_number(raw, expected):
+    assert parse_student_number(raw) == expected
+
+
+def test_contradictory_numeric_chain_is_evaluable_but_wrong():
+    spec = NumberAnswer(3.0)
+    bad = TextInput(text="1+1=3")
+    assert spec.can_evaluate(bad) and not spec.matches(bad)

@@ -10,6 +10,8 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from ..execution import current_execution
+
 log = logging.getLogger(__name__)
 
 
@@ -43,10 +45,17 @@ class ToolRegistry:
         self._tools[tool.name] = tool
 
     def specs(self, names: Iterable[str]) -> list[dict[str, Any]]:
-        return [self._tools[name].spec() for name in names]
+        scope = current_execution()
+        return [
+            self._tools[name].spec() for name in names if scope is None or name in scope.agent.tools
+        ]
 
-    async def call(self, name: str, arguments: str) -> str:
+    async def call(self, name: str, arguments: str, *, allowed: Iterable[str]) -> str:
         """执行工具，返回给模型看的 JSON 字符串。出错时也返回说明，让模型自己调整。"""
+        if scope := current_execution():
+            scope.tool(name)
+        if name not in allowed:
+            return json.dumps({"error": f"tool not allowed: {name}"}, ensure_ascii=False)
         tool = self._tools.get(name)
         if tool is None:
             return json.dumps({"error": f"unknown tool {name}"}, ensure_ascii=False)

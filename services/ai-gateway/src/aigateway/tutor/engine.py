@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal
 
-from ..harness.guards import ProtectedAnswer
+from ..education.guards import ProtectedAnswer
 from ..protocol.base import FeedbackTone, HintLockReason, TutorCommand, TutorPhase
 from ..protocol.blocks import TUTOR_BLOCK
 from ..protocol.problem import Problem
@@ -34,13 +34,14 @@ from .answers import AnyAnswer, ChoiceAnswer, ExpressionAnswer, NumberAnswer, Te
 from .hint_policy import HintPolicy
 from .judging import Judgment
 from .script import ScriptStep, TutorScript
+from .teaching import TeachingState
 
 
 @dataclass(frozen=True)
 class Assist:
     """需要模型协助的情况。fallback 仍在计划的 blocks 里，模型不可用时直接用。"""
 
-    kind: Literal["cannot_evaluate", "rephrase", "scaffold"]
+    kind: Literal["cannot_evaluate", "rephrase", "scaffold", "teach"]
     student_text: str = ""
 
 
@@ -104,6 +105,7 @@ class TutorEngine:
         self._variant_answer_correct: bool | None = None
         self._variant_hints_used = 0
         self._main_solved = False
+        self._teaching = TeachingState()
 
     # ------------------------------------------------------------ 查询
 
@@ -113,6 +115,13 @@ class TutorEngine:
             assert self.script.variant is not None
             return self.script.variant.step
         return self.script.steps[self._step_index]
+
+    @property
+    def active_problem(self) -> Problem:
+        if self._in_variant:
+            assert self.script.variant is not None
+            return self.script.variant.problem
+        return self.problem
 
     @property
     def completed(self) -> bool:
@@ -126,13 +135,19 @@ class TutorEngine:
         """学生还没做出来的答案：最终答案、当前及以后各步的答案。"""
         protected: list[ProtectedAnswer] = []
         final = self.script.summary.final_answer
-        if final and not self._completed:
+        if final and not self._completed and not self._in_variant:
             numbers = tuple(
                 n for n in re.findall(r"-?\d+(?:\.\d+)?", final) if n not in self.problem.stem
             )
             if numbers:
                 protected.append(ProtectedAnswer("final", numbers))
-        steps = [self.step] if self._in_variant else self.script.steps[self._step_index :]
+        if self._in_variant:
+            steps = [self.step]
+        elif self._teaching.calls or self._teaching.evidence or self._teaching.decisions:
+            confirmed = {e.resource_id for e in self._teaching.evidence if e.verdict == "correct"}
+            steps = [s for s in self.script.steps if s.id not in confirmed or s.id == self.step.id]
+        else:
+            steps = self.script.steps[self._step_index :]
         for step in steps:
             values = step.accept.protected_values()
             if values:
@@ -174,7 +189,15 @@ class TutorEngine:
             not self.completed
             and self.script.can_solve
             and isinstance(input, TextInput | NumberInput)
-            and isinstance(self.step.accept, AnyAnswer | TextAnswer)
+            and (
+                isinstance(self.step.accept, AnyAnswer | TextAnswer)
+                or (
+                    not self.step.accept.can_evaluate(input)
+                    and not _asks_for_explanation(
+                        input.text if isinstance(input, TextInput) else input.value
+                    )
+                )
+            )
             and not _asks_for_answer(input.text if isinstance(input, TextInput) else input.value)
         )
 
@@ -195,8 +218,96 @@ class TutorEngine:
             steps=[*self.script.steps, *steps],
         )
 
+    @property
+    def teaching(self) -> TeachingState:
+        return self._teaching
+
+    @property
+    def in_variant(self) -> bool:
+        return self._in_variant
+
+    def remember_resource(self) -> None:
+        if self._completed or self._in_variant:
+            return
+        self._teaching.progress[self.step.id] = {
+            name: getattr(self, f"_{name}")
+            for name in (
+                "attempts_in_step",
+                "attempts_since_hint",
+                "hint_level",
+                "last_hint_at",
+                "step_started_at",
+            )
+        }
+
+    def select_resource(self, resource: ScriptStep, *, assisted: bool = False) -> None:
+        """只选择问题，无权完成会话；原题最终验证始终是最后一个资源。"""
+        if self._completed or self._in_variant:
+            raise ValueError("cannot route completed/variant interaction")
+        self.remember_resource()
+        previous_id = self.step.id
+        steps = self.script.steps
+        if resource.id not in {step.id for step in steps}:
+            if resource.phase == TutorPhase.answer:
+                raise ValueError("cannot replace final answer verification")
+            steps = [*steps[:-1], resource, steps[-1]]
+            self.script = replace(self.script, steps=steps)
+        index = next(i for i, step in enumerate(steps) if step.id == resource.id)
+        self._step_index = index
+        if previous_id != resource.id:
+            self._reset_step()
+            self._restore_resource_progress()
+        if assisted:
+            self._hint_level = max(1, self._hint_level)
+            self._max_hint_level = max(1, self._max_hint_level)
+            self._hints_used += 1
+
+    def _restore_resource_progress(self) -> None:
+        for name, value in self._teaching.progress.get(self.step.id, {}).items():
+            if name in ("last_hint_at", "step_started_at") and isinstance(value, str):
+                value = datetime.fromisoformat(value)
+            setattr(self, f"_{name}", value)
+
+    def record_entry_attempt(self, *, incorrect: bool, hints_used: int) -> None:
+        if incorrect:
+            self._wrong_attempts += 1
+        self._hints_used += hints_used
+        self._max_hint_level = max(self._max_hint_level, hints_used)
+
+    @property
+    def current_assisted(self) -> bool:
+        return self._hint_level > 0
+
+    def selected_plan(self, message: str = "", *, turn_id: str | None = None) -> TurnPlan:
+        return self._plan(
+            status="正在选择合适的下一步…",
+            blocks=([_feedback(FeedbackTone.neutral, message)] if message else []) + self.step.ask,
+            turn_id=turn_id,
+        )
+
+    def export_state(self) -> dict:
+        from .checkpoint import EngineState
+
+        state = EngineState.model_validate(
+            {name: getattr(self, f"_{name}") for name in EngineState.model_fields}
+        )
+        return state.model_dump(mode="json")
+
+    def restore_state(self, data: dict) -> None:
+        from .checkpoint import EngineState
+
+        state = EngineState.model_validate(data)
+        if state.step_index >= len(self.script.steps):
+            raise ValueError("checkpoint step is outside script")
+        if state.in_variant and self.script.variant is None:
+            raise ValueError("checkpoint variant is missing")
+        for name in EngineState.model_fields:
+            setattr(self, f"_{name}", getattr(state, name))
+
     def checkpoint(self) -> Callable[[], None]:
         """记下教学状态，返回恢复函数（ai-protocol.md 4.8）。轮次、块编号不回退。"""
+        script = self.script
+        teaching = self._teaching.model_copy(deep=True)
         saved = (
             self._step_index,
             self._in_variant,
@@ -218,6 +329,8 @@ class TutorEngine:
         )
 
         def restore() -> None:
+            self.script = script
+            self._teaching = teaching.model_copy(deep=True)
             (
                 self._step_index,
                 self._in_variant,
@@ -326,6 +439,7 @@ class TutorEngine:
         )
 
     def _on_correct(self) -> TurnPlan:
+        self.remember_resource()
         step = self.step
         blocks: list[Any] = (
             [*step.on_correct] if step.on_correct else [_feedback(FeedbackTone.positive, "对了！")]
@@ -342,6 +456,7 @@ class TutorEngine:
         if self._step_index < len(self.script.steps) - 1:
             self._step_index += 1
             self._reset_step()
+            self._restore_resource_progress()
             return self._plan(status="正在检查你的这一步…", blocks=[*blocks, *self.step.ask])
 
         summary = self.script.summary
@@ -437,8 +552,10 @@ class TutorEngine:
                 return self._plan(status="换个说法…", blocks=[fallback])
             case TutorCommand.i_solved_it:
                 if not self._in_variant and self._step_index < len(self.script.steps) - 1:
+                    self.remember_resource()
                     self._step_index = len(self.script.steps) - 1
                     self._reset_step()
+                    self._restore_resource_progress()
                 return self._plan(
                     status="好的…",
                     blocks=[
@@ -505,7 +622,9 @@ class TutorEngine:
                 knowledge_point_ids=self.problem.knowledge_point_ids
                 or self.script.knowledge_point_ids,
                 variant_outcome=self._variant_outcome(),
-                suggested_error_cause=summary.suggested_error_cause if struggled else None,
+                suggested_error_cause=summary.suggested_error_cause
+                if struggled and not self._teaching.decisions
+                else None,
             ),
         )
 
@@ -583,3 +702,7 @@ class TutorEngine:
 
 def _asks_for_answer(text: str) -> bool:
     return "答案" in text and any(word in text for word in ("告诉", "直接", "给我"))
+
+
+def _asks_for_explanation(text: str) -> bool:
+    return bool(re.search(r"为什么|怎么|怎样|不会|不懂|不明白|请解释|[？?]", text))

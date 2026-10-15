@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from fastapi import Header, Request
 
 from ..ops import BudgetExceeded, client_label
+from ..ops.learning_identity import bind_learning_key
 from .errors import ApiError, rate_limited
 
 if TYPE_CHECKING:
@@ -43,6 +44,7 @@ async def require_auth(request: Request, authorization: str | None = Header(defa
     settings = container.settings
     if settings.auth_mode == "dev":
         client_label.set("dev")
+        _bind_learning(request)
         return
     token = (authorization or "").removeprefix("Bearer ").strip()
     label = _match_token(token, settings.tokens) if token else None
@@ -53,6 +55,14 @@ async def require_auth(request: Request, authorization: str | None = Header(defa
             raise rate_limited(wait, "错误次数太多，请稍后再试")
         raise ApiError(401, "unauthorized", "invalid or missing token")
     client_label.set(label)
+    _bind_learning(request)
+
+
+def _bind_learning(request: Request) -> None:
+    try:
+        bind_learning_key(request.headers.get("x-learning-key"))
+    except ValueError:
+        raise ApiError(422, "invalid_input", "invalid learning credential") from None
 
 
 def _limit(bucket: str, setting: str):
