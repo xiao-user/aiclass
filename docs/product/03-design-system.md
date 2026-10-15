@@ -563,3 +563,13 @@ tokens/ + AppColors + AppTheme（Material ThemeData）
 **按钮前景验证**：首页、练习截图核对通过；讲题继续和练习继续保留原色；菜单展开、图谱和其他页面的实际 Icon 字体均为 Central。相关 92 项测试通过，`make check` 静态分析零问题、1,368 项测试全部通过，iPad Release 编译通过。
 
 **2026-10-14 带练常驻标识**：`AppTutorAttribution` 使用专用 `AppFontSizes.tutorAttribution`（12）和 1 倍行高、黑色 25% 的 `AppTutorColors.attribution`。按用户指定作为次要说明的配色与字号例外，其他正文、徽标与功能文字不改变。`TutorFooter` 在输入 / 完成卡下方只显示一个常驻标识。发送 / 暂停使用同一个 `AppTutorComposerButton` 槽位与 Central 官方图标。
+
+
+### 2026-10-15 可调整高度的学习作答面板
+
+`AppTutorResponseDock`：接近窗口全宽、四边留白、覆盖主页面的非模态浮块。使用已有 tutorSheet 连续圆角、白色表面与轻光晕；顶部把手有至少 48dp 触控区域和读屏增减高度动作。默认内容撑高且不超过可用高度 40%，学生可拖高至 70%；点按把手收起/展开，拖动只在把手响应，长选项内部滚动。入场/离场使用 AppMotion，减少动态效果时无位移动画；高度变化不影响答题逻辑。
+
+
+### 2026-10-15 作答浮块修正
+
+AppTutorResponseDock 在窗口根 Stack 上悬浮，四周 AppSpacing.l 留白，AppShapes.panel 四角连续圆角；沿用白底、轻投影与现有光晕。只做从底部滑动/淡入退出，不再用 SizeTransition 改变主工作区高度。最大高度按可用窗口比例限制，不以缩小原页面获得空间。安全区和键盘处理沿用，拖动与长选项滚动互不干扰。
