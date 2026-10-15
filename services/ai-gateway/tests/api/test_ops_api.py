@@ -366,7 +366,7 @@ def reference_app(settings, plan_choice_key: str, solve_key: str = "b"):
     )
     from aigateway.bank import LocalQuestionBank
 
-    app.state.container.tutor._bank = LocalQuestionBank([entry])
+    app.state.container.tutor.bank = LocalQuestionBank([entry])
     return app, reasoning
 
 

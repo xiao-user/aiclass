@@ -87,7 +87,7 @@ async def test_figures_need_a_token_in_token_mode(figure_settings):
 
 def test_the_bank_gives_the_problem_its_figure_addresses(figure_settings):
     app = create_app(figure_settings, router=ModelRouter({}))
-    bank = app.state.container.tutor._bank
+    bank = app.state.container.tutor.bank
     entry = bank.by_id("cmm-4130")
     assert [(f.id, f.url, f.caption) for f in entry.problem.figures] == [
         ("fig1", "/v1/problems/figures/cmm-5810.jpg", "图1")

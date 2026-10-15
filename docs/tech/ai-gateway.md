@@ -50,14 +50,21 @@ services/ai-gateway/
 │   │   ├── agent.py              通用 AgentRunner：能力反馈循环、流式、中断、提交门禁
 │   │   ├── context.py            作用域内上下文与已提交记忆的只读视图
 │   │   ├── execution.py          实际执行权限和持久累计预算
-│   │   ├── tasks.py              SQLite 任务、检查点、执行记录、幂等和预算预留
+│   │   ├── tasks.py              SQLite 任务、检查点、执行记录、幂等和预算预留、保留期与清除
+│   │   ├── manager.py            TaskManager：活跃任务缓存（锁、停止标志、过期）、恢复、清除、保留期；各 Agent 服务共用
 │   │   ├── progress.py           真实运行活动与共享工作进度
 │   │   ├── runtime.py            运行技能：模型/工具循环、结构化校验与修复
 │   │   ├── blocks.py             内容块流式解析、按句缓冲、审核后放行
 │   │   └── tracing.py            每次运行的完整记录
 │   ├── figures.py                题目配图的取用：把配图地址解析成本地文件，转成给模型看的图片（5.9）
 │   ├── education/                学习域通用政策、学生内容包裹、防答案泄露
-│   ├── tutor/                    TutorAgent / 协议 codec / 领域核验；讲题：提示阶梯、判定、讲题引擎、脚本、备课与应答技能、备课服务（缓存、预热）、会话
+│   ├── tutor/                    一对一带练 Agent（14 节）
+│   │   ├── agent.py              TutorAgent：持有任务的教学状态并执行回合（观察→决策→行动→提交）；Agent 定义与结果核验
+│   │   ├── strategy.py           可替换的教学策略：AdaptiveStrategy（AI 每轮决策）、ScriptedStrategy（固定脚本）
+│   │   ├── observe.py            观察：语义判题、作答证据          decide.py   决策：AI 提出、程序检查、失败降级
+│   │   ├── deliver.py            行动：内容块下发，turn_completed 前让回合生效      lesson.py   备课衔接
+│   │   ├── service.py            接口适配：开始/输入/停止/重建/预热/清除，运行事件 ⇄ TutorEvent
+│   │   └── …                     提示阶梯、判定、讲题引擎、脚本、备课与应答技能、备课服务（缓存、预热）、判题缓存、协议 codec
 │   ├── recognition/              识题：图像处理、识别引擎（版面引擎、文字行引擎）、切题、结构化、图形裁剪、切题框校准（refine.py）
 │   ├── bank/                     题库：条目、检索、导入工具、知识点标注（question-bank.md）
 │   ├── practice/                 练习：推题策略、取题（每日上限）、判分、练习里的提示（ai-protocol.md 4.11）

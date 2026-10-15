@@ -127,6 +127,7 @@ class AgentRunner:
             payload,
             checkpoint,
             shared_memory_enabled=self.tasks.memory_enabled(owner),
+            stop=cancelled,
         )
         scope = ExecutionScope(
             definition, self.tasks, run, time.monotonic() + definition.budget.run_seconds

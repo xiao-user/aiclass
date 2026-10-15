@@ -7,14 +7,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..protocol.base import ErrorCause, TutorPhase
+from ..protocol.base import ErrorCause, FeedbackTone, TutorPhase
 from ..protocol.blocks import TUTOR_BLOCK
 from ..protocol.problem import Problem
 from ..protocol.tutor import AwaitingInput
-from .answers import AnswerSpec, AnyAnswer
+from .answers import AnswerSpec, AnyAnswer, TextAnswer
 
 RawBlock = dict[str, Any]
 
@@ -184,4 +184,57 @@ def offline_script() -> TutorScript:
             title="读题的方法",
             points=["圈出已知条件", "找到要求的量", "想想已知和所求之间有什么关系"],
         ),
+    )
+
+
+def feedback_block(markdown: str) -> RawBlock:
+    return {"type": "feedback", "tone": FeedbackTone.neutral.value, "markdown": markdown}
+
+
+def opening_script() -> TutorScript:
+    """现场备课的题：先开场、问"读懂题意"，脚本的其余部分备好后接上（ai-gateway.md 5.3）。"""
+    return TutorScript(
+        intro=opening_intro(), steps=[understand_step()], summary=offline_script().summary
+    )
+
+
+def verify_whole_problem(script: TutorScript) -> TutorScript:
+    """多小问题不能只凭最后一个数宣称整题解出。"""
+    if sum(step.phase == TutorPhase.answer for step in script.steps) <= 1:
+        return script
+    final = ScriptStep(
+        id="verify-original",
+        phase=TutorPhase.answer,
+        ask=[{"type": "question", "markdown": "请完整写出这道题各小问的答案，我来一起核对。"}],
+        awaiting=AwaitingInput(kind="text"),
+        accept=TextAnswer((script.summary.final_answer or "",)),
+        hints=["按小问整理你的结果，并检查是否回答了题目里的全部要求。"],
+    )
+    return replace(script, steps=[*script.steps, final])
+
+
+def unavailable_script() -> TutorScript:
+    """没有备好这道题的针对性讲解：如实说明，不用通用读题冒充教学，也不记为答对。"""
+    base = offline_script()
+    return replace(
+        base,
+        summary=replace(base.summary, title="本次讲题", points=[]),
+        steps=[
+            ScriptStep(
+                id="unavailable",
+                phase=TutorPhase.understand,
+                ask=[
+                    feedback_block(
+                        "这道题的针对性讲解暂时无法准备，请稍后重试；也可以先记下你卡住的地方。"
+                    )
+                ],
+                awaiting=AwaitingInput(kind="text"),
+                accept=AnyAnswer(),
+                on_correct=[
+                    feedback_block(
+                        "这道题的讲解暂时未准备好，本次不记录为答对。可以稍后重新开始讲题。"
+                    )
+                ],
+            )
+        ],
     )

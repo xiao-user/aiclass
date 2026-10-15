@@ -70,17 +70,24 @@ async def test_full_conversation_and_answer_protection(offline_app):
 
 
 async def test_cancelled_turn_does_not_take_effect(offline_app):
+    from contextlib import aclosing
+
+    from aigateway.ops.context import client_label
+
+    service = offline_app.state.container.tutor
     async with client_for(offline_app) as client:
         await client.post("/v1/tutor/sessions", json=start_body(strictness="lenient"))
         first = await turn(client, "s1", {"type": "hint_request", "level": 1})
         assert blocks(first)[0]["level"] == 1
-        # 模拟"这一轮没发完就被打断"：服务端检查点还在时取消
-        service = offline_app.state.container.tutor
-        session = service.sessions.get("s1")
-        rollback = session.engine.checkpoint()
-        session.engine.plan(HintRequestInput())
-        session.pending = ("s1-tx", rollback)
+        # "这一轮没发完就被打断"：要了第二级提示，只收到 turn_started 就停止
+        token = client_label.set("dev")
+        try:
+            async with aclosing(service.send("s1", HintRequestInput(level=2), "again")) as stream:
+                assert (await anext(stream)).event == "turn_started"
+        finally:
+            client_label.reset(token)
         assert (await client.post("/v1/tutor/sessions/s1/cancel")).status_code == 204
+        assert service.sessions.get("s1").engine.export_state()["hints_used"] == 1
         again = await turn(client, "s1", {"type": "hint_request", "level": 2})
         assert blocks(again)[0]["level"] == 2
 
@@ -375,7 +382,7 @@ async def test_cancelled_judgment_is_not_persisted_or_added_to_context(settings)
             await service.cancel("s1")
             break
     await stream.aclose()
-    assert not service._judgment_path(session).exists()
+    assert not service.judgments.path(session.owner, session.id).exists()
     assert session.input_count == 0
     assert all(m.role != "student" for m in session.conversation)
     assert session.engine.step.phase.value == "understand"
@@ -436,7 +443,7 @@ async def test_stopping_slow_judgment_releases_session_without_waiting_for_model
     await service.cancel("s1")
     events = await asyncio.wait_for(request, timeout=1)
     session = service.sessions.get("s1")
-    assert not session.lock.locked()
+    assert not service.manager.get(session.owner, session.id).lock.locked()
     assert session.input_count == 0
-    assert not service._judgment_path(session).exists()
+    assert not service.judgments.path(session.owner, session.id).exists()
     assert all(event.event != "turn_completed" for event in events)

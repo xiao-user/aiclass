@@ -145,7 +145,7 @@ def stored_rows(service, owner):
 
 
 def write_judgment(service, session):
-    path = service._judgment_path(session)
+    path = service.judgments.path(session.owner, session.id)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{}")
     return path
@@ -189,8 +189,7 @@ async def test_idle_tasks_expire_after_retention_with_their_judgment_cache(setti
         assert before["tasks"] and before["runs"] and before["memory_facts"]
     later = time.time() + (settings.task_retention_days + 1) * 86400
     monkeypatch.setattr("aigateway.harness.tasks.time.time", lambda: later)
-    service._maintained = 0.0
-    service._maintain()
+    service.manager.maintain(force=True)
     assert not judgment.exists()
     assert stored_rows(service, owner) == dict.fromkeys(stored_rows(service, owner), 0)
     assert service.tasks.load(session.owner, "s1", TUTOR_AGENT) is None
@@ -228,14 +227,14 @@ def test_learning_key_is_scoped_by_authenticated_principal_and_kps_require_bank_
     assert (
         bank_knowledge(
             ORIGINAL.model_copy(update={"knowledge_point_ids": ["forged"]}),
-            app.state.container.tutor._bank,
+            app.state.container.tutor.bank,
         )
         == []
     )
     assert (
         bank_knowledge(
             ORIGINAL.model_copy(update={"stem": "different", "knowledge_point_ids": ["forged"]}),
-            app.state.container.tutor._bank,
+            app.state.container.tutor.bank,
         )
         == []
     )
@@ -254,7 +253,7 @@ async def test_only_bank_associations_enable_related_topic_recall(settings):
     related = ORIGINAL.model_copy(
         update={"id": "related", "stem": "计算 3+2。", "knowledge_point_ids": ["kp-trusted"]}
     )
-    service._bank = LocalQuestionBank(
+    service.bank = LocalQuestionBank(
         [BankEntry(first, script=SCRIPT), BankEntry(related, script=SCRIPT)]
     )
     async with client_for(app) as client:
@@ -286,7 +285,7 @@ async def test_recalled_history_reaches_real_agent_skill_prompt(settings):
         }
     )
     app = create_app(settings, router=ModelRouter({Tier.light: [model]}))
-    app.state.container.tutor._bank = LocalQuestionBank([BankEntry(ORIGINAL, script=SCRIPT)])
+    app.state.container.tutor.bank = LocalQuestionBank([BankEntry(ORIGINAL, script=SCRIPT)])
     async with client_for(app) as client:
         client.headers.update(credential())
         await finish(client)

@@ -218,7 +218,7 @@ AgentDefinition 显式声明目标、Skills / Tools、上下文/记忆字段和�
 - `TutorAgent`（`agent.py`）：持有一个任务的全部领域状态（题目、教学引擎、脚本、对话、证据、冻结的学习记录）和 `snapshot / restore`。`execute` 就是一个回合：**观察**（判题、记证据）→ **决策**（策略选出下一步）→ **行动**（出块）→ **提交**（交给 Runner 的结果门禁）。回合内的临时状态放在每次运行新建的 `Turn` 里，不再挂在会话上。
 - `TeachingStrategy`（`strategy.py`）：教学策略可替换。`AdaptiveStrategy`：AI 每轮根据证据决策（`tutor.decide`、必要时 `tutor.review_question`），失败、无模型、预算用尽时降级为引擎里已有的固定资源；`ScriptedStrategy`：固定脚本顺序（旧会话、`teachingPolicyVersion=0`）。换策略不改 Agent 循环；`teachingPolicyVersion` 只在创建任务时选一次策略。
 - `observe.py`（判题与证据，含判题缓存）、`decide.py`（自适应决策、审核、泄漏过滤与降级）、`deliver.py`（出块、对话记忆）：回合的三个阶段，按需要的依赖显式传入。
-- `TutorService`（`service.py`）：只做接口适配。把 `StartSessionRequest` / 学生输入变成任务事件，把运行事件映射回 `TutorEvent`；还有 `restore`（按历史重建旧会话）、`prepare`（预热备课）、`forget`（清除学习数据）。
+- `TutorService`（`service.py`，原 1,265 行，现约 230 行）：只做接口适配。把 `StartSessionRequest` / 学生输入变成任务事件，把运行事件映射回 `TutorEvent`；还有 `restore`（按历史重建旧会话）、`prepare`（预热备课）、`forget`（清除学习数据）。
 
 ### 14.3 接入下一个 Agent
 
@@ -226,7 +226,9 @@ AgentDefinition 显式声明目标、Skills / Tools、上下文/记忆字段和�
 2. 服务里用 `TaskManager`：`create` 一个任务，`run` 一个事件；缓存、锁、取消、恢复、清除、保留期都不用再写。
 3. 写协议适配和路由（把运行事件映射成该 Agent 的对外事件）。
 
-`tests/harness/test_manager.py` 用一个与带练无关的测试 Agent 验证这套生命周期。尚没有第二个对外的正式 Agent。
+`tests/harness/test_manager.py` 用一个与带练无关的测试 Agent 验证这套生命周期（运行顺序、重启后从检查点接管并重放、每任务一把锁、停止、清除、保留期与过期回调、活跃缓存过期）。尚没有第二个对外的正式 Agent。
+
+为简化而一并删除的旧机制：会话上的“待回滚”闭包与回合临时字段（回滚统一由 Runner 在失败时按检查点恢复）、服务层自己的会话缓存与取消标志、回合内对取消标志的轮询竞速（Runner 停止消费时会直接打断 Agent 正在等待的调用）。`teachingPolicyVersion` 的十几处判断收敛为一次策略选择。
 
 ### 14.4 仍未实现
 

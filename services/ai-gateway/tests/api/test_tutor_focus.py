@@ -56,7 +56,7 @@ def gateway(settings, replies=()):
     model = ScriptedModel(list(replies))
     app = create_app(settings, router=ModelRouter({Tier.light: [model]} if replies else {}))
     service = app.state.container.tutor
-    service._bank = LocalQuestionBank([BankEntry(ORIGINAL, script=SCRIPT)])
+    service.bank = LocalQuestionBank([BankEntry(ORIGINAL, script=SCRIPT)])
     return app, model
 
 
@@ -195,7 +195,7 @@ async def test_natural_choice_answer_receives_current_step_options(settings):
         accept=ChoiceAnswer(frozenset({"b"})),
     )
     script = replace(SCRIPT, variant=replace(SCRIPT.variant, step=choice_step))
-    app.state.container.tutor._bank = LocalQuestionBank([BankEntry(ORIGINAL, script=script)])
+    app.state.container.tutor.bank = LocalQuestionBank([BankEntry(ORIGINAL, script=script)])
     async with client_for(app) as client:
         await enter_variant(client)
         result = completed(await turn(client, "s1", {"type": "text", "text": "我选择把两部分合并"}))

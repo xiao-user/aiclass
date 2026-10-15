@@ -23,6 +23,7 @@ from .config import Settings
 from .content import load_knowledge_points, load_scripted_problems
 from .figures import FigureLibrary
 from .harness import Harness
+from .harness.manager import TaskManager
 from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
 from .ops import RateLimiter, ReviewLog, UsageMeter
@@ -147,7 +148,14 @@ def build_container(
         figures=figures,
         verify_reference=settings.plan_verify_bank,
     )
-    tutor_service = TutorService(harness=harness, bank=bank, plans=plans, settings=settings)
+    manager = TaskManager(
+        harness,
+        settings.data_dir / "harness.sqlite3",
+        retention_days=settings.task_retention_days,
+    )
+    tutor_service = TutorService(
+        harness=harness, manager=manager, bank=bank, plans=plans, settings=settings
+    )
     return Container(
         settings=settings,
         harness=harness,

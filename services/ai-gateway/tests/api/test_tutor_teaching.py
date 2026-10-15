@@ -195,7 +195,7 @@ async def test_invalid_evidence_reference_cannot_route_and_budget_is_bounded(set
         opening = parse_sse((await client.post("/v1/tutor/sessions", json=body())).text)
         assert completed(opening)["phase"] != "answer"
         # Limit policy, not an uncommitted mutation of the in-memory cache.
-        monkeypatch.setattr("aigateway.tutor.service.MAX_DECISIONS", 1)
+        monkeypatch.setattr("aigateway.tutor.decide.MAX_DECISIONS", 1)
         await turn(client, "s1", {"type": "number", "value": "65"})
         assert len(model.requests) == 1
 

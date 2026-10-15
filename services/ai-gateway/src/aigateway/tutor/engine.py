@@ -177,9 +177,9 @@ class TutorEngine:
                 return self._on_hint_request()
             case CommandInput(command=command):
                 return self._on_command(command)
-            case TextInput(text=text) if _asks_for_answer(text):
+            case TextInput(text=text) if asks_for_answer(text):
                 return self._on_answer_requested()
-            case NumberInput(value=value) if _asks_for_answer(value):
+            case NumberInput(value=value) if asks_for_answer(value):
                 return self._on_answer_requested()
             case _:
                 return self._on_answer(input, judgment)
@@ -198,7 +198,7 @@ class TutorEngine:
                     )
                 )
             )
-            and not _asks_for_answer(input.text if isinstance(input, TextInput) else input.value)
+            and not asks_for_answer(input.text if isinstance(input, TextInput) else input.value)
         )
 
     def plan_message(self, blocks: list[Any]) -> TurnPlan:
@@ -701,7 +701,7 @@ class TutorEngine:
         )
 
 
-def _asks_for_answer(text: str) -> bool:
+def asks_for_answer(text: str) -> bool:
     return "答案" in text and any(word in text for word in ("告诉", "直接", "给我"))
 
 

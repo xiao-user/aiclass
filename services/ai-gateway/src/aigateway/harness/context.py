@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from copy import deepcopy
 from dataclasses import dataclass
 
@@ -24,7 +25,9 @@ class TaskContext:
         checkpoint: dict,
         *,
         shared_memory_enabled: bool = True,
+        stop: asyncio.Event | None = None,
     ):
+        self._stop = stop or asyncio.Event()
         self.owner = owner
         self.task_id = task_id
         self.agent_id = agent.id
@@ -41,6 +44,12 @@ class TaskContext:
             )
             for f in agent.context.memory
         }
+
+    @property
+    def cancelled(self) -> bool:
+        """The run was asked to stop. Agents check this between steps; the Runner also
+        interrupts whatever the Agent is awaiting, so this is only a cooperative shortcut."""
+        return self._stop.is_set()
 
     @property
     def input(self) -> dict:
