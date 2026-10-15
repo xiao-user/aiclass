@@ -290,6 +290,41 @@ async def test_unknown_session_and_invalid_body(offline_app):
         assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_input"
 
 
+async def test_second_input_while_a_turn_is_running_gets_busy_and_blocked_content_is_stopped(
+    offline_app, monkeypatch
+):
+    from aigateway.harness import manager
+
+    service = offline_app.state.container.tutor
+    async with client_for(offline_app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body())
+        live = service.manager.get("dev", "s1")
+        await live.acquire()  # 上一轮还在跑
+        original = manager.LiveTask.acquire
+
+        async def quick(self, wait_s=None):
+            return await original(self, 0.01 if wait_s else wait_s)
+
+        monkeypatch.setattr(manager.LiveTask, "acquire", quick)
+        busy = await turn(client, "s1", {"type": "choice", "key": "b"})
+        assert busy == [("error", {"code": "busy", "message": "上一轮还没结束", "retryable": True})]
+        live.release()
+        monkeypatch.undo()
+        # 被拦截的文字不进对话记录、不算一次作答，也不推进讲题
+        before = service.sessions.get("s1").input_count
+        blocked = await turn(client, "s1", {"type": "text", "text": "我们去赌博吧"})
+        assert "放回题目" in blocks(blocked)[0]["markdown"]
+        agent = service.sessions.get("s1")
+        assert agent.input_count == before and not any(
+            "赌博" in m.content for m in agent.conversation
+        )
+        assert (
+            await client.post(
+                "/v1/tutor/sessions", json=start_body("s2", problem={"id": "x", "stem": "赌博"})
+            )
+        ).text.count("content_blocked") == 1
+
+
 async def test_token_auth(settings):
     secured = settings.model_copy(update={"auth_mode": "token", "auth_tokens": "t-1,t-2"})
     app = create_app(secured, router=ModelRouter({}))
