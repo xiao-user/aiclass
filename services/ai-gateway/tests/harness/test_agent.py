@@ -19,7 +19,7 @@ from aigateway.harness.definition import (
     ContextPolicy,
     ResultContract,
 )
-from aigateway.harness.execution import BudgetExceeded, CapabilityDenied
+from aigateway.harness.execution import BudgetExceeded, CapabilityDenied, DeadlineExceeded
 from aigateway.harness.models import (
     ChatMessage,
     ModelRouter,
@@ -296,9 +296,70 @@ async def test_deadline_cancels_hung_agent_and_restores_state(tmp_path):
     agent = SlowAgent()
     agent.definition = replace(DEFINITION, budget=BudgetLimits(run_seconds=0.02))
     runner, agent, _ = setup(tmp_path, agent=agent)
-    with pytest.raises(BudgetExceeded, match="deadline"):
+    with pytest.raises(DeadlineExceeded, match="deadline"):
         await collect(runner, agent)
     assert agent.state["history"] == []
+
+
+class DegradingAgent(ReviewAgent):
+    """Asks a Skill; when the task budget refuses, it chooses a fixed plan itself."""
+
+    async def execute(self, context):
+        try:
+            selection = yield CallSkill(SELECT, context.context("constraints").value)
+            items = selection.items
+        except BudgetExceeded:
+            items = ["q1"]
+            yield Output({"degraded": True}, durable=True)
+        self.state["items"] = items
+        yield Commit({"items": items, "accepted": False}, self.snapshot())
+
+
+async def test_exhausted_budget_refuses_the_call_but_the_run_and_later_runs_continue(tmp_path):
+    agent = DegradingAgent()
+    agent.definition = replace(DEFINITION, budget=BudgetLimits(model_calls=1))
+    runner, agent, model = setup(tmp_path, ['{"items":["q2"],"needs_confirmation":true}'], agent)
+    first = await collect(runner, agent, "e1")
+    assert first[-1].kind == "waiting" and first[-1].payload["items"] == ["q2"]
+    # The budget is spent. Later runs are not poisoned: the Agent degrades and still commits.
+    for event in ("e2", "e3"):
+        events = await collect(runner, agent, event)
+        assert events[-1].kind == "waiting" and events[-1].payload["items"] == ["q1"]
+        assert any(e.payload.get("degraded") for e in events if e.kind == "output")
+    assert len(model.requests) == 1
+
+
+class DirectCaller(ReviewAgent):
+    """Calls the Harness itself and swallows whatever it raises."""
+
+    harness = None
+
+    async def execute(self, context):
+        try:
+            await self.harness.run(SELECT, {})
+        except BudgetExceeded:
+            pass  # recoverable: the type must reach the Agent unwrapped
+        except Exception:
+            self.state["history"].append({"swallowed": True})
+        yield Commit({"items": [], "accepted": False}, self.snapshot())
+
+
+async def test_refused_budget_reaches_a_direct_harness_call_unwrapped(tmp_path):
+    agent = DirectCaller()
+    agent.definition = replace(DEFINITION, budget=BudgetLimits(model_calls=0))
+    runner, agent, model = setup(tmp_path, agent=agent)
+    agent.harness = runner.harness
+    assert (await collect(runner, agent))[-1].kind == "waiting"
+    assert model.requests == [] and not agent.state["history"]
+
+
+async def test_fatal_policy_error_cannot_be_swallowed_by_catching_it_inside_the_agent(tmp_path):
+    agent = DirectCaller()
+    agent.definition = replace(DEFINITION, skills=())
+    runner, agent, _ = setup(tmp_path, agent=agent)
+    agent.harness = runner.harness
+    with pytest.raises(CapabilityDenied):
+        await collect(runner, agent)
 
 
 async def test_agent_can_replan_after_capability_failure(tmp_path):

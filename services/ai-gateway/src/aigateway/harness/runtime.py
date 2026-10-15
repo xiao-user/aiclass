@@ -16,7 +16,7 @@ from typing import TypeVar
 from pydantic import BaseModel, ValidationError
 
 from .blocks import BlockCodec, BlockEvent, BlockStreamParser, GuardHit, SentenceGate
-from .execution import current_execution
+from .execution import RuntimePolicyError, current_execution
 from .guards import GuardContext
 from .models.base import (
     ChatMessage,
@@ -121,7 +121,8 @@ class Harness:
             raise SkillError(f"{skill.name}: exceeded {skill.max_steps} steps")
         except Exception as error:
             trace.finish(f"error: {error}")
-            if isinstance(error, SkillError):
+            # Policy refusals keep their type so callers can tell "out of budget" from "model failed".
+            if isinstance(error, SkillError | RuntimePolicyError):
                 raise
             raise SkillError(f"{skill.name}: {error}") from error
 

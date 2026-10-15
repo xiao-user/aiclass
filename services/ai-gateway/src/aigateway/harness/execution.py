@@ -16,11 +16,15 @@ class RuntimePolicyError(Exception):
 
 
 class CapabilityDenied(RuntimePolicyError):
-    pass
+    """Fatal: the Agent used a Skill or Tool it was never granted."""
+
+
+class DeadlineExceeded(RuntimePolicyError):
+    """Fatal: the run outlived its time limit."""
 
 
 class BudgetExceeded(RuntimePolicyError):
-    pass
+    """Recoverable: this one call is refused; the Agent decides how to degrade."""
 
 
 _scope: ContextVar[ExecutionScope | None] = ContextVar("agent_execution", default=None)
@@ -38,10 +42,13 @@ class ExecutionScope:
         if self.failure is not None:
             raise self.failure
         if time.monotonic() > self.deadline:
-            self.reject(BudgetExceeded("run deadline exceeded"))
+            self.reject(DeadlineExceeded("run deadline exceeded"))
 
     def reject(self, error: RuntimePolicyError):
-        self.failure = error
+        # Fatal errors poison the run so an Agent cannot swallow them; a refused
+        # budget only fails the call that asked.
+        if not isinstance(error, BudgetExceeded):
+            self.failure = error
         raise error
 
     def skill(self, name: str):

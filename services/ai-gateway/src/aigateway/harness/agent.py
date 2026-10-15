@@ -17,7 +17,12 @@ from pydantic import BaseModel
 
 from .context import TaskContext
 from .definition import AgentDefinition
-from .execution import BudgetExceeded, ExecutionScope, RuntimePolicyError, execution_scope
+from .execution import (
+    CapabilityDenied,
+    DeadlineExceeded,
+    ExecutionScope,
+    execution_scope,
+)
 from .progress import RunActivity, observe_progress
 from .runtime import Harness
 from .skill import Skill
@@ -209,9 +214,11 @@ class AgentRunner:
                             if isinstance(signal, CallSkill):
                                 try:
                                     reply = await self.harness.run(signal.skill, signal.data)
-                                except RuntimePolicyError:
+                                except (CapabilityDenied, DeadlineExceeded):
                                     raise
                                 except Exception as error:
+                                    # Model failures, invalid output and refused budgets go
+                                    # back to the Agent, which decides how to continue.
                                     scope.check()
                                     failure = error
                                 continue
@@ -237,7 +244,7 @@ class AgentRunner:
                 if stopped in done:
                     return
                 if timer in done:
-                    scope.reject(BudgetExceeded("run deadline exceeded"))
+                    scope.reject(DeadlineExceeded("run deadline exceeded"))
                 signal, acknowledged = pending.result()
                 if signal is None:
                     return

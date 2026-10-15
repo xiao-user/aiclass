@@ -203,6 +203,37 @@ async def test_invalid_evidence_reference_cannot_route_and_budget_is_bounded(set
         assert len(model.requests) == 1
 
 
+async def test_exhausted_task_budget_degrades_to_the_lesson_instead_of_failing_the_turn(
+    settings, monkeypatch
+):
+    from dataclasses import replace
+
+    from aigateway.harness.definition import BudgetLimits
+    from aigateway.tutor.agent import TUTOR_AGENT, TutorAgent
+
+    monkeypatch.setattr(
+        TutorAgent, "definition", replace(TUTOR_AGENT, budget=BudgetLimits(model_calls=1))
+    )
+    app, model, _ = gateway(settings, [proposal("s2"), proposal("s3")])
+    async with client_for(app) as client:
+        opening = parse_sse((await client.post("/v1/tutor/sessions", json=body())).text)
+        awaiting = completed(opening)["awaiting"]
+        # The only model call is spent. Later turns keep going on the lesson's own questions
+        # instead of failing with "please retry" forever.
+        for _ in range(2):
+            answer = (
+                {"type": "choice", "key": awaiting["choices"][0]["key"]}
+                if awaiting["kind"] == "choice"
+                else {"type": "number", "value": "1"}
+            )
+            events = await turn(client, "s1", answer)
+            assert not any(name == "error" for name, _ in events)
+            awaiting = completed(events)["awaiting"]
+        decisions = app.state.container.tutor.sessions.get("s1").engine.teaching.decisions
+        assert decisions[-1]["source"] == "fallback" and "budget" in decisions[-1]["reason"]
+    assert len(model.requests) == 1
+
+
 async def test_old_session_keeps_original_path_and_policy_does_not_force_completion(settings):
     app, model, _ = gateway(settings, [])
     async with client_for(app) as client:
