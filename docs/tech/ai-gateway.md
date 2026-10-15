@@ -161,7 +161,7 @@ services/ai-gateway/
 
 ### 5.3 备课与开场
 
-`teachingPolicyVersion=1` 的新会话等待题目资源和核验结果，Agent 根据题目、入口作答与学情决定开场，不固定询问已知/所求。等待期间转发真实备课活动；讲解走流式技能，安全完整句随到随显示。已核验问题与选项仍在回合提交后才能作答。
+`teachingPolicyVersion=1` 的新会话等待题目资源和核验结果，Agent 根据题目、入口作答与学情决定开场，不固定询问已知/所求。等待期间转发真实备课活动；讲解文字来自教学决策的 `message`（逐句过滤后整段下发，不再二次生成），已核验问题与选项仍在回合提交后才能作答。
 
 缺省版本 0 的旧会话保持原脚本和读题开场。共享备课维持独立缓存、去重和有界进度，不跟随某个会话停止；在识题、选题与练习求助入口提前预热，见 5.8。它目前还没有迁入持久 AgentRunner 的后台任务预算。
 
@@ -356,6 +356,7 @@ LineEngine.read_lines(image) -> list[TextLine]   # 每一行文字的位置和�
 | `OCR_ENGINE` | `vlm` / `auto`（默认）/ `paddle` / `paddle_first` / `fake`，见 6.3 |
 | `OCR_REFINE_BOXES` | 整页识题时用本地文字识别校准视觉大模型给的切题框（默认开；PaddleOCR 没装就不校准，6.5） |
 | `PLAN_CACHE_DAYS` / `PLAN_CACHE_MEMORY_ITEMS` | 备课缓存的保留天数（默认 30）和内存里保留的条数（默认 500） |
+| `TASK_RETENTION_DAYS` | 带练任务（检查点与对话、运行记录、判题缓存）自最后活动起的保留天数（默认 30）；清除学习数据时立即删除该作用域的全部任务 |
 | `PREPARE_PLAN_ON_RECOGNITION` | 识题得到单独一道题时是否立即预热备课（默认 `true`） |
 | `PRACTICE_DAILY_PROBLEM_CAP` | 练习里每个客户端每天最多取多少道题的正文（默认 1000，0 = 不限），防止整个题库被翻走 |
 | `PRACTICE_DAILY_HINT_CAP` / `PRACTICE_HINT_TIMEOUT_S` | 练习里「给我一个提示」：每个客户端每天最多让模型生成多少条（默认 200，0 = 不限；命中缓存的不算，超过后给通用提示、不报错）；生成一条最多等多少秒（默认 8，超时给通用提示） |
