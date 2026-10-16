@@ -38,6 +38,11 @@ def _numbers_in(text: str) -> set[str]:
     return {_canonical_number(m) for m in _NUMBER.findall(normalize_math(text))}
 
 
+def numbers_in(text: str) -> set[str]:
+    """文字里出现的数，写法统一后比较（全角、减号、LaTeX 的写法都认；120.0 和 120 是同一个数）。"""
+    return _numbers_in(text)
+
+
 def _canonical_number(raw: str) -> str:
     if "/" in raw:
         return raw

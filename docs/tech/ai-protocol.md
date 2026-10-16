@@ -175,7 +175,7 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 | `math` | `latex` | 独立一行的公式 |
 | `steps` | `title?`，`items[]` | 有序步骤 |
 | `question` | `markdown` | AI 向学生提问 |
-| `hint` | `level`（1～4），`markdown` | 提示阶梯中的一级 |
+| `hint` | `level`（1～4），`markdown` | 提示阶梯中的一级（`teachingPolicyVersion=1` 的会话里，L1～L3 的文字可能由 AI 按学生这一步的作答现写，协议不变） |
 | `feedback` | `tone`（positive / neutral / corrective），`markdown` | 对作答的反馈 |
 | `function_plot` | `series[{expression, label?}]`，`xMin`，`xMax`，`yMin?`，`yMax?`，`points[{x, y, label?}]`，`caption?` | 函数图像；表达式以 `x` 为自变量，乘号必须写 `*` |
 | `interactive` | `html`，`height`，`title?` | 互动内容；只能内嵌，不能引用外部资源或跳转链接；可调用 `AiClass.postMessage(高度)` |

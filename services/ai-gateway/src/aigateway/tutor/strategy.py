@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 from ..protocol.tutor import TutorContext
-from . import decide, observe
+from . import decide, hints, observe
 from .engine import TurnPlan, TutorEngine
 from .judging import Judgment
 from .script import TutorScript, unavailable_script, verify_whole_problem
@@ -95,6 +95,9 @@ class AdaptiveStrategy:
         plan = agent.engine.plan(turn.input, judgment)
         if decide.should_decide(agent, turn.input):
             plan = await decide.decide(agent, plan, turn, trigger=turn.input.to_wire())
+        elif hints.has_hint(plan):
+            # 提示的解锁与记账是引擎的事，已经算好；这里只把提示的文字换成贴合这个学生的
+            plan = await hints.adapt(agent, plan, turn)
         return plan
 
 

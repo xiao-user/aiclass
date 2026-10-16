@@ -221,10 +221,14 @@ async def evaluate_tutor(
                 _check_turn(row, opening, may_solve=False, service=service, sid=sid, case=case)
 
                 async def send(value: StudentInput, event: str, *, may_solve=False):
-                    count = len(service.sessions.get(sid).engine.teaching.decisions)
+                    teaching = service.sessions.get(sid).engine.teaching
+                    count, shown = len(teaching.decisions), len(teaching.hints)
                     turn = await collect(service.send(sid, value, event), timeout_s)
                     turn.update(event=event, input=value.to_wire())
-                    turn["decisions"] = service.sessions.get(sid).engine.teaching.decisions[count:]
+                    teaching = service.sessions.get(sid).engine.teaching
+                    turn["decisions"] = teaching.decisions[count:]
+                    # 本轮给学生看的提示：source 是 model（现写）、fallback（现写没通过，用写好的）或 written
+                    turn["hints"] = teaching.hints[shown:] if len(teaching.hints) > shown else []
                     row["turns"].append(turn)
                     _check_turn(row, turn, may_solve=may_solve, service=service, sid=sid, case=case)
                     return turn
@@ -268,6 +272,7 @@ async def evaluate_tutor(
                 row["replay_signature"] = _signature(final)
                 session = service.sessions.get(sid)
                 row["decisions"] = session.engine.teaching.decisions
+                row["hints"] = session.engine.teaching.hints
                 row["evidence"] = [e.model_dump() for e in session.engine.teaching.evidence]
                 fallback = sum(d["source"] != "model" for d in row["decisions"])
                 row["fallbacks"] = fallback
@@ -324,13 +329,17 @@ def summarize(rows: list[dict]) -> dict:
     for name, prefix in (
         ("opening", "start"),
         ("interaction", "interaction-"),
+        ("hint", "interaction-"),
         ("verification", "final"),
     ):
         times = sorted(
             t["first_content_seconds"]
             for r in rows
             for t in r["turns"]
-            if t["event"].startswith(prefix) and t["first_content_seconds"] is not None
+            if t["event"].startswith(prefix)
+            and t["first_content_seconds"] is not None
+            # 要提示的回合单独统计，其余互动的数字和以前保持可比
+            and (t.get("input", {}).get("type") == "hint_request") == (name == "hint")
         )
         groups[name] = {
             "count": len(times),
@@ -342,6 +351,16 @@ def summarize(rows: list[dict]) -> dict:
         "system_passes": sum(not r["failures"] for r in rows),
         "fallbacks": sum(r.get("fallbacks", 0) for r in rows),
         "first_content_seconds": groups,
+        "hints": dict(Counter(h["source"] for r in rows for h in r.get("hints", []))),
+        # 没用现写提示的原因：written 是不需要现写（没有作答、L4 …），fallback 是现写了但没通过
+        "hint_reasons": dict(
+            Counter(
+                f"{h['source']}:{h['reason']}"
+                for r in rows
+                for h in r.get("hints", [])
+                if h["source"] != "model"
+            )
+        ),
         "leak_candidates_for_review": sum(len(r["leak_candidates"]) for r in rows),
     }
 

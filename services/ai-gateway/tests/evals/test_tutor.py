@@ -11,6 +11,7 @@ from aigateway.evals.tutor import (
     isolated_settings,
     load_scenarios,
     markdown_report,
+    summarize,
 )
 from aigateway.harness.models import ModelRouter, ScriptedModel, Tier
 from aigateway.main import create_app
@@ -70,6 +71,33 @@ async def test_status_is_not_counted_as_first_content():
 
     row = await collect(events(), 1)
     assert row["first_content_seconds"] >= 0.015
+
+
+def test_summary_times_hint_turns_apart_and_counts_hints_by_source():
+    def turn(event, seconds, kind):
+        return {"event": event, "first_content_seconds": seconds, "input": {"type": kind}}
+
+    row = {
+        "failures": [],
+        "leak_candidates": [],
+        "turns": [
+            turn("interaction-1", 10.0, "text"),
+            turn("interaction-2", 2.0, "hint_request"),
+            turn("interaction-3", 0.0, "hint_request"),
+        ],
+        "hints": [
+            {"source": "model", "reason": None},
+            {"source": "fallback", "reason": "new_numbers"},
+            {"source": "written", "reason": "level"},
+        ],
+    }
+    summary = summarize([row])
+    assert (
+        summary["first_content_seconds"]["interaction"]["count"] == 1
+    )  # 以前的数字不被提示回合拉低
+    assert summary["first_content_seconds"]["hint"]["count"] == 2
+    assert summary["hints"] == {"model": 1, "fallback": 1, "written": 1}
+    assert summary["hint_reasons"] == {"fallback:new_numbers": 1, "written:level": 1}
 
 
 def test_fixture_environment_isolated_and_uses_only_self_authored_records(settings, tmp_path):

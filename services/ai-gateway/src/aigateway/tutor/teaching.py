@@ -60,6 +60,9 @@ class TeachingState(BaseModel):
     evidence: list[TeachingEvidence] = Field(default_factory=list)
     decisions: list[dict[str, Any]] = Field(default_factory=list)
     progress: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    # 实际给学生看过的提示（resource_id、level、source、reason、text）：下一条提示不重复它们，评测也靠它；
+    # 现写通过的另带 written（备课原文），现写没通过的另带 rejected（只供复核，不给学生，不进模型输入）
+    hints: list[dict[str, Any]] = Field(default_factory=list)
 
     def add(self, evidence: TeachingEvidence):
         self.evidence = [*self.evidence, evidence][-24:]

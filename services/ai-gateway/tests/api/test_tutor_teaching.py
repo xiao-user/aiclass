@@ -7,7 +7,7 @@ from contextlib import aclosing
 
 import pytest
 
-from aigateway.harness.models import ModelRouter, ScriptedModel, Tier
+from aigateway.harness.models import ModelRouter, ScriptedModel, ScriptedReply, Tier
 from aigateway.main import create_app
 from aigateway.ops.context import client_label
 from aigateway.protocol.tutor import ChoiceInput, StartSessionRequest
@@ -36,11 +36,15 @@ def body(answer="64", *, sid="s1", problem=None):
     return result
 
 
-def gateway(settings, decisions, *, reviews=(), generated=False, judgments=()):
+def gateway(settings, decisions, *, reviews=(), generated=False, judgments=(), hints=()):
     light = ScriptedModel(
         {
             "通用初中数学带练 Agent": [json.dumps(p, ensure_ascii=False) for p in decisions],
             "判断学生对当前问题": [json.dumps(p, ensure_ascii=False) for p in judgments],
+            "点了「给我提示」": [
+                h if isinstance(h, ScriptedReply) else json.dumps({"hint": h}, ensure_ascii=False)
+                for h in hints
+            ],
         }
     )
     verify = ScriptedModel(
@@ -214,7 +218,9 @@ async def test_new_question_that_asks_the_original_final_answer_is_not_reviewed(
 
 async def test_restart_preserves_new_question_and_hint_budget_without_model(settings):
     app, model, _ = gateway(
-        settings, [proposal(question=MICRO)], reviews=[{"approved": True, "reason": "正确"}]
+        settings,
+        [proposal(question=MICRO)],
+        reviews=[{"approved": True, "reason": "正确"}],
     )
     async with client_for(app) as client:
         original = parse_sse((await client.post("/v1/tutor/sessions", json=body())).text)

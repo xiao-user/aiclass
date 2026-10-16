@@ -28,3 +28,11 @@ timing excludes status messages; `--warm` reports preparation time separately.
 When the teacher asks for a full process, the driver uses `final_explanation` authored
 in advance. When visible options represent a numeric answer, only a unique visible
 mathematical match can be selected. Neither path reads the hidden correct key.
+
+Scenarios `equation`, `fractions` and `profit` end with a `hint_request` turn so the
+adaptive hint path runs against the real model. The summary counts hints by source
+(`model` written for this student, `written` authored at preparation time, `fallback`
+written but rejected by a check) with the reasons in `hint_reasons`, and times hint
+turns apart from other interaction turns so the older interaction numbers stay
+comparable. A rejected model-written hint is kept only in the per-turn `hints[].rejected`
+field for human review; the student-visible text and the leak check never use it.

@@ -36,6 +36,7 @@ _ACTIVITY_LABELS = {
     "tutor.decide": "选择适合当前作答的讲法",
     "tutor.review_question": "核验接下来的问题",
     "tutor.review_question_checked": "核验接下来的问题",
+    "tutor.hint": "根据你的作答写提示",
     "tutor.respond": "组织讲解",
 }
 
