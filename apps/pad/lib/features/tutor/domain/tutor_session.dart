@@ -66,6 +66,11 @@ abstract class TutorSession with _$TutorSession {
 
   bool get isStreaming => turns.isNotEmpty && turns.last.streaming;
 
+  /// AI 已经有内容给学生看了（至少一个内容块到了）。回合刚开始、还在备课时是 false。
+  bool get hasReply => turns.any(
+    (turn) => turn.role == TurnRole.tutor && turn.blocks.isNotEmpty,
+  );
+
   /// 可以在首页"继续上次"中恢复的会话。
   bool get isResumable => !isCompleted && !abandoned && turns.isNotEmpty;
 

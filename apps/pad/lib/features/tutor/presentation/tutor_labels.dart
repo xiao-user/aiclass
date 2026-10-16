@@ -11,6 +11,33 @@ extension TutorLabels on AppLocalizations {
         SessionEncouragement.unsolved => tutorCompleteEncourageUnsolved,
       };
 
+  /// 一条运行活动在界面上的一句话：网关给了学生可见的一句教学安排（`summary`）就用它，
+  /// 否则按技能和操作取固定的一句。讲题页的思考行和讲解前的全屏过程页共用。
+  String activityLabel(TutorActivity item) {
+    if (item.summary?.isNotEmpty ?? false) return item.summary!;
+    if (item.operation == 'validation') return tutorActivityValidation;
+    if (item.operation == 'tool') return tutorActivityTool;
+    if (item.operation == 'prepare' && item.skill == 'tutor.local') {
+      return tutorActivityLocal;
+    }
+    return switch (item.skill) {
+      'tutor.plan' => tutorActivityPrepare,
+      'tutor.solve' => tutorActivitySolve,
+      'tutor.judge' => tutorActivityJudge,
+      'tutor.decide' => tutorActivityDecide,
+      'tutor.review_question' => tutorActivityReview,
+      'tutor.respond' || 'tutor.explain' => tutorActivityRespond,
+      _ => tutorActivityGeneric,
+    };
+  }
+
+  /// 过程页里的一行：失败的、转到后台继续的，在一句话后面补上状态。
+  String activityLine(TutorActivity item) => switch (item.state) {
+    'failed' => '${activityLabel(item)} · $tutorActivityFailed',
+    'background' => '${activityLabel(item)} · $tutorActivityBackground',
+    _ => activityLabel(item),
+  };
+
   String phaseLabel(TutorPhase phase) => switch (phase) {
     TutorPhase.understand => tutorPhaseUnderstand,
     TutorPhase.strategy => tutorPhaseStrategy,

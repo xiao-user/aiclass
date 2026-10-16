@@ -27,6 +27,18 @@ abstract final class AppMotion {
   /// 彩纸从爆开到落尽。只在真实的成就时刻出现。
   static const Duration confetti = Duration(milliseconds: 1400);
 
+  /// 逐字显示：一个字从透明、模糊到清楚（`GraphemeRevealText`）。
+  static const Duration reveal = Duration(milliseconds: 90);
+
+  /// 逐字显示：相邻两个字错开的间隔。
+  static const Duration revealStagger = Duration(milliseconds: 30);
+
+  /// 逐字显示：一批新字最长显现多久。字多就把间隔压紧，不让学生干等。
+  static const Duration revealSpan = Duration(milliseconds: 1200);
+
+  /// 扫光（`Shimmer`）、星光（`AiSparkle`）一轮。
+  static const Duration shimmer = Duration(milliseconds: 1900);
+
   // ---- 曲线 ----
 
   /// 屏幕内元素的位置、大小、颜色变化。
@@ -40,6 +52,13 @@ abstract final class AppMotion {
 
   /// 轻微回弹（超出不到 8%），只用于里程碑徽章。
   static const Curve bounce = Cubic(0.34, 1.4, 0.64, 1);
+
+  /// 逐字显示里每个字的淡入、去模糊：先快后慢。
+  static const Curve revealCurve = Cubic(0.215, 0.61, 0.355, 1);
+
+  /// 扫光：光带从一头走到另一头，中间匀速、两头略慢（`Shimmer`）。
+  /// 不用 [standard]：它几乎全在开头，光带一眨眼就过去了，剩下的时间是空等。
+  static const Curve sweep = Cubic(0.37, 0, 0.63, 1);
 
   // ---- 各类浮层的动画样式 ----
 

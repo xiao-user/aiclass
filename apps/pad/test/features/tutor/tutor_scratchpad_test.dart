@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/tutor/data/tutor_providers.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_block.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_repositories.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
@@ -65,10 +66,11 @@ void main() {
   const margin = AppSpacing.l;
 
   Future<AppHarness> open(WidgetTester tester, {required Size size}) async {
+    final tutor = _ScriptedTutor();
     final h = AppHarness(tester);
     await h.start(
       size: size,
-      overrides: [tutorRepositoryProvider.overrideWithValue(_ScriptedTutor())],
+      overrides: [tutorRepositoryProvider.overrideWithValue(tutor)],
     );
     final session = await tester.runAsync(
       () => h.container
@@ -76,6 +78,24 @@ void main() {
           .create(const Problem(id: 'p1', stem: r'计算 $1+1$')),
     );
     h.go(AppRoutes.tutor(session!.id));
+    await h.settle(10);
+    // 第一段讲解到了：等它的时候全屏的过程页盖着整个讲题页（点不到草稿纸），到了才露出讲题页
+    tutor.events
+      ..add(const TutorEvent.turnStarted(turnId: 't0'))
+      ..add(
+        const TutorEvent.blockCompleted(
+          turnId: 't0',
+          block: TutorBlock.text(id: 'b0', markdown: '先读题。'),
+        ),
+      )
+      ..add(
+        const TutorEvent.turnCompleted(
+          turnId: 't0',
+          phase: TutorPhase.understand,
+          awaiting: AwaitingInput(kind: AwaitingKind.text),
+          hint: HintState(),
+        ),
+      );
     await h.settle(10);
     return h;
   }

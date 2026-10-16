@@ -167,7 +167,7 @@ class _DialogueViewState extends State<DialogueView> {
                     : StaggerIn(
                         index: 0,
                         play: animate,
-                        child: _TutorReply(turn: turn),
+                        child: _TutorReply(turn: turn, arriving: animate),
                       ),
               );
             },
@@ -191,13 +191,26 @@ class _DialogueViewState extends State<DialogueView> {
   }
 }
 
-class _TutorReply extends StatelessWidget {
-  const _TutorReply({required this.turn});
+class _TutorReply extends StatefulWidget {
+  const _TutorReply({required this.turn, required this.arriving});
 
   final TutorTurn turn;
 
+  /// 这一轮是刚到的（第一次建出来时对话区正开着）。
+  final bool arriving;
+
+  @override
+  State<_TutorReply> createState() => _TutorReplyState();
+}
+
+class _TutorReplyState extends State<_TutorReply> {
+  /// 第一次构建时定下来：刚到的这一轮从头到尾都逐字显现（流式的尾巴要接着播）；
+  /// 恢复会话、往回翻看时重新建出来的不播（docs/product/features/tutor.md「AI 回复的文字逐字显示」）。
+  late final bool _reveal = widget.arriving;
+
   @override
   Widget build(BuildContext context) {
+    final turn = widget.turn;
     final l10n = context.l10n;
     if (turn.blocks.isEmpty && !turn.interrupted) {
       return const SizedBox.shrink();
@@ -213,7 +226,11 @@ class _TutorReply extends StatelessWidget {
             for (final block in turn.blocks)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.m),
-                child: TutorBlockView(block: block, streaming: turn.streaming),
+                child: TutorBlockView(
+                  block: block,
+                  streaming: turn.streaming,
+                  reveal: _reveal,
+                ),
               ),
             if (turn.interrupted)
               Text(
@@ -275,18 +292,7 @@ class _StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.s),
-      child: Row(
-        children: [
-          const AppSpinner(size: AppIconSizes.s),
-          const SizedBox(width: AppSpacing.m),
-          Text(
-            text,
-            style: context.textStyles.bodyMedium?.copyWith(
-              color: context.colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
+      child: AiStatusLine(label: text, style: context.textStyles.bodyMedium),
     );
   }
 }

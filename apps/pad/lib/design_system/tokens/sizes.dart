@@ -177,6 +177,9 @@ abstract final class AppSizes {
   static const double tutorDockHandleHeight = 4;
   static const double aiCardMaxWidth = 760;
   static const double studentBubbleMaxWidth = 520;
+
+  /// 讲解前的全屏 AI 过程页（`TutorPreparingView`）：内容居中，最宽这么多，窄窗撑满。
+  static const double preparingMaxWidth = 640;
 }
 
 /// 图标尺寸：标签内 / 标签页与选项 / 默认 / 图标按钮与大图标 / 弹窗 / 空状态 / 欢迎页。

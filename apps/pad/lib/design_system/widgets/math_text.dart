@@ -1,6 +1,7 @@
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/grapheme_reveal.dart';
 import 'rich_text_parser.dart';
 
 /// 文字与行内公式混排。公式解析失败时退回显示源码，不会白屏。
@@ -12,6 +13,7 @@ class MathText extends StatelessWidget {
     this.textAlign,
     this.maxLines,
     this.streaming = false,
+    this.reveal = false,
   });
 
   final String source;
@@ -22,15 +24,29 @@ class MathText extends StatelessWidget {
   /// 正在流式输出时，未闭合的公式显示为占位符，而不是一闪而过的源码。
   final bool streaming;
 
+  /// 新到的字逐个显现（[GraphemeRevealText]）：AI 这一轮正在流式到达的文字。
+  /// 已有的内容（恢复会话、往回翻看）不要传；source 变长时只有新增的字播。
+  final bool reveal;
+
   @override
   Widget build(BuildContext context) {
     final base = DefaultTextStyle.of(context).style.merge(style);
     final segments = parseRichText(source, streaming: streaming);
+    final span = TextSpan(children: [for (final s in segments) _span(s, base)]);
+    final overflow = maxLines == null ? null : TextOverflow.ellipsis;
+    if (reveal) {
+      return GraphemeRevealText(
+        span,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: overflow,
+      );
+    }
     return Text.rich(
-      TextSpan(children: [for (final s in segments) _span(s, base)]),
+      span,
       textAlign: textAlign,
       maxLines: maxLines,
-      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      overflow: overflow,
     );
   }
 

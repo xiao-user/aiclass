@@ -2109,7 +2109,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tutorResponseShrink => '收起答题面板';
 
   @override
-  String get tutorThinking => '思考进度';
+  String get tutorThinking => '正在思考';
 
   @override
   String get tutorThinkingDone => '讲解已准备好';
@@ -2152,4 +2152,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tutorActivityBackground => '后台继续核验';
+
+  @override
+  String get tutorPreparingTitle => '正在理解你的问题';
+
+  @override
+  String get tutorPreparingSubtitle => '先读懂题目，再想好怎么带你做';
+
+  @override
+  String tutorPreparingAnnounce(String step) {
+    return '正在理解你的问题，$step';
+  }
 }

@@ -14,6 +14,7 @@ import 'widgets/end_tutor_dialog.dart';
 import 'widgets/problem_panel.dart';
 import 'widgets/tutor_dialogue.dart';
 import 'widgets/tutor_phase_bar.dart';
+import 'widgets/tutor_preparing_view.dart';
 import 'widgets/tutor_response_overlay.dart';
 
 /// 引导讲题页（docs/product/features/tutor.md）。
@@ -186,7 +187,7 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
       );
     }
 
-    return TutorResponseOverlay(
+    final page = TutorResponseOverlay(
       sessionId: widget.sessionId,
       onSend: () {
         if (_scratchOpen) setState(() => _scratchOpen = false);
@@ -262,6 +263,22 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
                 ),
         ),
       ),
+    );
+
+    // 新开的讲题：第一段讲解还没到，盖一页全屏的 AI 过程页（恢复旧会话不会有：那时没有在等回复）
+    final preparing = vm.responding && vm.error == null && !session.hasReply;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(excluding: preparing, child: page),
+        TutorPreparingOverlay(
+          active: preparing,
+          problem: session.problem,
+          activities: vm.activities,
+          statusText: vm.statusText,
+          onBack: _exit,
+        ),
+      ],
     );
   }
 }

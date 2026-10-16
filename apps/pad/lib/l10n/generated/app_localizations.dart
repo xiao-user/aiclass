@@ -3846,7 +3846,7 @@ abstract class AppLocalizations {
   /// No description provided for @tutorThinking.
   ///
   /// In zh, this message translates to:
-  /// **'思考进度'**
+  /// **'正在思考'**
   String get tutorThinking;
 
   /// No description provided for @tutorThinkingDone.
@@ -3932,6 +3932,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'后台继续核验'**
   String get tutorActivityBackground;
+
+  /// No description provided for @tutorPreparingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在理解你的问题'**
+  String get tutorPreparingTitle;
+
+  /// No description provided for @tutorPreparingSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'先读懂题目，再想好怎么带你做'**
+  String get tutorPreparingSubtitle;
+
+  /// No description provided for @tutorPreparingAnnounce.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在理解你的问题，{step}'**
+  String tutorPreparingAnnounce(String step);
 }
 
 class _AppLocalizationsDelegate

@@ -13,10 +13,14 @@ class TutorBlockView extends StatelessWidget {
     super.key,
     required this.block,
     this.streaming = false,
+    this.reveal = false,
   });
 
   final TutorBlock block;
   final bool streaming;
+
+  /// 这一轮是刚到的：文字逐字显现（[MathText.reveal]）。整块到达的卡片（步骤、总结、互动）不播。
+  final bool reveal;
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +30,7 @@ class TutorBlockView extends StatelessWidget {
         markdown,
         style: body,
         streaming: streaming,
+        reveal: reveal,
       ),
       MathBlock(:final latex) => Center(child: MathDisplay(latex)),
       final StepsBlock b => _StepsView(block: b),
@@ -38,6 +43,7 @@ class TutorBlockView extends StatelessWidget {
             color: context.tone(AppTone.brand).onContainer,
           ),
           streaming: streaming,
+          reveal: reveal,
         ),
       ),
       HintBlock(:final level, :final markdown) => AppCallout(
@@ -47,6 +53,7 @@ class TutorBlockView extends StatelessWidget {
           markdown,
           style: body?.copyWith(color: context.tone(AppTone.hint).onContainer),
           streaming: streaming,
+          reveal: reveal,
         ),
       ),
       FeedbackBlock(:final tone, :final markdown) => _feedback(
@@ -87,6 +94,7 @@ class TutorBlockView extends StatelessWidget {
           color: context.tone(appTone).onContainer,
         ),
         streaming: streaming,
+        reveal: reveal,
       ),
     );
   }

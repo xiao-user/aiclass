@@ -43,3 +43,23 @@ ThinkingView(
 `ThinkingView` 负责可用空间内的缩放、说明文字切换及读屏，不绘制背景。页面可独立选择 `AppScaffold.background`，例如使用 `ThinkingBackground`，也可用自己的背景；不必为了换背景而更改动画组件。
 
 `playing: false` 初次构建时直接展示可见静止画面；播放过程中暂停则保留当前位置。被 `TickerMode(enabled: false)` 隐藏时停止推进；恢复时不追赶隐藏期间的时间。系统开启「减少动态效果」时展示静止形态。
+
+## AI 的"正在做什么"一行（2026-10-16）
+
+不是整页等待，而是对话里或过程页里的一行说明：`AiSparkle` 是小号的星光，`Shimmer` 给文字扫光，`GraphemeRevealText` 让新的一句逐字显示，`AiStatusLine` 把它们排成一行。
+
+```dart
+AiStatusLine(
+  label: '验算数学关系', // 每次换成新的一句，都会逐字显示
+  running: true,        // false：左边是 ✓（或 doneIcon），文字不扫光
+)
+
+// 只要星光
+const AiSparkle(size: AppIconSizes.s)
+
+// 流式输出的文字：MathText 的 reveal 交给 GraphemeRevealText
+MathText(markdown, streaming: streaming, reveal: true)
+```
+
+它们都读"减少动态效果"（静止 / 直接显示）、都在 `TickerMode` 关闭时暂停。星光和扫光只在 AI 真的在做事时放，做完就换成静态的 ✓ 和文字。
+
