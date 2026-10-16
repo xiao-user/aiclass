@@ -91,6 +91,24 @@ def test_all_correct_path_to_variant_and_independent_completion(engine_for):
     assert outcome.suggested_error_cause is None
 
 
+def test_input_after_completion_keeps_the_phase_and_adds_no_new_outcome(engine_for):
+    engine = engine_for("demo-discount")
+    engine.plan_start()
+    for step in (B, number("96"), A, number("120元")):
+        engine.plan(step)
+    assert engine.plan(number("200")).outcome is not None
+    before = engine.export_state()
+
+    late = engine.plan(number("1"))
+    assert late.phase == TutorPhase.completed
+    assert late.outcome is None
+    assert late.awaiting.kind == AwaitingKind.none
+    assert any("讲完" in text_of(b) for b in late.blocks)
+    after = engine.export_state()
+    assert engine.completed and after["main_solved"] == before["main_solved"]
+    assert after["wrong_attempts"] == before["wrong_attempts"]
+
+
 def test_targeted_feedback_for_common_mistake(engine_for):
     engine = engine_for("demo-discount")
     engine.plan_start()

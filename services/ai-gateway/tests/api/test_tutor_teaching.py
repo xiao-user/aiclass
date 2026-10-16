@@ -489,3 +489,18 @@ async def test_public_teaching_intent_is_dynamic_but_cannot_leak_answer(settings
         event.get("activity", {}).get("summary") for _, event in events if event.get("activity")
     ]
     assert (summary in summaries) is visible
+
+
+async def test_input_after_the_session_ended_gets_a_closing_reply_not_an_error(settings):
+    # 没有备课模型：学生回一句就收尾（不记为答对）；之后再发来的输入不能让这一轮报错，也不能把会话改回未完成
+    app, _, _ = gateway(settings, [])
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=body("40", problem=SHIRT))
+        first = await turn(client, "s1", {"type": "text", "text": "好的"})
+        late = await turn(client, "s1", {"type": "text", "text": "还有吗"})
+    assert completed(first)["phase"] == "completed"
+    assert completed(first)["outcome"]["solved"] is False
+    ended = completed(late)
+    assert ended["phase"] == "completed" and ended.get("outcome") is None
+    assert "讲完" in blocks(late)[0]["markdown"]
+    assert not any(name == "error" for name, _ in late)

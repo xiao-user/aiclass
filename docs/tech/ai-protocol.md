@@ -143,7 +143,7 @@ turn_started → [status] → (block_started → block_delta* → block_complete
 | `block_started` | `turnId`，`blockId`，`blockType`，`level?`，`tone?` | 可流式的块开始（text / question / hint / feedback） |
 | `block_delta` | `turnId`，`blockId`，`delta` | 追加文字 |
 | `block_completed` | `turnId`，`block` | 块的最终内容（以它为准）；不可流式的块只发这一个事件 |
-| `turn_completed` | `turnId`，`phase`，`awaiting`，`hint`，`outcome?` | 本轮结束；带 `outcome` 表示讲题结束 |
+| `turn_completed` | `turnId`，`phase`，`awaiting`，`hint`，`outcome?` | 本轮结束；带 `outcome` 表示讲题结束；结束之后再收到输入，只回一句"已经讲完"，`phase` 仍是 `completed`、不带 `outcome`（原结果不变，不重复记录） |
 | `error` | `code`，`message`，`retryable` | 本轮失败 |
 
 示例：

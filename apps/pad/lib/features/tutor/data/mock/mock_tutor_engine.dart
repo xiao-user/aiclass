@@ -147,9 +147,11 @@ class MockTutorEngine {
 
   TurnPlan plan(StudentInput input, {OpenAnswerJudgment? judgment}) {
     if (_completed) {
+      // 结束之后再收到输入：阶段保持"已完成"，没有新的结果（与网关一致）。
       return _plan(
         status: '正在思考…',
         blocks: [_feedback(FeedbackTone.neutral, '这道题已经讲完啦。可以回到首页，再拍一道题试试。')],
+        phase: TutorPhase.completed,
       );
     }
     return switch (input) {

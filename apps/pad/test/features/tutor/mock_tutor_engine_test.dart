@@ -84,6 +84,20 @@ void main() {
     expect(outcome.suggestedErrorCause, isNull, reason: '没有出错就不给错因');
   });
 
+  test('结束之后再收到输入：阶段保持已完成，没有新的结果', () {
+    final engine = engineFor('demo-discount')..planStart();
+    for (final input in [choiceB, number('96'), choiceA, number('120元')]) {
+      engine.plan(input);
+    }
+    expect(engine.plan(number('200')).outcome, isNotNull);
+
+    final late = engine.plan(number('1'));
+    expect(late.phase, TutorPhase.completed);
+    expect(late.outcome, isNull);
+    expect(late.awaiting.kind, AwaitingKind.none);
+    expect(late.blocks.map(textOf).join(), contains('讲完'));
+  });
+
   test('常见错误给出针对性反馈，停留在当前这一步', () {
     final engine = engineFor('demo-discount')
       ..planStart()

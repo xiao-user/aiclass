@@ -64,7 +64,9 @@ def verify_result(
         return False
     outcome = result.outcome
     if outcome is None:
-        return not completed
+        # 完成会话的那一轮带结果（引擎只有 _complete 一处完成会话，并总是附上）；
+        # 会话已经结束后再收到的输入只回一句"讲完了"，阶段仍是 completed，没有新的结果。
+        return True
     if not completed or outcome.solved != state["main_solved"]:
         return False
     if outcome.final_answer != checkpoint["script"]["summary"]["finalAnswer"]:
