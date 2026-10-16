@@ -80,8 +80,12 @@ async def decide(agent: TutorAgent, fallback: TurnPlan, turn: Turn, *, trigger: 
             known = {e.id for e in state.evidence}
             if not set(proposal.evidence_ids) <= known or (known and not proposal.evidence_ids):
                 raise ValueError("decision must cite actual evidence")
-            resource = await _resolve(agent, data, proposal)
+            # 程序能判断的先判断，最贵的独立审核（两次串行的模型调用，十来秒）放在最后：
+            # 前面任何一步不通过都立刻降级，不白等它。
+            resource = _resource_for(agent, proposal)
             message, summary = _checked_text(agent, resource, proposal)
+            if proposal.question is not None:
+                await _review(agent, data, proposal)
             if turn.cancelled:
                 return fallback
             # 帮助记账看实际送达的内容，不看模型自己写的方法标签：只有说明句真的送达、
@@ -126,10 +130,8 @@ async def _call(agent: TutorAgent, skill, data):
         )
 
 
-async def _resolve(
-    agent: TutorAgent, data: TeachingInput, proposal: TeachingProposal
-) -> ScriptStep:
-    """已有资源直接用；新微问题必须先过独立审核，再由程序建成资源。"""
+def _resource_for(agent: TutorAgent, proposal: TeachingProposal) -> ScriptStep:
+    """这条建议要用的资源：课里已有的，或由程序把新微问题建成资源（还没审核，不能用）。"""
     engine, state = agent.engine, agent.engine.teaching
     if proposal.question is None:
         resource = next((s for s in engine.script.steps if s.id == proposal.resource_id), None)
@@ -140,9 +142,6 @@ async def _resolve(
         raise ValueError("question budget exhausted")
     if not agent.deps.harness.available(Tier.verify):
         raise ValueError("independent review unavailable")
-    reviewed = await _call(agent, REVIEW_QUESTION_SKILL, QuestionReviewInput(data, proposal))
-    if not reviewed.approved:
-        raise ValueError("question review rejected: " + reviewed.reason)
     q = proposal.question
     return _step(
         f"adaptive-{state.generated + 1}",
@@ -153,6 +152,13 @@ async def _resolve(
         q.mistakes,
         q.on_correct,
     )
+
+
+async def _review(agent: TutorAgent, data: TeachingInput, proposal: TeachingProposal) -> None:
+    """新微问题必须先过独立审核才能用；不通过就抛错，由调用方降级。"""
+    reviewed = await _call(agent, REVIEW_QUESTION_SKILL, QuestionReviewInput(data, proposal))
+    if not reviewed.approved:
+        raise ValueError("question review rejected: " + reviewed.reason)
 
 
 def _checked_text(

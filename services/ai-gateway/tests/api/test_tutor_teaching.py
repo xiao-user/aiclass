@@ -136,7 +136,7 @@ async def test_unreviewed_or_answer_leaking_question_is_never_executed(settings,
     micro = copy.deepcopy(MICRO)
     if review:
         micro["question"] = "标价是120元，对吗？"  # 即使模型审核错放行，程序仍阻止泄漏
-    app, _, _ = gateway(
+    app, _, verify = gateway(
         settings, [proposal(question=micro)], reviews=[{"approved": review, "reason": "测试审核"}]
     )
     async with client_for(app) as client:
@@ -144,6 +144,8 @@ async def test_unreviewed_or_answer_leaking_question_is_never_executed(settings,
     assert question(opened) != micro["question"]
     state = app.state.container.tutor.sessions.get("s1").engine.teaching
     assert state.generated == 0 and state.decisions[-1]["source"] == "fallback"
+    # 提问里写了答案的，程序先拦下，不再白等十来秒的独立审核；没写答案的才送去审核（这里被拒绝）
+    assert len(verify.requests) == (0 if review else 1)
 
 
 async def test_restart_preserves_new_question_and_hint_budget_without_model(settings):
