@@ -590,3 +590,82 @@ async def test_input_after_the_session_ended_gets_a_closing_reply_not_an_error(s
     assert ended["phase"] == "completed" and ended.get("outcome") is None
     assert "讲完" in blocks(late)[0]["markdown"]
     assert not any(name == "error" for name, _ in late)
+
+
+# ---- 守卫只拦原题的最终答案；学生说出结论由 Agent 判断、答题模块核对（2026-10-16）
+
+ZERO = {
+    "phase": "strategy",
+    "question": "先试一个特殊的数：当 $x=0$ 时，$|x|$ 等于多少？",
+    "answer": {"kind": "number", "value": "0"},
+    "hints": ["0 到原点的距离是多少？", "距离是 0。"],
+    "on_correct": "对，0 的绝对值是 0。",
+}
+
+
+async def test_a_new_question_may_state_its_own_answer_as_a_given(settings):
+    # 真实会话里，“当 a=0 时，|a|=？”被当成泄漏答案（0 出现在问题里）拦下，Agent 的这一步退回了固定回复
+    app, _, verify = gateway(
+        settings, [proposal(question=ZERO)], reviews=[{"approved": True, "reason": "正确"}]
+    )
+    async with client_for(app) as client:
+        opened = parse_sse((await client.post("/v1/tutor/sessions", json=body())).text)
+    assert question(opened) == ZERO["question"]
+    state = app.state.container.tutor.sessions.get("s1").engine.teaching
+    assert state.generated == 1 and state.decisions[-1]["source"] == "model"
+    assert len(review_requests(verify)) == 1  # 有没有替学生答出本问，由独立审核判
+
+
+async def test_a_new_question_may_use_another_steps_answer_but_never_the_final_answer(settings):
+    # 别的步骤的答案（s2 的 96）是 Agent 自己的教学安排；原题最终答案（120）仍然拦
+    uses_96 = copy.deepcopy(MICRO)
+    uses_96["question"] = "进价 80 元，加价 $20\\%$ 是 96 元，这个 96 元是售价吗？"
+    app, _, _ = gateway(
+        settings, [proposal(question=uses_96)], reviews=[{"approved": True, "reason": "正确"}]
+    )
+    async with client_for(app) as client:
+        opened = parse_sse((await client.post("/v1/tutor/sessions", json=body())).text)
+    assert question(opened) == uses_96["question"]
+
+
+def claim_gateway(settings, *, message="把你的结论到答题区提交，由系统核对。"):
+    verify = proposal("s4", method="verify", evidence=("answer:1",))
+    verify["message"] = message
+    # 学生在 s2（求 96）上没算，直接说“标价是 120”：判题只能说“这句话没回答当前这一问”
+    judged = {"verdict": "off_topic", "confidence": 0.9, "feedback": "这句话还没回答当前这一问。"}
+    return gateway(settings, [proposal("s2"), verify], judgments=[judged])
+
+
+CLAIM = {"type": "text", "text": "所以最后的标价是 120 元"}
+
+
+async def test_a_student_stating_the_final_answer_is_sent_to_the_answer_module(settings):
+    app, model, _ = claim_gateway(settings)
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=body())
+        claimed = await turn(client, "s1", CLAIM)
+        engine = app.state.container.tutor.sessions.get("s1").engine
+        # 说出结论不等于完成：Agent 把原题最终答案那一问摆出来，由程序核对
+        done = completed(claimed)
+        assert done["phase"] == "answer" and done["awaiting"]["kind"] == "number"
+        assert done.get("outcome") is None and not engine.completed
+        shown = " ".join(b.get("markdown", "") for b in blocks(claimed))
+        assert "答题区提交" in shown
+        assert "还没回答当前这一问" not in shown  # 判题技能的话不再顶替 Agent 的安排
+        trigger = str(model.requests[1].messages)
+        assert "所以最后的标价是 120 元" in trigger and "off_topic" in trigger
+        # 学生在答题模块里交出去，才由程序核对、完成
+        submitted = await turn(client, "s1", {"type": "number", "value": "120"})
+    assert completed(submitted)["phase"] == "variant"
+    assert engine.export_state()["main_solved"]
+
+
+async def test_a_wrong_claim_goes_through_the_same_module_and_does_not_complete(settings):
+    app, _, _ = claim_gateway(settings)
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=body())
+        await turn(client, "s1", {"type": "text", "text": "所以最后的标价是 100 元"})
+        wrong = completed(await turn(client, "s1", {"type": "number", "value": "100"}))
+    assert wrong["phase"] == "answer" and wrong.get("outcome") is None
+    engine = app.state.container.tutor.sessions.get("s1").engine
+    assert not engine.completed and engine.export_state()["wrong_attempts"] == 2  # 入口一次 + 这次

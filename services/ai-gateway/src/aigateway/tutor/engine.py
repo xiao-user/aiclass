@@ -42,16 +42,21 @@ _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 _PLAIN_NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)?")
 
 
-def _final_numbers(summary: ScriptSummary, stem: str) -> tuple[str, ...]:
+def _final_numbers(
+    summary: ScriptSummary, stem: str, choice_text: str | None = None
+) -> tuple[str, ...]:
     """原题最终答案里要保护的数（题干里本来就有的数除外）。
 
     有核验值（现场备课）就只保护它们：答案那句话常带着算式，例如"(-3)^2-(-(-3))=9-3=6"，
     指数、中间结果都不是答案，保护它们会把"(-3)^2 等于多少"这样合理的新问题也拦掉。
     核验值写成式子或带文字时（"x=3 或 x=-1"），里面的数也要保护。
-    没有核验值（选择题、题库脚本、旧的检查点）就从答案那句话里取数。
+    没有核验值（选择题、题库脚本、旧的检查点）就从答案那句话里取数；选择题的答案是选项本身，
+    只取正确选项里的数（`choice_text`）：解析里的其他数是推理过程，由各步的答案保护，
+    全保护会把"当 a=0 时……"这类只是用到已知数的新问题也拦掉。
     """
     if not summary.final_values:
-        return tuple(n for n in _NUMBER.findall(summary.final_answer or "") if n not in stem)
+        source = (summary.final_answer or "") if choice_text is None else choice_text
+        return tuple(n for n in _NUMBER.findall(source) if n not in stem)
     candidates: list[str] = []
     for value in summary.final_values:
         candidates.append(value)
@@ -177,12 +182,38 @@ class TutorEngine:
         done = len(set(prepared) & set(self._teaching.passed))
         return StepProgress(done=min(done, total), total=total)
 
+    def _correct_option_text(self) -> str | None:
+        """原题最终验证是选择题时，正确选项的文字；不是选择题就是 None。"""
+        final = self.script.steps[-1]
+        if not isinstance(final.accept, ChoiceAnswer):
+            return None
+        options = self.problem.options or final.awaiting.choices
+        return " ".join(o.text for o in options if o.key.lower() in final.accept.keys)
+
+    def protected_final_answers(self) -> list[ProtectedAnswer]:
+        """原题最终答案的保护：核验值（选择题取正确选项里的数）和最后一步（最终验证）的答案。
+
+        AI 现出的新微问题的文字只对它们做程序拦截（decide.py）：问题自己的答案、别的步骤的答案
+        是 Agent 自己的教学安排，不由数字匹配拦。
+        """
+        protected: list[ProtectedAnswer] = []
+        summary = self.script.summary
+        if summary.final_answer and not self._completed and not self._in_variant:
+            numbers = _final_numbers(summary, self.problem.stem, self._correct_option_text())
+            if numbers:
+                protected.append(ProtectedAnswer("final", numbers))
+        final = self.script.steps[-1]
+        values = final.accept.protected_values()
+        if values:
+            protected.append(ProtectedAnswer(f"step:{final.id}", values))
+        return protected
+
     def protected_answers(self) -> list[ProtectedAnswer]:
         """学生还没做出来的答案：最终答案、当前及以后各步的答案。"""
         protected: list[ProtectedAnswer] = []
         summary = self.script.summary
         if summary.final_answer and not self._completed and not self._in_variant:
-            numbers = _final_numbers(summary, self.problem.stem)
+            numbers = _final_numbers(summary, self.problem.stem, self._correct_option_text())
             if numbers:
                 protected.append(ProtectedAnswer("final", numbers))
         if self._in_variant:

@@ -187,18 +187,26 @@ async def _review(agent: TutorAgent, data: TeachingInput, proposal: TeachingProp
 def _checked_text(
     agent: TutorAgent, resource: ScriptStep, proposal: TeachingProposal
 ) -> tuple[str, str]:
-    """要下发给学生的文字（说明句、一句教学安排）：先整体审核，再逐句去掉会泄漏答案的句子。"""
-    protected = agent.engine.protected_answers()
-    protected.append(ProtectedAnswer("selected-resource", resource.accept.protected_values()))
-    context = GuardContext(protected=protected, public_text=agent.problem.stem)
+    """要下发给学生的文字（说明句、一句教学安排）：先整体审核，再逐句去掉会泄漏答案的句子。
+
+    新问题的文字只对原题的最终答案做程序拦截。问题里写出的已知数常常就是它自己的答案
+    （“当 $a=0$ 时，$|a|=$ ？”），数字匹配分不清“已知”和“答案”；问题有没有替学生答出本问，
+    交给独立审核（`_review`）判；别的步骤的答案是 Agent 自己的教学安排，不在这里拦。
+    """
     if proposal.question is not None:
-        protected.append(ProtectedAnswer("new-question", resource.accept.protected_values()))
         question_text = "\n".join(b.get("markdown", "") for b in resource.ask)
         checked = run_output_guards(
-            question_text, (KeywordModeration(), AnswerLeakGuard()), context
+            question_text,
+            (KeywordModeration(), AnswerLeakGuard()),
+            GuardContext(
+                protected=agent.engine.protected_final_answers(), public_text=agent.problem.stem
+            ),
         )
         if checked.text != question_text:
             raise ValueError("new question failed output guards")
+    protected = agent.engine.protected_answers()
+    protected.append(ProtectedAnswer("selected-resource", resource.accept.protected_values()))
+    context = GuardContext(protected=protected, public_text=agent.problem.stem)
     return (
         guard_teaching_message(proposal.message, context),
         guard_teaching_message(proposal.public_summary, context),

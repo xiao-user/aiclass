@@ -20,19 +20,27 @@ from aigateway.protocol.blocks import (
     SummaryBlock,
     VariantBlock,
 )
-from aigateway.protocol.problem import Problem
+from aigateway.protocol.problem import Problem, ProblemOption
 from aigateway.protocol.tutor import (
+    AwaitingInput,
     ChoiceInput,
     CommandInput,
     HintRequestInput,
     NumberInput,
     TextInput,
 )
+from aigateway.tutor.answers import ChoiceAnswer
 from aigateway.tutor.checkpoint import script_json
 from aigateway.tutor.engine import TutorEngine
 from aigateway.tutor.hint_policy import HintPolicy
 from aigateway.tutor.judging import Judgment
-from aigateway.tutor.script import ScriptSummary, TutorScript, offline_script, understand_step
+from aigateway.tutor.script import (
+    ScriptStep,
+    ScriptSummary,
+    TutorScript,
+    offline_script,
+    understand_step,
+)
 
 A, B, C = ChoiceInput(key="a"), ChoiceInput(key="b"), ChoiceInput(key="c")
 HINT = HintRequestInput(level=0)
@@ -376,3 +384,70 @@ def test_adaptive_jump_protects_unanswered_resources_before_current_index(engine
     engine.select_resource(engine.script.steps[-1])
     protected = {answer.label for answer in engine.protected_answers()}
     assert "step:s2" in protected and "step:s3" in protected and "final" in protected
+
+
+def choice_engine(clock, final_answer, options, key, stem="下列判断正确的是 ( )"):
+    """最后一步是选择题的引擎（题库脚本的样子：没有核验值，最终答案是一句解析）。"""
+    final = ScriptStep(
+        id="final",
+        phase=TutorPhase.answer,
+        ask=[{"type": "question", "markdown": "选出正确答案。"}],
+        awaiting=AwaitingInput.model_validate(
+            {"kind": "choice", "choices": [{"key": k, "text": t} for k, t in options]}
+        ),
+        accept=ChoiceAnswer(frozenset({key})),
+    )
+    return TutorEngine(
+        session_id="s",
+        problem=Problem(
+            id="p", stem=stem, options=[ProblemOption(key=k, text=t) for k, t in options]
+        ),
+        script=TutorScript(
+            intro=[],
+            steps=[understand_step(), final],
+            summary=ScriptSummary("t", [], final_answer=final_answer),
+        ),
+        policy=HintPolicy(HintStrictness.standard),
+        now=clock,
+    )
+
+
+def test_a_choice_problem_protects_its_correct_option_not_every_number_in_the_explanation(clock):
+    # 真实会话里，解析里的 0 把“当 a=0 时，-a 等于多少”这样的新问题都拦了
+    engine = choice_engine(
+        clock,
+        "选 D：$-a$ 不一定是负数，它可能是负数、正数或 0，A、B、C 都不对",
+        [("a", "$-a$ 一定是负数"), ("b", "$-a$ 一定是正数"), ("d", "$-a$ 不一定是负数")],
+        "d",
+    )
+    labels = {p.label: p.values for p in engine.protected_answers()}
+    assert "final" not in labels  # 解析里的 0 是推理过程，不是答案
+    assert "选d" in labels["step:final"]  # 选项字母照旧保护
+    guard = AnswerLeakGuard()
+    context = GuardContext(protected=engine.protected_answers(), public_text=engine.problem.stem)
+    assert guard.check("当 $a=0$ 时，$-a$ 等于多少？", context).action == "allow"
+    assert guard.check("所以答案是 D。", context).action != "allow"
+
+
+def test_a_choice_problem_with_numeric_options_still_protects_the_correct_value(clock):
+    engine = choice_engine(
+        clock,
+        "第 2022 次输出的结果为 4，选 C",
+        [("a", "2"), ("b", "3"), ("c", "4"), ("d", "5")],
+        "c",
+        stem="按规则输出，第 2022 次输出的结果为 ( )",
+    )
+    labels = {p.label: p.values for p in engine.protected_answers()}
+    assert labels["final"] == ("4",)  # 2022 在题干里；正确选项的值要保护
+    guard = AnswerLeakGuard()
+    context = GuardContext(protected=engine.protected_answers(), public_text=engine.problem.stem)
+    assert guard.check("所以结果是 4。", context).action != "allow"
+    assert guard.check("每 6 次一循环，2022 除以 6 余几？", context).action == "allow"
+
+
+def test_protected_final_answers_leave_out_the_other_steps(engine_for):
+    engine = engine_for("demo-discount")
+    labels = {p.label: p.values for p in engine.protected_final_answers()}
+    assert set(labels) == {"final", "step:s4"} and "120" in labels["final"]
+    every = {p.label for p in engine.protected_answers()}
+    assert {"step:s2", "step:s3"} <= every  # 总的保护照旧，只是新问题的文字不对它们做程序拦截
