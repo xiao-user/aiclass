@@ -102,7 +102,9 @@ class Harness:
                     continue
                 try:
                     with activity(skill.name, "validation"):
-                        output = skill.output.model_validate_json(_strip_fence(text))
+                        output = skill.output.model_validate_json(
+                            _fix_latex_escapes(_strip_fence(text))
+                        )
                 except ValidationError as error:
                     trace.event("step", "invalid_output", errors=str(error)[:500])
                     if repairs >= skill.max_repairs:
@@ -238,6 +240,24 @@ def _without_tools(messages: list[ChatMessage]) -> list[ChatMessage]:
         )
     )
     return rewritten
+
+
+_ESCAPE = re.compile(r"\\([\s\S])")
+
+
+def _fix_latex_escapes(text: str) -> str:
+    """模型在 JSON 字符串里把 LaTeX 的反斜杠写成单个时（\\frac、\\times、\\triangle、\\right），
+    \\f \\t \\b \\r 恰好是合法的 JSON 转义，解析后变成换页、制表、退格、回车，公式就坏了（学生看到 "rac{1}{3}"）。
+    这四个转义后面紧跟字母时，不会是真的控制字符，补成双反斜杠；写对的 \\\\frac 不受影响。
+    \\n 不处理：换行后面接字母（"第一步…\\nx=3"）是常见的正常写法。"""
+
+    def fix(match: re.Match[str]) -> str:
+        following = text[match.end() : match.end() + 1]
+        if match.group(1) in "bfrt" and following.isascii() and following.isalpha():
+            return "\\\\" + match.group(1)
+        return match.group(0)
+
+    return _ESCAPE.sub(fix, text)
 
 
 def _strip_fence(text: str) -> str:

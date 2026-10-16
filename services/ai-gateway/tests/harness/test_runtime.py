@@ -60,6 +60,21 @@ async def test_run_ignores_extra_characters_after_the_json():
     assert result.value == "96"
 
 
+async def test_run_keeps_latex_when_the_model_writes_single_backslashes():
+    # 真实模型把 \frac 写成单个反斜杠：JSON 里 \f 是换页，学生会看到 "rac{1}{3}"；\times \triangle 同理
+    written = r"$\frac{1}{3}+\frac{1}{6}$、$80 \times 0.8$、$\triangle$、$\right)$、$\beta$"
+    model = ScriptedModel(['{"value": "' + written + '", "reason": "ok"}'])
+    result = await harness_with(model).run(SOLVE, "题目")
+    assert result.value == written
+    assert not any(ord(c) < 32 for c in result.value)
+
+
+async def test_run_leaves_correct_escapes_and_real_whitespace_alone():
+    raw = r'{"value": "$\\frac{1}{3}$\nx = 3\t结束", "reason": "ok"}'  # 双反斜杠、换行后接字母、制表后接汉字
+    result = await harness_with(ScriptedModel([raw])).run(SOLVE, "题目")
+    assert result.value == "$\\frac{1}{3}$\nx = 3\t结束"
+
+
 async def test_run_repairs_invalid_output_once():
     model = ScriptedModel(['{"value": 96}', '{"value": "96", "reason": "修正"}'])
     result = await harness_with(model).run(SOLVE, "题目")
