@@ -426,7 +426,7 @@ cd services/ai-gateway && make docker-build   # 构建部署镜像，见 deploym
 
 ### 通用教学决策
 
-TutorContext.teachingPolicyVersion=1 的新会话使用 tutor.decide：从当前题的备课资源选择教学路径，或提交经 tutor.review_question 审核的微问题。练习 initialAttempt 携带真实作答，服务端重新核对；实际判题证据、决策、问题和提示进度随任务事务持久化。没有固定读题前置，保留现有结构化互动与完成校验。限额、降级与恢复见 [agent-harness.md](agent-harness.md)。
+TutorContext.teachingPolicyVersion=1 的新会话使用 tutor.decide：从当前题的备课资源选择教学路径，或提交经 tutor.review_question（问题里的式子由程序算好时用不带工具的 tutor.review_question_checked）审核的微问题。练习 initialAttempt 携带真实作答，服务端重新核对；实际判题证据、决策、问题和提示进度随任务事务持久化。没有固定读题前置，保留现有结构化互动与完成校验。限额、降级与恢复见 [agent-harness.md](agent-harness.md)。
 
 最小 Harness 的持久任务、已提交检查点、停止回滚与 eventId 去重见 [agent-harness.md](agent-harness.md)。
 

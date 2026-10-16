@@ -102,6 +102,7 @@ TUTOR_AGENT = AgentDefinition(
         "tutor.judge",
         "tutor.decide",
         "tutor.review_question",
+        "tutor.review_question_checked",
         "tutor.respond",
     ),
     tools=("calc", "solve"),

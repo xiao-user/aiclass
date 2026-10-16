@@ -17,13 +17,15 @@ from ..harness.guards import run_output_guards
 from ..harness.models.base import Tier
 from ..harness.progress import RunActivity, publish
 from ..protocol.base import TutorCommand, TutorPhase
-from ..protocol.tutor import CommandInput, HintRequestInput, StudentInput
+from ..protocol.tutor import CommandInput, HintRequestInput, NumberInput, StudentInput
 from .engine import TurnPlan, asks_for_answer
+from .mathfacts import question_facts
 from .script import ScriptStep
 from .skills import _step
 from .teaching import (
     MAX_DECISIONS,
     MAX_QUESTIONS,
+    REVIEW_CHECKED_SKILL,
     REVIEW_QUESTION_SKILL,
     TEACHING_SKILL,
     QuestionReviewInput,
@@ -38,6 +40,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 SKILL_TIMEOUT_S = 20.0
+MATH_TIMEOUT_S = 2.0  # 程序验算问题里的式子，和计算工具同一个上限
 
 
 def should_decide(agent: TutorAgent, student_input: StudentInput) -> bool:
@@ -85,6 +88,7 @@ async def decide(agent: TutorAgent, fallback: TurnPlan, turn: Turn, *, trigger: 
             resource = _resource_for(agent, proposal)
             message, summary = _checked_text(agent, resource, proposal)
             if proposal.question is not None:
+                _reject_final_answer(agent, resource)
                 await _review(agent, data, proposal)
             if turn.cancelled:
                 return fallback
@@ -154,9 +158,27 @@ def _resource_for(agent: TutorAgent, proposal: TeachingProposal) -> ScriptStep:
     )
 
 
+def _reject_final_answer(agent: TutorAgent, resource: ScriptStep) -> None:
+    """新微问题的答案就是原题的最终答案：学生答对它，等于拿到了原题的答案。程序先判，不等审核。"""
+    for value in agent.engine.script.summary.final_values:
+        if resource.accept.matches(NumberInput(value=value)):
+            raise ValueError("new question's answer is the original final answer")
+
+
 async def _review(agent: TutorAgent, data: TeachingInput, proposal: TeachingProposal) -> None:
-    """新微问题必须先过独立审核才能用；不通过就抛错，由调用方降级。"""
-    reviewed = await _call(agent, REVIEW_QUESTION_SKILL, QuestionReviewInput(data, proposal))
+    """新微问题必须先过独立审核才能用；不通过就抛错，由调用方降级。
+
+    式子能由程序算出来时，把结果交给审核（一次不带工具的调用）；算不出来的走带工具的审核。
+    """
+    assert proposal.question is not None
+    try:
+        facts = await asyncio.wait_for(
+            asyncio.to_thread(question_facts, proposal.question.question), MATH_TIMEOUT_S
+        )
+    except TimeoutError:
+        facts = None
+    skill = REVIEW_CHECKED_SKILL if facts else REVIEW_QUESTION_SKILL
+    reviewed = await _call(agent, skill, QuestionReviewInput(data, proposal, facts or ()))
     if not reviewed.approved:
         raise ValueError("question review rejected: " + reviewed.reason)
 

@@ -2,7 +2,7 @@
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -181,6 +181,8 @@ reason写内部依据，evidence_ids只引用给出的真实证据ID；有证据
 class QuestionReviewInput:
     teaching: TeachingInput
     proposal: TeachingProposal
+    # 程序对问题里的式子算出的结果（mathfacts.py）；有就用不带工具的审核
+    facts: tuple[str, ...] = ()
 
 
 class QuestionReview(BaseModel):
@@ -212,18 +214,27 @@ def _review_messages(data: QuestionReviewInput) -> list[ChatMessage]:
             )
             + student_content("本轮触发输入", teaching.trigger)
             + student_content("待独立审核的建议", data.proposal.model_dump_json())
+            + (
+                "\n程序验算（对问题里的式子精确计算，可信）："
+                + json.dumps(list(data.facts), ensure_ascii=False)
+                if data.facts
+                else ""
+            )
         )
     ]
 
+
+_REVIEW_CRITERIA = """独立审核教学建议，不信任建议中的理由。只在以下全部满足时approved=true：
+微问题数学正确、条件充分，与该原题教学相关，提问/答案/选项一致且可判定；
+没有替学生给出本问或原题最终答案；message最多概念或L1方向，无完整解法；
+新问题不是原题最终答案验证的改写，不依赖未提供的图中数据。"""
 
 REVIEW_QUESTION_SKILL = Skill[QuestionReviewInput, QuestionReview](
     policies=(LEARNING_RULES,),
     name="tutor.review_question",
     tier=Tier.verify,
-    instructions="""独立审核教学建议，不信任建议中的理由。只在以下全部满足时approved=true：
-微问题数学正确、条件充分，与该原题教学相关，提问/答案/选项一致且可判定；
-没有替学生给出本问或原题最终答案；message最多概念或L1方向，无完整解法；
-新问题不是原题最终答案验证的改写，不依赖未提供的图中数据。数值/式子用calc/solve独立验算。
+    instructions=_REVIEW_CRITERIA
+    + """数值/式子用calc/solve独立验算。
 不能确认则拒绝，不因为字段完整就通过。只核验这一个简单微问题，不重解整题。
 数值关系尽量合并工具验算，拿到结果后给结论，不反复验算。reason只需一句简短依据。""",
     build_messages=_review_messages,
@@ -234,4 +245,16 @@ REVIEW_QUESTION_SKILL = Skill[QuestionReviewInput, QuestionReview](
     reasoning_effort="low",
     max_repairs=0,
     temperature=0,
+)
+
+# 问题里的式子已由程序算好（QuestionReviewInput.facts）：同样的审核标准，少一次"调用工具"的模型往返
+REVIEW_CHECKED_SKILL = replace(
+    REVIEW_QUESTION_SKILL,
+    name="tutor.review_question_checked",
+    instructions=_REVIEW_CRITERIA
+    + """问题里的式子已由程序精确计算（见"程序验算"，可信），以它为准核对答案、选项和各常见错误，不要重算这些式子；
+程序没列出的数值关系自己核对，拿不准就拒绝。没有工具可用，直接给结论。
+不能确认则拒绝，不因为字段完整就通过。只核验这一个简单微问题，不重解整题。reason只需一句简短依据。""",
+    tools=(),
+    max_steps=1,
 )

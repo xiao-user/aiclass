@@ -148,6 +148,70 @@ async def test_unreviewed_or_answer_leaking_question_is_never_executed(settings,
     assert len(verify.requests) == (0 if review else 1)
 
 
+def review_requests(verify):
+    """独立审核的请求（备课时的独立解题也走验证档，要分开）。"""
+    return [r for r in verify.requests if "独立审核教学建议" in str(r.messages[0].content)]
+
+
+FORMULA = {
+    "phase": "strategy",
+    "question": "先算个小的：$20 \\times 0.8$ 等于多少元？",
+    "answer": {"kind": "number", "value": "16", "unit": "元"},
+    "hints": ["用乘法。", "20 乘 0.8。"],
+    "on_correct": "对，乘以 0.8 就是打八折。",
+}
+
+
+async def test_review_of_a_question_with_formulas_gets_the_program_results_and_no_tools(settings):
+    app, _, verify = gateway(
+        settings,
+        [proposal(question=FORMULA)],
+        reviews=[{"approved": True, "reason": "程序验算一致"}],
+    )
+    async with client_for(app) as client:
+        opened = parse_sse((await client.post("/v1/tutor/sessions", json=body())).text)
+    assert question(opened) == FORMULA["question"]
+    (review,) = review_requests(verify)
+    assert not review.tools  # 式子程序已经算了，审核不用再调计算工具（少一次模型往返）
+    prompt = str(review.messages[-1].content)
+    assert "程序验算" in prompt and "= 16" in prompt
+
+
+async def test_review_of_a_question_the_program_cannot_compute_keeps_the_tools(settings):
+    app, _, verify = gateway(
+        settings,
+        [proposal(question=MICRO)],  # 提问里没有式子：程序算不了，审核照旧自己调工具
+        reviews=[{"approved": True, "reason": "正确"}],
+    )
+    async with client_for(app) as client:
+        await client.post("/v1/tutor/sessions", json=body())
+    (review,) = review_requests(verify)
+    assert {tool["function"]["name"] for tool in review.tools} == {"calc", "solve"}
+    assert "程序验算" not in str(review.messages[-1].content)
+
+
+async def test_new_question_that_asks_the_original_final_answer_is_not_reviewed(settings):
+    # 原题最终答案是 160：小问题的答案也是 160，学生答对它就拿到了原题的答案
+    same = copy.deepcopy(FORMULA)
+    same["question"] = "先算个小的：$16 \\times 10$ 等于多少元？"
+    same["answer"]["value"] = "160"
+    app, _, verify = gateway(
+        settings,
+        [proposal(question=same)],
+        reviews=[{"approved": True, "reason": "不该走到这里"}],
+        generated=True,
+    )
+    async with client_for(app) as client:
+        opened = parse_sse(
+            (await client.post("/v1/tutor/sessions", json=body("40", problem=SHIRT))).text
+        )
+    assert question(opened) != same["question"]
+    state = app.state.container.tutor.sessions.get("s1").engine.teaching
+    assert state.generated == 0 and state.decisions[-1]["source"] == "fallback"
+    assert "original final answer" in state.decisions[-1]["reason"]
+    assert not review_requests(verify)
+
+
 async def test_restart_preserves_new_question_and_hint_budget_without_model(settings):
     app, model, _ = gateway(
         settings, [proposal(question=MICRO)], reviews=[{"approved": True, "reason": "正确"}]
