@@ -12,6 +12,12 @@ enum FrameFormat {
 
   /// iOS 32BGRA：一个平面，每个像素 4 个字节。
   bgra8888,
+
+  /// 解码好的照片：一个平面，每个像素 4 个字节（红绿蓝透明度）。
+  rgba8888,
+
+  /// 解码好的照片：一个平面，每个像素 3 个字节（红绿蓝）。
+  rgb888,
 }
 
 /// 帧里的一个平面。
@@ -77,7 +83,9 @@ abstract final class FrameSampler {
     final rgb = switch (frame.format) {
       FrameFormat.yuv420 => _yuv420(frame, sw, sh),
       FrameFormat.nv21 => _nv21(frame, sw, sh),
-      FrameFormat.bgra8888 => _bgra(frame, sw, sh),
+      FrameFormat.bgra8888 => _packed(frame, sw, sh, 4, 2, 1, 0),
+      FrameFormat.rgba8888 => _packed(frame, sw, sh, 4, 0, 1, 2),
+      FrameFormat.rgb888 => _packed(frame, sw, sh, 3, 0, 1, 2),
     };
     if (rgb == null) return null;
     return _rotate(rgb, sw, sh, quarterTurns % 4);
@@ -189,14 +197,27 @@ abstract final class FrameSampler {
     return out;
   }
 
-  static Uint8List? _bgra(CameraFrame frame, int sw, int sh) {
+  /// 一个平面、每个像素 [bytesPerPixel] 个字节的帧（iOS 的 BGRA、解码好的照片）：
+  /// [red]、[green]、[blue] 是三个颜色在一个像素里的位置。
+  static Uint8List? _packed(
+    CameraFrame frame,
+    int sw,
+    int sh,
+    int bytesPerPixel,
+    int red,
+    int green,
+    int blue,
+  ) {
     if (frame.planes.isEmpty) return null;
     final w = frame.width;
     final h = frame.height;
     final plane = frame.planes[0];
     final bytes = plane.bytes;
     final row = plane.bytesPerRow;
-    if ((h - 1) * row + (w - 1) * 4 + 3 >= bytes.length) return null;
+    if ((h - 1) * row + (w - 1) * bytesPerPixel + bytesPerPixel - 1 >=
+        bytes.length) {
+      return null;
+    }
 
     final cols = _Cells(w, sw);
     final rows = _Cells(h, sh);
@@ -210,10 +231,10 @@ abstract final class FrameSampler {
         for (var py = rows.start[oy]; py < rows.end[oy]; py++) {
           final base = py * row;
           for (var px = cols.start[ox]; px < cols.end[ox]; px++) {
-            final p = base + px * 4;
-            b += bytes[p];
-            g += bytes[p + 1];
-            r += bytes[p + 2];
+            final p = base + px * bytesPerPixel;
+            r += bytes[p + red];
+            g += bytes[p + green];
+            b += bytes[p + blue];
           }
         }
         final n = cols.size(ox) * rows.size(oy);

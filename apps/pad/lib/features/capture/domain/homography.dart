@@ -132,6 +132,10 @@ class Homography {
     );
   }
 
+  /// 3×3 矩阵的九个数（按行：a b c d e f g h i；归一化后 i 是 1）。
+  /// 要对大量像素逐个映射时用它，比一个个调 [map] 少分配对象（`FastWarp`）。
+  List<double> get coefficients => [_a, _b, _c, _d, _e, _f, _g, _h, _i];
+
   /// 给 `Canvas.transform` 用的 4×4 矩阵（按列排）：画出来的东西就按这个变换透视变形。
   Float64List toMatrix4() => Float64List.fromList([
     _a, _d, 0, _g, //

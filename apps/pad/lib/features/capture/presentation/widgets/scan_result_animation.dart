@@ -48,7 +48,8 @@ class ShutterFlash extends StatelessWidget {
 /// 拍下之后的扫描动画（capture.md「自动扫描」），铺满整个相机页，盖在预览和按钮上面：
 ///
 /// 1. **矫正**：照片里歪着的纸，四个角连着纸面一起拉成端正的一张，停在屏幕中央；
-///    这时周围的画面压暗，纸被"托"出来
+///    这时周围的画面压暗，纸被"托"出来。纸拍歪了 90°、倒着的（[turns] 不是 0），拉平的同时
+///    绕着中心转正，一步到位
 /// 2. **文稿滤镜**：一道亮线从上扫到下，扫过的地方变成白底黑字
 /// 3. **收缩**：带着圆角缩小，落到 [thumbnail]（相册入口的位置，左下角），周围的画面恢复
 ///
@@ -64,16 +65,21 @@ class ScanResultAnimation extends StatefulWidget {
     required this.frameAspectRatio,
     required this.thumbnail,
     required this.onDone,
+    this.turns = 0,
   });
 
   /// 定格的照片（摆正方向）：动画从它开始，和预览一模一样地铺在屏幕上。
   final ui.Image photo;
 
-  /// 矫正 + 文稿滤镜之后的纸：宽高比就是纸真实的宽高比。
+  /// 矫正 + 文稿滤镜、**已经转正**之后的纸：宽高比就是纸转正之后真实的宽高比。
   final ui.Image paper;
 
   /// 纸在照片里的四个角，按照片归一化。
   final Quad quad;
+
+  /// 纸要顺时针转几个 90° 才是正的（0～3）：矫正时一起转。[paper] 已经是转正的，
+  /// 这里只决定拉平的过程怎么转。
+  final int turns;
 
   /// 相机预览的宽高比（预览按它铺满屏幕，`coverRect`）：照片和预览按同一个框摆，四个角才对得上。
   final double frameAspectRatio;
@@ -163,6 +169,7 @@ class _ScanResultAnimationState extends State<ScanResultAnimation>
             photo: widget.photo,
             paper: widget.paper,
             quad: widget.quad,
+            turns: widget.turns % 4,
             frameAspectRatio: widget.frameAspectRatio,
             thumbnail: widget.thumbnail,
             mesh: _mesh,
@@ -250,6 +257,7 @@ class _ScanPainter extends CustomPainter {
     required this.photo,
     required this.paper,
     required this.quad,
+    required this.turns,
     required this.frameAspectRatio,
     required this.thumbnail,
     required this.mesh,
@@ -262,6 +270,7 @@ class _ScanPainter extends CustomPainter {
   final ui.Image photo;
   final ui.Image paper;
   final Quad quad;
+  final int turns;
   final double frameAspectRatio;
   final Rect thumbnail;
   final _Mesh mesh;
@@ -325,11 +334,8 @@ class _ScanPainter extends CustomPainter {
       return;
     }
 
-    // 2. 矫正：纸面从照片里的位置，跟着四个角一起拉成端正的一张
-    final dest = [
-      for (var i = 0; i < 4; i++)
-        Offset.lerp(corners[i], flatCorners[i], lift)!,
-    ];
+    // 2. 矫正：纸面从照片里的位置，跟着四个角一起拉成端正的一张（需要的话同时转正）
+    final dest = _destination(corners, flatCorners, lift);
     _paintWarped(canvas, dest);
 
     // 3. 文稿滤镜：亮线从上扫到下，扫过的地方是处理后的纸
@@ -351,6 +357,62 @@ class _ScanPainter extends CustomPainter {
     // 蓝色的框和角点：和预览里标出纸张的一样，跟着纸一起拉直，扫描开始后淡掉
     final outline = 1 - sweep;
     if (outline > 0) _paintOutline(canvas, dest, outline);
+  }
+
+  /// 纸的四个角（左上、右上、右下、左下，按照片里的纸）在拉平过程中 [lift]（0～1）这一刻的位置。
+  ///
+  /// 不转（[turns] 为 0）就是四个角各自直线走到端正的位置。要转正时，整张纸绕着自己此刻的中心
+  /// 顺时针转 [turns] 个 90°，转的进度和拉平的进度一起走：
+  /// - 终点是转正以后的纸 [flat]（四个角 [flatCorners]）；照片里的第 i 个角，转完落在
+  ///   `flatCorners[(i + turns) % 4]`
+  /// - 过程中先把纸当成"没转过的"：终点那张纸按反方向转回去，得到它没转时的样子，
+  ///   四个角各自直线走过去，形状从歪的纸一路变成端正的；再整个绕着中心转，
+  ///   转的角度 = `turns × 90° × lift`，中心从纸现在的位置走到屏幕中央
+  /// 这样四个角不会交叉，纸面不会翻成蝴蝶结，180° 时也只是整张纸转了半圈。
+  List<Offset> _destination(
+    List<Offset> corners,
+    List<Offset> flatCorners,
+    double lift,
+  ) {
+    if (turns == 0) {
+      return [
+        for (var i = 0; i < 4; i++)
+          Offset.lerp(corners[i], flatCorners[i], lift)!,
+      ];
+    }
+    final center = flatCorners.reduce((a, b) => a + b) / 4;
+    final start = corners.reduce((a, b) => a + b) / 4;
+    final middle = Offset.lerp(start, center, lift)!;
+    final angle = turns * math.pi / 2 * lift;
+    final cosine = math.cos(angle);
+    final sine = math.sin(angle);
+    final result = <Offset>[];
+    for (var i = 0; i < 4; i++) {
+      // 没转过的纸的第 i 个角：终点（转完的位置）绕中心反方向转回 turns 个 90°
+      final target = _turned(flatCorners[(i + turns) % 4] - center, -turns);
+      final shape = Offset.lerp(corners[i] - start, target, lift)!;
+      result.add(
+        middle +
+            Offset(
+              shape.dx * cosine - shape.dy * sine,
+              shape.dx * sine + shape.dy * cosine,
+            ),
+      );
+    }
+    return result;
+  }
+
+  /// 把 [v] 顺时针转 [quarters] 个 90°（负数是逆时针；屏幕坐标，y 向下）。
+  static Offset _turned(Offset v, int quarters) {
+    switch (quarters % 4) {
+      case 1:
+        return Offset(-v.dy, v.dx);
+      case 2:
+        return Offset(-v.dx, -v.dy);
+      case 3:
+        return Offset(v.dy, -v.dx);
+    }
+    return v;
   }
 
   void _paintWarped(Canvas canvas, List<Offset> dest) {
@@ -467,6 +529,7 @@ class _ScanPainter extends CustomPainter {
       oldDelegate.photo != photo ||
       oldDelegate.paper != paper ||
       oldDelegate.quad != quad ||
+      oldDelegate.turns != turns ||
       oldDelegate.thumbnail != thumbnail ||
       oldDelegate.frameAspectRatio != frameAspectRatio;
 }

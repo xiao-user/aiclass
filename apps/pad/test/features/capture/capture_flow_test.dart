@@ -397,6 +397,39 @@ void main() {
     expect(current.recognized, hasLength(1));
   });
 
+  group('整页转正（capture.md「整页方向」）', () {
+    test('相机页的动画已经判断好转几次：矫正照着转，页面宽高对调，不再自己判断', () async {
+      await flow.begin(photo, CaptureSource.camera, turns: 0);
+      final unturned = state().processed!;
+      expect(unturned.turns, 0);
+
+      await flow.begin(photo, CaptureSource.camera, turns: 1);
+      final turned = state().processed!;
+      expect(turned.turns, 1);
+      expect(turned.width, unturned.height);
+      expect(turned.height, unturned.width);
+      expect(state().pageSize!.width, unturned.height.toDouble());
+      expect(state().pageSize!.height, unturned.width.toDouble());
+
+      await flow.begin(photo, CaptureSource.camera, turns: 2);
+      expect(state().processed!.turns, 2);
+      expect(state().processed!.width, unturned.width);
+    });
+
+    test('没有给转几次（相册、减少动态效果）：矫正时按纸上的字判断', () async {
+      await flow.begin(photo, CaptureSource.gallery);
+      // 夹具是一页端正的练习册：不转
+      expect(state().processed!.turns, 0);
+    });
+
+    test('单题、手写不转，哪怕给了转几次', () async {
+      await flow.begin(photo, CaptureSource.sample, turns: 1);
+      expect(state().processed!.turns, 0);
+      await flow.begin(photo, CaptureSource.handwriting, turns: 3);
+      expect(state().processed!.turns, 0);
+    });
+  });
+
   group('预览里实时找到的纸张（capture.md「实时找边」）', () {
     const live = Quad(
       Offset(0.2, 0.1),

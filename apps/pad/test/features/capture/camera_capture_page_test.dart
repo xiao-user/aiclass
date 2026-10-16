@@ -58,7 +58,7 @@ void main() {
 
   setUp(() {
     directory = Directory.systemTemp.createTempSync('camera_page_test');
-    camera = _FakeCamera(directory, _photograph(paper));
+    camera = _FakeCamera(directory, _photograph(paper), _frameOf(paper));
     detector = _FakeDetector()..quad = paper;
     interface = _FakeInterface()..current = DeviceOrientation.landscapeRight;
     clock = _TestClock();
@@ -221,6 +221,7 @@ void main() {
     final result = events.named('scan_result').single;
     expect(result['trigger'], 'auto');
     expect(result['played'], isTrue);
+    expect(result['path'], 'frame', reason: '预览里有整张纸：动画从取景帧算，不等照片');
     expect(
       File(camera.lastPath!).existsSync(),
       isFalse,
@@ -345,6 +346,7 @@ void main() {
     final result = events.named('scan_result').single;
     expect(result['trigger'], 'manual');
     expect(result['played'], isTrue);
+    expect(result['path'], 'photo', reason: '预览里的纸不完整：等照片拍下来再找边');
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -362,6 +364,7 @@ void main() {
     await run(tester, 120, until: () => !onCamera(), real: slow);
     expect(h.location, AppRoutes.solve);
     expect(events.named('scan_result').single['played'], isTrue);
+    expect(events.named('scan_result').single['path'], 'photo');
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -379,6 +382,73 @@ void main() {
     final result = events.named('scan_result').single;
     expect(result['trigger'], 'manual');
     expect(result['played'], isTrue);
+    expect(result['path'], 'frame');
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('按下快门的一瞬间矫正动画就开始：照片还没拍下来，没有 loading、没有停顿', (tester) async {
+    final gate = Completer<void>();
+    camera.pictureGate = gate;
+    await open(tester, autoScan: false);
+    await run(tester, 10);
+    expect(find.text(aimed), findsOneWidget);
+
+    await tester.tap(shutter);
+    // 拍照被拦着，动画的素材直接从取景帧算：很快就开始播
+    await run(tester, 60, until: animating, real: slow);
+    expect(camera.pictures, 1);
+    expect(gate.isCompleted, isFalse, reason: '照片还没拍下来');
+    expect(animating(), isTrue, reason: '动画不等照片');
+    expect(find.byType(BusyOverlay), findsNothing);
+    expect(find.text('正在处理'), findsNothing);
+    expect(onCamera(), isTrue);
+
+    gate.complete();
+    await run(tester, 160, until: () => !onCamera(), real: slow);
+    expect(h.location, AppRoutes.solve);
+    final result = events.named('scan_result').single;
+    expect(result['path'], 'frame');
+    expect(result['played'], isTrue);
+    expect(result['skip_reason'], isNull);
+    expect(result['turns'], isA<int>(), reason: '记下设备端从字判断出的转几个 90°');
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('动画已经开始、拍照失败：撤掉动画，回到相机，预览恢复，提示出错', (tester) async {
+    final gate = Completer<void>();
+    camera
+      ..pictureGate = gate
+      ..pictureFails = true;
+    await open(tester, autoScan: false);
+    await run(tester, 10);
+
+    await tester.tap(shutter);
+    await run(tester, 60, until: animating, real: slow);
+    expect(animating(), isTrue);
+
+    gate.complete();
+    await run(tester, 60, until: () => !animating(), real: slow);
+    await run(tester, 20, real: slow);
+    expect(animating(), isFalse, reason: '没有照片：动画不能一路播完');
+    expect(onCamera(), isTrue);
+    expect(camera.previewPaused, isFalse);
+    expect(find.byType(BusyOverlay), findsNothing);
+    expect(events.named('scan_result'), isEmpty, reason: '没拍成，不记结果');
+    expect(find.text('出了点问题，再试一次吧'), findsOneWidget);
+
+    // 提示条走了以后能再拍一次
+    await run(
+      tester,
+      100,
+      until: () => find.text('出了点问题，再试一次吧').evaluate().isEmpty,
+    );
+    camera
+      ..pictureGate = null
+      ..pictureFails = false;
+    await tester.tap(shutter);
+    await run(tester, 200, until: () => !onCamera(), real: slow);
+    expect(h.location, AppRoutes.solve);
+    expect(events.named('scan_result').single['played'], isTrue);
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -424,7 +494,36 @@ Quad _shifted(Quad q, double dx) => Quad(
 );
 
 /// 一张 4:3 的照片：深色桌面上斜放着一张纸，纸上有几行字。
-Uint8List _photograph(Quad paper) {
+Uint8List _photograph(Quad paper) => img.encodeJpg(_scene(paper));
+
+/// 预览帧（iOS 的 32BGRA）：和拍下来的照片是同一个画面。
+CameraImageData _frameOf(Quad paper) {
+  final scene = _scene(paper);
+  final bytes = Uint8List(scene.width * scene.height * 4);
+  for (final p in scene) {
+    final o = (p.y * scene.width + p.x) * 4;
+    bytes[o] = p.b.toInt();
+    bytes[o + 1] = p.g.toInt();
+    bytes[o + 2] = p.r.toInt();
+    bytes[o + 3] = 255;
+  }
+  return CameraImageData(
+    format: const CameraImageFormat(ImageFormatGroup.bgra8888, raw: 1111970369),
+    width: scene.width,
+    height: scene.height,
+    planes: [
+      CameraImagePlane(
+        bytes: bytes,
+        bytesPerRow: scene.width * 4,
+        bytesPerPixel: 4,
+        width: scene.width,
+        height: scene.height,
+      ),
+    ],
+  );
+}
+
+img.Image _scene(Quad paper) {
   const width = 640, height = 480;
   final photo = img.Image(width: width, height: height)
     ..clear(img.ColorRgb8(50, 55, 60));
@@ -453,7 +552,7 @@ Uint8List _photograph(Quad paper) {
       thickness: 2,
     );
   }
-  return img.encodeJpg(photo);
+  return photo;
 }
 
 class _TestClock extends Clock {
@@ -497,10 +596,19 @@ class _FakeDetector extends LiveDocumentDetector {
 /// 假相机：不碰硬件，记下页面对它做了什么。预览 4032×3024，预览帧是一小块 BGRA，
 /// 拍照给出一张 4:3 的照片（写在临时目录里，和真的相机插件一样）。
 class _FakeCamera extends CameraPlatform {
-  _FakeCamera(this.directory, this.photo);
+  _FakeCamera(this.directory, this.photo, this.frame);
 
   final Directory directory;
   final Uint8List photo;
+
+  /// 实时找边取到的预览帧。
+  final CameraImageData frame;
+
+  /// 不为 null 时，拍照要等它：测试"按下的一瞬间动画就开始，照片还没拍下来"。
+  Completer<void>? pictureGate;
+
+  /// 拍照失败。
+  bool pictureFails = false;
 
   /// 页面让相机锁定过的方向，按先后。
   final locked = <DeviceOrientation>[];
@@ -588,6 +696,14 @@ class _FakeCamera extends CameraPlatform {
   @override
   Future<XFile> takePicture(int cameraId) async {
     pictures++;
+    await pictureGate?.future;
+    if (pictureFails) {
+      // 和真的相机平台一样抛 PlatformException，由 CameraController 转成 CameraException
+      throw PlatformException(
+        code: 'captureFailed',
+        message: 'test: takePicture failed',
+      );
+    }
     final file = File('${directory.path}/shot_$pictures.jpg');
     await file.writeAsBytes(photo);
     lastPath = file.path;
@@ -607,25 +723,7 @@ class _FakeCamera extends CameraPlatform {
     controller = StreamController<CameraImageData>(
       onListen: () => scheduleMicrotask(() {
         if (controller.isClosed) return;
-        controller.add(
-          CameraImageData(
-            format: const CameraImageFormat(
-              ImageFormatGroup.bgra8888,
-              raw: 1111970369,
-            ),
-            width: 4,
-            height: 4,
-            planes: [
-              CameraImagePlane(
-                bytes: Uint8List(4 * 4 * 4),
-                bytesPerRow: 16,
-                bytesPerPixel: 4,
-                width: 4,
-                height: 4,
-              ),
-            ],
-          ),
-        );
+        controller.add(frame);
       }),
     );
     return controller.stream;
@@ -663,6 +761,21 @@ class _HeldScanPipeline extends ImagePipeline {
       raw,
       document,
       detectFallback: detectFallback,
+    );
+    await release.future;
+    return preview;
+  }
+
+  @override
+  Future<ScanPreview?> scanPreviewFromFrame(
+    CameraFrame frame,
+    Quad quad, {
+    required int quarterTurns,
+  }) async {
+    final preview = await super.scanPreviewFromFrame(
+      frame,
+      quad,
+      quarterTurns: quarterTurns,
     );
     await release.future;
     return preview;

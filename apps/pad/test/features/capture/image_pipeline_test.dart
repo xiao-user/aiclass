@@ -3,10 +3,15 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:aiclass_pad/core/error/app_exception.dart';
+import 'package:aiclass_pad/features/capture/data/fast_warp.dart';
+import 'package:aiclass_pad/features/capture/data/frame_sampler.dart';
 import 'package:aiclass_pad/features/capture/data/image_pipeline.dart';
 import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+
+import 'camera_frames.dart';
+import 'text_page.dart';
 
 /// 设备端处理（capture.md「设备端处理」）：矫正后的宽高比按纸张真实比例。
 void main() {
@@ -212,6 +217,192 @@ void main() {
       await expectLater(
         pipeline.scanPreview(Uint8List(64), shot.live),
         throwsA(isA<UnknownException>()),
+      );
+    });
+  });
+
+  group('整页转正（capture.md「整页方向」）', () {
+    const photoWidth = 1000, photoHeight = 800;
+    final upright = textPage(PageStyle.ragged);
+
+    /// 一页文字放在桌面上拍下来，页面顺时针转了 [turned] 个 90° 放着（字横着、倒着）。
+    /// 返回照片（JPEG 和解码后的图）和纸在照片里的四个角（归一化）。
+    ({Uint8List jpeg, img.Image photo, Quad quad}) desk(int turned) {
+      final rotated = FastWarp.rotate(
+        upright,
+        textPageWidth,
+        textPageHeight,
+        1,
+        turned,
+      );
+      final w = turned.isOdd ? textPageHeight : textPageWidth;
+      final h = turned.isOdd ? textPageWidth : textPageHeight;
+      final left = (photoWidth - w) ~/ 2;
+      final top = (photoHeight - h) ~/ 2;
+      final photo = img.Image(width: photoWidth, height: photoHeight)
+        ..clear(img.ColorRgb8(50, 55, 60));
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final v = rotated[y * w + x];
+          photo.setPixelRgb(left + x, top + y, v, v, v);
+        }
+      }
+      return (
+        jpeg: img.encodeJpg(photo, quality: 95),
+        photo: photo,
+        quad: Quad(
+          Offset(left / photoWidth, top / photoHeight),
+          Offset((left + w) / photoWidth, top / photoHeight),
+          Offset((left + w) / photoWidth, (top + h) / photoHeight),
+          Offset(left / photoWidth, (top + h) / photoHeight),
+        ),
+      );
+    }
+
+    /// 纸（灰度，每像素一个字节）和端正的那一页差多少（平均每个像素）。
+    double difference(Uint8List plane, int width, int height) {
+      expect(width, textPageWidth);
+      expect(height, textPageHeight);
+      var total = 0;
+      for (var i = 0; i < plane.length; i++) {
+        total += (plane[i] - upright[i]).abs();
+      }
+      return total / plane.length;
+    }
+
+    for (final turned in [0, 1, 2, 3]) {
+      final needed = (4 - turned) % 4;
+
+      test('整页矫正（orient）：页面被转了 ${turned * 90}°，输出已经是端正的一页', () async {
+        final shot = desk(turned);
+        final prepared = await pipeline.prepare(shot.jpeg);
+        final processed = await pipeline.process(
+          prepared,
+          shot.quad,
+          enhance: false,
+          orient: true,
+        );
+        expect(processed.turns, needed);
+        final out = img.decodeJpg(processed.bytes)!;
+        final plane = Uint8List(out.width * out.height);
+        var i = 0;
+        for (final p in out) {
+          plane[i++] = p.r.toInt();
+        }
+        expect(difference(plane, out.width, out.height), lessThan(12));
+      });
+
+      test('动画素材从取景帧算：页面被转了 ${turned * 90}°，纸已经转正、方向和矫正一致', () async {
+        final shot = desk(turned);
+        final preview = await pipeline.scanPreviewFromFrame(
+          bgraFrame(shot.photo),
+          shot.quad,
+          quarterTurns: 0,
+        );
+        expect(preview, isNotNull);
+        expect(preview!.turns, needed);
+        expect(preview.photo.width, photoWidth);
+        expect(preview.photo.height, photoHeight);
+        final paper = preview.paper;
+        final plane = Uint8List.fromList([
+          for (var i = 0; i < paper.rgba.length; i += 4) paper.rgba[i],
+        ]);
+        expect(difference(plane, paper.width, paper.height), lessThan(25));
+      });
+    }
+
+    test('不要转正（单题、手写）：横着的页面照原样出', () async {
+      final shot = desk(1);
+      final prepared = await pipeline.prepare(shot.jpeg);
+      final processed = await pipeline.process(
+        prepared,
+        shot.quad,
+        enhance: false,
+      );
+      expect(processed.turns, 0);
+      expect(processed.width, textPageHeight);
+      expect(processed.height, textPageWidth);
+    });
+
+    test('已经判断好了转几次（相机页的动画判断过）：按给的转，不再自己判断', () async {
+      final shot = desk(1);
+      final prepared = await pipeline.prepare(shot.jpeg);
+      final forced = await pipeline.process(
+        prepared,
+        shot.quad,
+        enhance: false,
+        orient: true,
+        turns: 3,
+      );
+      final judged = await pipeline.process(
+        prepared,
+        shot.quad,
+        enhance: false,
+        orient: true,
+      );
+      expect(forced.turns, 3);
+      expect(forced.bytes, orderedEquals(judged.bytes));
+
+      final unturned = await pipeline.process(
+        prepared,
+        shot.quad,
+        enhance: false,
+        orient: true,
+        turns: 0,
+      );
+      expect(unturned.turns, 0, reason: '给了 0 就是 0，哪怕纸是横着的');
+      expect(unturned.width, textPageHeight);
+    });
+
+    test('取景帧是安卓的传感器方向（没转正）：转正以后结果和 iOS 的一样', () async {
+      final shot = desk(1);
+      final reference = await pipeline.scanPreviewFromFrame(
+        bgraFrame(shot.photo),
+        shot.quad,
+        quarterTurns: 0,
+      );
+      for (final sensor in [1, 3]) {
+        final preview = await pipeline.scanPreviewFromFrame(
+          yuv420Frame(sensorFrame(shot.photo, sensor)),
+          shot.quad,
+          quarterTurns: sensor,
+        );
+        expect(preview, isNotNull, reason: '传感器要转 $sensor 次');
+        expect(preview!.turns, reference!.turns);
+        expect(preview.paper.width, reference.paper.width);
+        expect(preview.paper.height, reference.paper.height);
+        expect(preview.photo.width, reference.photo.width);
+      }
+    });
+
+    test('取景帧的数据不全、纸的四个角塌了：不出素材，不崩', () async {
+      final shot = desk(0);
+      final frame = bgraFrame(shot.photo);
+      expect(
+        await pipeline.scanPreviewFromFrame(
+          CameraFrame(
+            format: frame.format,
+            width: frame.width,
+            height: frame.height,
+            planes: [FramePlane(Uint8List(100), bytesPerRow: 4096)],
+          ),
+          shot.quad,
+          quarterTurns: 0,
+        ),
+        isNull,
+      );
+      expect(
+        await pipeline.scanPreviewFromFrame(
+          frame,
+          const Quad(
+            Offset(0.1, 0.1),
+            Offset(0.5, 0.1),
+            Offset(0.9, 0.1),
+            Offset(0.3, 0.5),
+          ),
+          quarterTurns: 0,
+        ),
+        isNull,
       );
     });
   });

@@ -158,7 +158,12 @@ class ScanPreview {
     required this.photo,
     required this.paper,
     required this.quad,
+    this.turns = 0,
   });
+
+  /// 纸摆正要顺时针转几个 90°（0～3）：设备端从纸上的字判断出来的（capture.md「整页方向」）。
+  /// [paper] 已经转正，[photo] 里的纸还是拍到的样子。
+  final int turns;
 
   /// 动画实际使用的纸角，归一化到转正后的照片（可能来自照片找边回退）。
   final Quad quad;
@@ -166,7 +171,7 @@ class ScanPreview {
   /// 摆正方向的照片（缩小过）：动画从它开始，纸从照片里"站直"。
   final RawPixels photo;
 
-  /// 矫正 + 文稿滤镜后的纸：宽高比就是纸真实的宽高比。
+  /// 矫正 + 文稿滤镜后、已经转正的纸：宽高比就是纸转正之后真实的宽高比。
   final RawPixels paper;
 }
 
@@ -178,7 +183,11 @@ class ProcessedImage {
     required this.height,
     required this.quality,
     this.displayBytes,
+    this.turns = 0,
   });
+
+  /// 矫正时顺时针转了几个 90°（整页转正，capture.md「整页方向」）：[width]、[height] 已经是转正之后的。
+  final int turns;
 
   /// 上传、裁题用图。整页保留颜色，单题照片已增强，手写不增强。
   final Uint8List bytes;

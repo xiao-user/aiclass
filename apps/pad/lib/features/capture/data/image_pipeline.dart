@@ -1,7 +1,7 @@
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' show Offset, Rect;
+import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
@@ -11,6 +11,9 @@ import '../domain/capture_models.dart';
 import '../domain/perspective.dart';
 import 'document_detector.dart';
 import 'document_filter.dart';
+import 'fast_warp.dart';
+import 'frame_sampler.dart';
+import 'page_orientation.dart';
 
 /// 设备端图片处理（docs/product/features/capture.md「设备端处理」）。
 ///
@@ -28,6 +31,9 @@ class ImagePipeline {
   /// 再大只是让后台多算一会儿。
   static const int scanPhotoMaxSide = 1920;
   static const int scanPaperMaxSide = 1100;
+
+  /// 判断整页方向时，矫正出的灰度图的长边：字够清楚、判断只要几毫秒。
+  static const int orientationSide = 1100;
 
   /// 质量阈值，在长边 800 px 的灰度图上计算。需要用真机照片持续校准。
   static const double blurThreshold = 60;
@@ -48,16 +54,30 @@ class ImagePipeline {
 
   /// 透视矫正 + 质量检查 + 增强 + 压缩。
   /// [filterDisplay]：上传不增强时，另出一张同尺寸文稿滤镜图供显示。
+  ///
+  /// 整页（[orient] 为 true）矫正的同时把纸转正（capture.md「整页方向」）：[turns] 是已经判断好的
+  /// （相机页的扫描动画判断过，要和动画的最后一帧一致），null 就在这里按纸上的字判断。
+  /// 单题、手写不转。
   Future<ProcessedImage> process(
     PreparedImage image,
     Quad quad, {
     bool enhance = true,
     bool filterDisplay = false,
+    bool orient = false,
+    int? turns,
   }) {
     final bytes = image.bytes;
     final focalLength = image.focalLength;
     return Isolate.run(
-      () => _process(bytes, quad, enhance, filterDisplay, focalLength),
+      () => _process(
+        bytes,
+        quad,
+        enhance,
+        filterDisplay,
+        focalLength,
+        orient,
+        turns,
+      ),
     );
   }
 
@@ -74,7 +94,7 @@ class ImagePipeline {
   });
 
   /// 自动扫描动画要的两张图（capture.md「自动扫描」）：摆正方向的照片，和按 [document]
-  /// 矫正、加文稿滤镜之后的纸。
+  /// 矫正、加文稿滤镜、转正之后的纸。
   ///
   /// [document] 是预览里找到的四边形，坐标按预览帧归一化；照片和预览的宽高比对不上
   /// （两边取景范围不同，[LiveDocument.fits]）时不能沿用预览坐标。
@@ -84,6 +104,29 @@ class ImagePipeline {
     LiveDocument? document, {
     bool detectFallback = false,
   }) => Isolate.run(() => _scanPreview(raw, document, detectFallback));
+
+  /// 同上，素材直接从取景帧算（不等拍照、不解码 JPEG），拍下的一瞬间动画就能开始。
+  /// [frame] 是预览里最近一帧，[quarterTurns] 是它要转几个 90° 才和屏幕上的预览一致，
+  /// [quad] 是预览里标出的纸（按转正后的帧归一化）。帧的数据对不上时返回 null。
+  Future<ScanPreview?> scanPreviewFromFrame(
+    CameraFrame frame,
+    Quad quad, {
+    required int quarterTurns,
+  }) => Isolate.run(() => _scanFromFrame(frame, quad, quarterTurns));
+
+  static ScanPreview? _scanFromFrame(
+    CameraFrame frame,
+    Quad quad,
+    int quarterTurns,
+  ) {
+    final small = FrameSampler.sample(
+      frame,
+      quarterTurns: quarterTurns,
+      longSide: scanPhotoMaxSide,
+    );
+    if (small == null) return null;
+    return _preview(small, quad, focalLength: null);
+  }
 
   static ScanPreview? _scanPreview(
     Uint8List raw,
@@ -102,65 +145,123 @@ class ImagePipeline {
         : const DocumentDetector(allowPartial: false).detect(oriented) ??
               Quad.inset(horizontal: 0, vertical: 0);
 
-    final w = oriented.width.toDouble();
-    final h = oriented.height.toDouble();
-    final p = [for (final c in quad.corners) Offset(c.dx * w, c.dy * h)];
+    final small = FrameSampler.sample(
+      _frameOf(oriented),
+      quarterTurns: 0,
+      longSide: scanPhotoMaxSide,
+    )!;
+    // 焦距是按 oriented 的像素算的，缩小以后按比例跟着缩
+    final focal = _focalLength(decoded, oriented);
+    return _preview(
+      small,
+      quad,
+      focalLength: focal == null ? null : focal * small.width / oriented.width,
+    );
+  }
+
+  /// 动画的两张图：[small] 是摆正方向、缩小后的照片，纸按 [quad]（归一化）矫正成灰度、
+  /// 加滤镜、判断方向、转正。
+  static ScanPreview? _preview(
+    SmallFrame small,
+    Quad quad, {
+    required double? focalLength,
+  }) {
+    final w = small.width;
+    final h = small.height;
+    final p = [
+      for (final c in quad.corners) Offset(c.dx * w, c.dy * h),
+    ];
     final size = Perspective.outputSize(
       p,
-      width: w,
-      height: h,
-      focalLength: _focalLength(decoded, oriented),
+      width: w.toDouble(),
+      height: h.toDouble(),
+      focalLength: focalLength,
     );
     // 直接矫正成动画用的大小，不先矫正到全分辨率再缩小
-    final shrink = math.min(
-      1.0,
-      scanPaperMaxSide / math.max(size.width, size.height),
-    );
-    final paperWidth = (size.width * shrink).round().clamp(
-      32,
+    final flat = _flatPlane(
+      DocumentFilter.lumaPlane(small.rgb, w, h),
+      w,
+      h,
+      p,
+      size,
       scanPaperMaxSide,
     );
-    final paperHeight = (size.height * shrink).round().clamp(
-      32,
-      scanPaperMaxSide,
+    if (flat == null) return null;
+    final turn = PageOrientation.analyze(flat.plane, flat.width, flat.height);
+    final upright = FastWarp.rotate(
+      flat.plane,
+      flat.width,
+      flat.height,
+      1,
+      turn.turns,
     );
-    final flat = img.copyRectify(
-      oriented,
-      topLeft: img.Point(p[0].dx, p[0].dy),
-      topRight: img.Point(p[1].dx, p[1].dy),
-      bottomRight: img.Point(p[2].dx, p[2].dy),
-      bottomLeft: img.Point(p[3].dx, p[3].dy),
-      interpolation: img.Interpolation.linear,
-      toImage: img.Image(
-        width: paperWidth,
-        height: paperHeight,
-        numChannels: oriented.numChannels,
-      ),
-    );
-    final gray = const DocumentFilter().grayPlane(
-      flat.getBytes(order: img.ChannelOrder.rgb),
-      paperWidth,
-      paperHeight,
-    );
-    final paper = Uint8List(gray.length * 4);
-    for (var i = 0, j = 0; i < gray.length; i++, j += 4) {
-      paper[j] = gray[i];
-      paper[j + 1] = gray[i];
-      paper[j + 2] = gray[i];
+    final paperWidth = turn.turns.isOdd ? flat.height : flat.width;
+    final paperHeight = turn.turns.isOdd ? flat.width : flat.height;
+    final paper = Uint8List(upright.length * 4);
+    for (var i = 0, j = 0; i < upright.length; i++, j += 4) {
+      paper[j] = upright[i];
+      paper[j + 1] = upright[i];
+      paper[j + 2] = upright[i];
       paper[j + 3] = 255;
     }
-
-    final photo = _limit(oriented, scanPhotoMaxSide);
+    final photo = Uint8List(w * h * 4);
+    for (var i = 0, j = 0, k = 0; i < w * h; i++, j += 3, k += 4) {
+      photo[k] = small.rgb[j];
+      photo[k + 1] = small.rgb[j + 1];
+      photo[k + 2] = small.rgb[j + 2];
+      photo[k + 3] = 255;
+    }
     return ScanPreview(
       quad: quad,
-      photo: RawPixels(
-        rgba: photo.getBytes(order: img.ChannelOrder.rgba, alpha: 255),
-        width: photo.width,
-        height: photo.height,
-      ),
+      turns: turn.turns,
+      photo: RawPixels(rgba: photo, width: w, height: h),
       paper: RawPixels(rgba: paper, width: paperWidth, height: paperHeight),
     );
   }
+
+  /// 把亮度图 [luma]（[width]×[height]）里 [corners]（像素）围成的纸矫正成长边不超过
+  /// [longSide] 的灰度图，并加上文稿滤镜（纸白字黑）。纸的宽高比是 [size] 的。
+  /// 四个角塌了、算不出变换时返回 null。
+  static ({Uint8List plane, int width, int height})? _flatPlane(
+    Uint8List luma,
+    int width,
+    int height,
+    List<Offset> corners,
+    Size size,
+    int longSide,
+  ) {
+    final shrink = math.min(1.0, longSide / math.max(size.width, size.height));
+    final outWidth = (size.width * shrink).round().clamp(32, longSide);
+    final outHeight = (size.height * shrink).round().clamp(32, longSide);
+    final flat = FastWarp.warp(
+      luma,
+      width,
+      height,
+      1,
+      corners,
+      outWidth,
+      outHeight,
+    );
+    if (flat == null) return null;
+    return (
+      plane: const DocumentFilter().grayPlaneOfLuma(flat, outWidth, outHeight),
+      width: outWidth,
+      height: outHeight,
+    );
+  }
+
+  /// 解码好的照片当一帧用：交给取样器缩小。
+  static CameraFrame _frameOf(img.Image image) => CameraFrame(
+    format: FrameFormat.rgb888,
+    width: image.width,
+    height: image.height,
+    planes: [
+      FramePlane(
+        image.getBytes(order: img.ChannelOrder.rgb),
+        bytesPerRow: image.width * 3,
+      ),
+    ],
+  );
 
   static PreparedImage _prepare(Uint8List raw, bool detectDocument) {
     final decoded = img.decodeImage(raw);
@@ -219,48 +320,77 @@ class ImagePipeline {
     bool enhance,
     bool filterDisplay,
     double? focalLength,
+    bool orient,
+    int? turns,
   ) {
     final source = img.decodeJpg(bytes)!;
-    final w = source.width.toDouble();
-    final h = source.height.toDouble();
-    final p = [for (final c in quad.corners) Offset(c.dx * w, c.dy * h)];
+    final w = source.width;
+    final h = source.height;
+    final p = [
+      for (final c in quad.corners) Offset(c.dx * w, c.dy * h),
+    ];
 
     // 宽高比按透视算出纸张真实的比例，分辨率按较长的那组对边，尽量不丢细节
     final size = Perspective.outputSize(
       p,
-      width: w,
-      height: h,
+      width: w.toDouble(),
+      height: h.toDouble(),
       focalLength: focalLength,
     );
-    final outWidth = size.width.round();
-    final outHeight = size.height.round();
+    final rgb = source.getBytes(order: img.ChannelOrder.rgb);
 
-    // 整张图当四边形时角在 (w, h)，比最后一个像素还多一格：矫正会读到图外，右、下边缘出一条黑线，
-    // 还会让一片糊的图在清晰度检查里多出一圈"边缘"。取样的点收进图内
-    final q = [
-      for (final o in p)
-        Offset(
-          o.dx.clamp(0, w - 1).toDouble(),
-          o.dy.clamp(0, h - 1).toDouble(),
-        ),
-    ];
+    // 整页转正：先在小图上按字判断，再让矫正直接输出转好的（把四个角轮换一下、宽高互换），
+    // 不用再转一遍图
+    var quarter = (turns ?? 0) % 4;
+    if (turns == null && orient) {
+      final flat = _flatPlane(
+        DocumentFilter.lumaPlane(rgb, w, h),
+        w,
+        h,
+        p,
+        size,
+        orientationSide,
+      );
+      if (flat != null) {
+        quarter = PageOrientation.analyze(
+          flat.plane,
+          flat.width,
+          flat.height,
+        ).turns;
+      }
+    }
+    final fit = math.min(1.0, uploadMaxSide / math.max(size.width, size.height));
+    var outWidth = (size.width * fit).round().clamp(32, uploadMaxSide);
+    var outHeight = (size.height * fit).round().clamp(32, uploadMaxSide);
+    if (quarter.isOdd) (outWidth, outHeight) = (outHeight, outWidth);
+    final corners = [for (var j = 0; j < 4; j++) p[(j - quarter + 4) % 4]];
 
-    var image = img.copyRectify(
-      source,
-      topLeft: img.Point(q[0].dx, q[0].dy),
-      topRight: img.Point(q[1].dx, q[1].dy),
-      bottomRight: img.Point(q[2].dx, q[2].dy),
-      bottomLeft: img.Point(q[3].dx, q[3].dy),
-      interpolation: img.Interpolation.linear,
-      toImage: img.Image(
-        width: outWidth.clamp(32, 4096),
-        height: outHeight.clamp(32, 4096),
-        numChannels: source.numChannels,
-      ),
+    // 取样点超出图的边缘时贴着边缘取（整张图当四边形时角在 (w, h)，不会读到图外、出黑线）
+    // 四个角塌了、算不出变换时，当整张图
+    final rectified =
+        FastWarp.warp(rgb, w, h, 3, corners, outWidth, outHeight) ??
+        FastWarp.warp(
+          rgb,
+          w,
+          h,
+          3,
+          [
+            Offset.zero,
+            Offset(w.toDouble(), 0),
+            Offset(w.toDouble(), h.toDouble()),
+            Offset(0, h.toDouble()),
+          ],
+          outWidth,
+          outHeight,
+        )!;
+    final image = img.Image.fromBytes(
+      width: outWidth,
+      height: outHeight,
+      bytes: rectified.buffer,
+      numChannels: 3,
     );
 
     final quality = measureQuality(image);
-    image = _limit(image, uploadMaxSide);
     // 彩色上传图先编码，再生成显示图；已增强的单题直接复用上传图，不重复加滤镜。
     final original = enhance
         ? null
@@ -277,25 +407,28 @@ class ImagePipeline {
       width: image.width,
       height: image.height,
       quality: quality,
+      turns: quarter,
     );
   }
 
   /// 清晰度用拉普拉斯方差衡量（边缘越锐利方差越大），亮度用平均灰度。
   static ImageQuality measureQuality(img.Image image) {
-    final small = _limit(image, 800);
+    final small = FrameSampler.sample(
+      _frameOf(image),
+      quarterTurns: 0,
+      longSide: 800,
+    )!;
     final w = small.width;
     final h = small.height;
-    final luminance = Float64List(w * h);
-    var sum = 0.0;
-    for (final pixel in small) {
-      final v = pixel.luminance.toDouble();
-      luminance[pixel.y * w + pixel.x] = v;
-      sum += v;
+    final luminance = DocumentFilter.lumaPlane(small.rgb, w, h);
+    var sum = 0;
+    for (var i = 0; i < luminance.length; i++) {
+      sum += luminance[i];
     }
     final mean = sum / (w * h);
 
-    var lapSum = 0.0;
-    var lapSquares = 0.0;
+    var lapSum = 0;
+    var lapSquares = 0;
     var count = 0;
     for (var y = 1; y < h - 1; y++) {
       for (var x = 1; x < w - 1; x++) {
@@ -356,19 +489,21 @@ class ImagePipeline {
     return img.encodeJpg(cropped, quality: uploadJpegQuality);
   }
 
+  /// 长边缩到 [maxSide] 以内（不放大）。面积平均，和 `copyResize(average)` 的效果一样，
+  /// 但直接在字节上做，12 MP 的照片从 600 毫秒降到几十毫秒。
   static img.Image _limit(img.Image image, int maxSide) {
     if (math.max(image.width, image.height) <= maxSide) return image;
-    return image.width >= image.height
-        ? img.copyResize(
-            image,
-            width: maxSide,
-            interpolation: img.Interpolation.average,
-          )
-        : img.copyResize(
-            image,
-            height: maxSide,
-            interpolation: img.Interpolation.average,
-          );
+    final small = FrameSampler.sample(
+      _frameOf(image),
+      quarterTurns: 0,
+      longSide: maxSide,
+    )!;
+    return img.Image.fromBytes(
+      width: small.width,
+      height: small.height,
+      bytes: small.rgb.buffer,
+      numChannels: 3,
+    );
   }
 }
 

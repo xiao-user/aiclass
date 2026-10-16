@@ -78,6 +78,27 @@ void main() {
     expect(Homography.fromQuads(flat, collapsed), isNull);
   });
 
+  test('coefficients 是九个数（按行，右下角是 1）：照着算和 map 一样（大量像素逐个映射时用）', () {
+    final h = Homography.fromQuads(tilted, flat)!;
+    final k = h.coefficients;
+    expect(k, hasLength(9));
+    expect(k[8], closeTo(1, 1e-12));
+    for (final p in const [
+      Offset(130, 90),
+      Offset(300, 250),
+      Offset(510, 370),
+    ]) {
+      final w = k[6] * p.dx + k[7] * p.dy + k[8];
+      expectNear(
+        Offset(
+          (k[0] * p.dx + k[1] * p.dy + k[2]) / w,
+          (k[3] * p.dx + k[4] * p.dy + k[5]) / w,
+        ),
+        h.map(p),
+      );
+    }
+  });
+
   test('toMatrix4 交给 Canvas 用：按这个矩阵变换（含透视除法）得到同样的点', () {
     final h = Homography.fromQuads(tilted, flat)!;
     final matrix = Matrix4.fromFloat64List(h.toMatrix4());

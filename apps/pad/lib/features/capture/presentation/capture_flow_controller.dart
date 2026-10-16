@@ -158,11 +158,16 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
   ///
   /// 拍照、相册导入按整页处理：自动找纸张四角，找不到时用相机预览里最后一次找到的位置
   /// [live]，再找不到就整张照片。手写和示例题目是单题，整张图就是这一页。
+  ///
+  /// 整页矫正的同时把纸转正（capture.md「整页方向」）：[turns] 是相机页的扫描动画已经判断好的
+  /// 顺时针转几个 90°（矫正出来的页要和动画的最后一帧一致）；null 就在矫正时按纸上的字判断
+  /// （相册导入、开着"减少动态效果"）。
   Future<bool> begin(
     Uint8List raw,
     CaptureSource source, {
     String? sampleProblemId,
     LiveDocument? live,
+    int? turns,
   }) async {
     final generation = ++_generation;
     final mode = switch (source) {
@@ -212,14 +217,14 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
       }
       return false;
     }
-    return _processAndRecognize(generation);
+    return _processAndRecognize(generation, turns: turns);
   }
 
   /// 框题页（按单题重新框）确认：矫正，识别在后台开始。返回 true 可以进拍题讲题页。
   Future<bool> submitCrop() => _processAndRecognize(_generation);
 
   /// 矫正 + 质量检查，然后（不等结果）开始识别。
-  Future<bool> _processAndRecognize(int generation) async {
+  Future<bool> _processAndRecognize(int generation, {int? turns}) async {
     final prepared = state.prepared;
     final quad = state.quad;
     if (prepared == null || quad == null) return false;
@@ -234,14 +239,18 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
       sampleProblemId: state.sampleProblemId,
     );
     try {
+      final page = state.mode == CaptureMode.page;
       final processed = await pipeline.process(
         prepared,
         quad,
-        // 整页交给网关做方向和弯曲矫正，设备端不做增强，免得影响网关的处理
+        // 整页交给网关做弯曲矫正，设备端不做增强，免得影响网关的处理
         enhance:
             state.mode == CaptureMode.single &&
             state.source != CaptureSource.handwriting,
-        filterDisplay: state.mode == CaptureMode.page,
+        filterDisplay: page,
+        // 整页在设备端就转正（单题、手写不转）
+        orient: page,
+        turns: page ? turns : null,
       );
       if (!_current(generation)) return false;
       state = state.copyWith(stage: CaptureStage.ready, processed: processed);

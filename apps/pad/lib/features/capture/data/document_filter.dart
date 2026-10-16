@@ -95,7 +95,17 @@ class DocumentFilter {
   /// [rgb] 是按行排的红绿蓝三个字节一组的像素；返回同样大小的灰度（0 黑～255 白）。
   Uint8List grayPlane(Uint8List rgb, int width, int height) {
     assert(rgb.length >= width * height * 3);
-    final luma = _luma(rgb, width * height);
+    return grayPlaneOfLuma(_luma(rgb, width * height), width, height);
+  }
+
+  /// 红绿蓝字节（每像素 3 个）换成亮度图（0 黑～255 白）。
+  static Uint8List lumaPlane(Uint8List rgb, int width, int height) =>
+      _luma(rgb, width * height);
+
+  /// 和 [grayPlane] 一样，输入已经是亮度图（每个像素一个字节）：矫正时直接取亮度的话，
+  /// 少绕"先出三个通道、再算亮度"这一圈。
+  Uint8List grayPlaneOfLuma(Uint8List luma, int width, int height) {
+    assert(luma.length >= width * height);
     final cell = cellSize(width, height);
     final grid = _background(luma, width, height, cell);
     final plane = _ratio(luma, width, height, cell, grid);

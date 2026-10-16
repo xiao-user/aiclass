@@ -353,6 +353,19 @@ void main() {
     }
   });
 
+  test('lumaPlane + grayPlaneOfLuma 和 grayPlane 逐像素一样（已经有亮度图时不用再算一遍）', () {
+    final rgb = page(shade: (x, y) => 0.7 + 0.3 * x / width).rgb;
+    final luma = DocumentFilter.lumaPlane(rgb, width, height);
+    expect(luma, hasLength(width * height));
+    // 亮度是红绿蓝按 BT.601 的加权：灰色的点就是它自己
+    final gray = Uint8List.fromList([for (var i = 0; i < 27; i++) 100]);
+    expect(DocumentFilter.lumaPlane(gray, 3, 3), everyElement(100));
+    expect(
+      filter.grayPlaneOfLuma(luma, width, height),
+      orderedEquals(run(rgb)),
+    );
+  });
+
   test('apply：红绿蓝相同的灰度图，大小不变，能编码成 JPEG', () {
     final p = page();
     final source = img.Image.fromBytes(

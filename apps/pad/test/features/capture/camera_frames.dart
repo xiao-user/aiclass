@@ -86,6 +86,43 @@ CameraFrame bgraFrame(img.Image image) {
   );
 }
 
+/// 解码好的照片：每像素 4 个字节（红绿蓝透明度），每行末尾有填充。
+CameraFrame rgbaFrame(img.Image image) {
+  final row = image.width * 4 + 16;
+  final bytes = Uint8List(row * image.height);
+  for (final p in image) {
+    final o = p.y * row + p.x * 4;
+    bytes[o] = p.r.toInt();
+    bytes[o + 1] = p.g.toInt();
+    bytes[o + 2] = p.b.toInt();
+    bytes[o + 3] = 255;
+  }
+  return CameraFrame(
+    format: FrameFormat.rgba8888,
+    width: image.width,
+    height: image.height,
+    planes: [FramePlane(bytes, bytesPerRow: row)],
+  );
+}
+
+/// 解码好的照片：每像素 3 个字节（红绿蓝），每行末尾有填充。
+CameraFrame rgbFrame(img.Image image) {
+  final row = image.width * 3 + 8;
+  final bytes = Uint8List(row * image.height);
+  for (final p in image) {
+    final o = p.y * row + p.x * 3;
+    bytes[o] = p.r.toInt();
+    bytes[o + 1] = p.g.toInt();
+    bytes[o + 2] = p.b.toInt();
+  }
+  return CameraFrame(
+    format: FrameFormat.rgb888,
+    width: image.width,
+    height: image.height,
+    planes: [FramePlane(bytes, bytesPerRow: row)],
+  );
+}
+
 /// 全范围（JFIF）BT.601。
 (int, int, int) _yuv(img.Pixel p) {
   final r = p.r.toDouble();

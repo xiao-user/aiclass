@@ -75,6 +75,26 @@ void main() {
           ),
         );
       });
+
+      test('解码好的照片 RGBA（拍下来的照片直接取样，不再转一遍格式）', () {
+        expectQuadrants(
+          FrameSampler.sample(
+            rgbaFrame(sensorFrame(upright, turns)),
+            quarterTurns: turns,
+            longSide: 32,
+          ),
+        );
+      });
+
+      test('解码好的照片 RGB', () {
+        expectQuadrants(
+          FrameSampler.sample(
+            rgbFrame(sensorFrame(upright, turns)),
+            quarterTurns: turns,
+            longSide: 32,
+          ),
+        );
+      });
     });
   }
 
@@ -106,5 +126,21 @@ void main() {
       ),
       isNull,
     );
+    for (final format in [FrameFormat.rgba8888, FrameFormat.rgb888]) {
+      expect(
+        FrameSampler.sample(
+          CameraFrame(
+            format: format,
+            width: 64,
+            height: 48,
+            planes: [FramePlane(Uint8List(100), bytesPerRow: 256)],
+          ),
+          quarterTurns: 0,
+          longSide: 32,
+        ),
+        isNull,
+        reason: '$format',
+      );
+    }
   });
 }

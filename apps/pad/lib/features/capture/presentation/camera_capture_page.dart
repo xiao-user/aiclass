@@ -20,6 +20,7 @@ import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/settings_providers.dart';
 import '../../../shared/demo/demo_content.dart';
+import '../data/frame_sampler.dart';
 import '../data/image_pipeline.dart';
 import '../data/live_document_detector.dart';
 import '../data/sample_photo_factory.dart';
@@ -97,12 +98,18 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   _Scan? _scan;
   Timer? _scanClear;
 
+  /// 这一次拍照的扫描动画（准备素材 → 播放）；页面关掉、拍照失败时要撤掉。
+  _ScanRun? _run;
+
   /// 高分辨率照片解码与实际图片处理并行，不能用 1.5 秒门槛丢弃有效过渡。
   /// 保留上限，异常时仍能进入讲题。
   static const _scanTimeout = Duration(seconds: 4);
 
   /// 进了拍题讲题页以后，缩略图再留多久（拍题讲题页滑进来盖住相机页之后才撤掉）。
   static const _scanLinger = Duration(milliseconds: 700);
+
+  /// 取景帧超过这么久就不用了：纸可能已经挪了地方。
+  static const _frameMaxAge = Duration(milliseconds: 1500);
 
   // ---- 实时找边（capture.md「实时找边」）----
 
@@ -131,6 +138,10 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
 
   /// 预览里正标着的纸张。
   LiveDocument? _live;
+
+  /// 最近一次找边用的那一帧（连同它要转几个 90°、宽高比、什么时候取的）：按快门的一瞬间，
+  /// 扫描动画的素材直接从它算，不等拍照、不解码 JPEG（capture.md「自动扫描」）。
+  _LiveFrame? _lastFrame;
   var _liveFrames = 0;
   var _liveFound = 0;
   var _liveMillis = 0;
@@ -138,6 +149,10 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   /// 开发环境在相机页角落显示实测的找边频率，方便在真机上核对（capture.md「实时找边」）。
   late final bool _showLiveRate;
   final _liveRate = _LiveRate();
+
+  /// 开发环境：最近一次拍照各步花了多久（按快门 → 动画开始 → 矫正完成），在真机上核对
+  /// "拍完直接进矫正"有没有做到。
+  String? _shotTiming;
 
   @override
   void initState() {
@@ -173,6 +188,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     _orientationTimer?.cancel();
     _noticeTimer?.cancel();
     _scanClear?.cancel();
+    _run?.cancelled = true;
     // 还在等动画播完的流程不用再等了（它醒来以后看到页面没了就收手）
     _scan?.dispose();
     unawaited(_controller?.dispose());
@@ -194,6 +210,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       _orientationTimer?.cancel();
       _tracker.reset();
       _gate.reset();
+      _lastFrame = null;
       setState(() {
         _controller = null;
         _live = null;
@@ -294,6 +311,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     if (mounted && identical(controller, _controller)) {
       _tracker.reset();
       _gate.reset();
+      _lastFrame = null;
       setState(() {
         _live = null;
         _aim = _Aim.searching;
@@ -376,6 +394,12 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       }
       _liveFailures = 0;
       if (!mounted || !identical(controller, _controller)) return;
+      _lastFrame = _LiveFrame(
+        frame!,
+        quarterTurns: turns,
+        aspectRatio: detection.aspectRatio,
+        at: _clock.now(),
+      );
       _liveFrames++;
       _liveMillis += watch.elapsedMilliseconds;
       if (detection.quad != null) _liveFound++;
@@ -489,6 +513,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   Future<void> _shoot({required bool auto}) async {
     final controller = _controller;
     if (controller == null || _busy || controller.value.isTakingPicture) return;
+    final watch = Stopwatch()..start();
     // 预览里已经标出了纸张：照片上找不到时用这个位置
     final live = _live;
     // 预览纸角不完整时改用拍下的照片找边，仍播放扫描过渡。
@@ -500,16 +525,24 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         ? live
         : null;
     final animate = !context.reduceMotion;
+    // 预览里有完整的纸、手里又有刚找边用的那一帧：动画的素材直接从这一帧算，按下的一瞬间
+    // 就开始矫正，不等拍照和解码照片（capture.md「自动扫描」）
+    final frame = plan == null ? null : _usableFrame(plan);
     // 拍过了：按快门拍的也算，同一张纸不会马上又被自动拍一次
     _gate.spend(live?.quad);
     _tracker.reset();
     setState(() {
       _busy = true;
       _cameraShot = true;
-      _live = null;
+      // 马上开始的动画从预览里标出的纸接过去，蓝框先留着
+      if (frame == null) _live = null;
       _aim = _Aim.searching;
       _flash++;
     });
+    final instant = frame == null
+        ? null
+        : _runScan(_prepareScanFromFrame(frame, plan!.quad), watch);
+    _run = instant;
     try {
       final file = await controller.takePicture();
       await _holdPreview(controller, hold: true);
@@ -522,11 +555,17 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         plan: plan,
         animate: animate,
         auto: auto,
+        run: instant,
+        watch: watch,
       );
     } on CameraException catch (e) {
       _log.warning('takePicture failed: ${e.code}');
+      // 动画已经开始的话撤掉，不能让它在没有照片的情况下一路播完
+      instant?.cancelled = true;
+      _clearScan();
       _showError();
     } finally {
+      _run = null;
       if (mounted && identical(controller, _controller)) {
         await _holdPreview(controller, hold: false);
       }
@@ -534,9 +573,19 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         setState(() {
           _busy = false;
           _cameraShot = false;
+          _live = null;
         });
       }
     }
+  }
+
+  /// 能直接拿来算动画素材的取景帧：够新，并且和预览里标出的纸是同一个取景范围。
+  _LiveFrame? _usableFrame(LiveDocument plan) {
+    final frame = _lastFrame;
+    if (frame == null) return null;
+    if (_clock.now().difference(frame.at) > _frameMaxAge) return null;
+    if (!plan.fits(frame.aspectRatio)) return null;
+    return frame;
   }
 
   /// 原生暂停保留最后一帧，不增加另一套照片解码与素材等待。
@@ -615,24 +664,47 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
 
   /// 相机拍下的照片（capture.md「自动扫描」）：找边、矫正、压缩在后台做，同时先算动画要的
   /// 两张图（矫正 + 文稿滤镜）、播动画；动画播完、矫正也好了，直接进拍题讲题页。
+  ///
+  /// [run]：按下快门时已经从取景帧开始的动画；没有（预览里没标出完整的纸、取景帧不能用）
+  /// 就等照片拍下来，从照片算动画素材。
   Future<void> _loadShot(
     Uint8List bytes, {
     required LiveDocument? live,
     required LiveDocument? plan,
     required bool animate,
     required bool auto,
+    required Stopwatch watch,
+    _ScanRun? run,
   }) async {
+    final scanRun =
+        run ?? (animate ? _runScan(_prepareScan(bytes, plan), watch) : null);
+    _run = scanRun;
+    // 动画是从取景帧算的：整页转正和动画最后一帧要一致，矫正沿用动画判断出的方向
+    final turns = run == null ? null : (await run.ready).$1?.turns;
     final loading = ref
         .read(captureFlowProvider.notifier)
-        .begin(bytes, CaptureSource.camera, live: live);
+        .begin(bytes, CaptureSource.camera, live: live, turns: turns);
+    unawaited(
+      loading.then((_) {
+        if (_showLiveRate && mounted) {
+          setState(
+            () => _shotTiming =
+                'anim ${scanRun?.readyMillis ?? '-'} ms · '
+                'flat ${watch.elapsedMilliseconds} ms · '
+                '${run == null ? 'photo' : 'frame'} · turns ${turns ?? 'auto'}',
+          );
+        }
+      }),
+    );
     var played = false;
-    int? millis;
     String? skipReason = animate ? null : 'reduced_motion';
-    if (animate) {
-      final watch = Stopwatch()..start();
-      final (scan, reason) = await _prepareScan(bytes, plan);
-      millis = watch.elapsedMilliseconds;
-      played = scan != null && await _play(scan);
+    int? millis;
+    int? usedTurns;
+    if (scanRun != null) {
+      final (scan, reason) = await scanRun.ready;
+      millis = scanRun.readyMillis;
+      usedTurns = scan?.turns;
+      played = await scanRun.played;
       skipReason = reason ?? (played ? null : 'target_unavailable');
     }
     _analytics.track('scan_result', {
@@ -640,11 +712,57 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       'played': played,
       'duration_ms': millis,
       'skip_reason': skipReason,
+      'path': run == null ? 'photo' : 'frame',
+      'turns': usedTurns,
     });
     await _enter(loading);
   }
 
-  /// 动画要的图：照片转正后缩小，和矫正、加了文稿滤镜的纸（在 isolate 里算），再变成能画的图。
+  /// 把"准备素材"和"播放"接起来：素材一好就开始播（不等照片），返回两个信号。
+  _ScanRun _runScan(Future<(_Scan?, String?)> prepare, Stopwatch watch) {
+    final run = _ScanRun();
+    run.ready = prepare.then((result) {
+      run.readyMillis = watch.elapsedMilliseconds;
+      return result;
+    });
+    run.played = () async {
+      final (scan, _) = await run.ready;
+      if (scan == null) return false;
+      if (run.cancelled || !mounted) {
+        scan.dispose();
+        return false;
+      }
+      return _play(scan);
+    }();
+    return run;
+  }
+
+  /// 动画要的图，从取景帧直接算：不解码照片，几十到两百毫秒就好，按下快门的一瞬间就能开始。
+  Future<(_Scan?, String?)> _prepareScanFromFrame(
+    _LiveFrame frame,
+    Quad quad,
+  ) async {
+    try {
+      final preview = await _pipeline
+          .scanPreviewFromFrame(
+            frame.frame,
+            quad,
+            quarterTurns: frame.quarterTurns,
+          )
+          .timeout(_scanTimeout);
+      if (preview == null) return (null, 'no_preview');
+      return (await _scanOf(preview), null);
+    } on TimeoutException {
+      _log.info('scan preview timed out after ${_scanTimeout.inMilliseconds} ms');
+      return (null, 'timeout');
+    } catch (error) {
+      // 动画只是锦上添花，出错不影响拍题
+      _log.info('scan preview failed: $error');
+      return (null, 'prepare_failed');
+    }
+  }
+
+  /// 动画要的图：照片转正后缩小，和矫正、加了文稿滤镜、转正的纸（在 isolate 里算），再变成能画的图。
   /// 预览不能用时，改用照片找边。算不出来或等太久时才跳过动画。
   Future<(_Scan?, String?)> _prepareScan(
     Uint8List bytes,
@@ -655,17 +773,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
           .scanPreview(bytes, document, detectFallback: true)
           .timeout(_scanTimeout);
       if (preview == null) return (null, 'no_preview');
-      final photo = await decodeRawPixels(preview.photo);
-      final paper = await decodeRawPixels(preview.paper);
-      return (
-        _Scan(
-          photo: photo,
-          paper: paper,
-          quad: preview.quad,
-          frameAspectRatio: preview.photo.aspectRatio,
-        ),
-        null,
-      );
+      return (await _scanOf(preview), null);
     } on TimeoutException {
       _log.info(
         'scan preview timed out after ${_scanTimeout.inMilliseconds} ms',
@@ -676,6 +784,19 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       _log.info('scan preview failed: $error');
       return (null, 'prepare_failed');
     }
+  }
+
+  /// 素材变成能画的图。
+  Future<_Scan> _scanOf(ScanPreview preview) async {
+    final photo = await decodeRawPixels(preview.photo);
+    final paper = await decodeRawPixels(preview.paper);
+    return _Scan(
+      photo: photo,
+      paper: paper,
+      quad: preview.quad,
+      turns: preview.turns,
+      frameAspectRatio: preview.photo.aspectRatio,
+    );
   }
 
   /// 播放动画，等它播完；返回播没播。
@@ -845,7 +966,8 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.xs),
                         child: Text(
-                          _liveRate.label!,
+                          [_liveRate.label!, ?_shotTiming].join('\n'),
+                          textAlign: TextAlign.center,
                           style: context.textStyles.labelSmall?.copyWith(
                             color: AppCameraColors.onBackgroundMuted,
                           ),
@@ -886,6 +1008,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                 photo: scan.photo,
                 paper: scan.paper,
                 quad: scan.quad,
+                turns: scan.turns,
                 frameAspectRatio: scan.frameAspectRatio,
                 thumbnail: scan.thumbnail,
                 onDone: scan.finish,
@@ -904,12 +1027,16 @@ class _Scan {
     required this.photo,
     required this.paper,
     required this.quad,
+    required this.turns,
     required this.frameAspectRatio,
   });
 
   final ui.Image photo;
   final ui.Image paper;
   final Quad quad;
+
+  /// 纸要顺时针转几个 90° 才是正的（设备端从字判断的）：矫正动画里一起转。
+  final int turns;
   final double frameAspectRatio;
 
   /// 缩略图落在哪（整块预览区域的坐标）：开始播之前由相机页量好。
@@ -931,6 +1058,40 @@ class _Scan {
       paper.dispose();
     });
   }
+}
+
+/// 一次拍照的扫描动画：素材什么时候算好、什么时候播完。
+class _ScanRun {
+  /// 素材算好了（失败是 null 和原因）。
+  late final Future<(_Scan?, String?)> ready;
+
+  /// 动画播完；没播成（素材没算出来、页面没了、被撤掉）是 false。
+  late final Future<bool> played;
+
+  /// 按下快门到素材算好用了多久（毫秒）。
+  int? readyMillis;
+
+  /// 拍照失败、页面关了：素材算好以后别再播。
+  bool cancelled = false;
+}
+
+/// 最近一次实时找边用的那一帧，和找到它时的信息。
+class _LiveFrame {
+  const _LiveFrame(
+    this.frame, {
+    required this.quarterTurns,
+    required this.aspectRatio,
+    required this.at,
+  });
+
+  final CameraFrame frame;
+
+  /// 帧要顺时针转几个 90° 才和屏幕上的预览一致。
+  final int quarterTurns;
+
+  /// 转正后的帧的宽高比（预览里的纸按它归一化）。
+  final double aspectRatio;
+  final DateTime at;
 }
 
 /// 最近几次实时找边的频率和耗时（开发环境显示）。

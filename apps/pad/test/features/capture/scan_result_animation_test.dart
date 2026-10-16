@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
+import 'package:aiclass_pad/features/capture/domain/homography.dart';
 import 'package:aiclass_pad/features/capture/presentation/widgets/scan_result_animation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -100,6 +101,95 @@ void main() {
     expect(done, 1);
     await tester.pump(const Duration(seconds: 2));
     expect(done, 1);
+  });
+
+  group('纸拍歪了 90°、倒着：拉平的同时转正，一步到位', () {
+    const green = [0, 200, 0, 255];
+    const blue = [0, 0, 255, 255];
+    const white = [255, 255, 255, 255];
+
+    /// 照片里纸的四块（按纸自己的左上、右上、右下、左下）分别是红、绿、蓝、白，纸外面是深灰。
+    /// 转正以后纸的哪一块在哪个角，就是在检查它转对了没有。
+    Future<ui.Image> quadrants(WidgetTester tester) async {
+      const width = 160, height = 90;
+      final toPaper = Homography.fromQuads(
+        [for (final c in quad.corners) Offset(c.dx * width, c.dy * height)],
+        const [Offset.zero, Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+      )!;
+      final bytes = Uint8List(width * height * 4);
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final p = toPaper.map(Offset(x + 0.5, y + 0.5));
+          final inside = p.dx >= 0 && p.dx < 1 && p.dy >= 0 && p.dy < 1;
+          final color = !inside
+              ? const [60, 60, 60, 255]
+              : p.dy < 0.5
+              ? (p.dx < 0.5 ? red : green)
+              : (p.dx < 0.5 ? white : blue);
+          bytes.setRange((y * width + x) * 4, (y * width + x) * 4 + 4, color);
+        }
+      }
+      final image = await tester.runAsync(
+        () => decodeRawPixels(
+          RawPixels(rgba: bytes, width: width, height: height),
+        ),
+      );
+      addTearDown(image!.dispose);
+      return image;
+    }
+
+    for (final turns in [0, 1, 2, 3]) {
+      testWidgets('转 $turns 次：拉平以后，纸的每一块落在转正后该在的角上', (tester) async {
+        final photo = await quadrants(tester);
+        // 转了奇数次的纸，转正以后宽高对调
+        final paper = await tester.runAsync(
+          () => decodeRawPixels(
+            turns.isOdd ? solid(80, 60, gray) : solid(60, 80, gray),
+          ),
+        );
+        addTearDown(paper!.dispose);
+        await tester.pumpWidget(
+          host(
+            ScanResultAnimation(
+              photo: photo,
+              paper: paper,
+              quad: quad,
+              turns: turns,
+              frameAspectRatio: 16 / 9,
+              thumbnail: thumbnail,
+              onDone: () {},
+            ),
+          ),
+        );
+        await tester.pump();
+        // 拉平刚完成、亮线才刚开始扫：每一块的中心还是照片
+        await tester.pump(flatten + const Duration(milliseconds: 30));
+
+        final flat = ScanResultAnimation.flatRect(
+          screen,
+          paper.width / paper.height,
+        );
+        const colors = [red, green, blue, white];
+        for (final (index, (fx, fy)) in [
+          (0.25, 0.25), // 转正后的左上
+          (0.75, 0.25), // 右上
+          (0.75, 0.75), // 右下
+          (0.25, 0.75), // 左下
+        ].indexed) {
+          final at = Offset(
+            flat.left + flat.width * fx,
+            flat.top + flat.height * fy,
+          );
+          // 照片里第 i 个角的那一块，转完落在第 (i + turns) % 4 个角
+          final expected = colors[(index - turns + 4) % 4];
+          expect(
+            await pixel(tester, at),
+            _near(expected),
+            reason: '转正后的第 $index 个角（转 $turns 次）',
+          );
+        }
+      });
+    }
   });
 
   testWidgets('总共约 1.7 秒（capture.md「自动扫描」）', (tester) async {
