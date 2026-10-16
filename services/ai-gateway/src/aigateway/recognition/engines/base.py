@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 import numpy as np
@@ -24,6 +25,22 @@ class LineEngine(Protocol):
     name: str
 
     async def read_lines(self, image: np.ndarray) -> list[TextLine]: ...
+
+
+@dataclass(frozen=True)
+class PageOrientation:
+    """整页现在的朝向：`degrees` 是这张图相对正着的纸**顺时针**转过的角度（0 / 90 / 180 / 270）。"""
+
+    degrees: int
+    confidence: float
+
+
+class OrientationEngine(Protocol):
+    """朝向引擎：判断整页是正的、侧着的还是倒着的，读题之前先转正（6.5）。"""
+
+    name: str
+
+    async def read_orientation(self, image: np.ndarray) -> PageOrientation: ...
 
 
 class EngineUnavailableError(RuntimeError):

@@ -36,6 +36,16 @@ def limit(image: np.ndarray, max_side: int) -> np.ndarray:
     )
 
 
+def upright(image: np.ndarray, degrees: int) -> np.ndarray:
+    """把顺时针转过 `degrees` 的图转回正的；只认 90 的倍数，其余原样返回。"""
+    code = {
+        90: cv2.ROTATE_90_COUNTERCLOCKWISE,
+        180: cv2.ROTATE_180,
+        270: cv2.ROTATE_90_CLOCKWISE,
+    }.get(degrees % 360)
+    return image if code is None else cv2.rotate(image, code)
+
+
 def crop(image: np.ndarray, box: Box, pad: int = 6) -> np.ndarray:
     height, width = image.shape[:2]
     x0, y0, x1, y1 = box

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from ..layout import LayoutBlock, PageLayout, TextLine
-from .base import blocks_from_paddle
+from .base import PageOrientation, blocks_from_paddle
 
 
 class FakeLineEngine:
@@ -23,6 +23,20 @@ class FakeLineEngine:
     async def read_lines(self, image: np.ndarray) -> list[TextLine]:
         self.calls += 1
         return list(self.lines)
+
+
+class FakeOrientationEngine:
+    """返回预设的朝向。"""
+
+    name = "fake-orientation"
+
+    def __init__(self, degrees: int = 0, confidence: float = 0.95) -> None:
+        self.found = PageOrientation(degrees, confidence)
+        self.calls = 0
+
+    async def read_orientation(self, image: np.ndarray) -> PageOrientation:
+        self.calls += 1
+        return self.found
 
 
 class FakeEngine:

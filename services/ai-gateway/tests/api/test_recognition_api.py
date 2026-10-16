@@ -8,7 +8,7 @@ import numpy as np
 
 from aigateway.harness.models import ModelRouter, ScriptedModel, Tier
 from aigateway.main import create_app
-from aigateway.recognition.engines import FakeEngine, FakeLineEngine
+from aigateway.recognition.engines import FakeEngine, FakeLineEngine, FakeOrientationEngine
 
 from ..recognition.samples import HEIGHT, LINES, MODEL_READ, WIDTH
 from .helpers import client_for
@@ -90,5 +90,35 @@ async def test_vlm_page_regions_are_refined_with_text_lines(settings):
     assert health["ocr"]["lines"] == "fake-lines"
     first, second = (p["recognition"]["region"] for p in response.json()["problems"])
     # 区域是相对页面的 0～1：题 1 的文字在 100～162 / 1400，框拉回去包住它
+    assert first["y"] <= 100 / HEIGHT and first["y"] + first["height"] >= 162 / HEIGHT
+    assert second["y"] <= 330 / HEIGHT and second["y"] + second["height"] >= 392 / HEIGHT
+
+
+async def test_a_sideways_page_comes_back_turned_upright_with_regions_relative_to_it(settings):
+    # 平板横着拍竖着的纸：页面图里字是侧的。网关先把它转正再读，并把转正的页面图交给客户端，
+    # 题的区域是相对这张图的（客户端显示和裁图都以它为准）
+    upright = np.full((HEIGHT, WIDTH, 3), 255, dtype=np.uint8)
+    upright[:200, :300] = 0  # 左上角一块黑：转没转对看得出来
+    sideways = cv2.rotate(upright, cv2.ROTATE_90_CLOCKWISE)  # 顺时针转了 90°
+    assert sideways.shape[:2] == (WIDTH, HEIGHT)
+    model = ScriptedModel([json.dumps(MODEL_READ, ensure_ascii=False)], name="test:vision")
+    app = create_app(
+        settings.model_copy(update={"ocr_engine": "vlm"}),
+        router=ModelRouter({Tier.vision: [model]}),
+        lines=FakeLineEngine(LINES),
+        orientation=FakeOrientationEngine(90, 0.92),
+    )
+
+    async with client_for(app) as client:
+        response = await upload(client, data=cv2.imencode(".png", sideways)[1].tobytes())
+        body = response.json()
+        page = body["page"]
+        assert (page["width"], page["height"]) == (WIDTH, HEIGHT)  # 转正后的尺寸，不是上传的
+        file = await client.get(page["url"])
+
+    served = cv2.imdecode(np.frombuffer(file.content, np.uint8), cv2.IMREAD_COLOR)
+    assert served.shape[:2] == (HEIGHT, WIDTH)
+    assert served[:200, :300].mean() < 40 and served[:200, -300:].mean() > 215  # 黑块在左上
+    first, second = (p["recognition"]["region"] for p in body["problems"])
     assert first["y"] <= 100 / HEIGHT and first["y"] + first["height"] >= 162 / HEIGHT
     assert second["y"] <= 330 / HEIGHT and second["y"] + second["height"] >= 392 / HEIGHT

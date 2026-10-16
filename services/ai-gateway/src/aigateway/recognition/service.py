@@ -34,10 +34,10 @@ from ..protocol.problem import (
     Region,
 )
 from ..protocol.problem import ProblemFigure as Figure
-from .engines.base import DocumentEngine, EngineUnavailableError, LineEngine
+from .engines.base import DocumentEngine, EngineUnavailableError, LineEngine, OrientationEngine
 from .engines.vlm import READ_SKILL, ReadInput, drafts_from_read
 from .files import FileStore
-from .imaging import crop, data_url, decode, encode_jpeg, encode_png, limit
+from .imaging import crop, data_url, decode, encode_jpeg, encode_png, limit, upright
 from .layout import Extraction, QuestionDraft, TextLine
 from .refine import refine_boxes
 from .segmenter import segment
@@ -47,6 +47,10 @@ log = logging.getLogger(__name__)
 
 Mode = Literal["single", "page"]
 MAX_SIDE = {"single": 2048, "page": 3000}
+# 整页朝向：分类器对有字的整页四个方向都在 0.92 左右，空白页、没字的页只有 0.3～0.4。
+# 转错比不转更糟（正着的页被转成倒着的），所以只在把握大时才转
+ORIENT_MIN_CONFIDENCE = 0.8
+ORIENT_TIMEOUT_S = 5.0
 
 
 class Extractor(Protocol):
@@ -74,15 +78,27 @@ class VlmExtractor:
     整页模式下，同时让文字行引擎（PaddleOCR，装了才有）读出每一行文字的位置，模型读完后
     用它校准模型给的切题框（6.5）：模型的题号、题干、顺序是准的，框是估的。文字行读不出来、
     太慢、出错都不影响识题，只是保留模型的框。
+
+    整页被拍成侧着、倒着的（平板横着拍竖着的纸），读题之前先转正：模型估的框在侧着的页上
+    完全不可信，文字行校准也找不到行。转正后的图作为这次的页面图（`rectified=True`）交给客户端，
+    框和裁图都以它为准。判断不出朝向、把握不大、出错都不影响识题，只是保持原图。
     """
 
     name = "vlm"
 
     def __init__(
-        self, harness: Harness, lines: LineEngine | None = None, *, lines_wait_s: float = 15.0
+        self,
+        harness: Harness,
+        lines: LineEngine | None = None,
+        *,
+        orientation: OrientationEngine | None = None,
+        lines_wait_s: float = 15.0,
+        orient_min_confidence: float = ORIENT_MIN_CONFIDENCE,
     ) -> None:
         self._harness = harness
         self._lines = lines
+        self._orientation = orientation
+        self._orient_min_confidence = orient_min_confidence
         # 模型读完之后，最多再等文字行这么久
         self._lines_wait_s = lines_wait_s
 
@@ -91,6 +107,9 @@ class VlmExtractor:
         return self._harness.available(Tier.vision)
 
     async def extract(self, image: np.ndarray, *, mode: Mode) -> Extraction:
+        turned = False
+        if mode == "page" and self._orientation is not None:
+            image, turned = await self._upright(image)
         reading = (
             asyncio.create_task(self._read_lines(image), name="recognition-lines")
             if mode == "page" and self._lines is not None
@@ -111,7 +130,27 @@ class VlmExtractor:
                 drafts = self._refine(drafts, await self._wait_for(reading), width, height)
             else:
                 reading.cancel()  # 一道题都没读出来，要换引擎了，用不着文字行
-        return Extraction(drafts, image, False, self.name)
+        return Extraction(drafts, image, turned, self.name)
+
+    async def _upright(self, image: np.ndarray) -> tuple[np.ndarray, bool]:
+        """侧着、倒着的整页转正。返回（图，有没有转过）。"""
+        assert self._orientation is not None
+        try:
+            found = await asyncio.wait_for(
+                self._orientation.read_orientation(image), timeout=ORIENT_TIMEOUT_S
+            )
+        except Exception as error:  # 转正只是锦上添花，朝向引擎出什么错都不能拖垮识题
+            log.warning("page orientation failed: %s", error)
+            return image, False
+        degrees = found.degrees % 360
+        turn = degrees != 0 and found.confidence >= self._orient_min_confidence
+        log.info(
+            "page orientation %d° (confidence %.2f): %s",
+            degrees,
+            found.confidence,
+            f"turned back by {degrees}°" if turn else "kept as uploaded",
+        )
+        return (upright(image, degrees), True) if turn else (image, False)
 
     async def _read_lines(self, image: np.ndarray) -> list[TextLine]:
         assert self._lines is not None
@@ -214,7 +253,8 @@ class PaddleFirstExtractor:
                 read = await self._fallback.extract(source, mode=mode)
                 if read.drafts:
                     rectified = result.rectified if result is not None else False
-                    return Extraction(read.drafts, source, rectified, "vlm")
+                    # 模型读的页面可能又被转正过（read.page）：框是相对它的，页面图要跟着它走
+                    return Extraction(read.drafts, read.page, rectified or read.rectified, "vlm")
             except (SkillError, ModelUnavailableError) as error:
                 log.warning("vlm fallback failed: %s", error)
         if result is None:
