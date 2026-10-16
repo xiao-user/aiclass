@@ -17,7 +17,13 @@ from ..harness.skill import Skill
 from ..harness.tools.mathtools import MathError, evaluate
 from ..protocol.base import AwaitingKind, ErrorCause, ProblemType, TutorPhase
 from ..protocol.problem import Problem, ProblemOption
-from ..protocol.tutor import AwaitingInput, ConversationMessage, InputChoice, TutorContext
+from ..protocol.tutor import (
+    AwaitingInput,
+    ConversationMessage,
+    InputChoice,
+    NumberInput,
+    TutorContext,
+)
 from .answers import (
     AnswerSpec,
     ChoiceAnswer,
@@ -350,22 +356,17 @@ def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
             raise PlanError(
                 "Original answer cannot be replaced with yes/no confirmation"
             ) from error
-        hints = list(final.hints)
-        context = GuardContext(
-            protected=[ProtectedAnswer("final", (value,))], public_text=problem.stem
-        )
-        for i in range(min(3, len(hints))):
-            if AnswerLeakGuard().check(hints[i], context).action != "allow":
-                hints[i] = "先核对题目要求的最终量，再检查你的计算。"
-        steps[-1] = _step(
-            f"p{last + 1}",
-            TutorPhase.answer,
-            "请提交这道题的最终答案，我来核对。",
-            answer,
-            hints,
-            final.mistakes,
-            final.on_correct,
-        )
+        steps[-1] = _submit_final_step(f"p{last + 1}", answer, final, final.mistakes, problem)
+    elif (
+        not plan.final_values
+        and not problem.options
+        and problem.type != ProblemType.choice
+        and _asks_other_value(plan)
+    ):
+        # 最后一步要学生算的不是原题的最终答案（例如把"代回检验"得到的值当成了验证）：学生交出
+        # 真正的最终答案反而会被判错。换成核对原题最终答案的一步；原来那些常见错误针对的是别的量，不沿用。
+        answer = PlannedAnswer(kind="number", value=plan.final_value or "")
+        steps[-1] = _submit_final_step(f"p{last + 1}", answer, plan.steps[-1], [], problem)
     final_step = steps[-1]
     values = tuple(plan.final_values or ([plan.final_value] if plan.final_value else []))
     guard_context = GuardContext(
@@ -445,6 +446,41 @@ def _problem_options(answer: PlannedAnswer, problem: Problem) -> PlannedAnswer:
         return answer
     return answer.model_copy(
         update={"choices": [PlannedChoice(key=o.key.lower(), text=o.text) for o in problem.options]}
+    )
+
+
+def _asks_other_value(plan: LessonPlan) -> bool:
+    """最后一步要学生算出的数，不是原题的最终答案（例如代回检验得到的值）。"""
+    last = plan.steps[-1].answer
+    value = plan.final_value or ""
+    if last.kind != "number" or parse_student_number(value) is None:
+        return False
+    return not _accept(last).matches(NumberInput(value=value))
+
+
+def _submit_final_step(
+    step_id: str,
+    answer: PlannedAnswer,
+    source: PlannedStep,
+    mistakes: list[PlannedMistake],
+    problem: Problem,
+) -> ScriptStep:
+    """核对原题最终答案的一步：问法固定，前几级提示逐条过泄漏检查。"""
+    hints = list(source.hints)
+    context = GuardContext(
+        protected=[ProtectedAnswer("final", (answer.value,))], public_text=problem.stem
+    )
+    for i in range(min(3, len(hints))):
+        if AnswerLeakGuard().check(hints[i], context).action != "allow":
+            hints[i] = "先核对题目要求的最终量，再检查你的计算。"
+    return _step(
+        step_id,
+        TutorPhase.answer,
+        "请提交这道题的最终答案，我来核对。",
+        answer,
+        hints,
+        mistakes,
+        source.on_correct,
     )
 
 

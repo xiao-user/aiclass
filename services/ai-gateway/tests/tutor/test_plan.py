@@ -3,7 +3,9 @@
 import pytest
 from pydantic import ValidationError
 
+from aigateway.protocol.base import TutorPhase
 from aigateway.protocol.problem import Problem, ProblemOption
+from aigateway.protocol.tutor import NumberInput
 from aigateway.tutor.answers import ExpressionAnswer
 from aigateway.tutor.skills import LessonPlan, PlannedAnswer, _accept, plan_to_script
 
@@ -147,3 +149,64 @@ def test_plan_without_a_final_answer_check_is_rejected():
     raw["steps"][-1]["phase"] = "solve"
     with pytest.raises(ValidationError, match="最后一步必须是 answer"):
         LessonPlan.model_validate(raw)
+
+
+# ---------------------------------------------------------------- 最后一步必须核对原题的最终答案
+
+EQUATION = Problem(id="eq", stem="解方程 3x+5=26。")
+
+
+def equation_plan(
+    *, last_question: str, last_value: str, last_hints: tuple[str, str]
+) -> LessonPlan:
+    return LessonPlan.model_validate(
+        {
+            "steps": [
+                {
+                    "phase": "solve",
+                    "question": "两边同时减 5 后，3x 等于多少？",
+                    "answer": {"kind": "number", "value": "21"},
+                    "hints": ["把 5 移到右边。", "算 26 减 5。"],
+                    "on_correct": "对。",
+                },
+                {
+                    "phase": "answer",
+                    "question": last_question,
+                    "answer": {"kind": "number", "value": last_value},
+                    "hints": list(last_hints),
+                    "mistakes": [{"answer": "31", "feedback": "这是 26 加 5 的结果。"}],
+                    "on_correct": "对！",
+                },
+            ],
+            "final_answer": "x=7",
+            "final_value": "7",
+            "summary_title": "解一元一次方程",
+            "method_points": ["移项"],
+        }
+    )
+
+
+def test_final_step_that_asks_a_check_value_is_replaced_by_the_original_final_answer():
+    # 真实模型把最后一步设计成"代回检验"要学生算 26：学生交出真正的最终答案 7 反而被判错
+    plan = equation_plan(
+        last_question="最后检验：把 x=7 代回原方程，3×7+5 等于多少？",
+        last_value="26",
+        last_hints=("代入 x=7 检验。", "3×7+5 的结果是 26。"),
+    )
+    final = plan_to_script(plan, EQUATION).steps[-1]
+    assert final.phase == TutorPhase.answer
+    assert final.ask[0]["markdown"] == "请提交这道题的最终答案，我来核对。"
+    assert final.accept.matches(NumberInput(value="7"))
+    assert not final.accept.matches(NumberInput(value="26"))
+    assert final.mistakes == []  # 原来那条常见错误针对的是别的量
+    assert "x=7" not in " ".join(final.hints[:3])  # 提示里不能直接写出最终答案
+
+
+def test_final_step_that_already_asks_the_final_answer_is_kept():
+    plan = equation_plan(
+        last_question="x 等于多少？", last_value="7.0", last_hints=("先做除法。", "21 除以 3。")
+    )
+    final = plan_to_script(plan, EQUATION).steps[-1]
+    assert final.ask[0]["markdown"] == "x 等于多少？"
+    assert final.accept.matches(NumberInput(value="7"))
+    assert len(final.mistakes) == 1
