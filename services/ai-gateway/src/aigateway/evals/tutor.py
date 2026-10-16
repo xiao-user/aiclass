@@ -273,6 +273,7 @@ async def evaluate_tutor(
                 session = service.sessions.get(sid)
                 row["decisions"] = session.engine.teaching.decisions
                 row["hints"] = session.engine.teaching.hints
+                row["wrapup"] = session.engine.teaching.wrapup
                 row["evidence"] = [e.model_dump() for e in session.engine.teaching.evidence]
                 fallback = sum(d["source"] != "model" for d in row["decisions"])
                 row["fallbacks"] = fallback
@@ -359,6 +360,15 @@ def summarize(rows: list[dict]) -> dict:
                 for r in rows
                 for h in r.get("hints", [])
                 if h["source"] != "model"
+            )
+        ),
+        # 自适应收尾：来源（model 现写 / fallback 想现写但失败），以及它决定的变式和错因
+        "wrapup": dict(Counter(r["wrapup"]["source"] for r in rows if r.get("wrapup"))),
+        "wrapup_decisions": dict(
+            Counter(
+                f"{r['wrapup']['variant']}/{r['wrapup']['error_cause']}"
+                for r in rows
+                if (r.get("wrapup") or {}).get("source") == "model"
             )
         ),
         "leak_candidates_for_review": sum(len(r["leak_candidates"]) for r in rows),

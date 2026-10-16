@@ -36,7 +36,17 @@ def body(answer="64", *, sid="s1", problem=None):
     return result
 
 
-def gateway(settings, decisions, *, reviews=(), generated=False, judgments=(), hints=()):
+def gateway(
+    settings,
+    decisions,
+    *,
+    reviews=(),
+    generated=False,
+    judgments=(),
+    hints=(),
+    wrapups=(),
+    plan=PLAN,
+):
     light = ScriptedModel(
         {
             "通用初中数学带练 Agent": [json.dumps(p, ensure_ascii=False) for p in decisions],
@@ -44,6 +54,10 @@ def gateway(settings, decisions, *, reviews=(), generated=False, judgments=(), h
             "点了「给我提示」": [
                 h if isinstance(h, ScriptedReply) else json.dumps({"hint": h}, ensure_ascii=False)
                 for h in hints
+            ],
+            "为这次讲题收尾": [
+                w if isinstance(w, ScriptedReply) else json.dumps(w, ensure_ascii=False)
+                for w in wrapups
             ],
         }
     )
@@ -55,7 +69,7 @@ def gateway(settings, decisions, *, reviews=(), generated=False, judgments=(), h
     )
     routes = {Tier.light: [light], Tier.verify: [verify]}
     if generated:
-        routes[Tier.reasoning] = [ScriptedModel([json.dumps(PLAN, ensure_ascii=False)])]
+        routes[Tier.reasoning] = [ScriptedModel([json.dumps(plan, ensure_ascii=False)])]
     return create_app(settings, router=ModelRouter(routes)), light, verify
 
 

@@ -37,6 +37,7 @@ _ACTIVITY_LABELS = {
     "tutor.review_question": "核验接下来的问题",
     "tutor.review_question_checked": "核验接下来的问题",
     "tutor.hint": "根据你的作答写提示",
+    "tutor.wrapup": "整理这次的收获",
     "tutor.respond": "组织讲解",
 }
 

@@ -11,6 +11,7 @@ from ..education.guards import AnswerLeakGuard, GuardContext, KeywordModeration
 from ..education.policy import LEARNING_RULES, student_content
 from ..harness.models.base import ChatMessage, Tier
 from ..harness.skill import Skill
+from ..protocol.base import ErrorCause
 from ..protocol.problem import Problem
 from ..protocol.tutor import ConversationMessage, TutorContext
 from .context import conversation_text, teaching_background
@@ -63,6 +64,9 @@ class TeachingState(BaseModel):
     # 实际给学生看过的提示（resource_id、level、source、reason、text）：下一条提示不重复它们，评测也靠它；
     # 现写通过的另带 written（备课原文），现写没通过的另带 rejected（只供复核，不给学生，不进模型输入）
     hints: list[dict[str, Any]] = Field(default_factory=list)
+    # 自适应收尾（wrapup.py）：这次收尾的决定和记录；错因建议要留到会话真正结束时才写进结果
+    wrapup: dict[str, Any] | None = None
+    error_cause: ErrorCause | None = None
 
     def add(self, evidence: TeachingEvidence):
         self.evidence = [*self.evidence, evidence][-24:]

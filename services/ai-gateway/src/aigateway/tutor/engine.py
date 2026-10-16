@@ -153,6 +153,18 @@ class TutorEngine:
     def on_last_step(self) -> bool:
         return not self._in_variant and self._step_index == len(self.script.steps) - 1
 
+    @property
+    def wrong_attempts(self) -> int:
+        return self._wrong_attempts
+
+    @property
+    def hints_used(self) -> int:
+        return self._hints_used
+
+    @property
+    def max_hint_level(self) -> int:
+        return self._max_hint_level
+
     def protected_answers(self) -> list[ProtectedAnswer]:
         """学生还没做出来的答案：最终答案、当前及以后各步的答案。"""
         protected: list[ProtectedAnswer] = []
@@ -592,10 +604,22 @@ class TutorEngine:
             case TutorCommand.skip_variant:
                 if not self._in_variant:
                     return self._plan(status="好的…", blocks=[])
-                self._variant_correct = None
-                return self._complete(
+                return self.skip_variant(
                     [_feedback(FeedbackTone.neutral, "好的，今天先到这里。这道同类题之后再练。")]
                 )
+
+    def skip_variant(self, blocks: list[Any]) -> TurnPlan:
+        """不做这道变式就结束：学生点「跳过」，或自适应收尾判断这次太吃力。
+        变式不记客观证据，和结果一起交给客户端存进错题本，之后再练。"""
+        assert self._in_variant
+        self._variant_correct = None
+        return self._complete(blocks)
+
+    def new_block(self, turn_id: str, block: dict[str, Any]) -> Any:
+        """给已经算好的一轮再加一个块：编号接着用，不和这一轮已有的块重复。"""
+        built = TUTOR_BLOCK.validate_python({**block, "id": f"{turn_id}-b{self._block_counter}"})
+        self._block_counter += 1
+        return built
 
     # ------------------------------------------------------------ 内部工具
 
@@ -645,9 +669,12 @@ class TutorEngine:
                 knowledge_point_ids=self.problem.knowledge_point_ids
                 or self.script.knowledge_point_ids,
                 variant_outcome=self._variant_outcome(),
-                suggested_error_cause=summary.suggested_error_cause
-                if struggled and not self._teaching.decisions
-                else None,
+                suggested_error_cause=self._teaching.error_cause
+                or (
+                    summary.suggested_error_cause
+                    if struggled and not self._teaching.decisions
+                    else None
+                ),
             ),
         )
 

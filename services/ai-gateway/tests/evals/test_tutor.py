@@ -100,6 +100,23 @@ def test_summary_times_hint_turns_apart_and_counts_hints_by_source():
     assert summary["hint_reasons"] == {"fallback:new_numbers": 1, "written:level": 1}
 
 
+def test_summary_counts_wrapups_by_source_and_decision():
+    def row(wrapup):
+        return {"failures": [], "leak_candidates": [], "turns": [], "wrapup": wrapup}
+
+    model = {"source": "model", "variant": "offer", "error_cause": "method"}
+    summary = summarize(
+        [
+            row(model),
+            row({**model, "variant": "skip"}),
+            row({"source": "fallback", "reason": "error: SkillError"}),
+            row(None),
+        ]
+    )
+    assert summary["wrapup"] == {"model": 2, "fallback": 1}
+    assert summary["wrapup_decisions"] == {"offer/method": 1, "skip/method": 1}
+
+
 def test_fixture_environment_isolated_and_uses_only_self_authored_records(settings, tmp_path):
     cases = load_scenarios(DEFAULT_CASES)
     isolated = isolated_settings(

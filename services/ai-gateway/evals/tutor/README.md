@@ -36,3 +36,11 @@ written but rejected by a check) with the reasons in `hint_reasons`, and times h
 turns apart from other interaction turns so the older interaction numbers stay
 comparable. A rejected model-written hint is kept only in the per-turn `hints[].rejected`
 field for human review; the student-visible text and the leak check never use it.
+
+After the original problem is solved, the adaptive wrap-up (`tutor.wrapup`) runs once. The summary counts
+it by source in `wrapup` (`model` written for this student, `fallback` kept the prepared tail) and the
+variant/error-cause pairs it chose in `wrapup_decisions`; each case keeps the full record
+(`message` shown, `rejected_message` before the checks, `proposed_variant`, `reason`) under `wrapup`.
+The final-answer turn now includes this model call, so the `verification` timing group is several
+seconds longer than before the wrap-up existed. The skip-for-today path needs three wrong answers and
+is covered by pytest with `ScriptedModel`, not by these scenarios.

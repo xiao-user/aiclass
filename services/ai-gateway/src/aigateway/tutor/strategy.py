@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 from ..protocol.tutor import TutorContext
-from . import decide, hints, observe
+from . import decide, hints, observe, wrapup
 from .engine import TurnPlan, TutorEngine
 from .judging import Judgment
 from .script import TutorScript, unavailable_script, verify_whole_problem
@@ -98,6 +98,9 @@ class AdaptiveStrategy:
         elif hints.has_hint(plan):
             # 提示的解锁与记账是引擎的事，已经算好；这里只把提示的文字换成贴合这个学生的
             plan = await hints.adapt(agent, plan, turn)
+        elif wrapup.has_tail(plan):
+            # 刚把原题讲完：引擎备好了方法卡和变式，这里按这次真实发生的事换成贴合的收尾
+            plan = await wrapup.adapt(agent, plan, turn)
         return plan
 
 

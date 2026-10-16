@@ -119,6 +119,7 @@ services/ai-gateway/
 | `tutor.judge` 判断开放式回答 | light | 无（数值与式子先走确定性判题） | 正确 / 部分正确 / 错误 / 无关 / 无法确认，置信度与反馈 | 结构校验、反馈防泄露；低于 0.7 不推进 |
 | `problem.classify` 知识点 | light | 知识点目录 | 知识点 ID 列表 | 只能从目录中选 |
 | `tutor.hint` 带练里的提示 | light | — | 一条提示（L1～L3），贴学生这一步的作答 | 结构校验；防泄露（这一步和后面各步的答案、原题最终答案）、只能用备课资料里已有的数；没过就用备课时写好的提示 |
+| `tutor.wrapup` 带练里的收尾 | light | — | 收尾的话、变式做不做（offer / skip）、错因建议 | 结构校验；去掉提问句、变式答案和替别的模块宣布“已掌握 / 错题本”的句子；skip 只有明显吃力（答错 ≥ 3 次或看过 L4）且在变式阶段才生效，错因只有答错过或看过 L3 以上提示才采纳；没过或超过 12 秒就用备课写好的方法卡和变式 |
 | `practice.hint` 练习里的提示 | light | — | 一条提示（L1 方向 / L2 关键一步） | 结构校验；防泄露答案（标准答案、"答案是 / 应选 B"），没过就重写一次，再不行用通用提示 |
 | `recognition.read` 视觉读题 | vision | — | 题目列表（题干、选项、图形位置） | 结构校验、内容审核 |
 
@@ -427,7 +428,7 @@ cd services/ai-gateway && make docker-build   # 构建部署镜像，见 deploym
 
 ### 通用教学决策
 
-TutorContext.teachingPolicyVersion=1 的新会话使用 tutor.decide：从当前题的备课资源选择教学路径，或提交经 tutor.review_question（问题里的式子由程序算好时用不带工具的 tutor.review_question_checked）审核的微问题。练习 initialAttempt 携带真实作答，服务端重新核对；实际判题证据、决策、问题和提示进度随任务事务持久化。没有固定读题前置，保留现有结构化互动与完成校验。限额、降级与恢复见 [agent-harness.md](agent-harness.md)。
+TutorContext.teachingPolicyVersion=1 的新会话使用 tutor.decide：从当前题的备课资源选择教学路径，或提交经 tutor.review_question（问题里的式子由程序算好时用不带工具的 tutor.review_question_checked）审核的微问题。练习 initialAttempt 携带真实作答，服务端重新核对；实际判题证据、决策、问题、提示进度和收尾记录随任务事务持久化。没有固定读题前置，保留现有结构化互动与完成校验。限额、降级与恢复见 [agent-harness.md](agent-harness.md)。
 
 最小 Harness 的持久任务、已提交检查点、停止回滚与 eventId 去重见 [agent-harness.md](agent-harness.md)。
 
