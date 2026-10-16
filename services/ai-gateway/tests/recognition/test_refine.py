@@ -1,10 +1,16 @@
 """切题框校准：模型的框偏了，用文字行的位置拉回来；没有把握就保持模型的框。"""
 
+import json
+import logging
+from pathlib import Path
+
 from aigateway.protocol.base import ProblemType
+from aigateway.recognition.engines.vlm import ReadResult, drafts_from_read
 from aigateway.recognition.imaging import Box
 from aigateway.recognition.layout import QuestionDraft, TextLine
 from aigateway.recognition.refine import refine_boxes
 
+FIXTURES = Path(__file__).parents[1] / "fixtures"
 WIDTH, HEIGHT = 1000, 1400
 LINE_H = 24
 STEP = 38  # 行距：行高 24 + 行间空隙 14
@@ -173,3 +179,52 @@ def test_two_columns_keep_their_own_extent():
         assert all(inside(result.bbox, t) for t in own)
         # 框不跨栏
         assert result.bbox[2] - result.bbox[0] < WIDTH * 0.5
+
+
+def test_few_questions_with_a_number_line_cannot_judge_the_model_so_it_stays_conservative():
+    # 只有一道题找得到题号行：判断不了模型准不准，按"可信"处理，离得太远就保持模型的框
+    drafts = [draft("3", "解方程并检验所得的根是否正确 写出完整的解题过程", (60, 1200, 940, 1300))]
+    refined = refine_boxes(drafts, [*Q1, *Q2, SECTION, *Q3], WIDTH, HEIGHT)
+    assert refined[0].bbox == drafts[0].bbox
+
+
+def test_boxes_far_off_for_every_question_are_placed_by_the_text_lines_only(caplog):
+    # 整页都偏了 300 像素（页高的 21%）：不是"个别题分错了"，不能因为离模型的框远就不信文字行
+    drafts = three_questions(shift=300)
+    with caplog.at_level(logging.INFO, logger="aigateway.recognition.refine"):
+        refined = refine_boxes(drafts, [*Q1, *Q2, SECTION, *Q3], WIDTH, HEIGHT)
+
+    for result, own in zip(refined, (Q1, Q2, Q3), strict=True):
+        assert all(inside(result.bbox, t) for t in own)
+    assert "text lines only" in caplog.text
+
+
+def test_boxes_a_few_lines_off_still_count_as_trusted(caplog):
+    with caplog.at_level(logging.INFO, logger="aigateway.recognition.refine"):
+        refine_boxes(three_questions(shift=45), [*Q1, *Q2, SECTION, *Q3], WIDTH, HEIGHT)
+    assert "text lines only" not in caplog.text
+
+
+# 真机上的一页（tests/fixtures/offset_page_reads.json）：视觉模型把 5 道题的框整体估偏了
+# 7%～27%、越往下越偏，两次读到的框还不一样；本地文字识别的 30 行是对的。题 1～5 的文字行下标：
+OFFSET_PAGE_OWN_LINES = [range(5, 17), range(17, 22), range(22, 24), range(24, 29), range(29, 30)]
+
+
+def test_page_where_the_model_boxes_are_far_off_is_placed_by_its_text_lines():
+    data = json.loads((FIXTURES / "offset_page_reads.json").read_text(encoding="utf-8"))
+    width, height = data["width"], data["height"]
+    lines = [TextLine(tuple(item["box"]), item["text"]) for item in data["lines"]]
+
+    boxes = []
+    for read in data["reads"]:
+        drafts = drafts_from_read(ReadResult.model_validate(read), width, height)
+        refined = refine_boxes(drafts, lines, width, height)
+        assert [r.label for r in refined] == ["1", "2", "3", "4", "5"]
+        for result, own in zip(refined, OFFSET_PAGE_OWN_LINES, strict=True):
+            assert all(inside(result.bbox, lines[i]) for i in own)
+            # 框里没有别的题的文字，也没有页眉和大题标题
+            assert all(apart(result.bbox, lines[i]) for i in range(len(lines)) if i not in own)
+        boxes.append([r.bbox for r in refined])
+
+    # 模型两次读到的框不一样，校准后的框一样：只由文字行定
+    assert boxes[0] == boxes[1]

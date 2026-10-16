@@ -9,19 +9,23 @@
    一道题的行是连续的，用动态规划求整体最优；大题标题、页码、漏识别的行不分给任何题；
 2. 一道题的框 = 它的文字行的范围：上下往相邻的文字行各伸半个间隙（漏识别的行就在间隙里），
    左右取整栏文字的范围，框之间排得整齐；
-3. 没有文字证据的（只靠位置分过来的）、校准后离模型的框太远的，保留模型的框。
+3. 没有文字证据的（只靠位置分过来的）、校准后离模型的框太远的，保留模型的框；
+   但模型的框离题号行偏得太多（整页都不可信）时，不看离模型的框多远，只由文字行的内容定。
 
 只用文字行的位置和内容，不依赖版面引擎；云上没装 PaddleOCR 时就是不校准、保持模型的框。
 """
 
 from __future__ import annotations
 
+import logging
 import re
 import statistics
 from dataclasses import replace
 
 from .imaging import Box
 from .layout import QuestionDraft, TextLine
+
+log = logging.getLogger(__name__)
 
 # 大题标题：不属于任何一道题
 _SECTION = re.compile(r"^\s*[一二三四五六七八九十]{1,3}\s*[、.．]")
@@ -37,6 +41,10 @@ _HAN = re.compile(r"[一-鿿]+")
 _MIN_EVIDENCE = 1.5
 # 校准后的框中心和模型的框中心相差超过页高的这个比例，就认为分错了，保留模型的框
 _MAX_SHIFT = 0.15
+# 模型的框离它的题号行偏得多（各题上沿相差占页高的比例，取中位数），说明这一页模型估的位置不可信：
+# 偏一两行（2%～6%）是常事，但真机上有一页 5 道题偏了 7%～27%、越往下越偏。不可信时，
+# 不再看离模型的框多远，也不因为"离模型的框太远"保留模型的框，只由文字行的内容和题号定
+_MODEL_TRUST = 0.08
 # 离模型的框多远（占页宽 / 页高的比例）开始扣分，扣到 2 倍封顶：框偏一两行是常事，
 # 但表格、页眉这些杂行离题目远，不能因为"在附近"就被拉进来
 _NEAR = 0.03
@@ -62,8 +70,19 @@ def refine_boxes(
     texts = [_bigrams(_question_text(d)) for d in drafts]
     numbers = [d.label for d in drafts]
     evidence = [_evidence(line, texts, numbers) for line in ordered]
+    error = _model_error(drafts, ordered, evidence, height)
+    trusted = error is None or error <= _MODEL_TRUST
+    if not trusted:
+        log.info(
+            "model boxes are off by %.0f%% of the page height (median over the questions with a "
+            "number line): placing boxes by the text lines only",
+            (error or 0) * 100,
+        )
     gains = [
-        [e + _nearness(line, d.bbox, width, height) for e, d in zip(row, drafts, strict=True)]
+        [
+            e + (_nearness(line, d.bbox, width, height) if trusted else 0.0)
+            for e, d in zip(row, drafts, strict=True)
+        ]
         for line, row in zip(ordered, evidence, strict=True)
     ]
     for line, row in zip(ordered, gains, strict=True):
@@ -76,17 +95,47 @@ def refine_boxes(
     _extend_tails(owners, evidence, ordered, column_of, _links(ordered, column_of, pitch))
     margins = _margins(ordered, column_of, owners)
     refined = list(drafts)
+    kept: list[str] = []
     for index, draft in enumerate(drafts):
         mine = [i for i, owner in enumerate(owners) if owner == index]
         if not mine or draft.bbox is None:
+            if draft.bbox is not None:
+                kept.append(f"{draft.label}: no text line assigned")
             continue
         if sum(max(0.0, evidence[i][index]) for i in mine) < _MIN_EVIDENCE:
+            kept.append(f"{draft.label}: not enough text evidence")
             continue
         box = _box_of(mine, ordered, column_of, owners, margins, pitch, width, height)
-        if abs((box[1] + box[3]) / 2 - (draft.bbox[1] + draft.bbox[3]) / 2) > height * _MAX_SHIFT:
+        shift = abs((box[1] + box[3]) / 2 - (draft.bbox[1] + draft.bbox[3]) / 2) / height
+        if trusted and shift > _MAX_SHIFT:
+            kept.append(f"{draft.label}: {shift:.0%} away from the model box")
             continue
         refined[index] = replace(draft, bbox=box)
+    if kept:
+        log.info("question boxes kept as the model gave them: %s", "; ".join(kept))
     return refined
+
+
+def _model_error(
+    drafts: list[QuestionDraft], lines: list[TextLine], evidence: list[list[float]], height: int
+) -> float | None:
+    """模型的框离题号行偏了页高的多少（中位数）。只看"找到了题号行"的题：行首题号对上、
+    字也对得上；少于两道题有这样的行就判断不了（None，当作可信）。"""
+    errors: list[float] = []
+    for index, draft in enumerate(drafts):
+        if draft.bbox is None or draft.label is None:
+            continue
+        anchors = [
+            i
+            for i, line in enumerate(lines)
+            if (m := _START.match(line.text))
+            and (m.group(1) or m.group(2)) == draft.label
+            and evidence[i][index] >= 3.0
+        ]
+        if anchors:
+            top = lines[max(anchors, key=lambda i: evidence[i][index])].top
+            errors.append(abs(top - draft.bbox[1]) / height)
+    return statistics.median(errors) if len(errors) >= 2 else None
 
 
 def _area(box: Box) -> float:
