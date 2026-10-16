@@ -43,6 +43,7 @@ def script_json(script: TutorScript) -> dict:
             "finalAnswer": summary.final_answer,
             "suggestedErrorCause": summary.suggested_error_cause,
             "extra": summary.extra,
+            "finalValues": list(summary.final_values),
         },
         "canSolve": script.can_solve,
         "uncertain": script.uncertain,

@@ -210,3 +210,20 @@ def test_final_step_that_already_asks_the_final_answer_is_kept():
     assert final.ask[0]["markdown"] == "x 等于多少？"
     assert final.accept.matches(NumberInput(value="7"))
     assert len(final.mistakes) == 1
+
+
+def test_summary_keeps_the_verified_final_values_for_answer_protection():
+    plan = equation_plan(
+        last_question="x 等于多少？", last_value="7", last_hints=("先做除法。", "21 除以 3。")
+    )
+    assert plan_to_script(plan, EQUATION).summary.final_values == ("7",)
+    raw = plan.model_dump()
+    raw.update(final_values=["7", "-2"], final_answer="x=7 或 x=-2")
+    many = plan_to_script(LessonPlan.model_validate(raw), EQUATION).summary
+    assert many.final_values == ("7", "-2")
+
+
+def test_choice_problem_has_no_verified_numbers_to_protect():
+    # 选择题的核验值是选项字母，不是数：留空，答案保护退回到答案那句话里的数
+    script = plan_to_script(choice_plan([{"key": "c", "text": "35"}]), BANK_PROBLEM)
+    assert script.summary.final_values == ()

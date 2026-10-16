@@ -3,6 +3,7 @@
 import pytest
 
 from aigateway.content import load_scripted_problems
+from aigateway.education.guards import AnswerLeakGuard, GuardContext
 from aigateway.protocol.base import (
     AwaitingKind,
     ErrorCause,
@@ -19,6 +20,7 @@ from aigateway.protocol.blocks import (
     SummaryBlock,
     VariantBlock,
 )
+from aigateway.protocol.problem import Problem
 from aigateway.protocol.tutor import (
     ChoiceInput,
     CommandInput,
@@ -26,6 +28,7 @@ from aigateway.protocol.tutor import (
     NumberInput,
     TextInput,
 )
+from aigateway.tutor.checkpoint import script_json
 from aigateway.tutor.engine import TutorEngine
 from aigateway.tutor.hint_policy import HintPolicy
 from aigateway.tutor.judging import Judgment
@@ -200,6 +203,62 @@ def test_protected_answers_cover_final_and_remaining_steps(engine_for):
     assert any("96" in values for values in labels.values())
     engine.plan(number("96"))
     assert not any("96" in values for values in (p.values for p in engine.protected_answers()))
+
+
+def final_protection(clock, final_answer, final_values, stem="计算 (-3) 的平方减去 (-(-3))。"):
+    """只有"原题最终答案"的引擎：返回它保护的数和守卫。"""
+    problem = Problem(id="p", stem=stem)
+    summary = ScriptSummary("t", [], final_answer=final_answer, final_values=final_values)
+    engine = TutorEngine(
+        session_id="s",
+        problem=problem,
+        script=TutorScript(intro=[], steps=[understand_step()], summary=summary),
+        policy=HintPolicy(HintStrictness.standard),
+        now=clock,
+    )
+    protected = engine.protected_answers()
+    guard = AnswerLeakGuard()
+    context = GuardContext(protected=protected, public_text=stem)
+    return {p.label: p.values for p in protected}.get("final", ()), (
+        lambda text: guard.check(text, context).action
+    )
+
+
+def test_final_protection_covers_the_verified_value_not_the_working_around_it(clock):
+    # 答案那句话带着算式：指数 2 和中间结果 9 都不是答案。旧做法把它们全保护，
+    # "(-2)^2 等于多少"这样合理的新问题被拦掉（联调里 5 个新问题被拦 2～4 个）
+    working = "$(-3)^2-(-(-3))=9-3=6$"
+    values, check = final_protection(clock, working, ("6",))
+    assert values == ("6",)
+    assert check("先算 $(-2)^2$ 等于多少？") == "allow"
+    assert check("先算 9 减 3 是多少？") == "allow"
+    assert check("所以结果是 6。") != "allow"
+
+    # 没有核验值（选择题、题库脚本、旧检查点）：仍然从那句话里取数，宁可多保护
+    values, check = final_protection(clock, working, ())
+    assert set(values) == {"2", "9", "6"}  # 3 是题干里就有的
+    assert check("先算 $(-2)^2$ 等于多少？") != "allow"
+
+
+def test_final_protection_also_covers_the_numbers_inside_an_expression_answer(clock):
+    values, check = final_protection(
+        clock, "x=3 或 x=-1", ("x=3 或 x=-1",), stem="解方程 $x^2-2x-3=0$。"
+    )
+    assert values == ("x=3 或 x=-1", "-1")  # 3 在题干里；整个写法和里面的数都要保护
+    assert check("其中一个根是 -1。") != "allow"
+    assert check("先把 -3 拆成 -3 乘 1。") == "allow"
+    # Unicode 减号的写法也认
+    values, _ = final_protection(clock, "对称点是 (1,−2)", ("(1,−2)",), stem="求点 A 的对称点。")
+    assert "(1,−2)" in values and "−2" not in values and "-2" in values
+
+
+def test_verified_final_values_survive_the_checkpoint(content_dir, clock):
+    summary = ScriptSummary("t", ["p"], final_answer="x=7", final_values=("7", "-2"))
+    script = TutorScript(intro=[], steps=[understand_step()], summary=summary)
+    assert TutorScript.from_json(script_json(script)).summary.final_values == ("7", "-2")
+    old = script_json(script)
+    del old["summary"]["finalValues"]  # 加这个字段之前存的检查点
+    assert TutorScript.from_json(old).summary.final_values == ()
 
 
 def test_rephrase_goes_to_model_without_spending_a_hint(engine_for):

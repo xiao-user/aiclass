@@ -75,6 +75,9 @@ class ScriptSummary:
     suggested_error_cause: ErrorCause | None = None
     # 总结卡之前额外展示的内容，例如完整的函数图像
     extra: list[RawBlock] = field(default_factory=list)
+    # 原题最终答案的核验值（只有现场生成的备课有，选择题和题库脚本为空）：答案保护只保护这些，
+    # 为空就退回从 final_answer 的文字里取数——那句话里常带着算式，指数、中间结果都会被当成答案
+    final_values: tuple[str, ...] = ()
 
     @staticmethod
     def from_json(json: dict[str, Any]) -> ScriptSummary:
@@ -85,6 +88,7 @@ class ScriptSummary:
             final_answer=json.get("finalAnswer"),
             suggested_error_cause=ErrorCause(cause) if cause in ErrorCause.__members__ else None,
             extra=_blocks(json.get("extra")),
+            final_values=tuple(str(v) for v in json.get("finalValues") or []),
         )
 
 

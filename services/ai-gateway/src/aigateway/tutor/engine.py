@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from ..education.guards import ProtectedAnswer
+from ..harness.tools.mathtools import normalize_math
 from ..protocol.base import FeedbackTone, HintLockReason, TutorCommand, TutorPhase
 from ..protocol.blocks import TUTOR_BLOCK
 from ..protocol.problem import Problem
@@ -33,8 +34,29 @@ from ..protocol.tutor import (
 from .answers import AnyAnswer, ChoiceAnswer, ExpressionAnswer, NumberAnswer, TextAnswer
 from .hint_policy import HintPolicy
 from .judging import Judgment
-from .script import ScriptStep, TutorScript
+from .script import ScriptStep, ScriptSummary, TutorScript
 from .teaching import TeachingState
+
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+_PLAIN_NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)?")
+
+
+def _final_numbers(summary: ScriptSummary, stem: str) -> tuple[str, ...]:
+    """原题最终答案里要保护的数（题干里本来就有的数除外）。
+
+    有核验值（现场备课）就只保护它们：答案那句话常带着算式，例如"(-3)^2-(-(-3))=9-3=6"，
+    指数、中间结果都不是答案，保护它们会把"(-3)^2 等于多少"这样合理的新问题也拦掉。
+    核验值写成式子或带文字时（"x=3 或 x=-1"），里面的数也要保护。
+    没有核验值（选择题、题库脚本、旧的检查点）就从答案那句话里取数。
+    """
+    if not summary.final_values:
+        return tuple(n for n in _NUMBER.findall(summary.final_answer or "") if n not in stem)
+    candidates: list[str] = []
+    for value in summary.final_values:
+        candidates.append(value)
+        if _PLAIN_NUMBER.fullmatch(normalize_math(value).strip()) is None:
+            candidates.extend(_NUMBER.findall(normalize_math(value)))
+    return tuple(dict.fromkeys(n for n in candidates if n not in stem))
 
 
 @dataclass(frozen=True)
@@ -134,11 +156,9 @@ class TutorEngine:
     def protected_answers(self) -> list[ProtectedAnswer]:
         """学生还没做出来的答案：最终答案、当前及以后各步的答案。"""
         protected: list[ProtectedAnswer] = []
-        final = self.script.summary.final_answer
-        if final and not self._completed and not self._in_variant:
-            numbers = tuple(
-                n for n in re.findall(r"-?\d+(?:\.\d+)?", final) if n not in self.problem.stem
-            )
+        summary = self.script.summary
+        if summary.final_answer and not self._completed and not self._in_variant:
+            numbers = _final_numbers(summary, self.problem.stem)
             if numbers:
                 protected.append(ProtectedAnswer("final", numbers))
         if self._in_variant:

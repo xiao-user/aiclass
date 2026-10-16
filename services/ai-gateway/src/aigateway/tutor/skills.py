@@ -430,6 +430,7 @@ def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
             points=plan.method_points,
             final_answer=plan.final_answer,
             suggested_error_cause=plan.likely_error_cause,
+            final_values=() if problem.options or problem.type == ProblemType.choice else values,
         ),
         variant=variant,
         knowledge_point_ids=problem.knowledge_point_ids or plan.knowledge_point_ids,
