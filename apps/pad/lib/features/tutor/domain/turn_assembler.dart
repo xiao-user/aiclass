@@ -73,6 +73,7 @@ abstract final class TurnAssembler {
         :final phase,
         :final awaiting,
         :final hint,
+        :final progress,
         :final outcome,
       ):
         final updated = _updateTurn(
@@ -84,6 +85,7 @@ abstract final class TurnAssembler {
           phase: phase,
           awaiting: awaiting,
           hint: hint,
+          progress: progress ?? updated.progress,
           outcome: outcome ?? updated.outcome,
           completedAt: outcome != null ? now : updated.completedAt,
           updatedAt: now,

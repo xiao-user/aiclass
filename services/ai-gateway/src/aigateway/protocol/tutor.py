@@ -80,6 +80,13 @@ class HintState(Wire):
     unlock_after_seconds: int | None = None
 
 
+class StepProgress(Wire):
+    """讲题进度：学生做对了几个备课步骤（ai-protocol.md 4.3 的 progress）。"""
+
+    done: int = Field(ge=0)
+    total: int = Field(ge=1)
+
+
 class SessionOutcome(Wire):
     solved: bool
     hints_used: int
@@ -201,6 +208,7 @@ class TurnCompleted(Wire):
     phase: TutorPhase
     awaiting: AwaitingInput
     hint: HintState
+    progress: StepProgress | None = None
     outcome: SessionOutcome | None = None
 
 

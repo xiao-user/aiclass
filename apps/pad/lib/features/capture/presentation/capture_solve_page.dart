@@ -730,6 +730,7 @@ class _DialoguePane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final id = sessionId;
     var phase = TutorPhase.understand;
+    TutorProgress? progress;
     var autoSaved = false;
     if (id != null) {
       final provider = tutorControllerProvider(id);
@@ -740,6 +741,7 @@ class _DialoguePane extends ConsumerWidget {
       phase = ref.watch(
         provider.select((vm) => vm.session?.phase ?? TutorPhase.understand),
       );
+      progress = ref.watch(provider.select((vm) => vm.session?.progress));
       // 讲完时因为用了提示、答错而自动入了错题本：卡片上也显示已存入
       autoSaved = ref.watch(
         provider.select((vm) => vm.recordedMistake == true),
@@ -757,7 +759,7 @@ class _DialoguePane extends ConsumerWidget {
           ),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TutorPhaseBar(phase: phase),
+            child: TutorPhaseBar(phase: phase, progress: progress),
           ),
         ),
         Expanded(

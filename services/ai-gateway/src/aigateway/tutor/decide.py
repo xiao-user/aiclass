@@ -23,6 +23,7 @@ from .mathfacts import question_facts
 from .script import ScriptStep
 from .skills import _step
 from .teaching import (
+    GENERATED_PREFIX,
     MAX_DECISIONS,
     MAX_QUESTIONS,
     REVIEW_CHECKED_SKILL,
@@ -148,7 +149,7 @@ def _resource_for(agent: TutorAgent, proposal: TeachingProposal) -> ScriptStep:
         raise ValueError("independent review unavailable")
     q = proposal.question
     return _step(
-        f"adaptive-{state.generated + 1}",
+        f"{GENERATED_PREFIX}{state.generated + 1}",
         TutorPhase(q.phase),
         q.question,
         q.answer,

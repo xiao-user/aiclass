@@ -82,6 +82,50 @@ void main() {
     expect(session.outcome!.independent, isTrue);
   });
 
+  test('回合结束带上讲题进度；后面的回合没带就保留上一次的', () {
+    final session = applyAll(const [
+      TutorEvent.turnStarted(turnId: 't1'),
+      TutorEvent.turnCompleted(
+        turnId: 't1',
+        phase: TutorPhase.solve,
+        awaiting: AwaitingInput(),
+        hint: HintState(),
+        progress: TutorProgress(done: 2, total: 4),
+      ),
+      TutorEvent.turnStarted(turnId: 't2'),
+      TutorEvent.turnCompleted(
+        turnId: 't2',
+        phase: TutorPhase.strategy,
+        awaiting: AwaitingInput(),
+        hint: HintState(),
+      ),
+    ]);
+    expect(session.progress, const TutorProgress(done: 2, total: 4));
+  });
+
+  test('进度的 JSON 可以解析；旧网关不带进度也能解析', () {
+    final withProgress = TutorEvent.fromJson({
+      'event': 'turn_completed',
+      'turnId': 't1',
+      'phase': 'solve',
+      'awaiting': {'kind': 'none'},
+      'hint': {'usedLevel': 0, 'nextLevel': 1, 'available': true},
+      'progress': {'done': 1, 'total': 4},
+    });
+    expect(
+      (withProgress as TurnCompleted).progress,
+      const TutorProgress(done: 1, total: 4),
+    );
+    final old = TutorEvent.fromJson({
+      'event': 'turn_completed',
+      'turnId': 't1',
+      'phase': 'solve',
+      'awaiting': {'kind': 'none'},
+      'hint': {'usedLevel': 0, 'nextLevel': 1, 'available': true},
+    });
+    expect((old as TurnCompleted).progress, isNull);
+  });
+
   test('被打断的回合标记为 interrupted', () {
     final session = applyAll(const [TutorEvent.turnStarted(turnId: 't1')]);
     final interrupted = TurnAssembler.markInterrupted(session);

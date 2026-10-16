@@ -41,6 +41,9 @@ abstract class TutorSession with _$TutorSession {
     @Default(TutorPhase.understand) TutorPhase phase,
     @Default(AwaitingInput()) AwaitingInput awaiting,
     @Default(HintState()) HintState hint,
+
+    /// 网关报告的讲题进度；旧版网关和旧会话没有，顶栏退回按阶段显示。
+    TutorProgress? progress,
     SessionOutcome? outcome,
 
     /// 从错题详情重做时关联原收藏；仅本地使用，不参与网关协议。

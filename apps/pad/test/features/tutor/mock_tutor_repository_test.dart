@@ -88,6 +88,45 @@ void main() {
     expect(variant.whereType<TurnCompleted>().single.phase, TutorPhase.variant);
   });
 
+  test('讲题进度只看做对了几步：答错、要提示不倒退，直接做对原题全部填满', () async {
+    Future<TutorProgress?> progressOf(StudentInput input) async =>
+        (await send(input).toList()).whereType<TurnCompleted>().single.progress;
+
+    // demo-discount：读题(b) → 列式(96) → 选择(a) → 最终答案(120)，共 4 步
+    expect(
+      await progressOf(const StudentInput.choice(key: 'a')),
+      const TutorProgress(done: 0, total: 4),
+    );
+    expect(await progressOf(choiceB), const TutorProgress(done: 1, total: 4));
+    expect(
+      await progressOf(const StudentInput.number(value: '64')),
+      const TutorProgress(done: 1, total: 4),
+    );
+    expect(await progressOf(hint), const TutorProgress(done: 1, total: 4));
+    expect(
+      await progressOf(const StudentInput.number(value: '96')),
+      const TutorProgress(done: 2, total: 4),
+    );
+  });
+
+  test('直接说"我做出来了"再交对最终答案：进度一次填满', () async {
+    final solved = await repo
+        .sendInput(
+          sessionId: sessionId,
+          input: const StudentInput.command(command: TutorCommand.iSolvedIt),
+        )
+        .toList();
+    expect(
+      solved.whereType<TurnCompleted>().single.progress,
+      const TutorProgress(done: 0, total: 4),
+    );
+    final final120 = await send(const StudentInput.number(value: '120'))
+        .toList();
+    final done = final120.whereType<TurnCompleted>().single;
+    expect(done.phase, TutorPhase.variant);
+    expect(done.progress, const TutorProgress(done: 4, total: 4));
+  });
+
   test('旧上下文缺少版本/入口作答仍兼容，新字段可持久化往返', () {
     final old = TutorContext.fromJson({
       'grade': 'grade7',

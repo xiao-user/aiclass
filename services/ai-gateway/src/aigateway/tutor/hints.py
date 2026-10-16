@@ -30,7 +30,7 @@ from .answers import ChoiceAnswer
 from .context import conversation_text, teaching_background
 from .engine import TurnPlan, asks_for_answer
 from .script import ScriptStep
-from .teaching import TeachingEvidence
+from .teaching import GENERATED_PREFIX, TeachingEvidence
 
 if TYPE_CHECKING:
     from .agent import Turn, TutorAgent
@@ -228,7 +228,7 @@ def _attempts(agent: TutorAgent) -> list[TeachingEvidence]:
         for e in engine.teaching.evidence
         if e.submitted and e.resource_id == step_id and not _asks_for_answer(e)
     ]
-    if own or step_id.startswith("adaptive-"):
+    if own or step_id.startswith(GENERATED_PREFIX):
         return own[-MAX_ATTEMPTS_SHOWN:]
     return [e for e in engine.teaching.evidence if e.submitted and e.id == "practice-entry"][-1:]
 

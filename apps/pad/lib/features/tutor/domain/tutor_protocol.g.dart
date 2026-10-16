@@ -69,6 +69,15 @@ const _$HintLockReasonEnumMap = {
   HintLockReason.maxReached: 'max_reached',
 };
 
+_TutorProgress _$TutorProgressFromJson(Map<String, dynamic> json) =>
+    _TutorProgress(
+      done: (json['done'] as num).toInt(),
+      total: (json['total'] as num).toInt(),
+    );
+
+Map<String, dynamic> _$TutorProgressToJson(_TutorProgress instance) =>
+    <String, dynamic>{'done': instance.done, 'total': instance.total};
+
 _SessionOutcome _$SessionOutcomeFromJson(Map<String, dynamic> json) =>
     _SessionOutcome(
       solved: json['solved'] as bool,
@@ -347,6 +356,9 @@ TurnCompleted _$TurnCompletedFromJson(Map<String, dynamic> json) =>
         json['awaiting'] as Map<String, dynamic>,
       ),
       hint: HintState.fromJson(json['hint'] as Map<String, dynamic>),
+      progress: json['progress'] == null
+          ? null
+          : TutorProgress.fromJson(json['progress'] as Map<String, dynamic>),
       outcome: json['outcome'] == null
           ? null
           : SessionOutcome.fromJson(json['outcome'] as Map<String, dynamic>),
@@ -359,6 +371,7 @@ Map<String, dynamic> _$TurnCompletedToJson(TurnCompleted instance) =>
       'phase': _$TutorPhaseEnumMap[instance.phase]!,
       'awaiting': instance.awaiting.toJson(),
       'hint': instance.hint.toJson(),
+      'progress': ?instance.progress?.toJson(),
       'outcome': ?instance.outcome?.toJson(),
       'event': instance.$type,
     };

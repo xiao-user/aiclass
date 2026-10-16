@@ -194,7 +194,11 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
       child: AppStudyLayout(
         backgroundColor: AppPalette.brand,
         // 顶栏的标题位置是步骤条：知道做到哪了、还剩几步
-        title: TutorPhaseBar(phase: session.phase, studyHeader: true),
+        title: TutorPhaseBar(
+          phase: session.phase,
+          progress: session.progress,
+          studyHeader: true,
+        ),
         leading: AppStudyHeaderButton(
           label: l10n.commonBack,
           iconOnly: true,

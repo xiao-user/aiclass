@@ -75,5 +75,6 @@ def turn_completed(plan: TurnPlan) -> TurnCompleted:
         phase=plan.phase,
         awaiting=plan.awaiting,
         hint=plan.hint,
+        progress=plan.progress,
         outcome=plan.outcome,
     )

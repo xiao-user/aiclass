@@ -8,7 +8,8 @@ export 'data/tutor_providers.dart'
         recentSessionsProvider,
         resumableSessionProvider,
         tutorSessionRepositoryProvider;
-export 'domain/tutor_protocol.dart' show SessionOutcome, TutorPhase;
+export 'domain/tutor_protocol.dart'
+    show SessionOutcome, TutorPhase, TutorProgress;
 export 'domain/tutor_repositories.dart' show TutorSessionRepository;
 export 'domain/tutor_session.dart' show TutorSession, TutorInitialAttempt;
 // 拍题讲题页（capture）和讲题页共用的组件：对话区、输入区 / 结束卡、步骤条、草稿纸、提示音

@@ -143,8 +143,10 @@ turn_started → [status] → (block_started → block_delta* → block_complete
 | `block_started` | `turnId`，`blockId`，`blockType`，`level?`，`tone?` | 可流式的块开始（text / question / hint / feedback） |
 | `block_delta` | `turnId`，`blockId`，`delta` | 追加文字 |
 | `block_completed` | `turnId`，`block` | 块的最终内容（以它为准）；不可流式的块只发这一个事件 |
-| `turn_completed` | `turnId`，`phase`，`awaiting`，`hint`，`outcome?` | 本轮结束；带 `outcome` 表示讲题结束；结束之后再收到输入，只回一句"已经讲完"，`phase` 仍是 `completed`、不带 `outcome`（原结果不变，不重复记录） |
+| `turn_completed` | `turnId`，`phase`，`awaiting`，`hint`，`progress?`，`outcome?` | 本轮结束；带 `outcome` 表示讲题结束；结束之后再收到输入，只回一句"已经讲完"，`phase` 仍是 `completed`、不带 `outcome`（原结果不变，不重复记录）。`progress` 见下 |
 | `error` | `code`，`message`，`retryable` | 本轮失败 |
+
+`progress`（可选，2026-10-16）是讲题进度，客户端用它画顶栏的进度条：`{"done": 2, "total": 4}`。`total` 是备课写好的步骤数（至少 1），AI 中途新增的小问题不计；`done` 是学生已经做对的备课步骤数，只增不减；原题的最终答案被核验为正确（`phase` 进入 `variant` / `completed` 且 `outcome.solved`）后 `done = total`，不论中间有没有逐步做。`phase` 只描述当前这个问题在做什么，AI 可以跳过、回退阶段，不能用来算进度。旧版网关不带 `progress`，客户端退回按 `phase` 画 6 格；`teachingPolicyVersion=0` 的固定脚本里，现场备课完成时 `total` 会变大一次（开场只有读题一步）。
 
 示例：
 

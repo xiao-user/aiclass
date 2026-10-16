@@ -73,6 +73,17 @@ abstract class HintState with _$HintState {
 @JsonEnum(fieldRename: FieldRename.snake)
 enum HintLockReason { tryFirst, needAttempts, maxReached }
 
+/// 讲题进度：学生做对了几个备课步骤（ai-protocol.md 4.3 的 progress）。
+/// AI 中途插入的小问题不计；原题做对后 [done] 等于 [total]。
+@freezed
+abstract class TutorProgress with _$TutorProgress {
+  const factory TutorProgress({required int done, required int total}) =
+      _TutorProgress;
+
+  factory TutorProgress.fromJson(Map<String, dynamic> json) =>
+      _$TutorProgressFromJson(json);
+}
+
 /// 讲题结束时的结果，用于错题入本、复习调度和家长周报。
 @freezed
 abstract class SessionOutcome with _$SessionOutcome {
@@ -224,6 +235,7 @@ sealed class TutorEvent with _$TutorEvent {
     required TutorPhase phase,
     required AwaitingInput awaiting,
     required HintState hint,
+    TutorProgress? progress,
     SessionOutcome? outcome,
   }) = TurnCompleted;
 

@@ -27,6 +27,7 @@ from ..protocol.tutor import (
     HintState,
     NumberInput,
     SessionOutcome,
+    StepProgress,
     StudentInput,
     TextInput,
     VariantOutcome,
@@ -35,7 +36,7 @@ from .answers import AnyAnswer, ChoiceAnswer, ExpressionAnswer, NumberAnswer, Te
 from .hint_policy import HintPolicy
 from .judging import Judgment
 from .script import ScriptStep, ScriptSummary, TutorScript
-from .teaching import TeachingState
+from .teaching import GENERATED_PREFIX, TeachingState
 
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 _PLAIN_NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)?")
@@ -75,6 +76,7 @@ class TurnPlan:
     phase: TutorPhase
     awaiting: AwaitingInput
     hint: HintState
+    progress: StepProgress | None = None
     outcome: SessionOutcome | None = None
     assist: Assist | None = None
 
@@ -164,6 +166,16 @@ class TutorEngine:
     @property
     def max_hint_level(self) -> int:
         return self._max_hint_level
+
+    @property
+    def progress(self) -> StepProgress:
+        """学生做对了几个备课步骤。AI 现出的小问题不算；原题做对了就是全部，哪怕中间没逐步做。"""
+        prepared = [s.id for s in self.script.steps if not s.id.startswith(GENERATED_PREFIX)]
+        total = max(len(prepared), 1)
+        if self._main_solved:
+            return StepProgress(done=total, total=total)
+        done = len(set(prepared) & set(self._teaching.passed))
+        return StepProgress(done=min(done, total), total=total)
 
     def protected_answers(self) -> list[ProtectedAnswer]:
         """学生还没做出来的答案：最终答案、当前及以后各步的答案。"""
@@ -488,6 +500,8 @@ class TutorEngine:
                     _feedback(FeedbackTone.positive, "同类题也做对了！"),
                 ]
             )
+        if step.id not in self._teaching.passed:
+            self._teaching.passed.append(step.id)
         if self._step_index < len(self.script.steps) - 1:
             self._step_index += 1
             self._reset_step()
@@ -745,6 +759,7 @@ class TutorEngine:
                 if self._completed
                 else self._hint_state()
             ),
+            progress=self.progress,
             outcome=outcome,
             assist=assist,
         )

@@ -56,6 +56,9 @@ _TutorSession _$TutorSessionFromJson(Map<String, dynamic> json) =>
       hint: json['hint'] == null
           ? const HintState()
           : HintState.fromJson(json['hint'] as Map<String, dynamic>),
+      progress: json['progress'] == null
+          ? null
+          : TutorProgress.fromJson(json['progress'] as Map<String, dynamic>),
       outcome: json['outcome'] == null
           ? null
           : SessionOutcome.fromJson(json['outcome'] as Map<String, dynamic>),
@@ -83,6 +86,7 @@ Map<String, dynamic> _$TutorSessionToJson(_TutorSession instance) =>
       'phase': _$TutorPhaseEnumMap[instance.phase]!,
       'awaiting': instance.awaiting.toJson(),
       'hint': instance.hint.toJson(),
+      'progress': ?instance.progress?.toJson(),
       'outcome': ?instance.outcome?.toJson(),
       'mistakeId': ?instance.mistakeId,
       'fromPractice': instance.fromPractice,

@@ -20,6 +20,8 @@ from .skills import PlannedStep
 
 MAX_DECISIONS = 32
 MAX_QUESTIONS = 8
+# AI 现出的新微问题的资源 ID 前缀：它们不是备课的步骤，不算进讲题进度
+GENERATED_PREFIX = "adaptive-"
 
 
 class TeachingEvidence(BaseModel):
@@ -67,6 +69,8 @@ class TeachingState(BaseModel):
     # 自适应收尾（wrapup.py）：这次收尾的决定和记录；错因建议要留到会话真正结束时才写进结果
     wrapup: dict[str, Any] | None = None
     error_cause: ErrorCause | None = None
+    # 学生做对过的备课步骤（按先后；证据列表只留最近 24 条，进度不能靠它算）
+    passed: list[str] = Field(default_factory=list)
 
     def add(self, evidence: TeachingEvidence):
         self.evidence = [*self.evidence, evidence][-24:]

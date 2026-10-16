@@ -44,6 +44,7 @@ class TurnPlan {
     required this.awaiting,
     required this.hint,
     required this.status,
+    required this.progress,
     this.outcome,
   });
 
@@ -53,6 +54,7 @@ class TurnPlan {
   final AwaitingInput awaiting;
   final HintState hint;
   final String status;
+  final TutorProgress progress;
   final SessionOutcome? outcome;
 }
 
@@ -98,6 +100,17 @@ class MockTutorEngine {
   int _variantHintsUsed = 0;
   bool _mainSolved = false;
   bool _adaptiveTeaching = false;
+
+  /// 做对过的脚本步骤（按先后）；讲题进度只看它，不看当前在哪个阶段。
+  List<String> _passed = const [];
+
+  /// 学生做对了几个脚本步骤（与网关一致，ai-protocol.md 4.3）；原题做对就是全部，哪怕中间没逐步做。
+  TutorProgress get progress {
+    final total = math.max(script.steps.length, 1);
+    if (_mainSolved) return TutorProgress(done: total, total: total);
+    final done = script.steps.where((s) => _passed.contains(s.id)).length;
+    return TutorProgress(done: done, total: total);
+  }
 
   ScriptStep get _step =>
       _inVariant ? script.variant!.step : script.steps[_stepIndex];
@@ -224,6 +237,7 @@ class MockTutorEngine {
       phase: plan.phase,
       awaiting: plan.awaiting,
       hint: plan.hint,
+      progress: plan.progress,
       outcome: plan.outcome,
     );
   }
@@ -327,6 +341,7 @@ class MockTutorEngine {
         _feedback(FeedbackTone.positive, '同类题也做对了！'),
       ]);
     }
+    if (!_passed.contains(step.id)) _passed = [..._passed, step.id];
     if (_stepIndex < script.steps.length - 1) {
       _stepIndex++;
       _resetStep();
@@ -469,6 +484,7 @@ class MockTutorEngine {
     final variantAnswerCorrect = _variantAnswerCorrect;
     final variantHintsUsed = _variantHintsUsed;
     final mainSolved = _mainSolved;
+    final passed = _passed;
     return () {
       _stepIndex = stepIndex;
       _inVariant = inVariant;
@@ -487,6 +503,7 @@ class MockTutorEngine {
       _variantAnswerCorrect = variantAnswerCorrect;
       _variantHintsUsed = variantHintsUsed;
       _mainSolved = mainSolved;
+      _passed = passed;
     };
   }
 
@@ -606,6 +623,7 @@ class MockTutorEngine {
               lockedReason: HintLockReason.maxReached,
             )
           : _hintState(),
+      progress: progress,
       outcome: outcome,
     );
   }

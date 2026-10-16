@@ -89,6 +89,92 @@ void main() {
     });
   });
 
+  group('步骤条（网关按证据报告的进度）', () {
+    List<SegmentState> segmentsOf(WidgetTester tester) => tester
+        .widget<SegmentedProgress>(find.byType(SegmentedProgress))
+        .segments;
+
+    TutorPhaseBar bar(
+      TutorPhase phase, {
+      int done = 0,
+      int total = 4,
+      bool study = false,
+    }) => TutorPhaseBar(
+      phase: phase,
+      progress: TutorProgress(done: done, total: total),
+      studyHeader: study,
+    );
+
+    testWidgets('格子数是备课的步骤数；一步都没做对时第 1 格是当前', (tester) async {
+      await pump(tester, bar(TutorPhase.understand));
+      expect(find.text('已完成 0 / 4 步'), findsOneWidget);
+      expect(find.text('理解题意'), findsNothing);
+      expect(segmentsOf(tester), [
+        SegmentState.current,
+        ...List.filled(3, SegmentState.pending),
+      ]);
+      await pump(tester, bar(TutorPhase.solve, total: 3));
+      expect(segmentsOf(tester), hasLength(3));
+    });
+
+    testWidgets('做对几步，前几格就是成功色，下一格是当前', (tester) async {
+      await pump(tester, bar(TutorPhase.solve, done: 2));
+      expect(find.text('已完成 2 / 4 步'), findsOneWidget);
+      expect(segmentsOf(tester), [
+        SegmentState.success,
+        SegmentState.success,
+        SegmentState.current,
+        SegmentState.pending,
+      ]);
+    });
+
+    testWidgets('只看进度，不看阶段：AI 回退或跳过阶段，格子不变', (tester) async {
+      final seen = <List<SegmentState>>[];
+      for (final phase in [
+        TutorPhase.understand,
+        TutorPhase.strategy,
+        TutorPhase.answer,
+        TutorPhase.strategy, // 答错后 AI 改问一个小问题：阶段退回去了
+      ]) {
+        await pump(tester, bar(phase, done: 1));
+        expect(find.text('已完成 1 / 4 步'), findsOneWidget, reason: '$phase');
+        seen.add(segmentsOf(tester));
+      }
+      expect(seen.map((s) => s.join(',')).toSet(), hasLength(1));
+    });
+
+    testWidgets('原题做对进入变式：格子全满，写"变式巩固"；讲完写"讲完了"', (tester) async {
+      await pump(tester, bar(TutorPhase.variant, done: 4));
+      expect(find.text('变式巩固'), findsOneWidget);
+      expect(segmentsOf(tester), List.filled(4, SegmentState.success));
+      await pump(tester, bar(TutorPhase.completed, done: 2));
+      expect(find.text('讲完了'), findsOneWidget);
+      expect(segmentsOf(tester), List.filled(4, SegmentState.success));
+    });
+
+    testWidgets('异常数据不会画坏：做对的步骤数超过总数、总数为 0', (tester) async {
+      await pump(tester, bar(TutorPhase.solve, done: 9, total: 3));
+      expect(segmentsOf(tester), List.filled(3, SegmentState.success));
+      await pump(tester, bar(TutorPhase.solve, total: 0));
+      expect(segmentsOf(tester), [SegmentState.current]);
+    });
+
+    testWidgets('读屏读"讲题进度：已完成 2 步，共 4 步"', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, bar(TutorPhase.solve, done: 2));
+      expect(find.bySemanticsLabel('讲题进度：已完成 2 步，共 4 步'), findsOneWidget);
+      await pump(tester, bar(TutorPhase.completed, done: 4));
+      expect(find.bySemanticsLabel('讲题进度：全部完成'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('主题蓝顶带上也用进度（白色文字）', (tester) async {
+      await pump(tester, bar(TutorPhase.solve, done: 1, study: true));
+      expect(find.text('已完成 1 / 4 步'), findsOneWidget);
+      expect(segmentsOf(tester).first, SegmentState.success);
+    });
+  });
+
   group('对话区入场动画', () {
     TutorTurn aiTurn(String id, String text) => TutorTurn(
       id: id,

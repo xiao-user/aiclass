@@ -1036,6 +1036,18 @@ abstract class AppLocalizations {
   /// **'讲题进度：全部完成'**
   String get tutorProgressDone;
 
+  /// No description provided for @tutorProgressSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'已完成 {done} / {total} 步'**
+  String tutorProgressSteps(int done, int total);
+
+  /// No description provided for @tutorProgressStepsSemantics.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲题进度：已完成 {done} 步，共 {total} 步'**
+  String tutorProgressStepsSemantics(int done, int total);
+
   /// No description provided for @tutorProblemTitle.
   ///
   /// In zh, this message translates to:

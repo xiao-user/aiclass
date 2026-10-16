@@ -500,6 +500,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tutorProgressDone => '讲题进度：全部完成';
 
   @override
+  String tutorProgressSteps(int done, int total) {
+    return '已完成 $done / $total 步';
+  }
+
+  @override
+  String tutorProgressStepsSemantics(int done, int total) {
+    return '讲题进度：已完成 $done 步，共 $total 步';
+  }
+
+  @override
   String get tutorProblemTitle => '题目';
 
   @override

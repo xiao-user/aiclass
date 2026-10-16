@@ -865,6 +865,279 @@ as int?,
 
 
 /// @nodoc
+mixin _$TutorProgress {
+
+ int get done; int get total;
+/// Create a copy of TutorProgress
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TutorProgressCopyWith<TutorProgress> get copyWith => _$TutorProgressCopyWithImpl<TutorProgress>(this as TutorProgress, _$identity);
+
+  /// Serializes this TutorProgress to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as TutorProgress;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TutorProgress&&(identical(other.done, _this.done) || other.done == _this.done)&&(identical(other.total, _this.total) || other.total == _this.total));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as TutorProgress;
+  return Object.hash(runtimeType,_this.done,_this.total);
+}
+
+@override
+String toString() {
+  final _this = this as TutorProgress;
+  return 'TutorProgress(done: ${_this.done}, total: ${_this.total})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TutorProgressCopyWith<$Res>  {
+  factory $TutorProgressCopyWith(TutorProgress value, $Res Function(TutorProgress) _then) = _$TutorProgressCopyWithImpl;
+@useResult
+$Res call({
+ int done, int total
+});
+
+
+
+
+}
+/// @nodoc
+class _$TutorProgressCopyWithImpl<$Res>
+    implements $TutorProgressCopyWith<$Res> {
+  _$TutorProgressCopyWithImpl(this._self, this._then);
+
+  final TutorProgress _self;
+  final $Res Function(TutorProgress) _then;
+
+/// Create a copy of TutorProgress
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? done = null,Object? total = null,}) {
+  return _then(TutorProgress(
+done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as int,total: null == total ? _self.total : total // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [TutorProgress].
+extension TutorProgressPatterns on TutorProgress {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _TutorProgress value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _TutorProgress() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _TutorProgress value)  $default,){
+final _that = this;
+switch (_that) {
+case _TutorProgress():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _TutorProgress value)?  $default,){
+final _that = this;
+switch (_that) {
+case _TutorProgress() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int done,  int total)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _TutorProgress() when $default != null:
+return $default(_that.done,_that.total);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int done,  int total)  $default,) {final _that = this;
+switch (_that) {
+case _TutorProgress():
+return $default(_that.done,_that.total);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int done,  int total)?  $default,) {final _that = this;
+switch (_that) {
+case _TutorProgress() when $default != null:
+return $default(_that.done,_that.total);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _TutorProgress implements TutorProgress {
+  const _TutorProgress({required this.done, required this.total});
+  factory _TutorProgress.fromJson(Map<String, dynamic> json) => _$TutorProgressFromJson(json);
+
+@override final  int done;
+@override final  int total;
+
+/// Create a copy of TutorProgress
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$TutorProgressCopyWith<_TutorProgress> get copyWith => __$TutorProgressCopyWithImpl<_TutorProgress>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$TutorProgressToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TutorProgress&&(identical(other.done, done) || other.done == done)&&(identical(other.total, total) || other.total == total));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,done,total);
+}
+
+@override
+String toString() {
+    return 'TutorProgress(done: $done, total: $total)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$TutorProgressCopyWith<$Res> implements $TutorProgressCopyWith<$Res> {
+  factory _$TutorProgressCopyWith(_TutorProgress value, $Res Function(_TutorProgress) _then) = __$TutorProgressCopyWithImpl;
+@override @useResult
+$Res call({
+ int done, int total
+});
+
+
+
+
+}
+/// @nodoc
+class __$TutorProgressCopyWithImpl<$Res>
+    implements _$TutorProgressCopyWith<$Res> {
+  __$TutorProgressCopyWithImpl(this._self, this._then);
+
+  final _TutorProgress _self;
+  final $Res Function(_TutorProgress) _then;
+
+/// Create a copy of TutorProgress
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? done = null,Object? total = null,}) {
+  return _then(_TutorProgress(
+done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as int,total: null == total ? _self.total : total // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$SessionOutcome {
 
  bool get solved; int get hintsUsed; int get maxHintLevel; int get wrongAttempts; bool? get variantCorrect;/// 讲题结束后才下发的标准答案与方法要点。
@@ -1278,7 +1551,7 @@ as bool,
 @override
 @pragma('vm:prefer-inline')
 $ProblemCopyWith<$Res> get problem {
-
+  
   return $ProblemCopyWith<$Res>(_self.problem, (value) {
     return _then(_self.copyWith(problem: value));
   });
@@ -1509,7 +1782,7 @@ as bool,
 @override
 @pragma('vm:prefer-inline')
 $ProblemCopyWith<$Res> get problem {
-
+  
   return $ProblemCopyWith<$Res>(_self.problem, (value) {
     return _then(_self.copyWith(problem: value));
   });
@@ -2089,7 +2362,7 @@ StudentInput _$StudentInputFromJson(
           return CommandInput.fromJson(
             json
           );
-
+        
           default:
             throw CheckedFromJsonException(
   json,
@@ -2098,7 +2371,7 @@ StudentInput _$StudentInputFromJson(
   'Invalid union type "${json['type']}"!'
 );
         }
-
+      
 }
 
 /// @nodoc
@@ -2973,13 +3246,13 @@ TutorEvent _$TutorEventFromJson(
           return TutorErrorEvent.fromJson(
             json
           );
-
+        
           default:
             return UnknownTutorEvent.fromJson(
   json
 );
         }
-
+      
 }
 
 /// @nodoc
@@ -3110,7 +3383,7 @@ return unknown(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String turnId,  TutorPhase? phase,  String? status)?  turnStarted,TResult Function( String turnId,  String text,  TutorActivity? activity)?  status,TResult Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)?  blockStarted,TResult Function( String turnId,  String blockId,  String delta)?  blockDelta,TResult Function( String turnId,  TutorBlock block)?  blockCompleted,TResult Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome)?  turnCompleted,TResult Function( String code,  String message,  bool retryable)?  error,TResult Function()?  unknown,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String turnId,  TutorPhase? phase,  String? status)?  turnStarted,TResult Function( String turnId,  String text,  TutorActivity? activity)?  status,TResult Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)?  blockStarted,TResult Function( String turnId,  String blockId,  String delta)?  blockDelta,TResult Function( String turnId,  TutorBlock block)?  blockCompleted,TResult Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  TutorProgress? progress,  SessionOutcome? outcome)?  turnCompleted,TResult Function( String code,  String message,  bool retryable)?  error,TResult Function()?  unknown,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case TurnStarted() when turnStarted != null:
 return turnStarted(_that.turnId,_that.phase,_that.status);case StatusEvent() when status != null:
@@ -3118,7 +3391,7 @@ return status(_that.turnId,_that.text,_that.activity);case BlockStarted() when b
 return blockStarted(_that.turnId,_that.blockId,_that.blockType,_that.level,_that.tone);case BlockDelta() when blockDelta != null:
 return blockDelta(_that.turnId,_that.blockId,_that.delta);case BlockCompleted() when blockCompleted != null:
 return blockCompleted(_that.turnId,_that.block);case TurnCompleted() when turnCompleted != null:
-return turnCompleted(_that.turnId,_that.phase,_that.awaiting,_that.hint,_that.outcome);case TutorErrorEvent() when error != null:
+return turnCompleted(_that.turnId,_that.phase,_that.awaiting,_that.hint,_that.progress,_that.outcome);case TutorErrorEvent() when error != null:
 return error(_that.code,_that.message,_that.retryable);case UnknownTutorEvent() when unknown != null:
 return unknown();case _:
   return orElse();
@@ -3138,7 +3411,7 @@ return unknown();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String turnId,  TutorPhase? phase,  String? status)  turnStarted,required TResult Function( String turnId,  String text,  TutorActivity? activity)  status,required TResult Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)  blockStarted,required TResult Function( String turnId,  String blockId,  String delta)  blockDelta,required TResult Function( String turnId,  TutorBlock block)  blockCompleted,required TResult Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome)  turnCompleted,required TResult Function( String code,  String message,  bool retryable)  error,required TResult Function()  unknown,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String turnId,  TutorPhase? phase,  String? status)  turnStarted,required TResult Function( String turnId,  String text,  TutorActivity? activity)  status,required TResult Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)  blockStarted,required TResult Function( String turnId,  String blockId,  String delta)  blockDelta,required TResult Function( String turnId,  TutorBlock block)  blockCompleted,required TResult Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  TutorProgress? progress,  SessionOutcome? outcome)  turnCompleted,required TResult Function( String code,  String message,  bool retryable)  error,required TResult Function()  unknown,}) {final _that = this;
 switch (_that) {
 case TurnStarted():
 return turnStarted(_that.turnId,_that.phase,_that.status);case StatusEvent():
@@ -3146,7 +3419,7 @@ return status(_that.turnId,_that.text,_that.activity);case BlockStarted():
 return blockStarted(_that.turnId,_that.blockId,_that.blockType,_that.level,_that.tone);case BlockDelta():
 return blockDelta(_that.turnId,_that.blockId,_that.delta);case BlockCompleted():
 return blockCompleted(_that.turnId,_that.block);case TurnCompleted():
-return turnCompleted(_that.turnId,_that.phase,_that.awaiting,_that.hint,_that.outcome);case TutorErrorEvent():
+return turnCompleted(_that.turnId,_that.phase,_that.awaiting,_that.hint,_that.progress,_that.outcome);case TutorErrorEvent():
 return error(_that.code,_that.message,_that.retryable);case UnknownTutorEvent():
 return unknown();}
 }
@@ -3162,7 +3435,7 @@ return unknown();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String turnId,  TutorPhase? phase,  String? status)?  turnStarted,TResult? Function( String turnId,  String text,  TutorActivity? activity)?  status,TResult? Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)?  blockStarted,TResult? Function( String turnId,  String blockId,  String delta)?  blockDelta,TResult? Function( String turnId,  TutorBlock block)?  blockCompleted,TResult? Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  SessionOutcome? outcome)?  turnCompleted,TResult? Function( String code,  String message,  bool retryable)?  error,TResult? Function()?  unknown,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String turnId,  TutorPhase? phase,  String? status)?  turnStarted,TResult? Function( String turnId,  String text,  TutorActivity? activity)?  status,TResult? Function( String turnId,  String blockId,  String blockType,  int? level,  FeedbackTone? tone)?  blockStarted,TResult? Function( String turnId,  String blockId,  String delta)?  blockDelta,TResult? Function( String turnId,  TutorBlock block)?  blockCompleted,TResult? Function( String turnId,  TutorPhase phase,  AwaitingInput awaiting,  HintState hint,  TutorProgress? progress,  SessionOutcome? outcome)?  turnCompleted,TResult? Function( String code,  String message,  bool retryable)?  error,TResult? Function()?  unknown,}) {final _that = this;
 switch (_that) {
 case TurnStarted() when turnStarted != null:
 return turnStarted(_that.turnId,_that.phase,_that.status);case StatusEvent() when status != null:
@@ -3170,7 +3443,7 @@ return status(_that.turnId,_that.text,_that.activity);case BlockStarted() when b
 return blockStarted(_that.turnId,_that.blockId,_that.blockType,_that.level,_that.tone);case BlockDelta() when blockDelta != null:
 return blockDelta(_that.turnId,_that.blockId,_that.delta);case BlockCompleted() when blockCompleted != null:
 return blockCompleted(_that.turnId,_that.block);case TurnCompleted() when turnCompleted != null:
-return turnCompleted(_that.turnId,_that.phase,_that.awaiting,_that.hint,_that.outcome);case TutorErrorEvent() when error != null:
+return turnCompleted(_that.turnId,_that.phase,_that.awaiting,_that.hint,_that.progress,_that.outcome);case TutorErrorEvent() when error != null:
 return error(_that.code,_that.message,_that.retryable);case UnknownTutorEvent() when unknown != null:
 return unknown();case _:
   return null;
@@ -3592,7 +3865,7 @@ as TutorBlock,
 @override
 @pragma('vm:prefer-inline')
 $TutorBlockCopyWith<$Res> get block {
-
+  
   return $TutorBlockCopyWith<$Res>(_self.block, (value) {
     return _then(_self.copyWith(block: value));
   });
@@ -3603,13 +3876,14 @@ $TutorBlockCopyWith<$Res> get block {
 @JsonSerializable()
 
 class TurnCompleted implements TutorEvent {
-  const TurnCompleted({required this.turnId, required this.phase, required this.awaiting, required this.hint, this.outcome,  String? $type}): $type = $type ?? 'turn_completed';
+  const TurnCompleted({required this.turnId, required this.phase, required this.awaiting, required this.hint, this.progress, this.outcome,  String? $type}): $type = $type ?? 'turn_completed';
   factory TurnCompleted.fromJson(Map<String, dynamic> json) => _$TurnCompletedFromJson(json);
 
  final  String turnId;
  final  TutorPhase phase;
  final  AwaitingInput awaiting;
  final  HintState hint;
+ final  TutorProgress? progress;
  final  SessionOutcome? outcome;
 
 @JsonKey(name: 'event')
@@ -3629,18 +3903,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is TurnCompleted&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.outcome, outcome) || other.outcome == outcome));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is TurnCompleted&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.awaiting, awaiting) || other.awaiting == awaiting)&&(identical(other.hint, hint) || other.hint == hint)&&(identical(other.progress, progress) || other.progress == progress)&&(identical(other.outcome, outcome) || other.outcome == outcome));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,turnId,phase,awaiting,hint,outcome);
+    return Object.hash(runtimeType,turnId,phase,awaiting,hint,progress,outcome);
 }
 
 @override
 String toString() {
-    return 'TutorEvent.turnCompleted(turnId: $turnId, phase: $phase, awaiting: $awaiting, hint: $hint, outcome: $outcome)';
+    return 'TutorEvent.turnCompleted(turnId: $turnId, phase: $phase, awaiting: $awaiting, hint: $hint, progress: $progress, outcome: $outcome)';
 }
 
 
@@ -3651,11 +3925,11 @@ abstract mixin class $TurnCompletedCopyWith<$Res> implements $TutorEventCopyWith
   factory $TurnCompletedCopyWith(TurnCompleted value, $Res Function(TurnCompleted) _then) = _$TurnCompletedCopyWithImpl;
 @useResult
 $Res call({
- String turnId, TutorPhase phase, AwaitingInput awaiting, HintState hint, SessionOutcome? outcome
+ String turnId, TutorPhase phase, AwaitingInput awaiting, HintState hint, TutorProgress? progress, SessionOutcome? outcome
 });
 
 
-$AwaitingInputCopyWith<$Res> get awaiting;$HintStateCopyWith<$Res> get hint;$SessionOutcomeCopyWith<$Res>? get outcome;
+$AwaitingInputCopyWith<$Res> get awaiting;$HintStateCopyWith<$Res> get hint;$TutorProgressCopyWith<$Res>? get progress;$SessionOutcomeCopyWith<$Res>? get outcome;
 
 }
 /// @nodoc
@@ -3668,13 +3942,14 @@ class _$TurnCompletedCopyWithImpl<$Res>
 
 /// Create a copy of TutorEvent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? turnId = null,Object? phase = null,Object? awaiting = null,Object? hint = null,Object? outcome = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? turnId = null,Object? phase = null,Object? awaiting = null,Object? hint = null,Object? progress = freezed,Object? outcome = freezed,}) {
   return _then(TurnCompleted(
 turnId: null == turnId ? _self.turnId : turnId // ignore: cast_nullable_to_non_nullable
 as String,phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
 as TutorPhase,awaiting: null == awaiting ? _self.awaiting : awaiting // ignore: cast_nullable_to_non_nullable
 as AwaitingInput,hint: null == hint ? _self.hint : hint // ignore: cast_nullable_to_non_nullable
-as HintState,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as HintState,progress: freezed == progress ? _self.progress : progress // ignore: cast_nullable_to_non_nullable
+as TutorProgress?,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
 as SessionOutcome?,
   ));
 }
@@ -3684,7 +3959,7 @@ as SessionOutcome?,
 @override
 @pragma('vm:prefer-inline')
 $AwaitingInputCopyWith<$Res> get awaiting {
-
+  
   return $AwaitingInputCopyWith<$Res>(_self.awaiting, (value) {
     return _then(_self.copyWith(awaiting: value));
   });
@@ -3693,9 +3968,21 @@ $AwaitingInputCopyWith<$Res> get awaiting {
 @override
 @pragma('vm:prefer-inline')
 $HintStateCopyWith<$Res> get hint {
-
+  
   return $HintStateCopyWith<$Res>(_self.hint, (value) {
     return _then(_self.copyWith(hint: value));
+  });
+}/// Create a copy of TutorEvent
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TutorProgressCopyWith<$Res>? get progress {
+    if (_self.progress == null) {
+    return null;
+  }
+
+  return $TutorProgressCopyWith<$Res>(_self.progress!, (value) {
+    return _then(_self.copyWith(progress: value));
   });
 }/// Create a copy of TutorEvent
 /// with the given fields replaced by the non-null parameter values.
