@@ -79,6 +79,7 @@
 ```
 
 - `type`：`choice` 选择题 / `fill` 填空题 / `solve` 解答题；选择题的 `options` 形如 `{"key": "a", "text": "$-2$"}`，key 用小写字母
+- **`stem` 不含选项**：选择题的选项只在 `options` 里写一次（题干里保留答题括号（　　）），客户端在题干后面逐项排出。题干里再带一遍 `A. … B. …`，题目卡上选项就出现两遍。所有产出 `Problem` 的地方都按这个形状：识题（视觉模型的输出说明里写明）、题库导入、AI 备课现出的变式题（`variant` 块的 `problem`；2026-10-17 起备课的输出说明里也写明）
 - `figures[]`：题目配图，两个来源：照片上裁出来的图（`/v1/files/…`，7 天有效）、题库题自带的图（`/v1/problems/figures/…`，长期有效；命中题库时以题库的图为准，它是干净的原图，和标准答案对得上）。`url` 以 `/` 开头，是相对网关地址的路径，下载时要带令牌；`caption` 是图下面的说明（"图(1)"、"主视图"），可以没有
   - **客户端**：下载后存到本地（`localPath` 只在客户端用），题目卡里按"题干 → 配图 → 选项"的顺序显示；下载失败时保留这张图（只有地址），界面提示"配图没能加载"，不要把它丢掉
   - **开始讲题时 `problem.figures` 原样带回来**（`localPath` 可以不带）：网关凭 `url` 找到图片，交给能看图的模型备课、解题；**只认上面两种地址**，不会去访问任何其他网址。客户端交来的题没带图、但题库里这道题有图时，以题库的为准
@@ -146,6 +147,8 @@ turn_started → [status] → (block_started → block_delta* → block_complete
 | `turn_completed` | `turnId`，`phase`，`awaiting`，`hint`，`progress?`，`outcome?` | 本轮结束；带 `outcome` 表示讲题结束；结束之后再收到输入，只回一句"已经讲完"，`phase` 仍是 `completed`、不带 `outcome`（原结果不变，不重复记录）。`progress` 见下 |
 | `error` | `code`，`message`，`retryable` | 本轮失败 |
 
+一轮带练回复（2026-10-17 起所有会话都是这一种）：学生在答题区作答、程序判出对错时，`turn_started` 和这次作答的反馈块（`feedback`，`tone` 是 positive / corrective，客户端据此放对 / 错的声音）立刻就到，不等 AI（学生把原题答案打在输入框里时，答题模块核对完——约 1～3 秒——就发）；接着是 AI 的话（`text` 块，逐句到达），再是下一问的块（`question`），最后 `turn_completed`。没有判定的一轮（开场、学生打了一段话），`turn_started` 在 AI 选定下一步之后才发（之前只有 `status` 活动事件）。问题的块和选项在 `turn_completed` 之后才可作答，客户端已有这一规则，协议不变。
+
 `progress`（可选，2026-10-16）是讲题进度，客户端用它画顶栏的进度条：`{"done": 2, "total": 4}`。`total` 是备课写好的步骤数（至少 1），AI 中途新增的小问题不计；`done` 是学生已经做对的备课步骤数，只增不减；原题的最终答案被核验为正确（`phase` 进入 `variant` / `completed` 且 `outcome.solved`）后 `done = total`，不论中间有没有逐步做。`phase` 只描述当前这个问题在做什么，AI 可以跳过、回退阶段，不能用来算进度。旧版网关不带 `progress`，客户端退回按 `phase` 画 6 格；`teachingPolicyVersion=0` 的固定脚本里，现场备课完成时 `total` 会变大一次（开场只有读题一步）。
 
 示例：
@@ -182,7 +185,7 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 | `function_plot` | `series[{expression, label?}]`，`xMin`，`xMax`，`yMin?`，`yMax?`，`points[{x, y, label?}]`，`caption?` | 函数图像；表达式以 `x` 为自变量，乘号必须写 `*` |
 | `interactive` | `html`，`height`，`title?` | 互动内容；只能内嵌，不能引用外部资源或跳转链接；可调用 `AiClass.postMessage(高度)` |
 | `summary` | `title`，`points[]` | 方法总结 |
-| `variant` | `problem` | 变式题 |
+| `variant` | `problem` | 变式题；`problem` 与原题同形：`stem` 不含选项，选项在 `options`，题目卡里只出现一次 |
 
 **向前兼容**：客户端不认识的 `type` 显示为"需要升级 App"，不会崩溃；网关新增块类型时应同时考虑老版本的显示效果。
 
@@ -214,7 +217,7 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 
 ### 4.7 讲题结果 `outcome`
 
-兼容新增 `evidenceEligible`（默认 true，原题结果是否能计客观证据）、`variantOutcome`（可空，含 `problem`、`correct` 可空、`hintsUsed`、`maxHintLevel`、`wrongAttempts`、`finalAnswer`、`methodPoints`、`evidenceEligible`）。变式 `evidenceEligible` 表示答案来源可用；`correct=null` 为跳过，即使来源可用也不计客观证据。读题收尾和备课失败返回 `solved=false,evidenceEligible=false`；答案不确定也不计客观证据。`variantCorrect` 保留兼容。
+兼容新增 `diagnosis`（可选，2026-10-17）：讲题中确认的具体误解，一句话（例如“把‘绝对值最小’当成‘数最小’”），只有答错过或看过 L3 以上提示时才有，`suggestedErrorCause` 是它的错因类别；客户端不认识可以忽略，展示到错题本是后续工作。兼容新增 `evidenceEligible`（默认 true，原题结果是否能计客观证据）、`variantOutcome`（可空，含 `problem`、`correct` 可空、`hintsUsed`、`maxHintLevel`、`wrongAttempts`、`finalAnswer`、`methodPoints`、`evidenceEligible`）。变式 `evidenceEligible` 表示答案来源可用；`correct=null` 为跳过，即使来源可用也不计客观证据。读题收尾和备课失败返回 `solved=false,evidenceEligible=false`；答案不确定也不计客观证据。`variantCorrect` 保留兼容。
 
 `context` 新增可选 `knowledgeStates`（`knowledgePointId`、`mastery` 0～1、`evidenceCount`）、`recentErrorCauses`。客户端保存初始 context，恢复沿用；备课缓存区分这些背景。恢复可附 `conversation`（最近已完成的 `role` / `content` 消息）；其内容只作解释上下文，不能作为判题结果或推进指令。
 
@@ -260,7 +263,7 @@ POST /v1/tutor/sessions/{sessionId}/restore
 { "problem": { "...": "题目" }, "context": { "...": "同开始讲题" }, "history": [ { "type": "choice", "key": "b" } ] }
 ```
 
-网关已有会话时返回 204；没有时重放完整输入，语义判题优先复用服务端已提交记录，原题、当前问题、输入与冻结背景须相同。可以附最近 12 条 `conversation`（`role=student/tutor`、`content` 最多 1200 Unicode 字符），只用于解释上下文，不用于授权推进。中断轮次不发送。判题记录随备课缓存过期，过期或脚本变化时需要重新验证。模拟服务使用同一协议。客户端将 `completionRecorded` 与会话保存，落库未完成时下次打开补记，稳定活动 ID 防止重复应用证据。
+网关还有这个会话（内存里，或 `harness.sqlite3` 里的检查点——进程重启也能接管）时返回 204；没有时返回 409，**不再按客户端的历史重放重建**（2026-10-17）：自适应会话本来就不能重放，检查点是持久的；客户端对恢复失败只是忽略，下一次发送会收到 `session_not_found`，学生重新开始讲题。请求体里的 `history`、`conversation` 照收但不用。模拟服务使用同一协议。客户端将 `completionRecorded` 与会话保存，落库未完成时下次打开补记，稳定活动 ID 防止重复应用证据。
 
 ### 4.9 备课预热
 
@@ -419,7 +422,7 @@ HTTP 错误的响应体：
 
 ### 自适应带练上下文（兼容新增）
 
-TutorContext 新增 teachingPolicyVersion（默认 0；新客户端创建为 1）和可选 initialAttempt：{kind: choice|number|expression, value: 原始答案, reportedCorrect: bool|null, hintsUsed: 0..4}。仅 practice 入口在有真实草稿时提供；reportedCorrect 不作服务端判题依据，不传客户端参考答案。上下文与已完成对话共同冻结入检查点，恢复不重新取当前学情。旧会话无版本字段沿用原流程。既有 SSE 块类型、awaiting、提示、命令和结果协议不变；模拟服务也消费该上下文并输出同一套事件。
+TutorContext 新增 teachingPolicyVersion（默认 0；新客户端创建为 1；2026-10-17 起网关不再区分，所有会话都由带练 Agent 讲）和可选 initialAttempt：{kind: choice|number|expression, value: 原始答案, reportedCorrect: bool|null, hintsUsed: 0..4}。仅 practice 入口在有真实草稿时提供；reportedCorrect 不作服务端判题依据，不传客户端参考答案。上下文与已完成对话共同冻结入检查点，恢复不重新取当前学情。旧会话无版本字段沿用原流程。既有 SSE 块类型、awaiting、提示、命令和结果协议不变；模拟服务也消费该上下文并输出同一套事件。
 
 练习入口额外携带 practiceHintsUsed（0..4，默认 0），即使没有草稿也保留已用帮助。initialAttempt.reportedCorrect 为空表示未提交的草稿，仍可用于针对性追问，但不累计客观错误次数；非空也只表明练习已提交，具体对错由网关重新核对。
 
@@ -437,8 +440,8 @@ TutorContext 新增 teachingPolicyVersion（默认 0；新客户端创建为 1�
 
 ### 设备档案学习作用域（兼容扩展）
 
-远程客户端可对讲题请求发送 X-Learning-Key（随机 UUID v4 持有式凭据，按网关配置和本机档案隔离，钥匙串存储，不得记录日志）。服务端结合认证 client label 派生作用域，仅此作用域的新任务产生可跨任务读取的已核验学习记录；无请求头保持旧行为，旧会话不提升为新身份的记忆。此凭据不是学生账号或模型密钥。无效格式返回 422，不应重试成匿名身份。正文中的个人 ID 或伪造学习记录不提供读取权限。
+远程客户端可对讲题请求发送 X-Learning-Key（随机 UUID v4 持有式凭据，按网关配置和本机档案隔离，钥匙串存储，不得记录日志）。服务端结合认证 client label 派生作用域：这个作用域下的带练任务只有它能访问。此凭据不是学生账号或模型密钥；无效格式返回 422，不应重试成匿名身份。正文中的个人 ID 不提供任何权限。
 
-DELETE /v1/learning/memory：同一认证与 X-Learning-Key，204 清除此作用域在网关上的学习数据：学习记忆、全部带练任务记录（检查点、对话、回放事件、判题缓存）都被删除，并吊销记忆读写权限；该作用域进行中的一轮被停止且不能提交，之后这些会话返回 session_not_found。清除操作幂等；无学习凭据不影响其他人（也不触及认证标签下没有学习凭据的旧会话，它们按保留期过期）。客户端清数据时轮换凭据，离线清除留待下一次联网重试。
+DELETE /v1/learning/memory：同一认证与 X-Learning-Key，204 清除此作用域在网关上的全部带练记录（检查点、对话、回放事件、预算）；该作用域进行中的一轮被停止且不能提交，之后这些会话返回 session_not_found。清除操作幂等；无学习凭据不影响任何人。客户端清数据时轮换凭据，离线清除留待下一次联网重试。
 
-Tutor SSE、TutorContext 对外结构与结果不变。学习记忆由服务端注入且带来源，客户端不能上传一条记录冒充已核验历史。模拟带练不调用远程记忆服务，继续使用本地 LearningService。
+2026-10-17 起网关不再保存跨任务的学习记录（原来的“已核验带练记录”）：学情只在设备上，客户端每次开始讲题都带掌握度、薄弱点、错因的快照（`TutorContext`），见 [learning-agent-runtime.md](learning-agent-runtime.md) 第 2 节。

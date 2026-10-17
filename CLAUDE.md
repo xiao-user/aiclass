@@ -60,6 +60,6 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 - 设计见 `docs/tech/ai-gateway.md`。改接口先改 `docs/tech/ai-protocol.md`，再同时改网关、客户端远程实现、客户端模拟服务三处
 - Python 3.12，依赖用 uv 管理。命令（在 `services/ai-gateway` 下）：`make setup`（加 `OCR=1` 安装识题引擎）、`make dev`、`make check`（ruff + pytest，每次改完都要跑）
 - **新增 AI 能力 = 新增一个技能**（`harness/skill.py`）：声明档位、工具、输出结构、策略，交给 `Harness` 运行，不在业务代码里直接调模型；学习域 Skill 显式声明 `education.policy.LEARNING_RULES`，学生写的内容用 `education.policy.student_content()` 包起来；复杂学习任务通过 AgentDefinition / AgentRunner 接入，教学策略和 TutorBlock 不得进入通用 Harness（见 `docs/tech/learning-agent-runtime.md`）
-- 讲题规则（提示阶梯、答案判定、讲题引擎）与客户端 `hint_policy.dart`、`answer_matcher.dart`、`mock_tutor_engine.dart` 保持一致：改一边就改另一边，测试用例同步
+- 讲题规则（提示阶梯、答案判定）与客户端 `hint_policy.dart`、`answer_matcher.dart` 保持一致：改一边就改另一边，测试用例同步。客户端 `mock_tutor_engine.dart` 是离线演示，和网关输出同一套事件；讲题怎么走以网关的带练 Agent 为准（教研分析 + 账本 + 一回合决策，见 `docs/tech/learning-agent-runtime.md`）
 - 练习的判分（`practice/judge.py`）和推题策略要和客户端的模拟服务（`MockPracticeRepository`）输出同一套数据；新增练习相关接口先改 `ai-protocol.md` 4.11，再同时改网关、`RemotePracticeRepository`、`MockPracticeRepository`
 - 模型密钥只放本地 `.env`（不提交）；测试用 `ScriptedModel`，不调用真实模型
