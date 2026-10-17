@@ -44,8 +44,8 @@ async def cancel(session_id: str, container: ContainerDep) -> Response:
 async def restore(
     session_id: str, body: RestoreSessionRequest, container: ContainerDep
 ) -> Response:
-    try:
-        await container.tutor.restore(session_id, body)
-    except ValueError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
+    """确认网关还有这个会话（ai-protocol.md 4.8）。没有就 409：不再按客户端的历史重放重建，
+    请求体里的历史照收但不用（客户端对恢复失败本来就只是忽略，下一次发送会收到 session_not_found）。"""
+    if not container.tutor.restore(session_id):
+        raise HTTPException(status_code=409, detail="网关上没有这个会话的记录，请重新开始讲题。")
     return Response(status_code=204)

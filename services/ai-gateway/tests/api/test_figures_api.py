@@ -20,8 +20,7 @@ from aigateway.recognition.layout import QuestionDraft
 from aigateway.recognition.service import RecognitionService
 
 from .helpers import client_for, completed, parse_sse
-from .test_ops_api import TOKENS, bearer, secured
-from .test_tutor_api import PLAN
+from .test_ops_api import PLAN, TOKENS, bearer, secured
 
 STEM = (
     "如图，在 $\\triangle ABC$ 中，$\\angle C=90^{\\circ}$，$AB=10$，$BC=6$，则 $AC$ 的长为（　　）"
@@ -131,7 +130,7 @@ def test_bank_hit_uses_the_banks_figures_not_the_photos_crops(tmp_path):
 async def test_session_on_a_bank_problem_shows_the_model_its_figure(figure_settings):
     model = ScriptedModel(
         {
-            "讲题脚本": [json.dumps(PLAN, ensure_ascii=False)],
+            "教研分析": [json.dumps(PLAN, ensure_ascii=False)],
             "独立解出": [],
         },
         name="test:reasoning",
@@ -145,10 +144,6 @@ async def test_session_on_a_bank_problem_shows_the_model_its_figure(figure_setti
     }
     async with client_for(app) as client:
         response = await client.post("/v1/tutor/sessions", json=body)
-        assert completed(parse_sse(response.text))["awaiting"]["kind"] in ("choice", "text")
-        await client.post(
-            "/v1/tutor/sessions/s1/turns",
-            json={"input": {"type": "text", "text": "已知直角三角形"}},
-        )
-    plan_request = next(r for r in model.requests if "讲题脚本" in r.messages[0].content)
+        assert completed(parse_sse(response.text))["awaiting"]["kind"] == "choice"
+    plan_request = next(r for r in model.requests if "教研分析" in r.messages[0].content)
     assert any(m.has_images for m in plan_request.messages)

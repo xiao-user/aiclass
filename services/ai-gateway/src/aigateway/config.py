@@ -118,10 +118,6 @@ class Settings(BaseSettings):
     data_dir: Path = _SERVICE_ROOT / "data"
     files_ttl_days: int = 7
 
-    # 题库脚本逐字输出的节奏（与学生看到的"打字"效果有关），测试时设为 0
-    typing_chars_per_tick: int = 3
-    typing_tick_ms: int = 28
-
     heartbeat_s: float = 15.0
 
     @cached_property

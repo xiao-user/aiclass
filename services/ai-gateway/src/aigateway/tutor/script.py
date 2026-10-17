@@ -1,22 +1,28 @@
-"""讲题脚本：描述"教什么"（每一步问什么、怎么判、常见错误、四级提示）。
+"""教研分析（Lesson）：一道题的答案核对点、教学检查点、误解库、变式与方法卡。
 
-格式与客户端示例脚本相同（apps/pad/assets/data/demo_tutor_scripts.json 的 `tutor` 字段），
-题库脚本和备课技能生成的脚本都是这个格式。"怎么教"由 TutorEngine 统一实现。
-内容块保留为 JSON，由引擎补上 id 后再解析成协议中的内容块。
+格式与客户端示例脚本相同（apps/pad/assets/data/demo_tutor_scripts.json 的 `tutor` 字段，键用 camelCase），
+现场备课的结果转换成同一个结构（authoring.py），检查点里也存这个结构。
+- 检查点（`steps`）：能程序判定的一问。`phase=answer` 的是原题最终核对，全部判对才算解出原题；
+  其余是教学检查点，Agent 可以按任意顺序使用。AI 现出的小问题以 `adaptive-` 开头，不算进度
+- 误解库（`misconceptions`）：具体的误解、错因类别、怎么纠正；错答（`mistakes`）指向它
+内容块保留为 JSON，下发前补上 id 再按协议校验（docs/tech/learning-agent-runtime.md 5.1）。
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any
 
 from ..protocol.base import ErrorCause, FeedbackTone, TutorPhase
 from ..protocol.blocks import TUTOR_BLOCK
 from ..protocol.problem import Problem
-from ..protocol.tutor import AwaitingInput
-from .answers import AnswerSpec, AnyAnswer, TextAnswer
+from ..protocol.tutor import AwaitingInput, StudentInput
+from .answers import AnswerSpec, ChoiceAnswer, ExpressionAnswer, NumberAnswer, TextAnswer
 
 RawBlock = dict[str, Any]
+
+# AI 现出的新小问题的检查点 ID 前缀：不是备课的检查点，不算进讲题进度
+GENERATED_PREFIX = "adaptive-"
 
 
 def _blocks(json: Any) -> list[RawBlock]:
@@ -27,18 +33,65 @@ def _blocks(json: Any) -> list[RawBlock]:
     return blocks
 
 
+def feedback_block(markdown: str, tone: FeedbackTone = FeedbackTone.neutral) -> RawBlock:
+    return {"type": "feedback", "tone": tone.value, "markdown": markdown}
+
+
+def text_of(blocks: list[RawBlock]) -> str:
+    return "\n".join(str(b.get("markdown", "")) for b in blocks if b.get("markdown")).strip()
+
+
+@dataclass(frozen=True)
+class Misconception:
+    id: str
+    description: str  # 具体的误解，例如“把‘绝对值最小’当成‘数最小’”
+    cause: ErrorCause | None = None  # 错因类别（审题 / 概念 / 方法 / 计算 / 粗心）
+    repair: str = ""  # 怎么纠正：给 Agent 的教法，不直接给学生看
+
+    @staticmethod
+    def from_json(json: dict[str, Any]) -> Misconception:
+        cause = json.get("cause")
+        return Misconception(
+            id=str(json["id"]),
+            description=str(json["description"]),
+            cause=ErrorCause(cause) if cause in ErrorCause.__members__ else None,
+            repair=str(json.get("repair") or ""),
+        )
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "description": self.description,
+            "cause": self.cause.value if self.cause else None,
+            "repair": self.repair,
+        }
+
+
 @dataclass(frozen=True)
 class ScriptMistake:
     match: AnswerSpec
     feedback: str
+    misconception: str | None = None  # 误解库里的编号
 
     @staticmethod
     def from_json(json: dict[str, Any]) -> ScriptMistake:
-        return ScriptMistake(AnswerSpec.from_json(json["match"]), str(json["feedback"]))
+        return ScriptMistake(
+            AnswerSpec.from_json(json["match"]),
+            str(json["feedback"]),
+            json.get("misconception"),
+        )
+
+    def to_json(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"match": answer_json(self.match), "feedback": self.feedback}
+        if self.misconception:
+            out["misconception"] = self.misconception
+        return out
 
 
 @dataclass(frozen=True)
 class ScriptStep:
+    """一个检查点：问什么、等什么输入、怎么判、常见错答、四级提示。"""
+
     id: str
     phase: TutorPhase
     ask: list[RawBlock]
@@ -50,6 +103,24 @@ class ScriptStep:
     rephrase: list[RawBlock] = field(default_factory=list)
     # 第 i 项是第 i+1 级提示
     hints: list[str] = field(default_factory=list)
+
+    @property
+    def final(self) -> bool:
+        return self.phase == TutorPhase.answer
+
+    @property
+    def generated(self) -> bool:
+        return self.id.startswith(GENERATED_PREFIX)
+
+    @property
+    def question(self) -> str:
+        """这一问给模型看的样子：提问文字，加上选项。"""
+        body = text_of(self.ask)
+        choices = "\n".join(f"{c.key.upper()}. {c.text}" for c in self.awaiting.choices)
+        return body + ("\n" + choices if choices else "")
+
+    def mistake_for(self, answer: StudentInput) -> ScriptMistake | None:
+        return next((m for m in self.mistakes if m.match.matches(answer)), None)
 
     @staticmethod
     def from_json(json: dict[str, Any]) -> ScriptStep:
@@ -66,6 +137,20 @@ class ScriptStep:
             hints=[str(h) for h in json.get("hints") or []],
         )
 
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "phase": self.phase.value,
+            "ask": self.ask,
+            "awaiting": self.awaiting.to_wire(),
+            "accept": answer_json(self.accept),
+            "mistakes": [m.to_json() for m in self.mistakes],
+            "onCorrect": self.on_correct,
+            "onWrong": self.on_wrong,
+            "rephrase": self.rephrase,
+            "hints": self.hints,
+        }
+
 
 @dataclass(frozen=True)
 class ScriptSummary:
@@ -75,8 +160,7 @@ class ScriptSummary:
     suggested_error_cause: ErrorCause | None = None
     # 总结卡之前额外展示的内容，例如完整的函数图像
     extra: list[RawBlock] = field(default_factory=list)
-    # 原题最终答案的核验值（只有现场生成的备课有，选择题和题库脚本为空）：答案保护只保护这些，
-    # 为空就退回从 final_answer 的文字里取数——那句话里常带着算式，指数、中间结果都会被当成答案
+    # 原题最终答案的核验值（数值 / 式子；选择题和题库脚本为空）：答案保护和新问题的底线检查用它
     final_values: tuple[str, ...] = ()
 
     @staticmethod
@@ -90,6 +174,18 @@ class ScriptSummary:
             extra=_blocks(json.get("extra")),
             final_values=tuple(str(v) for v in json.get("finalValues") or []),
         )
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "title": self.title,
+            "points": self.points,
+            "finalAnswer": self.final_answer,
+            "suggestedErrorCause": (
+                self.suggested_error_cause.value if self.suggested_error_cause else None
+            ),
+            "extra": self.extra,
+            "finalValues": list(self.final_values),
+        }
 
 
 @dataclass(frozen=True)
@@ -109,17 +205,45 @@ class ScriptVariant:
             final_answer=json.get("finalAnswer"),
         )
 
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "problem": self.problem.to_wire(),
+            "step": self.step.to_json(),
+            "solution": self.solution,
+            "finalAnswer": self.final_answer,
+        }
+
 
 @dataclass(frozen=True)
 class TutorScript:
-    intro: list[RawBlock]
     steps: list[ScriptStep]
     summary: ScriptSummary
     variant: ScriptVariant | None = None
-    # 备课时两次求解不一致或验算不通过（ai-gateway.md 5.6）
+    misconceptions: list[Misconception] = field(default_factory=list)
+    # 带图的题：解题要用到的图中事实（备课时看着图写的），之后每一轮 Agent 都看得到
+    figure_facts: str = ""
+    # 备课时两次求解不一致或和题库答案对不上（ai-gateway.md 5.6）
     uncertain: bool = False
     can_solve: bool = True
     knowledge_point_ids: list[str] = field(default_factory=list)
+    intro: list[RawBlock] = field(default_factory=list)
+
+    @property
+    def finals(self) -> list[ScriptStep]:
+        """原题最终核对（可能有几问）：全部判对才算解出原题。"""
+        return [s for s in self.steps if s.final]
+
+    @property
+    def teaching(self) -> list[ScriptStep]:
+        return [s for s in self.steps if not s.final]
+
+    def step(self, step_id: str) -> ScriptStep | None:
+        if self.variant is not None and step_id == self.variant.step.id:
+            return self.variant.step
+        return next((s for s in self.steps if s.id == step_id), None)
+
+    def misconception(self, key: str | None) -> Misconception | None:
+        return next((m for m in self.misconceptions if m.id == key), None)
 
     @staticmethod
     def from_json(json: dict[str, Any]) -> TutorScript:
@@ -128,117 +252,52 @@ class TutorScript:
             steps=[ScriptStep.from_json(s) for s in json["steps"]],
             summary=ScriptSummary.from_json(json["summary"]),
             variant=ScriptVariant.from_json(json["variant"]) if json.get("variant") else None,
+            misconceptions=[Misconception.from_json(m) for m in json.get("misconceptions") or []],
+            figure_facts=str(json.get("figureFacts") or ""),
             can_solve=bool(json.get("canSolve", True)),
             uncertain=bool(json.get("uncertain", False)),
             knowledge_point_ids=list(json.get("knowledgePointIds") or []),
         )
 
-
-def understand_step(step_id: str = "understand") -> ScriptStep:
-    """ "读懂题意"这一步：不需要模型，开始讲题时立刻就能问（ai-gateway.md 5.3）。"""
-    return ScriptStep(
-        id=step_id,
-        phase=TutorPhase.understand,
-        ask=[
-            {
-                "type": "question",
-                "markdown": "先读题：用自己的话说一说，这道题**已知什么**，**要求什么**？",
-            }
-        ],
-        awaiting=AwaitingInput.model_validate(
-            {"kind": "text", "placeholder": "例如：已知……，要求……"}
-        ),
-        accept=AnyAnswer(),
-        on_correct=[
-            {
-                "type": "feedback",
-                "tone": "positive",
-                "markdown": "说得好！把已知和所求说清楚，题就解决了一半。",
-            }
-        ],
-        hints=[
-            "找一找题目里出现的数字和条件，它们通常就是已知量。",
-            '"求……""……是多少"后面的内容，就是要求的量。',
-        ],
-    )
-
-
-def opening_intro() -> list[RawBlock]:
-    return [
-        {
-            "type": "text",
-            "markdown": "我们一起来做这道题。我不会直接告诉你答案，但会一步步陪你做出来。",
+    def to_json(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "intro": self.intro,
+            "steps": [s.to_json() for s in self.steps],
+            "summary": self.summary.to_json(),
+            "misconceptions": [m.to_json() for m in self.misconceptions],
+            "figureFacts": self.figure_facts,
+            "canSolve": self.can_solve,
+            "uncertain": self.uncertain,
+            "knowledgePointIds": self.knowledge_point_ids,
         }
-    ]
+        if self.variant is not None:
+            out["variant"] = self.variant.to_json()
+        return out
 
 
-def offline_script() -> TutorScript:
-    """没有配置模型、题目又不在题库里时使用：只练"读懂题意"。"""
+def answer_json(answer: AnswerSpec) -> dict[str, Any]:
+    match answer:
+        case ChoiceAnswer(keys=keys):
+            return {"choices": sorted(keys)}
+        case NumberAnswer(value=value, tolerance=tolerance):
+            return {"number": value, "tolerance": tolerance}
+        case ExpressionAnswer(expression=expression):
+            return {"expression": expression}
+        case TextAnswer(accepted=accepted):
+            return {"text": list(accepted)}
+    return {"any": True}
+
+
+def unavailable_script(message: str) -> TutorScript:
+    """课没备好（没有模型、备课失败或超时）：没有检查点，开场如实说明后结束，不计解题证据。"""
     return TutorScript(
+        steps=[],
+        summary=ScriptSummary(title="本次讲题", points=[], extra=[feedback_block(message)]),
         can_solve=False,
-        intro=[
-            {
-                "type": "text",
-                "markdown": "现在网关还没有接入 AI 模型，只有题库里的题有完整的分步讲解。"
-                "我们先练练解题的第一步——读懂题目。",
-            }
-        ],
-        steps=[understand_step("offline-1")],
-        summary=ScriptSummary(
-            title="读题的方法",
-            points=["圈出已知条件", "找到要求的量", "想想已知和所求之间有什么关系"],
-        ),
     )
 
 
-def feedback_block(markdown: str) -> RawBlock:
-    return {"type": "feedback", "tone": FeedbackTone.neutral.value, "markdown": markdown}
-
-
-def opening_script() -> TutorScript:
-    """现场备课的题：先开场、问"读懂题意"，脚本的其余部分备好后接上（ai-gateway.md 5.3）。"""
-    return TutorScript(
-        intro=opening_intro(), steps=[understand_step()], summary=offline_script().summary
-    )
-
-
-def verify_whole_problem(script: TutorScript) -> TutorScript:
-    """多小问题不能只凭最后一个数宣称整题解出。"""
-    if sum(step.phase == TutorPhase.answer for step in script.steps) <= 1:
-        return script
-    final = ScriptStep(
-        id="verify-original",
-        phase=TutorPhase.answer,
-        ask=[{"type": "question", "markdown": "请完整写出这道题各小问的答案，我来一起核对。"}],
-        awaiting=AwaitingInput(kind="text"),
-        accept=TextAnswer((script.summary.final_answer or "",)),
-        hints=["按小问整理你的结果，并检查是否回答了题目里的全部要求。"],
-    )
-    return replace(script, steps=[*script.steps, final])
-
-
-def unavailable_script() -> TutorScript:
-    """没有备好这道题的针对性讲解：如实说明，不用通用读题冒充教学，也不记为答对。"""
-    base = offline_script()
-    return replace(
-        base,
-        summary=replace(base.summary, title="本次讲题", points=[]),
-        steps=[
-            ScriptStep(
-                id="unavailable",
-                phase=TutorPhase.understand,
-                ask=[
-                    feedback_block(
-                        "这道题的针对性讲解暂时无法准备，请稍后重试；也可以先记下你卡住的地方。"
-                    )
-                ],
-                awaiting=AwaitingInput(kind="text"),
-                accept=AnyAnswer(),
-                on_correct=[
-                    feedback_block(
-                        "这道题的讲解暂时未准备好，本次不记录为答对。可以稍后重新开始讲题。"
-                    )
-                ],
-            )
-        ],
-    )
+OFFLINE_MESSAGE = (
+    "现在网关还没有接入 AI 模型，只有题库里带讲题脚本的题能讲。这道题可以先记下来，稍后再试。"
+)
+FAILED_MESSAGE = "这道题的分步讲解暂时没准备好，我们先到这里。可以稍后重新开始讲题，或者问问老师。"

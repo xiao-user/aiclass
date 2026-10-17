@@ -19,15 +19,14 @@ from typing import Any
 from ..figures import FigureLibrary
 from ..harness import Harness
 from ..ops import ReviewLog, UsageMeter, client_label
+from ..tutor.authoring import SOLVE_SKILL, PlanInput, find_leaks
 from ..tutor.planning import (
     PlanCache,
     PlanService,
     answers_agree,
     final_answer_of,
-    find_leaks,
     matches_reference,
 )
-from ..tutor.skills import SOLVE_SKILL, PlanInput
 from .cases import EvalCase
 
 

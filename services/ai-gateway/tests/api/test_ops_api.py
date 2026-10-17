@@ -12,9 +12,43 @@ from aigateway.protocol.problem import Problem, ProblemOption
 from aigateway.recognition.engines import FakeEngine
 from aigateway.recognition.layout import LayoutBlock
 
+from ..tutor_kit import body as start_body_kit
+from ..tutor_kit import gateway
 from .helpers import blocks, client_for, completed, parse_sse
 from .test_recognition_api import FIXTURES, upload
-from .test_tutor_api import PLAN, SHIRT, generative_app, start_body, turn
+
+SHIRT = {"id": "prb_new", "stem": "一件衣服原价 200 元，打八折后售价是多少元？"}
+PLAN = {
+    "final_answer": "售价是 160 元",
+    "answers": [{"kind": "number", "value": "160", "unit": "元"}],
+    "misconceptions": [],
+    "steps": [
+        {
+            "phase": "strategy",
+            "question": "打八折，就是把原价乘以多少？",
+            "answer": {
+                "kind": "choice",
+                "value": "a",
+                "choices": [{"key": "a", "text": "0.8"}, {"key": "b", "text": "0.2"}],
+            },
+            "hints": ["想想「八折」是原价的几成。", "八折就是原价的 80%。"],
+            "on_correct": "对，八折就是乘以 0.8。",
+        }
+    ],
+    "final_hints": ["用原价乘以 0.8。", "$200 \\times 0.8$ 等于多少？"],
+    "summary_title": "打折问题",
+    "method_points": ["打几折就是乘以零点几"],
+}
+
+
+def start_body(session_id="s1", problem=None):
+    return start_body_kit(session_id, problem)
+
+
+def generative_app(settings):
+    app, _, _ = gateway(settings, plans=[PLAN], solve="160", light=False)
+    return app
+
 
 TOKENS = "ipad-liu:tok-aaaaaaaaaaaaaaaa,pad-test:tok-bbbbbbbbbbbbbbbb"
 
@@ -234,11 +268,10 @@ async def test_prepare_endpoint_plans_ahead_so_the_lesson_starts_ready(settings)
         opening = parse_sse(
             (await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))).text
         )
-        assert completed(opening)["awaiting"]["kind"] == "text"
-        session = app.state.container.tutor.sessions.get("s1")
+        assert completed(opening)["awaiting"]["kind"] == "choice"
+        session = app.state.container.tutor.session("s1")
         assert session.plan_task.done()  # 开始讲题时课已经备好
-        understood = await turn(client, "s1", {"type": "text", "text": "求售价"})
-    assert [b["markdown"] for b in blocks(understood)][-1] == "打八折，就是把原价乘以多少？"
+    assert [b["markdown"] for b in blocks(opening)][-1] == "打八折，就是把原价乘以多少？"
     assert len(reasoning.requests) == 2  # 备课 + 独立求解，各一次；开始讲题没有重复备课
 
 
@@ -265,7 +298,7 @@ def single_problem_app(settings, **update):
     )
     reasoning = ScriptedModel(
         {
-            "讲题脚本": [json.dumps(PLAN, ensure_ascii=False)],
+            "教研分析": [json.dumps(PLAN, ensure_ascii=False)],
             "独立解出": [json.dumps({"final_answer": "160", "final_value": "160"})],
         },
         name="test:reasoning",
@@ -333,26 +366,16 @@ CHOICE_STEMS = "一件衣服原价 200 元，打八折后售价是（　　）�
 def reference_app(settings, plan_choice_key: str, solve_key: str = "b"):
     """题库里有标准答案（b）的选择题。plan_choice_key：备课写的答案；solve_key：独立核对求出的答案。"""
     plan = json.loads(json.dumps(PLAN))
-    plan["steps"][1]["answer"] = {
-        "kind": "choice",
-        "value": plan_choice_key,
-        "choices": [{"key": "a", "text": "$120$"}, {"key": "b", "text": "$160$"}],
-    }
-    plan["final_value"] = plan_choice_key
+    plan["answers"] = [{"kind": "choice", "value": plan_choice_key}]
     solved = {"final_answer": "答案", "final_value": solve_key}
     reasoning = ScriptedModel(
         {
-            "讲题脚本": [json.dumps(plan, ensure_ascii=False)],
+            "教研分析": [json.dumps(plan, ensure_ascii=False)],
             "独立解出": [json.dumps(solved, ensure_ascii=False)],
         },
         name="test:reasoning",
     )
-    judge = ScriptedModel(
-        [json.dumps({"verdict": "correct", "confidence": 0.95, "feedback": ""})], name="test:judge"
-    )
-    app = create_app(
-        settings, router=ModelRouter({Tier.reasoning: [reasoning], Tier.light: [judge]})
-    )
+    app = create_app(settings, router=ModelRouter({Tier.reasoning: [reasoning]}))
     entry = BankEntry(
         problem=Problem(
             id="bank-1",
@@ -382,11 +405,10 @@ async def test_bank_problem_without_script_is_planned_against_its_reference(sett
     app, reasoning = reference_app(settings, "b")
     async with client_for(app) as client:
         await client.post("/v1/tutor/sessions", json=start_body(problem=CHOICE_PROBLEM))
-        await turn(client, "s1", {"type": "text", "text": "求售价"})
-    session = app.state.container.tutor.sessions.get("s1")
+    session = app.state.container.tutor.session("s1")
     assert session.source == "generated" and session.reference.value == "b"
     assert session.problem.knowledge_point_ids == ["m7a-linear-eq-app"]
-    assert not session.engine.script.uncertain
+    assert not session.script.uncertain
     # 备课之外，后台还有一次独立核对（不带标准答案、不拖慢讲题）；两边一致，复核队列里没有记录
     await app.state.container.tutor.plans.settle()
     assert len(reasoning.requests) == 2
@@ -398,11 +420,12 @@ async def test_bank_reference_that_an_independent_solve_disputes_goes_to_review_
     # 标准答案是 b，独立求解（提示里没有标准答案）得到 a；备课被要求和标准答案一致，所以写的是 b
     app, _ = reference_app(settings, "b", solve_key="a")
     async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=CHOICE_PROBLEM))
-        understood = await turn(client, "s1", {"type": "text", "text": "求售价"})
+        understood = parse_sse(
+            (await client.post("/v1/tutor/sessions", json=start_body(problem=CHOICE_PROBLEM))).text
+        )
     await app.state.container.tutor.plans.settle()
     # 学生那边：没有"没把握"的提醒（单次独立求解自己也会错，直接提醒虚惊太多）
-    assert not app.state.container.tutor.sessions.get("s1").engine.script.uncertain
+    assert not app.state.container.tutor.session("s1").script.uncertain
     assert not any("不太有把握" in b["markdown"] for b in blocks(understood))
     item = app.state.container.review.recent()[0]
     assert item["kind"] == "reference_suspect"
@@ -416,9 +439,10 @@ async def test_bank_reference_that_an_independent_solve_disputes_goes_to_review_
 async def test_plan_disagreeing_with_the_reference_tells_the_student(settings):
     app, _ = reference_app(settings, "a")
     async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=CHOICE_PROBLEM))
-        understood = await turn(client, "s1", {"type": "text", "text": "求售价"})
-    assert app.state.container.tutor.sessions.get("s1").engine.script.uncertain
+        understood = parse_sse(
+            (await client.post("/v1/tutor/sessions", json=start_body(problem=CHOICE_PROBLEM))).text
+        )
+    assert app.state.container.tutor.session("s1").script.uncertain
     assert any("不太有把握" in b["markdown"] for b in blocks(understood))
     assert app.state.container.review.recent()[0]["kind"] == "reference_mismatch"
 

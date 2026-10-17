@@ -1,9 +1,8 @@
-"""自适应提示：学生点"提示"时，由 AI 按这个学生这一步的作答现写这一级提示
+"""自适应提示（技能 `tutor.hint`）：学生点「给我提示」时，按他这一步的作答现写这一级提示
 （docs/product/features/tutor.md「自适应提示」）。
 
-提示的解锁、级别和记账仍全由引擎决定（engine._on_hint_request），这里只换提示的文字。
-任何一步不通过——还没有可以贴合的作答、模型不可用、超时、写出了答案、出现备课资料里没有的数——
-就保持引擎给的备课提示：学生看不到任何差别，只是没那么贴。
+解锁、级别和记账全由账本决定，这里只决定这一级提示“怎么写”。任何一项不通过——还没有可贴合的作答、
+模型不可用、超时、写出了答案、出现备课资料里没有的数——就用备课写好的那一条：学生看不到差别，只是没那么贴。
 """
 
 from __future__ import annotations
@@ -12,7 +11,7 @@ import asyncio
 import json
 import logging
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
@@ -27,13 +26,11 @@ from ..harness.tools.mathtools import normalize_math
 from ..protocol.problem import Problem
 from ..protocol.tutor import STUDENT_INPUT, ConversationMessage, TutorContext
 from .answers import ChoiceAnswer
-from .context import conversation_text, teaching_background
-from .engine import TurnPlan, asks_for_answer
-from .script import ScriptStep
-from .teaching import GENERATED_PREFIX, TeachingEvidence
+from .prompts import conversation_text, problem_text, teaching_background
+from .script import ScriptStep, text_of
 
 if TYPE_CHECKING:
-    from .agent import Turn, TutorAgent
+    from .agent import Evidence, Turn, TutorAgent
 
 log = logging.getLogger(__name__)
 
@@ -60,11 +57,11 @@ LEVELS = {
 }
 
 INSTRUCTIONS = """\
-你是初中数学老师，正在一对一带学生做一道题。学生点了「给我提示」，请按指定的级别写一条提示，让他自己继续想下去。
-你会看到：题目、当前这一步的提问、学生在这一步已经做过的尝试（含对错判定）、备课时写好的提示阶梯，以及只给你看的参考答案。
+你是初中老师，正在一对一带学生做一道题。学生点了「给我提示」，请按指定的级别写一条提示，让他自己继续想下去。
+你会看到：题目、当前这一步的提问、学生在这一步已经做过的尝试（含判定和命中的常见错误）、备课时写好的提示阶梯，以及只给你看的参考答案。
 要求：
 1. 按级别写，不越级：级别的内容边界见"这次要写的"。
-2. 贴合这个学生：如果他的尝试命中了某个常见错误或能看出他怎么想的，顺着他的做法点出该往哪里想，先认可他做对的部分，不说"你错了"；
+2. 贴合这个学生：他的尝试命中了某个常见错误或能看出他怎么想的，就顺着他的做法点出该往哪里想，先认可他做对的部分，不说"你错了"；
    没有明显的错法时，沿用备课提示的思路，说得更口语一些。
 3. 与备课的提示阶梯保持一致：沿用它的思路和数值，不要自己算出新的结果，也不要引入备课资料里没有的数；
    学生已经看过的提示不要重复，要比它们更进一步。
@@ -84,19 +81,12 @@ class HintInput:
     problem: Problem
     step: ScriptStep
     level: int
-    # 备课时写好的这一步的提示，从浅到深
-    ladder: tuple[str, ...]
-    # 学生在这一步的尝试：(输入, 判定, 命中的常见错误的反馈)
-    attempts: tuple[tuple[str, str, str], ...]
-    # 这一步已经给学生看过的提示
-    shown: tuple[str, ...]
+    ladder: tuple[str, ...]  # 备课时写好的这一步的提示，从浅到深
+    attempts: tuple[tuple[str, str, str], ...]  # (输入, 判定, 命中的常见错误的反馈)
+    shown: tuple[str, ...]  # 这一步已经给学生看过的提示
     conversation: tuple[ConversationMessage, ...]
     context: TutorContext
     final_answer: str | None
-
-
-def _question(step: ScriptStep) -> str:
-    return "\n".join(str(b.get("markdown", "")) for b in step.ask if b.get("type") == "question")
 
 
 def _reference_answer(step: ScriptStep) -> str:
@@ -113,7 +103,6 @@ def _reference_answer(step: ScriptStep) -> str:
 
 def _messages(data: HintInput) -> list[ChatMessage]:
     name, rule = LEVELS[data.level]
-    options = "\n".join(f"{o.key.upper()}. {o.text}" for o in data.problem.options)
     attempts = (
         "\n".join(
             f"{i + 1}. 输入：{text}；判定：{verdict}"
@@ -126,8 +115,8 @@ def _messages(data: HintInput) -> list[ChatMessage]:
     shown = "\n".join(f"- {text}" for text in data.shown) or "（还没有）"
     return [
         ChatMessage.user(
-            student_content("题目", data.problem.stem + (f"\n{options}" if options else ""))
-            + f"\n当前这一步的提问：{_question(data.step)}"
+            student_content("题目", problem_text(data.problem))
+            + f"\n当前这一步的提问：{text_of(data.step.ask)}"
             + f"\n这一步的正确答案（只给你看，提示里不能出现）：{_reference_answer(data.step)}"
             + f"\n原题最终答案（只给你看，提示里不能出现）：{data.final_answer or '（没有）'}"
             + f"\n备课时写好的这一步的提示阶梯（从浅到深，是正确思路的依据）：\n{ladder}"
@@ -155,96 +144,69 @@ HINT_SKILL = Skill[HintInput, HintText](
 )
 
 
-def has_hint(plan: TurnPlan) -> bool:
-    return any(getattr(block, "type", None) == "hint" for block in plan.blocks)
-
-
-async def adapt(agent: TutorAgent, plan: TurnPlan, turn: Turn) -> TurnPlan:
-    """把计划里的提示换成贴合这个学生的版本；不能换就保持原样。每条给出的提示都记一笔。"""
-    index = next(i for i, b in enumerate(plan.blocks) if getattr(b, "type", None) == "hint")
-    block = plan.blocks[index]
-    source, text, reason = "written", block.markdown, _skip_reason(agent, block.level)
-    rejected = ""
+async def hint_text(agent: TutorAgent, turn: Turn, step: ScriptStep, level: int) -> str:
+    """这一级提示给学生看的文字：能现写就现写（通过检查才用），否则是备课写好的。每条都记一笔。"""
+    written = (
+        step.hints[min(level, len(step.hints)) - 1]
+        if step.hints
+        else ("想一想这一步和题目里哪个条件有关。")
+    )
+    source, text, reason, rejected = "written", written, _skip_reason(agent, step, level), ""
     if reason is None:
         try:
-            generated, reason = await _write(agent, turn, block.level)
+            generated, reason = await _write(agent, turn, step, level)
             if reason is None:
                 source, text = "model", generated
             else:
-                # 没通过检查的现写文字只留作评测与人工复核，学生看到的是备课写好的
                 source, rejected = "fallback", generated
                 log.info("tutor.hint rejected for %s (%s): %r", agent.id, reason, generated)
         except Exception as error:  # 提示出什么岔子都不能让学生看到报错：用写好的
             log.warning("tutor.hint fell back for %s: %r", agent.id, error)
             source, reason = "fallback", f"error: {type(error).__name__}"
-    if turn.cancelled:
-        return plan
-    record = {
-        "resource_id": agent.engine.step.id,
-        "level": block.level,
+    record: dict[str, Any] = {
+        "resource_id": step.id,
+        "level": level,
         "source": source,
         "reason": reason,
         "text": text[:300],
     }
     if rejected:
-        record["rejected"] = rejected[:300]
+        record["rejected"] = rejected[:300]  # 只供评测和人工复核，不给学生，也不进模型输入
     if source == "model":
-        record["written"] = block.markdown[:300]  # 备课写好的那一条，评测并排复核用
-    state = agent.engine.teaching
-    state.hints = [*state.hints, record][-MAX_RECORDS:]
-    if source != "model":
-        return plan
-    blocks = [
-        *plan.blocks[:index],
-        block.model_copy(update={"markdown": text}),
-        *plan.blocks[index + 1 :],
-    ]
-    return replace(plan, blocks=blocks)
+        record["written"] = written[:300]
+    agent.hints = [*agent.hints, record][-MAX_RECORDS:]
+    return text
 
 
-def _skip_reason(agent: TutorAgent, level: int) -> str | None:
+def _skip_reason(agent: TutorAgent, step: ScriptStep, level: int) -> str | None:
     """不让模型现写的情况；返回原因，None 表示可以写。"""
-    engine = agent.engine
     if level not in LEVELS:
         return "level"
-    if engine.in_variant or engine.completed:
+    if agent.ledger.in_variant or agent.ledger.completed:
         return "variant"
-    if not engine.script.can_solve or engine.script.uncertain:
+    if agent.script.uncertain:
         return "lesson_unverified"
     if not agent.deps.harness.available(Tier.light):
         return "model_unavailable"
-    if not _attempts(agent):
-        return "no_attempts"  # 学生还没做任何作答：没有什么可贴合的，备课的提示立刻就能给
+    if not _attempts(agent, step):
+        return "no_attempts"  # 学生还没做任何作答：没有可贴合的，备课的提示立刻就能给
     return None
 
 
-def _attempts(agent: TutorAgent) -> list[TeachingEvidence]:
-    """学生在这一步的真实作答。这一步还没有作答时，练习入口带来的整题作答可以作为第一条提示的参考；
-    决策现出的新问题是围绕别的错法设计的，入口作答和它无关，不用。"""
-    engine = agent.engine
-    step_id = engine.step.id
-    own = [
-        e
-        for e in engine.teaching.evidence
-        if e.submitted and e.resource_id == step_id and not _asks_for_answer(e)
-    ]
-    if own or step_id.startswith(GENERATED_PREFIX):
+def _attempts(agent: TutorAgent, step: ScriptStep) -> list[Evidence]:
+    """学生在这一步的真实作答；还没有时，练习入口带来的整题作答可以作参考（现出的新小问题不用它）。"""
+    own = [e for e in agent.evidence if e.submitted and e.resource_id == step.id]
+    if own or step.generated:
         return own[-MAX_ATTEMPTS_SHOWN:]
-    return [e for e in engine.teaching.evidence if e.submitted and e.id == "practice-entry"][-1:]
+    return [e for e in agent.evidence if e.submitted and e.id == "practice-entry"][-1:]
 
 
-def _asks_for_answer(evidence: TeachingEvidence) -> bool:
-    """ "直接告诉我答案"也会被记成一条文字作答，但它不是对这一步的尝试。"""
-    text = evidence.input.get("text")
-    return isinstance(text, str) and asks_for_answer(text)
-
-
-def _attempt_view(agent: TutorAgent, evidence: TeachingEvidence) -> tuple[str, str, str]:
-    step = agent.engine.step
+def _attempt_view(step: ScriptStep, evidence: Evidence) -> tuple[str, str, str]:
     mistake = ""
     try:
         answer = STUDENT_INPUT.validate_python(evidence.input)
-        mistake = next((m.feedback for m in step.mistakes if m.match.matches(answer)), "")
+        found = step.mistake_for(answer)
+        mistake = found.feedback if found else ""
     except ValueError:
         pass
     shown = str(
@@ -255,24 +217,22 @@ def _attempt_view(agent: TutorAgent, evidence: TeachingEvidence) -> tuple[str, s
     return shown, evidence.verdict, mistake
 
 
-async def _write(agent: TutorAgent, turn: Turn, level: int) -> tuple[str, str | None]:
-    """现写一条提示：返回（模型写的文字, 不能用的原因）；原因为 None 表示这条可以用。"""
-    engine = agent.engine
-    step = engine.step
-    attempts = _attempts(agent)
-    shown = tuple(
-        record["text"] for record in engine.teaching.hints if record["resource_id"] == step.id
-    )
+async def _write(
+    agent: TutorAgent, turn: Turn, step: ScriptStep, level: int
+) -> tuple[str, str | None]:
+    """现写一条提示：返回（模型写的文字, 不能用的原因）；原因为 None 表示可以用。"""
+    attempts = _attempts(agent, step)
+    shown = tuple(r["text"] for r in agent.hints if r["resource_id"] == step.id)
     data = HintInput(
         problem=agent.problem,
         step=step,
         level=level,
         ladder=tuple(step.hints),
-        attempts=tuple(_attempt_view(agent, e) for e in attempts),
+        attempts=tuple(_attempt_view(step, e) for e in attempts),
         shown=shown[-3:],
-        conversation=agent.focus().conversation[-6:],
-        context=agent.context,
-        final_answer=engine.script.summary.final_answer,
+        conversation=tuple(agent.conversation[-6:]),
+        context=agent.public_context,
+        final_answer=agent.script.summary.final_answer,
     )
     async with asyncio.timeout(HINT_TIMEOUT_S):
         result = await agent.deps.harness.run(
@@ -285,7 +245,7 @@ async def _write(agent: TutorAgent, turn: Turn, level: int) -> tuple[str, str | 
         text,
         (KeywordModeration(), AnswerLeakGuard()),
         GuardContext(
-            protected=engine.protected_answers(), public_text=visible_text(agent.problem, step)
+            protected=agent.protected_answers(step), public_text=visible_text(agent.problem, step)
         ),
     )
     if guarded.text != text:
@@ -301,7 +261,7 @@ _FRACTION = re.compile(r"(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)")
 def visible_text(problem: Problem, step: ScriptStep) -> str:
     """学生此刻已经看得到的文字：题目、选项、这一步的提问。提示里重复这里的数不算泄露答案；
     分数里的分子、分母各算一个数（题里写着 1/6，提示里提到 6 不是泄露）。"""
-    text = "\n".join([problem.stem, *(o.text for o in problem.options), _question(step)])
+    text = "\n".join([problem.stem, *(o.text for o in problem.options), text_of(step.ask)])
     parts = " ".join(part for m in _FRACTION.finditer(normalize_math(text)) for part in m.groups())
     return f"{text}\n{parts}"
 
@@ -321,11 +281,12 @@ def unknown_numbers(text: str, allowed: set[str]) -> set[str]:
 
 
 def _allowed_numbers(agent: TutorAgent, data: HintInput) -> set[str]:
-    """提示里可以出现的数：题目、这一步的提问、备课的提示阶梯、学生自己写的和命中的常见错误的反馈、已经给过的提示；加上 0 和 1。"""
+    """提示里可以出现的数：题目、这一步的提问、备课的提示阶梯、学生自己写的和命中的常见错误的反馈、
+    已经给过的提示；加上 0 和 1。"""
     sources: list[Any] = [
         agent.problem.stem,
         *(o.text for o in agent.problem.options),
-        _question(data.step),
+        text_of(data.step.ask),
         *data.ladder,
         *data.shown,
         *(text for text, _, _ in data.attempts),

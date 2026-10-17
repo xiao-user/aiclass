@@ -28,8 +28,6 @@ def settings(tmp_path) -> Settings:
     return Settings(
         _env_file=None,
         data_dir=tmp_path / "data",
-        typing_chars_per_tick=1000,
-        typing_tick_ms=0,
         ocr_engine="fake",
     )
 

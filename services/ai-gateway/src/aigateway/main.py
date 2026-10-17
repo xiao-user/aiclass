@@ -46,9 +46,9 @@ from .recognition.service import (
     RecognitionService,
     VlmExtractor,
 )
+from .tutor.authoring import knowledge_catalog_text
 from .tutor.planning import PlanCache, PlanService
 from .tutor.service import TutorService
-from .tutor.skills import knowledge_catalog_text
 
 log = logging.getLogger("aigateway")
 
@@ -160,9 +160,7 @@ def build_container(
         verify_reference=settings.plan_verify_bank,
     )
     manager = TaskManager(
-        harness,
-        settings.data_dir / "harness.sqlite3",
-        retention_days=settings.task_retention_days,
+        settings.data_dir / "harness.sqlite3", retention_days=settings.task_retention_days
     )
     tutor_service = TutorService(
         harness=harness, manager=manager, bank=bank, plans=plans, settings=settings

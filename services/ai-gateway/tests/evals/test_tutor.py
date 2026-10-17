@@ -20,15 +20,8 @@ from aigateway.protocol.tutor import BlockCompleted, StatusEvent, TurnCompleted
 
 
 def app_and_case(settings, *, wrong="64"):
-    proposal = json.dumps(
-        {
-            "method": "verify",
-            "resource_id": "s4",
-            "reason": "verify original",
-            "evidence_ids": ["practice-entry"],
-        }
-    )
-    model = ScriptedModel({"通用初中数学带练 Agent": [proposal] * 10})
+    proposal = json.dumps({"move": "verify", "resource_id": "s4", "reason": "verify original"})
+    model = ScriptedModel({"一对一带一个学生": [proposal] * 10})
     app = create_app(settings, router=ModelRouter({Tier.light: [model]}))
     case = Scenario.model_validate(
         {
@@ -133,3 +126,26 @@ def test_fixture_environment_isolated_and_uses_only_self_authored_records(settin
     assert json.loads((isolated.content_dir / "demo_tutor_scripts.json").read_text()) == {
         "problems": []
     }
+
+
+def test_summary_counts_the_answer_mode_of_each_next_question():
+    def turn(awaiting):
+        return {
+            "event": "interaction-1",
+            "first_content_seconds": 1.0,
+            "completed": {"awaiting": awaiting},
+        }
+
+    row = {
+        "failures": [],
+        "leak_candidates": [],
+        "turns": [
+            turn({"kind": "choice", "choices": []}),
+            turn({"kind": "choice", "choices": []}),
+            turn({"kind": "number"}),
+            turn({"kind": "text"}),
+            turn({"kind": "none"}),  # 没有下一问：不算
+            {"event": "start", "first_content_seconds": 1.0},  # 没记录 completed 的旧数据：不算
+        ],
+    }
+    assert summarize([row])["ask_kinds"] == {"choice": 2, "number": 1, "text": 1}

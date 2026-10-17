@@ -1,59 +1,101 @@
-"""Generic Agent execution: actions, streaming, cancellation and verified commits.
+"""Agent 契约与 AgentRunner：一次运行的重放、回滚、取消、期限和提交前核验。
 
-Agents own decisions. This module knows no teaching phases, problems or UI blocks.
+Agent 自己决定做什么（调用哪些技能、说什么）；Runner 只保证交付：
+- 同一个输入事件已经提交过：直接重放当时的对外事件，不再执行
+- 停止、出错、超期、核验不通过：回滚到运行前（或最近的 Reserve），什么都不提交
+- 提交：检查点、可重放的事件、任务状态同一个事务
+这里不认识题目、教学阶段或界面协议（docs/tech/learning-agent-runtime.md 第 4 节）。
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncIterator
 from contextlib import aclosing
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
-from pydantic import BaseModel
-
-from .context import TaskContext
-from .definition import AgentDefinition
-from .execution import (
-    CapabilityDenied,
-    DeadlineExceeded,
-    ExecutionScope,
-    execution_scope,
-)
+from .execution import DeadlineExceeded, ExecutionScope, execution_scope
 from .progress import RunActivity, observe_progress
-from .runtime import Harness
-from .skill import Skill
-from .tasks import TaskRuntime
+from .tasks import TaskStore
+
+# ---------------------------------------------------------------- 定义
 
 
 @dataclass(frozen=True)
-class Output:
+class BudgetLimits:
+    """按任务累计（跨回合、重试、重启）。输出 token 按每次调用的上限预留，不是精确计费。"""
+
+    model_calls: int = 128
+    tool_calls: int = 256
+    output_tokens: int = 262144
+
+    def __post_init__(self):
+        if min(self.model_calls, self.tool_calls, self.output_tokens) < 0:
+            raise ValueError("invalid runtime budget")
+
+
+@dataclass(frozen=True)
+class AgentDefinition:
+    id: str
+    version: str
+    # 能用的技能（Harness 在调用时检查）
+    skills: tuple[str, ...] = ()
+    budget: BudgetLimits = field(default_factory=BudgetLimits)
+    # 一次运行（处理一个输入）最长多久
+    run_seconds: float = 180
+
+    def __post_init__(self):
+        if self.run_seconds <= 0:
+            raise ValueError("invalid run deadline")
+
+
+@dataclass(frozen=True)
+class RunContext:
+    """一次运行：谁的哪个任务、哪个输入事件；`cancelled` 供 Agent 在步骤之间查看。
+    （Runner 停止时会直接打断 Agent 正在等的调用，这里只是协作式的捷径。）"""
+
+    owner: str
+    task_id: str
+    event_id: str
+    payload: dict
+    stop: asyncio.Event
+
+    @property
+    def cancelled(self) -> bool:
+        return self.stop.is_set()
+
+
+# ---------------------------------------------------------------- Agent 产出的信号
+
+
+@dataclass(frozen=True)
+class Emit:
+    """一个对外事件。`durable` 的会进入重放记录（中间的增量不进）。"""
+
     payload: dict
     durable: bool = False
 
 
 @dataclass(frozen=True)
 class Reserve:
+    """新的回滚点：之后失败就回到这个检查点（只能是没有推进业务的状态，例如用过的编号）。"""
+
     checkpoint: dict
 
 
 @dataclass(frozen=True)
-class Commit:
-    candidate: dict
+class Finish:
+    """这一轮的结果、要提交的检查点、任务是否结束。"""
+
+    result: dict
     checkpoint: dict
     completed: bool = False
 
 
-@dataclass(frozen=True)
-class CallSkill:
-    skill: Skill
-    data: object
-
-
-AgentSignal = Output | Reserve | Commit | CallSkill
+Signal = Emit | Reserve | Finish
 
 
 @dataclass(frozen=True)
@@ -66,9 +108,6 @@ class RuntimeEvent:
 
     @classmethod
     def replay(cls, record: dict) -> RuntimeEvent:
-        # Legacy persisted events remain opaque; only adapters know their schema.
-        if "runtimeEvent" not in record:
-            return cls("output", record)
         return cls(record["runtimeEvent"], record["payload"])
 
 
@@ -81,20 +120,18 @@ class Agent(Protocol):
 
     def snapshot(self) -> dict: ...
     def restore(self, checkpoint: dict) -> None: ...
-    def execute(self, context: TaskContext) -> AsyncGenerator[AgentSignal, BaseModel | None]: ...
+    def execute(self, run: RunContext) -> AsyncIterator[Signal]: ...
+    def verify(self, result: dict, checkpoint: dict, completed: bool) -> bool:
+        """提交前核对结果和检查点是否一致（领域规则）；不一致这一轮不提交。"""
+        ...
+
+
+# ---------------------------------------------------------------- Runner
 
 
 class AgentRunner:
-    def __init__(self, tasks: TaskRuntime, harness: Harness):
+    def __init__(self, tasks: TaskStore) -> None:
         self.tasks = tasks
-        self.harness = harness
-
-    def recover(self, owner: str, task_id: str, definition: AgentDefinition) -> dict | None:
-        """Called when rebuilding a task after process loss, never for a live run."""
-        checkpoint = self.tasks.load(owner, task_id, definition)
-        if checkpoint is not None:
-            self.tasks.recover(owner, task_id)
-        return checkpoint
 
     async def run(
         self,
@@ -104,138 +141,94 @@ class AgentRunner:
         task_id: str,
         event_id: str,
         payload: dict,
-        cancelled: asyncio.Event,
+        stop: asyncio.Event,
     ) -> AsyncIterator[RuntimeEvent]:
-        if cancelled.is_set():
+        if stop.is_set():
             return
         definition = agent.definition
-        if not definition.goal or definition.result is None:
-            raise ValueError("Agent requires a goal and result contract")
         checkpoint = self.tasks.load(owner, task_id, definition)
         if checkpoint is None:
             raise ValueError("task does not exist")
-        run = self.tasks.begin(owner, task_id, event_id, payload)
-        if isinstance(run, list):
-            for item in run:
+        started = self.tasks.begin(owner, task_id, event_id, payload)
+        if isinstance(started, list):
+            for item in started:
                 yield RuntimeEvent.replay(item)
             return
-        before = deepcopy(checkpoint)
-        context = TaskContext(
-            owner,
-            task_id,
-            definition,
-            payload,
-            checkpoint,
-            shared_memory_enabled=self.tasks.memory_enabled(owner),
-            stop=cancelled,
-        )
+        run = started
+        rollback = deepcopy(checkpoint)
         scope = ExecutionScope(
-            definition, self.tasks, run, time.monotonic() + definition.budget.run_seconds
+            definition, self.tasks, run, time.monotonic() + definition.run_seconds
         )
+        context = RunContext(owner, task_id, event_id, deepcopy(payload), stop)
+        records: list[dict] = []
         committed = False
-        records = []
         try:
             agent.restore(deepcopy(checkpoint))
-            async with aclosing(self._observe(agent, context, scope, cancelled)) as source:
-                async for signal in source:
-                    scope.check()
-                    if isinstance(signal, Reserve):
-                        self.tasks.reserve(run, signal.checkpoint)
-                        before = deepcopy(signal.checkpoint)
-                        continue
-                    if isinstance(signal, Commit):
-                        payload = deepcopy(signal.candidate)
-                        checkpoint = deepcopy(signal.checkpoint)
-                        candidate = definition.result.schema.model_validate(payload)
-                        if not definition.result.verify(
-                            candidate, checkpoint, signal.completed, context
-                        ):
-                            raise ResultRejected("domain result verification failed")
-                        facts = (
-                            definition.result.project(
-                                candidate, checkpoint, signal.completed, context
-                            )
-                            if definition.result.project is not None
-                            else ()
-                        )
-                        if any(f.namespace not in definition.memory_writes for f in facts):
-                            raise ResultRejected("memory namespace not permitted")
-                        event = RuntimeEvent(
-                            "completed" if signal.completed else "waiting", payload
-                        )
-                        self.tasks.commit(
-                            run,
-                            checkpoint,
-                            [*records, event.record()],
-                            completed=signal.completed,
-                            memory=facts,
-                        )
-                        committed = True
-                        yield event
-                        return
+            async with aclosing(self._drive(agent, context, scope)) as signals:
+                async for signal in signals:
                     if isinstance(signal, RuntimeEvent):
                         yield signal
-                    elif isinstance(signal, Output):
+                    elif isinstance(signal, Reserve):
+                        self.tasks.reserve(run, signal.checkpoint)
+                        rollback = deepcopy(signal.checkpoint)
+                    elif isinstance(signal, Emit):
                         event = RuntimeEvent("output", deepcopy(signal.payload))
                         if signal.durable:
                             records.append(event.record())
                         yield event
+                    elif isinstance(signal, Finish):
+                        if not agent.verify(signal.result, signal.checkpoint, signal.completed):
+                            raise ResultRejected("domain result verification failed")
+                        event = RuntimeEvent(
+                            "completed" if signal.completed else "waiting", deepcopy(signal.result)
+                        )
+                        self.tasks.commit(
+                            run,
+                            signal.checkpoint,
+                            [*records, event.record()],
+                            completed=signal.completed,
+                        )
+                        committed = True
+                        yield event
+                        return
         finally:
             if not committed:
                 try:
-                    agent.restore(before)
+                    agent.restore(rollback)
                 finally:
                     self.tasks.interrupt(run)
 
-    async def _observe(
-        self, agent: Agent, context: TaskContext, scope: ExecutionScope, cancelled: asyncio.Event
-    ):
+    async def _drive(
+        self, agent: Agent, context: RunContext, scope: ExecutionScope
+    ) -> AsyncIterator[Signal | RuntimeEvent]:
+        """在单独的任务里跑 Agent，把它的信号和技能调用产生的运行活动合成一条流。
+
+        Agent 每产出一个信号就停下，等消费方拿走才继续（业务状态不会跑在消费方前面）；
+        停止或超期时直接取消 Agent 正在等的调用。"""
         queue: asyncio.Queue = asyncio.Queue()
+        loop = asyncio.get_running_loop()
 
-        def progress(event: RunActivity):
-            queue.put_nowait((RuntimeEvent("activity", event.model_dump(mode="json")), None))
+        def progress(activity: RunActivity) -> None:
+            queue.put_nowait((RuntimeEvent("activity", activity.model_dump(mode="json")), None))
 
-        async def pump():
+        async def pump() -> None:
             try:
                 with execution_scope(scope), observe_progress(progress):
                     async with aclosing(agent.execute(context)) as program:
-                        reply = None
-                        failure = None
-                        while True:
-                            try:
-                                if failure is not None:
-                                    error, failure = failure, None
-                                    signal = await program.athrow(error)
-                                else:
-                                    signal = await program.asend(reply)
-                            except StopAsyncIteration:
-                                break
-                            reply = None
+                        async for signal in program:
                             scope.check()
-                            if isinstance(signal, CallSkill):
-                                try:
-                                    reply = await self.harness.run(signal.skill, signal.data)
-                                except (CapabilityDenied, DeadlineExceeded):
-                                    raise
-                                except Exception as error:
-                                    # Model failures, invalid output and refused budgets go
-                                    # back to the Agent, which decides how to continue.
-                                    scope.check()
-                                    failure = error
-                                continue
-                            acknowledged = asyncio.get_running_loop().create_future()
-                            await queue.put((signal, acknowledged))
-                            # Do not advance business state until the consumer resumes.
-                            await acknowledged
+                            consumed = loop.create_future()
+                            await queue.put((signal, consumed))
+                            await consumed
             except Exception as error:
                 await queue.put((error, None))
             finally:
                 await queue.put((None, None))
 
-        task = asyncio.create_task(pump())
-        stopped = asyncio.create_task(cancelled.wait())
-        timer = asyncio.create_task(asyncio.sleep(max(0, scope.deadline - time.monotonic())))
-        pending = None
+        worker = asyncio.create_task(pump())
+        stopped = asyncio.create_task(context.stop.wait())
+        timer = asyncio.create_task(asyncio.sleep(max(0.0, scope.deadline - time.monotonic())))
+        pending: asyncio.Task | None = None
         try:
             while True:
                 pending = asyncio.create_task(queue.get())
@@ -246,16 +239,16 @@ class AgentRunner:
                     return
                 if timer in done:
                     scope.reject(DeadlineExceeded("run deadline exceeded"))
-                signal, acknowledged = pending.result()
+                signal, consumed = pending.result()
                 if signal is None:
                     return
                 if isinstance(signal, Exception):
                     raise signal
                 yield signal
-                if acknowledged is not None and not acknowledged.done():
-                    acknowledged.set_result(None)
+                if consumed is not None and not consumed.done():
+                    consumed.set_result(None)
         finally:
-            tasks = [t for t in (task, stopped, timer, pending) if t is not None]
+            tasks = [t for t in (worker, stopped, timer, pending) if t is not None]
             for item in tasks:
                 if not item.done():
                     item.cancel()

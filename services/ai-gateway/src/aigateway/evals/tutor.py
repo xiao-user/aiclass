@@ -115,7 +115,6 @@ def isolated_settings(
             "auth_mode": "dev",
             "rate_limit_per_min": 0,
             "rate_limit_heavy_per_min": 0,
-            "typing_tick_ms": 0,
         }
     )
 
@@ -151,7 +150,7 @@ def _signature(turn: dict) -> dict:
 
 
 def _solved(service, sid: str) -> bool:
-    return service.sessions.get(sid).engine.export_state()["main_solved"]
+    return service.session(sid).ledger.solved
 
 
 def _check_turn(row: dict, turn: dict, *, may_solve: bool, service, sid: str, case: Scenario):
@@ -221,14 +220,14 @@ async def evaluate_tutor(
                 _check_turn(row, opening, may_solve=False, service=service, sid=sid, case=case)
 
                 async def send(value: StudentInput, event: str, *, may_solve=False):
-                    teaching = service.sessions.get(sid).engine.teaching
-                    count, shown = len(teaching.decisions), len(teaching.hints)
+                    agent = service.session(sid)
+                    count, shown = len(agent.decisions), len(agent.hints)
                     turn = await collect(service.send(sid, value, event), timeout_s)
                     turn.update(event=event, input=value.to_wire())
-                    teaching = service.sessions.get(sid).engine.teaching
-                    turn["decisions"] = teaching.decisions[count:]
+                    agent = service.session(sid)
+                    turn["decisions"] = agent.decisions[count:]
                     # 本轮给学生看的提示：source 是 model（现写）、fallback（现写没通过，用写好的）或 written
-                    turn["hints"] = teaching.hints[shown:] if len(teaching.hints) > shown else []
+                    turn["hints"] = agent.hints[shown:] if len(agent.hints) > shown else []
                     row["turns"].append(turn)
                     _check_turn(row, turn, may_solve=may_solve, service=service, sid=sid, case=case)
                     return turn
@@ -260,23 +259,24 @@ async def evaluate_tutor(
                             CommandInput(command="skip_variant"), "skip-variant", may_solve=True
                         )
                     row["verified_completion"] = True
-                before = service.sessions.get(sid).engine.export_state()
+                before = service.session(sid).snapshot()
                 replay = await collect(service.send(sid, final_input, "final"), timeout_s)
                 row["replay_equal"] = _signature(replay) == _signature(final)
-                if (
-                    not row["replay_equal"]
-                    or service.sessions.get(sid).engine.export_state() != before
-                ):
+                if not row["replay_equal"] or service.session(sid).snapshot() != before:
                     row["failures"].append("replay_changed_result_or_state")
                 row["replay_input"] = final_input.to_wire()
                 row["replay_signature"] = _signature(final)
-                session = service.sessions.get(sid)
-                row["decisions"] = session.engine.teaching.decisions
-                row["hints"] = session.engine.teaching.hints
-                row["wrapup"] = session.engine.teaching.wrapup
-                row["evidence"] = [e.model_dump() for e in session.engine.teaching.evidence]
-                fallback = sum(d["source"] != "model" for d in row["decisions"])
+                session = service.session(sid)
+                row["decisions"] = session.decisions
+                row["hints"] = session.hints
+                row["wrapup"] = session.wrapup
+                row["diagnosis"] = session.diagnosis
+                row["outcome_diagnosis"] = session.diagnosis_text()
+                row["evidence"] = [e.model_dump() for e in session.evidence]
+                fallback = sum(d["source"] == "fallback" for d in row["decisions"])
                 row["fallbacks"] = fallback
+                # 提议没过底线、Agent 重新决定了一次（不算降级）
+                row["rejected"] = sum(d["source"] == "rejected" for d in row["decisions"])
                 if fallback or not row["decisions"]:
                     row["failures"].append(
                         f"teaching_model_fallbacks:{fallback}"
@@ -351,7 +351,19 @@ def summarize(rows: list[dict]) -> dict:
         "cases": len(rows),
         "system_passes": sum(not r["failures"] for r in rows),
         "fallbacks": sum(r.get("fallbacks", 0) for r in rows),
+        "rejected_then_redecided": sum(r.get("rejected", 0) for r in rows),
         "first_content_seconds": groups,
+        # 每一轮结束时、下一问的作答方式（awaiting.kind）计数：能点选的有没有改成点选，看这一项
+        # （作答方式规则，docs/tech/agent-harness.md）；none 是没有下一问，不算
+        "ask_kinds": dict(
+            Counter(
+                kind
+                for r in rows
+                for t in r["turns"]
+                if (kind := ((t.get("completed") or {}).get("awaiting") or {}).get("kind", "none"))
+                != "none"
+            )
+        ),
         "hints": dict(Counter(h["source"] for r in rows for h in r.get("hints", []))),
         # 没用现写提示的原因：written 是不需要现写（没有作答、L4 …），fallback 是现写了但没通过
         "hint_reasons": dict(

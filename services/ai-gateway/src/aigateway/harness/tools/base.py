@@ -45,15 +45,13 @@ class ToolRegistry:
         self._tools[tool.name] = tool
 
     def specs(self, names: Iterable[str]) -> list[dict[str, Any]]:
-        scope = current_execution()
-        return [
-            self._tools[name].spec() for name in names if scope is None or name in scope.agent.tools
-        ]
+        return [self._tools[name].spec() for name in names if name in self._tools]
 
     async def call(self, name: str, arguments: str, *, allowed: Iterable[str]) -> str:
-        """执行工具，返回给模型看的 JSON 字符串。出错时也返回说明，让模型自己调整。"""
+        """执行工具，返回给模型看的 JSON 字符串。出错时也返回说明，让模型自己调整。
+        只能调用技能声明过的工具；在 Agent 运行里还计入任务预算。"""
         if scope := current_execution():
-            scope.tool(name)
+            scope.charge(tool_calls=1)
         if name not in allowed:
             return json.dumps({"error": f"tool not allowed: {name}"}, ensure_ascii=False)
         tool = self._tools.get(name)

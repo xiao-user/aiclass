@@ -1,0 +1,839 @@
+"""带练 Agent 的一回合（tutor.decide）：诊断、读学生的话、选下一问、讲解；程序守底线，失败走降级路线。"""
+
+import asyncio
+import json
+from contextlib import aclosing
+
+from aigateway.harness.models import ModelRouter, ScriptedModel, ScriptedReply, Tier
+from aigateway.main import create_app
+from aigateway.ops.context import client_label
+from aigateway.protocol.tutor import ChoiceInput
+
+from ..tutor_kit import (
+    ABS,
+    ABS_PLAN,
+    CHECK_KEY,
+    DECIDE_KEY,
+    PLAN_KEY,
+    SHIRT,
+    SHIRT_PLAN,
+    SOLVE_KEY,
+    WRAPUP_KEY,
+    body,
+    decision,
+    gateway,
+    plan,
+)
+from .helpers import blocks, client_for, completed, parse_sse
+
+ENTRY_A = {"kind": "choice", "value": "a", "reportedCorrect": False}
+
+
+async def start(client, payload):
+    return parse_sse((await client.post("/v1/tutor/sessions", json=payload)).text)
+
+
+async def send(client, payload, session_id="s1", event_id=None):
+    response = await client.post(
+        f"/v1/tutor/sessions/{session_id}/turns", json={"input": payload, "eventId": event_id}
+    )
+    return parse_sse(response.text)
+
+
+def agent_of(app, session_id="s1"):
+    token = client_label.set("dev")
+    try:
+        return app.state.container.tutor.session(session_id)
+    finally:
+        client_label.reset(token)
+
+
+def prompt(model, index=0) -> str:
+    return str(model.requests[index].messages[1].content)
+
+
+def decide_requests(model):
+    return [r for r in model.requests if DECIDE_KEY in r.messages[0].content]
+
+
+# ---------------------------------------------------------------- 诊断从错答开始
+
+
+async def test_the_entry_answer_reaches_the_agent_with_the_misconception_it_reveals(settings):
+    app, model, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[
+            decision(
+                "p2",
+                message="你选了 -5。先看看 -5 离原点有多远。",
+                diagnosis={"misconception": "m1", "status": "suspected"},
+            )
+        ],
+    )
+    async with client_for(app) as client:
+        events = await start(client, body(problem=ABS, attempt=ENTRY_A))
+    text = prompt(model)
+    # 练习里的作答由程序拿最终核对判定，命中的误解一起交给 Agent（不会因为最后一步的形式而“无法确认”）
+    assert "程序判定：incorrect" in text and "命中误解 m1" in text
+    assert "把“绝对值最小”当成“数最小”" in text
+    assert "- p2 [solve，number] 问：$|-5|$ 等于多少？｜答案：5" in text  # 内部资料：检查点和答案
+    assert blocks(events)[0]["markdown"] == "你选了 -5。先看看 -5 离原点有多远。"
+    assert blocks(events)[1]["markdown"] == "$|-5|$ 等于多少？"
+    assert completed(events)["awaiting"]["kind"] == "number"
+    agent = agent_of(app)
+    entry = agent.evidence[0]
+    assert (entry.id, entry.verdict, entry.misconception) == ("practice-entry", "incorrect", "m1")
+    assert agent.ledger.wrong_attempts == 1
+    assert agent.diagnosis[-1]["misconception"] == "m1"
+
+
+async def test_the_learning_snapshot_reaches_every_decision_not_the_preparation(settings):
+    """学情只进带练 Agent 的每一轮决策；备课给所有学生共用。"""
+    app, model, reasoning = gateway(
+        settings, plans=[ABS_PLAN], solve="b", decide=[decision("p1", move="diagnose")]
+    )
+    snapshot = {
+        "knowledgeStates": [
+            {"knowledgePointId": "m7a-rational", "mastery": 0.16, "evidenceCount": 12}
+        ],
+        "weakKnowledgePointIds": ["m7a-rational"],
+    }
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS, attempt=ENTRY_A, **snapshot))
+    decided = str(decide_requests(model)[0].messages[1].content)
+    assert "m7a-rational: 掌握 16%" in decided
+    planned = [str(r.messages[1].content) for r in reasoning.requests]
+    assert planned and not any("掌握" in text for text in planned)
+
+
+async def test_a_verified_answer_shows_its_feedback_before_the_agent_speaks(settings):
+    app, model, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[
+            decision("p2"),
+            decision("final", move="verify", message="5 比 1/2 大多了。现在回到原题。"),
+        ],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS, attempt=ENTRY_A))
+        events = await send(client, {"type": "number", "value": "5"})
+    shown = blocks(events)
+    assert [b["type"] for b in shown] == ["feedback", "text", "question"]
+    assert shown[0]["tone"] == "positive" and "|-5|=5" in shown[0]["markdown"]  # 备课写好的
+    assert shown[2]["markdown"] == "回到原题：选出正确的选项。"
+    assert completed(events)["awaiting"]["choices"][0] == {"key": "a", "text": "-5"}
+    # Agent 知道学生已经看到了什么，不再重复对错
+    text = prompt(model, 1)
+    assert "答题模块判定：correct" in text and "本轮已经显示：对，|-5|=5" in text
+
+
+async def test_only_the_answer_module_can_solve_the_original(settings):
+    app, model, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[
+            decision("final", move="verify"),
+            # 学生在最终核对时打了一段话，没写出答案：核对模型说“对”、Agent 读成“对”，都不算解出
+            decision(
+                "final",
+                move="verify",
+                read={"kind": "answer", "verdict": "correct", "feedback": "对"},
+                message="到下面的选项里点一下。",
+            ),
+        ],
+        checks=[{"verdict": "correct", "confidence": 0.95, "feedback": "对"}],
+        wrapups=[{"message": "", "variant": "offer"}],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS))
+        said = await send(client, {"type": "text", "text": "我知道是哪个了，绝对值最小的那个"})
+        assert completed(said)["phase"] == "answer" and "outcome" not in completed(said)
+        assert [b["type"] for b in blocks(said)] == ["text", "question"]  # 没有反馈块：没有判定
+        decided = str(decide_requests(model)[-1].messages[1].content)
+        assert "答题模块没能从这段话里确认他的答案" in decided
+        assert "需要你读学生的话：否" in decided
+        solved = await send(client, {"type": "choice", "key": "b"})
+        assert completed(solved)["phase"] == "variant"
+    agent = agent_of(app)
+    final_evidence = [e for e in agent.evidence if e.resource_id == "final"]
+    assert [e.verdict for e in final_evidence] == ["unsure", "correct"]
+    assert agent.ledger.solved
+
+
+async def test_a_typed_final_answer_is_checked_on_the_spot(settings):
+    """最近一次真实会话：学生打了“1/2 的绝对值最小”，又被要求去答题区交一遍，就在这里放弃了。"""
+    app, model, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[decision("final", move="verify")],
+        checks=[{"verdict": "correct", "confidence": 0.9, "feedback": "说对了。"}],
+        wrapups=[{"message": "", "variant": "offer"}],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS))
+        done = await send(client, {"type": "text", "text": "1/2 的绝对值最小"})
+    assert completed(done)["phase"] == "variant"
+    first = blocks(done)[0]
+    assert first["type"] == "feedback" and first["tone"] == "positive"
+    assert len(decide_requests(model)) == 1  # 解出就收尾，这一轮不再问 Agent
+    last = agent_of(app).evidence[-1]
+    assert (last.resource_id, last.verdict, last.source) == ("final", "correct", "check")
+
+
+async def test_a_typed_wrong_final_answer_is_marked_wrong_with_the_checkers_words(settings):
+    app, model, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[decision("final", move="verify"), decision("p1", move="diagnose")],
+        checks=[{"verdict": "incorrect", "confidence": 0.9, "feedback": "比的是绝对值的大小。"}],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS))
+        wrong = await send(client, {"type": "text", "text": "是 -5 吧，它最小"})
+    shown = blocks(wrong)
+    assert shown[0]["type"] == "feedback" and shown[0]["tone"] == "corrective"
+    assert shown[0]["markdown"] == "比的是绝对值的大小。"
+    assert "答题模块判定：incorrect" in str(decide_requests(model)[-1].messages[1].content)
+    agent = agent_of(app)
+    assert agent.ledger.wrong_attempts == 1 and not agent.ledger.solved
+
+
+async def test_a_check_cannot_pass_a_part_whose_value_is_not_in_the_text(settings):
+    """核对模型说“对”，但话里没有这一问的核验值：程序不认（模型不能替学生写出答案）。"""
+    problem = {**SHIRT, "stem": "（1）这件衬衫的标价是多少元？（2）打折后便宜了多少元？"}
+    app, _, _ = _two_part_gateway(
+        settings,
+        decide=[decision("final-1", move="verify"), decision("final-1", move="verify")],
+        checks=[{"verdict": "correct", "confidence": 0.95, "feedback": "对"}],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=problem))
+        said = await send(client, {"type": "text", "text": "标价我算出来了，和原价一样"})
+    assert "outcome" not in completed(said)
+    assert not agent_of(app).ledger.passed("final-1")
+
+
+async def test_a_value_mentioned_in_passing_is_never_marked_wrong(settings):
+    """在别的检查点上打的话里顺带提到原题的数：核对只认“对”，不给原题记一次错。"""
+    app, model, _ = gateway(
+        settings,
+        plans=[plan()],
+        solve="160",
+        decide=[
+            decision("p1"),
+            decision(
+                "p1",
+                read={"kind": "question", "feedback": ""},
+                message="先别急着算标价，我们先把八折弄清楚。",
+            ),
+        ],
+        checks=[{"verdict": "incorrect", "confidence": 0.9, "feedback": "不对"}],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=SHIRT))
+        said = await send(client, {"type": "text", "text": "标价是 160 元吗？我还不确定"})
+    assert [b["type"] for b in blocks(said)] == ["text", "question"]
+    agent = agent_of(app)
+    assert agent.ledger.wrong_attempts == 0
+    assert all(e.resource_id != "final" for e in agent.evidence)
+    assert "需要你读学生的话：是" in str(decide_requests(model)[-1].messages[1].content)
+
+
+def _two_part_gateway(settings, **kwargs):
+    two = plan(
+        answers=[{"kind": "number", "value": "160"}, {"kind": "number", "value": "32"}],
+        final_answer="（1）160 元；（2）32 元",
+        variant=None,
+    )
+    app, model, reasoning = gateway(
+        settings, wrapups=[{"message": "", "variant": "offer"}], plans=[two], **kwargs
+    )
+    reasoning._queues[SOLVE_KEY] = [
+        ScriptedReply(json.dumps({"final_answer": "x", "final_values": ["160", "32"]}))
+    ]
+    return app, model, reasoning
+
+
+async def test_the_agent_reads_free_text_on_a_teaching_checkpoint(settings):
+    app, model, _ = gateway(
+        settings,
+        plans=[plan()],
+        solve="160",
+        decide=[
+            decision("p1"),
+            decision(
+                "p1",
+                move="diagnose",
+                read={
+                    "kind": "answer",
+                    "verdict": "incorrect",
+                    "misconception": "m2",
+                    "feedback": "八折不是便宜 80%。",
+                },
+                # Agent 的诊断可以和这一次错答命中的不同：它综合了全部证据，确认的诊断优先
+                diagnosis={"misconception": "m1", "status": "confirmed"},
+                message="打八折是按标价的十分之八来卖。",
+            ),
+            decision(
+                "p2",
+                move="socratic",
+                read={"kind": "question", "verdict": None, "feedback": ""},
+                message="系数就是 $x$ 前面乘的那个数。",
+            ),
+        ],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=SHIRT))
+        wrong = await send(client, {"type": "text", "text": "便宜了 80% 吧"})
+        feedback = blocks(wrong)[0]
+        assert feedback["type"] == "feedback" and feedback["tone"] == "corrective"
+        assert feedback["markdown"] == "八折不是便宜 80%。"
+        assert "需要你读学生的话：是" in prompt(model, 1)
+        asked = await send(client, {"type": "text", "text": "系数是什么意思？"})
+        assert blocks(asked)[0]["type"] == "text"  # 提问不算作答：没有反馈块
+    agent = agent_of(app)
+    assert [(e.verdict, e.source, e.misconception) for e in agent.evidence] == [
+        ("incorrect", "agent", "m2")
+    ]
+    assert agent.ledger.record("p1").attempts == 1 and agent.ledger.wrong_attempts == 1
+    assert agent.diagnosis_text() == "把八折用在了售价上，用 128×0.8 去算标价"
+    assert agent.error_cause() == "method"
+
+
+async def test_a_confirmed_misconception_becomes_the_outcome_diagnosis(settings):
+    app, _, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[
+            decision("p2", diagnosis={"misconception": "m1", "status": "suspected"}),
+            decision(
+                "final", move="verify", diagnosis={"misconception": "m1", "status": "confirmed"}
+            ),
+        ],
+        wrapups=[{"message": "你把绝对值最小当成了数最小。", "variant": "offer"}],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS, attempt=ENTRY_A))
+        await send(client, {"type": "number", "value": "5"})
+        solved = await send(client, {"type": "choice", "key": "b"})
+        done = await send(client, {"type": "command", "command": "skip_variant"})
+    shown = [b["type"] for b in blocks(solved)]
+    assert shown[:2] == ["feedback", "text"] and "summary" in shown and "variant" in shown
+    outcome = completed(done)["outcome"]
+    assert outcome["diagnosis"] == "把“绝对值最小”当成“数最小”"
+    assert outcome["suggestedErrorCause"] == "concept"
+
+
+# ---------------------------------------------------------------- 新问题与底线
+
+
+MICRO = {
+    "phase": "strategy",
+    "question": "在数轴上，点 $3$ 到原点的距离是多少？",
+    "answer": {"kind": "number", "value": "3"},
+    "hints": ["从 0 数到 3", "数单位长度"],
+    "on_correct": "对，距离是 3。",
+}
+
+
+async def test_a_new_question_is_asked_before_the_final_check_and_counted(settings):
+    app, _, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[decision(question=MICRO, move="prerequisite", message="先用一个正数试试距离。")],
+    )
+    async with client_for(app) as client:
+        events = await start(client, body(problem=ABS, attempt=ENTRY_A))
+    assert blocks(events)[-1]["markdown"] == MICRO["question"]
+    agent = agent_of(app)
+    assert [s.id for s in agent.script.steps] == ["p1", "p2", "adaptive-1", "final"]
+    assert agent.generated == 1 and agent.ledger.current == "adaptive-1"
+    assert completed(events)["progress"]["total"] == 3  # 现出的小问题不算进度
+    assert agent.ledger.hints_used == 1  # 换到更小的问题：记一次 L1 帮助
+
+
+async def test_new_questions_that_break_a_floor_fall_back(settings):
+    gives_answer = {**MICRO, "answer": {"kind": "number", "value": "160"}}
+    leaks_answer = {
+        **MICRO,
+        "question": "标价 160 元打八折是多少钱？",
+        "answer": {"kind": "number", "value": "128"},
+    }
+    broken = {**MICRO, "answer": {"kind": "number", "value": "三"}}
+    app, _, _ = gateway(
+        settings,
+        plans=[plan()],
+        solve="160",
+        # 每种都连着两次：第一次被拒后 Agent 重新决定一次，还是不行才走降级路线
+        decide=[
+            decision(question=gives_answer, message="不该出现"),
+            decision(question=gives_answer, message="不该出现"),
+            decision(question=leaks_answer, message="不该出现"),
+            decision(question=leaks_answer, message="不该出现"),
+            decision(question=broken, message="不该出现"),
+            decision(question=broken, message="不该出现"),
+        ],
+    )
+    async with client_for(app) as client:
+        opening = await start(client, body(problem=SHIRT))
+        first = await send(client, {"type": "command", "command": "rephrase"})
+        second = await send(client, {"type": "command", "command": "dont_understand"})
+    for events in (opening, first, second):
+        assert not any("不该出现" in (b.get("markdown") or "") for b in blocks(events))
+    agent = agent_of(app)
+    assert [d["source"] for d in agent.decisions] == ["rejected", "fallback"] * 3
+    reasons = [d["reason"] for d in agent.decisions]
+    assert all("original final answer" in r for r in reasons[0:2])
+    assert all("output guards" in r for r in reasons[2:4])
+    assert all("invalid question" in r for r in reasons[4:6])
+    assert agent.generated == 0 and [s.id for s in agent.script.steps] == ["p1", "p2", "final"]
+
+
+DISGUISED = {
+    # 真实模型现出过：“先算一算四个数的绝对值，最小的是哪个？”——答案就是原题答案，学生会把同一件事答两遍
+    "phase": "solve",
+    "question": "先算一算四个数的绝对值，最小的是哪个？",
+    "answer": {
+        "kind": "choice",
+        "value": "b",
+        "choices": [{"key": "a", "text": "5"}, {"key": "b", "text": "$\\frac{1}{2}$"}],
+    },
+    "hints": ["算绝对值", "比大小"],
+    "on_correct": "对",
+}
+
+
+async def test_a_rejected_proposal_is_decided_again_with_the_reason(settings):
+    """提议没过底线、学生还什么都没看到：告诉 Agent 哪里不行，让它重新决定一次，而不是换成固定路线
+    （2026-10-17 真实评测里剩下的降级全是这种：想单独练卡住的那一步，却用了原题的数）。"""
+    app, model, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[decision(question=DISGUISED, message="来"), decision("p1", message="先看绝对值。")],
+    )
+    async with client_for(app) as client:
+        events = await start(client, body(problem=ABS, attempt=ENTRY_A))
+    assert [b["markdown"] for b in blocks(events)] == [
+        "先看绝对值。",
+        ABS_PLAN["steps"][0]["question"],
+    ]
+    agent = agent_of(app)
+    assert [d["source"] for d in agent.decisions] == ["rejected", "model"]
+    assert agent.generated == 0
+    again = str(decide_requests(model)[1].messages[1].content)
+    assert "你刚才的决定没被采用：新问题的答案就是原题的最终答案" in again
+
+
+async def test_a_proposal_rejected_twice_takes_the_fallback_route(settings):
+    app, _, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[decision(question=DISGUISED, message="来")] * 2,
+    )
+    async with client_for(app) as client:
+        events = await start(client, body(problem=ABS, attempt=ENTRY_A))
+    assert all(b["markdown"] != DISGUISED["question"] for b in blocks(events))
+    agent = agent_of(app)
+    assert [d["source"] for d in agent.decisions] == ["rejected", "fallback"]
+    assert agent.generated == 0 and "original final answer" in agent.decisions[-1]["reason"]
+
+
+async def test_a_slow_rejected_proposal_is_not_decided_again(settings, monkeypatch):
+    # 第一次决定已经花了很久（超过 RETRY_WITHIN_S）：不再让学生多等一次，直接走降级路线
+    from aigateway.tutor import agent as tutor_agent
+
+    monkeypatch.setattr(tutor_agent, "RETRY_WITHIN_S", -1.0)
+    app, _, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[decision(question=DISGUISED), decision("p1")],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS, attempt=ENTRY_A))
+    assert [d["source"] for d in agent_of(app).decisions] == ["fallback"]
+
+
+async def test_deciding_again_does_not_read_the_students_words_twice(settings):
+    disguised = {
+        "phase": "solve",
+        "question": "那么标价是多少元？",
+        "answer": {"kind": "number", "value": "160"},
+        "hints": ["设标价为 x", "列方程"],
+        "on_correct": "对",
+    }
+    read = {"kind": "answer", "verdict": "partial", "feedback": "方向对了，还差一点。"}
+    app, model, _ = gateway(
+        settings,
+        plans=[plan()],
+        solve="160",
+        decide=[
+            decision("p1"),
+            decision(question=disguised, read=read),
+            decision("p2", read=read, message="先看 128 是谁打完折的价格。"),
+        ],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=SHIRT))
+        said = await send(client, {"type": "text", "text": "打八折大概就是便宜一点吧"})
+    shown = [b["markdown"] for b in blocks(said)]
+    assert shown.count("方向对了，还差一点。") == 1 and "先看 128 是谁打完折的价格。" in shown
+    agent = agent_of(app)
+    assert [e.source for e in agent.evidence].count("agent") == 1
+    assert agent.ledger.record("p1").attempts == 1
+    again = str(decide_requests(model)[-1].messages[1].content)
+    assert "需要你读学生的话：否" in again and "本轮已经显示：方向对了，还差一点。" in again
+
+
+async def test_a_fallback_after_a_reading_follows_that_verdict(settings):
+    """2026-10-17 真实评测：Agent 读出了“部分正确”、发了反馈，接着出的新问题没过底线；
+    降级路线却说“还不能确认这一步”，和刚发的反馈自相矛盾。现在按读出的判定走。"""
+    disguised = {
+        "phase": "solve",
+        "question": "那么标价是多少元？",
+        "answer": {"kind": "number", "value": "160"},
+        "hints": ["设标价为 x", "列方程"],
+        "on_correct": "对",
+    }
+    app, _, _ = gateway(
+        settings,
+        plans=[plan()],
+        solve="160",
+        decide=[
+            decision("p1"),
+            decision(
+                question=disguised,
+                read={"kind": "answer", "verdict": "partial", "feedback": "方向对了，还差一点。"},
+            ),
+        ],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=SHIRT))
+        said = await send(client, {"type": "text", "text": "打八折大概就是便宜一点吧"})
+    shown = [b["markdown"] for b in blocks(said)]
+    assert shown[0] == "方向对了，还差一点。"
+    assert not any("还不能确认" in m for m in shown)
+    agent = agent_of(app)
+    assert agent.decisions[-1]["source"] == "fallback"
+    assert agent.ledger.current == "p1" and agent.ledger.record("p1").attempts == 1
+    assert agent.evidence[-1].source == "agent" and agent.evidence[-1].verdict == "partial"
+
+
+async def test_the_explanation_drops_questions_and_unanswered_answers_sentence_by_sentence(
+    settings,
+):
+    app, _, _ = gateway(
+        settings,
+        plans=[plan()],
+        solve="160",
+        decide=[
+            decision(
+                "p2",
+                move="explain",
+                message="打折是按标价打的。所以标价是 160 元。你觉得呢？售价比标价少。",
+            )
+        ],
+    )
+    async with client_for(app) as client:
+        events = await start(client, body(problem=SHIRT))
+    text = blocks(events)[0]
+    assert text["type"] == "text" and text["markdown"] == "打折是按标价打的。售价比标价少。"
+    deltas = "".join(
+        d["delta"] for n, d in events if n == "block_delta" and d["blockId"] == text["id"]
+    )
+    assert "160" not in deltas and "？" not in deltas  # 流式下发的也一样
+    assert agent_of(app).ledger.hints_used == 1  # explain 的讲解送达了：记一次帮助
+
+
+async def test_choosing_both_or_neither_or_an_unknown_checkpoint_falls_back(settings):
+    both = json.dumps(
+        {"move": "diagnose", "resource_id": "p1", "question": MICRO, "message": "x", "reason": "r"},
+        ensure_ascii=False,
+    )
+    app, _, _ = gateway(
+        settings,
+        plans=[plan()],
+        solve="160",
+        decide=[
+            both,
+            both,
+            decision(None, message="什么也没选"),
+            decision(None, message="什么也没选"),
+            decision("p9"),
+            decision("p9"),
+            "这不是 JSON",  # 输出里根本没有决定：也让它重新写一次
+            "这不是 JSON",
+            decision("p1", move="lecture"),
+            decision("p1", move="lecture"),
+        ],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=SHIRT))
+        for _ in range(4):
+            events = await send(client, {"type": "command", "command": "rephrase"})
+            assert completed(events)["awaiting"]["kind"] in ("choice", "number")
+    agent = agent_of(app)
+    assert [d["source"] for d in agent.decisions] == ["rejected", "fallback"] * 5
+
+
+async def test_without_a_light_model_the_fallback_route_still_teaches(settings):
+    app, _, _ = gateway(settings, plans=[plan()], solve="160", light=False)
+    async with client_for(app) as client:
+        opening = await start(client, body(problem=SHIRT))
+        assert blocks(opening)[-1]["markdown"] == "打八折是按标价的多少来卖？"
+        right = await send(client, {"type": "choice", "key": "a"})
+        assert blocks(right)[0]["tone"] == "positive"
+        assert "系数" in blocks(right)[-1]["markdown"]  # 下一个没做过的检查点
+        said = await send(client, {"type": "text", "text": "我觉得是零点八"})
+        assert "用选项、数字来回答" in blocks(said)[0]["markdown"]
+        wrong = await send(client, {"type": "number", "value": "8"})
+        wrong = await send(client, {"type": "number", "value": "0.2"})
+        assert any("给我提示" in b["markdown"] for b in blocks(wrong) if b["type"] == "feedback")
+    assert agent_of(app).ledger.wrong_attempts == 2
+
+
+async def test_decision_budget_caps_the_model_calls(settings, monkeypatch):
+    from aigateway.tutor import agent as agent_module
+
+    monkeypatch.setattr(agent_module, "MAX_DECISIONS", 1)
+    app, model, _ = gateway(
+        settings, plans=[plan()], solve="160", decide=[decision("p1"), decision("p2")]
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=SHIRT))
+        await send(client, {"type": "command", "command": "rephrase"})
+    assert len(decide_requests(model)) == 1
+    assert agent_of(app).decisions[-1]["source"] == "fallback"
+
+
+async def test_commands_go_to_the_agent_but_the_variant_stays_independent(settings):
+    app, model, _ = gateway(
+        settings,
+        plans=[plan()],
+        solve="160",
+        decide=[
+            decision("final", move="verify"),
+            decision("p1", move="explain", message="换个说法。"),
+        ],
+        wrapups=[{"message": "", "variant": "offer"}],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=SHIRT))
+        explained = await send(client, {"type": "command", "command": "dont_understand"})
+        assert (
+            "我不懂这一步" in prompt(model, 1) and blocks(explained)[0]["markdown"] == "换个说法。"
+        )
+        await send(client, {"type": "command", "command": "i_solved_it"})
+        await send(client, {"type": "number", "value": "160"})
+        in_variant = await send(client, {"type": "command", "command": "rephrase"})
+        assert "独立完成" in blocks(in_variant)[0]["markdown"]
+    assert len(decide_requests(model)) == 2
+
+
+async def test_a_generated_choice_variant_reaches_the_client_with_its_options_once(settings):
+    # 同类题的选项只有 options 这一个来源：题目卡的选项列表和答题模块的选项是同一份，题干里不带选项
+    # （真机上出现过题干内嵌一遍、列表又一遍：docs/tech/agent-harness.md「选项只写一次」）
+    variant = {
+        "answer": {"kind": "choice", "value": "b"},
+        "options": ["$120$ 元", "$135$ 元"],
+        "stem": "一双鞋原价 150 元，打九折后的售价是（　　）",
+        "question": "选出这双鞋的售价",
+        "solution_steps": ["九折就是乘以 0.9", "$150 \\times 0.9 = 135$"],
+    }
+    shown = [("a", "$120$ 元"), ("b", "$135$ 元")]
+    app, _, _ = gateway(
+        settings,
+        plans=[plan(variant=variant)],
+        solve="160",
+        decide=[decision("final", move="verify")],
+        wrapups=[{"message": "", "variant": "offer"}],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=SHIRT))
+        solved = await send(client, {"type": "number", "value": "160"})
+        card = next(b for b in blocks(solved) if b["type"] == "variant")
+        assert "A." not in card["problem"]["stem"] and "120" not in card["problem"]["stem"]
+        assert [(o["key"], o["text"]) for o in card["problem"]["options"]] == shown
+        awaiting = completed(solved)["awaiting"]
+        assert awaiting["kind"] == "choice"
+        assert [(c["key"], c["text"]) for c in awaiting["choices"]] == shown
+        done = await send(client, {"type": "choice", "key": "b"})
+    assert completed(done)["outcome"]["variantOutcome"]["correct"]
+
+
+async def test_multi_part_finals_must_all_be_answered(settings):
+    problem = {**SHIRT, "stem": "（1）这件衬衫的标价是多少元？（2）打折后便宜了多少元？"}
+    app, _, _ = _two_part_gateway(
+        settings,
+        decide=[decision("final-2", move="verify"), decision("final-1", move="verify")],
+    )
+    async with client_for(app) as client:
+        opening = await start(client, body(problem=problem))
+        assert "第（2）问" in blocks(opening)[-1]["markdown"]
+        part = await send(client, {"type": "number", "value": "32"})
+        assert "outcome" not in completed(part)
+        assert "第（1）问" in blocks(part)[-1]["markdown"]
+        done = await send(client, {"type": "number", "value": "160"})
+    assert completed(done)["outcome"]["solved"] is True
+
+
+async def test_one_typed_message_can_answer_every_part(settings):
+    """评测里学生把两问写在一句话里，以前被要求逐问再去答题区交：现在一句话核对完所有小问。"""
+    problem = {**SHIRT, "stem": "（1）这件衬衫的标价是多少元？（2）打折后便宜了多少元？"}
+    right = {"verdict": "correct", "confidence": 0.9, "feedback": "对"}
+    app, model, _ = _two_part_gateway(
+        settings, decide=[decision("final-1", move="verify")], checks=[right, right]
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=problem))
+        done = await send(client, {"type": "text", "text": "（1）标价是160元；（2）便宜了32元。"})
+    assert completed(done)["outcome"]["solved"] is True
+    assert len(decide_requests(model)) == 1
+    checked = {e.resource_id: (e.verdict, e.source) for e in agent_of(app).evidence}
+    assert checked == {"final-1": ("correct", "check"), "final-2": ("correct", "check")}
+
+
+async def test_a_typed_answer_to_one_part_moves_on_to_the_other(settings):
+    problem = {**SHIRT, "stem": "（1）这件衬衫的标价是多少元？（2）打折后便宜了多少元？"}
+    right = {"verdict": "correct", "confidence": 0.9, "feedback": "对"}
+    app, model, _ = _two_part_gateway(
+        settings,
+        decide=[decision("final-1", move="verify"), decision("final-2", move="verify")],
+        checks=[right, right],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=problem))
+        part = await send(client, {"type": "text", "text": "（1）标价是160元。"})
+        assert "outcome" not in completed(part)
+        assert "第（2）问" in blocks(part)[-1]["markdown"]
+        # 第二问没出现在第一句话里：只核对了一问（一次核对调用）
+        assert len([r for r in model.requests if CHECK_KEY in str(r.messages[0].content)]) == 1
+        done = await send(client, {"type": "text", "text": "便宜了 32 元"})
+    assert completed(done)["outcome"]["solved"] is True
+
+
+# ---------------------------------------------------------------- 流式与中断
+
+
+class Gate:
+    """在模型写完 message 之后停住，直到放行：看学生是不是在模型写完之前就看到了话和这一问。"""
+
+    def __init__(self, reply: str, split: str):
+        self.name = "test:light"
+        head, tail = reply.split(split, 1)
+        self.parts = [head + split, tail]
+        self.release = asyncio.Event()
+        self.requests = []
+
+    async def stream(self, request):
+        from aigateway.harness.models import TextDelta, Usage
+
+        self.requests.append(request)
+        yield TextDelta(self.parts[0])
+        await self.release.wait()
+        yield TextDelta(self.parts[1])
+        yield Usage(prompt_tokens=1, completion_tokens=1)
+
+
+async def test_the_student_sees_the_words_and_the_question_before_the_model_finishes(settings):
+    reply = decision("p1", message="先想想八折的意思。", reason="依据入口作答，先确认折扣概念")
+    gate = Gate(reply, '"reason"')
+    reasoning = ScriptedModel(
+        {
+            PLAN_KEY: [json.dumps(SHIRT_PLAN, ensure_ascii=False)],
+            SOLVE_KEY: [json.dumps({"final_answer": "x", "final_value": "160"})],
+        }
+    )
+    app = create_app(
+        settings, router=ModelRouter({Tier.light: [gate], Tier.reasoning: [reasoning]})
+    )
+    service = app.state.container.tutor
+    from aigateway.protocol.tutor import StartSessionRequest
+
+    token = client_label.set("dev")
+    try:
+        seen = []
+        async with aclosing(
+            service.start(StartSessionRequest.model_validate(body(problem=SHIRT)))
+        ) as stream:
+            async for event in stream:
+                seen.append(event.event)
+                if event.event == "block_completed" and event.block.type == "question":
+                    assert not gate.release.is_set()  # 模型还没写完 reason，这一问已经摆出来了
+                    gate.release.set()
+        assert seen[-1] == "turn_completed"
+        assert service.session("s1").decisions[-1]["reason"] == "依据入口作答，先确认折扣概念"
+    finally:
+        client_label.reset(token)
+
+
+async def test_a_decision_that_never_becomes_ready_times_out_into_the_fallback(
+    settings, monkeypatch
+):
+    from aigateway.tutor import turn as turn_module
+
+    monkeypatch.setattr(turn_module, "DECISION_TIMEOUT_S", 0.05)
+    gate = Gate(decision("p1"), '"move"')
+    reasoning = ScriptedModel(
+        {
+            PLAN_KEY: [json.dumps(SHIRT_PLAN, ensure_ascii=False)],
+            SOLVE_KEY: [json.dumps({"final_answer": "x", "final_value": "160"})],
+        }
+    )
+    app = create_app(
+        settings, router=ModelRouter({Tier.light: [gate], Tier.reasoning: [reasoning]})
+    )
+    async with client_for(app) as client:
+        events = await start(client, body(problem=SHIRT))
+    assert completed(events)["awaiting"]["kind"] == "choice"
+    assert agent_of(app).decisions[-1]["source"] == "fallback"
+    assert "timed out" in agent_of(app).decisions[-1]["reason"]
+
+
+async def test_stopping_mid_reply_rolls_the_turn_back(settings):
+    app, _, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[decision("p2"), decision("final", move="verify")],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS))
+    service = app.state.container.tutor
+    token = client_label.set("dev")
+    try:
+        before = service.session("s1").snapshot()
+        async with aclosing(service.send("s1", ChoiceInput(key="a"), "x")) as stream:
+            async for event in stream:
+                if event.event == "block_completed":
+                    await service.cancel("s1")
+        after = service.session("s1").snapshot()
+        assert (
+            after["evidence"] == before["evidence"]
+            and after["ledger"]["steps"] == before["ledger"]["steps"]
+        )
+    finally:
+        client_label.reset(token)
+
+
+async def test_wrapup_failure_still_closes_the_lesson_with_the_prepared_card(settings):
+    app, model, _ = gateway(
+        settings, plans=[plan()], solve="160", decide=[decision("final", move="verify")]
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=SHIRT))
+        solved = await send(client, {"type": "number", "value": "160"})
+    assert [b["type"] for b in blocks(solved)] == ["feedback", "summary", "variant", "question"]
+    assert agent_of(app).wrapup["source"] == "fallback"
+    assert any(WRAPUP_KEY in r.messages[0].content for r in model.requests)

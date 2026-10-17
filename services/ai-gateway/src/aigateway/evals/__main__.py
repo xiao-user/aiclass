@@ -22,7 +22,7 @@ from ..harness.models import ModelRouter
 from ..harness.models.base import Tier
 from ..harness.tools import MATH_TOOLS, ToolRegistry
 from ..ops import UsageMeter
-from ..tutor.skills import knowledge_catalog_text
+from ..tutor.authoring import knowledge_catalog_text
 from .cases import load_cases, pick
 from .runner import CaseResult, evaluate
 

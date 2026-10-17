@@ -5,7 +5,8 @@
 - 填空 / 解答题（答案是一个数）：AI 等的是数字，答错有反馈、答对能走完
 - 带配图的题：配图交给模型（备课、独立求解）；客户端没带图时也以题库的为准
 
-模型用脚本假模型：备课结果直接按题库的标准答案拼出来（选择题的最后一步就是题目的选项）。
+模型用脚本假模型：备课结果直接按题库的标准答案拼出来；最终核对由程序生成（选择题就是题目的选项）。
+没有轻档模型：讲题走降级路线，流程确定。
 用的是仓库里真实的题库文件，不拷贝题目内容；题库文件不在（比如只拉了代码）就跳过。
 """
 
@@ -54,29 +55,29 @@ def sample() -> list[BankEntry]:
 
 
 def plan_for(entry: BankEntry) -> dict:
-    """按标准答案拼出的备课结果：一步到位的最后一步。"""
+    """按标准答案拼出的教研分析：一个教学检查点，答案就是标准答案（最终核对由程序生成）。"""
     ref = entry.reference
-    problem = entry.problem
-    if ref.kind == "choice":
-        answer = {
-            "kind": "choice",
-            "value": ref.value,
-            "choices": [{"key": o.key, "text": o.text} for o in problem.options],
-        }
-    else:
-        answer = {"kind": ref.kind, "value": ref.value}
     return {
+        "final_answer": f"答案是 {ref.value}",
+        "answers": [{"kind": ref.kind, "value": ref.value}],
+        "misconceptions": [],
         "steps": [
             {
-                "phase": "answer",
-                "question": "最后一步：这道题的结果是什么？",
-                "answer": answer,
-                "hints": ["先看清已知条件。", "把条件代入公式。"],
-                "on_correct": "完全正确！",
+                "phase": "strategy",
+                "question": "先想清楚：这道题要求的是什么？",
+                "answer": {
+                    "kind": "choice",
+                    "value": "a",
+                    "choices": [
+                        {"key": "a", "text": "题目问的那个量"},
+                        {"key": "b", "text": "别的"},
+                    ],
+                },
+                "hints": ["先看清已知条件。", "找到题目问的量。"],
+                "on_correct": "对。",
             }
         ],
-        "final_answer": f"答案是 {ref.value}",
-        "final_value": ref.value,
+        "final_hints": ["先看清已知条件。", "把条件代入公式。"],
         "summary_title": "小结",
         "method_points": ["看清条件，再动手"],
     }
@@ -84,14 +85,11 @@ def plan_for(entry: BankEntry) -> dict:
 
 def app_for(settings, entry: BankEntry):
     reasoning = ScriptedModel(
-        {"讲题脚本": [json.dumps(plan_for(entry), ensure_ascii=False)], "独立解出": []},
+        {"教研分析": [json.dumps(plan_for(entry), ensure_ascii=False)], "独立解出": []},
         name="test:reasoning",
     )
     config = settings.model_copy(update={"bank_dir": BANK_DIR})
-    judge = ScriptedModel(
-        [json.dumps({"verdict": "correct", "confidence": 0.95, "feedback": ""})], name="test:judge"
-    )
-    app = create_app(config, router=ModelRouter({Tier.reasoning: [reasoning], Tier.light: [judge]}))
+    app = create_app(config, router=ModelRouter({Tier.reasoning: [reasoning]}))
     return app, reasoning
 
 
@@ -128,8 +126,8 @@ async def test_real_problem_plays_through_by_its_structure(settings, entry):
     problem, ref = entry.problem, entry.reference
     async with client_for(app) as client:
         opening = parse_sse((await client.post("/v1/tutor/sessions", json=start_body(entry))).text)
-        assert completed(opening)["awaiting"]["kind"] == "text"  # 先说说已知和所求
-        events = await turn(client, {"type": "text", "text": "已知题目里的条件，求最后的结果"})
+        assert completed(opening)["awaiting"]["kind"] == "choice"  # 教学检查点
+        events = await turn(client, {"type": "command", "command": "i_solved_it"})
         awaiting = completed(events)["awaiting"]
 
         kind = awaiting["kind"]
@@ -167,5 +165,5 @@ async def test_real_problem_plays_through_by_its_structure(settings, entry):
         assert outcome["solved"] is True
 
     # 带配图的题：备课时模型收到的是带图的消息
-    plan_request = next(r for r in model.requests if "讲题脚本" in r.messages[0].content)
+    plan_request = next(r for r in model.requests if "教研分析" in r.messages[0].content)
     assert any(m.has_images for m in plan_request.messages) == bool(problem.figures)

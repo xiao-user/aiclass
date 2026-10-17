@@ -1,7 +1,7 @@
 """Harness：运行技能的统一入口。
 
 - run()：结构化输出。模型可以调用技能声明的工具；输出按 Pydantic 模型校验，不合格时把错误告诉模型让它修一次
-- stream_blocks()：内容块流。边生成边解析，按句过策略后才放出
+- stream_object()：同样的结构化输出，但边生成边读：字段一写完就交出，文字字段逐段交出；不带工具、不修复
 所有运行都留下追踪记录。
 """
 
@@ -10,14 +10,13 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
+from contextlib import aclosing
 from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from .blocks import BlockCodec, BlockEvent, BlockStreamParser, GuardHit, SentenceGate
 from .execution import RuntimePolicyError, current_execution
-from .guards import GuardContext
 from .models.base import (
     ChatMessage,
     ChatModel,
@@ -30,10 +29,11 @@ from .models.base import (
     Usage,
 )
 from .models.router import ModelRouter
+from .objects import ObjectEvent, ObjectStreamParser, drop_trailing_commas
 from .progress import activity
 from .skill import Skill
 from .tools.base import ToolRegistry
-from .tracing import Trace
+from .tracing import Trace, record_usage
 
 log = logging.getLogger(__name__)
 
@@ -60,16 +60,9 @@ class Harness:
     async def run(self, skill: Skill[In, Out], data: In, *, trace: Trace | None = None) -> Out:
         if scope := current_execution():
             scope.skill(skill.name)
-        assert skill.output is not None, f"{skill.name} 没有声明输出结构"
         trace = trace or Trace(skill.name)
         model = self._model(skill, trace)
-        schema = json.dumps(skill.output.model_json_schema(), ensure_ascii=False)
-        messages = [
-            ChatMessage.system(
-                f"{skill.system_prompt()}\n\n只输出一个 JSON 对象，符合以下 JSON Schema：\n{schema}"
-            ),
-            *skill.build_messages(data),
-        ]
+        messages = _structured_messages(skill, data)
         tools = self.tools.specs(skill.tools) if skill.tools else None
         repairs = 0
         try:
@@ -103,7 +96,7 @@ class Harness:
                 try:
                     with activity(skill.name, "validation"):
                         output = skill.output.model_validate_json(
-                            _fix_latex_escapes(_strip_fence(text))
+                            _fix_latex_escapes(_strip_fence(drop_trailing_commas(text)))
                         )
                 except ValidationError as error:
                     trace.event("step", "invalid_output", errors=str(error)[:500])
@@ -111,12 +104,7 @@ class Harness:
                         raise SkillError(f"{skill.name}: invalid output") from error
                     repairs += 1
                     messages.append(ChatMessage(role="assistant", content=text))
-                    messages.append(
-                        ChatMessage.user(
-                            f"上面的输出不符合要求：{error.errors(include_url=False)}。"
-                            "请只输出修正后的 JSON。"
-                        )
-                    )
+                    messages.append(ChatMessage.user(_repair_request(error)))
                     continue
                 trace.finish()
                 return output
@@ -128,52 +116,55 @@ class Harness:
                 raise
             raise SkillError(f"{skill.name}: {error}") from error
 
-    # ------------------------------------------------------------ 内容块流
-
-    async def stream_blocks(
+    async def stream_object(
         self,
         skill: Skill[In, BaseModel],
         data: In,
         *,
-        id_prefix: str,
-        guard_context: GuardContext,
-        codec: BlockCodec,
+        stream_strings: Collection[str] = (),
         trace: Trace | None = None,
-    ) -> AsyncIterator[BlockEvent]:
-        """产出 BlockOpened / BlockText / BlockClosed / BlockRejected。策略命中记录在追踪里。"""
+    ) -> AsyncIterator[ObjectEvent]:
+        """结构化输出的流式读取：每个字段一写完就交出（`FieldDone`），`stream_strings` 里的文字字段
+        还逐段交出（`FieldDelta`），不等整个对象写完。提示、预算、活动、追踪和 `run()` 一样。
+
+        不带工具，也不做修复重试：输出不合格就抛错（`SkillError`）或只交出读到的那些字段，
+        由调用方决定怎么办——学生正在等，重写一遍的代价比降级大。对象合不合格（字段缺不缺、
+        各字段之间对不对）也由调用方按 `skill.output` 自己校验。"""
         if scope := current_execution():
             scope.skill(skill.name)
             scope.charge(model_calls=1, output_tokens=skill.max_tokens)
         trace = trace or Trace(skill.name)
         model = self._model(skill, trace)
-        messages = [ChatMessage.system(skill.system_prompt()), *skill.build_messages(data)]
-        parser = BlockStreamParser(id_prefix, codec)
-        gate = SentenceGate(skill.guards, guard_context, codec)
         request = ChatRequest(
-            messages=messages,
+            messages=_structured_messages(skill, data),
             temperature=skill.temperature,
             max_tokens=skill.max_tokens,
+            json_mode=True,
             reasoning_effort=skill.reasoning_effort,
         )
+        parser = ObjectStreamParser(stream_strings)
+        closed = False
         try:
             with activity(skill.name, "model"), trace.span("model", model.name) as span:
-                async for chunk in model.stream(request):
-                    if isinstance(chunk, TextDelta):
-                        for event in parser.feed(chunk.text):
-                            for out in gate.process(event):
-                                if isinstance(out, GuardHit):
-                                    trace.event("guard", out.guard, reason=out.reason)
-                                else:
-                                    yield out
-                    elif isinstance(chunk, Usage):
-                        span.attrs["tokens"] = [chunk.prompt_tokens, chunk.completion_tokens]
-                for event in parser.close():
-                    for out in gate.process(event):
-                        if isinstance(out, GuardHit):
-                            trace.event("guard", out.guard, reason=out.reason)
-                        else:
-                            yield out
-            trace.finish()
+                try:
+                    async with aclosing(model.stream(request)) as stream:
+                        async for chunk in stream:
+                            if isinstance(chunk, TextDelta):
+                                try:
+                                    events = parser.feed(chunk.text)
+                                except ValueError as error:
+                                    raise SkillError(
+                                        f"{skill.name}: invalid output ({error})"
+                                    ) from error
+                                for event in events:
+                                    yield event
+                            elif isinstance(chunk, Usage):
+                                record_usage(span, chunk)
+                except GeneratorExit:
+                    # 调用方不要后面的字段了（例如只差一个记账用的字段，等得太久）：不是失败，
+                    # 只是不再读下去；模型那一头随 aclosing 一起断开
+                    closed = True
+            trace.finish("closed" if closed else "ok")
         except BaseException as error:
             trace.finish(f"error: {error!r}")
             raise
@@ -215,9 +206,20 @@ class Harness:
                 elif isinstance(chunk, ToolCallsReady):
                     calls.extend(chunk.calls)
                 elif isinstance(chunk, Usage):
-                    span.attrs["tokens"] = [chunk.prompt_tokens, chunk.completion_tokens]
+                    record_usage(span, chunk)
             span.attrs["model"] = model.name
         return "".join(parts), calls
+
+
+def _structured_messages(skill: Skill, data: object) -> list[ChatMessage]:
+    """结构化输出的提示：技能的指令 + 输出结构（JSON Schema）+ 技能自己组织的消息。"""
+    schema = json.dumps(skill.output.model_json_schema(), ensure_ascii=False)
+    return [
+        ChatMessage.system(
+            f"{skill.system_prompt()}\n\n只输出一个 JSON 对象，符合以下 JSON Schema：\n{schema}"
+        ),
+        *skill.build_messages(data),
+    ]
 
 
 def _without_tools(messages: list[ChatMessage]) -> list[ChatMessage]:
@@ -240,6 +242,33 @@ def _without_tools(messages: list[ChatMessage]) -> list[ChatMessage]:
         )
     )
     return rewritten
+
+
+_POSITION = re.compile(r"line (\d+) column (\d+)")
+
+
+def _repair_request(error: ValidationError) -> str:
+    """带着错误让模型改。JSON 语法错误只给出错位置附近的一小段，不把整份输出再贴一遍：pydantic 的错误里
+    `input` 是整份文本，模型照着重抄，常把同一处错误原样抄回来（2026-10-17 一次备课三次都错在同一处）。
+    位置是按 UTF-8 字节数的（一个汉字 3 个字节），要换算成字符。"""
+    problems: list[object] = []
+    for item in error.errors(include_url=False):
+        if item.get("type") != "json_invalid":
+            problems.append(item)
+            continue
+        text, message = str(item.get("input", "")), str(item.get("msg", ""))
+        found = _POSITION.search(message)
+        if found is None:
+            problems.append(message)
+            continue
+        lines = text.encode("utf-8").split(b"\n")
+        line, column = int(found.group(1)), int(found.group(2))
+        offset = sum(len(b) + 1 for b in lines[: line - 1]) + column - 1
+        at = len(text.encode("utf-8")[:offset].decode("utf-8", errors="ignore"))
+        problems.append(
+            f"{message}；出错的地方在这里：「{text[max(0, at - 80) : at]}⟨这里⟩{text[at : at + 40]}」"
+        )
+    return f"上面的输出不符合要求：{problems}。请只输出修正后的完整 JSON。"
 
 
 _ESCAPE = re.compile(r"\\([\s\S])")

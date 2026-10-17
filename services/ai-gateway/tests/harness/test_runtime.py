@@ -4,9 +4,7 @@ from dataclasses import replace
 import pytest
 from pydantic import BaseModel
 
-from aigateway.education.guards import AnswerLeakGuard, GuardContext, ProtectedAnswer
 from aigateway.harness import Harness, Skill, SkillError
-from aigateway.harness.blocks import BlockClosed
 from aigateway.harness.models import (
     ChatMessage,
     ModelRouter,
@@ -15,9 +13,10 @@ from aigateway.harness.models import (
     ScriptedReply,
     Tier,
     ToolCall,
+    Usage,
 )
 from aigateway.harness.tools import MATH_TOOLS, ToolRegistry
-from aigateway.tutor.blocks import TUTOR_CODEC
+from aigateway.harness.tracing import Trace
 
 
 class Answer(BaseModel):
@@ -60,6 +59,20 @@ async def test_run_ignores_extra_characters_after_the_json():
     assert result.value == "96"
 
 
+async def test_run_accepts_a_trailing_comma_instead_of_rewriting_everything():
+    # 2026-10-17 真实评测：备课的 JSON 末尾写成 `…"}, }`，整份重写多等了 33 秒。只给一次回复
+    model = ScriptedModel(['{"value": "a, }", "reason": "列表 [1, 2,] 不在字符串外",}'])
+    result = await harness_with(model).run(SOLVE, "题目")
+    assert result == Answer(value="a, }", reason="列表 [1, 2,] 不在字符串外")
+
+
+async def test_trailing_commas_are_dropped_only_outside_strings():
+    from aigateway.harness.objects import drop_trailing_commas
+
+    raw = r'{"a": [1, 2,], "b": {"c": "x,}", "d": "\\",},}'  # "d" 是一个反斜杠
+    assert drop_trailing_commas(raw) == r'{"a": [1, 2], "b": {"c": "x,}", "d": "\\"}}'
+
+
 async def test_run_keeps_latex_when_the_model_writes_single_backslashes():
     # 真实模型把 \frac 写成单个反斜杠：JSON 里 \f 是换页，学生会看到 "rac{1}{3}"；\times \triangle 同理
     written = r"$\frac{1}{3}+\frac{1}{6}$、$80 \times 0.8$、$\triangle$、$\right)$、$\beta$"
@@ -82,6 +95,17 @@ async def test_run_repairs_invalid_output_once():
     assert "不符合要求" in model.requests[1].messages[-1].content
 
 
+async def test_a_json_syntax_error_is_shown_where_it_is_not_as_the_whole_output():
+    # 整份输出再贴回去，模型会照抄、把同一处错原样抄回来；只给出错位置附近（位置按字节，汉字要换算）
+    filler = "开头的一大段说明" * 40
+    broken = '{"value": "' + filler + '", "reason": "九十六",, "extra": 1}'
+    model = ScriptedModel([broken, '{"value": "96", "reason": "修正"}'])
+    await harness_with(model).run(SOLVE, "题目")
+    repair = model.requests[1].messages[-1].content
+    assert '"reason": "九十六",⟨这里⟩, "extra": 1}' in repair
+    assert filler not in repair and len(repair) < 400
+
+
 async def test_run_gives_up_after_second_invalid_output():
     model = ScriptedModel(["not json", "still not json"])
     with pytest.raises(SkillError):
@@ -100,36 +124,6 @@ async def test_fallback_model_used_when_primary_fails_before_first_chunk():
     backup = ScriptedModel(['{"value": "1", "reason": "r"}'], name="b:backup")
     harness = Harness(ModelRouter({Tier.reasoning: [broken, backup]}), ToolRegistry(MATH_TOOLS))
     assert (await harness.run(SOLVE, "题目")).value == "1"
-
-
-RESPOND = Skill[str, BaseModel](
-    name="test.respond",
-    tier=Tier.light,
-    instructions="回应学生。",
-    build_messages=lambda text: [ChatMessage.user(text)],
-    guards=(AnswerLeakGuard(),),
-)
-
-
-async def test_stream_blocks_applies_guards():
-    model = ScriptedModel(
-        ['<block type="hint" level="1">想想售价和标价的关系。标价是 120 元。</block>'],
-        name="x:light",
-    )
-    events = [
-        e
-        async for e in harness_with(model, Tier.light).stream_blocks(
-            RESPOND,
-            "我不懂",
-            codec=TUTOR_CODEC,
-            id_prefix="t9",
-            guard_context=GuardContext(protected=[ProtectedAnswer("final", ("120",))]),
-        )
-    ]
-    block = next(e.block for e in events if isinstance(e, BlockClosed))
-    assert block.level == 1
-    assert "120" not in block.markdown
-    assert block.markdown.startswith("想想售价和标价的关系。")
 
 
 async def test_last_step_takes_the_tools_away_and_asks_for_the_final_answer():
@@ -200,3 +194,104 @@ async def test_skill_effort_override_reaches_model_without_changing_other_skills
     await harness.run(SOLVE, "整题")
     assert model.requests[0].reasoning_effort == "low"
     assert model.requests[1].reasoning_effort is None
+
+
+async def test_model_span_records_thinking_cache_and_first_chunk_when_the_provider_reports_them():
+    reported = Usage(
+        2900,
+        160,
+        reasoning_tokens=120,
+        cached_tokens=0,
+        first_chunk_ms=900.0,
+        first_content_ms=2600.5,
+    )
+    model = ScriptedModel([ScriptedReply(text='{"value": "96", "reason": "ok"}', usage=reported)])
+    trace = Trace("test.solve")
+    await harness_with(model).run(SOLVE, "题目", trace=trace)
+    span = next(s for s in trace.spans if s.kind == "model")
+    assert span.attrs["tokens"] == [2900, 160]
+    assert span.attrs["usage"] == {
+        "reasoning": 120,
+        "cached": 0,
+        "first_chunk_ms": 900.0,
+        "first_content_ms": 2600.5,
+    }
+
+
+async def test_model_span_has_no_usage_detail_when_the_provider_reports_none():
+    # 只报告输入输出的服务商：日志里不多出一个空的 usage
+    model = ScriptedModel(['{"value": "96", "reason": "ok"}'])
+    trace = Trace("test.solve")
+    await harness_with(model).run(SOLVE, "题目", trace=trace)
+    span = next(s for s in trace.spans if s.kind == "model")
+    assert span.attrs["tokens"][0] == 10 and "usage" not in span.attrs
+
+
+class GatedModel:
+    """一次回复分成两段：第二段要等测试放行才发，用来证明第一段的字段已经交出来了。"""
+
+    name = "gated:test"
+
+    def __init__(self, first: str, second: str) -> None:
+        self.first, self.second = first, second
+        self.release = asyncio.Event()
+        self.requests = []
+
+    async def stream(self, request):
+        from aigateway.harness.models import TextDelta
+
+        self.requests.append(request)
+        yield TextDelta(self.first)
+        await self.release.wait()
+        yield TextDelta(self.second)
+        yield Usage(prompt_tokens=10, completion_tokens=20)
+
+
+async def test_stream_object_hands_over_fields_before_the_model_is_done():
+    from aigateway.harness.objects import FieldDelta, FieldDone, FieldStarted
+
+    model = GatedModel('{"value": "96", "reason": "', '先乘 1.2。"}')
+    stream = harness_with(model).stream_object(SOLVE, "售价是多少？", stream_strings=("reason",))
+    first = [await anext(stream), await anext(stream)]
+    assert first == [FieldStarted("value"), FieldDone("value", "96")]
+    assert not model.release.is_set()  # 模型还没写完，value 已经在手里
+    model.release.set()
+    rest = [event async for event in stream]
+    assert FieldDone("reason", "先乘 1.2。") in rest
+    assert "".join(e.text for e in rest if isinstance(e, FieldDelta)) == "先乘 1.2。"
+
+
+async def test_stream_object_sends_the_same_prompt_as_run_and_asks_for_json():
+    streamed, plain = (
+        ScriptedModel(['{"value": "1", "reason": "r"}']),
+        ScriptedModel(['{"value": "1", "reason": "r"}']),
+    )
+    _ = [event async for event in harness_with(streamed).stream_object(SOLVE, "q")]
+    await harness_with(plain).run(SOLVE, "q")
+    assert streamed.requests[0].messages == plain.requests[0].messages
+    assert streamed.requests[0].json_mode is True
+
+
+async def test_stream_object_records_the_model_span_and_finishes_the_trace():
+    model = ScriptedModel([ScriptedReply(text='{"value": "1", "reason": "r"}', usage=Usage(7, 9))])
+    trace = Trace("test.solve")
+    _ = [event async for event in harness_with(model).stream_object(SOLVE, "q", trace=trace)]
+    span = next(s for s in trace.spans if s.kind == "model")
+    assert span.attrs["tokens"] == [7, 9]
+    assert trace.outcome == "ok"
+
+
+async def test_stream_object_stops_cleanly_when_the_caller_stops_reading():
+    model = GatedModel('{"value": "96", ', '"reason": "x"}')
+    trace = Trace("test.solve")
+    stream = harness_with(model).stream_object(SOLVE, "q", trace=trace)
+    event = await anext(stream)
+    assert event.key == "value"
+    await stream.aclose()
+    assert trace.outcome == "closed"
+
+
+async def test_stream_object_raises_skill_error_on_a_malformed_object():
+    model = ScriptedModel(['{"value" "96"}'])
+    with pytest.raises(SkillError, match="invalid output"):
+        _ = [event async for event in harness_with(model).stream_object(SOLVE, "q")]

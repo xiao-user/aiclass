@@ -1,32 +1,27 @@
-"""讲题接口：走完整的 HTTP + SSE。"""
+"""讲题接口：完整的 HTTP + SSE（没有模型时：题库示例题的教研脚本 + 降级路线）。"""
 
-import copy
-import json
+import asyncio
+from contextlib import aclosing
 
 import pytest
 
-from aigateway.harness.models import ModelRouter, ScriptedModel, Tier
+from aigateway.harness.models import ModelRouter
 from aigateway.main import create_app
-from aigateway.protocol.tutor import HintRequestInput
+from aigateway.ops.context import client_label
+from aigateway.protocol.tutor import HintRequestInput, NumberInput
 
+from ..tutor_kit import DISCOUNT, body
 from .helpers import blocks, client_for, completed, parse_sse
-
-DISCOUNT = {
-    "id": "demo-discount",
-    "stem": "某商店将进价为 80 元的商品按标价的八折出售，仍可获利 $20\\%$。求该商品的标价是多少元？",
-}
 
 
 def start_body(session_id="s1", problem=DISCOUNT, strictness="standard"):
-    return {
-        "sessionId": session_id,
-        "problem": problem,
-        "context": {"grade": "grade7", "textbook": "pep", "hintStrictness": strictness},
-    }
+    return body(session_id, problem, strictness=strictness)
 
 
-async def turn(client, session_id, payload):
-    response = await client.post(f"/v1/tutor/sessions/{session_id}/turns", json={"input": payload})
+async def turn(client, session_id, payload, event_id=None):
+    response = await client.post(
+        f"/v1/tutor/sessions/{session_id}/turns", json={"input": payload, "eventId": event_id}
+    )
     assert response.status_code == 200
     return parse_sse(response.text)
 
@@ -47,234 +42,148 @@ async def test_bank_problem_streams_protocol_events(offline_app):
     assert "block_started" in names and "block_delta" in names
     started = events[0][1]
     assert started["turnId"] == "s1-t1" and started["status"] == "正在看题…"
-    # 与客户端 TutorEvent / TutorBlock 的 JSON 字段一致
     question = next(b for b in blocks(events) if b["type"] == "question")
     assert set(question) == {"type", "id", "markdown"}
     done = completed(events)
     assert done["awaiting"]["kind"] == "choice"
     assert done["hint"] == {"usedLevel": 0, "nextLevel": 1, "available": True}
+    assert done["progress"] == {"done": 0, "total": 4}
 
 
-async def test_full_conversation_and_answer_protection(offline_app):
+async def test_answers_get_feedback_right_away_with_the_tone_the_client_sounds(offline_app):
     async with client_for(offline_app) as client:
         await client.post("/v1/tutor/sessions", json=start_body())
-        assert (
-            completed(await turn(client, "s1", {"type": "choice", "key": "b"}))["phase"]
-            == "strategy"
-        )
-        wrong = await turn(client, "s1", {"type": "number", "value": "64"})
-        feedback = next(b for b in blocks(wrong) if b["type"] == "feedback")
-        assert feedback["tone"] == "corrective" and "八折" in feedback["markdown"]
+        wrong = await turn(client, "s1", {"type": "choice", "key": "a"})
+        feedback = blocks(wrong)[0]
+        assert feedback["type"] == "feedback" and feedback["tone"] == "corrective"
+        assert completed(wrong)["awaiting"]["kind"] == "choice"  # 还在这一问
+        right = await turn(client, "s1", {"type": "choice", "key": "b"})
+        assert blocks(right)[0]["tone"] == "positive"
+        assert completed(right)["progress"] == {"done": 1, "total": 4}
+        # 没有模型：降级路线问下一个没做过的检查点
+        assert completed(right)["awaiting"]["kind"] == "number"
+
+
+async def test_a_whole_lesson_to_the_variant_and_its_outcome(offline_app):
+    async with client_for(offline_app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body())
+        await turn(client, "s1", {"type": "choice", "key": "b"})
+        await turn(client, "s1", {"type": "number", "value": "64"})  # 用错了基准量
+        solved_it = await turn(client, "s1", {"type": "command", "command": "i_solved_it"})
+        assert completed(solved_it)["phase"] == "answer"
+        assert "最终答案" in blocks(solved_it)[0]["markdown"]
+        final = await turn(client, "s1", {"type": "number", "value": "120元"})
+        kinds = [b["type"] for b in blocks(final)]
+        assert kinds[0] == "feedback" and "summary" in kinds and "variant" in kinds
+        assert completed(final)["phase"] == "variant"
+        assert completed(final)["progress"] == {"done": 4, "total": 4}
+        done = await turn(client, "s1", {"type": "number", "value": "200"})
+        outcome = completed(done)["outcome"]
+        assert outcome["solved"] and outcome["evidenceEligible"]
+        assert outcome["wrongAttempts"] == 1 and outcome["variantCorrect"] is True
+        assert outcome["finalAnswer"] == "标价是 120 元"
+        assert outcome["variantOutcome"]["correct"] is True
+        after = await turn(client, "s1", {"type": "number", "value": "1"})
+        assert completed(after)["phase"] == "completed" and "outcome" not in completed(after)
+        assert "讲完" in blocks(after)[0]["markdown"]
+
+
+async def test_a_variant_answered_wrong_twice_shows_its_solution_and_ends(offline_app):
+    async with client_for(offline_app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body())
+        await turn(client, "s1", {"type": "command", "command": "i_solved_it"})
+        await turn(client, "s1", {"type": "number", "value": "120"})
+        first = await turn(client, "s1", {"type": "number", "value": "1"})
+        assert blocks(first)[0]["tone"] == "corrective" and "outcome" not in completed(first)
+        second = await turn(client, "s1", {"type": "number", "value": "2"})
+        assert any(b["type"] == "steps" for b in blocks(second))
+        outcome = completed(second)["outcome"]
+        assert outcome["solved"] and outcome["variantCorrect"] is False
+        assert outcome["variantOutcome"]["wrongAttempts"] == 2
+
+
+async def test_skipping_the_variant_keeps_it_reviewable(offline_app):
+    async with client_for(offline_app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body())
+        await turn(client, "s1", {"type": "command", "command": "i_solved_it"})
+        await turn(client, "s1", {"type": "number", "value": "120"})
+        skipped = await turn(client, "s1", {"type": "command", "command": "skip_variant"})
+        outcome = completed(skipped)["outcome"]
+        assert outcome.get("variantCorrect") is None and "correct" not in outcome["variantOutcome"]
+    assert outcome["variantOutcome"]["evidenceEligible"] is True
+
+
+async def test_hints_follow_the_unlock_rules_and_asking_for_the_answer_gets_a_hint(offline_app):
+    async with client_for(offline_app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body())
         hint = await turn(client, "s1", {"type": "hint_request", "level": 1})
-        assert blocks(hint)[0]["type"] == "hint"
+        assert blocks(hint)[0]["type"] == "hint" and blocks(hint)[0]["level"] == 1
+        assert completed(hint)["hint"]["available"] is False  # L2 要先试一次或等 60 秒
+        locked = await turn(client, "s1", {"type": "hint_request", "level": 2})
+        assert "先按刚才的提示试一试" in blocks(locked)[0]["markdown"]
+        await turn(client, "s1", {"type": "choice", "key": "a"})
+        refused = await turn(client, "s1", {"type": "text", "text": "直接告诉我答案吧"})
+        assert "不会直接告诉你答案" in blocks(refused)[0]["markdown"]
+        assert blocks(refused)[1] == {**blocks(refused)[1], "type": "hint", "level": 2}
 
 
-async def test_cancelled_turn_does_not_take_effect(offline_app):
-    from contextlib import aclosing
+async def test_the_same_event_is_replayed_and_a_different_input_conflicts(offline_app):
+    async with client_for(offline_app) as client:
+        await client.post("/v1/tutor/sessions", json=start_body())
+        first = await turn(client, "s1", {"type": "choice", "key": "b"}, "e1")
+        again = await turn(client, "s1", {"type": "choice", "key": "b"}, "e1")
+        # 重放的是可重放的事件（turn_started、block_completed、turn_completed），内容一样
+        assert blocks(again) == blocks(first) and completed(again) == completed(first)
+        assert [n for n, _ in again] == [
+            "turn_started",
+            "block_completed",
+            "block_completed",
+            "turn_completed",
+        ]
+        conflict = await turn(client, "s1", {"type": "choice", "key": "a"}, "e1")
+        assert conflict[0][1]["code"] == "event_conflict"
 
-    from aigateway.ops.context import client_label
 
+async def test_a_cancelled_turn_does_not_take_effect(offline_app):
     service = offline_app.state.container.tutor
     async with client_for(offline_app) as client:
         await client.post("/v1/tutor/sessions", json=start_body(strictness="lenient"))
-        first = await turn(client, "s1", {"type": "hint_request", "level": 1})
-        assert blocks(first)[0]["level"] == 1
-        # "这一轮没发完就被打断"：要了第二级提示，只收到 turn_started 就停止
-        token = client_label.set("dev")
-        try:
-            async with aclosing(service.send("s1", HintRequestInput(level=2), "again")) as stream:
-                assert (await anext(stream)).event == "turn_started"
-        finally:
-            client_label.reset(token)
-        assert (await client.post("/v1/tutor/sessions/s1/cancel")).status_code == 204
-        assert service.sessions.get("s1").engine.export_state()["hints_used"] == 1
-        again = await turn(client, "s1", {"type": "hint_request", "level": 2})
-        assert blocks(again)[0]["level"] == 2
+        await turn(client, "s1", {"type": "hint_request", "level": 1})
+    token = client_label.set("dev")
+    try:
+        events = []
+        async with aclosing(service.send("s1", HintRequestInput(level=2), "h2")) as stream:
+            async for event in stream:
+                events.append(event)
+                if event.event == "block_started":
+                    await service.cancel("s1")
+        assert not any(e.event == "turn_completed" for e in events)
+        agent = service.session("s1")
+        assert agent.ledger.hints_used == 1  # 没看完的提示不算用过
+        retry = [e async for e in service.send("s1", HintRequestInput(level=2), "h2")]
+        assert retry[-1].event == "turn_completed" and service.session("s1").ledger.hints_used == 2
+    finally:
+        client_label.reset(token)
 
 
-async def test_restore_rebuilds_session_after_gateway_restart(settings):
-    app = create_app(settings, router=ModelRouter({}))
-    async with client_for(app) as client:
+async def test_a_restarted_gateway_takes_over_from_the_checkpoint(settings):
+    first = create_app(settings, router=ModelRouter({}))
+    async with client_for(first) as client:
         await client.post("/v1/tutor/sessions", json=start_body())
-        await turn(client, "s1", {"type": "choice", "key": "b"})
-    # 网关重启：优先恢复已提交检查点，无需客户端重放历史
+        await turn(client, "s1", {"type": "choice", "key": "b"}, "e1")
+        answered = await turn(client, "s1", {"type": "number", "value": "96"}, "e2")
     restarted = create_app(settings, router=ModelRouter({}))
     async with client_for(restarted) as client:
-        body = {
-            "problem": DISCOUNT,
-            "context": {"grade": "grade7", "textbook": "pep", "hintStrictness": "standard"},
-            "history": [{"type": "choice", "key": "b"}],
-        }
-        assert (await client.post("/v1/tutor/sessions/s1/restore", json=body)).status_code == 204
-        resumed = await turn(client, "s1", {"type": "number", "value": "96"})
-        assert completed(resumed)["phase"] == "solve"
-
-
-PLAN = {
-    "steps": [
-        {
-            "phase": "strategy",
-            "question": "打八折，就是把原价乘以多少？",
-            "answer": {
-                "kind": "choice",
-                "value": "a",
-                "choices": [{"key": "a", "text": "0.8"}, {"key": "b", "text": "0.2"}],
-            },
-            "hints": ["想想「八折」是原价的几成。", "八折就是原价的 80%。"],
-            "mistakes": [{"answer": "b", "feedback": "0.2 是便宜掉的部分，不是售价占原价的比例。"}],
-            "on_correct": "对，八折就是乘以 0.8。",
-        },
-        {
-            "phase": "answer",
-            "question": "那么售价是多少元？",
-            "answer": {"kind": "number", "value": "160", "unit": "元"},
-            "hints": ["用原价乘以 0.8。", "$200 \\times 0.8$ 等于多少？"],
-            "mistakes": [{"answer": "40", "feedback": "40 元是便宜的钱，题目问的是售价。"}],
-            "on_correct": "完全正确！",
-        },
-    ],
-    "final_answer": "售价是 160 元",
-    "final_value": "160",
-    "summary_title": "打折问题",
-    "method_points": ["打几折就是乘以零点几"],
-    "variant": {
-        "stem": "一双鞋原价 150 元，打九折后售价是多少元？",
-        "question": "售价是多少元？",
-        "answer": {"kind": "number", "value": "135", "unit": "元"},
-        "solution_steps": ["九折就是乘以 0.9", "$150 \\times 0.9 = 135$"],
-    },
-}
-SHIRT = {"id": "prb_new", "stem": "一件衣服原价 200 元，打八折后售价是多少元？"}
-
-
-def generative_app(settings, *, solve_value="160", respond=(), plans=(PLAN,), judgments=None):
-    reasoning = ScriptedModel(
-        {
-            "讲题脚本": [json.dumps(p, ensure_ascii=False) for p in plans],
-            "独立解出": [json.dumps({"final_answer": "160 元", "final_value": solve_value})],
-        },
-        name="test:reasoning",
-    )
-    light = ScriptedModel(
-        {
-            "判断学生对当前问题": [
-                json.dumps(j)
-                for j in (
-                    judgments
-                    if judgments is not None
-                    else [{"verdict": "correct", "confidence": 0.95, "feedback": ""}] * 20
-                )
-            ],
-            "耐心的初中数学老师": list(respond),
-        },
-        name="test:light",
-    )
-    return create_app(
-        settings, router=ModelRouter({Tier.reasoning: [reasoning], Tier.light: [light]})
-    )
-
-
-async def test_new_problem_opens_immediately_then_uses_prepared_plan(settings):
-    app = generative_app(settings)
-    async with client_for(app) as client:
-        opening = parse_sse(
-            (await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))).text
-        )
-        # 第一轮不等模型：开场 + 读懂题意
-        assert completed(opening)["awaiting"]["kind"] == "text"
-        understood = await turn(
-            client, "s1", {"type": "text", "text": "已知原价 200 元打八折，求售价"}
-        )
-        question = [b for b in blocks(understood) if b["type"] == "question"]
-        assert question[-1]["markdown"] == "打八折，就是把原价乘以多少？"
-        assert completed(understood)["awaiting"]["kind"] == "choice"
         assert (
-            completed(await turn(client, "s1", {"type": "choice", "key": "a"}))["awaiting"]["unit"]
-            == "元"
-        )
-        wrong = await turn(client, "s1", {"type": "number", "value": "40"})
-        assert "便宜的钱" in blocks(wrong)[0]["markdown"]
-
-
-async def test_plan_with_answer_the_program_cannot_judge_is_sent_back_to_fix(settings):
-    # GLM-5.3-Flash 实测：数值答案写成了一句话。以前整个脚本作废，学生看到"暂时没准备好"
-    broken = copy.deepcopy(PLAN)
-    broken["steps"][1]["answer"]["value"] = "原价乘以 0.8 的结果"
-    app = generative_app(settings, plans=(broken, PLAN))
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-        understood = await turn(client, "s1", {"type": "text", "text": "求售价"})
-    question = [b for b in blocks(understood) if b["type"] == "question"]
-    assert question[-1]["markdown"] == "打八折，就是把原价乘以多少？"
-
-
-async def test_numbers_written_as_json_numbers_are_accepted(settings):
-    # 模型常写成 "value": 160。只给一次回复：要是让它重写，就没有回复可用了
-    plan = copy.deepcopy(PLAN)
-    plan["steps"][1]["answer"]["value"] = 160
-    plan["steps"][1]["mistakes"][0]["answer"] = 40
-    plan["final_value"] = 160
-    app = generative_app(settings, plans=(plan,))
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-        await turn(client, "s1", {"type": "text", "text": "求售价"})
-        await turn(client, "s1", {"type": "choice", "key": "a"})
-        wrong = await turn(client, "s1", {"type": "number", "value": "40"})
-    assert "便宜的钱" in blocks(wrong)[0]["markdown"]
-
-
-async def test_plan_with_several_final_values_is_used(settings):
-    # 螺钉螺母那类"各多少名"：两次求解都写 10, 12，比对时不能出错
-    plan = copy.deepcopy(PLAN)
-    plan["final_value"] = "10, 12"
-    app = generative_app(settings, plans=(plan,), solve_value="10, 12")
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-        understood = await turn(client, "s1", {"type": "text", "text": "求售价"})
-    assert completed(understood)["awaiting"]["kind"] == "choice"
-    session = app.state.container.tutor.sessions.get("s1")
-    assert not session.engine.script.uncertain
-
-
-async def test_mistake_the_program_cannot_read_is_skipped(settings):
-    plan = copy.deepcopy(PLAN)
-    plan["steps"][1]["mistakes"].insert(0, {"answer": "200 减去便宜的钱", "feedback": "……"})
-    app = generative_app(settings, plans=(plan,))
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-        await turn(client, "s1", {"type": "text", "text": "求售价"})
-        await turn(client, "s1", {"type": "choice", "key": "a"})
-        wrong = await turn(client, "s1", {"type": "number", "value": "40"})
-    # 认不出的那条跳过，其余常见错误照常有针对性反馈
-    assert "便宜的钱" in blocks(wrong)[0]["markdown"]
-
-
-async def test_disagreeing_solutions_mark_problem_uncertain(settings):
-    app = generative_app(settings, solve_value="150")
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-        understood = await turn(client, "s1", {"type": "text", "text": "求售价"})
-    session = app.state.container.tutor.sessions.get("s1")
-    assert session.engine.script.uncertain
-    # 开场时课还没备好；备好的第一步前面告诉学生
-    texts = [b["markdown"] for b in blocks(understood)]
-    assert "不太有把握" in texts[-2] and texts[-1] == "打八折，就是把原价乘以多少？"
-
-
-async def test_off_script_input_is_answered_by_model_without_leaking(settings):
-    reply = (
-        '<block type="text">乘 1.2 是因为利润是进价的 20%。售价是 96 元。</block>'
-        '<block type="question">你来算算售价是多少？</block>'
-    )
-    app = generative_app(settings, respond=[reply])
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body())
-        await turn(client, "s1", {"type": "choice", "key": "b"})
-        events = await turn(client, "s1", {"type": "text", "text": "为什么要乘 1.2 啊"})
-    text = " ".join(b["markdown"] for b in blocks(events))
-    assert "利润是进价的 20%" in text
-    assert "96" not in text  # 防泄露把说出售价的那一句换掉了
-    assert completed(events)["awaiting"]["kind"] == "number"
+            await client.post("/v1/tutor/sessions/s1/restore", json={"problem": DISCOUNT})
+        ).status_code == 204
+        replay = await turn(client, "s1", {"type": "number", "value": "96"}, "e2")
+        # 已提交的事件原样重放，不用模型
+        assert blocks(replay) == blocks(answered) and completed(replay) == completed(answered)
+        following = await turn(client, "s1", {"type": "choice", "key": "a"})
+        assert completed(following)["phase"] in ("solve", "answer")
+        missing = await client.post("/v1/tutor/sessions/nope/restore", json={"problem": DISCOUNT})
+        assert missing.status_code == 409
 
 
 async def test_unknown_session_and_invalid_body(offline_app):
@@ -290,9 +199,7 @@ async def test_unknown_session_and_invalid_body(offline_app):
         assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_input"
 
 
-async def test_second_input_while_a_turn_is_running_gets_busy_and_blocked_content_is_stopped(
-    offline_app, monkeypatch
-):
+async def test_busy_and_blocked_content(offline_app, monkeypatch):
     from aigateway.harness import manager
 
     service = offline_app.state.container.tutor
@@ -310,19 +217,16 @@ async def test_second_input_while_a_turn_is_running_gets_busy_and_blocked_conten
         assert busy == [("error", {"code": "busy", "message": "上一轮还没结束", "retryable": True})]
         live.release()
         monkeypatch.undo()
-        # 被拦截的文字不进对话记录、不算一次作答，也不推进讲题
-        before = service.sessions.get("s1").input_count
+        before = service.session("s1").input_count
         blocked = await turn(client, "s1", {"type": "text", "text": "我们去赌博吧"})
         assert "放回题目" in blocks(blocked)[0]["markdown"]
-        agent = service.sessions.get("s1")
-        assert agent.input_count == before and not any(
-            "赌博" in m.content for m in agent.conversation
+        agent = service.session("s1")
+        assert agent.input_count == before
+        assert not any("赌博" in m.content for m in agent.conversation)
+        refused = await client.post(
+            "/v1/tutor/sessions", json=start_body("s2", problem={"id": "x", "stem": "赌博"})
         )
-        assert (
-            await client.post(
-                "/v1/tutor/sessions", json=start_body("s2", problem={"id": "x", "stem": "赌博"})
-            )
-        ).text.count("content_blocked") == 1
+        assert refused.text.count("content_blocked") == 1
 
 
 async def test_token_auth(settings):
@@ -337,148 +241,30 @@ async def test_token_auth(settings):
         assert allowed.status_code == 200
 
 
-@pytest.mark.parametrize(
-    "verdict,confidence,wrong",
-    [
-        ("partial", 0.9, 1),
-        ("incorrect", 0.9, 1),
-        ("off_topic", 0.9, 0),
-        ("uncertain", 0.9, 0),
-        ("correct", 0.4, 0),
-    ],
-)
-async def test_semantic_judge_does_not_advance_until_confirmed(
-    settings, verdict, confidence, wrong
-):
-    app = generative_app(
-        settings,
-        judgments=[
-            {"verdict": verdict, "confidence": confidence, "feedback": "请补充已知与所求。"},
-            {"verdict": "correct", "confidence": 0.95, "feedback": ""},
-        ],
-    )
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-        first = await turn(client, "s1", {"type": "text", "text": "随便说一句"})
-        assert completed(first)["phase"] == "understand"
-        assert completed(first)["awaiting"]["kind"] == "text"
-        await turn(client, "s1", {"type": "text", "text": "已知原价和折扣，求售价"})
-        await turn(client, "s1", {"type": "text", "text": "A"})
-        await turn(client, "s1", {"type": "number", "value": "160"})
-        final = completed(await turn(client, "s1", {"type": "number", "value": "135"}))["outcome"]
-        assert final["solved"] and final["wrongAttempts"] == wrong
-        assert final["variantOutcome"]["correct"] is True
-
-
-async def test_failed_semantic_judge_keeps_progress_and_does_not_count_error(settings):
-    app = generative_app(settings, judgments=[])
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-        result = await turn(client, "s1", {"type": "text", "text": "已知原价，求售价"})
-    assert completed(result)["phase"] == "understand"
-    session = app.state.container.tutor.sessions.get("s1")
-    assert session.engine._wrong_attempts == 0
-
-
-async def test_committed_semantic_judgment_survives_restart_without_new_model_judgment(settings):
-    app = generative_app(settings)
-    answer = {"type": "text", "text": "已知原价和折扣，求售价"}
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-        await turn(client, "s1", answer)
-    restarted = generative_app(settings, judgments=[])
-    async with client_for(restarted) as client:
-        restored = await client.post(
-            "/v1/tutor/sessions/s1/restore",
-            json={
-                "problem": SHIRT,
-                "context": start_body()["context"],
-                "history": [answer],
-            },
+async def test_a_new_problem_without_any_model_says_so_honestly(offline_app):
+    async with client_for(offline_app) as client:
+        events = parse_sse(
+            (
+                await client.post(
+                    "/v1/tutor/sessions",
+                    json=start_body(problem={"id": "prb_x", "stem": "解方程 $3x+5=26$。"}),
+                )
+            ).text
         )
-        assert restored.status_code == 204
-        assert (
-            completed(await turn(client, "s1", {"type": "text", "text": "A"}))["awaiting"]["kind"]
-            == "number"
+    assert "没有接入 AI 模型" in blocks(events)[0]["markdown"]
+    outcome = completed(events)["outcome"]
+    assert outcome["solved"] is False and outcome["evidenceEligible"] is False
+
+
+async def test_two_sessions_run_side_by_side(offline_app):
+    async with client_for(offline_app) as client:
+        await asyncio.gather(
+            client.post("/v1/tutor/sessions", json=start_body("a")),
+            client.post("/v1/tutor/sessions", json=start_body("b")),
         )
-
-
-async def test_cancelled_judgment_is_not_persisted_or_added_to_context(settings):
-    from aigateway.protocol.tutor import TextInput
-
-    app = generative_app(settings)
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-    service = app.state.container.tutor
-    session = service.sessions.get("s1")
-    stream = service.send("s1", TextInput(text="已知原价和折扣，求售价"))
-    async for event in stream:
-        if event.event == "turn_started":
-            await service.cancel("s1")
-            break
-    await stream.aclose()
-    assert not service.judgments.path(session.owner, session.id).exists()
-    assert session.input_count == 0
-    assert all(m.role != "student" for m in session.conversation)
-    assert session.engine.step.phase.value == "understand"
-
-
-async def test_assisted_response_receives_frozen_learning_and_completed_history(settings):
-    app = generative_app(settings, respond=['<block type="text">我们先看折扣的含义。</block>'])
-    body = start_body(problem=SHIRT)
-    body["context"].update(
-        {
-            "weakKnowledgePointIds": ["m7a-linear-eq-app"],
-            "knowledgeStates": [
-                {"knowledgePointId": "m7a-linear-eq-app", "mastery": 0.3, "evidenceCount": 3}
-            ],
-            "recentErrorCauses": ["misread"],
-        }
-    )
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=body)
-        await turn(client, "s1", {"type": "text", "text": "已知原价和折扣，求售价"})
-        await turn(client, "s1", {"type": "command", "command": "rephrase"})
-    session = app.state.container.tutor.sessions.get("s1")
-    assert session.context.knowledge_states[0].mastery == 0.3
-    assert any("已知原价和折扣" in m.content for m in session.conversation)
-    assert any("折扣的含义" in m.content for m in session.conversation)
-    model = app.state.container.harness.router._tiers[Tier.light][0]
-    request = next(r for r in model.requests if "耐心的初中数学老师" in r.messages[0].content)
-    text = str(request.messages[1].content)
-    assert "掌握 30%" in text and "misread" in text and "最近已完成的对话" in text
-
-
-async def test_stopping_slow_judgment_releases_session_without_waiting_for_model(settings):
-    import asyncio
-
-    from aigateway.protocol.tutor import TextInput
-
-    app = generative_app(settings)
-    began = asyncio.Event()
-
-    class SlowJudge:
-        name = "test:slow-judge"
-
-        async def stream(self, request):
-            began.set()
-            await asyncio.Event().wait()
-            yield  # 不会产出任何内容
-
-    app.state.container.harness.router._tiers[Tier.light] = [SlowJudge()]
-    async with client_for(app) as client:
-        await client.post("/v1/tutor/sessions", json=start_body(problem=SHIRT))
-    service = app.state.container.tutor
-
-    async def collect():
-        return [event async for event in service.send("s1", TextInput(text="已知原价，求售价"))]
-
-    request = asyncio.create_task(collect())
-    await asyncio.wait_for(began.wait(), timeout=1)
-    await service.cancel("s1")
-    events = await asyncio.wait_for(request, timeout=1)
-    session = service.sessions.get("s1")
-    assert not service.manager.get(session.owner, session.id).lock.locked()
-    assert session.input_count == 0
-    assert not service.judgments.path(session.owner, session.id).exists()
-    assert all(event.event != "turn_completed" for event in events)
+        a, b = await asyncio.gather(
+            turn(client, "a", {"type": "choice", "key": "b"}),
+            turn(client, "b", {"type": "choice", "key": "a"}),
+        )
+    assert blocks(a)[0]["tone"] == "positive" and blocks(b)[0]["tone"] == "corrective"
+    assert NumberInput(value="1").type == "number"

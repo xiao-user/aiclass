@@ -129,6 +129,13 @@ class ToolCallsReady:
 class Usage:
     prompt_tokens: int
     completion_tokens: int
+    # 服务商给了才有，没给是 None。completion_tokens 里包含思考的 token，单独列出来才看得出一次等待是
+    # 在"想"还是在"写"；cached_tokens 是输入里命中缓存的部分（0 = 报告了、但没命中）。
+    reasoning_tokens: int | None = None
+    cached_tokens: int | None = None
+    # 从发出请求到收到第一个片段（含思考片段）/ 第一个正文片段，毫秒：排队 + 预填充 + 开始输出
+    first_chunk_ms: float | None = None
+    first_content_ms: float | None = None
 
 
 @dataclass(frozen=True)

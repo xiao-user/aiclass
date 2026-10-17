@@ -16,8 +16,7 @@ from aigateway.harness.tools import MATH_TOOLS, ToolRegistry
 from aigateway.ops import UsageMeter
 from aigateway.protocol.base import Grade, ProblemType
 from aigateway.protocol.problem import Problem, ProblemFigure, ProblemOption
-from aigateway.tutor.planning import find_leaks
-from aigateway.tutor.skills import LessonPlan
+from aigateway.tutor.authoring import LessonPlan, find_leaks
 
 OPTIONS = [
     ProblemOption(key=k, text=f"${n}$") for k, n in zip("abcd", (120, 140, 160, 180), strict=True)
@@ -37,6 +36,9 @@ def case(case_id: str, grade: str = "grade7", answer: str = "c") -> EvalCase:
 
 def plan_json(final_key: str, question: str = "打八折，就是把原价乘以多少？") -> str:
     plan = {
+        "final_answer": "售价是 160 元",
+        "answers": [{"kind": "choice", "value": final_key}],
+        "misconceptions": [],
         "steps": [
             {
                 "phase": "strategy",
@@ -48,21 +50,9 @@ def plan_json(final_key: str, question: str = "打八折，就是把原价乘以
                 },
                 "hints": ["想想「八折」是原价的几成。", "八折就是原价的 80%。"],
                 "on_correct": "对。",
-            },
-            {
-                "phase": "answer",
-                "question": "那么售价是多少元？",
-                "answer": {
-                    "kind": "choice",
-                    "value": final_key,
-                    "choices": [{"key": o.key, "text": o.text} for o in OPTIONS],
-                },
-                "hints": ["用原价乘以 0.8。", "$200 \\times 0.8$ 等于多少？"],
-                "on_correct": "完全正确！",
-            },
+            }
         ],
-        "final_answer": "售价是 160 元",
-        "final_value": final_key,
+        "final_hints": ["用原价乘以 0.8。", "$200 \\times 0.8$ 等于多少？"],
         "summary_title": "打折问题",
         "method_points": ["打几折就是乘以零点几"],
     }
@@ -75,7 +65,7 @@ def solve_json(value: str) -> str:
 
 def harness_with(plans=(), solves=()) -> Harness:
     model = ScriptedModel(
-        {"讲题脚本": list(plans), "独立解出": list(solves)}, name="test:reasoning"
+        {"教研分析": list(plans), "独立解出": list(solves)}, name="test:reasoning"
     )
     meter = UsageMeter()
     return Harness(ModelRouter({Tier.reasoning: [model]}, meter=meter), ToolRegistry(MATH_TOOLS))
@@ -117,31 +107,38 @@ async def test_plan_suite_separates_flagged_errors_from_confident_ones():
     assert "答错且没提醒 1 道" in text and "答错 plan q2" in text and "晚到补标 0 道" in text
 
 
-def number_plan(first_question: str, second_question: str = "那么售价是多少元？") -> LessonPlan:
-    """两步：先问折扣是多少（选择），再问售价（数值 160）。"""
+def number_plan(
+    first_question: str, second_question: str = "八折后售价是原价的几成？"
+) -> LessonPlan:
+    """两个检查点：先问折扣是多少（选择），再问一个比例；最终答案是 160。"""
     plan = json.loads(plan_json("c"))
+    plan["answers"] = [{"kind": "number", "value": "160", "unit": "元"}]
     plan["steps"][0]["question"] = first_question
-    plan["steps"][1]["question"] = second_question
-    plan["steps"][1]["answer"] = {"kind": "number", "value": "160", "unit": "元"}
-    plan["final_value"] = "160"
+    plan["steps"].append(
+        {
+            "phase": "solve",
+            "question": second_question,
+            "answer": {"kind": "number", "value": "0.8"},
+            "hints": ["八折", "0.8"],
+            "on_correct": "对。",
+        }
+    )
     return LessonPlan.model_validate(plan)
 
 
 NUMBER_PROBLEM = Problem(id="p", stem="一件衣服原价 200 元，打八折后售价是多少元？")
 
 
-async def test_plan_still_leaking_after_rewrite_is_rejected_before_delivery():
-    leaky = json.loads(plan_json("c", question="打八折后是 160 元，八折就是乘以多少？"))
-    leaky["steps"][1]["answer"] = {"kind": "number", "value": "160"}
-    leaky["final_value"] = "160"
-    # 提问里写出了答案：网关会让模型重写一次，重写后还是写了，才算说漏
-    rewritten = json.dumps(leaky, ensure_ascii=False)
-    harness = harness_with(plans=[rewritten, rewritten], solves=[solve_json("160")])
+async def test_a_leaking_checkpoint_is_counted_but_the_lesson_is_still_delivered():
+    leaky = number_plan("打八折后是 160 元，八折就是乘以多少？")
+    harness = harness_with(
+        plans=[json.dumps(leaky.model_dump(), ensure_ascii=False)], solves=[solve_json("160")]
+    )
     problem = NUMBER_PROBLEM.model_copy(update={"id": "q1"})
     numeric = EvalCase("q1", "grade7", problem, Reference("number", "160"))
     report = await evaluate(harness, "", [numeric], suites=["plan"], concurrency=1)
-    assert report.results[0].failed and "仍泄露答案" in report.results[0].failed
-    assert report.summary()["plan"]["leaked"] == 0
+    assert report.results[0].failed is None and report.results[0].correct is True
+    assert report.summary()["plan"]["leaked"] == 1
 
 
 def test_leak_means_a_computed_result_written_into_a_question():
@@ -152,10 +149,9 @@ def test_leak_means_a_computed_result_written_into_a_question():
 
 
 def test_numbers_the_student_already_answered_may_be_reused_later():
-    plan = json.loads(plan_json("c"))
+    plan = number_plan("打八折，就是把原价乘以多少？").model_dump()
     plan["steps"][0]["answer"] = {"kind": "number", "value": "160"}
-    plan["steps"][1]["question"] = "刚才你算出 160，现在请选出售价对应的选项。"
-    plan["final_value"] = "160"
+    plan["steps"][1]["question"] = "刚才你算出 160，它是原价的几成？"
     assert not find_leaks(
         LessonPlan.model_validate(plan), NUMBER_PROBLEM
     )  # 160 是前一步学生自己答的

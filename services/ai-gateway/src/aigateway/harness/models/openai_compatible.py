@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -9,6 +11,8 @@ from openai import AsyncOpenAI
 
 from ...config import ProviderConfig
 from .base import ChatRequest, Finished, ModelChunk, TextDelta, ToolCall, ToolCallsReady, Usage
+
+log = logging.getLogger(__name__)
 
 # 关闭"深度思考"的请求参数，各家写法不同；没列出的服务商不传，按模型默认
 THINKING_OFF: dict[str, dict[str, Any]] = {
@@ -23,6 +27,40 @@ ALWAYS_THINKING: dict[str, tuple[str, ...]] = {"zhipu": ("glm-5.3",)}
 
 # 支持 reasoning_effort（推理程度）参数的服务商，以及最低的一档；其他服务商不传，免得请求被拒
 LOWEST_EFFORT: dict[str, str] = {"zhipu": "low"}
+
+
+class _Firsts:
+    """请求发出后，第一个片段（含思考）和第一个正文片段各用了多少毫秒。"""
+
+    def __init__(self) -> None:
+        self._began = time.perf_counter()
+        self.chunk: float | None = None
+        self.content: float | None = None
+
+    def see(self, delta: Any) -> None:
+        now = (time.perf_counter() - self._began) * 1000
+        # 推理模型的思考过程（reasoning_content）不展示给学生，但它算"收到了第一个片段"：
+        # 等待里有多少是在想，要靠这个看出来
+        if self.chunk is None and (
+            delta.content or getattr(delta, "reasoning_content", None) or delta.tool_calls
+        ):
+            self.chunk = now
+        if self.content is None and delta.content:
+            self.content = now
+
+
+def _usage(usage: Any, firsts: _Firsts) -> Usage:
+    """服务商报告的用量。思考 token、缓存命中放在 *_details 里，不是每家都有：没有就是 None。"""
+    reasoning = getattr(getattr(usage, "completion_tokens_details", None), "reasoning_tokens", None)
+    cached = getattr(getattr(usage, "prompt_tokens_details", None), "cached_tokens", None)
+    return Usage(
+        usage.prompt_tokens or 0,
+        usage.completion_tokens or 0,
+        reasoning_tokens=reasoning,
+        cached_tokens=cached,
+        first_chunk_ms=None if firsts.chunk is None else round(firsts.chunk, 1),
+        first_content_ms=None if firsts.content is None else round(firsts.content, 1),
+    )
 
 
 class OpenAICompatibleModel:
@@ -80,35 +118,49 @@ class OpenAICompatibleModel:
         if extra_body:
             kwargs["extra_body"] = extra_body
 
+        firsts = _Firsts()
         stream = await self._client.chat.completions.create(**kwargs)
-        pending: dict[int, dict[str, str]] = {}
-        async for chunk in stream:
-            if chunk.usage:
-                yield Usage(chunk.usage.prompt_tokens or 0, chunk.usage.completion_tokens or 0)
-            for choice in chunk.choices:
-                delta = choice.delta
-                # 推理模型的思考过程（reasoning_content）不展示给学生，直接忽略
-                if delta.content:
-                    yield TextDelta(delta.content)
-                for call in delta.tool_calls or []:
-                    slot = pending.setdefault(call.index, {"id": "", "name": "", "arguments": ""})
-                    if call.id:
-                        slot["id"] = call.id
-                    if call.function and call.function.name:
-                        slot["name"] += call.function.name
-                    if call.function and call.function.arguments:
-                        slot["arguments"] += call.function.arguments
-                if choice.finish_reason:
-                    if pending:
-                        yield ToolCallsReady(
-                            [
-                                ToolCall(
-                                    id=s["id"] or f"call_{i}",
-                                    name=s["name"],
-                                    arguments=s["arguments"],
-                                )
-                                for i, s in sorted(pending.items())
-                            ]
+        try:
+            pending: dict[int, dict[str, str]] = {}
+            async for chunk in stream:
+                for choice in chunk.choices:
+                    firsts.see(choice.delta)
+                if chunk.usage:
+                    yield _usage(chunk.usage, firsts)
+                for choice in chunk.choices:
+                    delta = choice.delta
+                    # 推理模型的思考过程（reasoning_content）不展示给学生，直接忽略
+                    if delta.content:
+                        yield TextDelta(delta.content)
+                    for call in delta.tool_calls or []:
+                        slot = pending.setdefault(
+                            call.index, {"id": "", "name": "", "arguments": ""}
                         )
-                        pending.clear()
-                    yield Finished(choice.finish_reason)
+                        if call.id:
+                            slot["id"] = call.id
+                        if call.function and call.function.name:
+                            slot["name"] += call.function.name
+                        if call.function and call.function.arguments:
+                            slot["arguments"] += call.function.arguments
+                    if choice.finish_reason:
+                        if pending:
+                            yield ToolCallsReady(
+                                [
+                                    ToolCall(
+                                        id=s["id"] or f"call_{i}",
+                                        name=s["name"],
+                                        arguments=s["arguments"],
+                                    )
+                                    for i, s in sorted(pending.items())
+                                ]
+                            )
+                            pending.clear()
+                        yield Finished(choice.finish_reason)
+        finally:
+            # 调用方提前不读了（例如只差一个记账用的字段）也要当场关掉响应、释放连接。不关的话，
+            # SDK 和 httpx 那几层异步生成器留给垃圾回收，事件循环收尾时并发关闭它们：内层还在关，
+            # 外层又去关（"aclose(): asynchronous generator is already running"）
+            try:
+                await stream.close()
+            except Exception as error:  # 连接已经断了之类：不影响已经拿到的结果
+                log.debug("closing the model stream failed: %r", error)

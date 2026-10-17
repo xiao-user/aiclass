@@ -34,24 +34,26 @@ from ..harness.execution import execution_scope
 from ..harness.progress import ProgressJournal, observe_progress
 from ..harness.tools.mathtools import MathError, equivalent
 from ..ops import ReviewLog
-from ..protocol.base import Grade
 from ..protocol.problem import Problem, ProblemOption
 from ..protocol.tutor import TutorContext
 from .answers import parse_student_number
-from .skills import (
+from .authoring import (
     PLAN_SKILL,
     SOLVE_SKILL,
     LessonPlan,
+    PlanError,
     PlanInput,
     ReferenceInfo,
     SolveResult,
-    subquestion_count,
+    find_leaks,
+    plan_to_script,
 )
 
 log = logging.getLogger(__name__)
 
 # 改了备课的提示词、脚本结构或校验规则就加一：旧缓存自动失效
-PLAN_VERSION = "6"
+# 9：2026-10-17 教研分析（答案、误解库、检查点，最终核对由程序生成）
+PLAN_VERSION = "9"
 # 没把握的备课结果只缓存一天：它可能是错的，不该让所有学生长期用着
 UNCERTAIN_TTL_DAYS = 1
 
@@ -67,28 +69,19 @@ def _canon(text: str) -> str:
 
 
 def plan_key(problem: Problem, grade: str, context: TutorContext | None = None) -> str:
-    """缓存键：年级 + 题干 + 选项 + 配图，一字不差才算同一题（数字差一位就是另一道题）。
+    """缓存键：年级 + 教材 + 题干 + 选项 + 配图，一字不差才算同一题（数字差一位就是另一道题）。
 
+    教研分析写的是这道题（答案、误解库、检查点），同年级、同教材的学生共用；学情（掌握度、薄弱点、错因）
+    不进备课，也不进键——它进每一轮的决策，由带练 Agent 按这个学生调整讲法（2026-10-17 起；以前按学情
+    分别备课，每个学生每道题都要等一次 30～60 秒的备课）。
     配图要算：只有题干"如图，求∠1"、图不同的是两道题。题库的图地址固定，所以同一道题可以共用备课；
     识题裁出的图每次地址都不同，不会跨照片共用（看不到图的内容，没法判断是不是同一张）。"""
     options = "|".join(f"{o.key.lower()}={_canon(o.text)}" for o in problem.options)
     figures = "|".join(f.url or f.id for f in problem.figures)
-    raw = f"{PLAN_VERSION}|{grade}|{_canon(problem.stem)}|{options}"
+    textbook = str((context or TutorContext()).textbook)
+    raw = f"{PLAN_VERSION}|{grade}|{textbook}|{_canon(problem.stem)}|{options}"
     if figures:
         raw += f"|fig:{figures}"
-    background = (
-        TutorContext.model_validate(context.to_wire())
-        if context
-        else TutorContext(grade=Grade(grade))
-    )
-    raw += json.dumps(
-        background.model_dump(
-            mode="json",
-            exclude={"initial_attempt", "teaching_policy_version", "practice_hints_used"},
-        ),
-        sort_keys=True,
-        ensure_ascii=False,
-    )
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
 
 
@@ -250,27 +243,14 @@ def answers_agree(a: str, b: str, options: Sequence[ProblemOption] = ()) -> bool
 
 
 def final_answer_of(plan: LessonPlan, options: Sequence[ProblemOption] = ()) -> str | None:
-    """备课结果的最终答案：优先用 final_value，没写就取最后一步的答案（文字题取不到）。
-
-    题目本身不是选择题（没有 options），而备课把最后一步做成了"在几个答案里选一个"时，模型有时把
-    final_value 写成选中的**选项字母**（`c`）而不是答案本身（`2/5`）：换成选中选项的内容再去比，
-    不然和标准答案永远对不上，白白标成"没把握"。"""
-    if plan.final_values:
-        return json.dumps(plan.final_values, ensure_ascii=False)
-    if plan.final_value and plan.final_value.strip():
-        value = plan.final_value.strip()
-    else:
-        last = plan.steps[-1].answer
-        if last.kind == "text" or not last.value.strip():
-            return None
-        value = last.value.strip()
-    if not options and len(value) == 1 and value.isalpha():
-        last = plan.steps[-1].answer
-        if last.kind == "choice":
-            for choice in last.choices:
-                if choice.key.strip().lower() == value.lower() and choice.text.strip():
-                    return choice.text.strip()
-    return value
+    """备课结果的最终答案：一问就是那个值（选择题是正确选项的字母），几问是按顺序的列表（JSON）。"""
+    values = [a.value.strip() for a in plan.answers]
+    if len(values) > 1:
+        return json.dumps(values, ensure_ascii=False)
+    answer = plan.answers[0]
+    if answer.kind == "text":
+        return None
+    return values[0].lower().strip(".．、 ") if answer.kind == "choice" else values[0]
 
 
 def matches_reference(
@@ -294,76 +274,19 @@ def matches_reference(
 def solutions_disagree(
     plan: LessonPlan, solved: SolveResult | BaseException, options: Sequence[ProblemOption] = ()
 ) -> bool:
-    if plan.final_values or (not isinstance(solved, BaseException) and solved.final_values):
+    if len(plan.answers) > 1 or (not isinstance(solved, BaseException) and solved.final_values):
         if isinstance(solved, BaseException):
             return True
+        mine = [a.value for a in plan.answers]
+        theirs = solved.final_values or []
         return not (
-            plan.final_values
-            and solved.final_values
-            and len(plan.final_values) == len(solved.final_values)
-            and all(
-                answers_agree(a, b)
-                for a, b in zip(plan.final_values, solved.final_values, strict=True)
-            )
+            len(mine) == len(theirs)
+            and all(answers_agree(a, b) for a, b in zip(mine, theirs, strict=True))
         )
     final = final_answer_of(plan, options)
     if isinstance(solved, BaseException) or final is None or not solved.final_value:
         return False
     return not answers_agree(final, solved.final_value, options)
-
-
-# ---------------------------------------------------------------- 提问里有没有说漏答案
-
-_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
-
-
-def _numbers(text: str) -> set[str]:
-    """文字里的数；只有一位的不算（"2"太容易和系数、个数混在一起，误报太多）。"""
-    return {n for n in _NUMBER.findall(text) if len(re.sub(r"\D", "", n)) >= 2}
-
-
-@dataclass(frozen=True)
-class Leak:
-    step: int  # 第几步（从 1 起）
-    numbers: tuple[str, ...]
-    question: str
-
-
-def find_leaks(plan: LessonPlan, problem: Problem) -> list[Leak]:
-    """某一步的提问里，把学生还没算出来的数值答案说出来了：这一步的答案，或者最终答案。
-
-    只看数值 / 式子类的答案（选择题的"哪个选项对"没法靠数字判断），而且只算题面（题干和选项）里
-    本来没有的数；前面几步学生已经答出来的数，后面的提问可以用。所以这是个偏保守的检查：
-    量的是"备课模型有没有把算出来的结果直接写进问题里"（实测会写进括号里的"提示"，例如
-    "新底数是多少？（提示：81=3⁴）"）。
-    """
-    visible = _numbers(problem.stem + " " + " ".join(o.text for o in problem.options))
-    final = plan.final_value or ""
-    final = "" if re.fullmatch(r"[a-f]", final.strip().lower()) else final
-    final_secrets = _numbers(final) - visible
-    revealed: set[str] = set()
-    leaks: list[Leak] = []
-    for index, step in enumerate(plan.steps, start=1):
-        answer = step.answer
-        own = _numbers(answer.value) if answer.kind in ("number", "expression") else set()
-        found = ((own | final_secrets) - visible - revealed) & _numbers(step.question)
-        if found:
-            leaks.append(Leak(index, tuple(sorted(found)), step.question))
-        revealed |= own
-    return leaks
-
-
-def leak_feedback(leaks: list[Leak]) -> str:
-    """告诉备课模型哪一步说漏了什么，请它重写。"""
-    lines = [
-        f"第 {leak.step} 步的提问里写出了这一步（或最终）的答案 {'、'.join(leak.numbers)}：{leak.question}"
-        for leak in leaks
-    ]
-    return (
-        "上一版备课有问题：\n"
-        + "\n".join(lines)
-        + '\n请重新设计：提问和提示里不能出现这一步的答案；括号里的"提示"也不行。'
-    )
 
 
 # ---------------------------------------------------------------- 服务
@@ -585,40 +508,32 @@ class PlanService:
         )
 
     async def _plan_checked(self, data: PlanInput, problem: Problem, session_id: str) -> LessonPlan:
-        """备课；某一步的提问里写出了答案（见 find_leaks）就带着具体问题让模型重写一次。
-        重写后还是有，拒绝交付并记入复核队列。"""
+        """备课；程序按教研分析生成检查点时发现结构问题（例如正确选项不在选项里、小问数对不上），
+        带着具体问题让模型改一次，还不行就不交付并记入复核队列。提问里写出答案的检查点不用（plan_to_script）。"""
         plan = await self._harness.run(
             PLAN_SKILL, data, trace=Trace("tutor.plan", session_id=session_id)
         )
+        try:
+            plan_to_script(plan, problem)
+        except PlanError as error:
+            log.info("plan of %s needs a fix: %s", problem.id, error)
+            plan = await self._harness.run(
+                PLAN_SKILL,
+                replace(
+                    data, feedback=f"上一版教研分析有问题：{error}。请改正后重新输出完整的 JSON。"
+                ),
+                trace=Trace("tutor.plan", session_id=session_id),
+            )
+            plan_to_script(plan, problem)
         leaks = find_leaks(plan, problem)
-        parts = subquestion_count(problem)
-        incomplete = parts > 1 and len(plan.final_values or []) != parts
-        if not leaks and not incomplete:
-            return plan
-        feedback = leak_feedback(leaks) if leaks else ""
-        if incomplete:
-            feedback += f"\nOriginal has {parts} subquestions: final_values must contain exactly {parts} ordered answers; do not omit any part."
-
-        retry = await self._harness.run(
-            PLAN_SKILL,
-            replace(data, feedback=feedback),
-            trace=Trace("tutor.plan", session_id=session_id),
-        )
-        remaining = find_leaks(retry, problem)
-        if parts > 1 and len(retry.final_values or []) != parts:
-            raise ValueError("incomplete multi-part verification values")
-        if len(remaining) <= len(leaks):
-            plan = retry
-        if remaining:
+        if leaks:
             self._flag(
                 "question_leaks_answer",
                 problem,
                 session_id,
-                steps=[leak.step for leak in remaining],
-                numbers=[n for leak in remaining for n in leak.numbers],
+                steps=[leak.step for leak in leaks],
+                numbers=[n for leak in leaks for n in leak.numbers],
             )
-            if find_leaks(plan, problem):
-                raise ValueError("备课重写后仍泄露答案")
         return plan
 
     async def _plan_with_second_opinion(

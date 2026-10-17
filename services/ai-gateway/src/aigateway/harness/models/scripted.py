@@ -16,6 +16,8 @@ class ScriptedReply:
     # 每个片段的字数，模拟流式输出
     chunk_size: int = 4
     fail: Exception | None = None
+    # 测试用：这次调用报告的用量（含思考 / 缓存 token、首字时间）；不给就是只有输入输出的默认值
+    usage: Usage | None = None
 
 
 Replies = Sequence[ScriptedReply | str]
@@ -65,5 +67,5 @@ class ScriptedModel:
         for i in range(0, len(reply.text), reply.chunk_size):
             await asyncio.sleep(0)
             yield TextDelta(reply.text[i : i + reply.chunk_size])
-        yield Usage(prompt_tokens=10, completion_tokens=len(reply.text))
+        yield reply.usage or Usage(prompt_tokens=10, completion_tokens=len(reply.text))
         yield Finished("stop")

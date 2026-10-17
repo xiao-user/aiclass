@@ -15,6 +15,7 @@ from aigateway.harness.models import ModelRouter, ScriptedModel, Tier
 from aigateway.harness.tools import MATH_TOOLS, ToolRegistry
 from aigateway.ops import ReviewLog
 from aigateway.protocol.problem import Problem, ProblemFigure, ProblemOption
+from aigateway.tutor.authoring import LessonPlan
 from aigateway.tutor.planning import (
     PlanCache,
     PlanService,
@@ -23,9 +24,11 @@ from aigateway.tutor.planning import (
     final_answer_of,
     plan_key,
 )
-from aigateway.tutor.skills import LessonPlan
 
 PLAN = {
+    "final_answer": "售价是 160 元",
+    "answers": [{"kind": "number", "value": "160", "unit": "元"}],
+    "misconceptions": [],
     "steps": [
         {
             "phase": "strategy",
@@ -37,29 +40,16 @@ PLAN = {
             },
             "hints": ["想想「八折」是原价的几成。", "八折就是原价的 80%。"],
             "on_correct": "对，八折就是乘以 0.8。",
-        },
-        {
-            "phase": "answer",
-            "question": "那么售价是多少元？",
-            "answer": {"kind": "number", "value": "160", "unit": "元"},
-            "hints": ["用原价乘以 0.8。", "$200 \\times 0.8$ 等于多少？"],
-            "on_correct": "完全正确！",
-        },
+        }
     ],
-    "final_answer": "售价是 160 元",
-    "final_value": "160",
+    "final_hints": ["用原价乘以 0.8。", "$200 \\times 0.8$ 等于多少？"],
     "summary_title": "打折问题",
     "method_points": ["打几折就是乘以零点几"],
 }
 
-# 选择题：最后一步是选项，final_value 是选项 key
+# 选择题：答案是正确选项的字母
 CHOICE_PLAN = copy.deepcopy(PLAN)
-CHOICE_PLAN["steps"][1]["answer"] = {
-    "kind": "choice",
-    "value": "b",
-    "choices": [{"key": "a", "text": "$120$"}, {"key": "b", "text": "$160$"}],
-}
-CHOICE_PLAN["final_value"] = "b"
+CHOICE_PLAN["answers"] = [{"kind": "choice", "value": "b"}]
 
 SHIRT = Problem(id="prb_1", stem="一件衣服原价 200 元，打八折后售价是多少元？")
 SHIRT_CHOICE = Problem(
@@ -72,7 +62,7 @@ SHIRT_CHOICE = Problem(
 def build(tmp_path, plans=(PLAN,), solve_value="160", cache=None, figures=None, **options):
     model = ScriptedModel(
         {
-            "讲题脚本": [json.dumps(p, ensure_ascii=False) for p in plans],
+            "教研分析": [json.dumps(p, ensure_ascii=False) for p in plans],
             "独立解出": [
                 json.dumps({"final_answer": "答案", "final_value": solve_value}, ensure_ascii=False)
                 for _ in plans
@@ -106,8 +96,8 @@ async def test_two_requests_for_the_same_problem_share_one_plan(tmp_path):
     second = service.ensure(SHIRT.model_copy(update={"id": "other-id"}), "grade7")
     assert first is second
     prepared = await first
-    assert prepared.plan.final_value == "160" and not prepared.uncertain
-    assert (asked(model, "讲题脚本"), asked(model, "独立解出")) == (1, 1)
+    assert prepared.plan.answers[0].value == "160" and not prepared.uncertain
+    assert (asked(model, "教研分析"), asked(model, "独立解出")) == (1, 1)
 
 
 async def test_finished_plan_is_served_from_the_cache(tmp_path):
@@ -116,7 +106,7 @@ async def test_finished_plan_is_served_from_the_cache(tmp_path):
     again = service.ensure(SHIRT, "grade7")
     assert again.done()  # 不用再等
     assert (await again).plan.summary_title == "打折问题"
-    assert asked(model, "讲题脚本") == 1
+    assert asked(model, "教研分析") == 1
     assert service.stats()["hits"] == 1
 
 
@@ -146,7 +136,7 @@ async def test_prepare_in_advance_then_session_finds_it_ready(tmp_path):
     service.prepare(SHIRT, "grade7")
     await asyncio.gather(*service._inflight.values())
     assert service.ensure(SHIRT, "grade7").done()
-    assert asked(model, "讲题脚本") == 1
+    assert asked(model, "教研分析") == 1
 
 
 async def test_disagreeing_solutions_are_flagged_and_reviewed(tmp_path):
@@ -211,7 +201,7 @@ async def test_reference_that_the_check_agrees_with_leaves_no_trace(tmp_path):
 
 async def test_check_that_gets_no_answer_is_not_an_error(tmp_path):
     model = ScriptedModel(
-        {"讲题脚本": [json.dumps(PLAN, ensure_ascii=False)], "独立解出": []}, name="test:reasoning"
+        {"教研分析": [json.dumps(PLAN, ensure_ascii=False)], "独立解出": []}, name="test:reasoning"
     )
     review = ReviewLog(tmp_path / "review.jsonl")
     service = PlanService(
@@ -232,7 +222,7 @@ async def test_each_bank_problem_is_checked_once_because_plans_are_cached(tmp_pa
     await service.settle()
     await service.ensure(SHIRT, "grade7", Reference("number", "160"))
     await service.settle()
-    assert (asked(model, "讲题脚本"), asked(model, "独立解出")) == (1, 1)
+    assert (asked(model, "教研分析"), asked(model, "独立解出")) == (1, 1)
 
 
 async def test_the_check_can_be_switched_off(tmp_path):
@@ -256,55 +246,35 @@ async def test_numeric_reference_accepts_equivalent_writings(tmp_path):
     assert not prepared.uncertain and review.recent() == []
 
 
-FILL_STEM = (
-    "有 5 张仅有编号不同的卡片，编号分别是 2，3，4，5，6。从中随机抽取一张，编号是奇数的概率是 ____"
+FILL = Problem(
+    id="prb_fill", stem="5 张卡片编号 2，3，4，5，6，随机抽一张，编号是奇数的概率是 ____"
 )
-FILL = Problem(id="prb_fill", stem=FILL_STEM)
 
 
-def fraction_choice_plan(final_value: str) -> dict:
-    """填空题，备课把最后一步做成了"在几个分数里选一个"（a 是 2/5），final_value 由调用方指定。"""
-    plan = copy.deepcopy(PLAN)
-    plan["steps"][1]["question"] = "编号是奇数的概率是多少？"
-    plan["steps"][1]["answer"] = {
-        "kind": "choice",
-        "value": "a",
-        "choices": [
-            {"key": "a", "text": "$\\frac{2}{5}$"},
-            {"key": "b", "text": "$\\frac{3}{5}$"},
-            {"key": "c", "text": "$\\frac{2}{3}$"},
-        ],
-    }
-    plan["final_answer"] = "概率是 $\\frac{2}{5}$"
-    plan["final_value"] = final_value
-    return plan
+async def test_a_plan_that_does_not_fit_the_problem_is_sent_back_once_with_the_reason(tmp_path):
+    # 填空题却写成了选择题的答案：程序生成检查点时发现，带着原因让模型改一次
+    as_choice = copy.deepcopy(PLAN)
+    as_choice["answers"] = [{"kind": "choice", "value": "a"}]
+    fixed = copy.deepcopy(PLAN)
+    fixed["answers"] = [{"kind": "number", "value": "2/5"}]
+    fixed["final_answer"] = "概率是 $\\frac{2}{5}$"
+    service, model, _review = build(tmp_path, plans=(as_choice, fixed), solve_value="2/5")
+    prepared = await service.ensure(FILL, "grade9")
+    assert prepared.plan.answers[0].value == "2/5" and not prepared.uncertain
+    assert asked(model, "教研分析") == 2
+    retry = [r for r in model.requests if "教研分析" in r.messages[0].content][1]
+    assert "上一版教研分析有问题" in str(retry.messages[1].content)
+    assert "没有选项" in str(retry.messages[1].content)
 
 
-@pytest.mark.parametrize("written", ["a", "A", "2/5"])
-async def test_fill_in_plan_whose_final_value_is_the_option_letter_still_matches(tmp_path, written):
-    # 填空题的最终答案被写成选中的选项字母（a），而不是答案本身（2/5）：按选中的选项内容去比
-    service, _, review = build(tmp_path, plans=(fraction_choice_plan(written),), solve_value="2/5")
-    prepared = await service.ensure(FILL, "grade9", Reference("number", "2/5"))
-    await service.settle()
-    assert not prepared.uncertain and review.recent() == []
-    assert service.stats()["reference_checks"] == {"checked": 1}
-
-
-async def test_fill_in_plan_that_picked_the_wrong_option_is_still_flagged(tmp_path):
-    wrong = fraction_choice_plan("b")  # b 是 3/5，不是标准答案
-    service, _, review = build(tmp_path, plans=(wrong,), solve_value="2/5")
-    prepared = await service.ensure(FILL, "grade9", Reference("number", "2/5"))
-    assert prepared.uncertain
-    item = review.recent()[0]
-    assert (
-        item["kind"] == "reference_mismatch" and "3" in item["plan"] and item["reference"] == "2/5"
-    )
-
-
-async def test_second_opinion_compares_the_chosen_option_not_its_letter(tmp_path):
-    service, _, review = build(tmp_path, plans=(fraction_choice_plan("c"),), solve_value="2/3")
-    prepared = await service.ensure(FILL, "grade9")  # 没有标准答案：和独立求解比
-    assert not prepared.uncertain and review.recent() == []  # c 是 2/3，和独立求解一致
+async def test_a_plan_that_still_does_not_fit_is_not_delivered(tmp_path):
+    as_choice = copy.deepcopy(PLAN)
+    as_choice["answers"] = [{"kind": "choice", "value": "a"}]
+    service, _, review = build(tmp_path, plans=(as_choice, as_choice))
+    with pytest.raises(ValueError, match="没有选项"):
+        await service.ensure(FILL, "grade9")
+    assert review.recent()[0]["kind"] == "plan_failed"
+    assert service.peek(FILL, "grade9") is None
 
 
 def test_a_choice_problems_final_value_stays_the_option_key():
@@ -400,7 +370,7 @@ class Slow:
 
 def build_with_slow_verifier(tmp_path, *, verify_value: str, delay_s: float, grace_s: float):
     plan_model = ScriptedModel(
-        {"讲题脚本": [json.dumps(PLAN, ensure_ascii=False)]}, name="test:plan"
+        {"教研分析": [json.dumps(PLAN, ensure_ascii=False)]}, name="test:plan"
     )
     verify_model = Slow(
         ScriptedModel(
@@ -453,61 +423,29 @@ async def test_a_slow_second_opinion_that_agrees_changes_nothing(tmp_path):
     assert review.recent() == []
 
 
-def leaky(question: str = "先想想，打八折后是 160 元吧？八折就是乘以多少？") -> dict:
-    plan = copy.deepcopy(PLAN)
-    plan["steps"][0]["question"] = question
-    return plan
-
-
-async def test_question_that_gives_the_answer_away_is_rewritten_once(tmp_path):
-    clean = copy.deepcopy(PLAN)
-    service, model, review = build(tmp_path, plans=(leaky(), clean))
-    prepared = await service.ensure(SHIRT, "grade7")
-    assert prepared.plan.steps[0].question == "打八折，就是把原价乘以多少？"
-    assert review.recent() == []
-    plan_requests = [
-        r
-        for r in model.requests
-        if "讲题脚本" in next(m.content for m in r.messages if m.role == "system")
-    ]
-    assert len(plan_requests) == 2
-    # 第二次备课带着具体的问题：哪一步、写出了什么数
-    retry_prompt = " ".join(str(m.content) for m in plan_requests[1].messages)
-    assert (
-        "上一版备课有问题" in retry_prompt and "第 1 步" in retry_prompt and "160" in retry_prompt
+async def test_a_checkpoint_that_gives_the_answer_away_is_flagged_not_rewritten(tmp_path):
+    # 提问里写出了答案的检查点：程序不用它（plan_to_script），记入复核队列；不为它整份重写（多等 30 秒）
+    leaky = copy.deepcopy(PLAN)
+    leaky["steps"].append(
+        {
+            "phase": "solve",
+            "question": "打八折后是 160 元吧？乘以多少得到它？",
+            "answer": {"kind": "number", "value": "0.8"},
+            "hints": ["想想八折", "0.8"],
+            "on_correct": "对",
+        }
     )
-
-
-async def test_plan_that_still_leaks_after_the_rewrite_is_rejected_and_reviewed(tmp_path):
-    service, _, review = build(
-        tmp_path, plans=(leaky(), leaky("还是说一下：打八折后是 160 元。乘以多少？"))
-    )
-    with pytest.raises(ValueError, match="仍泄露答案"):
-        await service.ensure(SHIRT, "grade7")
-    assert service.peek(SHIRT, "grade7") is None
-    item = next(item for item in review.recent() if item["kind"] == "question_leaks_answer")
-    assert (
-        item["kind"] == "question_leaks_answer"
-        and item["steps"] == [1]
-        and "160" in item["numbers"]
-    )
-
-
-async def test_plan_with_no_leak_is_not_rewritten(tmp_path):
-    service, model, _ = build(tmp_path)
+    service, model, review = build(tmp_path, plans=(leaky,))
     await service.ensure(SHIRT, "grade7")
-    assert asked(model, "讲题脚本") == 1
+    assert asked(model, "教研分析") == 1
+    item = next(item for item in review.recent() if item["kind"] == "question_leaks_answer")
+    assert item["steps"] == [2] and "160" in item["numbers"]
 
 
-async def test_reference_plans_are_checked_for_leaks_too(tmp_path):
-    choice_leaky = copy.deepcopy(CHOICE_PLAN)
-    # 160 在选项里，学生看得见，不算说漏；128 才是
-    choice_leaky["steps"][0]["answer"] = {"kind": "number", "value": "128"}
-    choice_leaky["steps"][0]["question"] = "答案其实是 128，对吗？"
-    service, model, _ = build(tmp_path, plans=(choice_leaky, CHOICE_PLAN))
-    prepared = await service.ensure(SHIRT_CHOICE, "grade7", Reference("choice", "b"))
-    assert prepared.plan.steps[0].question == "打八折，就是把原价乘以多少？"
-    assert asked(model, "讲题脚本") == 2
+async def test_plan_with_no_leak_leaves_no_review_item(tmp_path):
+    service, model, review = build(tmp_path)
+    await service.ensure(SHIRT, "grade7")
+    assert asked(model, "教研分析") == 1 and review.recent() == []
 
 
 # ---------------------------------------------------------------- 题目配图
@@ -568,7 +506,9 @@ async def test_problems_without_figures_are_sent_as_plain_text(tmp_path):
     assert all("配有" not in user_message(r).content for r in model.requests)
 
 
-async def test_learning_background_changes_cache_and_reaches_planning_model(tmp_path):
+async def test_one_preparation_serves_every_student_of_the_same_grade_and_textbook(tmp_path):
+    """教研分析写的是这道题：学情不进备课、不进缓存键（它进每一轮的决策）。以前按学情分别备课，
+    每个学生每道题都要等一次 30～60 秒。教材不同才分开备。"""
     from aigateway.protocol.tutor import KnowledgeState, TutorContext
 
     weak = TutorContext(
@@ -576,21 +516,24 @@ async def test_learning_background_changes_cache_and_reaches_planning_model(tmp_
         knowledge_states=[
             KnowledgeState(knowledge_point_id="m7a-rational", mastery=0.2, evidence_count=4),
         ],
+        recent_error_causes=["concept"],
     )
     solid = TutorContext(
         knowledge_states=[
             KnowledgeState(knowledge_point_id="m7a-rational", mastery=0.9, evidence_count=4),
         ]
     )
-    assert plan_key(SHIRT, "grade7", weak) != plan_key(SHIRT, "grade7", solid)
+    assert plan_key(SHIRT, "grade7", weak) == plan_key(SHIRT, "grade7", solid)
+    other_book = solid.model_copy(update={"textbook": "bnu"})
+    assert plan_key(SHIRT, "grade7", other_book) != plan_key(SHIRT, "grade7", solid)
     service, model, _ = build(tmp_path, plans=(PLAN, PLAN))
     await service.ensure(SHIRT, "grade7", context=weak)
     await service.ensure(SHIRT, "grade7", context=solid)
-    assert asked(model, "讲题脚本") == 2
-    prompts = [
-        str(r.messages[1].content) for r in model.requests if "讲题脚本" in r.messages[0].content
-    ]
-    assert "掌握 20%" in prompts[0] and "掌握 90%" in prompts[1]
+    assert asked(model, "教研分析") == 1
+    prompt = next(
+        str(r.messages[1].content) for r in model.requests if "教研分析" in r.messages[0].content
+    )
+    assert "掌握" not in prompt and "教材：pep" in prompt
 
 
 def test_entry_attempt_is_decision_context_not_shared_preparation_cache_key():
@@ -608,11 +551,15 @@ def test_entry_attempt_is_decision_context_not_shared_preparation_cache_key():
 
 
 def test_multipart_comparison_requires_all_ordered_values_not_display_format():
+    from aigateway.tutor.authoring import SolveResult
     from aigateway.tutor.planning import solutions_disagree
-    from aigateway.tutor.skills import SolveResult
 
     plan = LessonPlan.model_validate(
-        {**PLAN, "final_values": ["20", "21"], "final_answer": "Perimeter 20; area 21"}
+        {
+            **PLAN,
+            "answers": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "21"}],
+            "final_answer": "Perimeter 20; area 21",
+        }
     )
     assert not solutions_disagree(
         plan, SolveResult(final_answer="different labels", final_values=["20.0", "42/2"])
@@ -622,65 +569,23 @@ def test_multipart_comparison_requires_all_ordered_values_not_display_format():
     assert solutions_disagree(plan, RuntimeError("verification unavailable"))
 
 
-def test_numbered_original_requires_whole_text_verification_and_rejects_missing_part():
-    from aigateway.tutor.answers import TextAnswer
-    from aigateway.tutor.skills import PlanError, plan_to_script, subquestion_count
-
-    problem = Problem(id="parts", stem="Rectangle 7 by 3. (1) Find perimeter; (2) Find area.")
-    assert subquestion_count(problem) == 2
-    with pytest.raises(PlanError, match="subquestion"):
-        plan_to_script(LessonPlan.model_validate(PLAN), problem)
-    plan = LessonPlan.model_validate(
-        {**PLAN, "final_values": ["20", "21"], "final_answer": "Perimeter 20; area 21"}
-    )
-    script = plan_to_script(plan, problem)
-    assert script.steps[-1].phase == "answer"
-    assert isinstance(script.steps[-1].accept, TextAnswer)
-    assert script.steps[-1].accept.accepted == (plan.final_answer,)
-    assert script.steps[-1].awaiting.kind == "text"
-    assert subquestion_count(Problem(id="single", stem="Compute f(1)+f(2)")) == 1
-
-
 def test_numbered_statements_in_choice_problem_are_not_separate_final_answers():
-    from aigateway.tutor.skills import subquestion_count
+    from aigateway.tutor.authoring import subquestion_count
 
     problem = Problem(
         id="statements", type="choice", stem="Which statements are true? (1) A; (2) B"
     )
     assert subquestion_count(problem) == 1
-
-
-def test_final_verification_prompt_never_supplies_single_digit_answer():
-    from aigateway.tutor.skills import plan_to_script
-
-    raw = copy.deepcopy(PLAN)
-    raw["final_value"] = "7"
-    raw["steps"][-1]["question"] = "Substitute x=7 into the original equation and confirm."
-    raw["steps"][-1]["answer"] = {"kind": "text", "value": "x=7"}
-    script = plan_to_script(LessonPlan.model_validate(raw), Problem(id="eq", stem="Solve 3x+5=26"))
-    assert "7" not in script.steps[-1].ask[0]["markdown"]
-    assert script.steps[-1].accept.accepted == ("x=7",)
+    numbered = Problem(id="parts", stem="Rectangle 7 by 3. (1) Find perimeter; (2) Find area.")
+    assert subquestion_count(numbered) == 2
+    assert subquestion_count(Problem(id="single", stem="Compute f(1)+f(2)")) == 1
 
 
 def test_numeric_equation_result_is_not_the_zero_difference():
+    from aigateway.tutor.authoring import PlannedAnswer, _accept
     from aigateway.tutor.planning import answers_agree
-    from aigateway.tutor.skills import PlannedAnswer, _accept
 
     answer = _accept(PlannedAnswer(kind="number", value="12*13=156"))
     assert answer.value == 156
     assert answers_agree("12*13=156", "156")
     assert not answers_agree("12*13=156", "0")
-
-
-def test_private_learning_overlay_does_not_change_shared_preparation_key():
-    from aigateway.protocol.problem import Problem
-    from aigateway.protocol.tutor import TutorContext
-    from aigateway.tutor.context import TeachingContext
-    from aigateway.tutor.planning import plan_key
-
-    base = TutorContext()
-    private = TeachingContext.attach(
-        base, [{"source": {"task": "private"}, "expiresAt": 9999999999}]
-    )
-    problem = Problem(id="q", stem="计算 1+1")
-    assert plan_key(problem, "grade7", base) == plan_key(problem, "grade7", private)

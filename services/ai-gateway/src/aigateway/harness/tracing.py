@@ -48,6 +48,24 @@ class Trace:
         log.info(json.dumps(record, ensure_ascii=False, default=str))
 
 
+def record_usage(span: Span, usage: Any) -> None:
+    """把一次模型调用的用量记进它的 span。`tokens` 是 [输入, 输出]（输出含思考）；
+    服务商给了才有 `usage`：思考 / 缓存命中 token、首个片段 / 首个正文片段的毫秒数。"""
+    span.attrs["tokens"] = [usage.prompt_tokens, usage.completion_tokens]
+    detail = {
+        key: value
+        for key, value in (
+            ("reasoning", usage.reasoning_tokens),
+            ("cached", usage.cached_tokens),
+            ("first_chunk_ms", usage.first_chunk_ms),
+            ("first_content_ms", usage.first_content_ms),
+        )
+        if value is not None
+    }
+    if detail:
+        span.attrs["usage"] = detail
+
+
 class _SpanTimer:
     def __init__(self, trace: Trace, kind: str, name: str, attrs: dict[str, Any]) -> None:
         self._trace = trace

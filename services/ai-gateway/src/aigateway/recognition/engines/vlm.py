@@ -8,7 +8,6 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ...education.guards import KeywordModeration
 from ...education.policy import LEARNING_RULES
 from ...harness.models.base import ChatMessage, Tier
 from ...harness.skill import Skill
@@ -70,7 +69,6 @@ READ_SKILL = Skill[ReadInput, ReadResult](
     instructions=READ_INSTRUCTIONS,
     build_messages=_read_messages,
     output=ReadResult,
-    guards=(KeywordModeration(),),
     temperature=0.0,
     max_tokens=4000,
     max_steps=2,

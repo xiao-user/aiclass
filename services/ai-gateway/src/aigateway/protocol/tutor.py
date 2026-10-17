@@ -97,6 +97,8 @@ class SessionOutcome(Wire):
     method_points: list[str] = []
     knowledge_point_ids: list[str] = []
     suggested_error_cause: ErrorCause | None = None
+    # 讲题里确认的具体误解（一句话，例如“把绝对值最小当成数最小”）；只有答错过或看过 L3 以上提示时才有
+    diagnosis: str | None = None
     evidence_eligible: bool = True
     variant_outcome: VariantOutcome | None = None
 

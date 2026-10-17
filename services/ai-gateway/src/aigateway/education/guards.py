@@ -91,6 +91,17 @@ class AnswerLeakGuard:
         return GuardResult.allow(sentence)
 
 
+class NoQuestionGuard:
+    """讲解里不写问句：待答的问题只出现在答题模块里，讲解再问一遍学生会不知道该答哪个。"""
+
+    name = "no_question"
+
+    def check(self, sentence: str, ctx: GuardContext) -> GuardResult:
+        if sentence.rstrip().endswith(("?", "？")):
+            return GuardResult("block", "", self.name, "question sentence")
+        return GuardResult.allow(sentence)
+
+
 # ---------------------------------------------------------------- 内容审核
 
 # 示意用的最小词表；正式环境接入内容安全服务（ai-protocol.md §1「内容安全」）
