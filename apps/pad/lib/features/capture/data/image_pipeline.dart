@@ -96,9 +96,10 @@ class ImagePipeline {
   /// 自动扫描动画要的两张图（capture.md「自动扫描」）：摆正方向的照片，和按 [document]
   /// 矫正、加文稿滤镜、转正之后的纸。
   ///
-  /// [document] 是预览里找到的四边形，坐标按预览帧归一化；照片和预览的宽高比对不上
-  /// （两边取景范围不同，[LiveDocument.fits]）时不能沿用预览坐标。
-  /// [detectFallback] 开启时在实际照片重新找边；找不到则扫描整张照片。
+  /// [document] 是预览里找到的四边形（四个角都拍到或只拍到一部分），坐标按预览帧归一化；
+  /// 照片和预览的宽高比对不上（两边取景范围不同，[LiveDocument.fits]）时不能沿用预览坐标。
+  /// [detectFallback] 开启时在实际照片重新找边，规则和 [prepare] 一样（只拍到一部分的纸
+  /// 也框出拍到的部分），动画矫正的纸和进拍题讲题页的是同一张；找不到则扫描整张照片。
   Future<ScanPreview?> scanPreview(
     Uint8List raw,
     LiveDocument? document, {
@@ -108,16 +109,21 @@ class ImagePipeline {
   /// 同上，素材直接从取景帧算（不等拍照、不解码 JPEG），拍下的一瞬间动画就能开始。
   /// [frame] 是预览里最近一帧，[quarterTurns] 是它要转几个 90° 才和屏幕上的预览一致，
   /// [quad] 是预览里标出的纸（按转正后的帧归一化）。帧的数据对不上时返回 null。
+  /// [focalRatio] 是相机焦距 ÷ 画面长边（取景帧没有 EXIF，用这台设备上一张照片的，见
+  /// [PreparedImage.focalLength]），算纸张真实的宽高比；不知道时为 null。
   Future<ScanPreview?> scanPreviewFromFrame(
     CameraFrame frame,
     Quad quad, {
     required int quarterTurns,
-  }) => Isolate.run(() => _scanFromFrame(frame, quad, quarterTurns));
+    double? focalRatio,
+  }) =>
+      Isolate.run(() => _scanFromFrame(frame, quad, quarterTurns, focalRatio));
 
   static ScanPreview? _scanFromFrame(
     CameraFrame frame,
     Quad quad,
     int quarterTurns,
+    double? focalRatio,
   ) {
     final small = FrameSampler.sample(
       frame,
@@ -125,7 +131,13 @@ class ImagePipeline {
       longSide: scanPhotoMaxSide,
     );
     if (small == null) return null;
-    return _preview(small, quad, focalLength: null);
+    return _preview(
+      small,
+      quad,
+      focalLength: focalRatio == null
+          ? null
+          : focalRatio * math.max(small.width, small.height),
+    );
   }
 
   static ScanPreview? _scanPreview(
@@ -140,9 +152,11 @@ class ImagePipeline {
     final oriented = img.bakeOrientation(decoded);
     final fits = document?.fits(oriented.width / oriented.height) ?? false;
     if (!fits && !detectFallback) return null;
+    // 照片上找边和真正矫正时（[_prepare]）同一个规则：以前这里只找四个角都拍到的纸，
+    // 只拍到半张纸时动画把整张照片矫正、加滤镜，进拍题讲题页却只有那张纸
     final quad = fits
         ? document!.quad
-        : const DocumentDetector(allowPartial: false).detect(oriented) ??
+        : const DocumentDetector().detect(oriented) ??
               Quad.inset(horizontal: 0, vertical: 0);
 
     final small = FrameSampler.sample(

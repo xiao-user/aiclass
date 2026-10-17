@@ -12,6 +12,7 @@ import 'package:aiclass_pad/features/capture/data/frame_sampler.dart';
 import 'package:aiclass_pad/features/capture/data/image_pipeline.dart';
 import 'package:aiclass_pad/features/capture/data/live_document_detector.dart';
 import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
+import 'package:aiclass_pad/features/capture/presentation/capture_flow_controller.dart';
 import 'package:aiclass_pad/features/capture/presentation/widgets/scan_result_animation.dart';
 import 'package:aiclass_pad/shared/data/settings_providers.dart';
 import 'package:aiclass_pad/shared/domain/app_preferences.dart';
@@ -329,7 +330,7 @@ void main() {
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('纸角落在满屏裁切区域：不自动拍；手动拍后在照片重新找边并播扫描动画', (tester) async {
+  testWidgets('纸角落在满屏裁切区域：不自动拍；手动拍后从取景帧播扫描动画', (tester) async {
     detector.quad = cutOff;
     await open(tester);
     await run(tester, 40);
@@ -346,7 +347,47 @@ void main() {
     final result = events.named('scan_result').single;
     expect(result['trigger'], 'manual');
     expect(result['played'], isTrue);
-    expect(result['path'], 'photo', reason: '预览里的纸不完整：等照片拍下来再找边');
+    expect(result['path'], 'frame', reason: '纸角只是在屏幕上看不见，取景帧里有整张纸：不等照片');
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('预览里只标出半张纸（下边在画面外）：按快门后动画从取景帧矫正这半张纸，不是整张照片', (tester) async {
+    const half = Quad(
+      Offset(0.30, 0.35),
+      Offset(0.70, 0.37),
+      Offset(0.74, 1),
+      Offset(0.26, 1),
+    );
+    camera = _FakeCamera(directory, _photograph(half), _frameOf(half));
+    detector.quad = half;
+    await open(tester, autoScan: false);
+    expect(find.text(searching), findsOneWidget, reason: '纸没拍全：提示把整页拍进来');
+
+    await tester.tap(shutter);
+    await run(tester, 80, until: animating, real: slow);
+    final scan = tester.widget<ScanResultAnimation>(
+      find.byType(ScanResultAnimation),
+    );
+    // 以前预览里的纸不完整就等照片，照片上又只找四个角都拍到的纸，找不到就矫正整张照片
+    expect(scan.quad.farthestFrom(half), lessThan(0.01));
+    await run(tester, 120, until: () => !onCamera(), real: slow);
+    expect(h.location, AppRoutes.solve);
+    final result = events.named('scan_result').single;
+    expect(result['path'], 'frame');
+    expect(result['played'], isTrue);
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('拍过照片、记下了这台设备的焦距：从取景帧算动画时用它（取景帧没有 EXIF）', (tester) async {
+    final pipeline = _HeldScanPipeline()..release.complete();
+    await open(tester, autoScan: false, pipeline: pipeline);
+    h.container.read(cameraFocalProvider.notifier).remember(0.7);
+
+    await tester.tap(shutter);
+    await run(tester, 80, until: animating, real: slow);
+    expect(pipeline.focalRatios, [0.7]);
+    await run(tester, 120, until: () => !onCamera(), real: slow);
+    expect(h.location, AppRoutes.solve);
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -766,16 +807,22 @@ class _HeldScanPipeline extends ImagePipeline {
     return preview;
   }
 
+  /// 从取景帧算动画时传进来的焦距（焦距 ÷ 画面长边），按先后。
+  final focalRatios = <double?>[];
+
   @override
   Future<ScanPreview?> scanPreviewFromFrame(
     CameraFrame frame,
     Quad quad, {
     required int quarterTurns,
+    double? focalRatio,
   }) async {
+    focalRatios.add(focalRatio);
     final preview = await super.scanPreviewFromFrame(
       frame,
       quad,
       quarterTurns: quarterTurns,
+      focalRatio: focalRatio,
     );
     await release.future;
     return preview;

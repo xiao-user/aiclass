@@ -2,7 +2,9 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:aiclass_pad/features/capture/data/document_detector.dart';
+import 'package:aiclass_pad/features/capture/data/fast_warp.dart';
 import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
+import 'package:aiclass_pad/features/capture/domain/homography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
@@ -425,6 +427,91 @@ void main() {
     });
   });
 
+  // 平板拿得低、纸放得远：纸的对边在照片里明显不平行（用户 2026-10-17 的照片左右两边差 51°，
+  // 以前找不到；照片是私人的，没放进 fixtures，这里用合成的纸和拉斜的真机照片）
+  group('斜着拍得很厉害：纸的对边在照片里差 40° 以上也要找到', () {
+    const live = DocumentDetector(workingSize: 256);
+
+    test('白纸的左右两边差 54°（以前一组对边最多差 40°）', () {
+      const corners = [
+        Offset(0.42, 0.30),
+        Offset(0.60, 0.30),
+        Offset(0.80, 0.85),
+        Offset(0.20, 0.85),
+      ];
+      final photo = paperOnDesk(corners, width: 800, height: 600);
+      for (final finder in [detector, live]) {
+        final quad = finder.detect(photo);
+        expect(quad, isNotNull, reason: '长边 ${finder.workingSize}');
+        expectNear(quad!, corners, 0.01);
+      }
+    });
+
+    test('左右两边只差 32°，但两条线到照片左上角的距离差不多：以前被当成"挨得太近"丢掉', () {
+      // 以前拿两条线到左上角的距离相减来量间距（这里只差 40 多像素，门槛 72），
+      // 现在在画面中心量（260 多像素）
+      const corners = [
+        Offset(0.1, 0.25),
+        Offset(0.3, 0.25),
+        Offset(0.6, 0.9),
+        Offset(0.1, 0.9),
+      ];
+      final photo = paperOnDesk(corners, width: 800, height: 600);
+      for (final finder in [detector, live]) {
+        final quad = finder.detect(photo);
+        expect(quad, isNotNull, reason: '长边 ${finder.workingSize}');
+        expectNear(quad!, corners, 0.01);
+      }
+    });
+
+    test('真机照片按透视拉斜（模拟平板拿得更低）：拍照后、预览都找得准', () {
+      const pitch18 = [
+        Offset(0, 0),
+        Offset(1, 0),
+        Offset(0.82, 1),
+        Offset(0.18, 1),
+      ];
+      const pitch25 = [
+        Offset(0, 0),
+        Offset(1, 0),
+        Offset(0.75, 1),
+        Offset(0.25, 1),
+      ];
+      const yaw25 = [
+        Offset(0, 0),
+        Offset(1, 0.25),
+        Offset(1, 0.75),
+        Offset(0, 1),
+      ];
+      for (final (name, source, label) in [
+        ('white_desk_oblique', pitch18, '左右两边差 59°'),
+        ('white_desk_edge', pitch25, '左右两边差 48°'),
+        ('dark_background_sideways', yaw25, '上下两边差 50°'),
+        // 两条边差 37°（没超过以前的上限）：以前是间距量错了找不到
+        ('white_desk_stack', pitch25, '左右两边差 37°'),
+      ]) {
+        final (photo, corners) = _steeper(
+          loadPhoto(name),
+          source,
+          _paperCorners[name]!,
+        );
+        for (final finder in [detector, live]) {
+          final quad = finder.detect(photo);
+          expect(
+            quad,
+            isNotNull,
+            reason: '$name $label 长边 ${finder.workingSize}',
+          );
+          expectCorners(
+            quad!,
+            corners,
+            reason: '$name $label 长边 ${finder.workingSize}',
+          );
+        }
+      }
+    });
+  });
+
   test('照片里没有纸：不框', () {
     img.Image crop(String name, double l, double t, double r, double b) {
       final p = loadPhoto(name);
@@ -559,6 +646,52 @@ img.Image _handOnSide(img.Image photo, List<List<Offset>> corners, int k) {
     );
   }
   return image;
+}
+
+/// 换个更斜的角度拍：把照片里的四边形 [source]（归一化，左上、右上、右下、左下）拉成整张图
+/// （透视变换，和平板拿得更低、更斜时拍到的一样），纸张四角 [truth] 跟着变换。
+(img.Image, List<List<Offset>>) _steeper(
+  img.Image photo,
+  List<Offset> source,
+  List<List<Offset>> truth,
+) {
+  final w = photo.width;
+  final h = photo.height;
+  final from = [for (final c in source) Offset(c.dx * w, c.dy * h)];
+  final frame = [
+    Offset.zero,
+    Offset(w.toDouble(), 0),
+    Offset(w.toDouble(), h.toDouble()),
+    Offset(0, h.toDouble()),
+  ];
+  final warped = FastWarp.warp(
+    photo.getBytes(order: img.ChannelOrder.rgb),
+    w,
+    h,
+    3,
+    from,
+    w,
+    h,
+  )!;
+  final moved = Homography.fromQuads(from, frame)!;
+  return (
+    img.Image.fromBytes(
+      width: w,
+      height: h,
+      bytes: warped.buffer,
+      numChannels: 3,
+    ),
+    [
+      for (final options in truth)
+        [
+          for (final c in options)
+            () {
+              final p = moved.map(Offset(c.dx * w, c.dy * h));
+              return Offset(p.dx / w, p.dy / h);
+            }(),
+        ],
+    ],
+  );
 }
 
 /// [point] 在四边形里面（四个角按顺时针或逆时针排列都行）。

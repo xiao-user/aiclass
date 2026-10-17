@@ -94,15 +94,21 @@ void main() {
   group('扫描动画的素材（scanPreview）', () {
     const width = 1600, height = 900;
 
-    /// 斜着拍的 A4 竖版：纸上有几行字。返回照片的 JPEG 和预览里找到的四边形。
-    ({Uint8List jpeg, LiveDocument live}) photographed() {
+    /// 斜着拍的 A4 竖版（前倾 [rx]°、左右 [ry]°、转 [rz]°，焦距 [f] 像素）：纸上有几行字。
+    /// 返回照片（JPEG 和解码后的图）和预览里找到的四边形。
+    ({Uint8List jpeg, img.Image photo, LiveDocument live}) photographed({
+      double rx = 30,
+      double ry = 10,
+      double rz = 3,
+      double f = 1100,
+    }) {
       final corners = _photograph(
         210,
         297,
-        rx: 30,
-        ry: 10,
-        rz: 3,
-        f: 1100,
+        rx: rx,
+        ry: ry,
+        rz: rz,
+        f: f,
         width: width,
         height: height,
       );
@@ -133,6 +139,7 @@ void main() {
       final n = [for (final c in corners) Offset(c.dx / width, c.dy / height)];
       return (
         jpeg: img.encodeJpg(photo),
+        photo: photo,
         live: LiveDocument(
           Quad(n[0], n[1], n[2], n[3]),
           aspectRatio: width / height,
@@ -198,6 +205,62 @@ void main() {
         );
         expect(preview.paper.aspectRatio, closeTo(210 / 297, 0.05));
       }
+    });
+
+    test('预览没标出纸、照片上只拍到半张纸（下边在画面外）：动画矫正这半张纸，和进拍题讲题页的一样', () async {
+      const corners = [
+        Offset(0.30, 0.25),
+        Offset(0.72, 0.27),
+        Offset(0.78, 1),
+        Offset(0.24, 1),
+      ];
+      final photo = img.Image(width: 800, height: 600)
+        ..clear(img.ColorRgb8(50, 55, 60));
+      img.fillPolygon(
+        photo,
+        vertices: [for (final c in corners) img.Point(c.dx * 800, c.dy * 600)],
+        color: img.ColorRgb8(215, 212, 205),
+      );
+      final jpeg = img.encodeJpg(photo);
+      final preview = await pipeline.scanPreview(
+        jpeg,
+        null,
+        detectFallback: true,
+      );
+      // 以前这里只找四个角都拍到的纸，找不到就把整张照片矫正、加滤镜
+      expect(preview!.quad, isNot(Quad.inset(horizontal: 0, vertical: 0)));
+      expect(
+        preview.quad.farthestFrom(
+          Quad(corners[0], corners[1], corners[2], corners[3]),
+        ),
+        lessThan(0.03),
+      );
+      final prepared = await pipeline.prepare(jpeg, detectDocument: true);
+      expect(
+        preview.quad.farthestFrom(prepared.document!),
+        lessThan(0.01),
+        reason: '和真正矫正时在照片上找到的是同一张纸',
+      );
+    });
+
+    test('从取景帧算：用设备的焦距，只朝一个方向斜着拍（四个角反算不出焦距）时比例也对', () async {
+      // 焦距 1000 像素的相机前倾 50° 拍 A4；1600 宽的画面按常见焦距算是 1202 像素
+      final shot = photographed(rx: 50, ry: 0, rz: 0, f: 1000);
+      final frame = bgraFrame(shot.photo);
+      final known = await pipeline.scanPreviewFromFrame(
+        frame,
+        shot.live.quad,
+        quarterTurns: 0,
+        focalRatio: 1000 / width,
+      );
+      expect(known!.paper.aspectRatio, closeTo(210 / 297, 0.02 * 210 / 297));
+      // 不知道焦距只能按常见值算：差 20% 左右，纸被拉长
+      final unknown = await pipeline.scanPreviewFromFrame(
+        frame,
+        shot.live.quad,
+        quarterTurns: 0,
+      );
+      expect(unknown!.paper.aspectRatio, lessThan(0.9 * 210 / 297));
     });
 
     test('照片也找不到完整纸张：扫描整张照片，不伪造纸角', () async {

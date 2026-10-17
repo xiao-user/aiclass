@@ -516,16 +516,11 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     final watch = Stopwatch()..start();
     // 预览里已经标出了纸张：照片上找不到时用这个位置
     final live = _live;
-    // 预览纸角不完整时改用拍下的照片找边，仍播放扫描过渡。
-    // 开着"减少动态效果"时不播。
-    final plan =
-        live != null &&
-            !context.reduceMotion &&
-            live.completeWithin(_visibleArea(controller))
-        ? live
-        : null;
+    // 动画矫正预览里标出的纸，只拍到一部分的也一样（矫正的就是拍到的那部分，和进拍题讲题页
+    // 的一致）；预览没标出纸时改用拍下的照片找边，仍播放扫描过渡。开着"减少动态效果"时不播。
+    final plan = live != null && !context.reduceMotion ? live : null;
     final animate = !context.reduceMotion;
-    // 预览里有完整的纸、手里又有刚找边用的那一帧：动画的素材直接从这一帧算，按下的一瞬间
+    // 预览里标出了纸、手里又有刚找边用的那一帧：动画的素材直接从这一帧算，按下的一瞬间
     // 就开始矫正，不等拍照和解码照片（capture.md「自动扫描」）
     final frame = plan == null ? null : _usableFrame(plan);
     // 拍过了：按快门拍的也算，同一张纸不会马上又被自动拍一次
@@ -748,6 +743,8 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
             frame.frame,
             quad,
             quarterTurns: frame.quarterTurns,
+            // 取景帧没有 EXIF：用这台设备上一张照片的焦距，矫正比例和拍题讲题页的整页一致
+            focalRatio: ref.read(cameraFocalProvider),
           )
           .timeout(_scanTimeout);
       if (preview == null) return (null, 'no_preview');

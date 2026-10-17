@@ -8,11 +8,20 @@ import 'dart:ui';
 /// 《Whiteboard scanning and image enhancement》（2007）的方法，由四个角和相机焦距
 /// 算出纸张真实的宽高比，不预设纸张大小：A4、B5、8 开试卷、两页摊开的练习册都一样。
 ///
-/// 焦距：照片 EXIF 里有等效焦距时用它（[focalLengthFromExif]）；没有时，四边形在两个
-/// 方向上都有透视的话可以从四个角反算出来；都不行时用常见的手机、平板主摄焦距。
+/// 焦距：照片 EXIF 里有等效焦距时用它（[focalLengthFromExif]），相机页的取景帧用这台设备
+/// 上一张照片的焦距；都没有时，四边形在两个方向上都有透视的话可以从四个角反算出来（离常见值
+/// 不远才用）；都不行时用常见的手机、平板主摄焦距。
 abstract final class Perspective {
   /// 常见主摄的 35 mm 等效焦距（毫米）：手机、平板大多在 24～28 之间。
   static const double typicalEquivalentFocal = 26;
+
+  /// 从四个角反算出的焦距在常见值的这个范围里才用（主摄的等效焦距大多在 21～32 mm）。
+  /// 反算对角点误差、纸不平很敏感：以前放宽到常见值的一半到两倍，用户斜拍的一张 A4
+  /// （一半搭在电脑上，宽高比 0.707）被算成 0.45。模拟（真焦距 22～31 mm、角点误差 2 px、
+  /// 一成照片有一个角偏 1%）：前倾 45°～60° 时 90 分位误差从 8% 降到 7%，60° 以上从 12%
+  /// 降到 10%；超出范围时直接用常见值。
+  static const double _minFocalFactor = 0.8;
+  static const double _maxFocalFactor = 1.25;
 
   /// 35 mm 等效焦距换算成像素：按 4:3 画幅的对角线算（等效焦距按传感器对角线定义，
   /// 手机、平板的传感器多是 4:3，16:9 的照片是从中裁出来的，宽度不变）。
@@ -50,14 +59,13 @@ abstract final class Perspective {
     );
     var f2 = focalLength == null ? null : focalLength * focalLength;
     if (f2 == null) {
-      // 两个方向上都有透视时，焦距可以从四个角反算；离常见值太远（四个角不准）时不用
+      // 两个方向上都有透视时，焦距可以从四个角反算；离常见值太远（四个角不准、纸不平）时不用
       final denominator = n2.z * n3.z;
       if (denominator.abs() > 1e-12) {
         final estimate = -(n2.x * n3.x + n2.y * n3.y) / denominator;
-        if (estimate > 0.25 * typical * typical &&
-            estimate < 4 * typical * typical) {
-          f2 = estimate;
-        }
+        final low = _minFocalFactor * typical;
+        final high = _maxFocalFactor * typical;
+        if (estimate > low * low && estimate < high * high) f2 = estimate;
       }
       f2 ??= typical * typical;
     }

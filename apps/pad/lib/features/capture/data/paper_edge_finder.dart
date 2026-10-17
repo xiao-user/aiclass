@@ -90,10 +90,16 @@ class PaperEdgeFinder {
   static const int _maxLinesPerSector = 8;
   static const int _maxLines = 48;
 
-  /// 一组对边允许的夹角：斜着拍时透视很强，纸的左右两边在照片里能差 30° 以上。
-  static const double _maxParallel = 40 * math.pi / 180;
+  /// 一组对边允许的夹角：斜着拍时透视很强，纸的左右两边在照片里不平行。平板拿得低、
+  /// 纸放得远（前倾 50°～60°）时，近一半超过 40°、一成超过 60°（用户的照片差 51°，
+  /// 上限是 40° 时找不到）。只拍到一部分的纸能用来判断的东西少，仍按 40°：放宽以后
+  /// 在很斜的照片上会框出错的半张纸。
+  static const double _maxParallel = 60 * math.pi / 180;
+  static const double _maxPartialParallel = 40 * math.pi / 180;
 
-  /// 一组对边至少隔开多远（按短边的比例）。
+  /// 一组对边至少隔开多远（按短边的比例），在画面中心量（[_Line.offsetOf]）。以前拿两条线
+  /// 的 ρ（到照片左上角的距离）相减，量的是它们在左上角附近隔多远：两条边不平行时那里
+  /// 可能只差几个像素，真正的纸边被当成挨得太近丢掉（用户斜拍的照片就是这样）。
   static const double _minGap = 0.12;
 
   /// 两组对边的方向至少相差多少。
@@ -261,6 +267,9 @@ class PaperEdgeFinder {
     bool partial,
   ) {
     final minSide = math.min(edges.width, edges.height);
+    final maxParallel = partial ? _maxPartialParallel : _maxParallel;
+    final cx = (edges.width - 1) / 2;
+    final cy = (edges.height - 1) / 2;
     // 照片的四条边框也能当纸的一条边：只拍到纸的一部分时，纸的那一边在画面外
     final all = [
       ...lines,
@@ -275,8 +284,11 @@ class PaperEdgeFinder {
         var diff = (a.theta - b.theta).abs();
         final wrapped = diff > math.pi / 2;
         if (wrapped) diff = math.pi - diff;
-        if (diff > _maxParallel) continue;
-        final gap = wrapped ? (a.rho + b.rho).abs() : (a.rho - b.rho).abs();
+        if (diff > maxParallel) continue;
+        // 法线方向相反（wrapped）时，b 到中心的有向距离要反过来算
+        final gap = wrapped
+            ? (a.offsetOf(cx, cy) + b.offsetOf(cx, cy)).abs()
+            : (a.offsetOf(cx, cy) - b.offsetOf(cx, cy)).abs();
         if (gap < _minGap * minSide) continue;
         var angle = (a.theta + b.theta + (wrapped ? math.pi : 0)) / 2;
         if (angle >= math.pi) angle -= math.pi;
@@ -1230,6 +1242,10 @@ class _Line {
   Offset at(double t) => Offset(rho * nx - t * ny, rho * ny + t * nx);
 
   double paramOf(Offset p) => -p.dx * ny + p.dy * nx;
+
+  /// 点 (x, y) 到这条线的有向距离（沿法线方向）。两条平行线到同一点的有向距离之差就是
+  /// 它们的间距，和取哪个点无关；不平行时取画面中心，量的是纸所在那一带的间距。
+  double offsetOf(double x, double y) => x * nx + y * ny - rho;
 
   Offset? intersect(_Line other) {
     final det = nx * other.ny - ny * other.nx;

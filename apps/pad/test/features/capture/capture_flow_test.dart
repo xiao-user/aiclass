@@ -430,6 +430,31 @@ void main() {
     });
   });
 
+  test('相机照片 EXIF 里的焦距记下来（相机页从取景帧算动画时用）；相册的照片、没有 EXIF 的照片不记', () async {
+    // 64×48 的灰图，EXIF 里写着等效 24 mm
+    final exif = File('test/fixtures/exif_focal_24mm.jpg').readAsBytesSync();
+    expect(container.read(cameraFocalProvider), isNull);
+
+    await flow.begin(exif, CaptureSource.gallery);
+    expect(
+      container.read(cameraFocalProvider),
+      isNull,
+      reason: '相册里的照片可能是别的设备拍的',
+    );
+
+    await flow.begin(exif, CaptureSource.camera);
+    // 焦距 ÷ 照片长边：等效 24 mm 按 4:3 画幅对角线换算
+    const ratio = 24 / 43.27 * 1.25;
+    expect(container.read(cameraFocalProvider), closeTo(ratio, 1e-3));
+
+    await flow.begin(photo, CaptureSource.camera);
+    expect(
+      container.read(cameraFocalProvider),
+      closeTo(ratio, 1e-3),
+      reason: '没有 EXIF 的照片不把记下的焦距冲掉',
+    );
+  });
+
   group('预览里实时找到的纸张（capture.md「实时找边」）', () {
     const live = Quad(
       Offset(0.2, 0.1),

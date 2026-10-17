@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -131,6 +132,20 @@ final captureFlowProvider =
       CaptureFlowController.new,
     );
 
+/// 这台设备相机的焦距：焦距 ÷ 照片长边（和分辨率无关），从最近一张相机照片的 EXIF 读出
+/// （[CaptureFlowController.begin]）。相机页从取景帧算扫描动画时没有 EXIF，用它算纸张真实的
+/// 宽高比（capture.md「自动扫描」）。只记在内存里：App 每次启动后拍完第一张才有。
+final cameraFocalProvider = NotifierProvider<CameraFocal, double?>(
+  CameraFocal.new,
+);
+
+class CameraFocal extends Notifier<double?> {
+  @override
+  double? build() => null;
+
+  void remember(double ratio) => state = ratio;
+}
+
 class CaptureFlowController extends Notifier<CaptureFlowState> {
   final _log = AppLogger.get('capture');
 
@@ -191,6 +206,12 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
         detectDocument: mode == CaptureMode.page,
       );
       if (!_current(generation)) return false;
+      final focal = prepared.focalLength;
+      if (source == CaptureSource.camera && focal != null) {
+        ref
+            .read(cameraFocalProvider.notifier)
+            .remember(focal / math.max(prepared.width, prepared.height));
+      }
       final detected =
           prepared.document ??
           (live != null && live.fits(prepared.aspectRatio) ? live.quad : null);

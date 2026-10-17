@@ -113,6 +113,24 @@ void main() {
     }
   });
 
+  test('四个角差几个像素（纸不平、找边误差）时反算的焦距不可信：不用它，比例不会被带偏', () {
+    // 常见焦距的相机斜着拍 A4，右上角偏 6 像素（1920 宽的图上 0.3%）：反算出的焦距是常见值的
+    // 0.7 倍或 1.8 倍。以前常见值的一半到两倍都用，算出 0.48（又窄又长）或 0.82（又宽又扁）
+    final typical = Perspective.focalLengthFromExif(
+      Perspective.typicalEquivalentFocal,
+      1920,
+    );
+    final corners = _photograph(210, 297, rx: 50, ry: 4, rz: 5, f: typical);
+    for (final shift in [const Offset(-6, 6), const Offset(6, -6)]) {
+      final moved = [...corners]..[1] = corners[1] + shift;
+      expect(
+        _ratio(moved),
+        closeTo(210 / 297, 0.03 * 210 / 297),
+        reason: '右上角偏 $shift',
+      );
+    }
+  });
+
   test('输出尺寸：按真实宽高比，较长的那组对边不缩短', () {
     final corners = _photograph(210, 297, rx: 45, ry: 10, rz: -10);
     final size = Perspective.outputSize(
