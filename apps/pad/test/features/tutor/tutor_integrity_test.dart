@@ -330,6 +330,28 @@ void main() {
     expect(tutor.restoredConversation!.single.content, '当前问题');
   });
 
+  test('网关讲题结果里的诊断随错题存下，错因用它的类别', () async {
+    final outcome = SessionOutcome.fromJson({
+      'solved': true,
+      'hintsUsed': 1,
+      'maxHintLevel': 2,
+      'wrongAttempts': 1,
+      'finalAnswer': '5',
+      'knowledgePointIds': ['C'],
+      'suggestedErrorCause': 'concept',
+      'diagnosis': '把“加”当成了“乘”',
+    });
+    final session = await sessions.create(original);
+    await open(session);
+    await finish(session, outcome);
+    final entry =
+        (await container.read(mistakeRepositoryProvider).getAll()).single;
+    expect(entry.id, 'tutor:${session.id}');
+    expect(entry.diagnosis, '把“加”当成了“乘”');
+    expect(entry.errorCause, ErrorCause.concept);
+    expect((await sessions.get(session.id))!.outcome!.diagnosis, isNotNull);
+  });
+
   test('序列化兼容旧结果，新结果保留变式与证据资格', () {
     final old = SessionOutcome.fromJson({
       'solved': true,
@@ -338,6 +360,7 @@ void main() {
       'wrongAttempts': 0,
     });
     expect(old.evidenceEligible, isTrue);
+    expect(old.diagnosis, isNull);
     final result = originalOutcome.copyWith(
       evidenceEligible: false,
       variantOutcome: const VariantOutcome(

@@ -27,7 +27,9 @@ abstract final class MistakeRules {
             ...entry.knowledgePointIds,
             ...outcome.knowledgePointIds,
           }.toList(),
+          // 学生选的错因优先；讲题时发现的误解换成最近这次确认的，这次没有就保留原来的
           errorCause: entry.errorCause ?? outcome.suggestedErrorCause,
+          diagnosis: _diagnosisOf(outcome) ?? entry.diagnosis,
         );
 
   static bool shouldRecordVariant(VariantOutcome outcome) =>
@@ -67,10 +69,17 @@ abstract final class MistakeRules {
           ? outcome.knowledgePointIds
           : session.problem.knowledgePointIds,
       errorCause: outcome.suggestedErrorCause,
+      diagnosis: _diagnosisOf(outcome),
       finalAnswer: outcome.finalAnswer,
       methodPoints: outcome.methodPoints,
       createdAt: now,
       review: scheduler.initial(now),
     );
+  }
+
+  /// 讲题结果里的误解描述，空白算没有。
+  static String? _diagnosisOf(SessionOutcome outcome) {
+    final text = outcome.diagnosis?.trim();
+    return text == null || text.isEmpty ? null : text;
   }
 }

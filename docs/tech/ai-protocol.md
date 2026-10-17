@@ -221,7 +221,7 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 
 ### 4.7 讲题结果 `outcome`
 
-兼容新增 `diagnosis`（可选，2026-10-17）：讲题中确认的具体误解，一句话（例如“把‘绝对值最小’当成‘数最小’”），只有答错过或看过 L3 以上提示时才有，`suggestedErrorCause` 是它的错因类别；客户端不认识可以忽略，展示到错题本是后续工作。兼容新增 `evidenceEligible`（默认 true，原题结果是否能计客观证据）、`variantOutcome`（可空，含 `problem`、`correct` 可空、`hintsUsed`、`maxHintLevel`、`wrongAttempts`、`finalAnswer`、`methodPoints`、`evidenceEligible`）。变式 `evidenceEligible` 表示答案来源可用；`correct=null` 为跳过，即使来源可用也不计客观证据。读题收尾和备课失败返回 `solved=false,evidenceEligible=false`；答案不确定也不计客观证据。`variantCorrect` 保留兼容。
+兼容新增 `diagnosis`（可选，2026-10-17）：讲题中确认的具体误解，一句话（例如“把‘绝对值最小’当成‘数最小’”），只有答错过或看过 L3 以上提示时才有，`suggestedErrorCause` 是它的错因类别；老客户端不认识可以忽略，当前客户端随错题存下、在错题详情展示（[mistakes.md](../product/features/mistakes.md)「讲题时发现的误解」），模拟服务按示例题脚本的误解库也给（错答命中次数最多的那条，和网关同一规则）。兼容新增 `evidenceEligible`（默认 true，原题结果是否能计客观证据）、`variantOutcome`（可空，含 `problem`、`correct` 可空、`hintsUsed`、`maxHintLevel`、`wrongAttempts`、`finalAnswer`、`methodPoints`、`evidenceEligible`）。变式 `evidenceEligible` 表示答案来源可用；`correct=null` 为跳过，即使来源可用也不计客观证据。读题收尾和备课失败返回 `solved=false,evidenceEligible=false`；答案不确定也不计客观证据。`variantCorrect` 保留兼容。
 
 `context` 新增可选 `knowledgeStates`（`knowledgePointId`、`mastery` 0～1、`evidenceCount`）、`recentErrorCauses`。客户端保存初始 context，恢复沿用；备课缓存区分这些背景。恢复可附 `conversation`（最近已完成的 `role` / `content` 消息）；其内容只作解释上下文，不能作为判题结果或推进指令。
 

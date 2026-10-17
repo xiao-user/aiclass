@@ -82,6 +82,127 @@ void main() {
     expect(outcome.wrongAttempts, 0);
     expect(outcome.finalAnswer, isNotEmpty);
     expect(outcome.suggestedErrorCause, isNull, reason: '没有出错就不给错因');
+    expect(outcome.diagnosis, isNull, reason: '没有出错就没有诊断');
+  });
+
+  group('诊断（outcome.diagnosis，与网关一样从误解库来）', () {
+    /// demo-discount 按顺序答完：[wrongInS2] 是第二步里先答错的几次，之后全部答对、变式也对。
+    SessionOutcome finishDiscount(
+      MockTutorEngine engine, {
+      List<String> wrongInS2 = const [],
+      void Function()? beforeCorrectS2,
+    }) {
+      engine
+        ..planStart()
+        ..plan(choiceB);
+      for (final value in wrongInS2) {
+        engine.plan(number(value));
+      }
+      beforeCorrectS2?.call();
+      for (final input in [number('96'), choiceA, number('120')]) {
+        engine.plan(input);
+      }
+      return engine.plan(number('200')).outcome!;
+    }
+
+    test('答错命中常见错误：讲完给出那条误解，错因用它的类别', () {
+      final outcome = finishDiscount(
+        engineFor('demo-discount'),
+        wrongInS2: ['64'],
+      );
+      expect(outcome.wrongAttempts, 1);
+      expect(outcome.diagnosis, '把八折用在了进价上');
+      expect(
+        outcome.suggestedErrorCause,
+        ErrorCause.concept,
+        reason: '脚本总结里的错因是 method，命中误解时用误解的类别',
+      );
+    });
+
+    test('答错但不是常见错误：不编造诊断', () {
+      final outcome = finishDiscount(
+        engineFor('demo-discount'),
+        wrongInS2: ['50'],
+      );
+      expect(outcome.wrongAttempts, 1);
+      expect(outcome.diagnosis, isNull);
+      expect(outcome.suggestedErrorCause, ErrorCause.method);
+    });
+
+    test('命中几条：取次数最多的，一样多取先出现的', () {
+      expect(
+        finishDiscount(
+          engineFor('demo-discount'),
+          wrongInS2: ['64', '16'],
+        ).diagnosis,
+        '把八折用在了进价上',
+      );
+      final most = finishDiscount(
+        engineFor('demo-discount'),
+        wrongInS2: ['64', '16', '16'],
+      );
+      expect(most.diagnosis, '把利润当成了售价');
+      expect(most.suggestedErrorCause, ErrorCause.misread);
+    });
+
+    test('被打断的一轮不算：命中的误解也回到这一轮之前', () {
+      final engine = engineFor('demo-discount');
+      final outcome = finishDiscount(
+        engine,
+        wrongInS2: ['50'],
+        beforeCorrectS2: () {
+          final restore = engine.checkpoint();
+          engine.plan(number('64'));
+          restore();
+        },
+      );
+      expect(outcome.wrongAttempts, 1);
+      expect(outcome.diagnosis, isNull);
+    });
+
+    test('从练习进来的错答：按原题最终一问的常见错误记下误解', () {
+      final engine = engineFor('demo-discount')
+        ..configureTeaching(
+          const TutorContext(
+            grade: Grade.grade7,
+            textbook: TextbookEdition.pep,
+            hintStrictness: HintStrictness.standard,
+            teachingPolicyVersion: 1,
+            initialAttempt: TutorInitialAttempt(
+              kind: 'number',
+              value: '76.8',
+              reportedCorrect: false,
+            ),
+          ),
+        )
+        ..planStart()
+        ..plan(number('120'));
+      final outcome = engine.plan(number('200')).outcome!;
+      expect(outcome.wrongAttempts, 1);
+      expect(outcome.diagnosis, '把售价和标价的关系弄反了，用 96×0.8 去算标价');
+      expect(outcome.suggestedErrorCause, ErrorCause.method);
+    });
+
+    test('示例脚本：主线每个常见错误都指向误解库里的一条，改写成自适应脚本也保留', () {
+      for (final item in demo.problems) {
+        final script = TutorScript.fromJson(item.script);
+        expect(script.misconceptions, isNotEmpty, reason: item.problem.id);
+        for (final step in script.steps) {
+          for (final mistake in step.mistakes) {
+            expect(
+              script.misconception(mistake.misconception),
+              isNotNull,
+              reason: '${item.problem.id} ${step.id} ${mistake.feedback}',
+            );
+          }
+        }
+        expect(
+          script.forAdaptiveTeaching().misconceptions,
+          script.misconceptions,
+          reason: item.problem.id,
+        );
+      }
+    });
   });
 
   test('结束之后再收到输入：阶段保持已完成，没有新的结果', () {

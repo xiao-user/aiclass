@@ -18,6 +18,7 @@ _MistakeEntry _$MistakeEntryFromJson(Map<String, dynamic> json) =>
               .toList() ??
           const <String>[],
       errorCause: $enumDecodeNullable(_$ErrorCauseEnumMap, json['errorCause']),
+      diagnosis: json['diagnosis'] as String?,
       finalAnswer: json['finalAnswer'] as String?,
       methodPoints:
           (json['methodPoints'] as List<dynamic>?)
@@ -39,6 +40,7 @@ Map<String, dynamic> _$MistakeEntryToJson(_MistakeEntry instance) =>
       'sessionId': ?instance.sessionId,
       'knowledgePointIds': instance.knowledgePointIds,
       'errorCause': ?_$ErrorCauseEnumMap[instance.errorCause],
+      'diagnosis': ?instance.diagnosis,
       'finalAnswer': ?instance.finalAnswer,
       'methodPoints': instance.methodPoints,
       'createdAt': instance.createdAt.toIso8601String(),

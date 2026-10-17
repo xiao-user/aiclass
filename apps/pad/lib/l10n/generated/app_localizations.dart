@@ -1546,6 +1546,12 @@ abstract class AppLocalizations {
   /// **'标记错因'**
   String get mistakesSetCause;
 
+  /// No description provided for @mistakesDiagnosisLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲题时发现的误解'**
+  String get mistakesDiagnosisLabel;
+
   /// No description provided for @mistakesReveal.
   ///
   /// In zh, this message translates to:

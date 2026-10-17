@@ -100,6 +100,7 @@ _SessionOutcome _$SessionOutcomeFromJson(Map<String, dynamic> json) =>
         _$ErrorCauseEnumMap,
         json['suggestedErrorCause'],
       ),
+      diagnosis: json['diagnosis'] as String?,
       evidenceEligible: json['evidenceEligible'] as bool? ?? true,
       variantOutcome: json['variantOutcome'] == null
           ? null
@@ -119,6 +120,7 @@ Map<String, dynamic> _$SessionOutcomeToJson(_SessionOutcome instance) =>
       'methodPoints': instance.methodPoints,
       'knowledgePointIds': instance.knowledgePointIds,
       'suggestedErrorCause': ?_$ErrorCauseEnumMap[instance.suggestedErrorCause],
+      'diagnosis': ?instance.diagnosis,
       'evidenceEligible': instance.evidenceEligible,
       'variantOutcome': ?instance.variantOutcome?.toJson(),
     };

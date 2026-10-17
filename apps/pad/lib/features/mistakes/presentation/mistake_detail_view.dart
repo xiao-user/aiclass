@@ -17,7 +17,8 @@ import '../../tutor/tutor.dart';
 import '../data/mistake_providers.dart';
 import '../domain/mistake_entry.dart';
 
-/// 错题详情：题目 → 知识点与错因 → 答案与方法（默认遮住）→ 复习记录 → 操作。
+/// 错题详情：题目 → 知识点与错因 → 讲题时发现的误解（有才显示）→ 掌握进度 → 答案与方法（默认遮住）
+/// → 复习记录 → 操作。
 class MistakeDetailView extends ConsumerStatefulWidget {
   const MistakeDetailView({super.key, required this.mistakeId, this.onDeleted});
 
@@ -146,6 +147,11 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
             ),
           ],
         ),
+        if (entry.diagnosis case final diagnosis?
+            when diagnosis.trim().isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.l),
+          _DiagnosisSection(diagnosis: diagnosis.trim()),
+        ],
         const SizedBox(height: AppSpacing.l),
         _MasterySection(entry: entry),
         const SizedBox(height: AppSpacing.l),
@@ -260,6 +266,40 @@ class _AnswerSection extends StatelessWidget {
                 ),
               ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 讲题时 AI 确认的误解（docs/product/features/mistakes.md「讲题时发现的误解」）：
+/// 只陈述当时的误解，带"AI 生成"标识；错因以上面学生选的为准，这里不改它。
+class _DiagnosisSection extends StatelessWidget {
+  const _DiagnosisSection({required this.diagnosis});
+
+  final String diagnosis;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.mistakesDiagnosisLabel,
+                  style: context.textStyles.titleSmall,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.s),
+              AiBadge(label: l10n.aiGeneratedLabel),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.s),
+          MathText(diagnosis, style: context.textStyles.bodyLarge),
         ],
       ),
     );

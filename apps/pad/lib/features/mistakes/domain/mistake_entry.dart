@@ -21,6 +21,10 @@ abstract class MistakeEntry with _$MistakeEntry {
     @Default(<String>[]) List<String> knowledgePointIds,
     ErrorCause? errorCause,
 
+    /// 讲题时 AI 确认的具体误解（一句话，展示时带"AI 生成"标识）。
+    /// 只作参考：错因以 [errorCause]（学生选的优先）为准，这句话不改它。
+    String? diagnosis,
+
     /// 讲题结束后才有的最终答案与方法要点，复习时用来对照。
     String? finalAnswer,
     @Default(<String>[]) List<String> methodPoints,

@@ -1141,7 +1141,9 @@ as int,
 mixin _$SessionOutcome {
 
  bool get solved; int get hintsUsed; int get maxHintLevel; int get wrongAttempts; bool? get variantCorrect;/// 讲题结束后才下发的标准答案与方法要点。
- String? get finalAnswer; List<String> get methodPoints; List<String> get knowledgePointIds; ErrorCause? get suggestedErrorCause; bool get evidenceEligible; VariantOutcome? get variantOutcome;
+ String? get finalAnswer; List<String> get methodPoints; List<String> get knowledgePointIds; ErrorCause? get suggestedErrorCause;/// 讲题中确认的具体误解，一句学生听得懂的话（AI 生成）；只有答错过或看过 L3 以上提示时才有，
+/// [suggestedErrorCause] 是它的错因类别（ai-protocol.md 4.7）。
+ String? get diagnosis; bool get evidenceEligible; VariantOutcome? get variantOutcome;
 /// Create a copy of SessionOutcome
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1155,20 +1157,20 @@ $SessionOutcomeCopyWith<SessionOutcome> get copyWith => _$SessionOutcomeCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as SessionOutcome;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionOutcome&&(identical(other.solved, _this.solved) || other.solved == _this.solved)&&(identical(other.hintsUsed, _this.hintsUsed) || other.hintsUsed == _this.hintsUsed)&&(identical(other.maxHintLevel, _this.maxHintLevel) || other.maxHintLevel == _this.maxHintLevel)&&(identical(other.wrongAttempts, _this.wrongAttempts) || other.wrongAttempts == _this.wrongAttempts)&&(identical(other.variantCorrect, _this.variantCorrect) || other.variantCorrect == _this.variantCorrect)&&(identical(other.finalAnswer, _this.finalAnswer) || other.finalAnswer == _this.finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _this.methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.suggestedErrorCause, _this.suggestedErrorCause) || other.suggestedErrorCause == _this.suggestedErrorCause)&&(identical(other.evidenceEligible, _this.evidenceEligible) || other.evidenceEligible == _this.evidenceEligible)&&(identical(other.variantOutcome, _this.variantOutcome) || other.variantOutcome == _this.variantOutcome));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionOutcome&&(identical(other.solved, _this.solved) || other.solved == _this.solved)&&(identical(other.hintsUsed, _this.hintsUsed) || other.hintsUsed == _this.hintsUsed)&&(identical(other.maxHintLevel, _this.maxHintLevel) || other.maxHintLevel == _this.maxHintLevel)&&(identical(other.wrongAttempts, _this.wrongAttempts) || other.wrongAttempts == _this.wrongAttempts)&&(identical(other.variantCorrect, _this.variantCorrect) || other.variantCorrect == _this.variantCorrect)&&(identical(other.finalAnswer, _this.finalAnswer) || other.finalAnswer == _this.finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _this.methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.suggestedErrorCause, _this.suggestedErrorCause) || other.suggestedErrorCause == _this.suggestedErrorCause)&&(identical(other.diagnosis, _this.diagnosis) || other.diagnosis == _this.diagnosis)&&(identical(other.evidenceEligible, _this.evidenceEligible) || other.evidenceEligible == _this.evidenceEligible)&&(identical(other.variantOutcome, _this.variantOutcome) || other.variantOutcome == _this.variantOutcome));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SessionOutcome;
-  return Object.hash(runtimeType,_this.solved,_this.hintsUsed,_this.maxHintLevel,_this.wrongAttempts,_this.variantCorrect,_this.finalAnswer,const DeepCollectionEquality().hash(_this.methodPoints),const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.suggestedErrorCause,_this.evidenceEligible,_this.variantOutcome);
+  return Object.hash(runtimeType,_this.solved,_this.hintsUsed,_this.maxHintLevel,_this.wrongAttempts,_this.variantCorrect,_this.finalAnswer,const DeepCollectionEquality().hash(_this.methodPoints),const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.suggestedErrorCause,_this.diagnosis,_this.evidenceEligible,_this.variantOutcome);
 }
 
 @override
 String toString() {
   final _this = this as SessionOutcome;
-  return 'SessionOutcome(solved: ${_this.solved}, hintsUsed: ${_this.hintsUsed}, maxHintLevel: ${_this.maxHintLevel}, wrongAttempts: ${_this.wrongAttempts}, variantCorrect: ${_this.variantCorrect}, finalAnswer: ${_this.finalAnswer}, methodPoints: ${_this.methodPoints}, knowledgePointIds: ${_this.knowledgePointIds}, suggestedErrorCause: ${_this.suggestedErrorCause}, evidenceEligible: ${_this.evidenceEligible}, variantOutcome: ${_this.variantOutcome})';
+  return 'SessionOutcome(solved: ${_this.solved}, hintsUsed: ${_this.hintsUsed}, maxHintLevel: ${_this.maxHintLevel}, wrongAttempts: ${_this.wrongAttempts}, variantCorrect: ${_this.variantCorrect}, finalAnswer: ${_this.finalAnswer}, methodPoints: ${_this.methodPoints}, knowledgePointIds: ${_this.knowledgePointIds}, suggestedErrorCause: ${_this.suggestedErrorCause}, diagnosis: ${_this.diagnosis}, evidenceEligible: ${_this.evidenceEligible}, variantOutcome: ${_this.variantOutcome})';
 }
 
 
@@ -1179,7 +1181,7 @@ abstract mixin class $SessionOutcomeCopyWith<$Res>  {
   factory $SessionOutcomeCopyWith(SessionOutcome value, $Res Function(SessionOutcome) _then) = _$SessionOutcomeCopyWithImpl;
 @useResult
 $Res call({
- bool solved, int hintsUsed, int maxHintLevel, int wrongAttempts, bool? variantCorrect, String? finalAnswer, List<String> methodPoints, List<String> knowledgePointIds, ErrorCause? suggestedErrorCause, bool evidenceEligible, VariantOutcome? variantOutcome
+ bool solved, int hintsUsed, int maxHintLevel, int wrongAttempts, bool? variantCorrect, String? finalAnswer, List<String> methodPoints, List<String> knowledgePointIds, ErrorCause? suggestedErrorCause, String? diagnosis, bool evidenceEligible, VariantOutcome? variantOutcome
 });
 
 
@@ -1196,7 +1198,7 @@ class _$SessionOutcomeCopyWithImpl<$Res>
 
 /// Create a copy of SessionOutcome
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? solved = null,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? variantCorrect = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? knowledgePointIds = null,Object? suggestedErrorCause = freezed,Object? evidenceEligible = null,Object? variantOutcome = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? solved = null,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? variantCorrect = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? knowledgePointIds = null,Object? suggestedErrorCause = freezed,Object? diagnosis = freezed,Object? evidenceEligible = null,Object? variantOutcome = freezed,}) {
   return _then(SessionOutcome(
 solved: null == solved ? _self.solved : solved // ignore: cast_nullable_to_non_nullable
 as bool,hintsUsed: null == hintsUsed ? _self.hintsUsed : hintsUsed // ignore: cast_nullable_to_non_nullable
@@ -1207,7 +1209,8 @@ as bool?,finalAnswer: freezed == finalAnswer ? _self.finalAnswer : finalAnswer /
 as String?,methodPoints: null == methodPoints ? _self.methodPoints : methodPoints // ignore: cast_nullable_to_non_nullable
 as List<String>,knowledgePointIds: null == knowledgePointIds ? _self.knowledgePointIds : knowledgePointIds // ignore: cast_nullable_to_non_nullable
 as List<String>,suggestedErrorCause: freezed == suggestedErrorCause ? _self.suggestedErrorCause : suggestedErrorCause // ignore: cast_nullable_to_non_nullable
-as ErrorCause?,evidenceEligible: null == evidenceEligible ? _self.evidenceEligible : evidenceEligible // ignore: cast_nullable_to_non_nullable
+as ErrorCause?,diagnosis: freezed == diagnosis ? _self.diagnosis : diagnosis // ignore: cast_nullable_to_non_nullable
+as String?,evidenceEligible: null == evidenceEligible ? _self.evidenceEligible : evidenceEligible // ignore: cast_nullable_to_non_nullable
 as bool,variantOutcome: freezed == variantOutcome ? _self.variantOutcome : variantOutcome // ignore: cast_nullable_to_non_nullable
 as VariantOutcome?,
   ));
@@ -1306,10 +1309,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause,  bool evidenceEligible,  VariantOutcome? variantOutcome)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause,  String? diagnosis,  bool evidenceEligible,  VariantOutcome? variantOutcome)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SessionOutcome() when $default != null:
-return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause,_that.evidenceEligible,_that.variantOutcome);case _:
+return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause,_that.diagnosis,_that.evidenceEligible,_that.variantOutcome);case _:
   return orElse();
 
 }
@@ -1327,10 +1330,10 @@ return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttem
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause,  bool evidenceEligible,  VariantOutcome? variantOutcome)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause,  String? diagnosis,  bool evidenceEligible,  VariantOutcome? variantOutcome)  $default,) {final _that = this;
 switch (_that) {
 case _SessionOutcome():
-return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause,_that.evidenceEligible,_that.variantOutcome);case _:
+return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause,_that.diagnosis,_that.evidenceEligible,_that.variantOutcome);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1347,10 +1350,10 @@ return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttem
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause,  bool evidenceEligible,  VariantOutcome? variantOutcome)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool solved,  int hintsUsed,  int maxHintLevel,  int wrongAttempts,  bool? variantCorrect,  String? finalAnswer,  List<String> methodPoints,  List<String> knowledgePointIds,  ErrorCause? suggestedErrorCause,  String? diagnosis,  bool evidenceEligible,  VariantOutcome? variantOutcome)?  $default,) {final _that = this;
 switch (_that) {
 case _SessionOutcome() when $default != null:
-return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause,_that.evidenceEligible,_that.variantOutcome);case _:
+return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttempts,_that.variantCorrect,_that.finalAnswer,_that.methodPoints,_that.knowledgePointIds,_that.suggestedErrorCause,_that.diagnosis,_that.evidenceEligible,_that.variantOutcome);case _:
   return null;
 
 }
@@ -1362,7 +1365,7 @@ return $default(_that.solved,_that.hintsUsed,_that.maxHintLevel,_that.wrongAttem
 @JsonSerializable()
 
 class _SessionOutcome extends SessionOutcome {
-  const _SessionOutcome({required this.solved, required this.hintsUsed, required this.maxHintLevel, required this.wrongAttempts, this.variantCorrect, this.finalAnswer,  List<String> methodPoints = const <String>[],  List<String> knowledgePointIds = const <String>[], this.suggestedErrorCause, this.evidenceEligible = true, this.variantOutcome}): _methodPoints = methodPoints,_knowledgePointIds = knowledgePointIds,super._();
+  const _SessionOutcome({required this.solved, required this.hintsUsed, required this.maxHintLevel, required this.wrongAttempts, this.variantCorrect, this.finalAnswer,  List<String> methodPoints = const <String>[],  List<String> knowledgePointIds = const <String>[], this.suggestedErrorCause, this.diagnosis, this.evidenceEligible = true, this.variantOutcome}): _methodPoints = methodPoints,_knowledgePointIds = knowledgePointIds,super._();
   factory _SessionOutcome.fromJson(Map<String, dynamic> json) => _$SessionOutcomeFromJson(json);
 
 @override final  bool solved;
@@ -1387,6 +1390,9 @@ class _SessionOutcome extends SessionOutcome {
 }
 
 @override final  ErrorCause? suggestedErrorCause;
+/// 讲题中确认的具体误解，一句学生听得懂的话（AI 生成）；只有答错过或看过 L3 以上提示时才有，
+/// [suggestedErrorCause] 是它的错因类别（ai-protocol.md 4.7）。
+@override final  String? diagnosis;
 @override@JsonKey() final  bool evidenceEligible;
 @override final  VariantOutcome? variantOutcome;
 
@@ -1403,18 +1409,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionOutcome&&(identical(other.solved, solved) || other.solved == solved)&&(identical(other.hintsUsed, hintsUsed) || other.hintsUsed == hintsUsed)&&(identical(other.maxHintLevel, maxHintLevel) || other.maxHintLevel == maxHintLevel)&&(identical(other.wrongAttempts, wrongAttempts) || other.wrongAttempts == wrongAttempts)&&(identical(other.variantCorrect, variantCorrect) || other.variantCorrect == variantCorrect)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.suggestedErrorCause, suggestedErrorCause) || other.suggestedErrorCause == suggestedErrorCause)&&(identical(other.evidenceEligible, evidenceEligible) || other.evidenceEligible == evidenceEligible)&&(identical(other.variantOutcome, variantOutcome) || other.variantOutcome == variantOutcome));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionOutcome&&(identical(other.solved, solved) || other.solved == solved)&&(identical(other.hintsUsed, hintsUsed) || other.hintsUsed == hintsUsed)&&(identical(other.maxHintLevel, maxHintLevel) || other.maxHintLevel == maxHintLevel)&&(identical(other.wrongAttempts, wrongAttempts) || other.wrongAttempts == wrongAttempts)&&(identical(other.variantCorrect, variantCorrect) || other.variantCorrect == variantCorrect)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _methodPoints)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.suggestedErrorCause, suggestedErrorCause) || other.suggestedErrorCause == suggestedErrorCause)&&(identical(other.diagnosis, diagnosis) || other.diagnosis == diagnosis)&&(identical(other.evidenceEligible, evidenceEligible) || other.evidenceEligible == evidenceEligible)&&(identical(other.variantOutcome, variantOutcome) || other.variantOutcome == variantOutcome));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,solved,hintsUsed,maxHintLevel,wrongAttempts,variantCorrect,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),const DeepCollectionEquality().hash(_knowledgePointIds),suggestedErrorCause,evidenceEligible,variantOutcome);
+    return Object.hash(runtimeType,solved,hintsUsed,maxHintLevel,wrongAttempts,variantCorrect,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),const DeepCollectionEquality().hash(_knowledgePointIds),suggestedErrorCause,diagnosis,evidenceEligible,variantOutcome);
 }
 
 @override
 String toString() {
-    return 'SessionOutcome(solved: $solved, hintsUsed: $hintsUsed, maxHintLevel: $maxHintLevel, wrongAttempts: $wrongAttempts, variantCorrect: $variantCorrect, finalAnswer: $finalAnswer, methodPoints: $methodPoints, knowledgePointIds: $knowledgePointIds, suggestedErrorCause: $suggestedErrorCause, evidenceEligible: $evidenceEligible, variantOutcome: $variantOutcome)';
+    return 'SessionOutcome(solved: $solved, hintsUsed: $hintsUsed, maxHintLevel: $maxHintLevel, wrongAttempts: $wrongAttempts, variantCorrect: $variantCorrect, finalAnswer: $finalAnswer, methodPoints: $methodPoints, knowledgePointIds: $knowledgePointIds, suggestedErrorCause: $suggestedErrorCause, diagnosis: $diagnosis, evidenceEligible: $evidenceEligible, variantOutcome: $variantOutcome)';
 }
 
 
@@ -1425,7 +1431,7 @@ abstract mixin class _$SessionOutcomeCopyWith<$Res> implements $SessionOutcomeCo
   factory _$SessionOutcomeCopyWith(_SessionOutcome value, $Res Function(_SessionOutcome) _then) = __$SessionOutcomeCopyWithImpl;
 @override @useResult
 $Res call({
- bool solved, int hintsUsed, int maxHintLevel, int wrongAttempts, bool? variantCorrect, String? finalAnswer, List<String> methodPoints, List<String> knowledgePointIds, ErrorCause? suggestedErrorCause, bool evidenceEligible, VariantOutcome? variantOutcome
+ bool solved, int hintsUsed, int maxHintLevel, int wrongAttempts, bool? variantCorrect, String? finalAnswer, List<String> methodPoints, List<String> knowledgePointIds, ErrorCause? suggestedErrorCause, String? diagnosis, bool evidenceEligible, VariantOutcome? variantOutcome
 });
 
 
@@ -1442,7 +1448,7 @@ class __$SessionOutcomeCopyWithImpl<$Res>
 
 /// Create a copy of SessionOutcome
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? solved = null,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? variantCorrect = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? knowledgePointIds = null,Object? suggestedErrorCause = freezed,Object? evidenceEligible = null,Object? variantOutcome = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? solved = null,Object? hintsUsed = null,Object? maxHintLevel = null,Object? wrongAttempts = null,Object? variantCorrect = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? knowledgePointIds = null,Object? suggestedErrorCause = freezed,Object? diagnosis = freezed,Object? evidenceEligible = null,Object? variantOutcome = freezed,}) {
   return _then(_SessionOutcome(
 solved: null == solved ? _self.solved : solved // ignore: cast_nullable_to_non_nullable
 as bool,hintsUsed: null == hintsUsed ? _self.hintsUsed : hintsUsed // ignore: cast_nullable_to_non_nullable
@@ -1453,7 +1459,8 @@ as bool?,finalAnswer: freezed == finalAnswer ? _self.finalAnswer : finalAnswer /
 as String?,methodPoints: null == methodPoints ? _self._methodPoints : methodPoints // ignore: cast_nullable_to_non_nullable
 as List<String>,knowledgePointIds: null == knowledgePointIds ? _self._knowledgePointIds : knowledgePointIds // ignore: cast_nullable_to_non_nullable
 as List<String>,suggestedErrorCause: freezed == suggestedErrorCause ? _self.suggestedErrorCause : suggestedErrorCause // ignore: cast_nullable_to_non_nullable
-as ErrorCause?,evidenceEligible: null == evidenceEligible ? _self.evidenceEligible : evidenceEligible // ignore: cast_nullable_to_non_nullable
+as ErrorCause?,diagnosis: freezed == diagnosis ? _self.diagnosis : diagnosis // ignore: cast_nullable_to_non_nullable
+as String?,evidenceEligible: null == evidenceEligible ? _self.evidenceEligible : evidenceEligible // ignore: cast_nullable_to_non_nullable
 as bool,variantOutcome: freezed == variantOutcome ? _self.variantOutcome : variantOutcome // ignore: cast_nullable_to_non_nullable
 as VariantOutcome?,
   ));

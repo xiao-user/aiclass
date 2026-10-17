@@ -1,5 +1,6 @@
 import 'package:aiclass_pad/features/mistakes/mistakes.dart';
 import 'package:aiclass_pad/features/review/review.dart';
+import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
 import 'package:aiclass_pad/features/tutor/tutor.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
@@ -100,6 +101,87 @@ void main() {
     expect(merged.knowledgePointIds, ['old', 'new']);
     expect(merged.finalAnswer, '5');
     expect(merged.needsEnrichment, isFalse);
+  });
+
+  group('讲题时发现的误解（outcome.diagnosis）', () {
+    final now = DateTime(2026, 10, 17);
+    final session = TutorSession(
+      id: 's1',
+      problem: const Problem(id: 'p1', stem: '绝对值最小的数是'),
+      startedAt: now,
+    );
+    SessionOutcome struggled({String? diagnosis, ErrorCause? cause}) =>
+        SessionOutcome(
+          solved: true,
+          hintsUsed: 1,
+          maxHintLevel: 1,
+          wrongAttempts: 1,
+          finalAnswer: 'C',
+          suggestedErrorCause: cause,
+          diagnosis: diagnosis,
+        );
+
+    test('讲题入本时带上这句话；空白算没有', () {
+      final entry = MistakeRules.fromSession(
+        session,
+        struggled(diagnosis: ' 把“绝对值最小”当成“数最小” ', cause: ErrorCause.concept),
+        now: now,
+      );
+      expect(entry.diagnosis, '把“绝对值最小”当成“数最小”');
+      expect(entry.errorCause, ErrorCause.concept);
+      expect(
+        MistakeRules.fromSession(
+          session,
+          struggled(diagnosis: '  '),
+          now: now,
+        ).diagnosis,
+        isNull,
+      );
+    });
+
+    test('补齐时学生选的错因不变；换成最近一次确认的误解，这次没有就保留原来的', () {
+      final entry = MistakeEntry(
+        id: 'tutor:s1',
+        problem: session.problem,
+        source: MistakeSource.tutor,
+        sessionId: 's1',
+        errorCause: ErrorCause.careless,
+        diagnosis: '上次的误解',
+        finalAnswer: 'C',
+        createdAt: now,
+        review: ReviewState(dueAt: now),
+      );
+      final redone = MistakeRules.enrich(
+        entry,
+        struggled(diagnosis: '这次的误解', cause: ErrorCause.concept),
+      );
+      expect(redone.errorCause, ErrorCause.careless);
+      expect(redone.diagnosis, '这次的误解');
+      expect(
+        MistakeRules.enrich(redone, struggled(diagnosis: ' ')).diagnosis,
+        '这次的误解',
+      );
+      expect(
+        MistakeRules.enrich(
+          redone,
+          struggled(diagnosis: '没核验的结果不写').copyWith(evidenceEligible: false),
+        ).diagnosis,
+        '这次的误解',
+      );
+    });
+
+    test('变式单独入本的那一条不带（这句话说的是原题）', () {
+      final entry = MistakeRules.fromVariant(
+        session,
+        const VariantOutcome(
+          problem: Problem(id: 'v', stem: '同类题'),
+          correct: false,
+          finalAnswer: '7',
+        ),
+        now: now,
+      );
+      expect(entry.diagnosis, isNull);
+    });
   });
 
   test('没有答案的收藏不进入普通复习，补齐后可复习', () {

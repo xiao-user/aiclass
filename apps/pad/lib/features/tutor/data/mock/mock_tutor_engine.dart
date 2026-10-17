@@ -104,6 +104,9 @@ class MockTutorEngine {
   /// 做对过的脚本步骤（按先后）；讲题进度只看它，不看当前在哪个阶段。
   List<String> _passed = const [];
 
+  /// 错答命中过的误解（误解库的编号，按先后，可重复）；结束时的诊断从这里来。
+  List<String> _misconceptionHits = const [];
+
   /// 学生做对了几个脚本步骤（与网关一致，ai-protocol.md 4.3）；原题做对就是全部，哪怕中间没逐步做。
   TutorProgress get progress {
     final total = math.max(script.steps.length, 1);
@@ -129,7 +132,8 @@ class MockTutorEngine {
         'number' => StudentInput.number(value: attempt.value),
         _ => StudentInput.text(text: attempt.value),
       };
-      final accept = script.steps.last.accept;
+      final last = script.steps.last;
+      final accept = last.accept;
       if (accept.canEvaluate(input) &&
           accept is! AnyAnswer &&
           accept is! TextAnswer) {
@@ -138,6 +142,8 @@ class MockTutorEngine {
           return;
         }
         if (attempt.reportedCorrect != null) _wrongAttempts = 1;
+        // 与网关一致：练习里的错答按原题最终一问的常见错误找误解
+        _noteMisconception(_mistakeFor(last, input));
       }
     }
     if (input != null) {
@@ -295,9 +301,8 @@ class MockTutorEngine {
       _wrongAttempts++;
     }
 
-    final targeted = step.mistakes
-        .where((m) => m.match.matches(input))
-        .firstOrNull;
+    final targeted = _mistakeFor(step, input);
+    _noteMisconception(targeted);
     final blocks = <Object>[
       if (judgment != null && judgment.feedback.isNotEmpty)
         _feedback(FeedbackTone.corrective, judgment.feedback)
@@ -485,6 +490,7 @@ class MockTutorEngine {
     final variantHintsUsed = _variantHintsUsed;
     final mainSolved = _mainSolved;
     final passed = _passed;
+    final misconceptionHits = _misconceptionHits;
     return () {
       _stepIndex = stepIndex;
       _inVariant = inVariant;
@@ -504,6 +510,7 @@ class MockTutorEngine {
       _variantHintsUsed = variantHintsUsed;
       _mainSolved = mainSolved;
       _passed = passed;
+      _misconceptionHits = misconceptionHits;
     };
   }
 
@@ -532,9 +539,35 @@ class MockTutorEngine {
     _stepStartedAt = clock.now();
   }
 
+  ScriptMistake? _mistakeFor(ScriptStep step, StudentInput input) =>
+      step.mistakes.where((m) => m.match.matches(input)).firstOrNull;
+
+  void _noteMisconception(ScriptMistake? mistake) {
+    final id = mistake?.misconception;
+    if (script.misconception(id) == null) return;
+    _misconceptionHits = [..._misconceptionHits, id!];
+  }
+
+  /// 这次讲题里有证据的误解（与网关 `misconception_found` 一致，模拟服务没有 Agent 的确认）：
+  /// 错答命中次数最多的那条，一样多取先出现的。
+  ScriptMisconception? _foundMisconception() {
+    String? best;
+    var bestCount = 0;
+    for (final id in _misconceptionHits) {
+      final count = _misconceptionHits.where((hit) => hit == id).length;
+      if (count > bestCount) {
+        best = id;
+        bestCount = count;
+      }
+    }
+    return script.misconception(best);
+  }
+
   TurnPlan _complete(List<Object> blocks) {
     _completed = true;
     final struggled = _wrongAttempts > 0 || _maxHintLevel >= 3;
+    // 只有答错过或看过 L3 以上提示才给诊断；错因用它的类别（ai-protocol.md 4.7）
+    final found = struggled ? _foundMisconception() : null;
     return _plan(
       status: '正在总结…',
       blocks: blocks,
@@ -551,9 +584,12 @@ class MockTutorEngine {
         finalAnswer: script.summary.finalAnswer,
         methodPoints: script.summary.points,
         knowledgePointIds: problem.knowledgePointIds,
-        suggestedErrorCause: struggled && !_adaptiveTeaching
-            ? script.summary.suggestedErrorCause
-            : null,
+        suggestedErrorCause:
+            found?.cause ??
+            (struggled && !_adaptiveTeaching
+                ? script.summary.suggestedErrorCause
+                : null),
+        diagnosis: found?.description,
       ),
     );
   }

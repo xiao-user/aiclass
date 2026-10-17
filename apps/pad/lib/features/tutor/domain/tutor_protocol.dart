@@ -99,6 +99,10 @@ abstract class SessionOutcome with _$SessionOutcome {
     @Default(<String>[]) List<String> methodPoints,
     @Default(<String>[]) List<String> knowledgePointIds,
     ErrorCause? suggestedErrorCause,
+
+    /// 讲题中确认的具体误解，一句学生听得懂的话（AI 生成）；只有答错过或看过 L3 以上提示时才有，
+    /// [suggestedErrorCause] 是它的错因类别（ai-protocol.md 4.7）。
+    String? diagnosis,
     @Default(true) bool evidenceEligible,
     VariantOutcome? variantOutcome,
   }) = _SessionOutcome;

@@ -5,15 +5,18 @@ import 'answer_matcher.dart';
 
 /// 模拟讲题脚本（assets/data/demo_tutor_scripts.json 中每道题的 `tutor` 字段）。
 ///
-/// 脚本只描述"教什么"：每一步的问题、判断标准、常见错误的针对性反馈、四级提示。
+/// 脚本只描述"教什么"：每一步的问题、判断标准、常见错误的针对性反馈、四级提示，
+/// 以及误解库（常见错误指向其中一条，讲题结果里的诊断从这里来）。
 /// "怎么教"（提示解锁、计数、流式输出）由 MockTutorEngine 统一实现。
 /// 内容块以 JSON 形式保留，由引擎补上 id 后解析成 TutorBlock。
+/// 网关也读这个文件（services/ai-gateway/src/aigateway/tutor/script.py），格式两边一致。
 class TutorScript {
   const TutorScript({
     required this.intro,
     required this.steps,
     required this.summary,
     this.variant,
+    this.misconceptions = const [],
     this.canSolve = true,
   });
 
@@ -27,6 +30,10 @@ class TutorScript {
     variant: json['variant'] == null
         ? null
         : ScriptVariant.fromJson(json['variant'] as Map<String, dynamic>),
+    misconceptions: (json['misconceptions'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map(ScriptMisconception.fromJson)
+        .toList(growable: false),
     canSolve: json['canSolve'] as bool? ?? true,
   );
 
@@ -111,6 +118,7 @@ class TutorScript {
       ],
       summary: summary,
       variant: variant,
+      misconceptions: misconceptions,
     );
   }
 
@@ -118,7 +126,35 @@ class TutorScript {
   final List<ScriptStep> steps;
   final ScriptSummary summary;
   final ScriptVariant? variant;
+  final List<ScriptMisconception> misconceptions;
   final bool canSolve;
+
+  ScriptMisconception? misconception(String? id) =>
+      misconceptions.where((m) => m.id == id).firstOrNull;
+}
+
+/// 误解库里的一条：这道题学生可能有的一个具体误解，以及它的错因类别。
+class ScriptMisconception {
+  const ScriptMisconception({
+    required this.id,
+    required this.description,
+    this.cause,
+  });
+
+  factory ScriptMisconception.fromJson(Map<String, dynamic> json) =>
+      ScriptMisconception(
+        id: json['id'] as String,
+        description: json['description'] as String,
+        cause: ErrorCause.values
+            .where((e) => e.name == json['cause'])
+            .firstOrNull,
+      );
+
+  final String id;
+
+  /// 一句学生听得懂的话，例如"把八折用在了进价上"；讲题结果的 `diagnosis` 用它。
+  final String description;
+  final ErrorCause? cause;
 }
 
 class ScriptStep {
@@ -167,15 +203,23 @@ class ScriptStep {
 
 /// 常见错误：学生给出某个特定的错误答案时，给出针对性的反馈。
 class ScriptMistake {
-  const ScriptMistake({required this.match, required this.feedback});
+  const ScriptMistake({
+    required this.match,
+    required this.feedback,
+    this.misconception,
+  });
 
   factory ScriptMistake.fromJson(Map<String, dynamic> json) => ScriptMistake(
     match: AnswerSpec.fromJson(json['match'] as Map<String, dynamic>),
     feedback: json['feedback'] as String,
+    misconception: json['misconception'] as String?,
   );
 
   final AnswerSpec match;
   final String feedback;
+
+  /// 这个错答暴露的误解：误解库里的编号。
+  final String? misconception;
 }
 
 class ScriptSummary {
