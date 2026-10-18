@@ -100,6 +100,9 @@ class SessionOutcome(Wire):
     suggested_error_cause: ErrorCause | None = None
     # 讲题里确认的具体误解（一句话，例如“把绝对值最小当成数最小”）；只有答错过或看过 L3 以上提示时才有
     diagnosis: str | None = None
+    # 这条误解落在哪个细分知识点上（skill_graph.json 的 id，收尾时模型从本题所属知识点下的细则里选、程序核对）；
+    # 客户端用它推一组针对这个误解的题（ai-protocol.md 4.7）
+    focus_skill: str | None = None
     evidence_eligible: bool = True
     variant_outcome: VariantOutcome | None = None
 

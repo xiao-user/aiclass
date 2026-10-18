@@ -219,6 +219,7 @@ class Ledger(BaseModel):
         *,
         error_cause: ErrorCause | None = None,
         diagnosis: str | None = None,
+        focus_skill: str | None = None,
     ) -> SessionOutcome:
         summary = script.summary
         return SessionOutcome(
@@ -234,6 +235,7 @@ class Ledger(BaseModel):
             variant_outcome=self._variant_outcome(script),
             suggested_error_cause=error_cause if self.struggled else None,
             diagnosis=diagnosis if self.struggled else None,
+            focus_skill=focus_skill if self.struggled else None,
         )
 
     def _variant_outcome(self, script: TutorScript) -> VariantOutcome | None:

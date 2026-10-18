@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 from ..bank import BankEntry, QuestionBank, Reference
 from ..config import Settings
+from ..content import SkillPoint
 from ..education.guards import GuardContext, KeywordModeration, ProtectedAnswer
 from ..education.policy import student_content
 from ..harness import Harness
@@ -118,6 +119,8 @@ class TutorDeps:
     settings: Settings
     now: Callable[[], datetime]
     moderation: KeywordModeration
+    # 细分知识点目录：收尾时把确认的误解落到一个细则上（outcome.focusSkill）
+    skills: tuple[SkillPoint, ...] = ()
 
     def blocked(self, text: str) -> bool:
         return self.moderation.check(text, GuardContext()).action == "block"
@@ -449,6 +452,7 @@ class TutorAgent:
             self.problem,
             error_cause=self.error_cause(),
             diagnosis=self.diagnosis_text(),
+            focus_skill=(self.wrapup or {}).get("focus_skill"),
         )
 
     # ------------------------------------------------------------ Agent 回合里用到的记账

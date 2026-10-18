@@ -175,6 +175,57 @@ async def test_no_error_cause_when_the_student_never_struggled(settings):
     assert completed(solved)["phase"] == "variant"
 
 
+async def test_the_confirmed_misconception_lands_on_one_rule_of_this_chapter(settings):
+    app, model, solved = await finish_first(
+        settings,
+        wrong=3,
+        wrapup={
+            "message": "你后来想清楚了 128 是谁的八折。",
+            "variant": "skip",
+            "error_cause": "method",
+            "focus_skill": "m7a-linear-eq-app.sales-profit",
+        },
+    )
+    outcome = completed(solved)["outcome"]
+    assert outcome["focusSkill"] == "m7a-linear-eq-app.sales-profit"
+    assert agent_of(app).wrapup["focus_skill"] == "m7a-linear-eq-app.sales-profit"
+    # 候选只有本题知识点下的细则，且都带常见错误
+    calls = [r for r in model.requests if WRAPUP_KEY in r.messages[0].content]
+    sent = str(calls[0].messages[1].content)
+    assert "m7a-linear-eq-app.sales-profit" in sent
+    assert "利润率与折扣混淆" in sent
+    assert "m8b-pythagorean" not in sent
+
+
+async def test_a_rule_outside_the_candidates_is_dropped(settings):
+    app, _, solved = await finish_first(
+        settings,
+        wrong=3,
+        wrapup={
+            "message": "",
+            "variant": "skip",
+            "error_cause": "method",
+            "focus_skill": "m8b-pythagorean.pythagorean-app",
+        },
+    )
+    assert completed(solved)["outcome"].get("focusSkill") is None
+    record = agent_of(app).wrapup
+    assert record["focus_skill"] is None
+    assert record["proposed_focus"] == "m8b-pythagorean.pythagorean-app"
+
+
+async def test_no_focus_rule_when_the_student_never_struggled(settings):
+    app, _, _ = await finish_first(
+        settings,
+        wrapup={
+            "message": "思路很清楚。",
+            "variant": "offer",
+            "focus_skill": "m7a-linear-eq-app.sales-profit",
+        },
+    )
+    assert agent_of(app).wrapup["focus_skill"] is None
+
+
 async def test_an_uncertain_lesson_closes_without_the_model(settings):
     # 题库里没有的题（题库题以标准答案为准，不会因为独立求解对不上就“没把握”）
     own = {**ABS, "id": "prb_own", "stem": "（自编练习）四个数里，哪个数离原点最近？（　　）"}

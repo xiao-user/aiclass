@@ -49,7 +49,7 @@ _MOVES = {
 
 INSTRUCTIONS = """\
 你是初中老师。学生刚刚在你的带领下做对了原题的最终答案，请为这次讲题收尾。
-你会看到：题目和最终答案、方法卡要点、学生真实的作答记录（含判定和命中的误解）、讲题中途你做过的事、你的诊断、帮助用量和对话。要做三件事：
+你会看到：题目和最终答案、方法卡要点、学生真实的作答记录（含判定和命中的误解）、讲题中途你做过的事、你的诊断、帮助用量和对话。要做这几件事：
 1. message：两三句话的收尾，直接说内容，不要"好的/恭喜/太棒了"这类开场：
    - 具体说出他这次做成了什么、在哪里绕了一下——只依据作答记录、诊断和对话，没有出错就肯定他的思路清楚，不要编造；
    - 有确认过的误解，就用他听得懂的话点破它（例如“你刚开始把‘绝对值最小’当成了‘数最小’”）；
@@ -58,6 +58,8 @@ INSTRUCTIONS = """\
 2. variant：offer（接着做一道同类题，默认）或 skip（今天先到这里）。只有这次明显吃力——答错 3 次以上，或者看过完整讲解——才可以选 skip。
 3. error_cause：答错过或看过 L3 以上的提示时，按作答记录和诊断给一个最可能的错因
    （misread 审题不清 / concept 概念不清 / method 方法不会 / calculation 计算失误 / careless 粗心）；没出过错就不填。
+4. focus_skill：诊断里确认了误解时，从下面的细分知识点候选里选一个最贴近这条误解的规则，原样填它的 id；
+   没有确认的误解、候选都对不上、或者拿不准，就留空。只填候选里的 id，不要自己编。
 reason 写内部依据，不给学生看。"""
 
 
@@ -69,7 +71,20 @@ class WrapUp(BaseModel):
     error_cause: ErrorCause | None = Field(
         default=None, description="答错过或看过 L3 以上提示时最可能的错因；没出过错就不填"
     )
+    focus_skill: str = Field(
+        default="",
+        description="确认的误解最贴近哪个细分知识点（只能填候选里的 id）；没有或不合适就留空",
+    )
     reason: str = Field(default="", max_length=300, description="内部依据，不给学生看")
+
+
+@dataclass(frozen=True)
+class FocusOption:
+    """收尾能选的细分知识点（本题所属知识点下的规则），客户端按它推针对性的题。"""
+
+    id: str
+    name: str
+    pitfalls: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -87,6 +102,17 @@ class WrapUpInput:
     max_hint_level: int
     conversation: tuple[ConversationMessage, ...]
     context: TutorContext
+    focus_options: tuple[FocusOption, ...] = ()
+
+
+def _focus_section(options: tuple[FocusOption, ...]) -> str:
+    if not options:
+        return "\n细分知识点候选：（无，focus_skill 留空）"
+    lines = "\n".join(
+        f"- {o.id}：{o.name}" + (f"（易错：{'；'.join(o.pitfalls)}）" if o.pitfalls else "")
+        for o in options
+    )
+    return "\n细分知识点候选（focus_skill 只能从这里选）：\n" + lines
 
 
 def _messages(data: WrapUpInput) -> list[ChatMessage]:
@@ -108,6 +134,7 @@ def _messages(data: WrapUpInput) -> list[ChatMessage]:
             + f"\n你的诊断：{data.diagnosis or '（没有确认的误解）'}"
             + f"\n帮助用量：答错 {data.wrong_attempts} 次，用过 {data.hints_used} 次提示，"
             + (f"最深看到 L{data.max_hint_level}" if data.max_hint_level else "没有看提示")
+            + _focus_section(data.focus_options)
             + conversation_text(data.conversation)
             + teaching_background(data.context)
         )
@@ -134,6 +161,7 @@ class CloseOut:
     message: str = ""
     skip_variant: bool = False
     error_cause: ErrorCause | None = None
+    focus_skill: str | None = None
 
 
 def heavy(agent: TutorAgent) -> bool:
@@ -161,16 +189,19 @@ async def close_out(agent: TutorAgent, turn: Turn) -> CloseOut:
     message = _checked_message(agent, result.message)
     skip = result.variant == "skip" and heavy(agent) and agent.script.variant is not None
     cause = result.error_cause if agent.ledger.struggled else None
+    focus = _checked_focus(agent, result.focus_skill)
     agent.wrapup = {
         "source": "model",
         "reason": result.reason,
         "message": message,
         "variant": "skip" if skip else "offer",
         "error_cause": cause.value if cause else None,
+        "focus_skill": focus,
+        "proposed_focus": result.focus_skill[:120] if focus is None else "",
         "proposed_variant": result.variant,
         "rejected_message": "" if message == result.message.strip() else result.message[:240],
     }
-    return CloseOut(message=message, skip_variant=skip, error_cause=cause)
+    return CloseOut(message=message, skip_variant=skip, error_cause=cause, focus_skill=focus)
 
 
 async def _decide(agent: TutorAgent) -> WrapUp:
@@ -188,6 +219,7 @@ async def _decide(agent: TutorAgent) -> WrapUp:
         max_hint_level=ledger.max_hint_level,
         conversation=tuple(agent.conversation[-6:]),
         context=agent.public_context,
+        focus_options=_focus_options(agent),
     )
     async with asyncio.timeout(WRAPUP_TIMEOUT_S):
         return await agent.deps.harness.run(
@@ -217,6 +249,26 @@ def _detours(agent: TutorAgent) -> tuple[str, ...]:
         if d.get("source") == "model"
     ]
     return tuple(m for m in methods if m)
+
+
+def _focus_options(agent: TutorAgent) -> tuple[FocusOption, ...]:
+    """本题所属知识点下的细分知识点：有确认的误解才给候选，收尾从里面选一个。"""
+    if not agent.diagnosis_text():
+        return ()
+    kps = set(agent.problem.knowledge_point_ids) | set(agent.script.knowledge_point_ids)
+    return tuple(
+        FocusOption(skill.id, skill.name, skill.pitfalls)
+        for skill in agent.deps.skills
+        if skill.kp in kps
+    )
+
+
+def _checked_focus(agent: TutorAgent, proposed: str) -> str | None:
+    """细则 id 只认候选里的：模型编的、候选外的、没有确认误解的，一律不下发。"""
+    if not agent.ledger.struggled or not proposed.strip():
+        return None
+    wanted = proposed.strip()
+    return wanted if wanted in {o.id for o in _focus_options(agent)} else None
 
 
 def _checked_message(agent: TutorAgent, text: str) -> str:

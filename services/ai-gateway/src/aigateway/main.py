@@ -22,7 +22,7 @@ from .bank import (
     merge_entries,
 )
 from .config import Settings
-from .content import load_knowledge_points, load_scripted_problems
+from .content import load_knowledge_points, load_scripted_problems, load_skill_points
 from .figures import FigureLibrary
 from .harness import Harness
 from .harness.manager import TaskManager
@@ -167,7 +167,12 @@ def build_container(
         settings.data_dir / "harness.sqlite3", retention_days=settings.task_retention_days
     )
     tutor_service = TutorService(
-        harness=harness, manager=manager, bank=bank, plans=plans, settings=settings
+        harness=harness,
+        manager=manager,
+        bank=bank,
+        plans=plans,
+        settings=settings,
+        skills=load_skill_points(settings.content_dir),
     )
     # 答疑和讲题共用一个 TaskManager：锁、重放、回滚、保留期、清除学习数据都是同一套（ask-agent.md 3.2）
     ask_service = AskService(

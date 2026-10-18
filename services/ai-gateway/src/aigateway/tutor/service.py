@@ -14,6 +14,7 @@ from datetime import datetime
 
 from ..bank import QuestionBank
 from ..config import Settings
+from ..content import SkillPoint
 from ..education.guards import KeywordModeration
 from ..harness import Harness
 from ..harness.manager import LiveTask, TaskManager
@@ -46,6 +47,7 @@ class TutorService:
         bank: QuestionBank,
         plans: PlanService,
         settings: Settings,
+        skills: tuple[SkillPoint, ...] = (),
         now: Callable[[], datetime] = datetime.now,
     ) -> None:
         self.manager = manager
@@ -57,6 +59,7 @@ class TutorService:
             settings=settings,
             now=now,
             moderation=KeywordModeration(),
+            skills=skills,
         )
         manager.maintain(force=True)
 
