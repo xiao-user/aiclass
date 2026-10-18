@@ -25,6 +25,10 @@ abstract class MistakeEntry with _$MistakeEntry {
     /// 只作参考：错因以 [errorCause]（学生选的优先）为准，这句话不改它。
     String? diagnosis,
 
+    /// 这条误解落在哪个细分知识点上（[SessionOutcome.focusSkill]）：讲题后 7 天内、还没掌握时，
+    /// 「为你推荐」会多一组专门练它的题（docs/product/features/practice.md「针对上次的误解」）。
+    String? focusSkill,
+
     /// 讲题结束后才有的最终答案与方法要点，复习时用来对照。
     String? finalAnswer,
     @Default(<String>[]) List<String> methodPoints,

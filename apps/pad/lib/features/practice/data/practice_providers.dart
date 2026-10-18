@@ -10,6 +10,7 @@ import '../../../core/utils/clock.dart';
 import '../../../shared/data/problem_image_store.dart';
 import '../../../shared/data/settings_providers.dart';
 import '../../learning/learning.dart';
+import '../../mistakes/mistakes.dart';
 import '../domain/practice_daily_counts.dart';
 import '../domain/practice_models.dart';
 import '../domain/practice_quota.dart';
@@ -158,12 +159,17 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
     return _load();
   }
 
+  /// 讲题确认的误解在错题里保留多久：过了这几天就不再为它专门推一组。
+  static const diagnosisWindow = Duration(days: 7);
+
   Future<List<PracticeSetPlan>> _load() async {
     // await 之后页面可能已经不在了，依赖先取好
     final repository = ref.read(practiceRepositoryProvider);
     final servicePromise = ref.read(learningServiceProvider.future);
+    final mistakesPromise = ref.read(mistakeRepositoryProvider).getAll();
+    final now = ref.read(clockProvider).now();
     // 今天换了几次，就是换法的种子：重新打开 App 看到的还是上次换出来的那一组
-    final seed = _rerollsToday(ref.read(clockProvider).now());
+    final seed = _rerollsToday(now);
     final service = await servicePromise;
     final snapshot = await service.snapshot();
     final seen = await service.seenProblemIds();
@@ -171,9 +177,65 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
     final kinds = snapshot.isEmpty
         ? const [PracticeSetKind.diagnostic]
         : const [PracticeSetKind.mixed, PracticeSetKind.challenge];
-    return repository.recommend(
+    final target = _diagnosisTarget(await mistakesPromise, now);
+    // 上次的误解：按细分知识点选一组（和「练这个细则」同一条选题路径），换一组也换它的题
+    final targeted = target == null
+        ? null
+        : repository.recommend(
+            RecommendQuery.from(
+              snapshot,
+              seen: seen,
+              kinds: const [PracticeSetKind.chapter],
+              kp: target.kp,
+              skill: target.skill,
+              seed: seed,
+            ),
+          );
+    final sets = await repository.recommend(
       RecommendQuery.from(snapshot, seen: seen, kinds: kinds, seed: seed),
     );
+    final plan = targeted == null ? null : (await targeted).firstOrNull;
+    // 这一章没有题标着这个细则时网关不给 skill：不出这一组，退回原来的推荐
+    if (plan == null || target == null || plan.skill != target.skill) {
+      return sets;
+    }
+    return [
+      plan.copyWith(
+        reasons: [
+          PlanReason(
+            code: ReasonCode.diagnosis,
+            kp: target.kp,
+            skill: target.skill,
+            text: target.diagnosis,
+          ),
+          ...plan.reasons,
+        ],
+      ),
+      ...sets,
+    ];
+  }
+
+  /// 最近一条能用来推题的误解：7 天内讲题确认过、这句话还在、错题还没掌握。
+  _DiagnosisTarget? _diagnosisTarget(List<MistakeEntry> mistakes, DateTime now) {
+    for (final entry in mistakes) {
+      final skill = entry.focusSkill;
+      final diagnosis = entry.diagnosis?.trim();
+      if (!entry.isActive ||
+          skill == null ||
+          skill.isEmpty ||
+          diagnosis == null ||
+          diagnosis.isEmpty) {
+        continue;
+      }
+      if (now.difference(entry.createdAt) > diagnosisWindow) continue;
+      // 网关保证细则属于这道题的章级知识点；按前缀取回它属于哪一章
+      final kp = entry.knowledgePointIds
+          .where((id) => skill.startsWith('$id.'))
+          .firstOrNull;
+      if (kp == null) continue;
+      return _DiagnosisTarget(skill: skill, kp: kp, diagnosis: diagnosis);
+    }
+    return null;
   }
 
   int _rerollsToday(DateTime now) =>
@@ -203,4 +265,17 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
     final next = await AsyncValue.guard(_load);
     if (ref.mounted) state = next;
   }
+}
+
+/// 错题里留下的一条误解：练哪个细则、属于哪一章、那句话怎么写进理由。
+class _DiagnosisTarget {
+  const _DiagnosisTarget({
+    required this.skill,
+    required this.kp,
+    required this.diagnosis,
+  });
+
+  final String skill;
+  final String kp;
+  final String diagnosis;
 }

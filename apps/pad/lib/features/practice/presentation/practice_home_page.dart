@@ -125,15 +125,22 @@ class _RecommendStage extends ConsumerWidget {
         final step = ref.watch(nextStepProvider);
         // 今天约定的组数做满了：不再推新的一组（错题复习仍然在）
         final reached = ref.watch(practiceQuotaProvider).reached;
+        // 主推块：上次的误解优先，其次是混合的一组或摸底
         final main = reached
             ? null
             : sets
-                  .where(
-                    (s) =>
-                        s.kind == PracticeSetKind.mixed ||
-                        s.kind == PracticeSetKind.diagnostic,
-                  )
-                  .firstOrNull;
+                      .where(
+                        (s) =>
+                            s.reasons.firstOrNull?.code == ReasonCode.diagnosis,
+                      )
+                      .firstOrNull ??
+                  sets
+                      .where(
+                        (s) =>
+                            s.kind == PracticeSetKind.mixed ||
+                            s.kind == PracticeSetKind.diagnostic,
+                      )
+                      .firstOrNull;
         final challenge = reached
             ? null
             : sets

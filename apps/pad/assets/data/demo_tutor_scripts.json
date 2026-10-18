@@ -15,6 +15,7 @@
         "intro": [
           {"type": "text", "markdown": "我们一起来做这道题。我不会直接告诉你答案，但会一步步陪你做出来。"}
         ],
+        "focusSkill": "m7a-linear-eq-app.sales-profit",
         "misconceptions": [
           {"id": "m1", "description": "以为获利 20% 是和标价比出来的", "cause": "concept"},
           {"id": "m2", "description": "以为获利 20% 是和售价比出来的", "cause": "concept"},
@@ -199,6 +200,7 @@
         "intro": [
           {"type": "text", "markdown": "这道题有两问，我们一问一问来。"}
         ],
+        "focusSkill": "m9a-quadratic-eq.direct-sqrt",
         "misconceptions": [
           {"id": "m1", "description": "把令 x = 0 求出的、和 y 轴的交点当成了顶点", "cause": "concept"},
           {"id": "m2", "description": "以为描点画图就能准确找出顶点", "cause": "method"},
@@ -445,6 +447,7 @@
         "intro": [
           {"type": "text", "markdown": "求高的题，关键是找到一个能把「高」放进去的等式。我们先准备材料。"}
         ],
+        "focusSkill": "m8b-pythagorean.pythagorean-theorem",
         "misconceptions": [
           {"id": "m1", "description": "以为求边长可以用三角形内角和定理", "cause": "method"},
           {"id": "m2", "description": "以为求边长要用三角形全等", "cause": "method"},

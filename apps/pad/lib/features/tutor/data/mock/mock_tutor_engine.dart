@@ -590,6 +590,8 @@ class MockTutorEngine {
                 ? script.summary.suggestedErrorCause
                 : null),
         diagnosis: found?.description,
+        // 网关收尾时从这道题的章级知识点里选；模拟服务按脚本里写好的代表细则给
+        focusSkill: found == null ? null : script.focusSkill,
       ),
     );
   }

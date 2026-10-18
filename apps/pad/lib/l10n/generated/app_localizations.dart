@@ -1552,6 +1552,12 @@ abstract class AppLocalizations {
   /// **'讲题时发现的误解'**
   String get mistakesDiagnosisLabel;
 
+  /// No description provided for @mistakesPracticeMisconception.
+  ///
+  /// In zh, this message translates to:
+  /// **'针对这个误解练一组'**
+  String get mistakesPracticeMisconception;
+
   /// No description provided for @mistakesReveal.
   ///
   /// In zh, this message translates to:
@@ -2668,6 +2674,12 @@ abstract class AppLocalizations {
   /// **'摸底小测'**
   String get practiceKindDiagnostic;
 
+  /// No description provided for @practiceKindDiagnosis.
+  ///
+  /// In zh, this message translates to:
+  /// **'针对误解'**
+  String get practiceKindDiagnosis;
+
   /// No description provided for @practiceCardMeta.
   ///
   /// In zh, this message translates to:
@@ -2822,6 +2834,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'专门练「{skill}」，它在「{kp}」这一章'**
   String planReasonSkill(String skill, String kp);
+
+  /// No description provided for @planReasonDiagnosis.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次讲题发现：{text}'**
+  String planReasonDiagnosis(String text);
 
   /// No description provided for @practiceProgress.
   ///

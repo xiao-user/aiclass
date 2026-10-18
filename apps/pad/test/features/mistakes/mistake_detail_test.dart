@@ -13,14 +13,20 @@ void main() {
   const diagnosis = '把“绝对值最小”当成“数本身最小”';
   const label = '讲题时发现的误解';
 
-  MistakeEntry entryWith({String? diagnosis}) {
+  MistakeEntry entryWith({String? diagnosis, String? focusSkill}) {
     final now = DateTime.now();
     return MistakeEntry(
       id: 'abs-min',
-      problem: const Problem(id: 'abs-min', stem: '绝对值最小的数是（　　）'),
+      problem: const Problem(
+        id: 'abs-min',
+        stem: '绝对值最小的数是（　　）',
+        knowledgePointIds: ['m7a-rational'],
+      ),
       source: MistakeSource.tutor,
+      knowledgePointIds: const ['m7a-rational'],
       errorCause: ErrorCause.concept,
       diagnosis: diagnosis,
+      focusSkill: focusSkill,
       finalAnswer: 'C',
       createdAt: now,
       review: ReviewState(dueAt: now),
@@ -83,6 +89,33 @@ void main() {
     );
     expect(saved!.errorCause, ErrorCause.calculation);
     expect(saved.diagnosis, diagnosis);
+    await h.finish();
+  });
+
+  testWidgets('选出了细则：误解卡下面能直接练一组针对它的题', (tester) async {
+    final h = await open(
+      tester,
+      entryWith(
+        diagnosis: diagnosis,
+        focusSkill: 'm7a-rational.absolute-value',
+      ),
+    );
+    expect(
+      find.descendant(
+        of: card(),
+        matching: find.text('针对这个误解练一组'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('针对这个误解练一组'));
+    await h.settle(30);
+    expect(h.location, AppRoutes.practiceSession);
+    await h.finish();
+  });
+
+  testWidgets('没有细则（收尾没选出来）：误解卡照旧，没有这个按钮', (tester) async {
+    final h = await open(tester, entryWith(diagnosis: diagnosis));
+    expect(find.text('针对这个误解练一组'), findsNothing);
     await h.finish();
   });
 

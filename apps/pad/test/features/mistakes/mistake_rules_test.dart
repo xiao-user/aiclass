@@ -110,16 +110,20 @@ void main() {
       problem: const Problem(id: 'p1', stem: '绝对值最小的数是'),
       startedAt: now,
     );
-    SessionOutcome struggled({String? diagnosis, ErrorCause? cause}) =>
-        SessionOutcome(
-          solved: true,
-          hintsUsed: 1,
-          maxHintLevel: 1,
-          wrongAttempts: 1,
-          finalAnswer: 'C',
-          suggestedErrorCause: cause,
-          diagnosis: diagnosis,
-        );
+    SessionOutcome struggled({
+      String? diagnosis,
+      String? focusSkill,
+      ErrorCause? cause,
+    }) => SessionOutcome(
+      solved: true,
+      hintsUsed: 1,
+      maxHintLevel: 1,
+      wrongAttempts: 1,
+      finalAnswer: 'C',
+      suggestedErrorCause: cause,
+      diagnosis: diagnosis,
+      focusSkill: focusSkill,
+    );
 
     test('讲题入本时带上这句话；空白算没有', () {
       final entry = MistakeRules.fromSession(
@@ -167,6 +171,60 @@ void main() {
           struggled(diagnosis: '没核验的结果不写').copyWith(evidenceEligible: false),
         ).diagnosis,
         '这次的误解',
+      );
+    });
+
+    test('误解落到哪个细则随错题存下；空白算没有', () {
+      final entry = MistakeRules.fromSession(
+        session,
+        struggled(
+          diagnosis: '把“绝对值最小”当成“数最小”',
+          focusSkill: ' m7a-rational.absolute-value ',
+        ),
+        now: now,
+      );
+      expect(entry.focusSkill, 'm7a-rational.absolute-value');
+      expect(
+        MistakeRules.fromSession(
+          session,
+          struggled(focusSkill: ' '),
+          now: now,
+        ).focusSkill,
+        isNull,
+      );
+    });
+
+    test('补齐时换成最近一次确认的细则，这次没有就保留原来的；没核验的结果不写', () {
+      final entry = MistakeEntry(
+        id: 'tutor:s1',
+        problem: session.problem,
+        source: MistakeSource.tutor,
+        sessionId: 's1',
+        diagnosis: '上次的误解',
+        focusSkill: 'm7a-rational.absolute-value',
+        finalAnswer: 'C',
+        createdAt: now,
+        review: ReviewState(dueAt: now),
+      );
+      final redone = MistakeRules.enrich(
+        entry,
+        struggled(
+          diagnosis: '这次的误解',
+          focusSkill: 'm7a-rational.compare-rational',
+        ),
+      );
+      expect(redone.focusSkill, 'm7a-rational.compare-rational');
+      expect(
+        MistakeRules.enrich(redone, struggled(diagnosis: '这次的误解')).focusSkill,
+        'm7a-rational.compare-rational',
+      );
+      expect(
+        MistakeRules.enrich(
+          redone,
+          struggled(focusSkill: 'm7a-rational.opposite-number')
+              .copyWith(evidenceEligible: false),
+        ).focusSkill,
+        'm7a-rational.compare-rational',
       );
     });
 

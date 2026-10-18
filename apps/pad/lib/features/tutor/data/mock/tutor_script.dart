@@ -17,6 +17,7 @@ class TutorScript {
     required this.summary,
     this.variant,
     this.misconceptions = const [],
+    this.focusSkill,
     this.canSolve = true,
   });
 
@@ -34,6 +35,7 @@ class TutorScript {
         .cast<Map<String, dynamic>>()
         .map(ScriptMisconception.fromJson)
         .toList(growable: false),
+    focusSkill: _optionalText(json['focusSkill']),
     canSolve: json['canSolve'] as bool? ?? true,
   );
 
@@ -127,6 +129,9 @@ class TutorScript {
   final ScriptSummary summary;
   final ScriptVariant? variant;
   final List<ScriptMisconception> misconceptions;
+
+  /// 讲题里确认了误解时，模拟服务给出的代表细则（和网关的 `outcome.focusSkill` 同一个字段）。
+  final String? focusSkill;
   final bool canSolve;
 
   ScriptMisconception? misconception(String? id) =>
@@ -272,3 +277,8 @@ class ScriptVariant {
 
 List<Map<String, dynamic>> _blocks(Object? json) =>
     (json as List<dynamic>? ?? const []).cast<Map<String, dynamic>>();
+
+String? _optionalText(Object? json) {
+  final text = (json as String?)?.trim();
+  return text == null || text.isEmpty ? null : text;
+}

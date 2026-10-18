@@ -20,6 +20,9 @@ enum ReasonCode {
   challenge,
   diagnostic,
   skill,
+
+  /// 上次讲题确认的误解（客户端按错题里的 `focusSkill` 加的一组；网关不下发这个代码）。
+  diagnosis,
 }
 
 @freezed
@@ -39,6 +42,9 @@ abstract class PlanReason with _$PlanReason {
     /// `prerequisite` 时：被这个前置拖累的下游知识点和它的掌握度。
     String? otherKp,
     int? otherMastery,
+
+    /// `diagnosis` 时：讲题确认的那句误解（客户端从错题本带来，网关不会下发）。
+    String? text,
   }) = _PlanReason;
 
   factory PlanReason.fromJson(Map<String, dynamic> json) =>

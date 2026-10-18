@@ -103,6 +103,10 @@ abstract class SessionOutcome with _$SessionOutcome {
     /// 讲题中确认的具体误解，一句学生听得懂的话（AI 生成）；只有答错过或看过 L3 以上提示时才有，
     /// [suggestedErrorCause] 是它的错因类别（ai-protocol.md 4.7）。
     String? diagnosis,
+
+    /// 这条误解落在哪个细分知识点上（收尾时从这道题的章级知识点里选、网关已校验）；
+    /// 客户端随错题存下，用来推一组针对这个误解的练习。
+    String? focusSkill,
     @Default(true) bool evidenceEligible,
     VariantOutcome? variantOutcome,
   }) = _SessionOutcome;

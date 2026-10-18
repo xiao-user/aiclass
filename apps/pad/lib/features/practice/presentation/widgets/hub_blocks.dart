@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../../shared/data/skill_catalog.dart';
 import '../../../learning/learning.dart';
 import '../../data/practice_providers.dart';
 import '../../domain/practice_models.dart';
@@ -78,9 +79,10 @@ class NextStepBlock extends ConsumerWidget {
       case PlanStep(:final plan):
         final snapshot = ref.watch(learningSnapshotProvider).value;
         final diagnostic = plan.kind == PracticeSetKind.diagnostic;
+        final diagnosis = _isDiagnosisPlan(plan);
         final title = diagnostic
             ? l10n.hubDiagnosticTitle
-            : nameOf(plan.focusKp);
+            : _planTitle(ref, plan, nameOf);
         final reasons = [
           for (final r in plan.reasons) l10n.planReasonText(r, nameOf),
         ];
@@ -93,8 +95,10 @@ class NextStepBlock extends ConsumerWidget {
               ? null
               : HubPill(
                   action: true,
-                  icon: plan.kind.icon,
-                  label: l10n.practiceKindLabel(plan.kind),
+                  icon: diagnosis ? AppIcons.diagnosis : plan.kind.icon,
+                  label: diagnosis
+                      ? l10n.practiceKindDiagnosis
+                      : l10n.practiceKindLabel(plan.kind),
                 ),
           title: title,
           lines: diagnostic ? const [] : reasons.take(1).toList(),
@@ -126,25 +130,42 @@ class PlanBlock extends ConsumerWidget {
     final l10n = context.l10n;
     final nameOf = ref.watch(kpNameProvider);
     final diagnostic = plan.kind == PracticeSetKind.diagnostic;
-    final title = diagnostic ? l10n.hubDiagnosticTitle : nameOf(plan.focusKp);
+    final diagnosis = _isDiagnosisPlan(plan);
+    final title = diagnostic
+        ? l10n.hubDiagnosticTitle
+        : _planTitle(ref, plan, nameOf);
     final reason = plan.reasons.isEmpty
         ? l10n.practiceCardMeta(plan.size, plan.estimatedMinutes)
         : l10n.planReasonText(plan.reasons.first, nameOf);
+    final kindLabel = diagnosis
+        ? l10n.practiceKindDiagnosis
+        : l10n.practiceKindLabel(plan.kind);
     return HubBlock(
       hue: hue,
-      icon: plan.kind.icon,
+      icon: diagnosis ? AppIcons.diagnosis : plan.kind.icon,
       title: title,
       subtitle: reason,
-      footer: HubPill(
-        action: true,
-        icon: plan.kind.icon,
-        label: l10n.practiceKindLabel(plan.kind),
-      ),
-      semanticsLabel:
-          '$title，${l10n.practiceKindLabel(plan.kind)}，${l10n.practiceStart}',
+      footer: HubPill(action: true, icon: plan.kind.icon, label: kindLabel),
+      semanticsLabel: '$title，$kindLabel，${l10n.practiceStart}',
       onTap: () => startPlan(context, ref, plan),
     );
   }
+}
+
+bool _isDiagnosisPlan(PracticeSetPlan plan) =>
+    plan.reasons.firstOrNull?.code == ReasonCode.diagnosis;
+
+/// 针对误解的一组用细则名当标题（"销售盈亏问题"），拿不到时退回章名。
+String _planTitle(
+  WidgetRef ref,
+  PracticeSetPlan plan,
+  String Function(String id) nameOf,
+) {
+  final skill = plan.skill;
+  final name = skill == null
+      ? null
+      : ref.watch(skillCatalogProvider).value?.byId(skill)?.name;
+  return name ?? nameOf(plan.focusKp);
 }
 
 /// 今天到期的错题复习：本地的，不需要网络。

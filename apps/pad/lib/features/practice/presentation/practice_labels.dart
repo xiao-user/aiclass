@@ -46,6 +46,7 @@ extension PracticeLabels on AppLocalizations {
             : planReasonChallenge(kp, reason.mastery!),
       ReasonCode.diagnostic => planReasonDiagnostic,
       ReasonCode.skill => planReasonSkill(skill, kp),
+      ReasonCode.diagnosis => planReasonDiagnosis(reason.text ?? ''),
     };
   }
 }

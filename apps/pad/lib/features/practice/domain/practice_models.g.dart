@@ -17,6 +17,7 @@ _PlanReason _$PlanReasonFromJson(Map<String, dynamic> json) => _PlanReason(
   mastery: (json['mastery'] as num?)?.toInt(),
   otherKp: json['otherKp'] as String?,
   otherMastery: (json['otherMastery'] as num?)?.toInt(),
+  text: json['text'] as String?,
 );
 
 Map<String, dynamic> _$PlanReasonToJson(_PlanReason instance) =>
@@ -27,6 +28,7 @@ Map<String, dynamic> _$PlanReasonToJson(_PlanReason instance) =>
       'mastery': ?instance.mastery,
       'otherKp': ?instance.otherKp,
       'otherMastery': ?instance.otherMastery,
+      'text': ?instance.text,
     };
 
 const _$ReasonCodeEnumMap = {
@@ -37,6 +39,7 @@ const _$ReasonCodeEnumMap = {
   ReasonCode.challenge: 'challenge',
   ReasonCode.diagnostic: 'diagnostic',
   ReasonCode.skill: 'skill',
+  ReasonCode.diagnosis: 'diagnosis',
 };
 
 _PlannedProblem _$PlannedProblemFromJson(Map<String, dynamic> json) =>

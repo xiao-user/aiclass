@@ -10,8 +10,10 @@ import '../../../core/utils/clock.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/knowledge_catalog.dart';
+import '../../../shared/data/skill_catalog.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/widgets/problem_view.dart';
+import '../../practice/practice.dart';
 import '../../review/review.dart';
 import '../../tutor/tutor.dart';
 import '../data/mistake_providers.dart';
@@ -150,7 +152,7 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
         if (entry.diagnosis case final diagnosis?
             when diagnosis.trim().isNotEmpty) ...[
           const SizedBox(height: AppSpacing.l),
-          _DiagnosisSection(diagnosis: diagnosis.trim()),
+          _DiagnosisSection(entry: entry),
         ],
         const SizedBox(height: AppSpacing.l),
         _MasterySection(entry: entry),
@@ -274,14 +276,20 @@ class _AnswerSection extends StatelessWidget {
 
 /// 讲题时 AI 确认的误解（docs/product/features/mistakes.md「讲题时发现的误解」）：
 /// 只陈述当时的误解，带"AI 生成"标识；错因以上面学生选的为准，这里不改它。
-class _DiagnosisSection extends StatelessWidget {
-  const _DiagnosisSection({required this.diagnosis});
+class _DiagnosisSection extends ConsumerWidget {
+  const _DiagnosisSection({required this.entry});
 
-  final String diagnosis;
+  final MistakeEntry entry;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final diagnosis = entry.diagnosis?.trim() ?? '';
+    // 收尾时选出了这条误解属于哪个细则才有「练一组」；细则目录读不到时先不显示
+    final skillId = entry.focusSkill;
+    final skill = skillId == null
+        ? null
+        : ref.watch(skillCatalogProvider).value?.byId(skillId);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,6 +308,14 @@ class _DiagnosisSection extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.s),
           MathText(diagnosis, style: context.textStyles.bodyLarge),
+          if (skill != null) ...[
+            const SizedBox(height: AppSpacing.m),
+            AppButton.outline(
+              onPressed: () => startSkillPractice(context, ref, skill),
+              icon: AppIcons.practice,
+              label: l10n.mistakesPracticeMisconception,
+            ),
+          ],
         ],
       ),
     );

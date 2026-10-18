@@ -112,6 +112,7 @@ void main() {
       );
       expect(outcome.wrongAttempts, 1);
       expect(outcome.diagnosis, '把八折用在了进价上');
+      expect(outcome.focusSkill, 'm7a-linear-eq-app.sales-profit');
       expect(
         outcome.suggestedErrorCause,
         ErrorCause.concept,
@@ -119,13 +120,14 @@ void main() {
       );
     });
 
-    test('答错但不是常见错误：不编造诊断', () {
+    test('答错但不是常见错误：不编造诊断，也不给细则', () {
       final outcome = finishDiscount(
         engineFor('demo-discount'),
         wrongInS2: ['50'],
       );
       expect(outcome.wrongAttempts, 1);
       expect(outcome.diagnosis, isNull);
+      expect(outcome.focusSkill, isNull);
       expect(outcome.suggestedErrorCause, ErrorCause.method);
     });
 

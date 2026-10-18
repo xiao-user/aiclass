@@ -40,14 +40,18 @@ final nextStepProvider = Provider<NextStep?>((ref) {
   final quota = ref.watch(practiceQuotaProvider);
   if (quota.reached) return QuotaStep(quota.limit);
 
-  final plan = ref
-      .watch(recommendationsProvider)
-      .value
-      ?.where(
-        (s) =>
-            s.kind == PracticeSetKind.mixed ||
-            s.kind == PracticeSetKind.diagnostic,
-      )
-      .firstOrNull;
+  final plans = ref.watch(recommendationsProvider).value ?? const [];
+  // 上次讲题确认的误解优先（7 天内、错题还没掌握时推荐里才有）
+  final plan =
+      plans
+          .where((s) => s.reasons.firstOrNull?.code == ReasonCode.diagnosis)
+          .firstOrNull ??
+      plans
+          .where(
+            (s) =>
+                s.kind == PracticeSetKind.mixed ||
+                s.kind == PracticeSetKind.diagnostic,
+          )
+          .firstOrNull;
   return plan == null ? null : PlanStep(plan);
 });

@@ -784,6 +784,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mistakesDiagnosisLabel => '讲题时发现的误解';
 
   @override
+  String get mistakesPracticeMisconception => '针对这个误解练一组';
+
+  @override
   String get mistakesReveal => '查看';
 
   @override
@@ -1389,6 +1392,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get practiceKindDiagnostic => '摸底小测';
 
   @override
+  String get practiceKindDiagnosis => '针对误解';
+
+  @override
   String practiceCardMeta(int count, int minutes) {
     return '$count 题 · 约 $minutes 分钟';
   }
@@ -1494,6 +1500,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String planReasonSkill(String skill, String kp) {
     return '专门练「$skill」，它在「$kp」这一章';
+  }
+
+  @override
+  String planReasonDiagnosis(String text) {
+    return '上次讲题发现：$text';
   }
 
   @override

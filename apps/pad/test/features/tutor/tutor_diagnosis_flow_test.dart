@@ -81,11 +81,13 @@ void main() {
     final finished = container.read(provider).session!;
     expect(finished.isCompleted, isTrue);
     expect(finished.outcome!.diagnosis, '把八折用在了进价上');
+    expect(finished.outcome!.focusSkill, 'm7a-linear-eq-app.sales-profit');
     await pumpEventQueue(times: 40);
     final entry =
         (await container.read(mistakeRepositoryProvider).getAll()).single;
     expect(entry.sessionId, session.id);
     expect(entry.diagnosis, '把八折用在了进价上');
     expect(entry.errorCause, ErrorCause.concept);
+    expect(entry.focusSkill, 'm7a-linear-eq-app.sales-profit');
   });
 }
