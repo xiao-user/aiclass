@@ -3,7 +3,7 @@ PORT ?= 8787
 OCR ?=
 EXTRAS := $(if $(OCR),--extra ocr,)
 
-.PHONY: setup dev test lint format check eval eval-tutor review docker-build
+.PHONY: setup dev test lint format check eval eval-tutor eval-ask review docker-build
 
 setup:  ## 安装依赖
 	uv sync $(EXTRAS)
@@ -35,3 +35,6 @@ docker-build:  ## 构建部署用的镜像（上下文是仓库根目录）；OC
 
 eval-tutor:  ## Synthetic multi-turn tutor evaluation (uses configured models)
 	uv run python -m aigateway.evals.tutor $(ARGS)
+
+eval-ask:  ## 答疑评测：模拟学生 + 真实模型（每个场景 2 次）：make eval-ask ARGS="--runs 2"
+	uv run python -m aigateway.evals.ask $(ARGS)
