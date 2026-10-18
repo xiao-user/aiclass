@@ -153,7 +153,15 @@ class _DialogueViewState extends State<DialogueView> {
               }
               final turn = widget.turns[at];
               // 新来的 AI 回复从下方升起，学生发出的话弹出来；已有的内容直接显示
-              final animate = _arriving.remove(turn.id);
+              final arriving = _arriving.contains(turn.id);
+              // AI 的回合可能先到、内容后到（答疑就是：回合建出来时还没有块）。
+              // 入场动画等真的有内容的那一次再播；逐字显现按 arriving 从头开到尾。
+              final animate =
+                  arriving &&
+                  (turn.role == TurnRole.student ||
+                      turn.blocks.isNotEmpty ||
+                      turn.interrupted);
+              if (animate) _arriving.remove(turn.id);
               return Padding(
                 key: ValueKey(turn.id),
                 padding: const EdgeInsets.only(bottom: AppSpacing.m),
@@ -167,7 +175,7 @@ class _DialogueViewState extends State<DialogueView> {
                     : StaggerIn(
                         index: 0,
                         play: animate,
-                        child: _TutorReply(turn: turn, arriving: animate),
+                        child: _TutorReply(turn: turn, arriving: arriving),
                       ),
               );
             },
@@ -206,7 +214,15 @@ class _TutorReply extends StatefulWidget {
 class _TutorReplyState extends State<_TutorReply> {
   /// 第一次构建时定下来：刚到的这一轮从头到尾都逐字显现（流式的尾巴要接着播）；
   /// 恢复会话、往回翻看时重新建出来的不播（docs/product/features/tutor.md「AI 回复的文字逐字显示」）。
-  late final bool _reveal = widget.arriving;
+  late final bool _reveal;
+
+  @override
+  void initState() {
+    super.initState();
+    // 必须在 initState 里定下来：late final 的初始化是第一次读取时才求值，
+    // 而这一轮可能先以空内容建出来（答疑的回合先到、块后到），那时 arriving 已经翻成 false 了。
+    _reveal = widget.arriving;
+  }
 
   @override
   Widget build(BuildContext context) {

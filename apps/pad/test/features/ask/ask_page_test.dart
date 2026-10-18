@@ -52,6 +52,14 @@ void main() {
     await tester.tap(find.text('为什么负负得正？'));
     await h.settle(40);
     expect(find.textContaining('先确认一下'), findsOneWidget);
+    // 和讲题共用同一套动效：AI 的文字是逐字显现，不是整块蹦出来。
+    // 答疑的回合会先以空内容建出来、块后到，这里守着当时那个"arriving 翻成 false"的坑。
+    expect(
+      tester
+          .widgetList<TutorBlockView>(find.byType(TutorBlockView))
+          .where((view) => view.reveal),
+      isNotEmpty,
+    );
     // 追问的选项：三个，点一个不发反馈块
     await tester.tap(tile('C'));
     await h.settle(40);
