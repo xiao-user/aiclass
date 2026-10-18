@@ -279,7 +279,7 @@ PLAN_INSTRUCTIONS = """\
 它不是给学生看的讲义，也不是固定流程：AI 老师会按学生的真实作答决定先问什么、跳过什么、怎么讲。按字段顺序写：
 1. 先把题做对。final_answer 写完整结论；answers 每个小问一项，写成程序能判定的形式：选择题 kind=choice、value 写正确选项的字母；
    要算出一个数的 kind=number（单位写在 unit）；答案是式子或方程的 kind=expression；只有必须用文字说明（证明、说理）的才用 text。
-   数值必须精确，没把握就调用 calc、solve 工具验算。题目后附了「参考解答」时，你的答案必须与它一致（解析只帮你弄清解法，不抄给学生）。
+   数值必须精确：这一步没有计算工具，每一步都自己仔细算、再验算一遍。题目后附了「参考解答」时，你的答案必须与它一致（解析只帮你弄清解法，不抄给学生）。
 2. 带图的题，figure_facts 用一两句话写出解题要用到的图中事实（点的位置、角的度数、线段关系……）：之后带学生的老师看不到图，只能靠它。
 3. misconceptions：这道题学生最可能有的 1～4 个具体误解。description 说清误解本身，cause 归类，signals 写出暴露这个误解的错答，
    feedback 是学生答出这个错答时看到的一句话（点出错在哪，不给正确答案），repair 写给老师的纠正办法（用什么对比、反例或小例子）。
@@ -332,7 +332,10 @@ PLAN_SKILL = Skill[PlanInput, LessonPlan](
     instructions=PLAN_INSTRUCTIONS,
     build_messages=_plan_messages,
     output=LessonPlan,
-    tools=("calc", "solve"),
+    # 不挂工具（2026-10-18）：带工具时模型要先走一轮"要不要调工具"，首个正文从约 1 秒拖到 4 秒、
+    # 总耗时 26～30 秒；不挂工具后同一道题 12～17 秒。最终答案仍由参考解答核对，题库题和现场题
+    # 另有带工具的独立求解（SOLVE_SKILL）交叉确认；中间步骤的算式改为由模型自己算。
+    tools=(),
     temperature=0.2,
     # 教研分析两三千个 token；会"思考"的模型还要先想一阵，留够余量
     max_tokens=8000,
