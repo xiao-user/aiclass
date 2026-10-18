@@ -9,8 +9,10 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from .api import admin, client, learning, practice, problems, recognitions, tutor
+from .api import admin, ask, client, learning, practice, problems, recognitions, tutor
 from .api.errors import install_error_handlers
+from .ask.catalog import Catalog
+from .ask.service import AskService
 from .bank import (
     FIGURES_DIR,
     BankEntry,
@@ -58,6 +60,8 @@ class Container:
     settings: Settings
     harness: Harness
     tutor: TutorService
+    ask: AskService
+    tasks: TaskManager
     recognition: RecognitionService
     files: FileStore
     bank: QuestionBank
@@ -165,10 +169,20 @@ def build_container(
     tutor_service = TutorService(
         harness=harness, manager=manager, bank=bank, plans=plans, settings=settings
     )
+    # 答疑和讲题共用一个 TaskManager：锁、重放、回滚、保留期、清除学习数据都是同一套（ask-agent.md 3.2）
+    ask_service = AskService(
+        harness=harness,
+        manager=manager,
+        catalog=Catalog.load(settings.content_dir),
+        kp_counts=lambda: {s.kp: s.total for s in practice.kp_stats()},
+        prepare=tutor_service.prepare,
+    )
     return Container(
         settings=settings,
         harness=harness,
         tutor=tutor_service,
+        ask=ask_service,
+        tasks=manager,
         recognition=RecognitionService(
             extractor=extractor,
             bank=bank,
@@ -218,6 +232,7 @@ def create_app(
     install_error_handlers(app)
     app.include_router(learning.router)
     app.include_router(tutor.router)
+    app.include_router(ask.router)
     app.include_router(problems.router)
     app.include_router(practice.router)
     app.include_router(recognitions.router)

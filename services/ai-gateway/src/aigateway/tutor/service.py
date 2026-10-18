@@ -143,7 +143,8 @@ class TutorService:
         owner = task_owner()
         live = self.manager.get(owner, session_id)
         if live is not None:
-            return live
+            # 同一个 TaskManager 里还有答疑的任务：别的 Agent 的任务不算
+            return live if isinstance(live.agent, TutorAgent) else None
         data = self.manager.recover(owner, session_id, TUTOR_AGENT)
         if data is None:
             return None

@@ -101,3 +101,14 @@ class FeedbackTone(StrEnum):
     positive = "positive"
     neutral = "neutral"
     corrective = "corrective"
+
+
+class KpStatus(StrEnum):
+    """客户端算的知识点状态，和图谱的颜色一致（04 第 4 节）。"""
+
+    not_started = "not_started"
+    learning = "learning"
+    solid = "solid"
+    mastered = "mastered"
+    due_review = "due_review"
+    stuck = "stuck"

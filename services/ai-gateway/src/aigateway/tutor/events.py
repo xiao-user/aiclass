@@ -33,6 +33,7 @@ ACTIVITY_LABELS = {
     "tutor.decide": "看你的回答，想下一步怎么带",
     "tutor.hint": "根据你的作答写提示",
     "tutor.wrapup": "整理这次的收获",
+    "ask.turn": "想想怎么讲",
 }
 
 

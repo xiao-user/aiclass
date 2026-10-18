@@ -1,4 +1,4 @@
-"""Learning-scope lifecycle: clearing it erases memory and every tutoring record under it."""
+"""Learning-scope lifecycle: clearing it erases every task record under it (tutoring and Q&A)."""
 
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -12,5 +12,6 @@ router = APIRouter(prefix="/v1/learning", dependencies=[Depends(require_auth), D
 async def forget_memory(request: Request) -> Response:
     owner = learning_owner.get()
     if owner is not None:
-        get_container(request).tutor.forget(owner)
+        # 讲题和答疑共用一个 TaskManager：清掉这个作用域下的全部任务
+        get_container(request).tasks.erase(owner)
     return Response(status_code=204)

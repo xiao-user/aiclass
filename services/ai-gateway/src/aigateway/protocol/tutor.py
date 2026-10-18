@@ -14,6 +14,7 @@ from .base import (
     Grade,
     HintLockReason,
     HintStrictness,
+    KpStatus,
     TextbookEdition,
     TutorCommand,
     TutorPhase,
@@ -118,6 +119,8 @@ class KnowledgeState(Wire):
     knowledge_point_id: str
     mastery: float = Field(ge=0, le=1)
     evidence_count: float = Field(ge=0)
+    # 客户端算的状态（答疑的学情快照带它，讲题不带；ai-protocol.md 4.12）
+    status: KpStatus | None = None
 
 
 class ConversationMessage(Wire):

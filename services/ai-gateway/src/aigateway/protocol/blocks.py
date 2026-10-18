@@ -93,6 +93,20 @@ class VariantBlock(Wire):
     problem: Problem
 
 
+NextStepAction = Literal["practice_kp", "open_mistakes", "start_tutor", "capture"]
+
+
+class NextStepBlock(Wire):
+    """「下一步」卡片（答疑，ai-protocol.md 4.12）。没有给学生看的文字：说明和按钮由客户端按动作生成。"""
+
+    type: Literal["next_step"] = "next_step"
+    id: str
+    action: NextStepAction
+    knowledge_point_id: str | None = None
+    skill_id: str | None = None
+    problem: Problem | None = None
+
+
 TutorBlock = Annotated[
     TextBlock
     | MathBlock
@@ -103,7 +117,8 @@ TutorBlock = Annotated[
     | FunctionPlotBlock
     | InteractiveBlock
     | SummaryBlock
-    | VariantBlock,
+    | VariantBlock
+    | NextStepBlock,
     Field(discriminator="type"),
 ]
 
