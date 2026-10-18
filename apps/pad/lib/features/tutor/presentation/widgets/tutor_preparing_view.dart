@@ -205,10 +205,22 @@ class TutorPreparingView extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (steps.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xl),
-                  _Steps(steps: steps, style: styles.bodyMedium),
-                ],
+                // 步骤是陆续到的：卡片第一次出现、多一行时让高度慢慢变过去，
+                // 不要把题目卡一下子顶下去（看起来像两块 loading 在切换）
+                AnimatedSize(
+                  duration: context.motion(AppMotion.normal),
+                  curve: AppMotion.standard,
+                  alignment: Alignment.topCenter,
+                  child: steps.isEmpty
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.xl),
+                          child: StaggerIn(
+                            index: 0,
+                            child: _Steps(steps: steps, style: styles.bodyMedium),
+                          ),
+                        ),
+                ),
                 const SizedBox(height: AppSpacing.l),
                 _ProblemCard(problem: problem),
               ],
@@ -256,9 +268,11 @@ class _Steps extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final step in steps)
+            // 按位置认一行，不按活动 id：网关把「正在看题…」换成第一条真实活动、
+            // 或者同一步换了状态时，还是同一行文字在变（逐字显示），不重新升起一遍
+            for (final (index, step) in steps.indexed)
               KeyedSubtree(
-                key: ValueKey(step.id),
+                key: ValueKey(index),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                   child: StaggerIn(

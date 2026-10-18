@@ -108,6 +108,22 @@ async def test_the_learning_snapshot_reaches_every_decision_not_the_preparation(
     assert planned and not any("掌握" in text for text in planned)
 
 
+async def test_the_steps_of_one_skill_share_one_row_on_the_process_page(settings):
+    """过程页的一行是一件事：备课的占位等待、模型调用、输出校验都用同一个 activity.id。
+
+    客户端按 id 更新那一行；id 不统一时，讲解前的全屏过程页会把"准备这道题的讲解"
+    排成两三行一模一样的话（学生看到的"两条提示"）。"""
+    app, _, _ = gateway(settings, plans=[ABS_PLAN], solve="b")
+    async with client_for(app) as client:
+        events = await start(client, body(problem=ABS))
+    steps = [data["activity"] for name, data in events if name == "status" and data.get("activity")]
+    plan = [item for item in steps if item["skill"] == "tutor.plan"]
+    assert {item["id"] for item in plan} == {"activity:tutor.plan"}
+    assert {item["summary"] for item in plan} == {"准备这道题的讲解"}
+    # 占位、模型调用和校验都发过：合并靠的是同一个 id，不是少发了活动
+    assert {"prepare", "model", "validation"} <= {item["operation"] for item in plan}
+
+
 async def test_a_verified_answer_shows_its_feedback_before_the_agent_speaks(settings):
     app, model, _ = gateway(
         settings,

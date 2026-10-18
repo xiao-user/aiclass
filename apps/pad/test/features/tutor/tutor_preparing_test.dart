@@ -520,6 +520,45 @@ void main() {
       await h.finish();
     });
 
+    testWidgets('同一个技能的模型调用和校验更新同一行：过程页不出现两条一样的提示', (tester) async {
+      final (h, tutor, _) = await open(tester);
+      // 网关对同一个技能（备课）的占位、模型调用、输出校验用同一个 activity.id、同一句话
+      for (final (operation, state) in [
+        ('prepare', 'running'),
+        ('model', 'running'),
+        ('model', 'completed'),
+        ('validation', 'running'),
+        ('validation', 'completed'),
+      ]) {
+        tutor.events.add(
+          TutorEvent.status(
+            turnId: 't1',
+            text: '准备这道题的讲解',
+            activity: TutorActivity(
+              id: 'activity:tutor.plan',
+              skill: 'tutor.plan',
+              operation: operation,
+              state: state,
+              summary: '准备这道题的讲解',
+            ),
+          ),
+        );
+      }
+      await h.settle(6);
+      final lines = tester
+          .widgetList<AiStatusLine>(
+            find.descendant(
+              of: find.byType(TutorPreparingView),
+              matching: find.byType(AiStatusLine),
+            ),
+          )
+          .toList();
+      expect(lines, hasLength(1));
+      expect(lines.single.label, '准备这道题的讲解');
+      expect(lines.single.running, isFalse);
+      await h.finish();
+    });
+
     testWidgets('恢复旧会话（已经讲过几句）：不出现过程页', (tester) async {
       final (h, _, _) = await open(
         tester,
