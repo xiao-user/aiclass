@@ -12,7 +12,7 @@ import '../domain/review_state.dart';
 import 'review_providers.dart';
 import 'review_session_controller.dart';
 
-/// 复习进行中（全屏）：题目（答案遮住）→ 我做好了 → 答案与方法 → 自评。
+/// 复习进行中（全屏）：题目（答案遮住）→ 我做好了 → 答案与方法（+ 讲题时发现的误解，有才显示）→ 自评。
 class ReviewSessionPage extends ConsumerStatefulWidget {
   const ReviewSessionPage({super.key});
 
@@ -108,6 +108,12 @@ class _ItemView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _AnswerCard(entry: entry),
+              // 揭开以后才给看：题还没做就说上次错在哪，等于先给了提示
+              if (entry.diagnosis case final diagnosis?
+                  when diagnosis.trim().isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.m),
+                _DiagnosisCard(diagnosis: diagnosis.trim()),
+              ],
               const SizedBox(height: AppSpacing.l),
               Text(
                 l10n.reviewSelfAssess,
@@ -215,6 +221,41 @@ class _AnswerCard extends StatelessWidget {
                 ),
               ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 讲题时 AI 确认的误解（docs/product/features/review.md「讲题时发现的误解」）：
+/// 只陈述当时的误解，带"AI 生成"标识。白底卡片，不放进答案卡：答案卡的灰色浅底上
+/// AI 标识的对比度不到 4.5:1。
+class _DiagnosisCard extends StatelessWidget {
+  const _DiagnosisCard({required this.diagnosis});
+
+  final String diagnosis;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.mistakesDiagnosisLabel,
+                  style: context.textStyles.titleSmall,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.s),
+              AiBadge(label: l10n.aiGeneratedLabel),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          MathText(diagnosis, style: context.textStyles.bodyLarge),
         ],
       ),
     );
