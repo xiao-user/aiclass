@@ -489,6 +489,8 @@ void main() {
       final background = tester.element(find.byType(ThinkingBackground));
 
       await tester.pump(const Duration(seconds: 3));
+      // 旧的一句先淡出，新的一句再淡入：不会新旧两句叠在一起
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('题目有点长，马上就好…'), findsOneWidget);
 
       gate.complete();

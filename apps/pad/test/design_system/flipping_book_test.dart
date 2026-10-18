@@ -289,7 +289,7 @@ void main() {
     Widget thinking({bool deep = false, String message = '正在识别…'}) =>
         ThinkingView(deep: deep, message: message);
 
-    testWidgets('一本书 + 一句说明；deep 时说明淡入新的一句，书不重来', (tester) async {
+    testWidgets('一本书 + 一句说明；deep 时先淡出旧的一句、再淡入新的，书不重来', (tester) async {
       Future<void> pump({required bool deep, required String message}) =>
           tester.pumpWidget(designApp(thinking(deep: deep, message: message)));
 
@@ -299,11 +299,16 @@ void main() {
       final state = tester.state(find.byType(FlippingBook));
 
       await pump(deep: true, message: '马上就好…');
-      await tester.pump(const Duration(milliseconds: 100));
-      // 交叉淡入：这一小会儿两句都在
-      expect(find.text('马上就好…'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1));
+      // 旧的一句先淡出：这时候还不显示新的一句，不能两句叠在一起
       expect(find.text('正在识别…'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('马上就好…'), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('正在识别…'), findsNothing);
+      expect(find.text('马上就好…'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('正在识别…'), findsNothing);
       expect(find.text('马上就好…'), findsOneWidget);
       expect(tester.state(find.byType(FlippingBook)), same(state));

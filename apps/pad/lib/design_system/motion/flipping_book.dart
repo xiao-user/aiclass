@@ -54,7 +54,8 @@ class FlippingBook extends StatefulWidget {
 class _FlippingBookState extends State<FlippingBook>
     with TickerProviderStateMixin {
   /// 展开 / 收拢用时：比一般的状态切换慢，页子要一层层分开才看得清。
-  static const Duration _expandDuration = Duration(milliseconds: 1250);
+  /// 2026-10-18 从 1250 拉长到 1500：等久了换成扇形那一下更像书页慢慢散开，不像两个动画在切换。
+  static const Duration _expandDuration = Duration(milliseconds: 1500);
   static const Curve _expandCurve = Cubic(0.65, 0, 0.35, 1);
 
   final _clock = _BookClock();
