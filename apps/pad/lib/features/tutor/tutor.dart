@@ -17,9 +17,13 @@ export 'presentation/session_scratch.dart' show SessionScratch;
 export 'presentation/tutor_controller.dart'
     show TutorViewState, tutorControllerProvider;
 export 'presentation/tutor_reactions.dart' show reactToTutorChange;
+export 'presentation/widgets/dialogue_view.dart' show DialogueView;
 export 'presentation/widgets/end_tutor_dialog.dart' show confirmEndTutor;
+export 'presentation/widgets/tutor_block_actions.dart' show TutorBlockActions;
 export 'presentation/widgets/tutor_dialogue.dart'
     show TutorDialogueList, TutorFooter;
+export 'presentation/widgets/tutor_input_bar.dart'
+    show TutorInputBar, TutorQuickReply;
 export 'presentation/widgets/tutor_phase_bar.dart' show TutorPhaseBar;
 export 'presentation/widgets/tutor_response_overlay.dart'
     show TutorResponseOverlay;

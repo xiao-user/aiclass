@@ -1288,6 +1288,138 @@ abstract class AppLocalizations {
   /// **'这道题先到这里也没关系。过几天再来试试，会比今天顺。'**
   String get tutorCompleteEncourageUnsolved;
 
+  /// No description provided for @askTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'问 AI'**
+  String get askTitle;
+
+  /// No description provided for @askHomePill.
+  ///
+  /// In zh, this message translates to:
+  /// **'问个问题'**
+  String get askHomePill;
+
+  /// No description provided for @askIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'问概念、公式、方法，或者哪类题总错；具体的题拍下来讲。'**
+  String get askIntro;
+
+  /// No description provided for @askExampleNegative.
+  ///
+  /// In zh, this message translates to:
+  /// **'为什么负负得正？'**
+  String get askExampleNegative;
+
+  /// No description provided for @askExampleFormula.
+  ///
+  /// In zh, this message translates to:
+  /// **'完全平方公式是怎么来的？'**
+  String get askExampleFormula;
+
+  /// No description provided for @askExampleMethod.
+  ///
+  /// In zh, this message translates to:
+  /// **'分式方程总出错怎么办？'**
+  String get askExampleMethod;
+
+  /// No description provided for @askInputHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'想问什么，写在这里'**
+  String get askInputHint;
+
+  /// No description provided for @askInputCompletedHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个问题聊完了，点「问新问题」接着问'**
+  String get askInputCompletedHint;
+
+  /// No description provided for @askNewQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'问新问题'**
+  String get askNewQuestion;
+
+  /// No description provided for @askQuickDontUnderstand.
+  ///
+  /// In zh, this message translates to:
+  /// **'我不懂'**
+  String get askQuickDontUnderstand;
+
+  /// No description provided for @askQuickRephrase.
+  ///
+  /// In zh, this message translates to:
+  /// **'换个说法'**
+  String get askQuickRephrase;
+
+  /// No description provided for @askQuickUnderstood.
+  ///
+  /// In zh, this message translates to:
+  /// **'我懂了'**
+  String get askQuickUnderstood;
+
+  /// No description provided for @askNextStepLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一步'**
+  String get askNextStepLabel;
+
+  /// No description provided for @askNextPractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'练「{name}」'**
+  String askNextPractice(String name);
+
+  /// No description provided for @askNextPracticeAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'去练一组'**
+  String get askNextPracticeAction;
+
+  /// No description provided for @askNextMistakes.
+  ///
+  /// In zh, this message translates to:
+  /// **'看「{name}」的错题'**
+  String askNextMistakes(String name);
+
+  /// No description provided for @askNextMistakesAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'看错题'**
+  String get askNextMistakesAction;
+
+  /// No description provided for @askNextTutor.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题用讲题一步步做'**
+  String get askNextTutor;
+
+  /// No description provided for @askNextTutorAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始讲题'**
+  String get askNextTutorAction;
+
+  /// No description provided for @askNextCapture.
+  ///
+  /// In zh, this message translates to:
+  /// **'把这道题拍下来，用讲题一步步做'**
+  String get askNextCapture;
+
+  /// No description provided for @askNextCaptureAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'去拍题'**
+  String get askNextCaptureAction;
+
+  /// No description provided for @askActivityThink.
+  ///
+  /// In zh, this message translates to:
+  /// **'想想怎么讲'**
+  String get askActivityThink;
+
   /// No description provided for @mistakesTitle.
   ///
   /// In zh, this message translates to:

@@ -173,6 +173,40 @@ Map<String, dynamic> _$VariantBlockToJson(VariantBlock instance) =>
       'type': instance.$type,
     };
 
+NextStepBlock _$NextStepBlockFromJson(Map<String, dynamic> json) =>
+    NextStepBlock(
+      id: json['id'] as String,
+      action: $enumDecode(
+        _$NextStepActionEnumMap,
+        json['action'],
+        unknownValue: NextStepAction.unknown,
+      ),
+      knowledgePointId: json['knowledgePointId'] as String?,
+      skillId: json['skillId'] as String?,
+      problem: json['problem'] == null
+          ? null
+          : Problem.fromJson(json['problem'] as Map<String, dynamic>),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$NextStepBlockToJson(NextStepBlock instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'action': _$NextStepActionEnumMap[instance.action]!,
+      'knowledgePointId': ?instance.knowledgePointId,
+      'skillId': ?instance.skillId,
+      'problem': ?instance.problem?.toJson(),
+      'type': instance.$type,
+    };
+
+const _$NextStepActionEnumMap = {
+  NextStepAction.practiceKp: 'practice_kp',
+  NextStepAction.openMistakes: 'open_mistakes',
+  NextStepAction.startTutor: 'start_tutor',
+  NextStepAction.capture: 'capture',
+  NextStepAction.unknown: 'unknown',
+};
+
 UnsupportedBlock _$UnsupportedBlockFromJson(Map<String, dynamic> json) =>
     UnsupportedBlock(
       id: json['id'] as String? ?? '',

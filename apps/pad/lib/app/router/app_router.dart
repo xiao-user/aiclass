@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../design_system/design_system.dart';
+import '../../features/ask/presentation/ask_page.dart';
 import '../../features/capture/presentation/camera_capture_page.dart';
 import '../../features/capture/presentation/capture_solve_page.dart';
 import '../../features/capture/presentation/crop_page.dart';
@@ -124,6 +125,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     (state) => CameraCapturePage(
                       openGallery:
                           state.uri.queryParameters['source'] == 'gallery',
+                    ),
+                  ),
+                  fullScreen(
+                    'ask',
+                    (state) => AskPage(
+                      initialQuestion: state.uri.queryParameters['q'],
                     ),
                   ),
                   fullScreen('solve', (_) => const CaptureSolvePage()),

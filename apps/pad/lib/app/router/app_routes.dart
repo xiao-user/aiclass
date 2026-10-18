@@ -9,6 +9,9 @@ abstract final class AppRoutes {
   static const home = '/home';
   static const capture = '/home/capture';
 
+  /// 答疑页（功能区）：学生主动提问，不针对某一道题。
+  static const ask = '/home/ask';
+
   /// 拍题讲题页：拍完直接进来，上面题号条、左边整页、右边识别结果和讲题。
   static const solve = '/home/solve';
 

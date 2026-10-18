@@ -1,11 +1,15 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../../shared/data/knowledge_catalog.dart';
+import '../../../../shared/data/skill_catalog.dart';
 import '../../../../shared/widgets/problem_view.dart';
 import '../../domain/tutor_block.dart';
 import 'function_plot_view.dart';
 import 'interactive_block_view.dart';
+import 'tutor_block_actions.dart';
 
 /// 按类型渲染 AI 回复的内容块。新增块类型时：协议文档 → [TutorBlock] → 这里加一个分支。
 class TutorBlockView extends StatelessWidget {
@@ -70,6 +74,7 @@ class TutorBlockView extends StatelessWidget {
         label: context.l10n.tutorVariantTitle,
         child: ProblemView(problem: problem),
       ),
+      final NextStepBlock b => _NextStepView(block: b),
       UnsupportedBlock() => Text(
         context.l10n.tutorUnsupportedBlock,
         style: context.textStyles.bodyMedium?.copyWith(
@@ -177,6 +182,59 @@ class _SummaryView extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// 「下一步」卡片（答疑）：一句说明 + 一个按钮。文字按动作和本地的知识点名字生成，模型的字进不来。
+/// 按钮的动作由页面接（[TutorBlockActions]）；没接的页面里只显示说明。不认识的动作不显示。
+class _NextStepView extends ConsumerWidget {
+  const _NextStepView({required this.block});
+
+  final NextStepBlock block;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final kp = block.knowledgePointId;
+    final skill = block.skillId;
+    final name = skill != null
+        ? ref.watch(skillCatalogProvider).value?.nameOf(skill) ?? ''
+        : kp != null
+        ? ref.watch(knowledgeCatalogProvider).value?.nameOf(kp) ?? ''
+        : '';
+    final (icon, message, action) = switch (block.action) {
+      NextStepAction.practiceKp => (
+        AppIcons.practice,
+        l10n.askNextPractice(name),
+        l10n.askNextPracticeAction,
+      ),
+      NextStepAction.openMistakes => (
+        AppIcons.mistakes,
+        l10n.askNextMistakes(name),
+        l10n.askNextMistakesAction,
+      ),
+      NextStepAction.startTutor => (
+        AppIcons.ai,
+        l10n.askNextTutor,
+        l10n.askNextTutorAction,
+      ),
+      NextStepAction.capture => (
+        AppIcons.camera,
+        l10n.askNextCapture,
+        l10n.askNextCaptureAction,
+      ),
+      NextStepAction.unknown => (null, null, null),
+    };
+    if (message == null) return const SizedBox.shrink();
+    final actions = TutorBlockActions.maybeOf(context);
+    return AppCallout(
+      tone: AppTone.brand,
+      icon: icon,
+      label: l10n.askNextStepLabel,
+      message: message,
+      actionLabel: actions == null ? null : action,
+      onAction: actions == null ? null : () => actions.onNextStep(block),
     );
   }
 }

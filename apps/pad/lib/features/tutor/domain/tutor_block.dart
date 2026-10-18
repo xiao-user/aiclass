@@ -84,6 +84,17 @@ sealed class TutorBlock with _$TutorBlock {
     required Problem problem,
   }) = VariantBlock;
 
+  /// 「下一步」卡片（答疑，ai-protocol.md 4.12）：一个动作和它要的编号。
+  /// 块里没有给学生看的文字：说明和按钮由客户端按动作和本地的知识点名字生成。
+  const factory TutorBlock.nextStep({
+    required String id,
+    @JsonKey(unknownEnumValue: NextStepAction.unknown)
+    required NextStepAction action,
+    String? knowledgePointId,
+    String? skillId,
+    Problem? problem,
+  }) = NextStepBlock;
+
   const factory TutorBlock.unsupported({@Default('') String id}) =
       UnsupportedBlock;
 
@@ -95,6 +106,10 @@ sealed class TutorBlock with _$TutorBlock {
 }
 
 enum FeedbackTone { positive, neutral, corrective }
+
+/// 「下一步」卡片的动作。不认识的动作（新版网关加的）解析成 [unknown]，不显示卡片。
+@JsonEnum(fieldRename: FieldRename.snake)
+enum NextStepAction { practiceKp, openMistakes, startTutor, capture, unknown }
 
 @freezed
 abstract class PlotSeries with _$PlotSeries {

@@ -8,6 +8,14 @@ import 'tutor_choice_list.dart';
 
 typedef SendInput = void Function(StudentInput input, String displayText);
 
+/// 输入区上方的一个快捷回复：按钮上的字，和点了发出去的输入。
+class TutorQuickReply {
+  const TutorQuickReply({required this.label, required this.input});
+
+  final String label;
+  final StudentInput input;
+}
+
 /// 讲题输入区：AI 在等什么，这里就变成什么（选项 / 数字 / 文字）；
 /// 常驻「给我提示」与快捷回复。
 class TutorInputBar extends StatefulWidget {
@@ -22,6 +30,8 @@ class TutorInputBar extends StatefulWidget {
     this.padding = const EdgeInsets.all(AppSpacing.l),
     this.maxHeight,
     this.inlineChoices = true,
+    this.showHint = true,
+    this.quickReplies,
   });
 
   final AwaitingInput awaiting;
@@ -33,6 +43,12 @@ class TutorInputBar extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final double? maxHeight;
   final bool inlineChoices;
+
+  /// 显示「给我提示」（讲题有提示阶梯；答疑没有）。
+  final bool showHint;
+
+  /// 快捷回复；为空时是讲题的三个（我不懂这一步、换个说法、我已经做出来了）。
+  final List<TutorQuickReply>? quickReplies;
 
   @override
   State<TutorInputBar> createState() => _TutorInputBarState();
@@ -85,27 +101,36 @@ class _TutorInputBarState extends State<TutorInputBar> {
       double.infinity,
     );
 
+    final replies =
+        widget.quickReplies ??
+        [
+          for (final (command, label) in [
+            (TutorCommand.dontUnderstand, l10n.tutorQuickDontUnderstand),
+            (TutorCommand.rephrase, l10n.tutorQuickRephrase),
+            (TutorCommand.iSolvedIt, l10n.tutorQuickSolved),
+          ])
+            TutorQuickReply(
+              label: label,
+              input: StudentInput.command(command: command),
+            ),
+        ];
     final quickActions = Wrap(
       spacing: AppSpacing.s,
       runSpacing: AppSpacing.s,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _HintButton(
-          hint: widget.hint,
-          onPressed: () => widget.onSend(
-            StudentInput.hintRequest(level: widget.hint.nextLevel),
-            l10n.tutorAskHint(widget.hint.nextLevel),
+        if (widget.showHint)
+          _HintButton(
+            hint: widget.hint,
+            onPressed: () => widget.onSend(
+              StudentInput.hintRequest(level: widget.hint.nextLevel),
+              l10n.tutorAskHint(widget.hint.nextLevel),
+            ),
           ),
-        ),
-        for (final (command, label) in [
-          (TutorCommand.dontUnderstand, l10n.tutorQuickDontUnderstand),
-          (TutorCommand.rephrase, l10n.tutorQuickRephrase),
-          (TutorCommand.iSolvedIt, l10n.tutorQuickSolved),
-        ])
+        for (final reply in replies)
           AppTutorQuickAction(
-            label: label,
-            onPressed: () =>
-                widget.onSend(StudentInput.command(command: command), label),
+            label: reply.label,
+            onPressed: () => widget.onSend(reply.input, reply.label),
           ),
       ],
     );

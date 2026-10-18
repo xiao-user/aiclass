@@ -183,7 +183,14 @@ class _CaptureBlock extends ConsumerWidget {
               '${AppRoutes.capture}?source=gallery',
             ),
           ),
-          if (showTry)
+          HubPill(
+            icon: AppIcons.help,
+            label: l10n.askHomePill,
+            onTap: () => _go(context, ref, 'ask', AppRoutes.ask),
+          ),
+          // 第四个胶囊在窄窗 + 特大字号下会超出块的最小高度（360 宽时四个
+          // 胶囊各占一行）。窄窗先保证上面三个入口，试一试是首次才有的小动作。
+          if (showTry && !context.windowSize.isCompact)
             HubPill(
               icon: AppIcons.ai,
               label: l10n.homeTryTitle,

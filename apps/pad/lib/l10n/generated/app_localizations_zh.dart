@@ -642,6 +642,76 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tutorCompleteEncourageUnsolved => '这道题先到这里也没关系。过几天再来试试，会比今天顺。';
 
   @override
+  String get askTitle => '问 AI';
+
+  @override
+  String get askHomePill => '问个问题';
+
+  @override
+  String get askIntro => '问概念、公式、方法，或者哪类题总错；具体的题拍下来讲。';
+
+  @override
+  String get askExampleNegative => '为什么负负得正？';
+
+  @override
+  String get askExampleFormula => '完全平方公式是怎么来的？';
+
+  @override
+  String get askExampleMethod => '分式方程总出错怎么办？';
+
+  @override
+  String get askInputHint => '想问什么，写在这里';
+
+  @override
+  String get askInputCompletedHint => '这个问题聊完了，点「问新问题」接着问';
+
+  @override
+  String get askNewQuestion => '问新问题';
+
+  @override
+  String get askQuickDontUnderstand => '我不懂';
+
+  @override
+  String get askQuickRephrase => '换个说法';
+
+  @override
+  String get askQuickUnderstood => '我懂了';
+
+  @override
+  String get askNextStepLabel => '下一步';
+
+  @override
+  String askNextPractice(String name) {
+    return '练「$name」';
+  }
+
+  @override
+  String get askNextPracticeAction => '去练一组';
+
+  @override
+  String askNextMistakes(String name) {
+    return '看「$name」的错题';
+  }
+
+  @override
+  String get askNextMistakesAction => '看错题';
+
+  @override
+  String get askNextTutor => '这道题用讲题一步步做';
+
+  @override
+  String get askNextTutorAction => '开始讲题';
+
+  @override
+  String get askNextCapture => '把这道题拍下来，用讲题一步步做';
+
+  @override
+  String get askNextCaptureAction => '去拍题';
+
+  @override
+  String get askActivityThink => '想想怎么讲';
+
+  @override
   String get mistakesTitle => '错题本';
 
   @override

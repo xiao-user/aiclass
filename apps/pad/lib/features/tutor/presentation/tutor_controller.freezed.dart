@@ -252,7 +252,7 @@ return $default(_that.session,_that.loading,_that.responding,_that.statusText,_t
 
 class _TutorViewState implements TutorViewState {
   const _TutorViewState({this.session, this.loading = true, this.responding = false, this.statusText,  List<TutorActivity> activities = const <TutorActivity>[], this.error, this.lastInput, this.idleNudge = false, this.recordedMistake, this.resumeInterrupted = false}): _activities = activities;
-
+  
 
 @override final  TutorSession? session;
 @override@JsonKey() final  bool loading;

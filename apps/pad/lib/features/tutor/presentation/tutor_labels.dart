@@ -27,6 +27,7 @@ extension TutorLabels on AppLocalizations {
       'tutor.decide' => tutorActivityDecide,
       'tutor.review_question' => tutorActivityReview,
       'tutor.respond' || 'tutor.explain' => tutorActivityRespond,
+      'ask.turn' => askActivityThink,
       _ => tutorActivityGeneric,
     };
   }
