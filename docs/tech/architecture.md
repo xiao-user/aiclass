@@ -55,6 +55,7 @@ apps/pad/
 │   │   ├── home/                 首页
 │   │   ├── capture/              拍题：相机、框题、图片处理、识别、确认、手写提问
 │   │   ├── tutor/                引导讲题：协议模型、事件组装、提示规则、模拟引擎、界面
+│   │   ├── ask/                  答疑（问 AI 一个问题）：开始请求、远程 / 模拟仓库、答疑页；对话区和输入区用讲题的
 │   │   ├── mistakes/             错题本
 │   │   ├── review/               间隔复习：调度规则、复习队列、复习概览 ReviewHub（练习页「错题复习」页签的内容）
 │   │   ├── learning/             学情：知识图谱（前置、卡点、补学链、布局）、掌握度模型、知识点状态、作答记录；
@@ -120,6 +121,7 @@ app  →  features  →  shared  →  design_system / core
 | `/home/crop` | 框题（只有「按单题重新框」会进来） | 根（全屏） |
 | `/home/handwrite` | 手写提问 | 根（全屏） |
 | `/home/tutor/:sessionId` | 引导讲题 | 根（全屏） |
+| `/home/ask` | 答疑：问 AI 一个问题（[ask.md](../product/features/ask.md)） | 根（全屏） |
 | `/home/diagnosis` | 知识诊断 | 根（全屏） |
 | `/practice`（`?tab=chapters` 或 `?tab=review`） | **枢纽页**：练习（为你推荐 / 按章节 / 错题复习三个页签） | 标签 1 |
 | `/practice/kp/:id` | 知识点页（一章的题目和「练这一章」），功能区 | 根（全屏） |

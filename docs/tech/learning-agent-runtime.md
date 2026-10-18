@@ -54,6 +54,7 @@ harness/      通用运行时，不认识题目和教学
   tasks.py manager.py   任务存储（检查点、运行记录、预算）+ 活跃任务（锁、停止、恢复、清除、保留期）
   progress.py tracing.py
 education/    学习域政策（LEARNING_RULES、ANSWER_MODE_RULES、QUESTION_RULES）、学生内容包裹、防泄露守卫
+ask/          答疑 Agent（学生主动提问，不针对某一道题；ask-agent.md）
 tutor/        一对一带练 Agent
   script.py     教研分析：检查点、误解库、最终核对、变式、方法卡；JSON 读写
   authoring.py  备课与独立解题技能；教研分析 → 检查点（最终核对由程序生成）
@@ -67,7 +68,7 @@ tutor/        一对一带练 Agent
   service.py events.py        接口适配 / 运行活动与事件映射
 ```
 
-依赖方向：`tutor → education → harness`；`harness` 不导入 `tutor`、`education`、`protocol`（有测试守着）。
+依赖方向：`tutor → education → harness`；答疑 `ask → tutor`（只用判题、小题的结构、一轮回复的事件、给模型看的共用片段）`→ education → harness`；`harness` 不导入 `tutor`、`ask`、`education`、`protocol`（有测试守着）。
 
 ## 4. Harness：通用运行时
 
@@ -155,15 +156,25 @@ Agent 的回合调用（技能名沿用 `tutor.decide`，客户端按技能名�
 | 练习 | 入口作答（`initialAttempt`）、已用提示；结束后回到原练习 |
 | 备课 | 预热接口、按题缓存；带练开始时等它，转发进度 |
 
-## 6. 兼容与迁移
+## 6. 答疑 Agent
+
+学生主动问一个不针对某一道题的问题（"为什么负负得正"），不走带练：没有备课、没有原题、没有提示阶梯，结果是焦点、诊断和一张「下一步」卡片。产品设计见 [features/ask.md](../product/features/ask.md)；设计记录和取舍见 [ask-agent.md](ask-agent.md)。
+
+- **接入**：和带练共用 Harness、AgentRunner、TaskManager（2026-10-18 实现）。`ask/` 是一个普通技能：一回合一段结构化输出（read → focus → diagnosis → move → ask → message → next_step → reason），程序读字段、执行底线、把块发出去。没有教研分析、没有账本、没有提示计数。
+- **底线（程序）**：转讲题那一轮只发固定一句 + 卡片，模型写的 `message` 不发；带走的题必须出自学生的原话；学生带来的式子的结果不出现在任何输出里；小题的答案在答对之前不下发；小题对错只由程序判；追问和小题的结构、编号、选项数不合格就告诉 Agent 原因、重新决定一次；`next_step` 的卡片按目录和错题本校验；到 20 轮、6 道小题、预算用尽、连续两轮降级时收住。`move=wrap_up` 的那一轮照常下发讲解和卡片，`turn_completed` 时 `phase=completed`。
+- **判断（Agent）**：是不是一道具体的题、问的是道理还是做法、卡在概念还是前置、下一步练哪里，都写在生成规则里（`INSTRUCTIONS` 和 `ASK_QUESTION_RULES`），没有事后模型审核。
+- **协议**：`POST /v1/ask/start|send`、`.../cancel`，和带练同一套 SSE 事件；内容块新增 `next_step`（[ai-protocol.md](ai-protocol.md) 4.12）。模拟服务 `MockAskRepository` 输出同一套事件，界面只有一条代码路径。
+- **客户端**：首页「拍题问 AI」卡片上的「问个问题」进入答疑页；`phase=completed` 后输入区换成新的提问框，顶栏「问新问题」回到说明和示例。
+- **评测**：`python -m aigateway.evals.ask`（模拟学生 + 真实模型），场景、门槛和结果见 [ai-evals.md](ai-evals.md) 第 10 节。
+
+## 7. 兼容与迁移
 
 - 协议：事件、内容块、`awaiting`、`hint`、`progress` 不变；`outcome` 兼容新增可选的 `diagnosis`（客户端忽略不认识的字段）；`teachingPolicyVersion` 照收，不再区分；`restore` 只确认任务还在（204），不在就 409（客户端本来就忽略失败）。模拟服务不用改。
 - Agent 版本升到 `2`：旧检查点（版本 1）不再接管，当作会话不存在（开发阶段的测试数据）。
 - 备课结构变了：`PLAN_VERSION` 升一档，旧缓存自动失效，每道题第一次再讲会重新备课一次。
 
-## 7. 还没做
+## 8. 还没做
 
 - **题库题先开讲**：题库题的答案和解析是现成的，可以不等完整备课，先按入口作答诊断第一轮，备课在后台补上。
-- **答疑 Agent**（学生主动提问，不针对某一道题的讲题）：运行时已经够用，接法见第 4 节最后一段。
 - 选择题里“换了说法的原题”现在由底线拦下（答案就是原题答案的检查点、新问题不用）；“题干给出别的检查点的结果”（例如先列出四个数的绝对值）只写在生成规则里，程序拦不住。
 - 客户端在错题本里展示 `diagnosis`。

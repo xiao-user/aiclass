@@ -33,6 +33,9 @@
 | POST | `/v1/practice/recommend` | 练习：AI 精准推题，返回一组题和理由（4.11） | JSON |
 | POST | `/v1/practice/check` | 练习：判分，作答之后才下发标准答案和解析（4.11） | JSON |
 | POST | `/v1/practice/hint` | 练习：这一题的提示（不依赖讲题会话，不含答案）（4.11） | JSON |
+| POST | `/v1/ask/sessions` | 答疑：开始（带第一个问题）（4.12） | SSE：第一轮 AI 回复 |
+| POST | `/v1/ask/sessions/{sessionId}/turns` | 答疑：发送学生输入（4.12） | SSE：这一轮 AI 回复 |
+| POST | `/v1/ask/sessions/{sessionId}/cancel` | 答疑：停止正在生成的回复（4.12） | 204 |
 | GET | `/v1/files/{fileId}` | 识题时裁出的图形（几何图、函数图），7 天内有效 | 图片 |
 | GET | `/v1/problems/figures/{name}` | 题库题的配图（导入题库时存下来的，长期有效；识题命中题库时 `figures[].url` 指向这里） | 图片 |
 | GET | `/v1/whoami` | 令牌自检：令牌对不对、返回令牌的标签；不调用模型（设置页"测试连接"用） | JSON |
@@ -186,6 +189,7 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 | `interactive` | `html`，`height`，`title?` | 互动内容；只能内嵌，不能引用外部资源或跳转链接；可调用 `AiClass.postMessage(高度)` |
 | `summary` | `title`，`points[]` | 方法总结 |
 | `variant` | `problem` | 变式题；`problem` 与原题同形：`stem` 不含选项，选项在 `options`，题目卡里只出现一次 |
+| `next_step` | `action`，`knowledgePointId?`，`skillId?`，`problem?` | 「下一步」卡片（答疑用，4.12）。`action`：`practice_kp` 练一章（`knowledgePointId`），或其中的一个细则（再带 `skillId`）/ `open_mistakes` 看错题本里这一章的错题（`knowledgePointId`）/ `start_tutor` 用讲题做这道题（`problem`，与识题结果同形）/ `capture` 拍下这道题。块里没有给学生看的文字：说明和按钮文字由客户端按 `action` 和本地的知识点名字生成；不认识的 `action` 不显示这张卡片 |
 
 **向前兼容**：客户端不认识的 `type` 显示为"需要升级 App"，不会崩溃；网关新增块类型时应同时考虑老版本的显示效果。
 
@@ -386,6 +390,50 @@ POST /v1/practice/hint
 - 用 light 档模型（智谱 GLM-5.3-Flash 实测每条 2～5 秒；超过 `PRACTICE_HINT_TIMEOUT_S` 就给通用提示）；同一道题同一级的提示缓存在网关里，重启后重新生成
 - 题号不存在或已被屏蔽返回 `404`；`level` 不是 1 或 2 返回 `422`
 - 提示级别是学情的证据：用了提示再做对，客户端记"带提示答对"（[04 第 4 节](../product/04-learning-system.md)）；L1、L2 都低于"被带着做完"（L3 及以上）那一档
+
+### 4.12 答疑（问 AI 一个问题）
+
+见 [ask.md](../product/features/ask.md)（产品）、[ask-agent.md](ask-agent.md)（网关）。学生主动提问、不针对某一道题；网关上是第二个 Agent（`ask`），和讲题共用运行时、事件和大部分内容块。
+
+接口见第 2 节的表。开始是"要调用模型的接口"（heavy 限流 + 每日预算），输入走普通限流。鉴权、`X-Learning-Key`、心跳、错误码、`eventId` 幂等重放、被打断的一轮不生效（4.8）都和讲题相同。没有 `restore`：客户端不做"继续上次"；网关进程重启后，下一次输入照常按检查点接管。
+
+**开始**
+
+```json
+POST /v1/ask/sessions
+{
+  "sessionId": "客户端生成的 UUID",
+  "question": "为什么负负得正？",
+  "context": {
+    "grade": "grade7",
+    "textbook": "pep",
+    "knowledgeStates": [
+      { "knowledgePointId": "m7a-rational-ops", "mastery": 0.52, "evidenceCount": 6, "status": "learning" }
+    ],
+    "mistakes": [
+      { "knowledgePointId": "m7a-rational-ops", "count": 2, "causes": { "calculation": 1, "concept": 1 } }
+    ]
+  }
+}
+```
+
+- `question`：1～500 字
+- `knowledgeStates`：同 4.7 的 `knowledgeStates`，兼容新增可选的 `status`（客户端算的状态：`not_started` / `learning` / `solid` / `mastered` / `due_review` / `stuck`，和图谱的颜色一致）；只列有作答证据的章级知识点，最多 31 个
+- `mistakes`：错题本里每个章级知识点还没掌握的错题数 `count`（≥ 1）和错因分布 `causes`（键是错因，值是道数）；最多 31 个
+- 只有知识点编号和数：没有题目文字、作答原文、个人信息（[04 第 8 节](../product/04-learning-system.md)）
+
+**学生输入**：同 4.2，`text`、`number`、`choice`、`command`（`dont_understand`、`rephrase`）。答疑页不发 `hint_request`、`i_solved_it`、`skip_variant`，收到了按一句普通的话处理；快捷回复「我懂了」按文字发送。
+
+**事件**：和讲题完全相同（4.3）。字段的用法：
+
+- `turn_completed.phase`：进行中是 `strategy`；会话收住（20 轮学生输入用完、预算用尽、连续两轮没给出能用的回答、网关没有配置模型）是 `completed`，之后再输入只回一句"这个问题先聊到这"，仍是 `completed`
+- `awaiting`：AI 出的小题按它的作答方式（`choice` / `number` / `text`）；追问也是 `choice`，但**这些选项不判对错**，答了不发反馈块；没有问题时是 `text`
+- `hint`：固定 `{"usedLevel":0,"nextLevel":1,"available":false}`，答疑页不显示提示按钮
+- 不带 `progress`、`outcome`：答疑不写学情，也不进错题本
+- `status.activity.skill` 是 `ask.turn`
+- 内容块：`text`（讲解；转讲题那一轮是网关写的固定一句）、`question`（追问、小题）、`feedback`（小题的对 / 还差一点，语气决定声音）、`next_step`（4.4）
+
+**转讲题**：`next_step` 的 `start_tutor` 带的 `problem` 和识题结果同形（`stem` 不含选项、选项在 `options`，`knowledgePointIds` 是答疑定位的章），客户端用它开始讲题（4.1）；网关发出这张卡片时已经开始备课（同 4.9）。`problem` 只用学生自己打出来的题：题里的数都出自他的原话，对不上就是 `capture`（请他拍下来）。
 
 ## 5. 错误
 

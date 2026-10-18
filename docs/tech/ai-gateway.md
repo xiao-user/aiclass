@@ -56,6 +56,7 @@ services/ai-gateway/
 │   │   └── tracing.py            每次运行的完整记录
 │   ├── figures.py                题目配图的取用：把配图地址解析成本地文件，转成给模型看的图片（5.9）
 │   ├── education/                学习域政策（LEARNING_RULES、ANSWER_MODE_RULES、QUESTION_RULES）、学生内容包裹、防答案泄露
+│   ├── ask/                      答疑 Agent：知识点目录、学生式子的保护、一回合（ask.turn）、AskAgent、接口适配（ask-agent.md）
 │   ├── tutor/                    一对一带练 Agent（learning-agent-runtime.md 第 5 节）
 │   │   ├── script.py             教研分析（检查点、误解库、最终核对、变式、方法卡）与 JSON 读写
 │   │   ├── authoring.py          备课技能与独立解题技能；教研分析 → 检查点（最终核对由程序生成）
@@ -122,6 +123,7 @@ services/ai-gateway/
 | `problem.classify` 知识点 | light | 知识点目录 | 知识点 ID 列表 | 只能从目录中选 |
 | `tutor.hint` 带练里的提示 | light | — | 一条提示（L1～L3），贴学生这一步的作答 | 结构校验；防泄露（这一步和后面各步的答案、原题最终答案）、只能用备课资料里已有的数；没过就用备课时写好的提示 |
 | `tutor.wrapup` 带练里的收尾 | light | — | 收尾的话、变式做不做（offer / skip）、错因建议 | 结构校验；去掉提问句、变式答案和替别的模块宣布“已掌握 / 错题本”的句子；skip 只有明显吃力（答错 ≥ 3 次或看过 L4）才生效，错因只有答错过或看过 L3 以上提示才采纳；没过或超过 12 秒就用备课写好的方法卡和变式 |
+| `ask.turn` 答疑的一回合 | light | — | 读学生的话、聚焦的知识点、诊断、追问或小题（或转讲题）、讲解、下一步 | 边生成边读；转讲题那一轮只发固定一句 + 卡片；学生式子的结果和没答的小题答案逐句防泄露；小题对错只由程序判；编号、卡片、带走的题过底线，没过就重新决定一次；还不行降级（[ask-agent.md](ask-agent.md)） |
 | `practice.hint` 练习里的提示 | light | — | 一条提示（L1 方向 / L2 关键一步） | 结构校验；防泄露答案（标准答案、"答案是 / 应选 B"），没过就重写一次，再不行用通用提示 |
 | `recognition.read` 视觉读题 | vision | — | 题目列表（题干、选项、图形位置） | 结构校验、内容审核 |
 
