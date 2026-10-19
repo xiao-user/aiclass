@@ -14,6 +14,17 @@ const FlippingBook(
 
 默认宽 208，高为宽 × `FlippingBook.aspect`（0.9）。`expanded` 可在同一个实例上切换，原书页自然展开 / 收拢；`playing` 为 false 时暂停，再开启时接着原来的相位播放。独立使用且需要读屏时传入本地化的 `semanticsLabel`。
 
+## 书页里的光
+
+```dart
+const BookGlow(
+  size: AppSizes.preparingBook, // 190；紧凑窗口用 preparingBookCompact（148）
+  playing: true,
+)
+```
+
+和 `FlippingBook` 同一本书，外面多了两层光：书后面一圈很淡的环境光，书前面是书页开口的一线亮边、从书脊升起的光雾和 6 颗慢慢升起的光点。没有大星光（2026-10-19：过程页原先的大 `AiSparkle` 显得突兀，用户要求完全去掉）。默认宽 208，高为宽 × `BookGlow.aspect`（1.22）。`playing` 为 false 时暂停；初次暂停和"减少动态效果"时是一张完整的静止画，不是暗的。`TickerMode` 关闭时暂停，恢复时不追赶隐藏期间的时间。
+
 ## 旋转页片
 
 ```dart

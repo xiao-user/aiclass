@@ -170,9 +170,10 @@ void main() {
       expect(rich('小明有 12 个苹果，吃了 5 个，还剩几个？'), findsOneWidget);
       expect(rich('A. 五个'), findsOneWidget);
       expect(rich('B. 七个'), findsOneWidget);
-      // 只有最上面那颗大星光，没有任何一行步骤
+      // 只有最上面那本书（书页里的光），没有任何一行步骤，也没有大星光
       expect(find.byType(AiStatusLine), findsNothing);
-      expect(find.byType(AiSparkle), findsOneWidget);
+      expect(find.byType(BookGlow), findsOneWidget);
+      expect(find.byType(AiSparkle), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -197,8 +198,9 @@ void main() {
         AppIcons.hint,
         AppIcons.hint,
       ]);
-      // 大星光 + 正在做的那一行的小星光
-      expect(find.byType(AiSparkle), findsNWidgets(2));
+      // 书 + 正在做的那一行的小星光（大星光已经去掉）
+      expect(find.byType(BookGlow), findsOneWidget);
+      expect(find.byType(AiSparkle), findsOneWidget);
       expect(find.byIcon(AppIcons.check), findsOneWidget);
       expect(find.byIcon(AppIcons.hint), findsNWidgets(2));
     });

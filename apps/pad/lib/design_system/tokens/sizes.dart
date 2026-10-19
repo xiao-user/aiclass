@@ -30,6 +30,10 @@ abstract final class AppSizes {
   /// 绕轴从右向左旋转的构思页片（`RotatingPages`）的画面宽。
   static const double loadingPages = 280;
 
+  /// 讲题过程页的主视觉（`BookGlow`，书页里的光）：常规 / 紧凑窗口的画面宽。
+  static const double preparingBook = 190;
+  static const double preparingBookCompact = 148;
+
   static const double shutterButton = 72;
   static const double pinKey = 76;
   static const double pinDot = 16;

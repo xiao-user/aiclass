@@ -178,10 +178,10 @@ class TutorPreparingView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Center(
-                        child: AiSparkle(
+                        child: BookGlow(
                           size: context.windowSize.isCompact
-                              ? AppIconSizes.xxl
-                              : AppIconSizes.hero,
+                              ? AppSizes.preparingBookCompact
+                              : AppSizes.preparingBook,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.l),

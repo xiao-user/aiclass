@@ -28,6 +28,7 @@ export 'layout/app_scaffold.dart';
 export 'layout/page_body.dart';
 export 'layout/study_layout.dart';
 export 'motion/ai_sparkle.dart';
+export 'motion/book_glow.dart';
 export 'motion/confetti_burst.dart';
 export 'motion/count_up.dart';
 export 'motion/draw_check.dart';
