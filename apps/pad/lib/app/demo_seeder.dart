@@ -76,9 +76,11 @@ class DemoSeeder {
       );
     }
 
-    // 一次已完成的讲题，让周报和首页"本周进步"有数据
+    // 一次已完成的讲题，让周报和首页"本周进步"有数据。
+    // 周一时"昨天 20:00"还落在上一周，首页就看不到这块示例：推到本周里。
     if (demo.problems.length > 1) {
-      final startedAt = now.addDays(-1).add(const Duration(hours: 20));
+      var startedAt = now.addDays(-1).add(const Duration(hours: 20));
+      if (startedAt.isBefore(now.startOfWeek)) startedAt = now.startOfWeek;
       await sessions.save(
         TutorSession(
           id: newId(),
