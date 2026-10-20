@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -22,10 +23,10 @@ import 'page_orientation.dart';
 class ImagePipeline {
   const ImagePipeline();
 
-  /// 框题前的预缩放上限：再大只会让处理变慢，对识别没有帮助。
-  static const int prepareMaxSide = 2400;
-  static const int uploadMaxSide = 2048;
-  static const int uploadJpegQuality = 85;
+  /// 找边和框题的小图上限，正式矫正不经过这张预览。
+  static const int previewMaxSide = 1920;
+  static const int uploadMaxSide = 3000;
+  static const int uploadJpegQuality = 92;
 
   /// 扫描动画的素材大小上限：照片够清楚（和相机预览差不多）、纸够清楚（动画里纸只占半屏），
   /// 再大只是让后台多算一会儿。
@@ -40,16 +41,54 @@ class ImagePipeline {
   static const double darkThreshold = 70;
   static const double overexposedThreshold = 235;
 
-  /// 解码、按拍摄方向摆正、预缩放。
+  /// 解码、按 EXIF 摆正，保留源像素；另生成找边和框题用的小图。
   ///
   /// [detectDocument]：顺带找出纸张的四个角（整页模式），结果放在 [PreparedImage.document]。
-  Future<PreparedImage> prepare(Uint8List raw, {bool detectDocument = false}) =>
-      Isolate.run(() => _prepare(raw, detectDocument));
+  Future<PreparedImage> prepare(
+    Uint8List raw, {
+    bool detectDocument = false,
+  }) async {
+    final worker = await _ImageWorker.start();
+    try {
+      final preview = await worker.request<_PreparedPreview>(
+        _PrepareImage(raw, detectDocument),
+      );
+      return PreparedImage(
+        bytes: preview.bytes,
+        width: preview.width,
+        height: preview.height,
+        source: worker,
+        sourceWidth: preview.sourceWidth,
+        sourceHeight: preview.sourceHeight,
+        document: preview.document,
+        detectMilliseconds: preview.detectMilliseconds,
+        focalLength: preview.focalLength,
+      );
+    } catch (_) {
+      worker.dispose();
+      rethrow;
+    }
+  }
 
-  Future<PreparedImage> rotateClockwise(PreparedImage image) {
-    final bytes = image.bytes;
-    final focalLength = image.focalLength;
-    return Isolate.run(() => _rotate(bytes, focalLength));
+  Future<PreparedImage> rotateClockwise(PreparedImage image) async {
+    final worker = image.source as _ImageWorker;
+    final rotation = (image.rotation + 1) % 4;
+    final preview = await worker.request<_RotatedPreview>(
+      _RotateImage(rotation),
+    );
+    return PreparedImage(
+      bytes: preview.bytes,
+      width: preview.width,
+      height: preview.height,
+      source: worker,
+      sourceWidth: image.sourceWidth,
+      sourceHeight: image.sourceHeight,
+      rotation: rotation,
+      document: image.document?.rotatedClockwise(),
+      detectMilliseconds: image.detectMilliseconds,
+      // 转 90° 焦距不变（预览的长边还是那么长）。
+      focalLength: image.focalLength,
+    );
   }
 
   /// 透视矫正 + 质量检查 + 增强 + 压缩。
@@ -65,21 +104,9 @@ class ImagePipeline {
     bool filterDisplay = false,
     bool orient = false,
     int? turns,
-  }) {
-    final bytes = image.bytes;
-    final focalLength = image.focalLength;
-    return Isolate.run(
-      () => _process(
-        bytes,
-        quad,
-        enhance,
-        filterDisplay,
-        focalLength,
-        orient,
-        turns,
-      ),
-    );
-  }
+  }) => (image.source as _ImageWorker).request<ProcessedImage>(
+    _ProcessImage(quad, image.rotation, enhance, filterDisplay, orient, turns),
+  );
 
   /// 网关矫正图的显示版本：仅套滤镜，不缩放、不旋转、不再次矫正，题框坐标不变。
   Future<Uint8List> filterDocument(Uint8List bytes) => Isolate.run(() {
@@ -182,9 +209,7 @@ class ImagePipeline {
   }) {
     final w = small.width;
     final h = small.height;
-    final p = [
-      for (final c in quad.corners) Offset(c.dx * w, c.dy * h),
-    ];
+    final p = [for (final c in quad.corners) Offset(c.dx * w, c.dy * h)];
     final size = Perspective.outputSize(
       p,
       width: w.toDouble(),
@@ -277,28 +302,90 @@ class ImagePipeline {
     ],
   );
 
-  static PreparedImage _prepare(Uint8List raw, bool detectDocument) {
+  static ({_ImageSource source, _PreparedPreview preview}) _prepare(
+    Uint8List raw,
+    bool detectDocument,
+  ) {
     final decoded = img.decodeImage(raw);
     if (decoded == null) {
       throw const UnknownException('unsupported image format');
     }
     final oriented = img.bakeOrientation(decoded);
-    final image = _limit(oriented, prepareMaxSide);
-    final focalLength = _focalLength(decoded, image);
+    final rgb = _rgb8(oriented);
+    final preview = _sourcePreview(rgb, oriented.width, oriented.height);
+    final focalLength = _focalLength(decoded, preview);
     Quad? document;
     int? detectMilliseconds;
     if (detectDocument) {
       final watch = Stopwatch()..start();
-      document = const DocumentDetector().detect(image);
+      document = const DocumentDetector().detect(preview);
       detectMilliseconds = watch.elapsedMilliseconds;
     }
-    return PreparedImage(
-      bytes: img.encodeJpg(image, quality: 92),
-      width: image.width,
-      height: image.height,
-      document: document,
-      detectMilliseconds: detectMilliseconds,
-      focalLength: focalLength,
+    return (
+      source: _ImageSource(
+        rgb,
+        oriented.width,
+        oriented.height,
+        preview,
+        _focalLength(decoded, oriented),
+      ),
+      preview: _PreparedPreview(
+        img.encodeJpg(preview, quality: 92),
+        preview.width,
+        preview.height,
+        oriented.width,
+        oriented.height,
+        document,
+        detectMilliseconds,
+        focalLength,
+      ),
+    );
+  }
+
+  /// 存储格式统一成不带调色板的 RGB8；透明的题目图先合到白色纸面再丢掉 alpha。
+  static Uint8List _rgb8(img.Image image) {
+    if (!image.hasPalette &&
+        image.format == img.Format.uint8 &&
+        image.numChannels == 3) {
+      return image.getBytes(order: img.ChannelOrder.rgb);
+    }
+    final normalized = image.convert(
+      format: img.Format.uint8,
+      numChannels: image.hasAlpha ? 4 : 3,
+      noAnimation: true,
+    );
+    if (!normalized.hasAlpha) {
+      return normalized.getBytes(order: img.ChannelOrder.rgb);
+    }
+    final rgba = normalized.getBytes(order: img.ChannelOrder.rgba);
+    final rgb = Uint8List(image.width * image.height * 3);
+    for (var i = 0, j = 0; i < rgba.length; i += 4, j += 3) {
+      final alpha = rgba[i + 3];
+      final white = 255 * (255 - alpha);
+      rgb[j] = (rgba[i] * alpha + white + 127) ~/ 255;
+      rgb[j + 1] = (rgba[i + 1] * alpha + white + 127) ~/ 255;
+      rgb[j + 2] = (rgba[i + 2] * alpha + white + 127) ~/ 255;
+    }
+    return rgb;
+  }
+
+  /// 只给预览缩一次图；后续旋转从这份小图像素生成，不再扫描整张源图。
+  static img.Image _sourcePreview(Uint8List rgb, int width, int height) {
+    final small = FrameSampler.sample(
+      CameraFrame(
+        format: FrameFormat.rgb888,
+        width: width,
+        height: height,
+        planes: [FramePlane(rgb, bytesPerRow: width * 3)],
+      ),
+      quarterTurns: 0,
+      longSide: previewMaxSide,
+    )!;
+    return img.Image.fromBytes(
+      width: small.width,
+      height: small.height,
+      bytes: small.rgb.buffer,
+      numChannels: 3,
     );
   }
 
@@ -317,32 +404,19 @@ class ImagePipeline {
         : null;
   }
 
-  static PreparedImage _rotate(Uint8List bytes, double? focalLength) {
-    final image = img.copyRotate(img.decodeJpg(bytes)!, angle: 90);
-    return PreparedImage(
-      bytes: img.encodeJpg(image, quality: 92),
-      width: image.width,
-      height: image.height,
-      // 转 90° 焦距不变（长边还是那么长）
-      focalLength: focalLength,
-    );
-  }
-
-  static ProcessedImage _process(
-    Uint8List bytes,
-    Quad quad,
-    bool enhance,
-    bool filterDisplay,
-    double? focalLength,
-    bool orient,
-    int? turns,
-  ) {
-    final source = img.decodeJpg(bytes)!;
-    final w = source.width;
-    final h = source.height;
-    final p = [
-      for (final c in quad.corners) Offset(c.dx * w, c.dy * h),
-    ];
+  static ProcessedImage _process(_ImageSource source, _ProcessImage request) {
+    final quad = request.quad;
+    final enhance = request.enhance;
+    final filterDisplay = request.filterDisplay;
+    final orient = request.orient;
+    final turns = request.turns;
+    final sourceWidth = source.width;
+    final sourceHeight = source.height;
+    final rotation = request.rotation % 4;
+    final w = rotation.isOdd ? sourceHeight : sourceWidth;
+    final h = rotation.isOdd ? sourceWidth : sourceHeight;
+    final p = [for (final c in quad.corners) Offset(c.dx * w, c.dy * h)];
+    final focalLength = source.focalLength;
 
     // 宽高比按透视算出纸张真实的比例，分辨率按较长的那组对边，尽量不丢细节
     final size = Perspective.outputSize(
@@ -351,18 +425,23 @@ class ImagePipeline {
       height: h.toDouble(),
       focalLength: focalLength,
     );
-    final rgb = source.getBytes(order: img.ChannelOrder.rgb);
+    final rgb = source.rgb;
+    final sourceCorners = [
+      for (final c in p) _sourcePoint(c, rotation, sourceWidth, sourceHeight),
+    ];
 
     // 整页转正：先在小图上按字判断，再让矫正直接输出转好的（把四个角轮换一下、宽高互换），
-    // 不用再转一遍图
+    // 不用再转一遍图。手动旋转只映射坐标，不复制整张源图。
     var quarter = (turns ?? 0) % 4;
     if (turns == null && orient) {
+      final preview = source.preview;
+      final scale = math.max(preview.width, preview.height) / math.max(w, h);
       final flat = _flatPlane(
-        DocumentFilter.lumaPlane(rgb, w, h),
-        w,
-        h,
-        p,
-        size,
+        source.previewLuma,
+        preview.width,
+        preview.height,
+        [for (final c in sourceCorners) c * scale],
+        Size(size.width * scale, size.height * scale),
         orientationSide,
       );
       if (flat != null) {
@@ -373,29 +452,48 @@ class ImagePipeline {
         ).turns;
       }
     }
-    final fit = math.min(1.0, uploadMaxSide / math.max(size.width, size.height));
+    final fit = math.min(
+      1.0,
+      uploadMaxSide / math.max(size.width, size.height),
+    );
     var outWidth = (size.width * fit).round().clamp(32, uploadMaxSide);
     var outHeight = (size.height * fit).round().clamp(32, uploadMaxSide);
     if (quarter.isOdd) (outWidth, outHeight) = (outHeight, outWidth);
-    final corners = [for (var j = 0; j < 4; j++) p[(j - quarter + 4) % 4]];
+    final corners = [
+      for (var j = 0; j < 4; j++) sourceCorners[(j - quarter + 4) % 4],
+    ];
 
     // 取样点超出图的边缘时贴着边缘取（整张图当四边形时角在 (w, h)，不会读到图外、出黑线）
-    // 四个角塌了、算不出变换时，当整张图
+    // 四个角塌了、算不出变换时，当整张图；回退也保留手动旋转与整页转正。
+    final whole = [
+      for (final c in [
+        Offset.zero,
+        Offset(w.toDouble(), 0),
+        Offset(w.toDouble(), h.toDouble()),
+        Offset(0, h.toDouble()),
+      ])
+        _sourcePoint(c, rotation, sourceWidth, sourceHeight),
+    ];
     final rectified =
-        FastWarp.warp(rgb, w, h, 3, corners, outWidth, outHeight) ??
         FastWarp.warp(
           rgb,
-          w,
-          h,
+          sourceWidth,
+          sourceHeight,
           3,
-          [
-            Offset.zero,
-            Offset(w.toDouble(), 0),
-            Offset(w.toDouble(), h.toDouble()),
-            Offset(0, h.toDouble()),
-          ],
+          corners,
           outWidth,
           outHeight,
+          antialias: true,
+        ) ??
+        FastWarp.warp(
+          rgb,
+          sourceWidth,
+          sourceHeight,
+          3,
+          [for (var j = 0; j < 4; j++) whole[(j - quarter + 4) % 4]],
+          outWidth,
+          outHeight,
+          antialias: true,
         )!;
     final image = img.Image.fromBytes(
       width: outWidth,
@@ -425,7 +523,21 @@ class ImagePipeline {
     );
   }
 
-  /// 清晰度用拉普拉斯方差衡量（边缘越锐利方差越大），亮度用平均灰度。
+  /// 从旋转后的预览坐标回到 EXIF 摆正的源图坐标（用像素边界，不是像素中心）。
+  static Offset _sourcePoint(
+    Offset point,
+    int rotation,
+    int width,
+    int height,
+  ) => switch (rotation) {
+    1 => Offset(point.dy, height - point.dx),
+    2 => Offset(width - point.dx, height - point.dy),
+    3 => Offset(width - point.dy, point.dx),
+    _ => point,
+  };
+
+  /// 原始矫正图的拍摄质量提示：清晰度用拉普拉斯方差，亮度用平均灰度。
+  /// 不把滤镜变白当过曝，也不把这个值当作滤镜 / JPEG 后细笔画保留的证明。
   static ImageQuality measureQuality(img.Image image) {
     final small = FrameSampler.sample(
       _frameOf(image),
@@ -502,23 +614,195 @@ class ImagePipeline {
     );
     return img.encodeJpg(cropped, quality: uploadJpegQuality);
   }
+}
 
-  /// 长边缩到 [maxSide] 以内（不放大）。面积平均，和 `copyResize(average)` 的效果一样，
-  /// 但直接在字节上做，12 MP 的照片从 600 毫秒降到几十毫秒。
-  static img.Image _limit(img.Image image, int maxSide) {
-    if (math.max(image.width, image.height) <= maxSide) return image;
-    final small = FrameSampler.sample(
-      _frameOf(image),
-      quarterTurns: 0,
-      longSide: maxSide,
-    )!;
-    return img.Image.fromBytes(
-      width: small.width,
-      height: small.height,
-      bytes: small.rgb.buffer,
-      numChannels: 3,
-    );
+/// 每次拍题一个所有者：原始 RGB 和无损小图只在这个 isolate 内，重拍时可立即终止。
+class _ImageWorker implements PreparedImageSource {
+  _ImageWorker(this._isolate, this._commands, this._replies);
+
+  final Isolate _isolate;
+  final SendPort _commands;
+  final ReceivePort _replies;
+  final _pending = <int, Completer<Object>>{};
+  var _next = 0;
+  var _disposed = false;
+
+  static Future<_ImageWorker> start() async {
+    final replies = ReceivePort();
+    final ready = Completer<SendPort>();
+    _ImageWorker? worker;
+    replies.listen((Object? message) {
+      if (message is SendPort) {
+        ready.complete(message);
+        return;
+      }
+      if (message is _WorkerReply) worker?._complete(message);
+    });
+    try {
+      final isolate = await Isolate.spawn(_runImageWorker, replies.sendPort);
+      worker = _ImageWorker(isolate, await ready.future, replies);
+      return worker;
+    } catch (_) {
+      replies.close();
+      rethrow;
+    }
   }
+
+  Future<T> request<T extends Object>(Object command) {
+    if (_disposed) {
+      return Future<T>.error(const CancelledException('image source released'));
+    }
+    final id = _next++;
+    final reply = Completer<Object>();
+    _pending[id] = reply;
+    _commands.send((id, command));
+    return reply.future.then((value) => value as T);
+  }
+
+  void _complete(_WorkerReply reply) {
+    final pending = _pending.remove(reply.id);
+    if (pending == null) return;
+    final error = reply.error;
+    if (error != null) {
+      pending.completeError(error, reply.stack);
+    } else {
+      pending.complete(reply.value!);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _isolate.kill(priority: Isolate.immediate);
+    _replies.close();
+    for (final pending in _pending.values) {
+      pending.completeError(const CancelledException('image source released'));
+    }
+    _pending.clear();
+  }
+}
+
+void _runImageWorker(SendPort replies) {
+  final commands = ReceivePort();
+  _ImageSource? source;
+  replies.send(commands.sendPort);
+  commands.listen((Object? message) {
+    final (id, request) = message as (int, Object);
+    try {
+      final Object result;
+      if (request is _PrepareImage) {
+        final prepared = ImagePipeline._prepare(
+          request.raw,
+          request.detectDocument,
+        );
+        source = prepared.source;
+        result = prepared.preview;
+      } else if (request is _RotateImage) {
+        final preview = img.copyRotate(
+          source!.preview,
+          angle: request.rotation * 90,
+        );
+        result = _RotatedPreview(
+          img.encodeJpg(preview, quality: 92),
+          preview.width,
+          preview.height,
+        );
+      } else {
+        result = ImagePipeline._process(source!, request as _ProcessImage);
+      }
+      replies.send(_WorkerReply(id, value: result));
+    } catch (error, stack) {
+      replies.send(
+        _WorkerReply(id, error: AppException.from(error), stack: stack),
+      );
+    }
+  });
+}
+
+class _ImageSource {
+  _ImageSource(
+    this.rgb,
+    this.width,
+    this.height,
+    this.preview,
+    this.focalLength,
+  );
+
+  final Uint8List rgb;
+  final int width;
+  final int height;
+  final img.Image preview;
+  final double? focalLength;
+  late final Uint8List previewLuma = DocumentFilter.lumaPlane(
+    preview.getBytes(order: img.ChannelOrder.rgb),
+    preview.width,
+    preview.height,
+  );
+}
+
+class _PrepareImage {
+  const _PrepareImage(this.raw, this.detectDocument);
+  final Uint8List raw;
+  final bool detectDocument;
+}
+
+class _RotateImage {
+  const _RotateImage(this.rotation);
+  final int rotation;
+}
+
+class _ProcessImage {
+  const _ProcessImage(
+    this.quad,
+    this.rotation,
+    this.enhance,
+    this.filterDisplay,
+    this.orient,
+    this.turns,
+  );
+  final Quad quad;
+  final int rotation;
+  final bool enhance;
+  final bool filterDisplay;
+  final bool orient;
+  final int? turns;
+}
+
+class _PreparedPreview {
+  const _PreparedPreview(
+    this.bytes,
+    this.width,
+    this.height,
+    this.sourceWidth,
+    this.sourceHeight,
+    this.document,
+    this.detectMilliseconds,
+    this.focalLength,
+  );
+  final Uint8List bytes;
+  final int width;
+  final int height;
+  final int sourceWidth;
+  final int sourceHeight;
+  final Quad? document;
+  final int? detectMilliseconds;
+  final double? focalLength;
+}
+
+class _RotatedPreview {
+  const _RotatedPreview(this.bytes, this.width, this.height);
+  final Uint8List bytes;
+  final int width;
+  final int height;
+}
+
+class _WorkerReply {
+  const _WorkerReply(this.id, {this.value, this.error, this.stack});
+  final int id;
+  final Object? value;
+  final AppException? error;
+  final StackTrace? stack;
 }
 
 final imagePipelineProvider = Provider<ImagePipeline>(

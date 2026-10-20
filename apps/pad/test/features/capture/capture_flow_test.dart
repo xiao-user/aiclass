@@ -336,6 +336,90 @@ void main() {
     expect(current.recognized, isEmpty);
   });
 
+  group('原图生命周期', () {
+    const pipeline = ImagePipeline();
+    final full = Quad.inset(horizontal: 0, vertical: 0);
+
+    Future<void> released(PreparedImage prepared) => expectLater(
+      pipeline.process(prepared, full, enhance: false),
+      throwsA(isA<CancelledException>()),
+    );
+
+    test('重拍或开始下一张会释放旧源，下一张仍可处理', () async {
+      await flow.begin(photo, CaptureSource.sample);
+      final first = state().prepared!;
+      flow.reset();
+      await released(first);
+
+      await flow.begin(photo, CaptureSource.sample);
+      final second = state().prepared!;
+      await flow.begin(photo, CaptureSource.sample);
+      await released(second);
+      final current = state().prepared!;
+      expect(current.source, isNot(same(second.source)));
+      expect((await pipeline.process(current, full)).bytes, isNotEmpty);
+    });
+
+    test('讲题与框题交接保留同一源；最后一个页面释放时清空流程', () async {
+      await flow.begin(photo, CaptureSource.sample);
+      await until(() => state().stage == CaptureStage.recognized);
+      final prepared = state().prepared!;
+      final leaveSolve = flow.retainSource();
+      leaveSolve();
+      final leaveCrop = flow.retainSource();
+      flow.recropAsSingle();
+      await Future<void>.delayed(Duration.zero);
+      expect(state().prepared!.source, same(prepared.source));
+      expect((await pipeline.process(prepared, full)).bytes, isNotEmpty);
+
+      leaveCrop();
+      leaveCrop();
+      await Future<void>.delayed(Duration.zero);
+      expect(state().stage, CaptureStage.idle);
+      expect(state().prepared, isNull);
+      await released(prepared);
+    });
+
+    test('旧页面迟到的离开回调不会清掉新照片', () async {
+      await flow.begin(photo, CaptureSource.sample);
+      final leaveOld = flow.retainSource();
+      await flow.begin(photo, CaptureSource.sample);
+      final prepared = state().prepared!;
+      final leaveNew = flow.retainSource();
+      leaveOld();
+      await Future<void>.delayed(Duration.zero);
+      expect(state().prepared, same(prepared));
+      expect((await pipeline.process(prepared, full)).bytes, isNotEmpty);
+      leaveNew();
+      await Future<void>.delayed(Duration.zero);
+      await released(prepared);
+    });
+
+    test('流程容器销毁会释放源图，页面稍后离开也不会访问已销毁状态', () async {
+      final owner = ProviderContainer(
+        overrides: [
+          documentsDirectoryProvider.overrideWith((ref) async => documents),
+          recognitionRepositoryProvider.overrideWithValue(
+            MockRecognitionRepository(
+              () async => loadDemoContent(),
+              latency: Duration.zero,
+            ),
+          ),
+        ],
+        retry: (_, _) => null,
+      );
+      final controller = owner.read(captureFlowProvider.notifier);
+      await controller.begin(photo, CaptureSource.sample);
+      await until2(owner, (s) => s.stage == CaptureStage.recognized);
+      final prepared = owner.read(captureFlowProvider).prepared!;
+      final leave = controller.retainSource();
+      owner.dispose();
+      leave();
+      await Future<void>.delayed(Duration.zero);
+      await released(prepared);
+    });
+  });
+
   test('重新开始拍题：回到初始状态', () async {
     await flow.begin(photo, CaptureSource.camera);
     flow.recropAsSingle();

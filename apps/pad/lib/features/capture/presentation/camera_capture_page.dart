@@ -57,6 +57,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   late final ImagePipeline _pipeline;
   late final InterfaceOrientationSource _interface;
   late final Clock _clock;
+  VoidCallback? _releaseSource;
   CameraController? _controller;
   _CameraStatus _status = _CameraStatus.initializing;
   bool _torchOn = false;
@@ -183,6 +184,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
 
   @override
   void dispose() {
+    _releaseSource?.call();
     WidgetsBinding.instance.removeObserver(this);
     _liveTimer?.cancel();
     _orientationTimer?.cancel();
@@ -651,11 +653,28 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     Uint8List bytes,
     CaptureSource source, {
     String? sampleProblemId,
-  }) => _enter(
-    ref
-        .read(captureFlowProvider.notifier)
-        .begin(bytes, source, sampleProblemId: sampleProblemId),
-  );
+  }) => _enter(_begin(bytes, source, sampleProblemId: sampleProblemId));
+
+  Future<bool> _begin(
+    Uint8List bytes,
+    CaptureSource source, {
+    String? sampleProblemId,
+    LiveDocument? live,
+    int? turns,
+  }) {
+    if (!mounted) return Future.value(false);
+    final flow = ref.read(captureFlowProvider.notifier);
+    final loading = flow.begin(
+      bytes,
+      source,
+      sampleProblemId: sampleProblemId,
+      live: live,
+      turns: turns,
+    );
+    _releaseSource?.call();
+    _releaseSource = flow.retainSource();
+    return loading;
+  }
 
   /// 相机拍下的照片（capture.md「自动扫描」）：找边、矫正、压缩在后台做，同时先算动画要的
   /// 两张图（矫正 + 文稿滤镜）、播动画；动画播完、矫正也好了，直接进拍题讲题页。
@@ -676,9 +695,12 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     _run = scanRun;
     // 动画是从取景帧算的：整页转正和动画最后一帧要一致，矫正沿用动画判断出的方向
     final turns = run == null ? null : (await run.ready).$1?.turns;
-    final loading = ref
-        .read(captureFlowProvider.notifier)
-        .begin(bytes, CaptureSource.camera, live: live, turns: turns);
+    final loading = _begin(
+      bytes,
+      CaptureSource.camera,
+      live: live,
+      turns: turns,
+    );
     unawaited(
       loading.then((_) {
         if (_showLiveRate && mounted) {
@@ -750,7 +772,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       if (preview == null) return (null, 'no_preview');
       return (await _scanOf(preview), null);
     } on TimeoutException {
-      _log.info('scan preview timed out after ${_scanTimeout.inMilliseconds} ms');
+      _log.info(
+        'scan preview timed out after ${_scanTimeout.inMilliseconds} ms',
+      );
       return (null, 'timeout');
     } catch (error) {
       // 动画只是锦上添花，出错不影响拍题
@@ -824,19 +848,25 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
 
   /// 等矫正好，进拍题讲题页；失败就提示。
   Future<void> _enter(Future<bool> loading) async {
-    final ok = await loading;
-    if (!mounted) return;
-    if (!ok) {
+    final release = _releaseSource;
+    try {
+      final ok = await loading;
+      if (!mounted) return;
+      if (!ok) {
+        _clearScan();
+        _showError();
+        return;
+      }
+      // 拍题讲题页滑进来盖住相机页以后，左下角的缩略图再撤掉
+      _scanClear?.cancel();
+      _scanClear = Timer(_scanLinger, _clearScan);
+      await context.push(AppRoutes.solve);
+      _scanClear?.cancel();
       _clearScan();
-      _showError();
-      return;
+    } finally {
+      release?.call();
+      if (identical(_releaseSource, release)) _releaseSource = null;
     }
-    // 拍题讲题页滑进来盖住相机页以后，左下角的缩略图再撤掉
-    _scanClear?.cancel();
-    _scanClear = Timer(_scanLinger, _clearScan);
-    await context.push(AppRoutes.solve);
-    _scanClear?.cancel();
-    _clearScan();
   }
 
   void _clearScan() {

@@ -229,6 +229,7 @@ void main() {
       reason: '原始照片读出来就删掉，不留在缓存目录里',
     );
 
+    final prepared = h.container.read(captureFlowProvider).prepared!;
     // 从拍题讲题页退回来，纸还在原处：不会又拍一次
     h.container.read(appRouterProvider).pop();
     await run(tester, 80, until: onCamera);
@@ -237,6 +238,13 @@ void main() {
     expect(camera.previewPaused, isFalse);
     expect(camera.resumes, 1);
     expect(camera.pictures, 1);
+    expect(h.container.read(captureFlowProvider).prepared, isNull);
+    await tester.runAsync(() async {
+      await expectLater(
+        const ImagePipeline().process(prepared, Quad.inset()),
+        throwsA(isA<CancelledException>()),
+      );
+    });
 
     // 纸拿走再放回来：重新准备好，又拍一次。框要先消失（QuadTracker 还留 0.5 秒），
     // 再缺席 0.6 秒才算拿走，所以要移开 1.1 秒以上
@@ -246,6 +254,30 @@ void main() {
     await run(tester, 80, until: () => camera.pictures > 1);
     expect(camera.pictures, 2);
     await run(tester, 200, until: () => !onCamera(), real: slow);
+    await h.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('照片还在准备时返回：迟到的源图被释放，不在后台留下原始像素', (tester) async {
+    final pipeline = _HeldPreparePipeline();
+    await open(tester, autoScan: false, pipeline: pipeline);
+    await tester.tap(shutter);
+    await run(tester, 80, until: () => pipeline.prepared != null, real: slow);
+    final prepared = pipeline.prepared;
+    expect(prepared, isNotNull);
+    addTearDown(prepared!.source.dispose);
+    h.go(AppRoutes.home);
+    await h.settle(8);
+    expect(h.container.read(captureFlowProvider).stage, CaptureStage.idle);
+    pipeline.release.complete();
+    await run(tester, 4);
+    await tester.runAsync(() async {
+      await expectLater(
+        const ImagePipeline().process(prepared, Quad.inset()),
+        throwsA(isA<CancelledException>()),
+      );
+    });
+    await run(tester, 4);
+    expect(h.location, AppRoutes.home);
     await h.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -779,6 +811,22 @@ class _FakeCamera extends CameraPlatform {
 
   @override
   Future<void> dispose(int cameraId) async {}
+}
+
+class _HeldPreparePipeline extends ImagePipeline {
+  final release = Completer<void>();
+  PreparedImage? prepared;
+
+  @override
+  Future<PreparedImage> prepare(
+    Uint8List raw, {
+    bool detectDocument = false,
+  }) async {
+    final result = await super.prepare(raw, detectDocument: detectDocument);
+    prepared = result;
+    await release.future;
+    return result;
+  }
 }
 
 /// 控制动画素材的到达时间，实际识别处理仍使用真实图片管线。

@@ -17,6 +17,18 @@ import 'text_page.dart';
 void main() {
   const pipeline = ImagePipeline();
 
+  Future<PreparedImage> prepare(
+    Uint8List bytes, {
+    bool detectDocument = false,
+  }) async {
+    final prepared = await pipeline.prepare(
+      bytes,
+      detectDocument: detectDocument,
+    );
+    addTearDown(prepared.source.dispose);
+    return prepared;
+  }
+
   test('斜着拍的 A4 竖版：矫正出来还是竖版，宽高比接近 0.707（以前量边长会变成横版）', () async {
     const width = 1600, height = 900;
     // A4 竖版前倾 40°、左右也斜 15°，焦距 1100 像素
@@ -37,7 +49,7 @@ void main() {
       vertices: [for (final c in corners) img.Point(c.dx, c.dy)],
       color: img.ColorRgb8(240, 238, 232),
     );
-    final prepared = await pipeline.prepare(img.encodeJpg(photo));
+    final prepared = await prepare(img.encodeJpg(photo));
     final n = [for (final c in corners) Offset(c.dx / width, c.dy / height)];
     final quad = Quad(n[0], n[1], n[2], n[3]);
     final processed = await pipeline.process(prepared, quad, enhance: false);
@@ -58,12 +70,12 @@ void main() {
   test('读出照片 EXIF 里的等效焦距，换成这张图的像素；转 90° 后不变', () async {
     // 64×48 的灰图，EXIF 里写着等效焦距 24 mm（华为 BZT3 的照片就是这样）
     final photo = File('test/fixtures/exif_focal_24mm.jpg').readAsBytesSync();
-    final prepared = await pipeline.prepare(photo);
+    final prepared = await prepare(photo);
     expect(prepared.focalLength, closeTo(24 / 43.27 * 1.25 * 64, 0.1));
     final rotated = await pipeline.rotateClockwise(prepared);
     expect(rotated.focalLength, prepared.focalLength);
 
-    final noExif = await pipeline.prepare(
+    final noExif = await prepare(
       img.encodeJpg(img.Image(width: 64, height: 48)),
     );
     expect(noExif.focalLength, isNull);
@@ -74,7 +86,7 @@ void main() {
     final flat = img.encodeJpg(
       img.Image(width: 400, height: 300)..clear(img.ColorRgb8(120, 120, 120)),
     );
-    final prepared = await pipeline.prepare(flat);
+    final prepared = await prepare(flat);
     final processed = await pipeline.process(
       prepared,
       Quad.inset(horizontal: 0, vertical: 0),
@@ -235,7 +247,7 @@ void main() {
         ),
         lessThan(0.03),
       );
-      final prepared = await pipeline.prepare(jpeg, detectDocument: true);
+      final prepared = await prepare(jpeg, detectDocument: true);
       expect(
         preview.quad.farthestFrom(prepared.document!),
         lessThan(0.01),
@@ -338,7 +350,7 @@ void main() {
 
       test('整页矫正（orient）：页面被转了 ${turned * 90}°，输出已经是端正的一页', () async {
         final shot = desk(turned);
-        final prepared = await pipeline.prepare(shot.jpeg);
+        final prepared = await prepare(shot.jpeg);
         final processed = await pipeline.process(
           prepared,
           shot.quad,
@@ -376,7 +388,7 @@ void main() {
 
     test('不要转正（单题、手写）：横着的页面照原样出', () async {
       final shot = desk(1);
-      final prepared = await pipeline.prepare(shot.jpeg);
+      final prepared = await prepare(shot.jpeg);
       final processed = await pipeline.process(
         prepared,
         shot.quad,
@@ -389,7 +401,7 @@ void main() {
 
     test('已经判断好了转几次（相机页的动画判断过）：按给的转，不再自己判断', () async {
       final shot = desk(1);
-      final prepared = await pipeline.prepare(shot.jpeg);
+      final prepared = await prepare(shot.jpeg);
       final forced = await pipeline.process(
         prepared,
         shot.quad,
@@ -482,7 +494,7 @@ void main() {
       color: img.ColorRgb8(30, 30, 35),
       thickness: 5,
     );
-    final prepared = await pipeline.prepare(img.encodeJpg(photo));
+    final prepared = await prepare(img.encodeJpg(photo));
     final processed = await pipeline.process(
       prepared,
       Quad.inset(horizontal: 0.02, vertical: 0.02),
@@ -510,7 +522,7 @@ void main() {
       color: img.ColorRgb8(30, 30, 35),
       thickness: 5,
     );
-    final prepared = await pipeline.prepare(img.encodeJpg(photo));
+    final prepared = await prepare(img.encodeJpg(photo));
     final quad = Quad.inset(horizontal: 0.02, vertical: 0.02);
     final original = await pipeline.process(prepared, quad, enhance: false);
     final processed = await pipeline.process(
@@ -538,7 +550,7 @@ void main() {
   });
 
   test('网关图加滤镜只改色阶：超过上传上限也不缩放，非居中字的位置不变', () async {
-    final page = img.Image(width: 2100, height: 240)
+    final page = img.Image(width: 3100, height: 240)
       ..clear(img.ColorRgb8(225, 220, 200));
     img.fillRect(
       page,
@@ -551,7 +563,7 @@ void main() {
     final display = img.decodeJpg(
       await pipeline.filterDocument(img.encodeJpg(page)),
     )!;
-    expect(display.width, 2100);
+    expect(display.width, 3100);
     expect(display.height, 240);
     expect(display.getPixel(140, 60).r, lessThanOrEqualTo(60));
     expect(display.getPixel(1000, 100).r, greaterThanOrEqualTo(245));

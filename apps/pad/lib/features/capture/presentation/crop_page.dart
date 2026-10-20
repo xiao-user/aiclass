@@ -19,6 +19,19 @@ class CropPage extends ConsumerStatefulWidget {
 
 class _CropPageState extends ConsumerState<CropPage> {
   int _cornerMoves = 0;
+  late final VoidCallback _releaseSource;
+
+  @override
+  void initState() {
+    super.initState();
+    _releaseSource = ref.read(captureFlowProvider.notifier).retainSource();
+  }
+
+  @override
+  void dispose() {
+    _releaseSource();
+    super.dispose();
+  }
 
   Future<void> _confirm() async {
     final flow = ref.read(captureFlowProvider.notifier);

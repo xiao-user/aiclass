@@ -108,23 +108,36 @@ class LiveDocument {
   static const Rect _whole = Rect.fromLTRB(0, 0, 1, 1);
 }
 
-/// 摆正方向、预缩放后的照片：自动矫正用它，框题页（按单题重新框）显示的也是它。
+/// 框题预览和正式源图：小图只供显示，矫正始终取原始解码像素（仅内存）。
 class PreparedImage {
   const PreparedImage({
     required this.bytes,
     required this.width,
     required this.height,
+    required this.source,
+    required this.sourceWidth,
+    required this.sourceHeight,
+    this.rotation = 0,
     this.document,
     this.detectMilliseconds,
     this.focalLength,
   });
 
+  /// 已按 [rotation] 转好的预览 JPEG，不能作为正式矫正的输入。
   final Uint8List bytes;
   final int width;
   final int height;
 
-  /// 相机焦距（这张图的像素），由照片 EXIF 里的等效焦距换算；没有时为 null。
-  /// 矫正时用来算纸张真实的宽高比（见 `Perspective`）。
+  /// 本次拍题的源图所有者：像素只留在后台线程，前台只传框和方向。
+  final PreparedImageSource source;
+  final int sourceWidth;
+  final int sourceHeight;
+
+  /// 预览相对于源像素顺时针转了几个 90°。正式矫正时将框映回源图，一次取样。
+  final int rotation;
+
+  /// 相机焦距（预览图的像素），由照片 EXIF 里的等效焦距换算；没有时为 null。
+  /// 后台另留源图像素尺度的焦距，正式矫正用它算纸张真实的宽高比（见 `Perspective`）。
   final double? focalLength;
 
   /// 自动找到的纸张四角（整页模式）；没找到时为 null。
@@ -134,6 +147,11 @@ class PreparedImage {
   final int? detectMilliseconds;
 
   double get aspectRatio => width / height;
+}
+
+/// 原始像素的生命周期。由图片处理的数据实现持有，页面结束拍题时释放；旋转共用它。
+abstract interface class PreparedImageSource {
+  void dispose();
 }
 
 /// 一块解码好的像素（红绿蓝透明度，每个像素 4 个字节）：在 isolate 里算好，

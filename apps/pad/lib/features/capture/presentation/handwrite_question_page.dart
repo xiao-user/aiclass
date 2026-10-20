@@ -30,6 +30,7 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
   /// 正在把写的内容整理成图片（盖一层"处理中"）。识别在拍题讲题页里进行，
   /// 从那边返回时这里不能还盖着遮罩，所以不看流程里的 busy。
   bool _working = false;
+  VoidCallback? _releaseSource;
 
   @override
   void initState() {
@@ -42,6 +43,7 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
 
   @override
   void dispose() {
+    _releaseSource?.call();
     _ink.dispose();
     super.dispose();
   }
@@ -55,28 +57,39 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
       size: box.size,
     );
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
     if (data == null) {
       if (mounted) setState(() => _working = false);
       return;
     }
     if (!mounted) return;
 
-    // 图片整理好就进拍题讲题页，识别在那边进行
-    final ok = await ref
-        .read(captureFlowProvider.notifier)
-        .begin(data.buffer.asUint8List(), CaptureSource.handwriting);
-    if (!mounted) return;
-    setState(() => _working = false);
-    if (ok) {
-      await context.push(AppRoutes.solve);
-    } else {
-      final error = ref.read(captureFlowProvider).error;
-      showAppToast(
-        context,
-        context.l10n.errorMessage(error ?? Exception()),
-        tone: AppTone.hint,
-        icon: AppIcons.alert,
-      );
+    // 图片整理好就进拍题讲题页，识别在那边进行；等待时退出也释放后台源图。
+    final flow = ref.read(captureFlowProvider.notifier);
+    final loading = flow.begin(
+      data.buffer.asUint8List(),
+      CaptureSource.handwriting,
+    );
+    final release = flow.retainSource();
+    _releaseSource = release;
+    try {
+      final ok = await loading;
+      if (!mounted) return;
+      setState(() => _working = false);
+      if (ok) {
+        await context.push(AppRoutes.solve);
+      } else {
+        final error = ref.read(captureFlowProvider).error;
+        showAppToast(
+          context,
+          context.l10n.errorMessage(error ?? Exception()),
+          tone: AppTone.hint,
+          icon: AppIcons.alert,
+        );
+      }
+    } finally {
+      release();
+      if (identical(_releaseSource, release)) _releaseSource = null;
     }
   }
 

@@ -6,6 +6,7 @@ import 'package:aiclass_pad/app/router/app_router.dart';
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/error/app_exception.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
+import 'package:aiclass_pad/features/capture/data/image_pipeline.dart';
 import 'package:aiclass_pad/features/capture/data/recognition_repositories.dart';
 import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
 import 'package:aiclass_pad/features/capture/domain/recognition_repository.dart';
@@ -552,6 +553,7 @@ void main() {
   group('照片和单题', () {
     testWidgets('照片有点糊：右边上面一条提示，带「重拍」；识别和讲题照常进行', (tester) async {
       final h = await open(tester, image: blank);
+      final prepared = flow(h).prepared!;
       expect(find.text('照片有点糊，重拍会更准'), findsOneWidget);
       expect(tab('第 1 题'), findsOneWidget);
 
@@ -560,6 +562,13 @@ void main() {
       );
       await h.settle(8);
       expect(h.location, AppRoutes.capture);
+      expect(flow(h).prepared, isNull);
+      await tester.runAsync(() async {
+        await expectLater(
+          const ImagePipeline().process(prepared, Quad.inset()),
+          throwsA(isA<CancelledException>()),
+        );
+      });
       await h.finish();
     });
 
@@ -581,11 +590,13 @@ void main() {
     testWidgets('按单题重新框：去框题页；确认以后又回到拍题讲题页，这次是一道题', (tester) async {
       final h = await open(tester);
       expect(find.text('按单题重新框'), findsOneWidget);
+      final source = flow(h).prepared!.source;
 
       await tester.tap(find.text('按单题重新框'));
       await h.settle(8);
       expect(h.location, AppRoutes.crop);
       expect(flow(h).mode, CaptureMode.single);
+      expect(flow(h).prepared!.source, same(source));
 
       await tester.tap(find.widgetWithText(AppButton, '确认'));
       await until(
@@ -593,6 +604,7 @@ void main() {
         () => h.location == AppRoutes.solve && tutor.starts.length == 2,
       );
       expect(flow(h).recognized, hasLength(1));
+      expect(flow(h).prepared!.source, same(source));
       expect(tab('第 1 道'), findsOneWidget);
       expect(find.text('按单题重新框'), findsNothing, reason: '已经是单题了');
       await h.finish();

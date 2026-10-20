@@ -37,6 +37,179 @@ void main() {
       }
     });
 
+    test('开启缩小抗混叠时，原尺寸和放大仍与中心双线性取样一致', () {
+      final source = ramp(60, 40);
+      for (final scale in [1, 2]) {
+        final expected = FastWarp.warp(
+          source,
+          60,
+          40,
+          1,
+          rect(0, 0, 60, 40),
+          60 * scale,
+          40 * scale,
+        );
+        final actual = FastWarp.warp(
+          source,
+          60,
+          40,
+          1,
+          rect(0, 0, 60, 40),
+          60 * scale,
+          40 * scale,
+          antialias: true,
+        );
+        expect(actual, orderedEquals(expected!));
+      }
+    });
+
+    test('缩小 3 倍、4 倍和 2.5 倍：每个源像素位置的小数点、横竖细线都不会漏采', () {
+      const side = 60;
+      for (final outSide in [20, 15, 24]) {
+        final scale = side / outSide;
+        for (var position = 20; position < 40; position++) {
+          for (final kind in ['point', 'horizontal', 'vertical']) {
+            final source = Uint8List(side * side)
+              ..fillRange(0, side * side, 255);
+            if (kind == 'point') {
+              source[position * side + position] = 0;
+            } else {
+              for (var axis = 0; axis < side; axis++) {
+                source[kind == 'horizontal'
+                        ? position * side + axis
+                        : axis * side + position] =
+                    0;
+              }
+            }
+            final out = FastWarp.warp(
+              source,
+              side,
+              side,
+              1,
+              rect(0, 0, side.toDouble(), side.toDouble()),
+              outSide,
+              outSide,
+              antialias: true,
+            )!;
+            var ink = 0;
+            for (final value in out) {
+              ink += 255 - value;
+            }
+            final expected = kind == 'point'
+                ? 255 / (scale * scale)
+                : 255 * side / (scale * scale);
+            expect(
+              ink,
+              closeTo(expected, expected * 0.2 + 2),
+              reason: '$kind，源位置 $position，缩小 $scale 倍',
+            );
+          }
+        }
+      }
+    });
+
+    test('面积缩小同时转 90°、180°、270°：像素与已知色块平均值一致', () {
+      const width = 60, height = 40;
+      final source = Uint8List(width * height * 3);
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final at = (y * width + x) * 3;
+          source[at] = x * 4;
+          source[at + 1] = y * 6;
+          source[at + 2] = (x + y).isEven ? 0 : 240;
+        }
+      }
+      final corners = rect(0, 0, width.toDouble(), height.toDouble());
+      for (var turn = 0; turn < 4; turn++) {
+        final outWidth = turn.isOdd ? 20 : 30;
+        final outHeight = turn.isOdd ? 30 : 20;
+        final out = FastWarp.warp(
+          source,
+          width,
+          height,
+          3,
+          [for (var j = 0; j < 4; j++) corners[(j - turn + 4) % 4]],
+          outWidth,
+          outHeight,
+          antialias: true,
+        )!;
+        for (var y = 0; y < outHeight; y++) {
+          for (var x = 0; x < outWidth; x++) {
+            final (sx, sy) = switch (turn) {
+              1 => (y, 19 - x),
+              2 => (29 - x, 19 - y),
+              3 => (29 - y, x),
+              _ => (x, y),
+            };
+            final at = (y * outWidth + x) * 3;
+            expect(out.sublist(at, at + 3), [
+              sx * 8 + 2,
+              sy * 12 + 3,
+              120,
+            ], reason: '方向 $turn，像素 ($x,$y)');
+          }
+        }
+      }
+    });
+
+    test('面积缩小裁到图外：边缘延伸且均匀纸面不变暗', () {
+      final source = Uint8List(40 * 30 * 3)..fillRange(0, 40 * 30 * 3, 210);
+      for (final quad in [
+        rect(-20, -15, 60, 45),
+        rect(-80, -60, -40, -30),
+        rect(60, 50, 100, 80),
+      ]) {
+        final out = FastWarp.warp(
+          source,
+          40,
+          30,
+          3,
+          quad,
+          10,
+          8,
+          antialias: true,
+        )!;
+        expect(out, everyElement(210));
+      }
+    });
+
+    test('透视缩小：不同位置的一像素点都有亮度贡献，RGB 通道不会串色', () {
+      const side = 120;
+      const quad = [
+        Offset(10, 10),
+        Offset(110, 18),
+        Offset(100, 110),
+        Offset(20, 100),
+      ];
+      for (var y = 40; y <= 75; y += 5) {
+        for (var x = 40; x <= 75; x += 5) {
+          final source = Uint8List(side * side * 3)
+            ..fillRange(0, side * side * 3, 255);
+          final offset = (y * side + x) * 3;
+          source[offset] = 0;
+          source[offset + 1] = 128;
+          final out = FastWarp.warp(
+            source,
+            side,
+            side,
+            3,
+            quad,
+            30,
+            30,
+            antialias: true,
+          )!;
+          var redInk = 0, greenInk = 0;
+          for (var i = 0; i < out.length; i += 3) {
+            redInk += 255 - out[i];
+            greenInk += 255 - out[i + 1];
+            expect(out[i + 2], 255);
+          }
+          expect(redInk, greaterThan(8), reason: '源位置 ($x,$y)');
+          expect(greenInk / redInk, closeTo(0.5, 0.15));
+        }
+      }
+    });
+
     test('取图里的一块、拉成别的大小：每个像素取到对应位置的值', () {
       const width = 200, height = 150;
       final source = ramp(width, height);

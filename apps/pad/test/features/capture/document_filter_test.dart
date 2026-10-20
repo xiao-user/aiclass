@@ -52,11 +52,13 @@ void main() {
 
   Uint8List run(Uint8List rgb) => filter.grayPlane(rgb, width, height);
 
-  /// 纸（不是字、离字条也有一小段距离）的像素里，有多少比例已经是白的。
+  /// 纸（不是字、离字条也有一小段距离）的像素里，有多少比例接近白色。
+  /// 保留浅笔画后允许浅灰纸纹：不能把“每个噪点都洗成 250 以上”当作清晰度。
   double whiteShare(
     Uint8List gray,
     List<bool> ink, {
     bool Function(int x, int y)? where,
+    int minimum = 232,
   }) {
     var paper = 0;
     var white = 0;
@@ -64,7 +66,7 @@ void main() {
       for (var x = 0; x < width; x++) {
         if (ink[y * width + x] || (where != null && !where(x, y))) continue;
         paper++;
-        if (gray[y * width + x] >= 250) white++;
+        if (gray[y * width + x] >= minimum) white++;
       }
     }
     return white / paper;
@@ -88,7 +90,7 @@ void main() {
     return black / total;
   }
 
-  test('白底黑字：纸全白、字全黑，纸纹噪点消失', () {
+  test('白底黑字：纸接近白色、字黑，浅灰纸纹不影响阅读', () {
     final p = page();
     final gray = run(p.rgb);
     expect(whiteShare(gray, p.ink), greaterThan(0.99));
@@ -207,10 +209,11 @@ void main() {
     expect(gray.every((v) => v >= 250), isTrue);
   });
 
-  test('空白但噪点很大的纸（暗光下的手机照片）：仍然全白', () {
+  test('空白但有噪点的纸：仍接近白色，允许浅灰纸纹', () {
     final p = page(paper: 205, noise: 8, strokeHeight: 0);
     final gray = run(p.rgb);
-    expect(gray.every((v) => v >= 250), isTrue);
+    expect(gray.every((v) => v >= 238), isTrue);
+    expect(gray.reduce((a, b) => a + b) / gray.length, greaterThan(246));
   });
 
   group('字很淡的页面（拍糊、分辨率低、铅笔字）', () {
@@ -259,8 +262,8 @@ void main() {
       }
     });
 
-    test('字很淡时纸面个别的暗点保持浅灰，不压成黑点，也不靠全量模糊抹掉笔画', () {
-      // 页面下方的空白处，每隔 11 像素一个孤立的暗点（比纸暗两成）
+    test('淡字页的孤立点也可能是小数点：保留对比，不抹淡，不扩散到邻居', () {
+      // 页面下方的空白处，每隔 11 像素一个孤立的淡点（比纸暗两成）。
       final specks = [
         for (final y in [292, 304])
           for (var i = 0; i < 40; i++) y * width + 24 + 11 * i,
@@ -277,8 +280,10 @@ void main() {
       );
       final gray = run(p.rgb);
       for (final at in specks) {
-        expect(gray[at], greaterThanOrEqualTo(200));
-        expect(gray[at] - inkMean(gray, p.ink), greaterThan(60));
+        expect(gray[at], inInclusiveRange(155, 200));
+        expect(gray[at] - inkMean(gray, p.ink), greaterThan(35));
+        expect(gray[at - 1], greaterThanOrEqualTo(240));
+        expect(gray[at + 1], greaterThanOrEqualTo(240));
       }
       expect(inkMean(gray, p.ink), inInclusiveRange(80, 160));
     });
@@ -342,6 +347,58 @@ void main() {
       inInclusiveRange(80, 175),
     );
     expect(gray[245 * width + 240], greaterThanOrEqualTo(250));
+  });
+
+  test('不到 1% 的稀疏字：横竖斜细线、小数点、负号、分数线与上标保留相同深浅', () {
+    final luma = Uint8List(width * height)..fillRange(0, width * height, 220);
+    final points = <int>{
+      for (var x = 60; x < 100; x++) 60 * width + x, // 负号
+      for (var y = 80; y < 120; y++) y * width + 140,
+      for (var i = 0; i < 40; i++) (90 + i) * width + 200 + i,
+      160 * width + 80, // 小数点
+      for (var x = 170; x < 210; x++) 180 * width + x, // 分数线
+      for (var x = 282; x < 286; x++) 100 * width + x, // 上标的顶边
+      for (var y = 100; y < 105; y++) y * width + 285,
+    };
+    for (final at in points) {
+      luma[at] = 150;
+    }
+    expect(points.length / luma.length, lessThan(0.01));
+    final gray = filter.grayPlaneOfLuma(luma, width, height);
+    final level = gray[points.first];
+    expect(level, inInclusiveRange(60, 140));
+    for (final at in points) {
+      expect(gray[at], level, reason: '相同灰度不因是孤立点、斜线或直线而变淡');
+    }
+    expect(gray[160 * width + 79], 255, reason: '不把小数点模糊扩散到邻居');
+    expect(gray[160 * width + 81], 255);
+  });
+
+  test('深色正文旁的近白笔画：保留底色归一后至少八成对比，灰阶连续', () {
+    final p = page(
+      noise: 0,
+      extra: (rgb, ink) {
+        for (var n = 0; n < 4; n++) {
+          final value = 170 + n * 5; // 比纸暗 15%、12.5%、10%、7.5%。
+          for (var x = 100; x < 400; x++) {
+            final i = ((240 + n * 8) * width + x) * 3;
+            rgb[i] = rgb[i + 1] = rgb[i + 2] = value;
+          }
+        }
+      },
+    );
+    final gray = run(p.rgb);
+    final levels = <int>[];
+    for (var n = 0; n < 4; n++) {
+      final level = gray[(240 + n * 8) * width + 240];
+      final normalizedContrast = 255 * (1 - (170 + n * 5) / 200);
+      expect(255 - level, greaterThanOrEqualTo(normalizedContrast * 0.8 - 1));
+      levels.add(level);
+    }
+    for (var n = 1; n < levels.length; n++) {
+      expect(levels[n] - levels[n - 1], greaterThanOrEqualTo(4));
+    }
+    expect(gray[290 * width + 240], 255);
   });
 
   test('很小的图（1 像素宽 / 高、几个像素）也能处理，大小不变', () {

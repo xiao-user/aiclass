@@ -73,10 +73,12 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
 
   /// 学生手动展开 / 收起整页图的结果；为空时用默认值：窄窗默认收起，给讲题腾地方。
   bool? _imageCollapsedByStudent;
+  late final VoidCallback _releaseSource;
 
   @override
   void initState() {
     super.initState();
+    _releaseSource = ref.read(captureFlowProvider.notifier).retainSource();
     // 页面打开时识别可能已经结束（模拟服务很快）：第 1 题马上开讲
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _startSelected();
@@ -85,6 +87,7 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
 
   @override
   void dispose() {
+    _releaseSource();
     for (final scratch in _scratches.values) {
       scratch.dispose();
     }

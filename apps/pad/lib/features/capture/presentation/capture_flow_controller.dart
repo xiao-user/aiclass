@@ -152,9 +152,34 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
   /// 每次重新开始（拍了新的一张、重拍、reset）加一：上一张照片还在途中的矫正、识别、裁图
   /// 回来时对不上了，结果丢掉，不能写到新的流程里。
   int _generation = 0;
+  PreparedImageSource? _source;
+  var _sourceEpoch = 0;
+  var _sourceUsers = 0;
 
   @override
-  CaptureFlowState build() => const CaptureFlowState();
+  CaptureFlowState build() {
+    ref.onDispose(() {
+      _source?.dispose();
+      _source = null;
+    });
+    return const CaptureFlowState();
+  }
+
+  /// 讲题页和重新框题页持有同一份源图。页面替换时允许两者交接，最后一页离开后释放。
+  VoidCallback retainSource() {
+    final epoch = _sourceEpoch;
+    _sourceUsers++;
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      if (epoch != _sourceEpoch) return;
+      _sourceUsers--;
+      Future<void>.delayed(Duration.zero, () {
+        if (ref.mounted && epoch == _sourceEpoch && _sourceUsers == 0) reset();
+      });
+    };
+  }
 
   Analytics get _analytics => ref.read(analyticsProvider);
 
@@ -163,6 +188,10 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
   /// 重新开始拍题。
   void reset() {
     _generation++;
+    _source?.dispose();
+    _source = null;
+    _sourceEpoch++;
+    _sourceUsers = 0;
     state = const CaptureFlowState();
   }
 
@@ -185,6 +214,10 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
     int? turns,
   }) async {
     final generation = ++_generation;
+    _source?.dispose();
+    _source = null;
+    _sourceEpoch++;
+    _sourceUsers = 0;
     final mode = switch (source) {
       CaptureSource.handwriting || CaptureSource.sample => CaptureMode.single,
       CaptureSource.camera || CaptureSource.gallery => CaptureMode.page,
@@ -205,7 +238,11 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
         raw,
         detectDocument: mode == CaptureMode.page,
       );
-      if (!_current(generation)) return false;
+      if (!_current(generation)) {
+        prepared.source.dispose();
+        return false;
+      }
+      _source = prepared.source;
       final focal = prepared.focalLength;
       if (source == CaptureSource.camera && focal != null) {
         ref
@@ -303,11 +340,12 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
     final prepared = state.prepared;
     final quad = state.quad;
     if (prepared == null || quad == null || state.busy) return;
+    final generation = _generation;
     final pipeline = ref.read(imagePipelineProvider);
     state = state.copyWith(stage: CaptureStage.preparing);
     try {
       final rotated = await pipeline.rotateClockwise(prepared);
-      if (!ref.mounted) return;
+      if (!_current(generation)) return;
       state = state.copyWith(
         stage: CaptureStage.ready,
         prepared: rotated,
@@ -315,7 +353,9 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
       );
     } catch (error, stack) {
       _log.warning('rotate failed', error, stack);
-      if (ref.mounted) state = state.copyWith(stage: CaptureStage.ready);
+      if (_current(generation)) {
+        state = state.copyWith(stage: CaptureStage.ready);
+      }
     }
   }
 
