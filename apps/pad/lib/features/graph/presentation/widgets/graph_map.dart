@@ -15,7 +15,8 @@ import 'map_reveal.dart';
 /// 知识图谱的地图：按学期分列，章区、前置连线、圆形节点（外环 = 掌握度，颜色 + 图标 = 状态）。
 ///
 /// 双指缩放、单指拖动；选中一个点，它的前置连线加粗染成品牌色，后继变淡，其余淡出；
-/// 「找卡点」时补学链上的连线依次点亮（一次性）。
+/// 「找卡点」时补学链上的连线依次点亮（一次性），镜头缩放并平移到整条链。
+/// 连线只画传递约简后的边（[GraphLayout.displayEdges]）。
 class GraphMap extends StatefulWidget {
   const GraphMap({
     super.key,
@@ -82,15 +83,32 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
   static const _minScale = 0.35;
   static const _maxScale = 3.0;
 
+  /// 镜头把补学链放进视野时缩放的下限：再小节点上的字就看不清了，放不下就从链的起点看起。
+  static const _chainMinScale = 0.55;
+
   /// 补学链每一段连线点亮的时间。
   static const _segment = Duration(milliseconds: 120);
+
+  @override
+  void initState() {
+    super.initState();
+    // 从「展开细则」切过来找卡点时，这张图是新建的：补学链的点亮动画等第一帧
+    if (widget.chain.length > 1) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _playChain();
+      });
+    }
+  }
 
   @override
   void didUpdateWidget(GraphMap old) {
     super.didUpdateWidget(old);
     _bounds.obscuredRight = widget.obscuredRight;
-    if (widget.chainToken != old.chainToken && widget.chain.length > 1) {
+    final chainChanged =
+        widget.chainToken != old.chainToken && widget.chain.length > 1;
+    if (chainChanged) {
       _playChain();
+      _fitChain(_bounds.viewport, context.motion(AppMotion.slow));
     }
     if (widget.obscuredRight < old.obscuredRight) {
       // 面板收起：它多放行的那一段没了，画布平滑回到范围里
@@ -99,9 +117,30 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
     if (widget.focusId != old.focusId) {
       _fittedFor = null;
     }
-    if (widget.selected != old.selected && widget.selected != null) {
+    // 补学链的镜头已经把链的起点（被选中的那个）放进了视野，不再另外平移
+    if (!chainChanged &&
+        widget.selected != old.selected &&
+        widget.selected != null) {
       _revealSelected(widget.selected!);
     }
+  }
+
+  /// 节点占的地方：圆环、名字和左右各留的一点空。
+  static Rect _nodeRect(Offset center) => Rect.fromCenter(
+    center: center,
+    width: GraphLayout.columnWidth - 2 * GraphLayout.zonePadding,
+    height: GraphLayout.rowHeight,
+  );
+
+  /// 视口里没被前层详情面板盖住的那一块。
+  Rect _visible(Size viewport) {
+    const margin = AppSpacing.s;
+    return Rect.fromLTRB(
+      margin,
+      margin,
+      math.max(viewport.width - widget.obscuredRight, 2 * margin) - margin,
+      viewport.height - margin,
+    );
   }
 
   /// 选中的节点如果在前层面板底下（或视口外），把画布平移到它露出来。
@@ -109,22 +148,44 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
     final center = widget.layout.positions[id];
     final viewport = _bounds.viewport;
     if (center == null || viewport.isEmpty) return;
-    const margin = AppSpacing.s;
-    final visible = Rect.fromLTRB(
-      margin,
-      margin,
-      math.max(viewport.width - widget.obscuredRight, 2 * margin) - margin,
-      viewport.height - margin,
-    );
     _reveal.reveal(
-      node: Rect.fromCenter(
-        center: center,
-        width: GraphLayout.columnWidth - 2 * GraphLayout.zonePadding,
-        height: GraphLayout.rowHeight,
-      ),
-      visible: visible,
+      node: _nodeRect(center),
+      visible: _visible(viewport),
       duration: context.motion(AppMotion.normal),
     );
+  }
+
+  /// 镜头缩放并平移到整条补学链（[duration] 为零就直接到位）。放不下就左上对齐，链的起点（最弱的前置）一定看得见。
+  /// 返回链上有没有能定位的节点。
+  bool _fitChain(Size viewport, Duration duration) {
+    if (viewport.isEmpty) return false;
+    // 要看全的是画出来的整条路径：补学清单上的章，加上中间走过的（健康的）章
+    final shown = {
+      ...widget.chain,
+      for (final edge in widget.layout.remedialEdges(widget.chain)) ...[
+        edge.from,
+        edge.to,
+      ],
+    };
+    Rect? region;
+    Rect? first;
+    for (final id in shown) {
+      final center = widget.layout.positions[id];
+      if (center == null) continue;
+      final rect = _nodeRect(center);
+      region = region?.expandToInclude(rect) ?? rect;
+      if (id == widget.chain.first) first = rect;
+    }
+    if (region == null) return false;
+    _reveal.fit(
+      region: region.inflate(AppSpacing.m),
+      visible: _visible(viewport),
+      duration: duration,
+      minScale: _chainMinScale,
+      maxScale: 1,
+      keep: first,
+    );
+    return true;
   }
 
   void _playChain() {
@@ -154,6 +215,7 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
     _reveal.cancel();
     final size = widget.layout.size;
     if (size.isEmpty || viewport.isEmpty) return;
+    if (widget.chain.length > 1 && _fitChain(viewport, Duration.zero)) return;
     var scope = Offset.zero & size;
     final focus = widget.points[widget.focusId];
     if (focus != null) {
@@ -202,10 +264,13 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
       for (final edge in chainEdges) ...[edge.from, edge.to],
     };
 
+    // 补学链、选中的节点优先：它们的上下游最需要看清（要补的前置往往在低年级），不能被年级 / 学期 / 薄弱点筛选压暗
     bool dimmed(KnowledgePoint p) {
-      if (selected == null &&
-          widget.termFilter != null &&
-          p.term != widget.termFilter) {
+      if (chainSet.isNotEmpty) return !chainSet.contains(p.id);
+      if (selected != null) {
+        return !upstream.contains(p.id) && !downstream.contains(p.id);
+      }
+      if (widget.termFilter != null && p.term != widget.termFilter) {
         return true;
       }
       if (widget.gradeFilter != null && p.grade != widget.gradeFilter) {
@@ -213,15 +278,9 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
       }
       if (widget.weakOnly) {
         final status = snapshot?.statusOf(p.id) ?? KpStatus.notStarted;
-        if (status != KpStatus.learning &&
+        return status != KpStatus.learning &&
             status != KpStatus.stuck &&
-            status != KpStatus.dueReview) {
-          return true;
-        }
-      }
-      if (chainSet.isNotEmpty) return !chainSet.contains(p.id);
-      if (selected != null) {
-        return !upstream.contains(p.id) && !downstream.contains(p.id);
+            status != KpStatus.dueReview;
       }
       return false;
     }
@@ -525,7 +584,7 @@ class _EdgesPainter extends CustomPainter {
     final normal = <GraphEdge>[];
     final up = <GraphEdge>[];
     final down = <GraphEdge>[];
-    for (final edge in layout.edges) {
+    for (final edge in layout.displayEdges) {
       if (chaining) {
         faded.add(edge);
       } else if (selected == null) {

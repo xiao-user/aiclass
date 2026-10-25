@@ -1,6 +1,7 @@
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/graph/presentation/graph_selection.dart';
+import 'package:aiclass_pad/features/graph/presentation/widgets/graph_map.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/graph_stage.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/skill_map.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
@@ -142,51 +143,152 @@ void main() {
     await h.finish();
   });
 
-  testWidgets('局部找卡点包含原目标和补学前置，退出路径后不残留旧节点', (tester) async {
+  /// 九年级学生：二次函数卡点，前置「一元二次方程」「整式的乘法与因式分解」也弱。
+  const stuck = {
+    'm8a-polynomial-mult': [
+      PracticeOutcome.wrong,
+      PracticeOutcome.wrong,
+      PracticeOutcome.wrong,
+    ],
+    'm9a-quadratic-eq': [
+      PracticeOutcome.wrong,
+      PracticeOutcome.wrong,
+      PracticeOutcome.wrong,
+    ],
+    'm9a-quadratic-function': [
+      PracticeOutcome.wrong,
+      PracticeOutcome.wrong,
+      PracticeOutcome.wrong,
+    ],
+  };
+
+  double opacityOfChapter(WidgetTester tester, String name) {
+    final box = find
+        .ancestor(
+          of: find.descendant(
+            of: find.byType(GraphMap),
+            matching: find.text(name),
+          ),
+          matching: find.byType(AnimatedOpacity),
+        )
+        .first;
+    return tester.widget<AnimatedOpacity>(box).opacity;
+  }
+
+  testWidgets('展开细则时找卡点：切到章级图画补学链、不被年级压暗、镜头放进整条链；再点一次回到原来的局部细则图', (
+    tester,
+  ) async {
     final h = AppHarness(tester);
     await h.start(grade: Grade.grade9);
-    await h.practiced({
-      'm8a-polynomial-mult': [
-        PracticeOutcome.wrong,
-        PracticeOutcome.wrong,
-        PracticeOutcome.wrong,
+    await h.practiced(stuck, difficulty: 3);
+    h.go(AppRoutes.graph);
+    await h.settle(24);
+    expect(find.byType(SkillMap), findsOneWidget);
+    expect(find.byType(GraphMap), findsNothing);
+
+    await tester.tap(find.text('找卡点'));
+    await h.settle(30);
+    // 学情和补学链都按章记：切到章级图，细则图让位，「展开细则」暂时关掉
+    expect(find.byType(SkillMap), findsNothing);
+    final map = tester.widget<GraphMap>(find.byType(GraphMap));
+    expect(map.chain.first, 'm8a-polynomial-mult');
+    expect(map.chain.last, 'm9a-quadratic-function');
+    HubPill pill(String label) => tester.widget<HubPill>(
+      find.ancestor(of: find.text(label), matching: find.byType(HubPill)),
+    );
+    expect(pill('展开细则').selected, isFalse);
+    expect(pill('找卡点').selected, isTrue);
+
+    // 年级筛选是九年级，补学链上八年级的章不被压暗；不在链上的章淡出
+    expect(opacityOfChapter(tester, '整式的乘法与因式分解'), 1);
+    expect(opacityOfChapter(tester, '二次函数'), 1);
+    expect(opacityOfChapter(tester, '有理数'), lessThan(1));
+
+    // 镜头：整条链（含画出来的中间章）都在没被详情面板盖住的可见区里，缩放不小于 0.55
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byType(InteractiveViewer),
+    );
+    final matrix = viewer.transformationController!.value;
+    expect(matrix.storage[0], inInclusiveRange(0.55, 1.0));
+    final box = tester.getRect(find.byType(InteractiveViewer));
+    final visible = Rect.fromLTRB(
+      box.left,
+      box.top,
+      box.right - GraphNodeArea.obscuredRight,
+      box.bottom,
+    );
+    final shown = {
+      ...map.chain,
+      for (final edge in map.layout.remedialEdges(map.chain)) ...[
+        edge.from,
+        edge.to,
       ],
-      'm9a-quadratic-eq': [
-        PracticeOutcome.wrong,
-        PracticeOutcome.wrong,
-        PracticeOutcome.wrong,
-      ],
-      'm9a-quadratic-function': [
-        PracticeOutcome.wrong,
-        PracticeOutcome.wrong,
-        PracticeOutcome.wrong,
-      ],
-    }, difficulty: 3);
+    };
+    expect(shown.length, greaterThanOrEqualTo(map.chain.length));
+    for (final id in shown) {
+      final at =
+          MatrixUtils.transformPoint(matrix, map.layout.positions[id]!) +
+          box.topLeft;
+      expect(visible.contains(at), isTrue, reason: '$id 在可见区外：$at / $visible');
+    }
+
+    // 再点一次：路径结束，回到原来的局部细则图
+    await tester.tap(find.text('找卡点').first);
+    await h.settle(30);
+    expect(find.byType(SkillMap), findsOneWidget);
+    expect(find.byType(GraphMap), findsNothing);
+    expect(pill('展开细则').selected, isTrue);
+    expect(pill('找卡点').selected, isFalse);
+    await h.finish();
+  });
+
+  testWidgets('找卡点之后手动点「展开细则」：路径结束，直接显示局部细则图', (tester) async {
+    final h = AppHarness(tester);
+    await h.start(grade: Grade.grade9);
+    await h.practiced(stuck, difficulty: 3);
     h.go(AppRoutes.graph);
     await h.settle(24);
     await tester.tap(find.text('找卡点'));
+    await h.settle(30);
+    expect(find.byType(GraphMap), findsOneWidget);
+
+    await tester.tap(find.text('展开细则'));
+    await h.settle(30);
+    expect(find.byType(SkillMap), findsOneWidget);
+    expect(find.byType(GraphMap), findsNothing);
+    final pill = tester.widget<HubPill>(
+      find.ancestor(of: find.text('找卡点'), matching: find.byType(HubPill)),
+    );
+    expect(pill.selected, isFalse, reason: '手动切换视图就结束了路径');
+    await h.finish();
+  });
+
+  testWidgets('找卡点之后手动切视图，再到章级图找卡点：关掉路径仍停在章级图，不被旧记录拉回展开细则', (tester) async {
+    final h = AppHarness(tester);
+    await h.start(grade: Grade.grade9);
+    await h.practiced(stuck, difficulty: 3);
+    h.go(AppRoutes.graph);
     await h.settle(24);
-    var map = tester.widget<SkillMap>(find.byType(SkillMap));
-    expect(
-      map.layout.nodes.keys.any(
-        (id) => id.startsWith('m9a-quadratic-function.'),
-      ),
-      isTrue,
-    );
-    expect(
-      map.layout.nodes.keys.any((id) => id.startsWith('m8a-polynomial-mult.')),
-      isTrue,
-    );
-    // 只点筛选条上的开关，局部标题同名。
-    await tester.tap(find.text('找卡点').first);
-    await h.settle(24);
-    map = tester.widget<SkillMap>(find.byType(SkillMap));
-    expect(
-      map.layout.nodes.keys.any(
-        (id) => id.startsWith('m9a-quadratic-function.'),
-      ),
-      isFalse,
-    );
+    await tester.tap(find.text('找卡点'));
+    await h.settle(30);
+    await tester.tap(find.text('展开细则')); // 手动切回展开细则：路径结束
+    await h.settle(30);
+    expect(find.byType(SkillMap), findsOneWidget);
+    await tester.tap(find.text('展开细则')); // 再手动切到章级图
+    await h.settle(30);
+    expect(find.byType(GraphMap), findsOneWidget);
+    // 找卡点从选中的章追起：先关掉详情，从最近出错的卡点追
+    await tester.tap(find.byIcon(AppIcons.close));
+    await h.settle(30);
+
+    await tester.tap(find.text('找卡点'));
+    await h.settle(30);
+    expect(tester.widget<GraphMap>(find.byType(GraphMap)).chain, isNotEmpty);
+    await tester.tap(find.text('找卡点')); // 关掉路径
+    await h.settle(30);
+    expect(find.byType(GraphMap), findsOneWidget, reason: '找卡点之前就是章级图');
+    expect(find.byType(SkillMap), findsNothing);
+    expect(tester.widget<GraphMap>(find.byType(GraphMap)).chain, isEmpty);
     await h.finish();
   });
 

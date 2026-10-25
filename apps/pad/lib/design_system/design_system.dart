@@ -17,6 +17,7 @@ export 'hub/hub_assets.dart';
 export 'hub/hub_block.dart';
 export 'hub/hub_block_scope.dart';
 export 'hub/hub_dock.dart';
+export 'hub/hub_edge_fade.dart';
 export 'hub/hub_graph_orb.dart';
 export 'hub/hub_hero.dart';
 export 'hub/hub_layout.dart';

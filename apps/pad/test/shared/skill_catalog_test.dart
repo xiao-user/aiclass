@@ -204,6 +204,45 @@ void main() {
     });
   });
 
+  test('学完之后能接着学的章：别的章的细则里有把这一章的细则当先学的，按目录里第一次出现的先后', () {
+    expect(catalog.successorKps('m7a-rational'), [
+      'm7a-rational-ops',
+      'm7b-coordinate',
+      'm7b-inequality',
+    ]);
+    expect(catalog.successorKps('m9a-quadratic-eq'), [
+      'm9a-quadratic-function',
+    ]);
+    expect(catalog.successorKps('m7b-parallel-lines'), hasLength(6));
+    expect(catalog.successorKps('m9b-projection'), isEmpty);
+    var withSuccessors = 0;
+    for (final id in kpIds) {
+      // 独立算一遍：哪些别的章里有细则先学了这一章的细则
+      final expected = {
+        for (final s in catalog.all)
+          if (s.kpId != id &&
+              s.requires.any((r) => catalog.byId(r)?.kpId == id))
+            s.kpId,
+      };
+      final actual = catalog.successorKps(id);
+      expect(actual.toSet(), expected, reason: id);
+      expect(actual.length, expected.length, reason: '$id 有重复');
+      expect(actual, isNot(contains(id)), reason: '不含自己');
+      if (actual.isNotEmpty) withSuccessors++;
+      // 目录里的先后：按每一章第一个把它当先学的细则在文件里的位置
+      final firstSeen = [
+        for (final kp in actual)
+          catalog.all.indexWhere(
+            (s) =>
+                s.kpId == kp &&
+                s.requires.any((r) => catalog.byId(r)?.kpId == id),
+          ),
+      ];
+      expect([...firstSeen]..sort(), firstSeen, reason: '$id 的顺序');
+    }
+    expect(withSuccessors, greaterThan(15));
+  });
+
   test('易混两个方向都查得到', () {
     var checked = 0;
     for (final s in catalog.all) {

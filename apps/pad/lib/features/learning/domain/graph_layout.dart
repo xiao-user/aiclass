@@ -56,6 +56,7 @@ class GraphLayout {
     required this.columns,
     required this.zones,
     required this.edges,
+    required this.displayEdges,
     required this.size,
   });
 
@@ -63,7 +64,13 @@ class GraphLayout {
   final Map<String, Offset> positions;
   final List<GraphColumn> columns;
   final List<GraphZone> zones;
+
+  /// 全部直接前置关系（数据里写了的）。
   final List<GraphEdge> edges;
+
+  /// 画在图上的边：[edges] 去掉能由别的路径推出来的（传递约简）。已经有 A→B→C 时不再画 A→C，
+  /// 可达关系不变。只是显示层的规则：详情里的前置列表、补学链的算法和推题都用完整的 [edges] / 目录数据。
+  final List<GraphEdge> displayEdges;
   final Size size;
 
   static const columnWidth = 200.0;
@@ -77,12 +84,12 @@ class GraphLayout {
   static const nodeDiameter = 64.0;
 
   /// 补学清单包含薄弱祖先与目标，不保证相邻项有直接关系。
-  /// 只返回清单前置到目标之间实际存在的边，保留健康中间节点。
+  /// 只返回清单前置到目标之间实际存在的边（图上画出来的那些），保留健康中间节点。
   List<GraphEdge> remedialEdges(List<String> plan) {
     if (plan.length < 2) return const [];
     final incoming = <String, List<String>>{};
     final outgoing = <String, List<GraphEdge>>{};
-    for (final edge in edges) {
+    for (final edge in displayEdges) {
       incoming.putIfAbsent(edge.to, () => []).add(edge.from);
       outgoing.putIfAbsent(edge.from, () => []).add(edge);
     }
@@ -184,8 +191,30 @@ class GraphLayout {
       columns: columns,
       zones: zones,
       edges: edges,
+      displayEdges: _reduce(edges),
       size: Size(margin * 2 + keys.length * columnWidth, bottom + margin),
     );
+  }
+
+  /// 传递约简：边 a→c 在 a 还有别的出边 a→b、且 b 能走到 c 时多余。目录里万一有环，也不会死循环。
+  static List<GraphEdge> _reduce(List<GraphEdge> edges) {
+    final next = <String, Set<String>>{};
+    for (final edge in edges) {
+      next.putIfAbsent(edge.from, () => {}).add(edge.to);
+    }
+    bool reaches(String from, String to, Set<String> seen) {
+      if (from == to) return true;
+      if (!seen.add(from)) return false;
+      return (next[from] ?? const <String>{}).any((n) => reaches(n, to, seen));
+    }
+
+    return [
+      for (final edge in edges)
+        if (!next[edge.from]!.any(
+          (via) => via != edge.to && reaches(via, edge.to, {edge.from}),
+        ))
+          edge,
+    ];
   }
 
   /// 一条前置连线的三次贝塞尔曲线：从前置节点的边缘出发，到后继节点的边缘结束。

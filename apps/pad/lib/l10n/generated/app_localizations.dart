@@ -3633,6 +3633,36 @@ abstract class AppLocalizations {
   /// **'{name} · {count} 个细则'**
   String graphLocalScope(String name, int count);
 
+  /// No description provided for @graphLocalPrerequisites.
+  ///
+  /// In zh, this message translates to:
+  /// **'先要会'**
+  String get graphLocalPrerequisites;
+
+  /// No description provided for @graphSkillWithChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · {chapter}'**
+  String graphSkillWithChapter(String name, String chapter);
+
+  /// No description provided for @graphBackTo.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回 {name}'**
+  String graphBackTo(String name);
+
+  /// No description provided for @graphAfterThis.
+  ///
+  /// In zh, this message translates to:
+  /// **'学完之后'**
+  String get graphAfterThis;
+
+  /// No description provided for @graphAfterMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'+{count}'**
+  String graphAfterMore(int count);
+
   /// No description provided for @graphExpandSkills.
   ///
   /// In zh, this message translates to:

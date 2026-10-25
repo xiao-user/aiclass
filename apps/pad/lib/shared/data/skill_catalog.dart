@@ -51,6 +51,19 @@ class SkillCatalog {
   /// 学了它之后能学：把它当作先学的细分知识点。
   List<String> requiredBy(String id) => _requiredBy[id] ?? const <String>[];
 
+  /// 学完这一章的细则之后能接着学的别的章：它们的细则里有把这一章的细则当先学的。
+  /// 顺序是目录里第一次出现的先后（和教材顺序的对齐由调用方按章级目录排）。
+  List<String> successorKps(String kpId) {
+    final later = {for (final s in ofKp(kpId)) ...requiredBy(s.id)};
+    final result = <String>[];
+    for (final s in _all) {
+      if (s.kpId != kpId && later.contains(s.id) && !result.contains(s.kpId)) {
+        result.add(s.kpId);
+      }
+    }
+    return result;
+  }
+
   /// 它的全部先学（直接的和间接的），不含它自己。
   Set<String> ancestors(String id) =>
       _reach(id, (x) => _byId[x]?.requires ?? const <String>[]);
