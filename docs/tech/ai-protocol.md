@@ -21,6 +21,7 @@
 | 方法 | 路径 | 说明 | 响应 |
 |---|---|---|---|
 | POST | `/v1/recognitions` | 题目识别（multipart 上传图片） | JSON |
+| POST | `/v1/recognitions/stream` | 整页逐题识别（批次 B 设计，已确认，待实施；3.1） | SSE |
 | POST | `/v1/tutor/sessions` | 开始讲题 | SSE：第一轮 AI 回复 |
 | POST | `/v1/tutor/sessions/{sessionId}/turns` | 发送学生输入 | SSE：这一轮 AI 回复 |
 | POST | `/v1/tutor/sessions/{sessionId}/cancel` | 停止正在生成的回复 | 204 |
@@ -53,6 +54,7 @@
 | `image` | 设备端矫正、压缩后的 JPEG（单题：长边 ≤ 2048 px，< 800 KB；整页：长边 ≤ 3000 px，< 2 MB） |
 | `mode` | `single`（单题：只包含学生框选的区域）或 `page`（整页：一页多题，网关负责切题） |
 | `grade` | 可选，学生年级（如 `grade7`），帮助判断知识点 |
+| `textbook` | 可选，枚举同讲题 `context.textbook`，缺省 `pep`，向后兼容；客户端传本次冻结的学生教材，网关用它组装预热的 `TutorContext` |
 
 **响应**
 
@@ -96,6 +98,47 @@
 - 图片无法解码：`422`，`error.code = "invalid_input"`
 - 图片内容不合规：`403`，`error.code = "content_blocked"`
 - **标准答案不下发**：命中题库时，答案只留在网关内部，用于引导和校验
+
+### 3.1 整页流式识题（批次 B 设计，已确认，待实施）
+
+新增 `POST /v1/recognitions/stream`，仅用于整页，响应为 SSE。第 3 节的 `POST /v1/recognitions` 仅增加可选表单字段 `textbook`，其余请求、响应、空结果、错误和执行行为全部保留；单题、示例题、旧客户端与回退继续走旧接口。以下是目标协议，不代表当前已实现。
+
+**请求**：`multipart/form-data`，带 `Accept: text/event-stream`；`image`、`grade` 的含义与第 3 节相同，`mode` 缺省为 `page`，其他值返回 422。与旧接口一样接收可选表单字段 `textbook`（与讲题 `context.textbook` 同枚举，缺省 `pep`），网关用它组装预热的 `TutorContext`；新客户端必须传本次拍题冻结的年级、教材，并在自动开讲时沿用。未传年级仍可识题，但不早预热。上传上限与旧路由一致（10 MiB），空图、解码错误在开始 SSE 前返回 HTTP 错误。
+
+**事件公共字段**：每条 `data` 都是 JSON 对象，带 `event`（同 `event:` 行）、`recognitionId`（一次请求一个，不作恢复凭据）、`seq`（从 1 开始连续递增）。题目用 `itemId`（本请求内唯一）关联，`index` 从 0 连续递增，指过滤空题干后的输出顺序；印刷题号 `label` 不是标识。题库命中可能使两项 `problem.id` 相同，不能据此合并。字段使用 camelCase。
+
+序列化沿用 `Wire.to_wire()` 的 `exclude_none=True`：下表中的可空 page/region 及 Problem 内可空字段为 null 时在线上省略，接收端按 null 处理。`regions.items` 必须列出所有题，即使某项省略 region 也明确表示该题无框，不表示“本项不更新”。最终快照仍按旧 Response 的省略规则序列化，不能凭空补 null 导致逐字段差异。
+
+| 事件 | 除公共字段外的字段 | 含义 |
+|---|---|---|
+| `page` | `pageRevision`（从 1 递增），`page`（第 3 节的页面对象或 null），`width`，`height` | 确定坐标底图：非 null 时下载网关图；null 时使用本次上传图。宽高是网关实际读题的像素尺寸 |
+| `problem` | `pageRevision`，`itemId`，`index`，`problem` | 一道完整题，形状同第 3 节的 `RecognizedProblem`；题库匹配、配图裁切已完成，`recognition.region` 暂为 null，其余识别信息完整。`knowledgePointIds` 为最终值：命中沿用题库，未命中已完成分类（含超时后的关键词兜底，最终仍可为空） |
+| `regions` | `pageRevision`，`items: [{itemId,index,region}]` | 全部题的最终框一次发齐；每项均列出，不能校准的用模型框，无框为 null。只替换 `recognition.region` |
+| `done` | `count` | 成功终态；count 等于已发 `problem` 数，regions 已发。0 题也可 done，客户端按现有空结果失败页处理 |
+| `error` | `code`，`message`，`retryable`，`stage`，`count` | 失败终态；stage 为 `read` / `regions` / `internal`，count 为已发题数。保留此前有效事件，不表示整页完成 |
+
+**顺序与不变性**：成功为 `page+ → problem* → regions → done`。所有 `page` 在第一道 `problem` 之前；通常仅一条，只有 0 题时换本地兜底引擎、底图改变才可再次发 `page`。第一题一经发出，底图版本与已发题干、题型、选项、配图、题库结果、顺序、id 均冻结；随后只补框。不对已发的题做整份模型修复重写，不拿 `FieldDone(questions)` 再发一遍题。失败可在任意阶段以 `error` 结束，不再发 `done`；连接直接断开、EOF 未见终态也算失败。第一条业务事件可以是 `error`（尚未确定页面时失败）。
+
+`problem` 必须等一个 `ReadQuestion` 对象闭合、局部结构校验和识题内容审核通过、转换出非空题干并完成题库匹配、裁图后才发。未命中题在对象闭合并转换后立即逐题分类，最多 3 个分类任务并发，各自沿用现有 10 秒超时和关键词兜底；分类完成才发该题，命中题库无需分类。所有 `problem` 严格按 `index` 顺序发，后题先就绪也须等前题发出。首题题库匹配和裁图完成即注册早预热，不等分类，分类与备课并行；不得推送半截题干、半组选项、内部模型原文或任何解答。对象闭合只保证结构完整，不能证明模型没有漏小问；低置信度沿用核对提示，完整性需真实模型验收。
+
+流正常结束时只做两项收尾检查：顶层对象必须已闭合，且增量解析处理过的数组项数（已发 `problem` 数 + 与旧路径一样因空题干被静默跳过的项数）必须等于最终 `questions` 数组长度，即增量解析没有漏项；否则 `error(code=invalid_output)`，保留已发题走 partial 流程，不发 done。空题干项不算失败，旧路径能成功的页面新路径也能成功。
+
+**SSE 写法**：复用 `api/sse.py` 的 `event: 名称\ndata: JSON\n\n`、UTF-8 编码、`no-cache`、`X-Accel-Buffering: no`、`X-AIGC: 1`、断连关闭上游生成器的机制；只把编码器/心跳的事件类型扩展到有 `event` / `to_wire()` 的识题事件，不改讲题事件。空闲每 15 秒 `: ping`，45 秒无任何字节视为断连；心跳不是识题进度。新请求另设 90 秒总期限（设计默认值，涵盖兜底、校准、分类，不能被心跳续期），到期发 `error(code=timeout,retryable=true)` 并清理资源。
+
+```text
+event: problem
+data: {"event":"problem","recognitionId":"rec_x","seq":2,"pageRevision":1,"itemId":"rec_x:0","index":0,"problem":{"id":"prb_x","stem":"计算 $(-3)^2$。","type":"solve","subject":"math","grade":"grade7","options":[],"figures":[],"knowledgePointIds":[],"bankHit":false,"recognition":{"label":"1","confidence":0.94}}}
+
+```
+
+**错误、兜底和兼容**：鉴权、普通限流、`rate_limit_heavy`、`require_budget` 与上传检查在发送响应头前执行，沿用 HTTP 错误 JSON、429 和 `Retry-After`。SSE 开始后不能改 HTTP 状态：模型格式错误用 `invalid_output`，模型不可用用 `engine_unavailable`，超时用 `timeout`，非学习内容用 `content_blocked`，其他执行失败用 `recognition_failed`；message 仅为安全说明，客户端按 code 本地化，不显示内部异常。
+
+- `AutoExtractor` 仅在已发 0 题时允许视觉失败、不可用或读出 0 题转本地版面引擎；必要时先换 `page`，再按相同事件顺序交出完整结果。本地引擎不可用则 error（正常读完且无题、也无兜底时可 done(0)）。已经发出 k≥1 题后不再自动换引擎，避免两套结果混排；保留已发题并结束为 error，未到的框保持隐藏，已到的框保留。
+- 0 题且新接口返回 404/405/406（未部署或不支持 SSE）时，新客户端自动以旧接口 `mode=page` 回退一次；新响应仍转换成同一套事件。鉴权失败、内容拦截、限流/预算失败不自动重试；其他 0 题失败使用现有失败页，其「重试」走旧接口一次（仅可重试错误）。
+- k≥1 的断连/坏格式/超时保留题目、已建讲题会话和笔迹，提示「已读出 {count} 道题，后面的题没读完」。只提供「重试整页」，不声称支持断点续读；经确认后使用旧接口完整重读、替换本页结果，不合并新旧随机 id、不重新自动开讲旧会话。旧讲题保存为可恢复记录，清掉本页绑定，新结果首题再自动开讲。此取舍已于 2026-10-25 由用户确认，产品细节见 [capture.md 第 5 节](../product/features/capture.md)。
+- 不支持 Last-Event-ID / 自动重连重放；再次 POST 是新识题。总是以完整合法帧及终态判断成功，不将心跳或若干题当作 done。
+
+客户端按 `problem` 追加、`regions` 定位替换、`done` 校验数目后，折叠出与旧接口同形的最终 `RecognitionResponse`（最新 page，完整 problems，去掉事件信封）。同一次录制的模型输出、相同题库/文字行/分类/分配器/文件存储输入下，须与旧路径逐字段相同，详见 [ai-gateway.md 6.7](ai-gateway.md)；两次真实模型调用不作为相等证明。
 
 ## 4. 讲题
 

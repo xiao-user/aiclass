@@ -160,6 +160,21 @@ app  →  features  →  shared  →  design_system / core
                     MistakeRules → MistakeRepository → 错题本 / 复习 / 首页
 ```
 
+### 6.1 整页识题事件与讲题并行（批次 B 设计，已确认，待实施）
+
+`RecognitionRepository` 保留 `Future<RecognitionResult> recognize(...)`（只补可选教材参数，传本次冻结值），新增 `Stream<RecognitionEvent> recognizePage(ProcessedImage image, {Grade? grade, TextbookEdition textbook = pep})`（不接收 single mode）。事件模型和纯折叠器放在 capture 的 `domain/recognition_event.dart`、`domain/recognition_assembler.dart`，事件/字段/顺序以 [ai-protocol.md 3.1](ai-protocol.md) 为唯一约定。成功事件顺序为 `page+ → problem* → regions → done`，失败以 `error` 终止；done 表示 regions 已发。每题分类完成后才发 `problem`，知识点为最终值；命中题库无需分类，未命中逐题分类最多并发 3 个，每次 10 秒超时及关键词兜底，严格按 index 发题。首题对象闭合、题库匹配和裁图完成即注册共享备课，与分类并行，不随流断开取消。取消 stream 订阅必须传到 Dio CancelToken，不能只停 UI；不把 Dio 类型泄露到 domain 接口。
+
+识题请求开始时保存档案 id/本次 grade/textbook 快照；创建本页各题会话时经 tutor 公开接口把这两个值作为 `tutorContextProvider` 的基础值传入，而不是临时重读当前档案覆盖。学情仍在开讲时按当前题知识点筛选并冻结，snapshot 的年级/教材必须与识题早预热相同；无档案用既有 grade7/pep 默认开讲，但识题缺 grade 就不预热。切换档案应取消旧拍题流程，不能把旧题继续写入新档案。
+
+- **远程**：复用 `SseClient.post`（body 已是 Object，可传 FormData），识题仓库负责 multipart、鉴权、45 秒字节空闲超时、错误转 `AppException`；页面不解析 SSE。page/配图下载通过已有带令牌客户端启动，但不串行堵住后面的 problem；problem 携带原 URL 即可显示、开讲，下载成功只补本地缓存路径，失败保留 URL。流结束后已需要的图片下载可由受控图片任务完成，页面离开/新流程则全部取消，不留无主下载。仅对应 pageRevision 下载成功并生成同尺寸显示图后启用框；失败不把转正坐标画回上传图。降级旧 JSON 在仓库内映射为相同事件（旧最终题目保留完整知识点，只取出框作为后补事件），UI 不分支。
+- **模拟**：`MockRecognitionRepository` 基于同一份示例最终结果生成 page/problem/regions/done，默认 page 为 null；先从 problem 隐去 region，后续 regions 补齐；所有题的知识点在 problem 中保留最终值。构造配置支持首题延迟、题间延迟、regions 延迟、在第 k 题失败/无终态 EOF、0 题、换 pageRevision 和下载失败脚本；默认首题延迟沿用现有 latency=1200 ms，题间/后补的额外延迟默认均为 0，可由测试脚本分别配置并通过可注入时钟调度（测试用假时钟），不把生产估算当模拟实测。远程/模拟/旧接口回退都交给同一折叠器和界面，禁止 mock 专用页面。
+- **控制器**：`CaptureFlowState` 增加 reading/complete/interrupted 状态（0 题失败仍 failed），与题目列表分开保存；已有 k 题仍 reading，不再用 busy 禁止切题。保存 recognitionId、lastSeq、generation、pageRevision、坐标底图就绪状态、regionsReady、部分错误、稳定 itemId→题目映射；未知总数不使用模型猜测。选中题、每题 session/scratch 绑定改用 itemId，不能用题号或题库 problem.id。第一道 problem 仅触发一次自动选中/开讲；追加、下载、补框不触发开讲。
+- **折叠规则**：本请求 seq 重复且内容相同忽略（不依赖网络会重放），重复但内容不同、缺序号/乱序、重复 itemId、非连续 index、未知 item 的框、pageRevision 不匹配、done 数量不符均作为协议错误；保留此前有效题。终态后事件不生效，主动取消不展示错误。原始远程最终快照与用户编辑后的视图分开：编辑题干后按既有逻辑重讲，旧识题流后补不得覆盖新题干，page/regions 仍属于原图，可展示但不据此推断改题的知识点。
+- **生命周期**：保留 generation 防旧回调，额外管理识题、下载订阅。reset/retake/recrop/最后一个源图持有者离开时先取消再释放源图；依赖在 await 前取出，异步回调检查 ref.mounted 与 generation，onDispose 只关已捕获句柄、不读 ref/state。状态装配计时从 clockProvider 取。流读完不取消正在讲题；切题不取消流。
+- **框后到的裁图**：现有 choose 在第一次选题时裁图，流式首次选题常无框，不能因此永远漏裁。regions 与对应底图就绪后，对已选过且无 imagePath 的题补裁一次；未选过的仍首次选中才裁。用原彩色图，按 itemId/generation 和每题裁图 in-flight 去重；只补本地 imagePath，不重开讲、不换配图 URL、不影响缓存键；关闭保存题图则不裁。无框/下载失败允许题目无整题图保存，不把整页塞进单题错题。
+
+**一致性**：折叠器另保留不含学生修改/下载状态的最终 wire 快照，与旧接口逐字段比较；客户端固定本地图片存储分配器后，还应比较完整 RecognitionResult（本地路径、page bytes/尺寸、识别信息）。随机值与 URL 在测试输入端固定，不在断言时删除。真实模型质量/首题语义完整性不由 mock 等价测试证明。
+
 ## 7. AI 内容渲染
 
 - 网关返回结构化内容块（协议见 [ai-protocol.md](ai-protocol.md)），`TutorBlockView` 按类型渲染：
