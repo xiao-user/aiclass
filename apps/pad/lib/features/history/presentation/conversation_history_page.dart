@@ -94,20 +94,21 @@ class _ConversationHistoryPageState
             title: l10n.historyEmpty,
             message: l10n.historyEmptyBody,
           )
-        : ListView(
-            children: [
-              for (final row in rows)
-                AppListTile(
-                  key: ValueKey('history-${row.id}'),
-                  selected: row.id == id,
-                  leading: const Icon(AppIcons.ai),
-                  title: MathText(row.title, maxLines: 2),
-                  subtitle: Text(
-                    '${_kind(context, row.kind)} · ${_date(row.updatedAt)}',
-                  ),
-                  onTap: () => setState(() => _selected = row.id),
+        : ListView.builder(
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              return AppListTile(
+                key: ValueKey('history-${row.id}'),
+                selected: row.id == id,
+                leading: const Icon(AppIcons.ai),
+                title: MathText(row.title, maxLines: 2),
+                subtitle: Text(
+                  '${_kind(context, row.kind)} · ${_date(row.updatedAt)}',
                 ),
-            ],
+                onTap: () => setState(() => _selected = row.id),
+              );
+            },
           );
     final chat = id == null
         ? Center(

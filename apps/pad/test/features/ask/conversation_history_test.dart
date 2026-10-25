@@ -222,6 +222,44 @@ class _SlowAsk extends _Ask {
 }
 
 void main() {
+  testWidgets('300 条会话按需构建，能滚到最后一条并点开', (tester) async {
+    final h = AppHarness(tester);
+    await h.start(size: const Size(480, 900), demoData: false);
+    try {
+      await tester.runAsync(() async {
+        for (var i = 0; i < 300; i++) {
+          await seedChat(h, 'lazy-$i', '历史问题 $i', closed: true);
+        }
+      });
+      final rows = (await tester.runAsync(() => storeRows(h)))!;
+      expect(rows, hasLength(300));
+      final last = rows.last;
+      final lastRow = find.byKey(ValueKey('history-${last.id}'));
+      h.go(AppRoutes.conversations);
+      await h.settle();
+      expect(
+        find.byType(AppListTile).evaluate().length,
+        inExclusiveRange(0, 40),
+      );
+      expect(lastRow, findsNothing);
+      await tester.scrollUntilVisible(
+        lastRow,
+        600,
+        scrollable: find.byType(Scrollable).last,
+        maxScrolls: 400,
+      );
+      expect(lastRow.hitTestable(), findsOneWidget);
+      await tester.tap(lastRow);
+      await h.settle();
+      expect(find.byKey(ValueKey('messages-${last.id}')), findsOneWidget);
+      expect(find.text('旧讲解：${last.title}'), findsOneWidget);
+      expect(find.byType(EditableText), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await h.finish();
+    }
+  });
+
   testWidgets('发送失败后重试保留同一条消息和运行编号', (tester) async {
     final ask = _FailOnceAsk();
     final h = AppHarness(tester);
