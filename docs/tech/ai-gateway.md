@@ -404,7 +404,7 @@ LineEngine.read_lines(image) -> list[TextLine]   # 每一行文字的位置和�
 
 #### 6.7.1 Harness 列表项事件（S1）
 
-`ObjectStreamParser` / `Harness.stream_object` 新增显式、默认空的 `stream_items` 字段集合；新增 `ItemDone(key, index, value)`，只对被订阅的顶层数组内**直接元素对象**触发。保留 `FieldStarted`、字符串 `FieldDelta`、整字段 `FieldDone`、`ObjectDone` 的原行为和值：最后仍交出完整 questions 数组；所有旧调用未传参数时事件序列逐项相同。嵌套 options/figure_boxes 不能误触发问题项，非对象数组项及类型错误由识题逐项校验拒绝。
+`ObjectStreamParser` / `Harness.stream_object` 新增显式、默认空的 `stream_items` 字段集合；新增 `ItemDone(key, index, value)`，只对被订阅的顶层数组的**直接元素**触发（任何 JSON 类型；`index` 是元素在数组里的原始位置，从 0 起）。保留 `FieldStarted`、字符串 `FieldDelta`、整字段 `FieldDone`、`ObjectDone` 的原行为和值：最后仍交出完整 questions 数组；所有旧调用未传参数时事件序列逐项相同。元素里嵌套的 options/figure_boxes 不触发；元素不是对象、字段类型不对，由识题的逐项校验拒绝（解析器只管切分，不管语义）。被订阅的字段如果值不是数组，按普通字段处理（只有 `FieldDone`）。
 
 扫描器为订阅数组持有字符串/escape/括号栈、原始项索引、已完成项与剩余缓冲，跨 feed 不重发、不从头扫描整个数组造成平方开销；不能数 `}` 或用正则切 JSON。保留既有 `loads` 对 LaTeX、Unicode、尾逗号的容忍，输出值须与最终 FieldDone 对应元素深相等。ItemDone 只表示局部值完成，不代表顶层有效，不在通用 Harness 内加入识题或教学策略。活动、Trace、Usage、预算、模型 aclosing 与旧 stream_object 一致，仍无工具和整对象修复。
 

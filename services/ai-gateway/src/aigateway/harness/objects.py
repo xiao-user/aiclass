@@ -43,13 +43,22 @@ class FieldDone:
 
 
 @dataclass(frozen=True)
+class ItemDone:
+    """被订阅的顶层数组的一个直接元素读完。"""
+
+    key: str
+    index: int
+    value: Any
+
+
+@dataclass(frozen=True)
 class ObjectDone:
     """对象的 `}` 到了。"""
 
     value: dict[str, Any]
 
 
-ObjectEvent = FieldStarted | FieldDelta | FieldDone | ObjectDone
+ObjectEvent = FieldStarted | FieldDelta | FieldDone | ItemDone | ObjectDone
 
 
 class _State(Enum):
@@ -59,6 +68,9 @@ class _State(Enum):
     COLON = auto()
     VALUE = auto()
     STREAM = auto()  # 正在逐段交出一个文字字段
+    ITEMS = auto()  # 数组开头或逗号之后：等下一个直接元素（也容忍尾逗号）
+    ITEM = auto()
+    ITEM_END = auto()  # 元素已经交出，只能接逗号或数组结尾
     DONE = auto()
 
 
@@ -182,14 +194,25 @@ def _value_end(buf: str, start: int) -> int:
 class ObjectStreamParser:
     """`feed()` 收一段文字，返回这一段带来的事件；`closed` 为真表示对象已经写完。"""
 
-    def __init__(self, stream_strings: Collection[str] = ()) -> None:
+    def __init__(
+        self, stream_strings: Collection[str] = (), stream_items: Collection[str] = ()
+    ) -> None:
         self._stream = frozenset(stream_strings)
+        self._stream_items = frozenset(stream_items)
+        if self._stream & self._stream_items:
+            raise ValueError("stream_strings and stream_items must not overlap")
         self._buf = ""
         self._pos = 0
         self._state = _State.SEEK
         self._key = ""
         self._fields: dict[str, Any] = {}
         self._text: list[str] = []
+        self._items: list[Any] = []
+        self._item_text: list[str] = []
+        self._item_stack: list[str] = []
+        self._item_string = False
+        self._item_escaped = False
+        self._item_scalar = False
 
     @property
     def closed(self) -> bool:
@@ -259,6 +282,11 @@ class ObjectStreamParser:
         if state is _State.VALUE:
             if not self._skip(_SPACE):
                 return False
+            if buf[self._pos] == "[" and self._key in self._stream_items:
+                self._pos += 1
+                self._items = []
+                self._state = _State.ITEMS
+                return True
             if buf[self._pos] == '"' and self._key in self._stream:
                 self._pos += 1
                 self._text = []
@@ -273,7 +301,70 @@ class ObjectStreamParser:
             return True
         if state is _State.STREAM:
             return self._stream_string(events)
+        if state in (_State.ITEMS, _State.ITEM_END):
+            if not self._skip(_SPACE):
+                return False
+            char = buf[self._pos]
+            if char == "]":
+                self._pos += 1
+                self._finish_field(self._items, events)
+                return True
+            if state is _State.ITEM_END:
+                if char != ",":
+                    raise ValueError(f"expected ',' or ']' after array item, got {char!r}")
+                self._pos += 1
+                self._state = _State.ITEMS
+                return True
+            if char == ",":
+                raise ValueError("expected an array item, got ','")
+            self._item_text = []
+            self._item_stack = []
+            self._item_string = self._item_escaped = False
+            self._item_scalar = char not in '{["'
+            self._state = _State.ITEM
+            return True
+        if state is _State.ITEM:
+            return self._stream_item(events)
         return False
+
+    def _stream_item(self, events: list[ObjectEvent]) -> bool:
+        """只扫描新到的字符；已消费的原文另存，feed 截断缓冲不会丢失扫描状态。"""
+        while self._pos < len(self._buf):
+            char = self._buf[self._pos]
+            if self._item_scalar and char in _SCALAR_END:
+                self._finish_item(events)
+                return True  # 分隔符留给 ITEM_END
+            self._item_text.append(char)
+            self._pos += 1
+            if self._item_string:
+                if self._item_escaped:
+                    self._item_escaped = False
+                elif char == "\\":
+                    self._item_escaped = True
+                elif char == '"':
+                    self._item_string = False
+                    if not self._item_stack:
+                        self._finish_item(events)
+                        return True
+            elif char == '"':
+                self._item_string = True
+            elif char in "{[":
+                self._item_stack.append(char)
+            elif char in "}]":
+                opening = "{" if char == "}" else "["
+                if not self._item_stack or self._item_stack.pop() != opening:
+                    raise ValueError(f"unexpected bracket in array item: {char!r}")
+                if not self._item_stack:
+                    self._finish_item(events)
+                    return True
+        return False
+
+    def _finish_item(self, events: list[ObjectEvent]) -> None:
+        value = loads("".join(self._item_text))
+        events.append(ItemDone(self._key, len(self._items), value))
+        self._items.append(value)
+        self._item_text = []
+        self._state = _State.ITEM_END
 
     def _finish_field(self, value: Any, events: list[ObjectEvent]) -> None:
         self._fields[self._key] = value

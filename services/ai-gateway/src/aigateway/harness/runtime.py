@@ -129,10 +129,12 @@ class Harness:
         data: In,
         *,
         stream_strings: Collection[str] = (),
+        stream_items: Collection[str] = (),
         trace: Trace | None = None,
     ) -> AsyncIterator[ObjectEvent]:
         """结构化输出的流式读取：每个字段一写完就交出（`FieldDone`），`stream_strings` 里的文字字段
         还逐段交出（`FieldDelta`），不等整个对象写完。提示、预算、活动、追踪和 `run()` 一样。
+        `stream_items` 里的顶层数组还逐项交出（`ItemDone`）。
 
         不带工具，也不做修复重试：输出不合格就抛错（`SkillError`）或只交出读到的那些字段，
         由调用方决定怎么办——学生正在等，重写一遍的代价比降级大。对象合不合格（字段缺不缺、
@@ -149,7 +151,7 @@ class Harness:
             json_mode=True,
             reasoning_effort=skill.reasoning_effort,
         )
-        parser = ObjectStreamParser(stream_strings)
+        parser = ObjectStreamParser(stream_strings, stream_items)
         closed = False
         try:
             with activity(skill.name, "model"), trace.span("model", model.name) as span:

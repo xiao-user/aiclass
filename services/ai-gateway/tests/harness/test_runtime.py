@@ -300,6 +300,19 @@ async def test_stream_object_raises_skill_error_on_a_malformed_object():
         _ = [event async for event in harness_with(model).stream_object(SOLVE, "q")]
 
 
+@pytest.mark.parametrize("size", [1, 2, 3, 5, 7, 1000])
+async def test_stream_object_default_events_match_legacy_sequence(size):
+    from aigateway.harness.objects import FieldDone, FieldStarted, ObjectDone
+
+    model = ScriptedModel([ScriptedReply(text='{"questions":[{"x":1},2]}', chunk_size=size)])
+    events = [event async for event in harness_with(model).stream_object(SOLVE, "q")]
+    assert events == [
+        FieldStarted("questions"),
+        FieldDone("questions", [{"x": 1}, 2]),
+        ObjectDone({"questions": [{"x": 1}, 2]}),
+    ]
+
+
 @pytest.mark.parametrize("streaming", [False, True])
 @pytest.mark.parametrize("first_chunk_ms", [None, 0, 17.5])
 async def test_skill_usage_logs_name_and_optional_provider_timing(
@@ -393,3 +406,103 @@ async def test_interleaved_skill_streams_keep_their_own_usage_context(tmp_path):
         pass
     items = [json.loads(line) for line in next(tmp_path.glob("*.jsonl")).read_text().splitlines()]
     assert [item["skill"] for item in items] == ["test.first", "test.second"]
+
+
+class GatedItemModel(ScriptedModel):
+    """逐字符的 ScriptedModel：首项以后停住，记录上游是否真的关闭。"""
+
+    def __init__(self):
+        self.first = '{"questions":[{"x":1}'
+        super().__init__(
+            [ScriptedReply(text=self.first + ',{"x":2}]}', chunk_size=1, usage=Usage(12, 8))]
+        )
+        self.release = asyncio.Event()
+        self.stopped = asyncio.Event()
+        self.characters = 0
+        self.finished = False
+
+    async def stream(self, request):
+        from contextlib import aclosing
+
+        from aigateway.harness.models import TextDelta
+
+        try:
+            async with aclosing(super().stream(request)) as upstream:
+                async for chunk in upstream:
+                    if isinstance(chunk, TextDelta):
+                        if self.characters == len(self.first):
+                            await self.release.wait()
+                        self.characters += len(chunk.text)
+                    yield chunk
+            self.finished = True
+        finally:
+            self.stopped.set()
+
+
+async def test_stream_object_hands_over_items_before_model_finishes_and_records_skill(tmp_path):
+    from aigateway.harness.objects import FieldDone, FieldStarted, ItemDone, ObjectDone
+
+    model = GatedItemModel()
+    meter = UsageMeter(tmp_path)
+    harness = Harness(ModelRouter({Tier.reasoning: [model]}, meter=meter), ToolRegistry())
+    trace = Trace("caller.trace")
+    stream = harness.stream_object(SOLVE, "q", stream_items=("questions",), trace=trace)
+    try:
+        first = await asyncio.wait_for(anext(stream), timeout=1)
+        item = await asyncio.wait_for(anext(stream), timeout=1)
+        assert [first, item] == [FieldStarted("questions"), ItemDone("questions", 0, {"x": 1})]
+        assert model.characters == len(model.first)
+        assert not model.release.is_set() and not model.finished
+        assert skill_name.get() == "-"
+        model.release.set()
+        rest = [event async for event in stream]
+    finally:
+        await stream.aclose()
+    assert rest == [
+        ItemDone("questions", 1, {"x": 2}),
+        FieldDone("questions", [{"x": 1}, {"x": 2}]),
+        ObjectDone({"questions": [{"x": 1}, {"x": 2}]}),
+    ]
+    assert model.finished and model.stopped.is_set()
+    assert trace.outcome == "ok"
+    span = next(s for s in trace.spans if s.kind == "model")
+    assert span.attrs["tokens"] == [12, 8]
+    item = json.loads(next(tmp_path.glob("*.jsonl")).read_text())
+    assert item["skill"] == SOLVE.name
+    assert item["in"] == 12 and item["out"] == 8
+    assert skill_name.get() == "-"
+
+
+async def test_closing_item_stream_stops_upstream_before_remaining_items():
+    from aigateway.harness.objects import FieldStarted, ItemDone
+
+    model = GatedItemModel()
+    trace = Trace("caller.trace")
+    stream = harness_with(model).stream_object(SOLVE, "q", stream_items=("questions",), trace=trace)
+    try:
+        assert await asyncio.wait_for(anext(stream), timeout=1) == FieldStarted("questions")
+        assert await asyncio.wait_for(anext(stream), timeout=1) == ItemDone(
+            "questions", 0, {"x": 1}
+        )
+    finally:
+        await stream.aclose()
+    await asyncio.wait_for(model.stopped.wait(), timeout=1)
+    assert model.characters == len(model.first)
+    assert not model.release.is_set() and not model.finished
+    assert trace.outcome == "closed"
+    assert skill_name.get() == "-"
+
+
+async def test_stream_object_bad_item_is_skill_error_before_array_finishes():
+    from aigateway.harness.objects import FieldStarted
+
+    # 没有数组结尾；解析器必须在坏元素闭合的那一片报错。
+    model = ScriptedModel([ScriptedReply(text='{"questions":[{"x":}', chunk_size=1)])
+    trace = Trace("caller.trace")
+    stream = harness_with(model).stream_object(SOLVE, "q", stream_items=("questions",), trace=trace)
+    assert await anext(stream) == FieldStarted("questions")
+    with pytest.raises(SkillError, match=r"test\.solve: invalid output") as caught:
+        await anext(stream)
+    assert isinstance(caught.value.__cause__, ValueError)
+    assert trace.outcome.startswith("error:")
+    assert skill_name.get() == "-"
