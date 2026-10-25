@@ -1,5 +1,5 @@
 """识题流水线（docs/tech/ai-gateway.md §6）：
-解码 → 版面与文字（引擎）→ 切题 → 结构化 → 知识点 → 题库 → 裁图 → 响应。
+解码 → 版面与文字（引擎）→ 切题 → 结构化 → 题库与裁图 → 单题预热 → 未命中题分类 → 响应。
 """
 
 from __future__ import annotations
@@ -334,11 +334,7 @@ class RecognitionService:
             page_info = PageImage(url=FileStore.url(file_id), width=width, height=height)
 
         drafts = extraction.drafts
-        knowledge = await self._classify([d.stem for d in drafts])
-        problems = [
-            self._to_problem(draft, page, grade, ids)
-            for draft, ids in zip(drafts, knowledge, strict=True)
-        ]
+        problems = [self._to_problem(draft, page, grade, []) for draft in drafts]
         log.info(
             "recognized %d problems (engine=%s, mode=%s, rectified=%s)",
             len(problems),
@@ -354,6 +350,11 @@ class RecognitionService:
             and len(problems) == 1
         ):
             self._prefetch(problems[0], grade)
+        # 命中题库的知识点已校对；未命中题的分类与后台备课并行，按原位置回填。
+        missing = [i for i, problem in enumerate(problems) if not problem.bank_hit]
+        knowledge = await self._classify([drafts[i].stem for i in missing])
+        for index, ids in zip(missing, knowledge, strict=True):
+            problems[index] = problems[index].model_copy(update={"knowledge_point_ids": ids})
         return RecognitionResponse(problems=problems, page=page_info)
 
     def _to_problem(
