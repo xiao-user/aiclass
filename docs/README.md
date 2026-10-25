@@ -31,7 +31,7 @@
   - [首页](product/features/home.md)
   - [拍题与文档扫描](product/features/capture.md)
   - [引导讲题](product/features/tutor.md)
-  - [答疑：问 AI 一个问题](product/features/ask.md)（定稿，还没实现）
+  - [答疑：问 AI 一个问题](product/features/ask.md)（已实现，2026-10-18）
   - [错题本](product/features/mistakes.md)
   - [间隔复习](product/features/review.md)
   - [练习（含 AI 精准推题）](product/features/practice.md)
@@ -45,7 +45,7 @@
 - [tech/architecture.md](tech/architecture.md)：客户端架构、目录结构、分层规则、各模块约定
 - [tech/ai-protocol.md](tech/ai-protocol.md)：AI 网关接口、流式事件协议、结构化内容块
 - [tech/ai-gateway.md](tech/ai-gateway.md)：AI 网关的实现：通用 AI 运行时（harness）、讲题引擎、识题流水线、方案评估
-- [tech/ask-agent.md](tech/ask-agent.md)：答疑 Agent 的技术设计（定稿，还没实现）：怎么接到运行时、一回合、底线、协议增量、评测
+- [tech/ask-agent.md](tech/ask-agent.md)：答疑 Agent 的设计记录（2026-10-18 已实现，现行设计见 [learning-agent-runtime.md](tech/learning-agent-runtime.md) 第 6 节）：怎么接到运行时、一回合、底线、协议增量、评测
 - [tech/question-bank.md](tech/question-bank.md)：题库：开源题库评估、导入规则、文件格式、检索规则、版权
 - [tech/textbook-catalog.md](tech/textbook-catalog.md)：人教版旧版 / 2022 课标修订系列的教材目录核对记录、来源可信度、31 个知识点的旧 / 新对照、待补材料；数据草稿在 `apps/pad/assets/data/textbooks/`
 - [tech/ai-evals.md](tech/ai-evals.md)：AI 质量评测：怎么量模型讲得对不对，当前基线
