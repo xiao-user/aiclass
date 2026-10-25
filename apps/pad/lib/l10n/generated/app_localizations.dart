@@ -4346,6 +4346,60 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'正在删除'**
   String get historyDeleting;
+
+  /// 整页仍在读取，已到题目数量
+  ///
+  /// In zh, this message translates to:
+  /// **'已读出 {count} 道题，还在读后面的题…'**
+  String solveReadingMore(int count);
+
+  /// 整页读取中断，保留已读题目
+  ///
+  /// In zh, this message translates to:
+  /// **'已读出 {count} 道题，后面的题没读完'**
+  String solveReadInterrupted(int count);
+
+  /// 重新识别整页的文字操作和确认标题
+  ///
+  /// In zh, this message translates to:
+  /// **'重试整页'**
+  String get solveRetryPage;
+
+  /// 整页重新识别的确认说明
+  ///
+  /// In zh, this message translates to:
+  /// **'重试会重新识别整页，当前讲题和草稿会保留在记录里。'**
+  String get solveRetryPageConfirm;
+
+  /// 整页重新识别进行中
+  ///
+  /// In zh, this message translates to:
+  /// **'正在重新识别整页…'**
+  String get solveRetryingPage;
+
+  /// 等待首段讲解时的思考邀请
+  ///
+  /// In zh, this message translates to:
+  /// **'先自己想一想，可以在草稿纸上试一试'**
+  String get solveThinkWhilePreparing;
+
+  /// 思考邀请中的草稿纸入口
+  ///
+  /// In zh, this message translates to:
+  /// **'打开草稿纸'**
+  String get solveOpenScratchpad;
+
+  /// 草稿纸邀请入口的读屏标签
+  ///
+  /// In zh, this message translates to:
+  /// **'打开当前题的草稿纸'**
+  String get solveOpenScratchpadSemantics;
+
+  /// 整页图下载失败，不影响选题讲题
+  ///
+  /// In zh, this message translates to:
+  /// **'整页图没能加载，可以先从题号选题'**
+  String get solvePageImageUnavailable;
 }
 
 class _AppLocalizationsDelegate

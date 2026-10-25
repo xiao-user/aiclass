@@ -13,7 +13,6 @@ import '../../../core/utils/clock.dart';
 import '../../../core/utils/ids.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
-import '../../../shared/data/profile_repository.dart';
 import '../../../shared/ink/scratchpad_layer.dart';
 import '../../mistakes/mistakes.dart';
 import '../../review/review.dart';
@@ -67,6 +66,9 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
 
   /// 已经让网关备过课的题（后一题）。
   final _prefetched = <int>{};
+  final _replied = <int>{};
+  int _bindingGeneration = 0;
+  bool _pageRetryFailed = false;
 
   /// 草稿纸弹层开着没有：放在这里，旋转、窗口尺寸切换（页面结构跟着变）时不丢。
   bool _scratchOpen = false;
@@ -95,9 +97,44 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
   }
 
   void _onFlowChanged(CaptureFlowState? previous, CaptureFlowState next) {
-    // 识别结果刚出来：第 1 题自动选中，马上开讲
+    if (previous != null && next.resultEpoch > previous.resultEpoch) {
+      _bindingGeneration++;
+      for (final scratch in _scratches.values) {
+        scratch.dispose();
+      }
+      setState(() {
+        _sessionIds.clear();
+        _scratches.clear();
+        _starting.clear();
+        _saved.clear();
+        _prefetched.clear();
+        _replied.clear();
+        _selected = 0;
+        _scratchOpen = false;
+        _pageRetryFailed = false;
+      });
+      if (next.recognized.isNotEmpty) unawaited(_ensureSession(0));
+      return;
+    }
+    // 首题自动开讲；后到的题只追加，不改变当前会话和选中。
     if (next.recognized.isNotEmpty && (previous?.recognized.isEmpty ?? true)) {
       _startSelected();
+    }
+    if (next.recognized.length > (previous?.recognized.length ?? 0)) {
+      _prefetchReady();
+    }
+    for (final entry in _sessionIds.entries) {
+      final i = entry.key;
+      if (i >= next.recognized.length) continue;
+      final path = next.recognized[i].problem.imagePath;
+      final oldPath = previous != null && i < previous.recognized.length
+          ? previous.recognized[i].problem.imagePath
+          : null;
+      if (oldPath == null && path != null) {
+        ref
+            .read(tutorControllerProvider(entry.value).notifier)
+            .attachProblemImage(path);
+      }
     }
   }
 
@@ -129,34 +166,79 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
   Future<void> _ensureSession(int index) async {
     if (_sessionIds.containsKey(index) || !_starting.add(index)) return;
     // await 之后页面可能已关闭，ref 就不能再用了，所以先取好
+    final generation = _bindingGeneration;
     final flow = ref.read(captureFlowProvider.notifier);
     final store = ref.read(tutorSessionRepositoryProvider);
     final analytics = ref.read(analyticsProvider);
     try {
       // 整页第一次选中这道题：从整页里裁出它的图，错题本保存、复习时看
       final chosen = await flow.choose(index);
-      if (!mounted || chosen == null) return;
+      if (!mounted || generation != _bindingGeneration || chosen == null) {
+        return;
+      }
       final session = await store.create(chosen.problem);
-      if (!mounted) return;
+      if (!mounted || generation != _bindingGeneration) return;
       analytics.track('capture_to_tutor', {'problem_id': chosen.problem.id});
       setState(() {
         _sessionIds[index] = session.id;
         _scratches[index] = SessionScratch(store, session.id);
       });
+      // choose/create 等待期间可能刚好完成了补裁。
+      final latest = ref.read(captureFlowProvider).recognized;
+      final path = index < latest.length
+          ? latest[index].problem.imagePath
+          : null;
+      if (path != null) {
+        // 先让页面订阅新会话，避免仅 read 的 autoDispose 控制器在下一帧前销毁。
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              generation != _bindingGeneration ||
+              _sessionIds[index] != session.id) {
+            return;
+          }
+          ref
+              .read(tutorControllerProvider(session.id).notifier)
+              .attachProblemImage(path);
+        });
+      }
     } finally {
-      _starting.remove(index);
+      if (generation == _bindingGeneration) _starting.remove(index);
     }
   }
 
-  /// 第 [index] 道题的第一条 AI 内容到了：悄悄让网关给下一题备课，学生做这道题的几分钟里
-  /// 下一题的课就备好了。失败不提示、不影响讲题。
-  void _prefetchAfter(int index) {
-    final next = index + 1;
-    final problems = ref.read(captureFlowProvider).recognized;
-    if (next >= problems.length || !_prefetched.add(next)) return;
-    final grade = ref.read(currentProfileProvider)?.grade;
+  /// 仅当前一题首段已到时备下一题；下一题晚到也补一次。
+  void _prefetchReady() {
+    final flow = ref.read(captureFlowProvider);
+    final grade = flow.grade;
     if (grade == null) return;
-    ref.read(prepareTutorProvider)(problems[next].problem, grade);
+    for (var k = 1; k < flow.recognized.length; k++) {
+      if (_replied.contains(k - 1) && _prefetched.add(k)) {
+        ref.read(prepareTutorProvider)(flow.recognized[k].problem, grade);
+      }
+    }
+  }
+
+  Future<void> _retryPage() async {
+    final l10n = context.l10n;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: l10n.solveRetryPage,
+      message: l10n.solveRetryPageConfirm,
+      confirmLabel: l10n.solveRetryPage,
+      cancelLabel: l10n.commonCancel,
+    );
+    if (!confirmed || !mounted) return;
+    final flow = ref.read(captureFlowProvider);
+    if (flow.retryingPage ||
+        flow.streamStatus != CaptureStreamStatus.interrupted) {
+      return;
+    }
+    for (final id in _sessionIds.values) {
+      ref.read(tutorControllerProvider(id).notifier).stop();
+    }
+    setState(() => _pageRetryFailed = false);
+    final success = await ref.read(captureFlowProvider.notifier).retryPage();
+    if (mounted) setState(() => _pageRetryFailed = !success);
   }
 
   /// 改识别出的题干：原来那次讲题标为已结束，用改好的题目重新开讲。
@@ -386,7 +468,17 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
           bottomPadding: wide ? AppSpacing.xxl : AppSizes.fabClearance,
           onEdit: () => _edit(index),
           onSave: () => _saveMistake(index),
-          onReply: () => _prefetchAfter(index),
+          scratchOpen: index == selected && _scratchOpen,
+          onOpenScratchpad: _scratches.containsKey(index)
+              ? () => setState(() => _scratchOpen = true)
+              : null,
+          onReply: () {
+            if (ref.read(captureFlowProvider).resultEpoch != flow.resultEpoch) {
+              return;
+            }
+            _replied.add(index);
+            _prefetchReady();
+          },
         ),
       );
       footer = _PaneStack(
@@ -398,6 +490,10 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
           return _FooterPane(
             key: ValueKey('footer-$index-${_sessionIds[index]}'),
             sessionId: _sessionIds[index]!,
+            streamStatus: next == null ? flow.streamStatus : null,
+            count: problems.length,
+            retryingPage: flow.retryingPage,
+            onRetryPage: _retryPage,
             nextLabel: next == null ? null : l10n.solveNextQuestion,
             nextIcon: next == null ? AppIcons.camera : AppIcons.arrowForward,
             onNext: next == null
@@ -439,6 +535,28 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (flow.streamStatus == CaptureStreamStatus.interrupted)
+            Semantics(
+              liveRegion: true,
+              child: AppCallout.banner(
+                tone: AppTone.hint,
+                message: flow.retryingPage
+                    ? l10n.solveRetryingPage
+                    : _pageRetryFailed && flow.error != null
+                    ? l10n.errorMessage(flow.error!)
+                    : l10n.solveReadInterrupted(problems.length),
+                actionLabel: flow.retryingPage ? null : l10n.solveRetryPage,
+                onAction: flow.retryingPage ? null : _retryPage,
+              ),
+            ),
+          if (flow.pageImageStatus == CapturePageImageStatus.failed)
+            AppCallout.banner(
+              tone: AppTone.hint,
+              message: l10n.solvePageImageUnavailable,
+              actionLabel: l10n.commonRetry,
+              onAction: () =>
+                  ref.read(captureFlowProvider.notifier).retryPageImage(),
+            ),
           ?qualityBanner,
           Expanded(
             child: scratchpad(
@@ -478,6 +596,28 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (flow.streamStatus == CaptureStreamStatus.interrupted)
+            Semantics(
+              liveRegion: true,
+              child: AppCallout.banner(
+                tone: AppTone.hint,
+                message: flow.retryingPage
+                    ? l10n.solveRetryingPage
+                    : _pageRetryFailed && flow.error != null
+                    ? l10n.errorMessage(flow.error!)
+                    : l10n.solveReadInterrupted(problems.length),
+                actionLabel: flow.retryingPage ? null : l10n.solveRetryPage,
+                onAction: flow.retryingPage ? null : _retryPage,
+              ),
+            ),
+          if (flow.pageImageStatus == CapturePageImageStatus.failed)
+            AppCallout.banner(
+              tone: AppTone.hint,
+              message: l10n.solvePageImageUnavailable,
+              actionLabel: l10n.commonRetry,
+              onAction: () =>
+                  ref.read(captureFlowProvider.notifier).retryPageImage(),
+            ),
           ?qualityBanner,
           Expanded(
             child: scratchpad(
@@ -519,6 +659,7 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
 
     final questionTabs = recognized
         ? AppQuestionTabs(
+            key: ValueKey(flow.resultEpoch),
             tabs: [
               for (var i = 0; i < problems.length; i++)
                 QuestionTab(
@@ -535,16 +676,43 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
           )
         : null;
 
+    final Widget? questionHeader;
+    if (questionTabs == null) {
+      questionHeader = null;
+    } else if (flow.streamStatus != CaptureStreamStatus.reading) {
+      questionHeader = questionTabs;
+    } else if (context.windowSize.isCompact) {
+      questionHeader = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          questionTabs,
+          const SizedBox(height: AppSpacing.xs),
+          _ReadingNote(count: problems.length),
+        ],
+      );
+    } else {
+      questionHeader = Row(
+        children: [
+          Expanded(child: questionTabs),
+          const SizedBox(width: AppSpacing.s),
+          Flexible(
+            child: _ReadingNote(count: problems.length, singleLine: true),
+          ),
+        ],
+      );
+    }
+
     return TutorResponseOverlay(
       sessionId: activeId,
+      held: _scratchOpen,
       onSend: () {
         if (_scratchOpen) setState(() => _scratchOpen = false);
       },
       child: AppStudyLayout(
         // 顶栏的标题位置是题号条：识别出几道题就有几个胶囊
         background: const ThinkingBackground(),
-        title: context.windowSize.isCompact ? null : questionTabs,
-        bottom: context.windowSize.isCompact ? questionTabs : null,
+        title: context.windowSize.isCompact ? null : questionHeader,
+        bottom: context.windowSize.isCompact ? questionHeader : null,
         leading: back,
         actions: [
           if (flow.canRetake)
@@ -560,7 +728,10 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
                 icon: AppIcons.camera,
                 label: l10n.solveRetake,
               ),
-          if (flow.mode == CaptureMode.page && recognized)
+          if (flow.mode == CaptureMode.page &&
+              recognized &&
+              flow.streamStatus != CaptureStreamStatus.reading &&
+              flow.streamStatus != CaptureStreamStatus.interrupted)
             if (context.windowSize.isCompact)
               AppIconButton(
                 onPressed: _recrop,
@@ -710,6 +881,8 @@ class _DialoguePane extends ConsumerWidget {
     required this.onEdit,
     required this.onSave,
     required this.onReply,
+    required this.scratchOpen,
+    required this.onOpenScratchpad,
   });
 
   /// 会话还没建好（刚选中）时为空：只有识别结果卡。
@@ -725,9 +898,10 @@ class _DialoguePane extends ConsumerWidget {
 
   /// 这道题的第一条 AI 内容到了。
   final VoidCallback onReply;
+  final bool scratchOpen;
+  final VoidCallback? onOpenScratchpad;
 
-  static bool _hasReply(TutorViewState? vm) =>
-      vm?.session?.turns.any((turn) => turn.blocks.isNotEmpty) ?? false;
+  static bool _hasReply(TutorViewState? vm) => vm?.session?.hasReply ?? false;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -735,8 +909,10 @@ class _DialoguePane extends ConsumerWidget {
     var phase = TutorPhase.understand;
     TutorProgress? progress;
     var autoSaved = false;
+    TutorViewState? vm;
     if (id != null) {
       final provider = tutorControllerProvider(id);
+      vm = ref.watch(provider);
       ref.listen(provider, (previous, next) {
         if (active) reactToTutorChange(context, previous, next);
         if (!_hasReply(previous) && _hasReply(next)) onReply();
@@ -768,6 +944,15 @@ class _DialoguePane extends ConsumerWidget {
         Expanded(
           child: TutorDialogueList(
             sessionId: id,
+            trailing:
+                !scratchOpen &&
+                    !_hasReply(vm) &&
+                    vm?.error == null &&
+                    !(vm?.session?.abandoned ?? false) &&
+                    vm?.session?.outcome == null &&
+                    !(vm?.session?.turns.lastOrNull?.interrupted ?? false)
+                ? _ThinkInvitation(onOpen: onOpenScratchpad)
+                : null,
             bottomPadding: bottomPadding,
             header: RecognitionCard(
               recognized: recognized,
@@ -788,6 +973,10 @@ class _FooterPane extends StatelessWidget {
     super.key,
     required this.sessionId,
     required this.nextLabel,
+    required this.streamStatus,
+    required this.count,
+    required this.retryingPage,
+    required this.onRetryPage,
     required this.nextIcon,
     required this.onNext,
     required this.onHome,
@@ -797,6 +986,10 @@ class _FooterPane extends StatelessWidget {
 
   final String sessionId;
   final String? nextLabel;
+  final CaptureStreamStatus? streamStatus;
+  final int count;
+  final bool retryingPage;
+  final VoidCallback onRetryPage;
   final IconData nextIcon;
   final VoidCallback onNext;
   final VoidCallback onHome;
@@ -811,11 +1004,86 @@ class _FooterPane extends StatelessWidget {
       onHome: onHome,
       onNextProblem: onNext,
       nextLabel: nextLabel,
+      pendingNote: streamStatus == CaptureStreamStatus.reading
+          ? _ReadingNote(count: count)
+          : streamStatus == CaptureStreamStatus.interrupted
+          ? Semantics(
+              liveRegion: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    retryingPage
+                        ? context.l10n.solveRetryingPage
+                        : context.l10n.solveReadInterrupted(count),
+                  ),
+                  if (!retryingPage)
+                    AppButton.text(
+                      label: context.l10n.solveRetryPage,
+                      onPressed: onRetryPage,
+                    ),
+                ],
+              ),
+            )
+          : null,
       nextIcon: nextIcon,
       endedPanel: _EndedPanel(onRestart: onRestart),
       onSend: onSend,
     );
   }
+}
+
+class _ReadingNote extends StatelessWidget {
+  const _ReadingNote({required this.count, this.singleLine = false});
+  final int count;
+  final bool singleLine;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      context.l10n.solveReadingMore(count),
+      maxLines: singleLine ? 1 : null,
+      overflow: singleLine ? TextOverflow.ellipsis : null,
+      style: context.textStyles.labelMedium?.copyWith(
+        color: context.colors.onSurfaceVariant,
+      ),
+    ),
+  );
+}
+
+class _ThinkInvitation extends StatelessWidget {
+  const _ThinkInvitation({required this.onOpen});
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        context.l10n.solveThinkWhilePreparing,
+        style: context.textStyles.bodyMedium?.copyWith(
+          color: context.colors.onSurfaceVariant,
+        ),
+      ),
+      if (onOpen != null) ...[
+        const SizedBox(height: AppSpacing.s),
+        Semantics(
+          container: true,
+          button: true,
+          label: context.l10n.solveOpenScratchpadSemantics,
+          onTap: onOpen,
+          excludeSemantics: true,
+          child: AppButton.text(
+            label: context.l10n.solveOpenScratchpad,
+            icon: AppIcons.edit,
+            onPressed: onOpen,
+          ),
+        ),
+      ],
+    ],
+  );
 }
 
 class _EndedPanel extends StatelessWidget {

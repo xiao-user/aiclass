@@ -160,7 +160,7 @@ app  →  features  →  shared  →  design_system / core
                     MistakeRules → MistakeRepository → 错题本 / 复习 / 首页
 ```
 
-### 6.1 整页识题事件与讲题并行（批次 B 设计，已确认，待实施）
+### 6.1 整页识题事件与讲题并行（批次 B 设计，已确认，已实施）
 
 `RecognitionRepository` 保留 `Future<RecognitionResult> recognize(...)`（只补可选教材参数，传本次冻结值），新增 `Stream<RecognitionEvent> recognizePage(ProcessedImage image, {Grade? grade, TextbookEdition textbook = pep})`（不接收 single mode）。事件模型和纯折叠器放在 capture 的 `domain/recognition_event.dart`、`domain/recognition_assembler.dart`，事件/字段/顺序以 [ai-protocol.md 3.1](ai-protocol.md) 为唯一约定。成功事件顺序为 `page+ → problem* → regions → done`，失败以 `error` 终止；done 表示 regions 已发。每题分类完成后才发 `problem`，知识点为最终值；命中题库无需分类，未命中逐题分类最多并发 3 个，每次 10 秒超时及关键词兜底，严格按 index 发题。首题对象闭合、题库匹配和裁图完成即注册共享备课，与分类并行，不随流断开取消。取消 stream 订阅必须传到 Dio CancelToken，不能只停 UI；不把 Dio 类型泄露到 domain 接口。
 

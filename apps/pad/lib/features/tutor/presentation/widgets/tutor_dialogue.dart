@@ -19,12 +19,14 @@ class TutorDialogueList extends ConsumerWidget {
     super.key,
     required this.sessionId,
     this.header,
+    this.trailing,
     this.bottomPadding = AppSpacing.xxl,
     this.padding,
   });
 
   final String? sessionId;
   final Widget? header;
+  final Widget? trailing;
 
   /// 列表底部留多少空，见 [DialogueView.bottomPadding]。
   final double bottomPadding;
@@ -37,6 +39,7 @@ class TutorDialogueList extends ConsumerWidget {
       return DialogueView(
         turns: const [],
         header: header,
+        trailing: trailing,
         bottomPadding: bottomPadding,
         padding: padding,
       );
@@ -48,6 +51,7 @@ class TutorDialogueList extends ConsumerWidget {
       return DialogueView(
         turns: const [],
         header: header,
+        trailing: trailing,
         bottomPadding: bottomPadding,
         padding: padding,
       );
@@ -58,6 +62,7 @@ class TutorDialogueList extends ConsumerWidget {
       activities: vm.activities,
       responding: vm.responding,
       header: header,
+      trailing: trailing,
       bottomPadding: bottomPadding,
       padding: padding,
     );
@@ -76,6 +81,7 @@ class TutorFooter extends ConsumerWidget {
     required this.onHome,
     required this.onNextProblem,
     this.nextLabel,
+    this.pendingNote,
     this.homeLabel,
     this.showHome = true,
     this.nextIcon = AppIcons.camera,
@@ -92,6 +98,7 @@ class TutorFooter extends ConsumerWidget {
   /// 结束卡的主按钮（默认"再拍一道"）。
   final VoidCallback onNextProblem;
   final String? nextLabel;
+  final Widget? pendingNote;
   final String? homeLabel;
   final bool showHome;
   final IconData nextIcon;
@@ -157,6 +164,7 @@ class TutorFooter extends ConsumerWidget {
             onHome: onHome,
             onNextProblem: onNextProblem,
             nextLabel: nextLabel,
+            pendingNote: pendingNote,
             homeLabel: homeLabel,
             showHome: showHome,
             nextIcon: nextIcon,

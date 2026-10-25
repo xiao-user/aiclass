@@ -65,8 +65,7 @@ class _AppQuestionTabsState extends State<AppQuestionTabs> {
   void didUpdateWidget(AppQuestionTabs oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncKeys();
-    if (oldWidget.selected != widget.selected ||
-        oldWidget.tabs.length != widget.tabs.length) {
+    if (oldWidget.selected != widget.selected) {
       _revealSelected(animate: true);
     }
   }
@@ -155,6 +154,25 @@ class _Tab extends StatelessWidget {
       foreground = scheme.onSurfaceVariant;
     }
 
+    final label = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (tab.done) ...[
+          Icon(AppIcons.check, size: AppIconSizes.s, color: foreground),
+          const SizedBox(width: AppSpacing.xs),
+        ],
+        Text(
+          selected ? tab.selectedLabel : tab.label,
+          maxLines: 1,
+          style: context.textStyles.labelLarge?.copyWith(
+            color: foreground,
+            fontWeight: selected ? FontWeight.w700 : null,
+          ),
+        ),
+      ],
+    );
+
     return Semantics(
       button: true,
       selected: selected,
@@ -178,32 +196,13 @@ class _Tab extends StatelessWidget {
                   : fill,
               shape: const StadiumBorder(),
             ),
-            child: AnimatedSize(
-              duration: context.motion(AppMotion.fast),
-              curve: AppMotion.standard,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (tab.done) ...[
-                    Icon(
-                      AppIcons.check,
-                      size: AppIconSizes.s,
-                      color: foreground,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                  ],
-                  Text(
-                    selected ? tab.selectedLabel : tab.label,
-                    maxLines: 1,
-                    style: context.textStyles.labelLarge?.copyWith(
-                      color: foreground,
-                      fontWeight: selected ? FontWeight.w700 : null,
-                    ),
+            child: context.motion(AppMotion.fast) == Duration.zero
+                ? label
+                : AnimatedSize(
+                    duration: context.motion(AppMotion.fast),
+                    curve: AppMotion.standard,
+                    child: label,
                   ),
-                ],
-              ),
-            ),
           ),
         ),
       ),

@@ -17,6 +17,7 @@ class DialogueView extends StatefulWidget {
     this.activities = const [],
     this.responding = false,
     this.header,
+    this.trailing,
     this.bottomPadding = AppSpacing.xxl,
     this.padding,
   });
@@ -28,6 +29,9 @@ class DialogueView extends StatefulWidget {
 
   /// 列表最前面的一项（拍题讲题页的识别结果卡）：跟着对话一起滚，不是一轮对话。
   final Widget? header;
+
+  /// 状态行之后的可选末项，随对话滚动。
+  final Widget? trailing;
 
   /// 列表底部留多少空。左下角有悬浮的草稿纸按钮盖在对话区上面时（竖屏 / 窄窗），
   /// 要传 [AppSizes.fabClearance]，最后一条消息才不会被它盖住。
@@ -131,12 +135,24 @@ class _DialogueViewState extends State<DialogueView> {
                 lead +
                 widget.turns.length +
                 (hasTrace ? 1 : 0) +
-                (status == null ? 0 : 1),
+                (status == null ? 0 : 1) +
+                (widget.trailing == null ? 0 : 1),
             itemBuilder: (context, index) {
               if (header != null && index == 0) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.m),
                   child: header,
+                );
+              }
+              if (widget.trailing != null &&
+                  index ==
+                      lead +
+                          widget.turns.length +
+                          (hasTrace ? 1 : 0) +
+                          (status == null ? 0 : 1)) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.m),
+                  child: widget.trailing,
                 );
               }
               var at = index - lead;

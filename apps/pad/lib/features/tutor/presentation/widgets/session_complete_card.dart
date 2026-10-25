@@ -17,6 +17,7 @@ class SessionCompleteCard extends StatelessWidget {
     required this.onNextProblem,
     required this.onHome,
     this.nextLabel,
+    this.pendingNote,
     this.homeLabel,
     this.showHome = true,
     this.nextIcon = AppIcons.camera,
@@ -30,6 +31,9 @@ class SessionCompleteCard extends StatelessWidget {
 
   /// 主按钮的字和图标：默认是"再拍一道"；拍题讲题页里页面上还有没讲完的题时是"下一题"。
   final String? nextLabel;
+
+  /// 结果尚未到齐时占据主操作位置。
+  final Widget? pendingNote;
   final String? homeLabel;
   final bool showHome;
   final IconData nextIcon;
@@ -118,11 +122,14 @@ class SessionCompleteCard extends StatelessWidget {
                     onPressed: onHome,
                     label: homeLabel ?? l10n.tutorBackHome,
                   ),
-                AppButton.primary(
-                  onPressed: onNextProblem,
-                  icon: nextIcon,
-                  label: nextLabel ?? l10n.tutorNextProblem,
-                ),
+                if (pendingNote != null)
+                  pendingNote!
+                else
+                  AppButton.primary(
+                    onPressed: onNextProblem,
+                    icon: nextIcon,
+                    label: nextLabel ?? l10n.tutorNextProblem,
+                  ),
               ],
             ),
           ),

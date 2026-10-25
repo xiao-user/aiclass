@@ -2372,4 +2372,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get historyDeleting => '正在删除';
+
+  @override
+  String solveReadingMore(int count) {
+    return '已读出 $count 道题，还在读后面的题…';
+  }
+
+  @override
+  String solveReadInterrupted(int count) {
+    return '已读出 $count 道题，后面的题没读完';
+  }
+
+  @override
+  String get solveRetryPage => '重试整页';
+
+  @override
+  String get solveRetryPageConfirm => '重试会重新识别整页，当前讲题和草稿会保留在记录里。';
+
+  @override
+  String get solveRetryingPage => '正在重新识别整页…';
+
+  @override
+  String get solveThinkWhilePreparing => '先自己想一想，可以在草稿纸上试一试';
+
+  @override
+  String get solveOpenScratchpad => '打开草稿纸';
+
+  @override
+  String get solveOpenScratchpadSemantics => '打开当前题的草稿纸';
+
+  @override
+  String get solvePageImageUnavailable => '整页图没能加载，可以先从题号选题';
 }

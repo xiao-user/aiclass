@@ -69,6 +69,7 @@ class TutorController extends Notifier<TutorViewState> {
   DateTime? _sentAt;
   bool _firstContentLogged = false;
   bool _needsRestore = false;
+  String? _pendingProblemImage;
 
   /// 在 build 中取好：onDispose 里不能使用 ref，也不能读 state。
   late TutorRepository _tutor;
@@ -111,9 +112,13 @@ class TutorController extends Notifier<TutorViewState> {
           session.context ??
           await ref.read(tutorContextProvider)(session.problem);
       if (!ref.mounted) return;
-      session = session.copyWith(context: context);
+      session = _withProblemImage(session.copyWith(context: context));
       await _store.save(session);
       if (!ref.mounted) return;
+      // 保存也可能异步等待；期间补到的图必须在开讲之前应用。
+      final attached = _withProblemImage(session);
+      if (!identical(attached, session)) _persist(attached, immediate: true);
+      session = attached;
       state = TutorViewState(
         session: session,
         loading: false,
@@ -133,7 +138,9 @@ class TutorController extends Notifier<TutorViewState> {
       return;
     }
 
-    final restored = TurnAssembler.markInterrupted(session);
+    final attached = _withProblemImage(session);
+    if (!identical(attached, session)) _persist(attached, immediate: true);
+    final restored = TurnAssembler.markInterrupted(attached);
     state = TutorViewState(
       session: restored,
       loading: false,
@@ -162,6 +169,28 @@ class TutorController extends Notifier<TutorViewState> {
     } else if (!restored.completionRecorded && restored.outcome != null) {
       await _finishRecording(restored, restored.outcome!);
     }
+  }
+
+  /// 框后到时只补本地整题图，不重开讲或覆盖已有图片。
+  void attachProblemImage(String path) {
+    if (!ref.mounted) return;
+    final session = state.session;
+    if (session == null) {
+      _pendingProblemImage ??= path;
+      return;
+    }
+    if (session.problem.imagePath != null) return;
+    final updated = session.copyWith(
+      problem: session.problem.copyWith(imagePath: path),
+    );
+    state = state.copyWith(session: updated);
+    _persist(updated, immediate: true);
+  }
+
+  TutorSession _withProblemImage(TutorSession session) {
+    final path = _pendingProblemImage;
+    if (path == null || session.problem.imagePath != null) return session;
+    return session.copyWith(problem: session.problem.copyWith(imagePath: path));
   }
 
   TutorContext _context() {

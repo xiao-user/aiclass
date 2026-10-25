@@ -15,10 +15,14 @@ class TutorResponseOverlay extends ConsumerWidget {
     required this.sessionId,
     required this.child,
     this.onSend,
+    this.held = false,
   });
   final String? sessionId;
   final Widget child;
   final VoidCallback? onSend;
+
+  /// 草稿纸开着：作答面板先不出现，免得盖住学生正在写的画布，收纸后再出现。
+  final bool held;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = sessionId;
@@ -35,7 +39,8 @@ class TutorResponseOverlay extends ConsumerWidget {
         !session.abandoned &&
         session.outcome == null &&
         choices.isNotEmpty &&
-        !keyboardOpen;
+        !keyboardOpen &&
+        !held;
     final dockKey = ValueKey(
       '$id/${session?.turns.lastOrNull?.id}/${choices.map((c) => '${c.key}:${c.text}').join('|')}',
     );
