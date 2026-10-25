@@ -209,9 +209,7 @@ class _AmbientPainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           colors: [
-            ThinkingPalette.coverMint.withValues(
-              alpha: 0.16 * glow * breathe,
-            ),
+            ThinkingPalette.coverMint.withValues(alpha: 0.16 * glow * breathe),
             ThinkingPalette.coverMint.withValues(alpha: 0),
           ],
         ).createShader(Rect.fromCircle(center: center, radius: radius)),
@@ -395,23 +393,9 @@ class _GutterPainter extends CustomPainter {
     final halfMid = (halfBase + halfTop) * 0.72;
     final path = Path()
       ..moveTo(cx - halfBase, baseY)
-      ..cubicTo(
-        cx - halfBase,
-        midY,
-        cx - halfMid,
-        midY,
-        cx - halfTop,
-        topY,
-      )
+      ..cubicTo(cx - halfBase, midY, cx - halfMid, midY, cx - halfTop, topY)
       ..lineTo(cx + halfTop, topY)
-      ..cubicTo(
-        cx + halfMid,
-        midY,
-        cx + halfBase,
-        midY,
-        cx + halfBase,
-        baseY,
-      )
+      ..cubicTo(cx + halfMid, midY, cx + halfBase, midY, cx + halfBase, baseY)
       ..close();
     canvas.drawPath(path, paint);
   }
@@ -433,6 +417,5 @@ double _smooth(double t) {
 }
 
 /// 光点上升：起落慢、中间快。
-double _easeInOut(double t) => t < 0.5
-    ? 4 * t * t * t
-    : 1 - math.pow(-2 * t + 2, 3).toDouble() / 2;
+double _easeInOut(double t) =>
+    t < 0.5 ? 4 * t * t * t : 1 - math.pow(-2 * t + 2, 3).toDouble() / 2;

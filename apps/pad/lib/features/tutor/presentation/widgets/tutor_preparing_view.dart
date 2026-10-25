@@ -217,7 +217,10 @@ class TutorPreparingView extends StatelessWidget {
                           padding: const EdgeInsets.only(top: AppSpacing.xl),
                           child: StaggerIn(
                             index: 0,
-                            child: _Steps(steps: steps, style: styles.bodyMedium),
+                            child: _Steps(
+                              steps: steps,
+                              style: styles.bodyMedium,
+                            ),
                           ),
                         ),
                 ),

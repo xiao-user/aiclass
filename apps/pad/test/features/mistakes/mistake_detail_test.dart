@@ -101,10 +101,7 @@ void main() {
       ),
     );
     expect(
-      find.descendant(
-        of: card(),
-        matching: find.text('针对这个误解练一组'),
-      ),
+      find.descendant(of: card(), matching: find.text('针对这个误解练一组')),
       findsOneWidget,
     );
     await tester.tap(find.text('针对这个误解练一组'));

@@ -41,10 +41,7 @@ void main() {
     Brightness brightness = Brightness.light,
   }) {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = Size(
-      size + 120,
-      size * BookGlow.aspect + 120,
-    );
+    tester.view.physicalSize = Size(size + 120, size * BookGlow.aspect + 120);
     addTearDown(tester.view.reset);
     return tester.pumpWidget(
       designApp(
@@ -79,8 +76,7 @@ void main() {
     for (var y = 0; y < bookTop.floor(); y++) {
       for (var x = book.left.floor(); x < book.right.ceil(); x++) {
         final i = (y * width + x) * 4;
-        if (data[i] + data[i + 1] + data[i + 2] >
-            backgroundSum + threshold) {
+        if (data[i] + data[i + 1] + data[i + 2] > backgroundSum + threshold) {
           count++;
         }
       }

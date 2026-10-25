@@ -216,7 +216,10 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
   }
 
   /// 最近一条能用来推题的误解：7 天内讲题确认过、这句话还在、错题还没掌握。
-  _DiagnosisTarget? _diagnosisTarget(List<MistakeEntry> mistakes, DateTime now) {
+  _DiagnosisTarget? _diagnosisTarget(
+    List<MistakeEntry> mistakes,
+    DateTime now,
+  ) {
     for (final entry in mistakes) {
       final skill = entry.focusSkill;
       final diagnosis = entry.diagnosis?.trim();

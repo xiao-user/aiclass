@@ -121,7 +121,10 @@ class _SwitchingText extends StatefulWidget {
 
 class _SwitchingTextState extends State<_SwitchingText>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _fade = AnimationController(vsync: this, value: 1);
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    value: 1,
+  );
 
   /// 屏幕上正在显示的一句；淡出结束后换成 [_pending]。
   late String _shown = widget.text;
