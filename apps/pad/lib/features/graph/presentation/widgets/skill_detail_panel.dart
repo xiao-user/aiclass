@@ -13,7 +13,7 @@ import '../../../../shared/domain/skill.dart';
 import '../../../learning/learning.dart';
 import '../../../practice/practice.dart';
 
-/// 一个细分知识点的详情：名称、所在章、一句话说明、常见易错、例子、先学、学了它之后能学、容易混淆。
+/// 一个细分知识点的详情：名称、一句话说明、先学、学了它之后能学（别的章的标章名）、常见易错、例子、容易混淆、所在章。
 /// 横屏在右侧，竖屏在底部面板里。内容是 AI 整理的，带「AI 生成」标识；掌握度按章记，这里只显示所在章的状态。
 class SkillDetailPanel extends ConsumerWidget {
   const SkillDetailPanel({
@@ -60,12 +60,26 @@ class SkillDetailPanel extends ConsumerWidget {
       ),
     );
 
+    // 别的章里的细则，写上是哪一章
+    String? foreignChapter(String id) {
+      final kpId = catalog.byId(id)?.kpId;
+      return kpId == null || kpId == skill.kpId ? null : kpName(kpId);
+    }
+
     Widget chips(List<String> ids) => Wrap(
       spacing: AppSpacing.s,
       runSpacing: AppSpacing.s,
       children: [
         for (final id in ids)
-          AppChip(label: catalog.nameOf(id), onPressed: () => onSelect(id)),
+          AppChip(
+            label: foreignChapter(id) == null
+                ? catalog.nameOf(id)
+                : l10n.graphSkillWithChapter(
+                    catalog.nameOf(id),
+                    foreignChapter(id)!,
+                  ),
+            onPressed: () => onSelect(id),
+          ),
       ],
     );
 
@@ -94,6 +108,26 @@ class SkillDetailPanel extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.l),
         Text(skill.definition, style: context.textStyles.bodyLarge),
+        if (skill.requires.isNotEmpty)
+          section(
+            l10n.graphSkillSectionRequires,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final id in skill.requires)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.s),
+                    child: _RelatedRow(
+                      name: catalog.nameOf(id),
+                      chapter: foreignChapter(id),
+                      onTap: () => onSelect(id),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        if (requiredBy.isNotEmpty)
+          section(l10n.graphSkillSectionRequiredBy, chips(requiredBy)),
         if (skill.pitfalls.isNotEmpty)
           section(
             l10n.graphSkillSectionPitfalls,
@@ -125,29 +159,6 @@ class SkillDetailPanel extends ConsumerWidget {
               ],
             ),
           ),
-        if (skill.requires.isNotEmpty)
-          section(
-            l10n.graphSkillSectionRequires,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final id in skill.requires)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.s),
-                    child: _RelatedRow(
-                      name: catalog.nameOf(id),
-                      // 别的章里的，写上是哪一章
-                      chapter: catalog.byId(id)?.kpId == skill.kpId
-                          ? null
-                          : kpName(catalog.byId(id)?.kpId ?? ''),
-                      onTap: () => onSelect(id),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        if (requiredBy.isNotEmpty)
-          section(l10n.graphSkillSectionRequiredBy, chips(requiredBy)),
         if (confused.isNotEmpty)
           section(l10n.graphSkillSectionConfused, chips(confused)),
         const SizedBox(height: AppSpacing.xl),

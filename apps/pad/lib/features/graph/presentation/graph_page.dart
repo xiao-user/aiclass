@@ -52,6 +52,16 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   bool _skills = true;
   List<String> _chain = const [];
   int _chainToken = 0;
+
+  /// 找卡点之前「展开细则」是开着还是关着：学情和补学链都按章记，找卡点用章级图（细则图让位），
+  /// 关掉路径时恢复。null 表示没有因为找卡点切换过。
+  bool? _skillsBeforeChain;
+
+  /// 局部图现在显示的是哪一章（build 里记下，跳转时要知道从哪一章来）。
+  String? _shownFocus;
+
+  /// 局部图跳到别的章（点其他章的细则、「学完之后」的章）之前停在哪一章，标题下面的「返回」回到那里。
+  String? _trailFrom;
   bool _sheetOpen = false;
 
   /// 布局只和目录有关，目录不变就不重算。
@@ -83,12 +93,20 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   void _toggleSkills() {
     final selected = ref.read(graphSelectionProvider);
     final next = !_skills;
-    setState(() => _skills = next);
+    setState(() {
+      _skills = next;
+      // 手动切换视图就结束找卡点的路径
+      _chain = const [];
+      _skillsBeforeChain = null;
+    });
     if (!next && selected != null) {
       final kpId = ref.read(skillCatalogProvider).value?.byId(selected)?.kpId;
       if (kpId != null) _select(kpId);
     }
   }
+
+  /// 「学完之后」最多列几个章，多的显示「+N」。
+  static const _successorChips = 4;
 
   /// 字号放大到这个倍数以上，地图上的文字太挤，自动改用列表。
   static const _listTextScale = 1.3;
@@ -105,10 +123,30 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     if (_skills && id != null && _grade != null) {
       final kp = ref.read(skillCatalogProvider).value?.byId(id)?.kpId ?? id;
       if (ref.read(knowledgeCatalogProvider).value?.byId(kp) != null) {
-        setState(() => _initialFocus = kp);
+        _focusChapter(kp);
       }
     }
     ref.read(graphSelectionProvider.notifier).select(id);
+  }
+
+  /// 局部图换到 [kpId] 这一章（点别章的细则、「学完之后」里的章）。从别的章跳过来的记下原来的章，标题旁出现「返回」。
+  void _focusChapter(String kpId) {
+    final from = _shownFocus;
+    setState(() {
+      if (from != null && from != kpId) _trailFrom = from;
+      _initialFocus = kpId;
+    });
+  }
+
+  /// 回到跳转之前的那一章。
+  void _backToTrail() {
+    final to = _trailFrom;
+    if (to == null) return;
+    setState(() {
+      _initialFocus = to;
+      _trailFrom = null;
+    });
+    _select(null);
   }
 
   /// 竖屏、窄窗：选中之后从底部升起详情面板；关掉就取消选中。
@@ -158,7 +196,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   void _findBlocker(LearningSnapshot? snapshot) {
     final l10n = context.l10n;
     if (_chain.isNotEmpty) {
-      setState(() => _chain = const []);
+      _closeChain();
       return;
     }
     if (snapshot == null) return;
@@ -182,9 +220,15 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       showAppToast(context, l10n.graphBlockerNone, tone: AppTone.success);
       return;
     }
+    final canvasIsMap = _modeFor(context) == _GraphMode.map;
     setState(() {
       _chain = chain;
       _chainToken++;
+      // 补学链是章级的：在地图上切到章级图来画；列表里没有连线，维持原样
+      if (_skills && canvasIsMap) {
+        _skillsBeforeChain = true;
+        _skills = false;
+      }
     });
     // 最前面的那个就是真正的漏洞：选中它，详情里直接能练
     _select(chain.first);
@@ -194,6 +238,29 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       tone: AppTone.corrective,
       icon: AppIcons.filled(AppIcons.route),
     );
+  }
+
+  /// 关掉补学链的路径，回到找卡点之前的视图（原来开着「展开细则」就恢复局部细则图）。
+  void _closeChain() {
+    setState(() {
+      _chain = const [];
+      final restore = _skillsBeforeChain;
+      _skillsBeforeChain = null;
+      if (restore != null) _skills = restore;
+    });
+  }
+
+  /// 学完这一章的细则之后能接着学的别的章（教材顺序）。
+  List<String> _successorsOf(
+    String kpId,
+    KnowledgeCatalog catalog,
+    SkillCatalog skills,
+  ) {
+    final order = {
+      for (var i = 0; i < catalog.all.length; i++) catalog.all[i].id: i,
+    };
+    return skills.successorKps(kpId).where(order.containsKey).toList()
+      ..sort((a, b) => order[a]!.compareTo(order[b]!));
   }
 
   /// 展开细则之后的内容：地图或列表。
@@ -229,25 +296,31 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     final focused = _grade == null
         ? null
         : catalog.byId(_initialFocus ?? '') ?? scope.firstOrNull;
-    final layoutId = '${focused?.id}/${_chain.join(',')}';
+    _shownFocus = focused?.id;
     if (focused != null &&
-        (_localLayoutId != layoutId || !identical(_localSkillsFor, skills))) {
+        (_localLayoutId != focused.id || !identical(_localSkillsFor, skills))) {
       _localSkillsFor = skills;
-      _localLayoutId = layoutId;
-      _localLayout = SkillLayout.focused(
-        point: focused,
-        allSkills: skills.all,
-        includeKps: _chain,
-      );
+      _localLayoutId = focused.id;
+      _localLayout = SkillLayout.focused(point: focused, allSkills: skills.all);
     }
-    final index = scope.indexWhere((p) => p.id == focused?.id);
+    // 上一章 / 下一章：在筛选范围里走；当前章不在范围里（从别的年级跳过来的）就按全部目录的顺序走
+    final order = scope.any((p) => p.id == focused?.id) ? scope : catalog.all;
+    final index = order.indexWhere((p) => p.id == focused?.id);
     void move(int to) {
       setState(() {
-        _initialFocus = scope[to].id;
-        _chain = const [];
+        _initialFocus = order[to].id;
+        _trailFrom = null;
       });
       _select(null);
     }
+
+    final backTo = _trailFrom != null && _trailFrom != focused?.id
+        ? _trailFrom
+        : null;
+    final successors = focused == null
+        ? const <String>[]
+        : _successorsOf(focused.id, catalog, skills);
+    final l10n = context.l10n;
 
     final map = SkillMap(
       layout: focused == null ? _skillLayoutOf(catalog, skills) : _localLayout!,
@@ -261,12 +334,13 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       gradeFilter: _grade,
       termFilter: _term,
       weakOnly: _weakOnly,
-      chain: _chain,
       obscuredRight: obscuredRight,
       local: focused != null,
     );
     return Column(
       children: [
+        // 一行：上一章、标题（跳转来的有「返回」）、右边是学完之后能接着学的章、下一章；
+        // 窗口窄了右边的胶囊自己换行，这一行变高。地图的高度宝贵，不单独占一行
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.l,
@@ -278,32 +352,78 @@ class _GraphPageState extends ConsumerState<GraphPage> {
             children: [
               if (focused != null) ...[
                 AppIconButton(
-                  tooltip: context.l10n.graphPreviousTopic,
+                  tooltip: l10n.graphPreviousTopic,
                   icon: AppIcons.chevronLeft,
                   onPressed: index > 0 ? () => move(index - 1) : null,
                 ),
-                Expanded(
+                Flexible(
                   child: Text(
-                    _chain.isNotEmpty
-                        ? context.l10n.graphFindBlocker
-                        : context.l10n.graphLocalScope(
-                            nameOf(focused.id),
-                            skills.ofKp(focused.id).length,
-                          ),
+                    l10n.graphLocalScope(
+                      nameOf(focused.id),
+                      skills.ofKp(focused.id).length,
+                    ),
                     style: context.textStyles.titleMedium,
                   ),
                 ),
+                if (backTo != null) ...[
+                  const SizedBox(width: AppSpacing.m),
+                  HubPill(
+                    appearance: HubPillAppearance.graphFilter,
+                    icon: AppIcons.chevronLeft,
+                    label: l10n.graphBackTo(nameOf(backTo)),
+                    onTap: _backToTrail,
+                  ),
+                ],
+                const SizedBox(width: AppSpacing.m),
+                Expanded(
+                  // 详情面板叠在这一行的右边：它打开时这些胶囊被盖住，面板里自己有后学可以点，
+                  // 所以淡出并停止响应（占的位置不变，免得画布的高度跟着选中变）
+                  child: IgnorePointer(
+                    ignoring: obscuredRight > 0,
+                    child: AnimatedOpacity(
+                      duration: context.motion(AppMotion.normal),
+                      opacity: obscuredRight > 0 ? 0 : 1,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: AppSpacing.s,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (successors.isNotEmpty)
+                            Text(
+                              l10n.graphAfterThis,
+                              style: context.textStyles.labelMedium?.copyWith(
+                                color: HubPalette.onHubMuted,
+                              ),
+                            ),
+                          for (final id in successors.take(_successorChips))
+                            HubPill(
+                              appearance: HubPillAppearance.graphFilter,
+                              label: nameOf(id),
+                              onTap: () => _focusChapter(id),
+                            ),
+                          if (successors.length > _successorChips)
+                            HubPill(
+                              appearance: HubPillAppearance.graphFilter,
+                              label: l10n.graphAfterMore(
+                                successors.length - _successorChips,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 AppIconButton(
-                  tooltip: context.l10n.graphNextTopic,
+                  tooltip: l10n.graphNextTopic,
                   icon: AppIcons.chevronRight,
-                  onPressed: index >= 0 && index + 1 < scope.length
+                  onPressed: index >= 0 && index + 1 < order.length
                       ? () => move(index + 1)
                       : null,
                 ),
               ] else
                 Expanded(
                   child: Text(
-                    context.l10n.graphExpandSkills,
+                    l10n.graphExpandSkills,
                     style: context.textStyles.titleMedium,
                   ),
                 ),
@@ -315,7 +435,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              context.l10n.graphSkillStatusScope,
+              l10n.graphSkillStatusScope,
               style: context.textStyles.bodySmall,
             ),
           ),
@@ -392,6 +512,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     if (returned != null && !identical(returned, _returnChange)) {
       _returnChange = returned;
       _initialFocus = returned.kpId;
+      _trailFrom = null;
       final point = catalog.byId(returned.kpId);
       if (point != null) {
         _grade = point.grade;
@@ -575,6 +696,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
                 _grade = null;
                 _term = null;
                 _initialFocus = null;
+                _trailFrom = null;
                 _returnChange = null;
                 ref.read(graphReturnFocusProvider.notifier).focus(null);
               }),
@@ -588,6 +710,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
                   _grade = grade;
                   _term = null;
                   _initialFocus = null;
+                  _trailFrom = null;
                   _returnChange = null;
                 }),
               ),

@@ -152,31 +152,105 @@ void main() {
     });
   });
 
-  test('补学链扩展和全范围局部布局不增删关系', () {
-    for (final included in [
-      ['m8a-polynomial-mult', 'm9a-quadratic-eq', 'm9a-quadratic-function'],
-      catalog.all.map((p) => p.id).toList(),
-    ]) {
-      final ownIds = skills.all
-          .where((s) => included.contains(s.kpId))
-          .map((s) => s.id)
-          .toSet();
-      final visible = {
-        ...ownIds,
-        for (final s in skills.all.where((s) => ownIds.contains(s.id)))
-          ...s.requires,
-      };
-      final result = SkillLayout.focused(
-        point: catalog.byId(included.first)!,
-        allSkills: skills.all,
-        includeKps: included,
+  /// 有「先要会」时，本章细则的第一列：「先要会」块（行宽 + 两侧内边距）的右边。
+  const ownLeftWithForeign =
+      SkillLayout.margin +
+      SkillLayout.foreignRowWidth +
+      2 * SkillLayout.zonePadding;
+
+  /// 一章的细则要先学、但属于别的章的那些细则（目录顺序）。
+  List<String> foreignOf(String kpId) {
+    final own = skills.ofKp(kpId);
+    final ownIds = {for (final s in own) s.id};
+    final needed = {for (final s in own) ...s.requires};
+    return [
+      for (final s in skills.all)
+        if (needed.contains(s.id) && !ownIds.contains(s.id)) s.id,
+    ];
+  }
+
+  test('局部图：别章的先学放在最左边的「先要会」块里，按章分段；本章的细则从第二列起', () {
+    var withForeign = 0;
+    for (final point in catalog.all) {
+      final local = SkillLayout.focused(point: point, allSkills: skills.all);
+      final ownIds = {for (final s in skills.ofKp(point.id)) s.id};
+      final foreign = foreignOf(point.id);
+      final ownLeft = ownIds
+          .map((id) => local.nodes[id]!.left)
+          .reduce((a, b) => a < b ? a : b);
+      if (foreign.isEmpty) {
+        expect(local.zones, isEmpty, reason: point.id);
+        expect(ownLeft, SkillLayout.margin, reason: point.id);
+        continue;
+      }
+      withForeign++;
+      final zone = local.zones.single;
+      expect(zone.prerequisites, isTrue, reason: point.id);
+      expect(zone.chapter, isEmpty);
+      // 按章分段：章的先后 = 目录里的先后，段内也是目录顺序，合起来正好是全部别章的先学
+      final chapters = <String>[];
+      for (final id in foreign) {
+        final kpId = skills.byId(id)!.kpId;
+        if (!chapters.contains(kpId)) chapters.add(kpId);
+      }
+      expect(zone.blocks.map((b) => b.kpId).toList(), chapters);
+      expect([for (final b in zone.blocks) ...b.skillIds], foreign);
+      var blockBottom = zone.bounds.top;
+      for (final block in zone.blocks) {
+        final first = local.nodes[block.skillIds.first]!;
+        expect(
+          block.labelTop! + SkillLayout.blockLabelHeight,
+          lessThanOrEqualTo(first.top),
+          reason: '${point.id}：章名在它的第一个细则上面',
+        );
+        expect(block.labelTop, greaterThanOrEqualTo(blockBottom));
+        for (final id in block.skillIds) {
+          final rect = local.nodes[id]!;
+          // 别章的先学是紧凑的一行（不是球形节点）：一样宽、同一列、一个挨一个
+          expect(SkillLayout.isForeignRow(rect), isTrue, reason: id);
+          expect(rect.left, SkillLayout.margin, reason: id);
+          expect(rect.width, SkillLayout.foreignRowWidth, reason: id);
+          expect(rect.height, SkillLayout.foreignRowHeight, reason: id);
+          expect(rect.top, greaterThanOrEqualTo(blockBottom), reason: id);
+          blockBottom = rect.bottom;
+          expect(
+            zone.bounds.contains(rect.topLeft) &&
+                zone.bounds.contains(rect.bottomRight),
+            isTrue,
+            reason: '${point.id} / $id 在「先要会」块外',
+          );
+          expect(rect.right, lessThanOrEqualTo(ownLeft), reason: id);
+        }
+      }
+      for (final id in ownIds) {
+        expect(
+          SkillLayout.isForeignRow(local.nodes[id]!),
+          isFalse,
+          reason: '$id 是本章的细则，仍是球形节点',
+        );
+      }
+      // 本章细则从「先要会」的右边起：别章的先学不占本章的层
+      expect(ownLeft, ownLeftWithForeign, reason: point.id);
+      expect(zone.bounds.right, lessThanOrEqualTo(ownLeft), reason: point.id);
+      expect(zone.bounds.bottom, lessThanOrEqualTo(local.size.height));
+    }
+    expect(withForeign, greaterThan(20), reason: '真实数据里大多数章有别章的先学');
+  });
+
+  test('局部图：多项式乘法只有一个来自「整式」的先学块，其余细则的层不受它影响', () {
+    final point = catalog.byId('m8a-polynomial-mult')!;
+    final local = SkillLayout.focused(point: point, allSkills: skills.all);
+    final block = local.zones.single.blocks.single;
+    expect(block.kpId, 'm7a-algebraic-expr');
+    expect(block.skillIds, hasLength(2));
+    // 本章里不需要本章别的细则的那些，都排在第一个本章列上
+    for (final s in skills.ofKp(point.id)) {
+      final ownRequires = s.requires.where(
+        (id) => skills.byId(id)!.kpId == point.id,
       );
-      expect(result.nodes.keys.toSet(), visible);
-      expect(result.edges.map((e) => (e.from, e.to)).toSet(), {
-        for (final s in skills.all.where((s) => visible.contains(s.id)))
-          for (final from in s.requires)
-            if (visible.contains(from)) (from, s.id),
-      });
+      if (ownRequires.isEmpty) {
+        expect(local.nodes[s.id]!.left, ownLeftWithForeign, reason: s.id);
+      }
     }
   });
 
@@ -280,6 +354,48 @@ void main() {
         expect(curve.end.dx, lessThan(b.dx));
       }
     }
+  });
+
+  test('局部图：「先要会」的连线从行的右边中点出发；进入本章细则的球体左边，同列的两行之间绕到右边', () {
+    var toOwn = 0, between = 0;
+    for (final point in catalog.all) {
+      final local = SkillLayout.focused(point: point, allSkills: skills.all);
+      for (final edge in local.edges) {
+        final from = local.nodes[edge.from]!;
+        final to = local.nodes[edge.to]!;
+        if (!SkillLayout.isForeignRow(from)) continue;
+        final curve = SkillLayout.curveOf(from, to, local: true);
+        final reason = '${point.id}：${edge.from} → ${edge.to}';
+        expect(curve.start, Offset(from.right, from.center.dy), reason: reason);
+        if (SkillLayout.isForeignRow(to)) {
+          between++;
+          expect(curve.end, Offset(to.right, to.center.dy), reason: reason);
+          expect(curve.control1.dx, greaterThan(from.right), reason: reason);
+          expect(curve.control2.dx, greaterThan(to.right), reason: reason);
+        } else {
+          toOwn++;
+          final orb = SkillLayout.orbCenter(to);
+          expect(
+            curve.end,
+            orb - const Offset(SkillLayout.orbRadius, 0),
+            reason: reason,
+          );
+          expect(curve.end.dx, greaterThan(curve.start.dx), reason: reason);
+        }
+        // 整条线画在布局里面，不被裁掉
+        for (final point in [
+          curve.start,
+          curve.control1,
+          curve.control2,
+          curve.end,
+        ]) {
+          expect(point.dx, inInclusiveRange(0, local.size.width));
+          expect(point.dy, inInclusiveRange(0, local.size.height));
+        }
+      }
+    }
+    expect(toOwn, greaterThan(50), reason: '大多数章有别章的先学连进本章');
+    expect(between, greaterThan(0), reason: '也有别章的先学互相要先学');
   });
 
   test('八层长链在右侧换行后向左推进，换行线不扫过其他节点', () {

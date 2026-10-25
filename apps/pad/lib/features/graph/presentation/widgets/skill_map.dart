@@ -18,6 +18,9 @@ import 'map_reveal.dart';
 /// 和章级地图一样按学期分列、章区聚在一起，双指缩放、单指拖动；每个细则是一颗球形节点
 /// （球体 + 名字），圆点的颜色是它所在章级知识点的状态（学情按章级记，细则没有单独的掌握度）；
 /// 先学关系画成连线，选中一个细则时它的先学（上游）加粗，后学（下游）变淡，其余淡出。
+///
+/// 局部图（[local]）是一章的细则加上它们的先学：别的章的先学放在最左边的「先要会」块里；图装进可视区域，
+/// 装不下的方向在边上渐隐，提示还能拖。
 class SkillMap extends StatefulWidget {
   const SkillMap({
     super.key,
@@ -32,7 +35,6 @@ class SkillMap extends StatefulWidget {
     this.gradeFilter,
     this.termFilter,
     this.weakOnly = false,
-    this.chain = const [],
     this.obscuredRight = 0,
     this.local = false,
   });
@@ -51,11 +53,10 @@ class SkillMap extends StatefulWidget {
   final Term? termFilter;
   final bool weakOnly;
 
-  /// 「找卡点」的补学链（章级知识点 id）；空表示没有。
-  final List<String> chain;
-
   /// 右边被前层的详情面板盖住的宽度：选中的细则落在这一段里，画布会自动平移把它带出来。
   final double obscuredRight;
+
+  /// 局部图（一章的细则 + 它们的先学）；false 是全部目录。
   final bool local;
 
   @override
@@ -76,16 +77,25 @@ class _SkillMapState extends State<SkillMap>
   static const _minScale = 0.35;
   static const _maxScale = 3.0;
 
-  /// 一开始的缩放：刚好放下整张图的宽度（最多 1 倍），从上面开始看。
+  /// 局部图一开始缩放的下限：再小名字和热区就太小了，装不下的方向靠拖动。
+  static const _localMinScale = 0.75;
+
+  /// 离边多少以内算贴着边（没有更多内容可拖）。
+  static const _edgeSlack = 2.0;
+
+  /// 一开始的缩放：全部目录刚好放下整张图的宽度（最多 1 倍），从上面开始看；
+  /// 局部图装进可视区域（缩放 0.75～1 倍）。
   void _fit(Size viewport) {
     if (_fittedFor == viewport) return;
     _fittedFor = viewport;
     _reveal.cancel();
     final size = widget.layout.size;
     if (size.isEmpty || viewport.isEmpty) return;
-    // 局部图保持文字和 48 dp 热区的实际尺寸；装不下时允许平移。
     final scale = widget.local
-        ? 1.0
+        ? math
+              .min(viewport.width / size.width, viewport.height / size.height)
+              .clamp(_localMinScale, 1.0)
+              .toDouble()
         : (viewport.width / size.width).clamp(0.5, 1.0);
     final dx = math.max((viewport.width - size.width * scale) / 2, 0.0);
     final dy = widget.local
@@ -184,30 +194,27 @@ class _SkillMapState extends State<SkillMap>
         downstream = skillsOf(graph?.descendants(selected) ?? const <String>{});
       }
     }
-    final chainKps = widget.chain.toSet();
 
+    // 选中的优先：它的先学、后学最需要看清，不被筛选压暗。局部图只含这一章和它的先学，不再按年级 / 学期压暗
     bool dimmed(Skill skill) {
+      if (focus.isNotEmpty) {
+        return !upstream.contains(skill.id) && !downstream.contains(skill.id);
+      }
       final kp = widget.points[skill.kpId];
       if (kp == null) return false;
-      if (selected == null &&
-          widget.termFilter != null &&
-          kp.term != widget.termFilter) {
-        return true;
-      }
-      if (widget.gradeFilter != null && kp.grade != widget.gradeFilter) {
-        return true;
-      }
-      if (widget.weakOnly) {
-        final status = snapshot?.statusOf(skill.kpId) ?? KpStatus.notStarted;
-        if (status != KpStatus.learning &&
-            status != KpStatus.stuck &&
-            status != KpStatus.dueReview) {
+      if (!widget.local) {
+        if (widget.termFilter != null && kp.term != widget.termFilter) {
+          return true;
+        }
+        if (widget.gradeFilter != null && kp.grade != widget.gradeFilter) {
           return true;
         }
       }
-      if (chainKps.isNotEmpty) return !chainKps.contains(skill.kpId);
-      if (focus.isNotEmpty) {
-        return !upstream.contains(skill.id) && !downstream.contains(skill.id);
+      if (widget.weakOnly) {
+        final status = snapshot?.statusOf(skill.kpId) ?? KpStatus.notStarted;
+        return status != KpStatus.learning &&
+            status != KpStatus.stuck &&
+            status != KpStatus.dueReview;
       }
       return false;
     }
@@ -225,7 +232,12 @@ class _SkillMapState extends State<SkillMap>
           onTap: widget.onBackgroundTap,
         ),
       ),
-      for (final zone in layout.zones) _Zone(zone: zone, kpName: widget.kpName),
+      for (final zone in layout.zones)
+        _Zone(
+          zone: zone,
+          kpName: widget.kpName,
+          statusOf: (kpId) => snapshot?.statusOf(kpId) ?? KpStatus.notStarted,
+        ),
       Positioned.fill(
         child: IgnorePointer(
           child: RepaintBoundary(
@@ -237,9 +249,6 @@ class _SkillMapState extends State<SkillMap>
                 focus: focus,
                 upstream: upstream,
                 downstream: downstream,
-                chainSkills: chainKps.isEmpty
-                    ? const <String>{}
-                    : skillsOf(chainKps),
               ),
             ),
           ),
@@ -249,14 +258,25 @@ class _SkillMapState extends State<SkillMap>
         if (layout.nodes[skill.id] case final rect?)
           Positioned.fromRect(
             rect: rect,
-            child: _Node(
-              skill: skill,
-              kpName: widget.kpName(skill.kpId),
-              status: snapshot?.statusOf(skill.kpId) ?? KpStatus.notStarted,
-              dimmed: dimmed(skill),
-              selected: focus.contains(skill.id),
-              onTap: () => widget.onSelect(skill.id),
-            ),
+            child: SkillLayout.isForeignRow(rect)
+                ? _ForeignRow(
+                    skill: skill,
+                    kpName: widget.kpName(skill.kpId),
+                    status:
+                        snapshot?.statusOf(skill.kpId) ?? KpStatus.notStarted,
+                    dimmed: dimmed(skill),
+                    selected: focus.contains(skill.id),
+                    onTap: () => widget.onSelect(skill.id),
+                  )
+                : _Node(
+                    skill: skill,
+                    kpName: widget.kpName(skill.kpId),
+                    status:
+                        snapshot?.statusOf(skill.kpId) ?? KpStatus.notStarted,
+                    dimmed: dimmed(skill),
+                    selected: focus.contains(skill.id),
+                    onTap: () => widget.onSelect(skill.id),
+                  ),
           ),
       for (final column in layout.columns)
         Positioned(
@@ -288,7 +308,7 @@ class _SkillMapState extends State<SkillMap>
           ..obscuredRight = widget.obscuredRight;
         _fit(viewport);
         // 在画布上横向拖动是平移地图：这几根手指不参与五个枢纽页的翻页
-        return HubSwipeLock(
+        final map = HubSwipeLock(
           child: ClipRect(
             child: InteractiveViewer(
               transformationController: _transform,
@@ -306,6 +326,31 @@ class _SkillMapState extends State<SkillMap>
             ),
           ),
         );
+        if (!widget.local) return map;
+        // 局部图装不下时，还有内容的那几条边渐隐
+        return AnimatedBuilder(
+          animation: _transform,
+          child: map,
+          builder: (context, child) {
+            final matrix = _transform.value;
+            final scale = matrix.storage[0];
+            final dx = matrix.storage[12];
+            final dy = matrix.storage[13];
+            // 看内容的边（布局四周的留白不算）：内容整个看得见的方向不渐隐
+            const edge = SkillLayout.margin;
+            return HubEdgeFade(
+              left: dx + edge * scale < -_edgeSlack,
+              top: dy + edge * scale < -_edgeSlack,
+              right:
+                  dx + (layout.size.width - edge) * scale >
+                  viewport.width + _edgeSlack,
+              bottom:
+                  dy + (layout.size.height - edge) * scale >
+                  viewport.height + _edgeSlack,
+              child: child!,
+            );
+          },
+        );
       },
     );
   }
@@ -313,10 +358,15 @@ class _SkillMapState extends State<SkillMap>
 
 /// 章区：半透明的玻璃，上面是章名；一章有几个章级知识点时，每一段前有它的名字。
 class _Zone extends StatelessWidget {
-  const _Zone({required this.zone, required this.kpName});
+  const _Zone({
+    required this.zone,
+    required this.kpName,
+    required this.statusOf,
+  });
 
   final SkillZone zone;
   final String Function(String kpId) kpName;
+  final KpStatus Function(String kpId) statusOf;
 
   @override
   Widget build(BuildContext context) {
@@ -337,7 +387,9 @@ class _Zone extends StatelessWidget {
               right: 0,
               top: AppSpacing.s,
               child: Text(
-                chapterTitleOf(zone.chapter),
+                zone.prerequisites
+                    ? context.l10n.graphLocalPrerequisites
+                    : chapterTitleOf(zone.chapter),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -347,23 +399,54 @@ class _Zone extends StatelessWidget {
             for (final block in zone.blocks)
               if (block.labelTop case final top?)
                 Positioned(
-                  left: SkillLayout.gutter,
+                  left: zone.prerequisites ? AppSpacing.xs : SkillLayout.gutter,
                   right: AppSpacing.s,
                   top: top - zone.bounds.top,
                   height: SkillLayout.blockLabelHeight,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      kpName(block.kpId),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.textStyles.labelLarge?.copyWith(
-                        color: HubPalette.onHubSecondary,
-                      ),
-                    ),
+                    child: zone.prerequisites
+                        ? _ChapterTag(
+                            name: kpName(block.kpId),
+                            status: statusOf(block.kpId),
+                          )
+                        : Text(
+                            kpName(block.kpId),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.textStyles.labelLarge?.copyWith(
+                              color: HubPalette.onHubSecondary,
+                            ),
+                          ),
                   ),
                 ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「先要会」里每一组的小标题：状态图标（颜色与节点一致）+ 章名；读屏读出章名和状态。
+class _ChapterTag extends StatelessWidget {
+  const _ChapterTag({required this.name, required this.status});
+
+  final String name;
+  final KpStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: '$name，${context.l10n.kpStatusLabel(status)}',
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: HubGraphLegendItem(
+          label: name,
+          icon: AppIcons.filled(status.icon),
+          hue: status == KpStatus.notStarted ? null : status.hue,
         ),
       ),
     );
@@ -444,6 +527,95 @@ class _Node extends StatelessWidget {
   }
 }
 
+/// 「先要会」里的一行：别章的先学细则只是背景，一个胶囊（所在章的状态图标 + 名称）；
+/// 点一下选中它，局部图换到它所在的章。
+class _ForeignRow extends StatelessWidget {
+  const _ForeignRow({
+    required this.skill,
+    required this.kpName,
+    required this.status,
+    required this.dimmed,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Skill skill;
+  final String kpName;
+  final KpStatus status;
+  final bool dimmed;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    void tap() {
+      context.feedback.fire(FeedbackEvent.select);
+      onTap();
+    }
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: context.l10n.graphSkillSemantics(skill.name, kpName),
+      excludeSemantics: true,
+      onTap: tap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: tap,
+        child: AnimatedOpacity(
+          duration: context.motion(AppMotion.normal),
+          opacity: dimmed ? 0.55 : 1,
+          child: Align(
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: selected
+                    ? HubPalette.selectedFill
+                    : HubPalette.graphChipFill,
+                shape: AppShapes.pill,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: AppSizes.hubPillHeight,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.m,
+                    vertical: AppSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        AppIcons.filled(status.icon),
+                        size: AppIconSizes.xs,
+                        color: status == KpStatus.notStarted
+                            ? HubPalette.onHubMuted
+                            : status.hue.fill,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          skill.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textStyles.labelMedium?.copyWith(
+                            color: HubPalette.onHub,
+                            fontWeight: selected ? FontWeight.w700 : null,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EdgeColors {
   const _EdgeColors({
     required this.normal,
@@ -464,7 +636,6 @@ class _EdgesPainter extends CustomPainter {
     required this.focus,
     required this.upstream,
     required this.downstream,
-    required this.chainSkills,
   });
 
   final SkillLayout layout;
@@ -473,7 +644,6 @@ class _EdgesPainter extends CustomPainter {
   final Set<String> focus;
   final Set<String> upstream;
   final Set<String> downstream;
-  final Set<String> chainSkills;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -483,12 +653,7 @@ class _EdgesPainter extends CustomPainter {
     final up = <GraphEdge>[];
     final down = <GraphEdge>[];
     for (final edge in layout.edges) {
-      if (chainSkills.isNotEmpty) {
-        (chainSkills.contains(edge.from) && chainSkills.contains(edge.to)
-                ? normal
-                : faded)
-            .add(edge);
-      } else if (focus.isEmpty) {
+      if (focus.isEmpty) {
         normal.add(edge);
       } else if (upstream.contains(edge.from) && upstream.contains(edge.to)) {
         up.add(edge);
@@ -535,6 +700,5 @@ class _EdgesPainter extends CustomPainter {
       old.colors.up != colors.up ||
       old.focus != focus ||
       old.upstream != upstream ||
-      old.downstream != downstream ||
-      old.chainSkills != chainSkills;
+      old.downstream != downstream;
 }

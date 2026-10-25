@@ -9,6 +9,7 @@ import 'package:aiclass_pad/features/graph/presentation/widgets/graph_stage.dart
 import 'package:aiclass_pad/features/graph/presentation/widgets/map_bounds.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/features/practice/presentation/practice_flow_controller.dart';
+import 'package:aiclass_pad/shared/data/knowledge_catalog.dart';
 import 'package:aiclass_pad/shared/data/settings_providers.dart';
 import 'package:aiclass_pad/shared/domain/app_preferences.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
@@ -325,6 +326,59 @@ void main() {
       // 再点一次取消
       await tester.tap(find.text('找卡点'));
       await h.settle(10);
+      await h.finish();
+    });
+
+    testWidgets('选中一章：它的先学、后学不被年级筛选压暗，其余的章淡出；取消选中又按筛选压暗', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(grade: Grade.grade9);
+      await _openChapters(h, tester);
+      await h.settle(24);
+      final names = h.container.read(kpNameProvider);
+      double opacityOf(String kpId) => tester
+          .widget<AnimatedOpacity>(
+            find
+                .ancestor(
+                  of: find.descendant(
+                    of: find.byType(GraphMap),
+                    matching: find.text(names(kpId)),
+                  ),
+                  matching: find.byType(AnimatedOpacity),
+                )
+                .first,
+          )
+          .opacity;
+
+      // 没选中：年级筛选是九年级上学期，七年级、八年级的章压暗
+      expect(opacityOf('m9a-quadratic-function'), 1);
+      expect(opacityOf('m7a-rational'), lessThan(1));
+      expect(opacityOf('m8a-polynomial-mult'), lessThan(1));
+
+      await tester.tap(
+        find.descendant(of: find.byType(GraphMap), matching: find.text('二次函数')),
+      );
+      await h.settle(30);
+      final graph = h.container.read(learningSnapshotProvider).value!.graph;
+      final related = {
+        'm9a-quadratic-function',
+        ...graph.ancestors('m9a-quadratic-function'),
+        ...graph.descendants('m9a-quadratic-function'),
+      };
+      expect(related, contains('m8a-polynomial-mult'), reason: '先学里有八年级的章');
+      expect(related, isNot(contains('m9a-circle')), reason: '圆与二次函数无关');
+      for (final point
+          in h.container.read(knowledgeCatalogProvider).value!.all) {
+        if (related.contains(point.id)) {
+          expect(opacityOf(point.id), 1, reason: '${point.id} 是它的先学或后学');
+        } else {
+          expect(opacityOf(point.id), lessThan(1), reason: '${point.id} 无关');
+        }
+      }
+
+      await tester.tap(find.byIcon(AppIcons.close));
+      await h.settle(30);
+      expect(opacityOf('m9a-quadratic-function'), 1);
+      expect(opacityOf('m8a-polynomial-mult'), lessThan(1));
       await h.finish();
     });
 

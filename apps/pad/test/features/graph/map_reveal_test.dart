@@ -41,11 +41,122 @@ void main() {
       );
     });
 
-    test('比可见区还大：放不下整个，中心对准可见区的中心', () {
+    test('比可见区还大：放不下整个，起点（左上角）对准可见区的起点，不居中', () {
+      // 宽 950 > 600：左边在 150，移到 0；头看得见，剩下的拖着看
+      expect(
+        revealShift(const Rect.fromLTRB(150, 100, 1100, 140), visible),
+        const Offset(-150, 0),
+      );
+      // 已经起点对齐的就不动；起点在视口外的拉回来
       expect(
         revealShift(const Rect.fromLTRB(0, 100, 800, 140), visible),
-        const Offset(-100, 0),
+        Offset.zero,
       );
+      expect(
+        revealShift(const Rect.fromLTRB(-80, 100, 900, 140), visible),
+        const Offset(80, 0),
+      );
+      // 竖向同理（一章下面的细则比可见区还高）
+      expect(
+        revealShift(const Rect.fromLTRB(100, -100, 200, 700), visible),
+        const Offset(0, 100),
+      );
+    });
+  });
+
+  group('fitScale / fitOffset：把一块区域放进可见区', () {
+    const visible = Rect.fromLTRB(8, 8, 508, 408);
+
+    test('缩放刚好放下区域（宽高取小的），夹在上下限之间', () {
+      expect(
+        fitScale(
+          region: const Rect.fromLTWH(0, 0, 1000, 400),
+          visible: visible.size,
+          minScale: 0.2,
+          maxScale: 1,
+        ),
+        0.5,
+      );
+      expect(
+        fitScale(
+          region: const Rect.fromLTWH(0, 0, 100, 100),
+          visible: visible.size,
+          minScale: 0.2,
+          maxScale: 1,
+        ),
+        1,
+        reason: '小区域不放大',
+      );
+      expect(
+        fitScale(
+          region: const Rect.fromLTWH(0, 0, 4000, 400),
+          visible: visible.size,
+          minScale: 0.55,
+          maxScale: 1,
+        ),
+        0.55,
+        reason: '再小字就看不清了：到下限为止',
+      );
+    });
+
+    test('放得下的方向居中', () {
+      // 区域 (100, 100)～(300, 200)，缩放 1，可见区中心 (258, 208)，区域中心 (200, 150)
+      expect(
+        fitOffset(
+          region: const Rect.fromLTRB(100, 100, 300, 200),
+          visible: visible,
+          scale: 1,
+        ),
+        const Offset(58, 58),
+      );
+    });
+
+    test('放不下的方向起点对齐，另一个方向仍居中', () {
+      // 宽 1000 × 0.5 = 500 刚好放下，居中；高 1600 × 0.5 = 800 > 400，顶对齐可见区顶
+      expect(
+        fitOffset(
+          region: const Rect.fromLTRB(100, 200, 1100, 1800),
+          visible: visible,
+          scale: 0.5,
+        ),
+        const Offset(8 - 50, 8 - 100),
+      );
+    });
+
+    test('keep（链的起点）在放不下的方向上一定看得见', () {
+      const region = Rect.fromLTRB(0, 0, 200, 2000);
+      // 起点在区域最下面：先顶对齐，起点落在可见区外，再把它带进来
+      const keep = Rect.fromLTRB(0, 1900, 200, 2000);
+      final offset = fitOffset(
+        region: region,
+        visible: visible,
+        scale: 0.5,
+        keep: keep,
+      );
+      expect(offset.dy + keep.bottom * 0.5, lessThanOrEqualTo(visible.bottom));
+      expect(offset.dy + keep.top * 0.5, greaterThanOrEqualTo(visible.top));
+      // 起点本来就在顶部：不用动，仍是顶对齐
+      expect(
+        fitOffset(
+          region: region,
+          visible: visible,
+          scale: 0.5,
+          keep: const Rect.fromLTRB(0, 0, 200, 100),
+        ).dy,
+        visible.top,
+      );
+    });
+
+    test('keep 自己就比可见区大：宁可终点出去，起点也要看得见', () {
+      // 缩放 0.5 后 keep 高 500，可见区只有 400：对齐终点会把起点带出可见区
+      const keep = Rect.fromLTRB(0, 1000, 200, 2000);
+      final offset = fitOffset(
+        region: const Rect.fromLTRB(0, 0, 200, 2000),
+        visible: visible,
+        scale: 0.5,
+        keep: keep,
+      );
+      expect(offset.dy + keep.top * 0.5, visible.top);
     });
   });
 
@@ -167,6 +278,85 @@ void main() {
       // 缩放后节点右边 = dx + 1300 × 0.5 = 600 → dx = -50
       expect(transform.value.storage[12], closeTo(-50, 1e-6));
       expect(transform.value.storage[0], 0.5);
+    });
+  });
+
+  group('MapReveal.fit：缩放和平移一起走', () {
+    const visible = Rect.fromLTRB(8, 8, 608, 408);
+    const region = Rect.fromLTRB(0, 0, 1200, 400);
+
+    testWidgets('零时长：直接到位，缩放刚好放下区域', (tester) async {
+      final transform = TransformationController();
+      final reveal = MapReveal(vsync: tester, transform: transform);
+      addTearDown(() {
+        reveal.dispose();
+        transform.dispose();
+      });
+      reveal.fit(
+        region: region,
+        visible: visible,
+        duration: Duration.zero,
+        minScale: 0.3,
+        maxScale: 1,
+      );
+      final m = transform.value.storage;
+      expect(m[0], 0.5, reason: '600 宽的可见区放 1200 宽的区域');
+      expect(m[5], 0.5);
+      expect(m[12], 8, reason: '宽度刚好放满，左边对着可见区的左边');
+      expect(m[13], 8 + (400 - 400 * 0.5) / 2, reason: '高度放得下，居中');
+    });
+
+    testWidgets('带动画：缩放和平移都从当前值走到目标，途中在两者之间', (tester) async {
+      final transform = TransformationController();
+      final reveal = MapReveal(vsync: tester, transform: transform);
+      addTearDown(() {
+        reveal.dispose();
+        transform.dispose();
+      });
+      reveal.fit(
+        region: region,
+        visible: visible,
+        duration: const Duration(milliseconds: 400),
+        minScale: 0.3,
+        maxScale: 1,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final mid = transform.value.storage;
+      expect(mid[0], inExclusiveRange(0.5, 1));
+      await tester.pump(const Duration(milliseconds: 500));
+      final end = transform.value.storage;
+      expect(end[0], closeTo(0.5, 1e-9));
+      expect(end[12], closeTo(8, 1e-9));
+      expect(end[13], closeTo(8 + 100, 1e-9));
+    });
+
+    testWidgets('带范围：目标平移先夹进范围里，画布不会被带出地图', (tester) async {
+      final transform = TransformationController();
+      final bounds = MapBounds(transform: transform)
+        ..content = const Size(1200, 400)
+        ..viewport = const Size(616, 416);
+      final reveal = MapReveal(
+        vsync: tester,
+        transform: transform,
+        bounds: bounds,
+      );
+      addTearDown(() {
+        reveal.dispose();
+        bounds.dispose();
+        transform.dispose();
+      });
+      // 区域在地图最右边 200 宽：缩放 1（小区域不放大），居中需要平移 −792，但地图只能拖到 616 − 1200 − 空白
+      reveal.fit(
+        region: const Rect.fromLTRB(1000, 0, 1200, 400),
+        visible: visible,
+        duration: Duration.zero,
+        minScale: 0.3,
+        maxScale: 1,
+      );
+      final m = transform.value.storage;
+      expect(m[0], 1);
+      expect(m[12], 616 - 1200 - MapBounds.margin);
     });
   });
 

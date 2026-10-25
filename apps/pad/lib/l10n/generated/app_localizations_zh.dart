@@ -1958,6 +1958,27 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get graphLocalPrerequisites => '先要会';
+
+  @override
+  String graphSkillWithChapter(String name, String chapter) {
+    return '$name · $chapter';
+  }
+
+  @override
+  String graphBackTo(String name) {
+    return '返回 $name';
+  }
+
+  @override
+  String get graphAfterThis => '学完之后';
+
+  @override
+  String graphAfterMore(int count) {
+    return '+$count';
+  }
+
+  @override
   String get graphExpandSkills => '展开细则';
 
   @override

@@ -122,6 +122,98 @@ void main() {
       expect([for (final e in layout.edges) (e.from, e.to)], expected);
     });
 
+    test('画出来的边是传递约简：被别的路径推出来的边不画，可达关系不变', () {
+      final all = {for (final e in layout.edges) (e.from, e.to)};
+      final shown = {for (final e in layout.displayEdges) (e.from, e.to)};
+      expect(shown.every(all.contains), isTrue, reason: '只少不多');
+      expect(layout.displayEdges.length, shown.length, reason: '不重复');
+
+      bool reaches(Set<(String, String)> edges, String from, String to) {
+        final seen = <String>{};
+        bool walk(String at) {
+          if (at == to) return true;
+          if (!seen.add(at)) return false;
+          return edges.where((e) => e.$1 == at).any((e) => walk(e.$2));
+        }
+
+        return walk(from);
+      }
+
+      for (final edge in all) {
+        expect(
+          reaches(shown, edge.$1, edge.$2),
+          isTrue,
+          reason: '$edge 的可达关系不能丢',
+        );
+      }
+      for (final edge in shown) {
+        expect(
+          reaches({...shown}..remove(edge), edge.$1, edge.$2),
+          isFalse,
+          reason: '$edge 还有别的路径可达，不该画',
+        );
+      }
+      // 真实目录里 51 条边有 8 条是多余的，点名几条
+      expect(all.length - shown.length, 8);
+      expect(shown, isNot(contains(('m7a-rational', 'm7b-real-numbers'))));
+      expect(shown, isNot(contains(('m8a-triangle', 'm9a-circle'))));
+      expect(shown, contains(('m7a-rational', 'm7a-rational-ops')));
+    });
+
+    test('补学高亮只走画出来的边：被约简掉的直接边不亮，走它的路径上的边亮', () {
+      final all = {for (final e in layout.edges) (e.from, e.to)};
+      final shown = {for (final e in layout.displayEdges) (e.from, e.to)};
+      final hidden = all.difference(shown);
+      expect(hidden, hasLength(8));
+      for (final (from, to) in hidden) {
+        final lit = {
+          for (final e in layout.remedialEdges([from, to])) (e.from, e.to),
+        };
+        expect(
+          lit,
+          isNot(contains((from, to))),
+          reason: '$from → $to 没画出来，不该亮',
+        );
+        expect(lit, isNotEmpty, reason: '$from 到 $to 有别的路径可走');
+        expect(lit.every(shown.contains), isTrue, reason: '亮的都是画出来的边');
+        expect(lit.any((e) => e.$2 == to), isTrue, reason: '路径通到 $to');
+      }
+    });
+
+    test('约简只管显示：补学高亮、详情里的前置仍用完整的边和目录数据', () {
+      // 整式的乘法与因式分解 → 一元二次方程 的直接边是多余的（经过二次根式也能走到），
+      // 但前置列表还是目录里写的那一条，祖先也不变
+      final graph = KpGraph(points);
+      expect(
+        points.firstWhere((p) => p.id == 'm9a-quadratic-eq').prerequisiteIds,
+        contains('m8a-polynomial-mult'),
+      );
+      expect(
+        graph.ancestors('m9a-quadratic-eq'),
+        contains('m8a-polynomial-mult'),
+      );
+      expect(
+        layout.edges.any(
+          (e) => e.from == 'm8a-polynomial-mult' && e.to == 'm9a-quadratic-eq',
+        ),
+        isTrue,
+      );
+      final highlighted = layout.remedialEdges([
+        'm8a-polynomial-mult',
+        'm9a-quadratic-eq',
+        'm9a-quadratic-function',
+      ]);
+      expect(
+        {for (final e in highlighted) (e.from, e.to)},
+        containsAll([
+          ('m8a-polynomial-mult', 'm8b-radical'),
+          ('m8b-radical', 'm9a-quadratic-eq'),
+          ('m9a-quadratic-eq', 'm9a-quadratic-function'),
+        ]),
+        reason: '画出来的是走得通的路径，健康的中间章（二次根式）也在上面',
+      );
+    });
+
     test('真实目录中并列薄弱前置的补学顺序不能解释成直接知识关系', () {
       final graph = KpGraph(points);
       const geometry = 'm7a-geometry-basic';
@@ -176,6 +268,51 @@ void main() {
       final again = GraphLayout.compute(points);
       expect(again.positions, layout.positions);
       expect(again.size, layout.size);
+    });
+  });
+
+  group('传递约简（合成数据）', () {
+    KnowledgePoint point(String id, [List<String> pre = const []]) =>
+        KnowledgePoint(
+          id: id,
+          name: id,
+          grade: Grade.grade7,
+          chapter: '七上 第一章 $id',
+          prerequisiteIds: pre,
+        );
+    Set<(String, String)> shown(List<KnowledgePoint> points) => {
+      for (final e in GraphLayout.compute(points).displayEdges) (e.from, e.to),
+    };
+
+    test('A→B→C 外加 A→C：只画 A→B、B→C', () {
+      expect(
+        shown([
+          point('a'),
+          point('b', ['a']),
+          point('c', ['a', 'b']),
+        ]),
+        {('a', 'b'), ('b', 'c')},
+      );
+    });
+
+    test('菱形 A→B、A→C、B→D、C→D：一条都不省', () {
+      expect(
+        shown([
+          point('a'),
+          point('b', ['a']),
+          point('c', ['a']),
+          point('d', ['b', 'c']),
+        ]),
+        {('a', 'b'), ('a', 'c'), ('b', 'd'), ('c', 'd')},
+      );
+    });
+
+    test('目录里万一有环：有限步结束，不死循环', () {
+      final edges = shown([
+        point('a', ['b']),
+        point('b', ['a']),
+      ]);
+      expect(edges.length, lessThanOrEqualTo(2));
     });
   });
 
