@@ -16,6 +16,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from ..ops.context import skill_name
 from .execution import RuntimePolicyError, current_execution
 from .models.base import (
     ChatMessage,
@@ -58,63 +59,69 @@ class Harness:
     # ------------------------------------------------------------ 结构化输出
 
     async def run(self, skill: Skill[In, Out], data: In, *, trace: Trace | None = None) -> Out:
-        if scope := current_execution():
-            scope.skill(skill.name)
-        trace = trace or Trace(skill.name)
-        model = self._model(skill, trace)
-        messages = _structured_messages(skill, data)
-        tools = self.tools.specs(skill.tools) if skill.tools else None
-        repairs = 0
+        token = skill_name.set(skill.name)
         try:
-            for step in range(skill.max_steps):
-                step_tools = tools
-                if (
-                    tools
-                    and step == skill.max_steps - 1
-                    and any(m.role == "tool" for m in messages)
-                ):
-                    # 工具轮数用完了（实测模型会一直验算下去，到上限也没给出结果）：
-                    # 把工具结果并进对话，不再提供工具，让它直接给出最终的 JSON
-                    messages = _without_tools(messages)
-                    step_tools = None
-                text, calls = await self._complete(model, messages, step_tools, skill, trace, step)
-                if calls:
-                    messages.append(ChatMessage(role="assistant", tool_calls=calls))
-                    for call in calls:
-                        with (
-                            activity(skill.name, "tool", tool=call.name),
-                            trace.span("tool", call.name, arguments=call.arguments) as span,
-                        ):
-                            result = await self.tools.call(
-                                call.name, call.arguments, allowed=skill.tools
+            if scope := current_execution():
+                scope.skill(skill.name)
+            trace = trace or Trace(skill.name)
+            model = self._model(skill, trace)
+            messages = _structured_messages(skill, data)
+            tools = self.tools.specs(skill.tools) if skill.tools else None
+            repairs = 0
+            try:
+                for step in range(skill.max_steps):
+                    step_tools = tools
+                    if (
+                        tools
+                        and step == skill.max_steps - 1
+                        and any(m.role == "tool" for m in messages)
+                    ):
+                        # 工具轮数用完了（实测模型会一直验算下去，到上限也没给出结果）：
+                        # 把工具结果并进对话，不再提供工具，让它直接给出最终的 JSON
+                        messages = _without_tools(messages)
+                        step_tools = None
+                    text, calls = await self._complete(
+                        model, messages, step_tools, skill, trace, step
+                    )
+                    if calls:
+                        messages.append(ChatMessage(role="assistant", tool_calls=calls))
+                        for call in calls:
+                            with (
+                                activity(skill.name, "tool", tool=call.name),
+                                trace.span("tool", call.name, arguments=call.arguments) as span,
+                            ):
+                                result = await self.tools.call(
+                                    call.name, call.arguments, allowed=skill.tools
+                                )
+                                span.attrs["result"] = result[:500]
+                            messages.append(
+                                ChatMessage(role="tool", content=result, tool_call_id=call.id)
                             )
-                            span.attrs["result"] = result[:500]
-                        messages.append(
-                            ChatMessage(role="tool", content=result, tool_call_id=call.id)
-                        )
-                    continue
-                try:
-                    with activity(skill.name, "validation"):
-                        output = skill.output.model_validate_json(
-                            _fix_latex_escapes(_strip_fence(drop_trailing_commas(text)))
-                        )
-                except ValidationError as error:
-                    trace.event("step", "invalid_output", errors=str(error)[:500])
-                    if repairs >= skill.max_repairs:
-                        raise SkillError(f"{skill.name}: invalid output") from error
-                    repairs += 1
-                    messages.append(ChatMessage(role="assistant", content=text))
-                    messages.append(ChatMessage.user(_repair_request(error)))
-                    continue
-                trace.finish()
-                return output
-            raise SkillError(f"{skill.name}: exceeded {skill.max_steps} steps")
-        except Exception as error:
-            trace.finish(f"error: {error}")
-            # Policy refusals keep their type so callers can tell "out of budget" from "model failed".
-            if isinstance(error, SkillError | RuntimePolicyError):
-                raise
-            raise SkillError(f"{skill.name}: {error}") from error
+                        continue
+                    try:
+                        with activity(skill.name, "validation"):
+                            output = skill.output.model_validate_json(
+                                _fix_latex_escapes(_strip_fence(drop_trailing_commas(text)))
+                            )
+                    except ValidationError as error:
+                        trace.event("step", "invalid_output", errors=str(error)[:500])
+                        if repairs >= skill.max_repairs:
+                            raise SkillError(f"{skill.name}: invalid output") from error
+                        repairs += 1
+                        messages.append(ChatMessage(role="assistant", content=text))
+                        messages.append(ChatMessage.user(_repair_request(error)))
+                        continue
+                    trace.finish()
+                    return output
+                raise SkillError(f"{skill.name}: exceeded {skill.max_steps} steps")
+            except Exception as error:
+                trace.finish(f"error: {error}")
+                # Policy refusals keep their type so callers can tell "out of budget" from "model failed".
+                if isinstance(error, SkillError | RuntimePolicyError):
+                    raise
+                raise SkillError(f"{skill.name}: {error}") from error
+        finally:
+            skill_name.reset(token)
 
     async def stream_object(
         self,
@@ -148,7 +155,14 @@ class Harness:
             with activity(skill.name, "model"), trace.span("model", model.name) as span:
                 try:
                     async with aclosing(model.stream(request)) as stream:
-                        async for chunk in stream:
+                        while True:
+                            token = skill_name.set(skill.name)
+                            try:
+                                chunk = await anext(stream)
+                            except StopAsyncIteration:
+                                break
+                            finally:
+                                skill_name.reset(token)
                             if isinstance(chunk, TextDelta):
                                 try:
                                     events = parser.feed(chunk.text)

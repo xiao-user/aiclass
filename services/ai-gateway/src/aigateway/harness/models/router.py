@@ -182,6 +182,7 @@ class FallbackModel:
             prompt=usage.prompt_tokens,
             completion=usage.completion_tokens,
             ms=(time.perf_counter() - began) * 1000,
+            first_chunk_ms=usage.first_chunk_ms,
         )
 
 

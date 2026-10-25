@@ -1,4 +1,5 @@
 import asyncio
+import json
 from dataclasses import replace
 
 import pytest
@@ -17,6 +18,8 @@ from aigateway.harness.models import (
 )
 from aigateway.harness.tools import MATH_TOOLS, ToolRegistry
 from aigateway.harness.tracing import Trace
+from aigateway.ops import UsageMeter
+from aigateway.ops.context import skill_name
 
 
 class Answer(BaseModel):
@@ -295,3 +298,98 @@ async def test_stream_object_raises_skill_error_on_a_malformed_object():
     model = ScriptedModel(['{"value" "96"}'])
     with pytest.raises(SkillError, match="invalid output"):
         _ = [event async for event in harness_with(model).stream_object(SOLVE, "q")]
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize("first_chunk_ms", [None, 0, 17.5])
+async def test_skill_usage_logs_name_and_optional_provider_timing(
+    tmp_path, streaming, first_chunk_ms
+):
+    meter = UsageMeter(tmp_path)
+    model = ScriptedModel(
+        [
+            ScriptedReply(
+                text='{"value": "96", "reason": "ok"}',
+                usage=Usage(12, 8, first_chunk_ms=first_chunk_ms),
+            )
+        ]
+    )
+    harness = Harness(ModelRouter({Tier.reasoning: [model]}, meter=meter), ToolRegistry())
+    skill = replace(SOLVE, tools=())
+    trace = Trace("caller.trace")  # 不能误用调用方传入的 trace 名称
+    if streaming:
+        async for _ in harness.stream_object(skill, "不应写入日志的学生内容", trace=trace):
+            assert skill_name.get() == "-"
+    else:
+        await harness.run(skill, "不应写入日志的学生内容", trace=trace)
+    assert skill_name.get() == "-"
+    raw = next(tmp_path.glob("*.jsonl")).read_text()
+    item = json.loads(raw)
+    assert item["skill"] == "test.solve"
+    assert item["in"] == 12 and item["out"] == 8
+    assert "学生内容" not in raw
+    if first_chunk_ms is None:
+        assert "first_chunk_ms" not in item
+    else:
+        assert item["first_chunk_ms"] == first_chunk_ms
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+async def test_skill_context_is_restored_after_failure_or_cancellation(cancelled):
+    class FailingModel:
+        name = "test:failure"
+
+        async def stream(self, request):
+            assert skill_name.get() == SOLVE.name
+            if cancelled:
+                raise asyncio.CancelledError
+            raise ValueError("failed")
+            yield  # pragma: no cover
+
+    token = skill_name.set("outer.skill")
+    try:
+        harness = Harness(ModelRouter({Tier.reasoning: [FailingModel()]}), ToolRegistry())
+        with pytest.raises(asyncio.CancelledError if cancelled else SkillError):
+            await harness.run(SOLVE, "题目")
+        assert skill_name.get() == "outer.skill"
+    finally:
+        skill_name.reset(token)
+
+
+async def test_background_task_inherits_skill_after_run_context_is_restored(tmp_path):
+    meter = UsageMeter(tmp_path)
+    release = asyncio.Event()
+    tasks = []
+
+    async def background():
+        await release.wait()
+        meter.record(tier="light", model="background:test", prompt=1, completion=2, ms=3)
+
+    def messages(data):
+        tasks.append(asyncio.create_task(background()))
+        return [ChatMessage.user(data)]
+
+    skill = replace(SOLVE, tools=(), build_messages=messages)
+    model = ScriptedModel(['{"value": "96", "reason": "ok"}'])
+    await Harness(ModelRouter({Tier.reasoning: [model]}), ToolRegistry()).run(skill, "题目")
+    assert skill_name.get() == "-"
+    release.set()
+    await asyncio.wait_for(asyncio.gather(*tasks), timeout=1)
+    assert json.loads(next(tmp_path.glob("*.jsonl")).read_text())["skill"] == SOLVE.name
+
+
+async def test_interleaved_skill_streams_keep_their_own_usage_context(tmp_path):
+    meter = UsageMeter(tmp_path)
+    model = ScriptedModel(['{"value": "1"}', '{"value": "2"}'])
+    harness = Harness(ModelRouter({Tier.reasoning: [model]}, meter=meter), ToolRegistry())
+    first = harness.stream_object(replace(SOLVE, name="test.first"), "甲")
+    second = harness.stream_object(replace(SOLVE, name="test.second"), "乙")
+    await anext(first)
+    await anext(second)
+    assert skill_name.get() == "-"
+    async for _ in first:
+        pass
+    async for _ in second:
+        pass
+    items = [json.loads(line) for line in next(tmp_path.glob("*.jsonl")).read_text().splitlines()]
+    assert [item["skill"] for item in items] == ["test.first", "test.second"]

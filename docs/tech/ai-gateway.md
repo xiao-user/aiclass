@@ -423,7 +423,7 @@ cd services/ai-gateway && make docker-build   # 构建部署镜像，见 deploym
 | 令牌与标签 | `AUTH_MODE=token`：每台平板一个令牌，`标签:令牌`。令牌比较用常数时间；同一个地址一分钟内试错 20 次令牌就 429 |
 | 限流 | 每个客户端、每类接口各一个滑动窗口：普通接口 120 次/分钟，要调模型的接口（识题、开始讲题、备课预热）20 次/分钟。超了返回 429 + `Retry-After` |
 | 每日 token 预算 | 每次模型调用的 token 记入用量统计（按客户端标签），超过全站或单个客户端的日预算，拒绝新的识题和讲题（429，`Retry-After` 是离明天零点的秒数），已经开始的讲题照常进行 |
-| 用量统计 | `DATA_DIR/usage/<日期>.jsonl`：谁（标签）、哪一档、哪个模型、多少 token、多久。重启后读回当天的文件，计数不会清零。`GET /v1/admin/usage` 看今天的汇总 |
+| 用量统计 | `DATA_DIR/usage/<日期>.jsonl`：谁（标签）、哪一档、哪个模型、多少 token、多久，以及技能名 `skill`（没有技能上下文时为 `-`）；服务商给了首个片段耗时才记 `first_chunk_ms`（毫秒）。技能上下文随后台任务传递，每次运行后恢复，不记录题目或学生内容。重启后兼容读回没有这两个字段的旧文件，计数不会清零。`GET /v1/admin/usage` 看今天的汇总，响应和预算逻辑不变 |
 | 人工复核队列 | `DATA_DIR/review/review.jsonl`：备课和标准答案对不上（`reference_mismatch`）、两次求解对不上（`solutions_disagree`）、备课失败（`plan_failed`）、独立求解不认同题库标准答案（`reference_suspect`）的题，带题干、两个答案、客户端标签。`GET /v1/admin/review`、`make review` |
 | 管理接口 | `/v1/admin/usage`、`/v1/admin/review`、`/v1/admin/status`，凭 `ADMIN_TOKEN`；没配置就不开放（404）。学生令牌进不去 |
 | 客户端自检 | `GET /v1/whoami`：令牌对不对、返回标签；不调模型。设置页的"测试连接"用它 |

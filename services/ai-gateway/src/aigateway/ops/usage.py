@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .context import client_label
+from .context import client_label, skill_name
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +43,16 @@ class UsageMeter:
 
     # ------------------------------------------------------------ 记录与查询
 
-    def record(self, *, tier: str, model: str, prompt: int, completion: int, ms: float) -> None:
+    def record(
+        self,
+        *,
+        tier: str,
+        model: str,
+        prompt: int,
+        completion: int,
+        ms: float,
+        first_chunk_ms: float | None = None,
+    ) -> None:
         self._roll()
         label = client_label.get()
         self._add(label, model, prompt, completion)
@@ -56,6 +65,8 @@ class UsageMeter:
                 "in": prompt,
                 "out": completion,
                 "ms": round(ms),
+                "skill": skill_name.get(),
+                **({"first_chunk_ms": first_chunk_ms} if first_chunk_ms is not None else {}),
             }
         )
 

@@ -1,5 +1,6 @@
 """运营层：限流、用量与预算、复核队列。"""
 
+import json
 from datetime import datetime, timedelta
 
 import pytest
@@ -78,6 +79,32 @@ def test_usage_survives_a_restart(tmp_path):
     record(UsageMeter(tmp_path, now=now), "ipad-liu")
     again = UsageMeter(tmp_path, now=now)
     assert again.tokens_today("ipad-liu") == 150 and again.tokens_today() == 150
+
+
+def test_usage_without_skill_context_omits_missing_first_chunk_time(tmp_path):
+    meter = UsageMeter(tmp_path, now=Now())
+    record(meter, "ipad-liu")
+    item = json.loads((tmp_path / "2026-10-02.jsonl").read_text())
+    assert item["skill"] == "-"
+    assert "first_chunk_ms" not in item
+    assert set(item) == {"t", "client", "tier", "model", "in", "out", "ms", "skill"}
+
+
+def test_usage_restores_old_records_without_skill_or_first_chunk_time(tmp_path):
+    item = {
+        "t": "2026-10-02T12:00:00",
+        "client": "old-pad",
+        "tier": "light",
+        "model": "old:model",
+        "in": 21,
+        "out": 13,
+        "ms": 800,
+    }
+    (tmp_path / "2026-10-02.jsonl").write_text(json.dumps(item) + "\n")
+    meter = UsageMeter(tmp_path, now=Now())
+    assert meter.tokens_today() == 34
+    assert meter.snapshot()["clients"] == {"old-pad": {"calls": 1, "tokens": 34}}
+    assert meter.snapshot()["models"] == {"old:model": {"calls": 1, "in": 21, "out": 13}}
 
 
 def test_usage_starts_over_the_next_day(tmp_path):

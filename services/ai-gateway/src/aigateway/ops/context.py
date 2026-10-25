@@ -9,3 +9,6 @@ from __future__ import annotations
 from contextvars import ContextVar
 
 client_label: ContextVar[str] = ContextVar("client_label", default="-")
+
+# 只存技能名；和调用方标签一样，后台任务继承创建时的上下文。
+skill_name: ContextVar[str] = ContextVar("skill_name", default="-")
