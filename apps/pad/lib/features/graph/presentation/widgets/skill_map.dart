@@ -9,13 +9,14 @@ import '../../../../shared/domain/enums.dart';
 import '../../../../shared/domain/knowledge_point.dart';
 import '../../../../shared/domain/skill.dart';
 import '../../../learning/learning.dart';
+import 'graph_link.dart';
 import 'map_bounds.dart';
 import 'map_reveal.dart';
 
 /// 「展开细则」的地图：31 个章级节点展开成它们下面的细分知识点。
 ///
-/// 和章级地图一样按学期分列、章区聚在一起，双指缩放、单指拖动；每个细则是一颗小胶囊
-/// （圆点 + 名字），圆点的颜色是它所在章级知识点的状态（学情按章级记，细则没有单独的掌握度）；
+/// 和章级地图一样按学期分列、章区聚在一起，双指缩放、单指拖动；每个细则是一颗球形节点
+/// （球体 + 名字），圆点的颜色是它所在章级知识点的状态（学情按章级记，细则没有单独的掌握度）；
 /// 先学关系画成连线，选中一个细则时它的先学（上游）加粗，后学（下游）变淡，其余淡出。
 class SkillMap extends StatefulWidget {
   const SkillMap({
@@ -33,6 +34,7 @@ class SkillMap extends StatefulWidget {
     this.weakOnly = false,
     this.chain = const [],
     this.obscuredRight = 0,
+    this.local = false,
   });
 
   final SkillLayout layout;
@@ -54,6 +56,7 @@ class SkillMap extends StatefulWidget {
 
   /// 右边被前层的详情面板盖住的宽度：选中的细则落在这一段里，画布会自动平移把它带出来。
   final double obscuredRight;
+  final bool local;
 
   @override
   State<SkillMap> createState() => _SkillMapState();
@@ -80,10 +83,16 @@ class _SkillMapState extends State<SkillMap>
     _reveal.cancel();
     final size = widget.layout.size;
     if (size.isEmpty || viewport.isEmpty) return;
-    final scale = (viewport.width / size.width).clamp(0.5, 1.0);
+    // 局部图保持文字和 48 dp 热区的实际尺寸；装不下时允许平移。
+    final scale = widget.local
+        ? 1.0
+        : (viewport.width / size.width).clamp(0.5, 1.0);
     final dx = math.max((viewport.width - size.width * scale) / 2, 0.0);
+    final dy = widget.local
+        ? math.max((viewport.height - size.height * scale) / 2, 0.0)
+        : 0.0;
     _transform.value = Matrix4.identity()
-      ..translateByDouble(dx, 0, 0, 1)
+      ..translateByDouble(dx, dy, 0, 1)
       ..scaleByDouble(scale, scale, 1, 1);
   }
 
@@ -91,6 +100,17 @@ class _SkillMapState extends State<SkillMap>
   void didUpdateWidget(SkillMap old) {
     super.didUpdateWidget(old);
     _bounds.obscuredRight = widget.obscuredRight;
+    if (!identical(old.layout, widget.layout)) {
+      _fittedFor = null;
+      _reveal.cancel();
+      // 新布局的范围要在下一次 LayoutBuilder 中先更新，再定位选中点。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.selected != null) {
+          _revealSelected(widget.selected!);
+        }
+      });
+      return;
+    }
     if (widget.obscuredRight < old.obscuredRight) {
       // 面板收起：它多放行的那一段没了，画布平滑回到范围里
       _reveal.settle(context.motion(AppMotion.normal));
@@ -212,6 +232,7 @@ class _SkillMapState extends State<SkillMap>
             child: CustomPaint(
               painter: _EdgesPainter(
                 layout: layout,
+                local: widget.local,
                 colors: edgeColors,
                 focus: focus,
                 upstream: upstream,
@@ -349,7 +370,7 @@ class _Zone extends StatelessWidget {
   }
 }
 
-/// 一颗细则胶囊：圆点（颜色 = 所在章级知识点的状态）+ 名字。
+/// 细则球体与名称：图标与配色来自所在章，不画虚构的细则掌握环。
 class _Node extends StatelessWidget {
   const _Node({
     required this.skill,
@@ -370,10 +391,6 @@ class _Node extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final started = status != KpStatus.notStarted;
-    final accent = started
-        ? context.tone(status.tone).accent
-        : context.colors.onSurfaceVariant;
     void tap() {
       context.feedback.fire(FeedbackEvent.select);
       onTap();
@@ -390,52 +407,36 @@ class _Node extends StatelessWidget {
         onTap: tap,
         child: AnimatedOpacity(
           duration: context.motion(AppMotion.normal),
-          opacity: dimmed ? 0.28 : 1,
-          child: DecoratedBox(
-            // 没选中的没有描边；选中的用品牌色的粗边（形状之外的第二个线索，不只靠颜色）
-            decoration: ShapeDecoration(
-              color: context.colors.surfaceContainerLow.withValues(alpha: 0.88),
-              shape: AppShapes.of(
-                AppRadii.control,
-                side: selected
-                    ? BorderSide(
-                        color: context.colors.primary,
-                        width: AppSizes.borderStrong,
-                      )
-                    : BorderSide.none,
+          opacity: dimmed ? 0.55 : 1,
+          child: Column(
+            children: [
+              HubGraphOrb(
+                tone: status.tone,
+                hue: status == KpStatus.notStarted ? null : status.hue,
+                selected: selected,
+                child: Icon(
+                  AppIcons.filled(status.icon),
+                  size: AppIconSizes.s,
+                  color: HubPalette.onHub,
+                ),
               ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s),
-              child: Row(
-                children: [
-                  // 没学过的是空心圆，学过的是实心圆
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: started ? accent : AppColors.transparent,
-                      border: Border.all(
-                        color: accent,
-                        width: AppSizes.borderStrong,
-                      ),
-                    ),
-                    child: const SizedBox.square(dimension: AppSizes.recentDot),
-                  ),
-                  const SizedBox(width: AppSpacing.s),
-                  Expanded(
-                    child: Text(
-                      skill.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.textStyles.labelMedium?.copyWith(
-                        color: context.colors.onSurface,
-                        fontWeight: selected ? FontWeight.w700 : null,
-                      ),
+              const SizedBox(height: AppSpacing.xs),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Text(
+                    skill.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: context.textStyles.labelMedium?.copyWith(
+                      color: HubPalette.onHub,
+                      fontWeight: selected ? FontWeight.w700 : null,
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -458,6 +459,7 @@ class _EdgeColors {
 class _EdgesPainter extends CustomPainter {
   _EdgesPainter({
     required this.layout,
+    required this.local,
     required this.colors,
     required this.focus,
     required this.upstream,
@@ -466,13 +468,12 @@ class _EdgesPainter extends CustomPainter {
   });
 
   final SkillLayout layout;
+  final bool local;
   final _EdgeColors colors;
   final Set<String> focus;
   final Set<String> upstream;
   final Set<String> downstream;
   final Set<String> chainSkills;
-
-  static const _arrow = 6.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -509,7 +510,14 @@ class _EdgesPainter extends CustomPainter {
         final a = layout.nodes[edge.from];
         final b = layout.nodes[edge.to];
         if (a == null || b == null) continue;
-        _curve(canvas, SkillLayout.curveOf(a, b), color, width, opacity);
+        drawGraphLink(
+          canvas,
+          SkillLayout.curveOf(a, b, local: local),
+          color,
+          width: width,
+          opacity: opacity,
+          arrowSize: 6,
+        );
       }
     }
 
@@ -519,56 +527,10 @@ class _EdgesPainter extends CustomPainter {
     draw(up, colors.up, 2.2, 1);
   }
 
-  void _curve(
-    Canvas canvas,
-    EdgeCurve c,
-    Color color,
-    double width,
-    double opacity,
-  ) {
-    final path = Path()
-      ..moveTo(c.start.dx, c.start.dy)
-      ..cubicTo(
-        c.control1.dx,
-        c.control1.dy,
-        c.control2.dx,
-        c.control2.dy,
-        c.end.dx,
-        c.end.dy,
-      );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color.withValues(alpha: opacity)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
-        ..strokeCap = StrokeCap.round,
-    );
-    // 箭头朝向"后学的"：画在曲线终点，沿着最后一段的方向
-    final direction = c.end - c.control2;
-    if (direction.distance == 0) return;
-    final unit = direction / direction.distance;
-    final normal = Offset(-unit.dy, unit.dx);
-    final base = c.end - unit * _arrow;
-    canvas.drawPath(
-      Path()
-        ..moveTo(c.end.dx, c.end.dy)
-        ..lineTo(
-          base.dx + normal.dx * _arrow * 0.55,
-          base.dy + normal.dy * _arrow * 0.55,
-        )
-        ..lineTo(
-          base.dx - normal.dx * _arrow * 0.55,
-          base.dy - normal.dy * _arrow * 0.55,
-        )
-        ..close(),
-      Paint()..color = color.withValues(alpha: opacity),
-    );
-  }
-
   @override
   bool shouldRepaint(_EdgesPainter old) =>
       old.layout != layout ||
+      old.local != local ||
       old.colors.normal != colors.normal ||
       old.colors.up != colors.up ||
       old.focus != focus ||

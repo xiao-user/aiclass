@@ -12,6 +12,40 @@ import '../../design_system/design_harness.dart' show disableAnimationsFor;
 
 /// 讲题页顶栏的步骤条，和对话区新内容的入场动画。
 void main() {
+  testWidgets('layout rebuild does not force the dialogue back to the latest', (
+    tester,
+  ) async {
+    Widget view(double height) => MaterialApp(
+      theme: AppTheme.light(),
+      locale: const Locale('zh', 'CN'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: [
+        AppLocalizations.delegate,
+        ...AppDesignScope.localizationsDelegates,
+      ],
+      builder: (context, child) => AppDesignScope(child: child!),
+      home: Scaffold(
+        body: SizedBox(
+          height: height,
+          child: DialogueView(
+            padding: EdgeInsets.only(bottom: height),
+            header: const SizedBox(height: 1000),
+            turns: const [],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(view(400));
+    await tester.pumpAndSettle();
+    final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
+    // Keep follow enabled: a pure rebuild must not enqueue another scroll.
+    scroll.jumpTo(120);
+    await tester.pumpWidget(view(360));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 120);
+    expect(scroll.position.isScrollingNotifier.value, isFalse);
+  });
+
   Future<void> pump(WidgetTester tester, Widget child) {
     tester.view
       ..physicalSize = const Size(800, 900)

@@ -17,6 +17,24 @@ class NativeInkView extends StatefulWidget {
   static const _viewType = 'native_ink/view';
   static const _channel = MethodChannel('native_ink');
 
+  /// 整个 Flutter 窗口（含原生画布）的 PNG；不支持的平台由调用方使用 Flutter 截图。
+  static Future<Uint8List?> captureWindow() async {
+    if (!await isAvailable()) return null;
+    return _channel.invokeMethod<Uint8List>('captureWindow');
+  }
+
+  /// 原生截图的能力独立于书写；不支持时不能用遗漏原生笔迹的图降级。
+  static Future<bool> canCaptureWindow() async {
+    if (!await isAvailable()) return true; // 桌面、测试使用 Flutter 截图。
+    try {
+      return await _channel.invokeMethod<bool>('canCaptureWindow') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   /// 当前平台有没有原生实现（iOS 还需要 14 以上，见 [isAvailable]）。
   static bool get platformSupported =>
       !kIsWeb &&

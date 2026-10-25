@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/error/app_exception.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/tutor_protocol.dart';
@@ -111,6 +112,9 @@ class TutorFooter extends ConsumerWidget {
     if (session == null) return const SizedBox.shrink();
     final controller = ref.read(provider.notifier);
     final outcome = session.outcome;
+    final unavailable =
+        vm.error is ServerException &&
+        (vm.error! as ServerException).code == 'session_not_found';
     final padding = inputPadding.resolve(Directionality.of(context));
     final attributionHeight =
         context.scaled(AppFontSizes.tutorAttribution) +
@@ -125,11 +129,13 @@ class TutorFooter extends ConsumerWidget {
           AppCallout.banner(
             tone: AppTone.hint,
             icon: AppIcons.offline,
-            message: l10n.errorMessage(vm.error!),
-            actionLabel: l10n.commonRetry,
-            onAction: controller.retry,
+            message: unavailable
+                ? l10n.historyUnavailable
+                : l10n.errorMessage(vm.error!),
+            actionLabel: unavailable ? l10n.commonBack : l10n.commonRetry,
+            onAction: unavailable ? onHome : controller.retry,
           ),
-        if (vm.resumeInterrupted)
+        if (vm.resumeInterrupted && !unavailable)
           AppCallout.banner(
             tone: AppTone.hint,
             icon: AppIcons.retry,
@@ -157,7 +163,7 @@ class TutorFooter extends ConsumerWidget {
           )
         else if (session.abandoned && endedPanel != null)
           endedPanel!
-        else
+        else if (!unavailable)
           TutorInputBar(
             padding: padding.copyWith(bottom: 0),
             maxHeight: inputMaxHeight == null

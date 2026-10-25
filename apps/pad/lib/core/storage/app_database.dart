@@ -13,7 +13,8 @@ class AppDatabase {
 
   final Database db;
 
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
+  int learningEpoch = 0;
   static const String fileName = 'aiclass.db';
 
   static final profiles = stringMapStoreFactory.store('profiles');
@@ -22,6 +23,7 @@ class AppDatabase {
   static final settings = stringMapStoreFactory.store('settings');
   static final mistakes = stringMapStoreFactory.store('mistakes');
   static final tutorSessions = stringMapStoreFactory.store('tutor_sessions');
+  static final conversations = stringMapStoreFactory.store('conversations');
   static final scratchpads = stringMapStoreFactory.store('scratchpads');
 
   /// 每日学习时长，key 为 yyyy-MM-dd。
@@ -45,6 +47,7 @@ class AppDatabase {
     settings,
     mistakes,
     tutorSessions,
+    conversations,
     scratchpads,
     usage,
     kpMastery,
@@ -130,6 +133,7 @@ class AppDatabase {
   Future<void> clearLearningData() => _clear([
     mistakes,
     tutorSessions,
+    conversations,
     scratchpads,
     usage,
     kpMastery,
@@ -143,6 +147,7 @@ class AppDatabase {
   Future<void> _clear(
     List<StoreRef<String, Map<String, Object?>>> stores,
   ) async {
+    learningEpoch++;
     await db.transaction((txn) async {
       for (final store in stores) {
         await store.delete(txn);

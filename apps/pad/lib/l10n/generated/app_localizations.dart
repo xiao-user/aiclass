@@ -3603,6 +3603,36 @@ abstract class AppLocalizations {
   /// **'易混：{names}'**
   String graphSkillConfused(String names);
 
+  /// No description provided for @graphPreviousTopic.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一个知识点'**
+  String get graphPreviousTopic;
+
+  /// No description provided for @graphNextTopic.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一个知识点'**
+  String get graphNextTopic;
+
+  /// No description provided for @graphChapterSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'全图 · 章级统计'**
+  String get graphChapterSummary;
+
+  /// No description provided for @graphSkillStatusScope.
+  ///
+  /// In zh, this message translates to:
+  /// **'节点颜色表示所在章状态，细则尚无独立掌握度'**
+  String get graphSkillStatusScope;
+
+  /// No description provided for @graphLocalScope.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · {count} 个细则'**
+  String graphLocalScope(String name, int count);
+
   /// No description provided for @graphExpandSkills.
   ///
   /// In zh, this message translates to:
@@ -4106,6 +4136,216 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'正在理解你的问题，{step}'**
   String tutorPreparingAnnounce(String step);
+
+  /// No description provided for @circleAskTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'圈选问 AI'**
+  String get circleAskTitle;
+
+  /// No description provided for @circleReselect.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新圈选'**
+  String get circleReselect;
+
+  /// No description provided for @circleInstruction.
+  ///
+  /// In zh, this message translates to:
+  /// **'用笔或手指圈住不懂的地方，圈完整后抬起即可提问'**
+  String get circleInstruction;
+
+  /// No description provided for @circleReading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读你圈出的内容…'**
+  String get circleReading;
+
+  /// No description provided for @circleThinking.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在想怎么讲清楚…'**
+  String get circleThinking;
+
+  /// No description provided for @circlePanelMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动标题栏移动面板，也可用方向键移动'**
+  String get circlePanelMove;
+
+  /// No description provided for @circleRecognized.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别内容'**
+  String get circleRecognized;
+
+  /// No description provided for @circleInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请圈出一个完整区域，尽量贴近想问的内容'**
+  String get circleInvalid;
+
+  /// No description provided for @circleUnreadable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这块没看清，请重新圈选，保留完整的公式或文字'**
+  String get circleUnreadable;
+
+  /// No description provided for @circleCaptureFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法获取当前画面，请稍后再试'**
+  String get circleCaptureFailed;
+
+  /// No description provided for @circleQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'请帮我理解圈出的这一块，重点解释局部；如果缺少条件，请先问我。'**
+  String get circleQuestion;
+
+  /// No description provided for @circleTutorQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'我圈出的内容是：{text}。请结合当前题目和我们刚才的过程，解释这一块。'**
+  String circleTutorQuestion(String text);
+
+  /// No description provided for @historyNewChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建对话'**
+  String get historyNewChat;
+
+  /// No description provided for @historyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 会话'**
+  String get historyTitle;
+
+  /// No description provided for @historyEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有 AI 会话'**
+  String get historyEmpty;
+
+  /// No description provided for @historyEmptyBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲题、问 AI 和圈选解答会保存在这里。'**
+  String get historyEmptyBody;
+
+  /// No description provided for @historyTutor.
+  ///
+  /// In zh, this message translates to:
+  /// **'一对一讲题'**
+  String get historyTutor;
+
+  /// No description provided for @historyAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'问 AI'**
+  String get historyAsk;
+
+  /// No description provided for @historyCircle.
+  ///
+  /// In zh, this message translates to:
+  /// **'圈选解答'**
+  String get historyCircle;
+
+  /// No description provided for @historyReadOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'历史回看'**
+  String get historyReadOnly;
+
+  /// No description provided for @historyContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续对话'**
+  String get historyContinue;
+
+  /// No description provided for @historyClosed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已结束'**
+  String get historyClosed;
+
+  /// No description provided for @historyInterrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'有未完成的回复'**
+  String get historyInterrupted;
+
+  /// No description provided for @historyOngoing.
+  ///
+  /// In zh, this message translates to:
+  /// **'可查看或继续'**
+  String get historyOngoing;
+
+  /// No description provided for @historyUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'原会话已结束、已过期或连接已改变，可以继续回看本机记录。'**
+  String get historyUnavailable;
+
+  /// No description provided for @historyReadOnlyNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'这条记录无法确认属于当前账号或服务，只能查看，不能继续追问。'**
+  String get historyReadOnlyNotice;
+
+  /// No description provided for @historyDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除这段会话？'**
+  String get historyDeleteTitle;
+
+  /// No description provided for @historyDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'将删除这段历史和专属圈选图片，已产生的学情与错题会保留。离线时，远端记录将在重新连接原服务后清理。'**
+  String get historyDeleteBody;
+
+  /// No description provided for @historyDeleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话已删除'**
+  String get historyDeleted;
+
+  /// No description provided for @historyMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'这段会话已删除或没有保存'**
+  String get historyMissing;
+
+  /// No description provided for @historyParent.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看来源会话'**
+  String get historyParent;
+
+  /// No description provided for @historyChild.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看后续讲题'**
+  String get historyChild;
+
+  /// No description provided for @historySource.
+  ///
+  /// In zh, this message translates to:
+  /// **'当时圈选的内容'**
+  String get historySource;
+
+  /// No description provided for @historyNoMessages.
+  ///
+  /// In zh, this message translates to:
+  /// **'这条旧记录没有保存对话正文。'**
+  String get historyNoMessages;
+
+  /// No description provided for @historyDeleting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在删除'**
+  String get historyDeleting;
 }
 
 class _AppLocalizationsDelegate

@@ -126,4 +126,24 @@ curl -H "Authorization: Bearer 管理令牌" https://api.example.com/v1/admin/st
 ## 11. 验证状态
 
 - **已验证**：用和镜像相同的安装方式（`uv sync --frozen --no-dev --no-editable`，只装运行依赖）在一个干净的环境里起了 `APP_ENV=prod` 的网关，检查了：没有令牌 401、有令牌能讲题（SSE）、管理接口、学生令牌进不了管理接口、`/healthz` 不暴露配置、限流返回 429 + `Retry-After`。
-- **未在本机验证**：Dockerfile、docker compose、Caddy。开发机（Mac）上的 Docker 引擎（colima）没有启动，首次启动还要下载虚拟机镜像，没有擅自去下。第一次在服务器上部署时，先 `docker compose build` 看一遍构建输出；`make docker-build`（本机装了 Docker 时）也可以先试。
+- **2026-10-22 补验**：已在本机启动 Colima，实际构建 Dockerfile 并启动镜像，验证 `/healthz` 与 App 使用的 `/v1/whoami`。此项不等于 docker compose、Caddy、HTTPS 或生产服务器部署通过；这些仍待验证。
+
+
+## 12. 检查流水线（2026-10-22）
+
+代码托管使用 GitLab，主入口为根目录 .gitlab-ci.yml；原 GitHub Actions 配置沿用同一组 Make 目标，避免两套检查漂移。核查时项目无 Runner、历史流水线或自定义 CI 路径，因此配置文件验证与远端实际运行须分开报告。
+
+检查不部署、不调用真实模型、不依赖开发者 .env。快检覆盖客户端、网关、原生笔 Dart 包；生成检查先取产物快照，再安装依赖和运行生成器（包含新增/删除文件），不把既有工作区差异当成新漂移。`pub get` 本身会生成本地化代码，不能提前运行；同一检出中的生成检查必须先于其他 Flutter 任务。Android 执行原生单测与构建；iOS 在 macOS 上执行无签名模拟器构建和确定性原生集成检查；镜像检查实际产物启动、健康和连接检测接口。
+
+Runner 预装 Make、Bash、Flutter 3.47.5、Python 3.12、uv 0.8.22，并把命令放进 PATH。Flutter、uv 版本不符或版本查询自身失败会阻断检查。Docker 构建同样固定 uv 0.8.22。默认使用项目约定的 Flutter 国内镜像，可通过环境变量覆盖；锁文件不允许因镜像切换而漂移。缓存只保留下载内容，按 Runner 和工具版本隔离，不缓存 .env、密钥、工作目录或运行时数据。
+
+| Runner 标签（全部匹配） | 任务 | 附加条件 |
+|---|---|---|
+| `aiclass` | tooling、gateway、pad、native-ink、generated | 上述基础工具链 |
+| `aiclass`、`android` | android | Android SDK、已接受许可证、兼容的 JDK；本机验证使用 JDK 25.0.1 |
+| `aiclass`、`macos` | ios | macOS、Xcode 与 iPad 模拟器 runtime；本机验证使用 Xcode 26.6 |
+| `aiclass`、`docker` | gateway-image | 可用 Docker daemon、Python 3；镜像映射随机 localhost 端口 |
+
+iOS Runner 必须提供 `IOS_SIMULATOR_ID`（通过 `xcrun simctl list devices available` 选取该 Runner 的专用 iPad 模拟器 UUID），并在 Simulator 的 I/O → Keyboard 中关闭该设备的 Connect Hardware Keyboard，让软件键盘可见。`ci-ios-integration` 等待其启动后执行 `integration_test/`；不提供 UUID 时明确失败。每个并发 iOS 作业应有独立模拟器及检出，避免相互重装 App。集成测试使用程序笔画与模拟服务，不证明实体 Apple Pencil、手掌误触或真实模型效果。
+
+本地在仓库根目录使用 `make ci-generated ci-tooling ci-pad ci-gateway ci-ink`，平台检查用 `make ci-android ci-ios ci-ios-integration ci-image`，执行与 CI 相同的命令。工具不在 PATH 时覆盖 `FLUTTER`、`DART`、`PYTHON`、`UV`。故障注入仅在隔离检出执行，确认分析、断言与生成漂移返回非零后撤销，不提交故障；远端尚未执行则标明待验证。启用远端需配置上述 Runner 并发布代码；本次没有注册 Runner、提交或推送用户工作区。

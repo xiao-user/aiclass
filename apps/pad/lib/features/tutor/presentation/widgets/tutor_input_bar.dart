@@ -32,6 +32,7 @@ class TutorInputBar extends StatefulWidget {
     this.inlineChoices = true,
     this.showHint = true,
     this.quickReplies,
+    this.textController,
   });
 
   final AwaitingInput awaiting;
@@ -50,17 +51,20 @@ class TutorInputBar extends StatefulWidget {
   /// 快捷回复；为空时是讲题的三个（我不懂这一步、换个说法、我已经做出来了）。
   final List<TutorQuickReply>? quickReplies;
 
+  /// 会话切换时由外层按会话保存草稿。
+  final TextEditingController? textController;
+
   @override
   State<TutorInputBar> createState() => _TutorInputBarState();
 }
 
 class _TutorInputBarState extends State<TutorInputBar> {
-  final _text = TextEditingController();
+  late final _text = widget.textController ?? TextEditingController();
   final _focus = FocusNode();
 
   @override
   void dispose() {
-    _text.dispose();
+    if (widget.textController == null) _text.dispose();
     _focus.dispose();
     super.dispose();
   }

@@ -65,6 +65,7 @@ final class FlowActive extends PracticeFlow {
     this.hints = const [],
     this.hintLoading = false,
     this.hintError,
+    this.circleHelpReceived = false,
   });
 
   final PracticeSession session;
@@ -92,9 +93,10 @@ final class FlowActive extends PracticeFlow {
 
   /// 提示没取到（断网了之类）：这一级不算用过，可以再点。
   final AppException? hintError;
+  final bool circleHelpReceived;
 
   /// 这一题用过几级提示（0 没用）。
-  int get hintLevel => hints.length;
+  int get hintLevel => hints.isEmpty && circleHelpReceived ? 1 : hints.length;
 
   PlannedProblem get planned => session.plan.problems[index];
 
@@ -129,6 +131,7 @@ final class FlowActive extends PracticeFlow {
     List<PracticeHint>? hints,
     bool? hintLoading,
     AppException? Function()? hintError,
+    bool? circleHelpReceived,
   }) => FlowActive(
     session: session ?? this.session,
     bodies: bodies,
@@ -141,6 +144,7 @@ final class FlowActive extends PracticeFlow {
     hints: hints ?? this.hints,
     hintLoading: hintLoading ?? this.hintLoading,
     hintError: hintError == null ? this.hintError : hintError(),
+    circleHelpReceived: circleHelpReceived ?? this.circleHelpReceived,
   );
 }
 
@@ -250,6 +254,20 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     final s = state;
     if (s is! FlowActive || s.phase != QuestionPhase.answering) return;
     state = s.copyWith(draft: () => answer, error: () => null);
+  }
+
+  /// 只记录本题确实显示过 AI 帮助；不产生作答记录或直接更新掌握度。
+  void recordCircleHelp({required String sessionId, required int index}) {
+    if (!ref.mounted) return;
+    final s = state;
+    if (s is! FlowActive ||
+        s.session.id != sessionId ||
+        s.index != index ||
+        s.phase != QuestionPhase.answering ||
+        s.circleHelpReceived) {
+      return;
+    }
+    state = s.copyWith(circleHelpReceived: true);
   }
 
   /// 「给我一个提示」：向网关要这一题的下一级提示（L1 方向 → L2 关键一步）。

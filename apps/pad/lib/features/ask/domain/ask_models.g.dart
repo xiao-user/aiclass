@@ -19,6 +19,17 @@ _AskContext _$AskContextFromJson(Map<String, dynamic> json) => _AskContext(
           ?.map((e) => AskMistakeSummary.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <AskMistakeSummary>[],
+  selection: json['selection'] == null
+      ? null
+      : AskSelection.fromJson(json['selection'] as Map<String, dynamic>),
+  conversation:
+      (json['conversation'] as List<dynamic>?)
+          ?.map(
+            (e) => TutorConversationMessage.fromJson(e as Map<String, dynamic>),
+          )
+          .toList() ??
+      const <TutorConversationMessage>[],
+  material: json['material'] as String? ?? '',
 );
 
 Map<String, dynamic> _$AskContextToJson(
@@ -28,6 +39,9 @@ Map<String, dynamic> _$AskContextToJson(
   'textbook': _$TextbookEditionEnumMap[instance.textbook]!,
   'knowledgeStates': instance.knowledgeStates.map((e) => e.toJson()).toList(),
   'mistakes': instance.mistakes.map((e) => e.toJson()).toList(),
+  'selection': ?instance.selection?.toJson(),
+  'conversation': instance.conversation.map((e) => e.toJson()).toList(),
+  'material': instance.material,
 };
 
 const _$GradeEnumMap = {
@@ -45,6 +59,20 @@ const _$TextbookEditionEnumMap = {
   TextbookEdition.hkp: 'hkp',
   TextbookEdition.other: 'other',
 };
+
+_AskSelection _$AskSelectionFromJson(Map<String, dynamic> json) =>
+    _AskSelection(
+      text: json['text'] as String,
+      contextText: json['contextText'] as String? ?? '',
+      source: json['source'] as String? ?? '',
+    );
+
+Map<String, dynamic> _$AskSelectionToJson(_AskSelection instance) =>
+    <String, dynamic>{
+      'text': instance.text,
+      'contextText': instance.contextText,
+      'source': instance.source,
+    };
 
 _AskKnowledgeState _$AskKnowledgeStateFromJson(Map<String, dynamic> json) =>
     _AskKnowledgeState(

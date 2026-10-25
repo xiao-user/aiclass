@@ -49,6 +49,7 @@ class HintRequestInput(Wire):
 class CommandInput(Wire):
     type: Literal["command"] = "command"
     command: TutorCommand
+    focus_text: str | None = Field(default=None, max_length=2000)
 
 
 StudentInput = Annotated[

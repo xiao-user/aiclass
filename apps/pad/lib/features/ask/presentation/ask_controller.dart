@@ -10,7 +10,10 @@ import '../../../core/utils/clock.dart';
 import '../../../core/utils/ids.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
+import '../../../shared/history/conversation_entry.dart';
+import '../../../shared/history/conversation_store.dart';
 import '../../tutor/domain/turn_assembler.dart';
+import '../../tutor/domain/tutor_block.dart';
 import '../../tutor/domain/tutor_protocol.dart';
 import '../../tutor/domain/tutor_session.dart';
 import '../data/ask_providers.dart';
@@ -18,6 +21,15 @@ import '../domain/ask_models.dart';
 import '../domain/ask_repository.dart';
 
 part 'ask_controller.freezed.dart';
+
+final askSelectionProvider = Provider.family<AskSelection?, String>(
+  (ref, id) => null,
+  dependencies: [],
+);
+final askArchiveOriginProvider = Provider.family<Map<String, dynamic>, String>(
+  (ref, id) => const {},
+  dependencies: [],
+);
 
 @freezed
 abstract class AskViewState with _$AskViewState {
@@ -40,14 +52,39 @@ abstract class AskViewState with _$AskViewState {
   }) = _AskViewState;
 }
 
+extension AskViewContent on AskViewState {
+  bool get hasResponseContent =>
+      session?.turns
+          .expand((t) => t.blocks)
+          .any(
+            (b) => switch (b) {
+              TextBlock(:final markdown) ||
+              QuestionBlock(:final markdown) ||
+              HintBlock(:final markdown) ||
+              FeedbackBlock(:final markdown) => markdown.trim().isNotEmpty,
+              MathBlock(:final latex) => latex.trim().isNotEmpty,
+              StepsBlock(:final items) => items.any((s) => s.trim().isNotEmpty),
+              SummaryBlock(:final points) => points.any(
+                (s) => s.trim().isNotEmpty,
+              ),
+              FunctionPlotBlock(:final series) => series.isNotEmpty,
+              InteractiveBlock(:final html) => html.trim().isNotEmpty,
+              VariantBlock(:final problem) => problem.stem.trim().isNotEmpty,
+              _ => false,
+            },
+          ) ??
+      false;
+}
+
 final askControllerProvider = NotifierProvider.autoDispose
     .family<AskController, AskViewState, ({String sessionId, String question})>(
       AskController.new,
+      dependencies: [askSelectionProvider, askArchiveOriginProvider],
     );
 
 /// 一次答疑会话的界面状态机：发送输入、消费事件流、处理收住。
 ///
-/// 只活在这一页：不保存、没有历史，离开就没了（docs/product/features/ask.md「留下什么」）。
+/// 控制器只活在当前页面；公开消息与原始输入存入统一会话历史。
 /// 事件和讲题同一套，所以回合的组装复用 [TurnAssembler]；会话本身用 [TutorSession] 装，
 /// 只是没有结果、进度和提示。
 class AskController extends Notifier<AskViewState> {
@@ -63,6 +100,13 @@ class AskController extends Notifier<AskViewState> {
 
   /// 开始时的学情快照：一个会话里冻结，「重试」重发第一个问题时用同一份。
   AskContext? _context;
+  late ConversationStore _archive;
+  late int _archiveEpoch;
+  Map<String, dynamic> _origin = {};
+  Timer? _saveTimer;
+  ConversationEntry? _pendingArchive;
+  bool _isHistory = false;
+  bool _resumeVerified = false;
 
   /// 在 build 中取好：onDispose 里不能使用 ref。
   late AskRepository _ask;
@@ -73,10 +117,15 @@ class AskController extends Notifier<AskViewState> {
 
   @override
   AskViewState build() {
+    _archive = ref.read(conversationStoreProvider);
+    _archiveEpoch = _archive.database.learningEpoch;
+    _origin = ref.read(askArchiveOriginProvider(start.sessionId));
     _ask = ref.read(askRepositoryProvider);
     _analytics = ref.read(analyticsProvider);
     _clock = ref.read(clockProvider);
     ref.onDispose(() {
+      _saveTimer?.cancel();
+      _flushArchive();
       unawaited(_subscription?.cancel());
       unawaited(_ask.cancel(start.sessionId));
     });
@@ -85,6 +134,53 @@ class AskController extends Notifier<AskViewState> {
   }
 
   Future<void> _start() async {
+    final saved = await _archive.get(start.sessionId);
+    if (!ref.mounted) return;
+    if (saved != null && saved.kind != ConversationKind.tutor) {
+      _isHistory = true;
+      _resumeVerified = false;
+      _context = AskContext.fromJson(saved.context);
+      _origin = saved.origin;
+      final restored = TurnAssembler.markInterrupted(
+        TutorSession.fromJson(saved.payload),
+      );
+      state = AskViewState(
+        session: restored,
+        loading: false,
+        lastInput:
+            restored.turns.where((t) => t.role == TurnRole.student).length > 1
+            ? restored.lastInput
+            : null,
+      );
+      try {
+        final valid =
+            !saved.closed &&
+            saved.binding == _archive.binding &&
+            await _ask.restore(
+              sessionId: start.sessionId,
+              question: start.question,
+              context: _context!,
+              history: restored.inputHistory,
+            );
+        if (!ref.mounted) return;
+        _resumeVerified = valid;
+        if (!valid) {
+          state = state.copyWith(
+            error: const ServerException(
+              'session unavailable',
+              code: 'session_not_found',
+            ),
+          );
+        } else if (restored.lastReplyUnfinished) {
+          state = state.copyWith(
+            error: const NetworkException('interrupted response'),
+          );
+        }
+      } on Object catch (error) {
+        if (ref.mounted) _onError(error);
+      }
+      return;
+    }
     AskContext context;
     try {
       context = await ref.read(askContextProvider.future);
@@ -96,6 +192,9 @@ class AskController extends Notifier<AskViewState> {
       );
     }
     if (!ref.mounted) return;
+    context = context.copyWith(
+      selection: ref.read(askSelectionProvider(start.sessionId)),
+    );
     _context = context;
     final session = TutorSession(
       id: start.sessionId,
@@ -115,6 +214,7 @@ class AskController extends Notifier<AskViewState> {
       startedAt: _now,
     );
     state = AskViewState(session: session, loading: false, responding: true);
+    _persistArchive(session, immediate: true);
     _analytics.track('ask_start', {'source': 'home'});
     _consume(
       _ask.startSession(
@@ -127,6 +227,8 @@ class AskController extends Notifier<AskViewState> {
 
   /// 发送学生输入。如果 AI 正在回复，先打断它。
   void send(StudentInput input, {required String displayText}) {
+    if (_isHistory && !_resumeVerified) return;
+    if (state.error case ServerException(code: 'session_not_found')) return;
     final session = state.session;
     if (session == null || session.phase == TutorPhase.completed) return;
     if (state.responding) {
@@ -152,6 +254,7 @@ class AskController extends Notifier<AskViewState> {
       error: null,
       lastInput: input,
     );
+    _persistArchive(updated, immediate: true);
     _analytics.track('ask_turn', {
       'input_type': switch (input) {
         ChoiceInput() => 'choice',
@@ -172,6 +275,11 @@ class AskController extends Notifier<AskViewState> {
 
   /// 重新发送上一次输入（网络错误、超时之后）。还没输入过时重发第一个问题。
   void retry() {
+    if (state.error case ServerException(code: 'session_not_found')) return;
+    if (_isHistory && !_resumeVerified) {
+      unawaited(_start());
+      return;
+    }
     final session = state.session;
     if (session == null) return;
     state = state.copyWith(responding: true, error: null);
@@ -214,6 +322,7 @@ class AskController extends Notifier<AskViewState> {
       responding: false,
       statusText: null,
     );
+    _persistArchive(state.session!, immediate: true);
   }
 
   void _consume(Stream<TutorEvent> events) {
@@ -267,6 +376,7 @@ class AskController extends Notifier<AskViewState> {
 
     final updated = TurnAssembler.apply(session, event, _now);
     state = state.copyWith(session: updated);
+    _persistArchive(updated, immediate: event is TurnCompleted);
 
     if (event is TurnCompleted) {
       state = state.copyWith(responding: false, statusText: null);
@@ -290,6 +400,43 @@ class AskController extends Notifier<AskViewState> {
       statusText: null,
       error: AppException.from(error),
     );
+    if (state.session != null) _persistArchive(state.session!, immediate: true);
+  }
+
+  void _persistArchive(TutorSession session, {bool immediate = false}) {
+    _pendingArchive = ConversationEntry(
+      id: session.id,
+      kind: _context?.selection == null
+          ? ConversationKind.ask
+          : ConversationKind.circle,
+      title: _context?.selection?.text ?? start.question,
+      startedAt: session.startedAt,
+      updatedAt: session.updatedAt ?? session.startedAt,
+      payload: session.toJson(),
+      context: _context?.toJson() ?? {},
+      origin: _origin,
+      binding: _archive.binding,
+      closed: session.phase == TutorPhase.completed,
+    );
+    if (immediate) {
+      _saveTimer?.cancel();
+      _flushArchive();
+    } else if (_saveTimer?.isActive != true) {
+      _saveTimer = Timer(const Duration(milliseconds: 600), _flushArchive);
+    }
+  }
+
+  void _flushArchive() {
+    final entry = _pendingArchive;
+    _pendingArchive = null;
+    if (entry != null) {
+      unawaited(
+        _archive.save(entry, epoch: _archiveEpoch).catchError((Object error) {
+          _log.warning('history save failed', error);
+          return false;
+        }),
+      );
+    }
   }
 
   void _logFirstContent() {

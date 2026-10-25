@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/circle/circle_source.dart';
 import '../../../shared/data/settings_providers.dart';
 import '../../../shared/data/skill_catalog.dart';
 import '../../../shared/domain/enums.dart';
@@ -114,14 +115,14 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
       final session = created.copyWith(
         fromPractice: true,
         context: teachingContext.copyWith(
-          practiceHintsUsed: flow.hints.length,
+          practiceHintsUsed: flow.hintLevel,
           initialAttempt: draft == null || draft.value.trim().isEmpty
               ? null
               : TutorInitialAttempt(
                   kind: draft.kind.name,
                   value: draft.value,
                   reportedCorrect: flow.check?.correct,
-                  hintsUsed: flow.hints.length,
+                  hintsUsed: flow.hintLevel,
                 ),
         ),
       );
@@ -398,6 +399,10 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
             onTextChanged: (raw) => _onAnswerChanged(raw, active.problem),
             onCheck: _submit,
             onHelp: () => _help(active),
+            onCircleHelpReceived: () => _flow.recordCircleHelp(
+              sessionId: active.session.id,
+              index: active.index,
+            ),
             // 看过 L1、家长也允许 L2 时，提示卡片下面有「再给一点提示」
             onMoreHint: _canAskHint(active) && active.hints.isNotEmpty
                 ? _flow.requestHint
@@ -500,6 +505,7 @@ class _ActiveView extends StatelessWidget {
     required this.onTextChanged,
     required this.onCheck,
     required this.onHelp,
+    required this.onCircleHelpReceived,
     required this.onMoreHint,
     required this.onNext,
     required this.onAskAi,
@@ -521,6 +527,7 @@ class _ActiveView extends StatelessWidget {
   final ValueChanged<String> onTextChanged;
   final VoidCallback onCheck;
   final VoidCallback onHelp;
+  final VoidCallback onCircleHelpReceived;
   final VoidCallback? onMoreHint;
   final VoidCallback onNext;
   final VoidCallback onAskAi;
@@ -753,26 +760,37 @@ class _ActiveView extends StatelessWidget {
       );
     }
 
-    return Column(
-      children: [
-        Expanded(
-          child: ScratchpadLayer(
-            controller: scratch,
-            open: scratchOpen,
-            onOpenChanged: onScratchOpenChanged,
-            margin: margin,
-            child: Padding(padding: margin, child: content),
+    return CircleSource(
+      content: CircleContent(
+        id: 'practice:${flow.session.id}:${flow.index}',
+        onHelpReceived: onCircleHelpReceived,
+        text:
+            '${problem.stem}\n${problem.options.map((o) => '${o.key}. ${o.text}').join('\n')}',
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: ScratchpadLayer(
+              controller: scratch,
+              open: scratchOpen,
+              onOpenChanged: onScratchOpenChanged,
+              margin: margin,
+              child: Padding(padding: margin, child: content),
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpacing.l,
-            right: AppSpacing.l,
-            bottom: AppSpacing.l,
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.l,
+              right: AppSpacing.l,
+              bottom: AppSpacing.l,
+            ),
+            child: ClipRSuperellipse(
+              borderRadius: AppRadii.card,
+              child: bottom,
+            ),
           ),
-          child: ClipRSuperellipse(borderRadius: AppRadii.card, child: bottom),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

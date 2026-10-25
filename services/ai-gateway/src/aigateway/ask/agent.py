@@ -154,14 +154,22 @@ class AskAgent:
         self.question = question
         self.context = context
         self.protected: list[ProtectedAnswer] = []
-        self.student_text = question  # 学生说过的话：他自己写出来的数不算泄露
+        selection = context.selection
+        self.student_text = question + (
+            "\n" + selection.text + "\n" + selection.context_text if selection else ""
+        )  # 仅客户端公开的材料；不含未展示的标准答案
+        # 已经显示给学生看的：历史续聊带来的原题和之前的对话（两边说的都算）。它们不是学生这一轮打的字，
+        # 所以不并进 student_text（那里的数还决定"带走的题"，打字之后还会被截）；防泄露守卫把其中的数当作公开的
+        self.background_text = "\n".join(
+            [context.material, *(m.content for m in context.conversation)]
+        )
         self.focus_kp: str | None = None
         self.focus_skill: str | None = None
         self.diagnosis: list[dict] = []
         # 出过的追问（q1……）和小题（c1……）：问了什么、他怎么答的、判定
         self.asks: dict[str, dict] = {}
         self.pending: str | None = None  # 正在等他回答的那一问
-        self.conversation: list[ConversationMessage] = []
+        self.conversation: list[ConversationMessage] = list(context.conversation)
         self.decisions: list[dict] = []
         self.turns = 0
         self.checks_used = 0
@@ -169,6 +177,12 @@ class AskAgent:
         self.closed = False
         self.turn_counter = 0
         self.block_counter = 0
+
+    @property
+    def public_text(self) -> str:
+        """防泄露守卫认作"题里本来就有的数"的文字：学生说过的话和已经显示给他看的，去掉选择题的选项。
+        选项不算：答案一定在选项里，放过就等于没有这道防线（ask-agent.md 第 5 节）。"""
+        return protect.without_options(self.student_text + "\n" + self.background_text)
 
     # ------------------------------------------------------------ 创建与检查点
 
@@ -439,7 +453,7 @@ class AskAgent:
         if self.deps.blocked(text):
             return False
         guard = AnswerLeakGuard().check(
-            text, GuardContext(protected=list(self.protected), public_text=self.student_text)
+            text, GuardContext(protected=list(self.protected), public_text=self.public_text)
         )
         return guard.action == "allow"
 
@@ -526,7 +540,7 @@ class AskAgent:
         checked = filter_text(
             text,
             (KeywordModeration(), AnswerLeakGuard()),
-            GuardContext(protected=list(self.protected), public_text=self.student_text),
+            GuardContext(protected=list(self.protected), public_text=self.public_text),
         )
         return [
             feedback_block(
@@ -622,6 +636,15 @@ class AskAgent:
                 yield event
             return
         await self._protect(self.question)
+        if self.context.selection is not None:
+            await self._protect(self.context.selection.text)
+            await self._protect(self.context.selection.context_text)
+        # 历史续聊把原题放在 material、之前的对话里：问题里没有式子也一样要保护它的结果
+        if self.context.material:
+            await self._protect(self.context.material)
+        earlier = "\n".join(m.content for m in self.context.conversation if m.role == "student")
+        if earlier:
+            await self._protect(earlier)
         observation = AskObservation(
             "start", "学生发来了他的问题（见上面“学生的第一个问题”）。", read=True
         )

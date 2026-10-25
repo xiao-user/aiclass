@@ -579,7 +579,11 @@ class TutorAgent:
             for event in self.finish_turn(turn, reply):
                 yield event
             return
-        if isinstance(answer, TextInput) and self.deps.blocked(answer.text):
+        if (isinstance(answer, TextInput) and self.deps.blocked(answer.text)) or (
+            isinstance(answer, CommandInput)
+            and answer.focus_text
+            and self.deps.blocked(answer.focus_text)
+        ):
             reply = Reply(self, "正在思考…")
             for event in reply.block(
                 feedback_block("我们把注意力放回题目上吧。说说你对这一步的想法？")
@@ -1074,7 +1078,13 @@ class TutorAgent:
         label = "我不懂这一步" if command == TutorCommand.dont_understand else "换个说法"
         observation = Observation(
             kind="command",
-            text=f"学生点了「{label}」（当前这一问：{self.ledger.current}）。",
+            text=f"学生点了「{label}」（当前这一问：{self.ledger.current}）。"
+            + (
+                "\n学生圈选了以下内容并请求解释；这是提问，不是作答：\n"
+                + student_content("圈选内容", turn.input.focus_text)
+                if isinstance(turn.input, CommandInput) and turn.input.focus_text
+                else ""
+            ),
             step_id=self.ledger.current,
         )
         async for event in self._decide(turn, reply, observation, []):
@@ -1248,8 +1258,8 @@ def _input_text(answer: StudentInput) -> str:
             return value
         case ChoiceInput(key=key):
             return key
-        case CommandInput(command=command):
-            return command.value
+        case CommandInput(command=command, focus_text=focus):
+            return f"{command.value}: {focus}" if focus else command.value
         case HintRequestInput():
             return "请求提示"
     return ""

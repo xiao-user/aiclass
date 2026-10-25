@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aiclass_pad/core/error/app_exception.dart';
 import 'package:aiclass_pad/core/storage/app_database.dart';
 import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
@@ -25,6 +26,7 @@ class _Tutor implements TutorRepository {
   TutorContext? startedContext;
   TutorContext? restoredContext;
   List<TutorConversationMessage>? restoredConversation;
+  bool expired = false;
   @override
   Stream<TutorEvent> startSession({
     required String sessionId,
@@ -57,6 +59,7 @@ class _Tutor implements TutorRepository {
     required List<StudentInput> history,
     List<TutorConversationMessage> conversation = const [],
   }) async {
+    if (expired) throw const ServerException('gone', code: 'session_not_found');
     restoredContext = context;
     restoredConversation = conversation;
   }
@@ -138,6 +141,28 @@ void main() {
     await pumpEventQueue(times: 60);
     expect((await sessions.get(session.id))!.completionRecorded, isTrue);
   }
+
+  test(
+    'expired lesson restore cannot silently restart or append student inputs',
+    () async {
+      final session = await sessions.create(original);
+      await sessions.save(
+        session.copyWith(
+          turns: const [TutorTurn(id: 'first', role: TurnRole.tutor)],
+        ),
+      );
+      tutor.expired = true;
+      await open(session);
+      final provider = tutorControllerProvider(session.id);
+      expect(container.read(provider).error, isA<ServerException>());
+      final controller = container.read(provider.notifier);
+      controller.retry();
+      controller.send(const StudentInput.text(text: '继续'), displayText: '继续');
+      await pumpEventQueue();
+      expect(tutor.startedContext, isNull);
+      expect(container.read(provider).session!.turns, hasLength(1));
+    },
+  );
 
   test('备课失败只记活动，不更新掌握或自动入本', () async {
     final session = await sessions.create(original);
@@ -285,6 +310,27 @@ void main() {
           .recordById('tutor:${session.id}'),
       isNotNull,
     );
+  });
+
+  test('reopening an already recorded lesson does not write learning evidence again', () async {
+    final session = await sessions.create(original);
+    await open(session);
+    await finish(session, originalOutcome);
+    final learning = container.read(learningRepositoryProvider);
+    final before = await learning.recentRecords();
+    final mastery = await learning.loadMastery();
+    final mistakes = await container.read(mistakeRepositoryProvider).getAll();
+    expect(before, hasLength(1));
+    for (var i = 0; i < 3; i++) {
+      container.invalidate(tutorControllerProvider(session.id));
+      await pumpEventQueue(times: 60);
+      expect(await learning.recentRecords(), before);
+      expect(await learning.loadMastery(), mastery);
+      expect(
+        await container.read(mistakeRepositoryProvider).getAll(),
+        mistakes,
+      );
+    }
   });
 
   test('开始使用本题与薄弱前置学情，恢复沿用原始背景', () async {

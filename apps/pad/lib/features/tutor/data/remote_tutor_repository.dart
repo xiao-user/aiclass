@@ -39,8 +39,8 @@ class RemoteTutorRepository implements TutorRepository {
     'eventId': ?eventId,
   });
 
-  /// 网关还有这个会话时什么也不做；没有时（重启、缓存过期）按历史输入重建
-  /// （ai-protocol.md 4.8）。尽力而为：失败时下一次发送会收到 session_not_found。
+  /// 确认网关保留的原检查点仍可接管；缺失时拒绝续聊，不重建。
+  /// （ai-protocol.md 4.8）。恢复失败由控制器展示并隔离后续输入。
   @override
   Future<void> restore({
     required String sessionId,
@@ -62,8 +62,14 @@ class RemoteTutorRepository implements TutorRepository {
           ],
         },
       );
-    } on DioException {
-      // 恢复失败不拦着学生看已有的对话
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 409) {
+        throw const ServerException(
+          'session unavailable',
+          code: 'session_not_found',
+        );
+      }
+      throw AppException.from(error);
     }
   }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
@@ -61,7 +62,11 @@ class _DialogueViewState extends State<DialogueView> {
     for (final turn in widget.turns) {
       if (_seen.add(turn.id)) _arriving.add(turn.id);
     }
-    if (_follow) _jumpToLatest();
+    final contentChanged =
+        !listEquals(oldWidget.turns, widget.turns) ||
+        oldWidget.statusText != widget.statusText ||
+        !listEquals(oldWidget.activities, widget.activities);
+    if (_follow && contentChanged) _jumpToLatest();
   }
 
   @override

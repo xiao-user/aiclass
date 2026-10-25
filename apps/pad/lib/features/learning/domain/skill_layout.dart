@@ -39,7 +39,7 @@ class SkillBlock {
 /// 「展开细则」时的地图布局：31 个章级节点换成它们下面的细分知识点。
 ///
 /// 和 [GraphLayout] 一样是纯函数：横向按学期分列，章区聚在一起；每个章区里按教材顺序
-/// 一个细则一行（一颗小胶囊），先学关系画成连线（同一列的绕成弧，画在胶囊左边的空隙里）。
+/// 一个细则一行（球体与下方名称），先学关系画成连线（同一列的绕成弧，画在胶囊左边的空隙里）。
 class SkillLayout {
   const SkillLayout._({
     required this.nodes,
@@ -49,7 +49,7 @@ class SkillLayout {
     required this.size,
   });
 
-  /// 每个细则的胶囊区域。
+  /// 每个细则的热区，包含球体与下方名称。
   final Map<String, Rect> nodes;
   final List<GraphColumn> columns;
   final List<SkillZone> zones;
@@ -59,8 +59,8 @@ class SkillLayout {
   final Size size;
 
   static const columnWidth = 236.0;
-  static const rowHeight = 48.0;
-  static const nodeHeight = 40.0;
+  static const rowHeight = 128.0;
+  static const nodeHeight = 112.0;
   static const headerHeight = 64.0;
   static const zonePadding = 8.0;
   static const zoneGap = 16.0;
@@ -75,6 +75,129 @@ class SkillLayout {
   /// 章区左边留给连线弧的空隙。
   static const gutter = 28.0;
   static const nodeRightInset = 8.0;
+
+  static const focusedColumns = 6;
+  static const focusedColumnWidth = 172.0;
+  static const focusedNodeWidth = 144.0;
+  static const focusedBandGap = 32.0;
+
+  /// 球体的视觉中心，名称位于下方；与设计系统 48 dp 球体 + 8 dp 外晕对齐。
+  static Offset orbCenter(Rect node) => Offset(node.center.dx, node.top + 32);
+  static const orbRadius = 24.0;
+
+  /// 局部图仅包含当前知识点及其直接前置；不把目录顺序当作先学关系。
+  /// 环或缺失引用不会无限递归，无法排序的点保留目录顺序，放在最后一层。
+  static SkillLayout focused({
+    required KnowledgePoint point,
+    required Iterable<Skill> allSkills,
+    Iterable<String> includeKps = const [],
+  }) {
+    final all = {for (final s in allSkills) s.id: s};
+    final scope = {point.id, ...includeKps};
+    final own = all.values.where((s) => scope.contains(s.kpId)).toList();
+    final ids = {
+      for (final s in own) s.id,
+      for (final s in own) ...s.requires.where(all.containsKey),
+    };
+    final pending = all.values.where((s) => ids.contains(s.id)).toList();
+    final levels = <String, int>{};
+    while (pending.isNotEmpty) {
+      final ready = pending
+          .where(
+            (s) => s.requires.where(ids.contains).every(levels.containsKey),
+          )
+          .toList();
+      if (ready.isEmpty) {
+        final last = levels.values.fold(0, math.max) + 1;
+        for (final s in pending) {
+          levels[s.id] = last;
+        }
+        break;
+      }
+      for (final s in ready) {
+        levels[s.id] =
+            s.requires
+                .where(ids.contains)
+                .fold(-1, (level, id) => math.max(level, levels[id]!)) +
+            1;
+      }
+      pending.removeWhere(ready.contains);
+    }
+    // 每层保留真实前置顺序。分支按前置在上一层的位置排序，再用目录序稳定打破并列。
+    final order = {
+      for (var i = 0; i < all.length; i++) all.keys.elementAt(i): i,
+    };
+    final layers = <int, List<String>>{};
+    for (final id in all.keys.where(ids.contains)) {
+      layers.putIfAbsent(levels[id]!, () => []).add(id);
+    }
+    final rank = <String, double>{};
+    final sortedLevels = layers.keys.toList()..sort();
+    for (final level in sortedLevels) {
+      double barycenter(String id) {
+        final parents = all[id]!.requires.where(rank.containsKey).toList();
+        return parents.isEmpty
+            ? order[id]!.toDouble()
+            : parents.fold(0.0, (sum, p) => sum + rank[p]!) / parents.length;
+      }
+
+      layers[level]!.sort((a, b) {
+        final compare = barycenter(a).compareTo(barycenter(b));
+        return compare != 0 ? compare : order[a]!.compareTo(order[b]!);
+      });
+      for (var i = 0; i < layers[level]!.length; i++) {
+        rank[layers[level]![i]] = (i + .5) / layers[level]!.length;
+      }
+    }
+    final maxLevel = levels.values.fold(0, math.max);
+    final columnCount = math.min(maxLevel + 1, focusedColumns);
+    final nodes = <String, Rect>{};
+    var bandTop = margin;
+    for (var band = 0; band <= maxLevel ~/ focusedColumns; band++) {
+      final inBand = sortedLevels
+          .where((level) => level ~/ focusedColumns == band)
+          .toList();
+      if (inBand.isEmpty) continue;
+      final rows = inBand.fold(
+        1,
+        (n, level) => math.max(n, layers[level]!.length),
+      );
+      final height = (rows - 1) * rowHeight + nodeHeight;
+      for (final level in inBand) {
+        final list = layers[level]!;
+        final column = band.isEven
+            ? level % focusedColumns
+            : focusedColumns - 1 - level % focusedColumns;
+        final top =
+            bandTop +
+            (height - ((list.length - 1) * rowHeight + nodeHeight)) / 2;
+        for (var row = 0; row < list.length; row++) {
+          nodes[list[row]] = Rect.fromLTWH(
+            margin + column * focusedColumnWidth,
+            top + row * rowHeight,
+            focusedNodeWidth,
+            nodeHeight,
+          );
+        }
+      }
+      bandTop += height + focusedBandGap;
+    }
+
+    return SkillLayout._(
+      nodes: nodes,
+      columns: const [],
+      zones: const [],
+      edges: [
+        for (final id in ids)
+          for (final from in all[id]!.requires)
+            if (ids.contains(from) && from != id) GraphEdge(from, id),
+      ],
+      size: Size(
+        margin * 2 + (columnCount - 1) * focusedColumnWidth + focusedNodeWidth,
+        bandTop - focusedBandGap + margin,
+      ),
+    );
+  }
 
   static SkillLayout compute(
     Iterable<KnowledgePoint> points,
@@ -170,31 +293,37 @@ class SkillLayout {
   }
 
   /// 一条先学连线的三次贝塞尔曲线，箭头朝向后学的。
-  /// 跨列：从前一个胶囊的右边连到后一个的左边；同一列：从左边出发，绕一个弧回到左边。
-  static EdgeCurve curveOf(Rect from, Rect to) {
-    final dx = to.center.dx - from.center.dx;
-    if (dx.abs() > columnWidth / 2) {
-      final forward = dx > 0;
-      final start = Offset(forward ? from.right : from.left, from.center.dy);
-      final end = Offset(forward ? to.left : to.right, to.center.dy);
-      final pull = math.min((end.dx - start.dx).abs() / 2, columnWidth);
+  /// 端点在球体上，跨层连接左右边缘；换行/同列使用侧向弧线。
+  static EdgeCurve curveOf(Rect from, Rect to, {bool local = false}) {
+    final a = orbCenter(from);
+    final b = orbCenter(to);
+    final dx = b.dx - a.dx;
+    if (dx.abs() > focusedColumnWidth / 2) {
+      final direction = dx > 0 ? 1 : -1;
+      final start = a + Offset(orbRadius * direction, 0);
+      final end = b - Offset(orbRadius * direction, 0);
+      final pull = (end.dx - start.dx).abs() / 2;
       return EdgeCurve(
         start,
-        Offset(start.dx + (forward ? pull : -pull), start.dy),
-        Offset(end.dx + (forward ? -pull : pull), end.dy),
+        start + Offset(pull * direction, 0),
+        end - Offset(pull * direction, 0),
         end,
       );
     }
-    final down = to.center.dy >= from.center.dy;
-    final span = (to.center.dy - from.center.dy).abs();
-    final bulge = math.min(6 + span * 0.1, gutter - 6);
-    final lift = math.min(span * 0.25, 12.0) * (down ? 1 : -1);
-    final start = Offset(from.left, from.center.dy);
-    final end = Offset(to.left, to.center.dy);
+    // 换行沿当前侧边绕行；全目录的同列边仍在左侧。
+    final right =
+        local &&
+        from.center.dx > margin + focusedColumnWidth * (focusedColumns / 2);
+    final direction = right ? 1 : -1;
+    final start = a + Offset(orbRadius * direction, 0);
+    final end = b + Offset(orbRadius * direction, 0);
+    final bulge = local
+        ? focusedNodeWidth / 2 - orbRadius + 16
+        : from.width / 2 - orbRadius + gutter;
     return EdgeCurve(
       start,
-      Offset(start.dx - bulge, start.dy + lift),
-      Offset(end.dx - bulge, end.dy - lift),
+      start + Offset(bulge * direction, 0),
+      end + Offset(bulge * direction, 0),
       end,
     );
   }

@@ -1,16 +1,50 @@
 import 'package:aiclass_pad/app/router/app_routes.dart';
+import 'package:aiclass_pad/core/storage/app_database.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/mistakes/presentation/mistake_book_controller.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_block.dart';
 import 'package:aiclass_pad/features/tutor/presentation/widgets/block_views.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast.dart' hide Finder;
 
 import '../../support/app_harness.dart';
 
 /// 答疑页（docs/product/features/ask.md）：入口、追问不判对错、小题反馈、四种「下一步」卡片、
 /// 收住后的输入区、转讲题。
 void main() {
+  testWidgets(
+    'ask opens a new session and never creates tutor or learning records',
+    (tester) async {
+      final h = AppHarness(tester);
+      await h.start(demoData: false);
+      try {
+        h.go(AppRoutes.ask);
+        await h.settle();
+        await tester.enterText(find.byType(EditableText), '为什么要先通分？');
+        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await h.settle(30);
+        expect(find.text('为什么要先通分？'), findsOneWidget);
+        h.go(AppRoutes.home);
+        await h.settle();
+        h.go(AppRoutes.ask);
+        await h.settle();
+        expect(find.text('为什么要先通分？'), findsNothing);
+        expect(find.text('为什么负负得正？'), findsOneWidget);
+        for (final store in [
+          AppDatabase.tutorSessions,
+          AppDatabase.practiceRecords,
+          AppDatabase.kpMastery,
+          AppDatabase.mistakes,
+        ]) {
+          expect(await tester.runAsync(() => store.count(h.database.db)), 0);
+        }
+      } finally {
+        await h.finish();
+      }
+    },
+  );
+
   Future<AppHarness> open(WidgetTester tester) async {
     final h = AppHarness(tester);
     await h.start();
@@ -28,9 +62,7 @@ void main() {
 
   Finder tile(String letter) => find.widgetWithText(AppOptionTile, letter);
 
-  testWidgets('首页「拍题问 AI」卡片上有「问个问题」：一次点击到答疑页，先是说明和示例', (
-    tester,
-  ) async {
+  testWidgets('首页「拍题问 AI」卡片上有「问个问题」：一次点击到答疑页，先是说明和示例', (tester) async {
     final h = AppHarness(tester);
     await h.start();
     await h.settle(20);
@@ -163,9 +195,7 @@ void main() {
     await h.finish();
   });
 
-  testWidgets('会话收住后：输入区换成新的提问框；顶栏「问新问题」回到说明和示例', (
-    tester,
-  ) async {
+  testWidgets('会话收住后：输入区换成新的提问框；顶栏「问新问题」回到说明和示例', (tester) async {
     final h = await open(tester);
     await tester.tap(find.text('分式方程总出错怎么办？'));
     await h.settle(40);

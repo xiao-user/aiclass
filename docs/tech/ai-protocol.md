@@ -24,7 +24,7 @@
 | POST | `/v1/tutor/sessions` | 开始讲题 | SSE：第一轮 AI 回复 |
 | POST | `/v1/tutor/sessions/{sessionId}/turns` | 发送学生输入 | SSE：这一轮 AI 回复 |
 | POST | `/v1/tutor/sessions/{sessionId}/cancel` | 停止正在生成的回复 | 204 |
-| POST | `/v1/tutor/sessions/{sessionId}/restore` | 恢复会话：网关没有这个会话时（重启、缓存过期），按历史输入重建 | 204 |
+| POST | `/v1/tutor/sessions/{sessionId}/restore` | 确认原会话检查点可接管；缺失时返回 409，不重建 | 204 |
 | POST | `/v1/problems/prepare` | 备课预热：学生选中一道题、还没开始讲题时，让网关先备课（4.9） | 202 |
 | GET | `/v1/problems/bank` | 题库浏览（只有开发环境开放，生产环境 404）：按年级、题型、有无配图、题号或关键词翻题库，客户端设置页的开发者选项用（4.10） | JSON |
 | GET | `/v1/practice/kps` | 练习：每个知识点题库里有多少题（按题型、难度、带图分）（4.11） | JSON |
@@ -267,7 +267,7 @@ POST /v1/tutor/sessions/{sessionId}/restore
 { "problem": { "...": "题目" }, "context": { "...": "同开始讲题" }, "history": [ { "type": "choice", "key": "b" } ] }
 ```
 
-网关还有这个会话（内存里，或 `harness.sqlite3` 里的检查点——进程重启也能接管）时返回 204；没有时返回 409，**不再按客户端的历史重放重建**（2026-10-17）：自适应会话本来就不能重放，检查点是持久的；客户端对恢复失败只是忽略，下一次发送会收到 `session_not_found`，学生重新开始讲题。请求体里的 `history`、`conversation` 照收但不用。模拟服务使用同一协议。客户端将 `completionRecorded` 与会话保存，落库未完成时下次打开补记，稳定活动 ID 防止重复应用证据。
+网关还有这个会话（内存里，或 `harness.sqlite3` 里的检查点——进程重启也能接管）时返回 204；没有时返回 409，**不再按客户端的历史重放重建**（2026-10-17）：自适应会话本来就不能重放，检查点是持久的。客户端显示原会话不可用并阻止发送和重试重新建会话；历史仍可只读回看。请求体里的 `history`、`conversation` 照收但不用。离线模拟服务可按确定性脚本恢复，不能据此证明真实模型可重放。客户端将 `completionRecorded` 与会话保存，教学流程恢复时可补记，稳定活动 ID 防止重复应用证据；只读历史不执行补记。
 
 ### 4.9 备课预热
 
@@ -417,7 +417,7 @@ POST /v1/ask/sessions
 }
 ```
 
-- `question`：1～500 字
+- `question`：1～4000 字
 - `knowledgeStates`：同 4.7 的 `knowledgeStates`，兼容新增可选的 `status`（客户端算的状态：`not_started` / `learning` / `solid` / `mastered` / `due_review` / `stuck`，和图谱的颜色一致）；只列有作答证据的章级知识点，最多 31 个
 - `mistakes`：错题本里每个章级知识点还没掌握的错题数 `count`（≥ 1）和错因分布 `causes`（键是错因，值是道数）；最多 31 个
 - 只有知识点编号和数：没有题目文字、作答原文、个人信息（[04 第 8 节](../product/04-learning-system.md)）
@@ -495,3 +495,23 @@ TutorContext 新增 teachingPolicyVersion（默认 0；新客户端创建为 1�
 DELETE /v1/learning/memory：同一认证与 X-Learning-Key，204 清除此作用域在网关上的全部带练记录（检查点、对话、回放事件、预算）；该作用域进行中的一轮被停止且不能提交，之后这些会话返回 session_not_found。清除操作幂等；无学习凭据不影响任何人。客户端清数据时轮换凭据，离线清除留待下一次联网重试。
 
 2026-10-17 起网关不再保存跨任务的学习记录（原来的“已核验带练记录”）：学情只在设备上，客户端每次开始讲题都带掌握度、薄弱点、错因的快照（`TutorContext`），见 [learning-agent-runtime.md](learning-agent-runtime.md) 第 2 节。
+
+
+## 全局圈选（2026-10-21）
+
+转写展示约定：数学公式使用 LaTeX，行内公式以 `$...$` 包裹，独立公式以 `$$...$$` 包裹，保持原式，不计算或改写。客户端预览兼容旧的独立裸 LaTeX 数学行，不修改送入 Agent 的原始转写。
+
+`POST /v1/ask/selections/read`：鉴权、重请求限流与预算同答疑。JSON `imageBase64` 为 PNG/JPEG 图像的 base64（最长 2,800,000 字符，解码最大 2 MB、最大 4 百万像素）；`source` 为页面来源。只转写局部，不解题。返回 `{text, readable}`，看不清不编造；模型不可用返回 503。图片不是合法的 PNG/JPEG、超过大小或像素上限、或解码的任何一步失败（校验和错、缺数据块、块顺序乱等损坏文件，Pillow 会抛出各种异常）一律返回 422，不会是 500，也不会走到模型。
+
+`AskContext` 可附 `selection: {text, contextText, source}`（局部文字最多 2000 字，上下文最多 6000 字，来源最多 120 字）。局部与原题/已显示讲解分开包装为学生材料，不作为指令。沿用 ask.turn 的会话、守卫与下一步卡片，不自动写学情。`selection`、`material`（历史续聊带来的原题公开材料：题干加选项）和 `conversation` 里学生说过的话，同样参与答疑的内容审核和防泄露（ask-agent.md 第 5 节）；选项里的数不当作"题里本来就有的数"放过。讲题中圈选则将转写作为求助指令送入原讲题，不新开答疑。
+
+圈选延续讲题使用 `command: dont_understand`，可选 `focusText`（≤ 2000 字）携带圈选转写。它是求助指令，不是答案，不进入答案判定或新增作答证据；仍遵守原会话防泄露与变式独立作答规则。
+
+## 本机会话历史：续聊检查与单条清除（2026-10-22）
+
+GET `/v1/ask/sessions/{id}/status` 与 GET `/v1/tutor/sessions/{id}/status` 返回 `{available: bool, closed: bool}`，只在当前学习作用域中查询对应 Agent 类型；不返回检查点或答案，不调用模型、不推进教学。查询前执行保留期维护。DELETE 同一路径（不含 `/status`）幂等清理该作用域、该 Agent 类型的任务/重放/预算，停止活跃执行，旧运行不能再次提交；跨类型或不匹配的所有者不清除。历史公开消息保存在设备端，服务端上下文不作为完整历史来源。
+
+
+### 会话列表直接聊天（2026-10-22）
+
+`AskContext` 增加可选 `conversation`（最多 12 条公开消息，使用现有 ConversationMessage，每条最多 1200 字）与 `material`（最多 6000 字原题公开材料）。仅初始化新的答疑运行时带入，历史内容作为不可信背景，不重放为作答事件或工具调用；不接收客户端私有检查点。原运行可用时沿用 sendInput；结束或过期时客户端用学生消息 ID 确定新运行 ID，重试不重复开场。列表会话 ID 保持稳定，追问只保存公开消息，不触发讲题结算。

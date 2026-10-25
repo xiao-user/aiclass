@@ -7,7 +7,9 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import StreamingResponse
 
+from ..ops.learning_identity import task_owner
 from ..protocol.tutor import RestoreSessionRequest, SendInputRequest, StartSessionRequest
+from ..tutor.agent import TUTOR_AGENT
 from .deps import get_container, rate_limit, rate_limit_heavy, require_auth, require_budget
 from .sse import sse_response
 
@@ -18,6 +20,19 @@ router = APIRouter(
     prefix="/v1/tutor/sessions", dependencies=[Depends(require_auth), Depends(rate_limit)]
 )
 ContainerDep = Annotated["Container", Depends(get_container)]
+
+
+@router.get("/{session_id}/status")
+async def status(session_id: str, container: ContainerDep) -> dict[str, bool]:
+    container.tutor.manager.maintain()
+    agent = container.tutor.session(session_id)
+    return {"available": agent is not None, "closed": agent.ledger.completed if agent else True}
+
+
+@router.delete("/{session_id}", status_code=204)
+async def delete_session(session_id: str, container: ContainerDep) -> Response:
+    container.tutor.manager.erase_one(task_owner(), session_id, TUTOR_AGENT)
+    return Response(status_code=204)
 
 
 @router.post("", dependencies=[Depends(rate_limit_heavy), Depends(require_budget)])

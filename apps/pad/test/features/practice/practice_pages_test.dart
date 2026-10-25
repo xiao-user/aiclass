@@ -354,32 +354,40 @@ void main() {
   });
 
   group('一组练习', () {
-    testWidgets('从错答进入AI带练：冻结原始作答与判分上下文', (tester) async {
-      final h = await startSession(tester);
-      await answerCurrent(h, correct: false);
-      final before = h.container.read(practiceFlowProvider) as FlowActive;
-      final draft = before.draft!;
-      await tester.tap(find.text('AI 带我做这题'));
-      await h.settle(30);
-      final recent = await tester.runAsync(
-        () => h.container
-            .read(tutorSessionRepositoryProvider)
-            .startedSince(DateTime(2000)),
-      );
-      final session = recent!.singleWhere(
-        (s) => s.context?.initialAttempt != null,
-      );
-      expect(session.problem.id, before.problem.id);
-      expect(session.context!.teachingPolicyVersion, 1);
-      expect(session.fromPractice, isTrue);
-      expect(session.context!.initialAttempt!.kind, draft.kind.name);
-      expect(session.context!.initialAttempt!.value, draft.value);
-      expect(session.context!.initialAttempt!.reportedCorrect, false);
-      expect(session.context!.initialAttempt!.hintsUsed, before.hints.length);
-      expect(session.context!.practiceHintsUsed, before.hints.length);
-      expect(h.location, AppRoutes.tutor(session.id));
-      await h.finish();
-    });
+    for (final circleHelp in [false, true]) {
+      testWidgets('从错答进入AI带练保留作答与帮助上下文：圈选帮助=$circleHelp', (tester) async {
+        final h = await startSession(tester);
+        if (circleHelp) {
+          final s = h.container.read(practiceFlowProvider) as FlowActive;
+          h.container
+              .read(practiceFlowProvider.notifier)
+              .recordCircleHelp(sessionId: s.session.id, index: s.index);
+        }
+        await answerCurrent(h, correct: false);
+        final before = h.container.read(practiceFlowProvider) as FlowActive;
+        final draft = before.draft!;
+        await tester.tap(find.text('AI 带我做这题'));
+        await h.settle(30);
+        final recent = await tester.runAsync(
+          () => h.container
+              .read(tutorSessionRepositoryProvider)
+              .startedSince(DateTime(2000)),
+        );
+        final session = recent!.singleWhere(
+          (s) => s.context?.initialAttempt != null,
+        );
+        expect(session.problem.id, before.problem.id);
+        expect(session.context!.teachingPolicyVersion, 1);
+        expect(session.fromPractice, isTrue);
+        expect(session.context!.initialAttempt!.kind, draft.kind.name);
+        expect(session.context!.initialAttempt!.value, draft.value);
+        expect(session.context!.initialAttempt!.reportedCorrect, false);
+        expect(session.context!.initialAttempt!.hintsUsed, circleHelp ? 1 : 0);
+        expect(session.context!.practiceHintsUsed, circleHelp ? 1 : 0);
+        expect(h.location, AppRoutes.tutor(session.id));
+        await h.finish();
+      });
+    }
 
     testWidgets('带练完成后继续同一组练习，不显示回到首页或再拍一道', (tester) async {
       final h = await startSession(

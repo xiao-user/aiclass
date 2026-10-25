@@ -10,6 +10,7 @@ import '../../features/capture/presentation/crop_page.dart';
 import '../../features/capture/presentation/handwrite_question_page.dart';
 import '../../features/diagnosis/presentation/diagnosis_page.dart';
 import '../../features/graph/presentation/graph_page.dart';
+import '../../features/history/presentation/conversation_history_page.dart';
 import '../../features/home/presentation/home_page.dart';
 import '../../features/mistakes/presentation/mistake_book_page.dart';
 import '../../features/mistakes/presentation/mistake_detail_view.dart';
@@ -27,6 +28,7 @@ import '../../features/settings/presentation/bank_browser_page.dart';
 import '../../features/settings/presentation/me_hub_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/tutor/presentation/tutor_session_page.dart';
+import '../../shared/circle/circle_source.dart';
 import '../../shared/data/profile_repository.dart';
 import '../shell/hub_shell.dart';
 import 'app_routes.dart';
@@ -43,7 +45,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: path,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => build(state),
+        builder: (context, state) => CircleBackHandler(child: build(state)),
       );
 
   /// 学习流程（一组练习）：从底部升起，像翻开一本练习册；返回时快速落下。
@@ -54,7 +56,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => CustomTransitionPage<void>(
           key: state.pageKey,
-          child: build(state),
+          child: CircleBackHandler(child: build(state)),
           transitionDuration: AppMotion.rise,
           reverseTransitionDuration: AppMotion.normal,
           transitionsBuilder: (context, animation, secondary, child) {
@@ -106,7 +108,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // 五个枢纽页可以左右滑动切换：分支的容器是 HubPager（不是 IndexedStack），
       // 五个分支都预先建好（preload），翻页时相邻的页已经有内容，不会露出空白
       StatefulShellRoute(
-        builder: (context, state, shell) => HubShell(navigationShell: shell),
+        builder: (context, state, shell) =>
+            CircleBackHandler(child: HubShell(navigationShell: shell)),
         navigatorContainerBuilder: (context, shell, children) => HubPager(
           currentIndex: shell.currentIndex,
           onChanged: shell.goBranch,
@@ -134,6 +137,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                   fullScreen('solve', (_) => const CaptureSolvePage()),
+                  fullScreen(
+                    'ask-session/:sessionId',
+                    (state) => ConversationResumeAskPage(
+                      sessionId: state.pathParameters['sessionId']!,
+                    ),
+                  ),
                   fullScreen('crop', (_) => const CropPage()),
                   fullScreen('handwrite', (_) => const HandwriteQuestionPage()),
                   fullScreen('diagnosis', (_) => const DiagnosisPage()),
@@ -211,6 +220,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const MeHubPage(),
                 routes: [
                   fullScreen('settings', (_) => const SettingsPage()),
+                  fullScreen(
+                    'conversations',
+                    (_) => const ConversationHistoryPage(),
+                  ),
+                  fullScreen(
+                    'conversations/:sessionId',
+                    (state) => ConversationHistoryPage(
+                      sessionId: state.pathParameters['sessionId'],
+                    ),
+                  ),
                   fullScreen('parent-gate', (_) => const ParentGatePage()),
                   fullScreen('parent', (_) => const ParentDashboardPage()),
                   fullScreen('dev-bank', (_) => const BankBrowserPage()),

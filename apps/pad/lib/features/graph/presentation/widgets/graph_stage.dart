@@ -10,13 +10,19 @@ import '../../../../design_system/design_system.dart';
 ///
 /// 前层盖住了选中的节点怎么办由画布负责：画布拿到 [obscuredRight]，自己平移把节点带到面板左边。
 class GraphNodeArea extends StatefulWidget {
-  const GraphNodeArea({super.key, required this.canvas, this.panel});
+  const GraphNodeArea({
+    super.key,
+    required this.canvas,
+    this.panel,
+    this.summary,
+  });
 
   /// 后层：地图或列表。
   final Widget canvas;
 
   /// 前层：详情面板；null 表示没有选中，不显示。
   final Widget? panel;
+  final Widget? summary;
 
   /// 面板离节点区边缘的距离（上、下、右）。
   static const double panelInset = AppSpacing.m;
@@ -76,15 +82,29 @@ class _GraphNodeAreaState extends State<GraphNodeArea>
   @override
   Widget build(BuildContext context) {
     final held = _held;
+    // 摘要固定在容器坐标系；画布和详情共用一条预留带，不会盖住节点或操作。
+    final footer = widget.summary == null
+        ? 0.0
+        : context.scaled(AppSizes.minTouchTarget + AppSpacing.l) + AppSpacing.m;
     return HubPanel(
       style: HubPanelStyle.deep,
       child: Stack(
         children: [
-          Positioned.fill(child: widget.canvas),
+          Positioned.fill(bottom: footer, child: widget.canvas),
+          if (widget.summary case final summary?)
+            PositionedDirectional(
+              start: GraphNodeArea.panelInset,
+              end: GraphNodeArea.panelInset,
+              bottom: GraphNodeArea.panelInset,
+              child: Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: summary,
+              ),
+            ),
           if (held != null)
             PositionedDirectional(
               top: GraphNodeArea.panelInset,
-              bottom: GraphNodeArea.panelInset,
+              bottom: GraphNodeArea.panelInset + footer,
               end: GraphNodeArea.panelInset,
               width: AppSizes.graphPanelWidth,
               child: AnimatedBuilder(

@@ -1,5 +1,4 @@
-# 每次推送和合并请求都跑：网关（ruff + 测试）、网关镜像能构建并启动、客户端（analyze + 测试）。
-# 命令和本地的 `make check` 一致，见 CLAUDE.md。
+# GitLab is primary; this compatibility workflow shares its local Make targets.
 name: CI
 
 on:
@@ -7,56 +6,64 @@ on:
     branches: [main, dev]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  APP_ENV: dev
+  AUTH_MODE: dev
+  OCR_ENGINE: fake
+  MODEL_LIGHT: ''
+  MODEL_REASONING: ''
+  MODEL_VISION: ''
+  MODEL_VERIFY: ''
+
 jobs:
   gateway:
-    name: AI 网关（ruff + pytest）
+    name: AI 网关与 CI 工具
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: services/ai-gateway
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
+          version: '0.8.22'
           enable-cache: true
           cache-dependency-glob: services/ai-gateway/uv.lock
-      - run: uv sync --frozen
-      - run: make check
+      - run: make ci-tooling ci-gateway
+        env:
+          PYTEST_ADDOPTS: --junitxml=${{ github.workspace }}/gateway-tests.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gateway-tests
+          path: gateway-tests.xml
+          retention-days: 7
 
   gateway-image:
-    name: AI 网关镜像（构建 + 启动）
+    name: AI 网关镜像（构建与连接检查）
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: 构建
-        run: docker build -f services/ai-gateway/Dockerfile -t aiclass-gateway .
-      - name: 启动并检查 /healthz
-        run: |
-          docker run -d --name gateway -p 8787:8787 aiclass-gateway
-          for i in $(seq 1 30); do
-            curl -fsS http://127.0.0.1:8787/healthz && exit 0
-            sleep 2
-          done
-          docker logs gateway
-          exit 1
+      - run: make ci-image
 
   pad:
-    name: 平板 App（analyze + test）
+    name: 平板 App、原生笔与生成一致性
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/pad
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.5
+          flutter-version: '3.47.5'
           channel: stable
           cache: true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
+      - run: make ci-generated ci-pad ci-ink
+      - name: 生成漂移的具体差异
+        if: failure()
+        run: git diff -- apps/pad/lib

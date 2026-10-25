@@ -12,6 +12,7 @@ import '../../../shared/data/settings_providers.dart';
 import '../../../shared/demo/demo_content.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
+import '../../../shared/history/conversation_store.dart';
 import '../../learning/learning.dart';
 import '../../mistakes/mistakes.dart';
 import '../domain/tutor_protocol.dart';
@@ -119,6 +120,7 @@ final tutorSessionRepositoryProvider = Provider<TutorSessionRepository>(
   (ref) => LocalTutorSessionRepository(
     ref.watch(appDatabaseProvider),
     ref.watch(clockProvider),
+    binding: ref.watch(conversationBindingProvider),
   ),
 );
 

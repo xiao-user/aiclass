@@ -853,3 +853,62 @@ async def test_wrapup_failure_still_closes_the_lesson_with_the_prepared_card(set
     assert [b["type"] for b in blocks(solved)] == ["feedback", "summary", "variant", "question"]
     assert agent_of(app).wrapup["source"] == "fallback"
     assert any(WRAPUP_KEY in r.messages[0].content for r in model.requests)
+
+
+async def test_circle_focus_is_a_question_in_the_same_session_not_an_answer(settings):
+    app, model, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[
+            decision("p2", message="先看距离。"),
+            decision(
+                "p2",
+                message="绝对值表示到原点的距离。",
+                read={"kind": "answer", "verdict": "correct"},
+            ),
+        ],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS))
+        agent = agent_of(app)
+        before = (len(agent.evidence), agent.ledger.wrong_attempts, agent.ledger.solved)
+        events = await send(
+            client,
+            {"type": "command", "command": "dont_understand", "focusText": "|-5| 这一步"},
+        )
+    assert "|-5| 这一步" in str(decide_requests(model)[-1].messages)
+    assert "不是作答" in str(decide_requests(model)[-1].messages)
+    assert (len(agent.evidence), agent.ledger.wrong_attempts, agent.ledger.solved) == before
+    assert "outcome" not in completed(events)
+    assert all(b.get("tone") != "positive" for b in blocks(events))
+    assert "|-5| 这一步" in agent.conversation[-2].content
+
+
+async def test_circle_request_does_not_grade_but_delivered_teaching_counts_as_help(settings):
+    app, _, _ = gateway(
+        settings,
+        plans=[ABS_PLAN],
+        solve="b",
+        decide=[
+            decision("p2", move="verify"),
+            decision("p2", move="explain", message="绝对值表示到原点的距离。"),
+        ],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS))
+        agent = agent_of(app)
+        before = (len(agent.evidence), agent.ledger.wrong_attempts, agent.ledger.solved)
+        events = await send(
+            client,
+            {
+                "type": "command",
+                "command": "dont_understand",
+                "focusText": "|-5| 这一步",
+            },
+        )
+    assert (len(agent.evidence), agent.ledger.wrong_attempts, agent.ledger.solved) == before
+    assert "outcome" not in completed(events)
+    assert agent.ledger.hints_used == 1
+    assert agent.ledger.max_hint_level == 1
+    assert any("到原点的距离" in b.get("markdown", "") for b in blocks(events))

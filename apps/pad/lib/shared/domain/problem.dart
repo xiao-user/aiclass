@@ -34,6 +34,15 @@ abstract class Problem with _$Problem {
       _$ProblemFromJson(json);
 }
 
+extension ProblemPublicText on Problem {
+  /// 学生看得到的题目文字：题干，后面一行一个选项（"a. 内容"，和圈选的背景同一格式）。
+  /// 历史续聊把它当作"原题公开材料"发给答疑；不含答案、解析和配图。
+  String get publicText => [
+    stem,
+    for (final option in options) '${option.key}. ${option.text}',
+  ].join('\n');
+}
+
 @freezed
 abstract class ProblemOption with _$ProblemOption {
   const factory ProblemOption({required String key, required String text}) =

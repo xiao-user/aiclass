@@ -8,3 +8,7 @@
 .env
 .env.*
 !.env.example
+
+# CI download caches and failure artifacts; never source inputs.
+.cache/
+.ci-artifacts/

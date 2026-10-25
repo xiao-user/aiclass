@@ -9,13 +9,14 @@
 
 FROM python:3.12-slim-bookworm AS build
 ARG OCR=
+ARG UV_VERSION=0.8.22
 # 默认走阿里云镜像（国内服务器快）；海外服务器可以：--build-arg PIP_INDEX_URL=https://pypi.org/simple
 ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
 ENV PIP_INDEX_URL=${PIP_INDEX_URL} \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
-RUN pip install --no-cache-dir uv
+RUN pip install --no-cache-dir "uv==${UV_VERSION}"
 WORKDIR /app
 # 先只装依赖：代码改了，这一层不用重新下载
 COPY services/ai-gateway/pyproject.toml services/ai-gateway/uv.lock services/ai-gateway/README.md ./

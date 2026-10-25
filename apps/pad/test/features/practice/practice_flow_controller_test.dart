@@ -20,6 +20,7 @@ import 'package:aiclass_pad/shared/domain/student_profile.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast.dart';
 
 import '../../helpers.dart';
 
@@ -166,6 +167,27 @@ void main() {
 
   Future<LearningSnapshot> snapshot() async =>
       (await container.read(learningServiceProvider.future)).snapshot();
+
+  group('圈选帮助归属', () {
+    test('错组与错题回调不影响当前题，帮助不直接写学情', () async {
+      await flow().start(await plan());
+      final s = active();
+      final before = await AppDatabase.practiceRecords.find(database.db);
+      flow().recordCircleHelp(sessionId: 'other-session', index: s.index);
+      flow().recordCircleHelp(sessionId: s.session.id, index: s.index + 1);
+      expect(active().hintLevel, 0);
+      flow().recordCircleHelp(sessionId: s.session.id, index: s.index);
+      flow().recordCircleHelp(sessionId: s.session.id, index: s.index);
+      expect(active().hintLevel, 1);
+      expect(await AppDatabase.practiceRecords.find(database.db), before);
+      await answer(correct: true);
+      expect(active().session.answers.last.outcome, PracticeOutcome.helped);
+      await flow().next();
+      expect(active().hintLevel, 0);
+      flow().recordCircleHelp(sessionId: s.session.id, index: s.index);
+      expect(active().hintLevel, 0);
+    });
+  });
 
   group('开始', () {
     test('取到题就进入第一题的作答阶段', () async {

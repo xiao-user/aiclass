@@ -3,6 +3,15 @@ import 'package:flutter/widgets.dart';
 /// 尺寸。Pad 阅读距离远，触控尺寸比手机规范大一档，见 docs/product/02-pad-experience.md。
 /// 各项的用途见 docs/product/03-design-system.md 第 2.5 节。
 abstract final class AppSizes {
+  static const double conversationSidebarWidth = 280;
+
+  /// 圈选问 AI 的局部缩略图。
+  static const double circlePreview = 72;
+  static const double circleThinkingWidth = 360;
+  static const double circleThinkingHeight = 64;
+  static const double circlePanelWidth = 520;
+  static const double circlePanelHeight = 720;
+
   /// 任何可点元素的最小触控区域。
   static const double minTouchTarget = 48;
 
@@ -13,9 +22,6 @@ abstract final class AppSizes {
   static const double buttonMinWidth = 64;
 
   static const double chipHeight = 40;
-
-  /// 首页主操作卡的最小高度。
-  static const double heroActionHeight = 128;
 
   /// 侧边栏顶部的大号拍题按钮（侧边栏宽 96，两边各留 8）。
   static const double fabLarge = 80;
@@ -41,7 +47,6 @@ abstract final class AppSizes {
 
   /// 步骤列表里的序号圆点，与一行正文等高。
   static const double stepBadge = 28;
-  static const double railWidth = 96;
 
   /// 线宽：普通描边 / 选中态描边。
   static const double borderThin = 1;
@@ -80,8 +85,6 @@ abstract final class AppSizes {
   /// 最近几次对错的小圆点。
   static const double recentDot = 12;
 
-  /// 一组练习里，横屏时右边作答区的宽度；底部「检查」按钮的最大宽度。
-  static const double practiceAnswerWidth = 440;
   static const double practiceCheckWidth = 320;
   static const double practiceStageWidth = 1040;
   static const double practiceQuestionMinHeight = 248;
@@ -97,6 +100,10 @@ abstract final class AppSizes {
 
   /// 知识图谱：横屏时右边详情面板的宽度。
   static const double graphPanelWidth = 380;
+
+  /// 球体与外晕，技能节点整体热区由布局另行保留。
+  static const double graphOrb = 48;
+  static const double graphOrbHalo = 8;
 
   /// 知识图谱地图：平移时四周能拖出多少空白。
   static const double graphPanMargin = 120;
@@ -160,10 +167,6 @@ abstract final class AppSizes {
   /// 文字页签下面的指示线。
   static const double hubTabIndicatorWidth = 28;
   static const double hubTabIndicatorHeight = 4;
-
-  /// 首页"最近的错题"横向卡片。里面是文字和公式，尺寸要随字号缩放（`context.scaled`）。
-  static const double recentCardWidth = 280;
-  static const double recentCardHeight = 150;
 
   /// 题目配图（几何图、函数图）的显示高度范围：小图放大到不小于最小高度（图上的字母才看得清），
   /// 大图缩小到不超过最大高度。里面有字母和数字，尺寸要随字号缩放（`context.scaled`）。

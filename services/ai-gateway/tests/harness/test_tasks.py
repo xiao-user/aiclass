@@ -39,6 +39,42 @@ def test_uncommitted_run_recovers_and_old_worker_cannot_commit(tmp_path):
     assert runtime.load("a", "task", AGENT) == {"section": 1}
 
 
+def test_erased_task_cannot_be_revived_by_a_late_commit(tmp_path):
+    runtime = TaskStore(tmp_path / "runtime.sqlite3")
+    runtime.create("a", "task", AGENT, {"section": 0})
+    old = runtime.begin("a", "task", "e", {})
+    assert runtime.erase("a") == ["task"]
+    with pytest.raises(TaskConflict, match="stale"):
+        runtime.commit(old, {"section": 1}, [{"text": "late reply"}], completed=True)
+    restarted = TaskStore(runtime.path)
+    assert restarted.load("a", "task", AGENT) is None
+    with pytest.raises(TaskConflict):
+        restarted.begin("a", "task", "e", {})
+
+
+def test_single_delete_is_scoped_and_blocks_late_commit_and_start_after_restart(tmp_path):
+    runtime = TaskStore(tmp_path / "runtime.sqlite3")
+    runtime.create("a", "task", AGENT, {"section": 0})
+    runtime.create("a", "kept", AGENT, {"section": 7})
+    run = runtime.begin("a", "task", "e", {})
+    other = AgentDefinition("other", "1")
+    assert not runtime.erase_one("a", "task", other)
+    assert runtime.load("a", "task", AGENT) == {"section": 0}
+    assert runtime.erase_one("b", "task", AGENT)
+    assert runtime.load("a", "task", AGENT) == {"section": 0}
+    assert runtime.erase_one("a", "task", AGENT)
+    assert runtime.erase_one("a", "task", AGENT)
+    with pytest.raises(TaskConflict, match="stale"):
+        runtime.commit(run, {"section": 9}, [], completed=True)
+    restarted = TaskStore(runtime.path)
+    with pytest.raises(TaskConflict, match="deleted"):
+        restarted.create("a", "task", AGENT, {})
+    assert restarted.load("a", "kept", AGENT) == {"section": 7}
+    assert restarted.erase_one("a", "not_started_yet", AGENT)
+    with pytest.raises(TaskConflict, match="deleted"):
+        restarted.create("a", "not_started_yet", AGENT, {})
+
+
 def test_identity_versions_and_failed_serialization(tmp_path):
     runtime = TaskStore(tmp_path / "runtime.sqlite3")
     runtime.create("a", "task", AGENT, {"section": 0})

@@ -1,10 +1,108 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:aiclass_pad/core/storage/app_database.dart';
+import 'package:aiclass_pad/core/utils/clock.dart';
+import 'package:aiclass_pad/features/tutor/data/local_tutor_session_repository.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_block.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
+import 'package:aiclass_pad/shared/ink/ink_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast.dart';
 
 void main() {
+  test('file database reopen retains formulas, source image, ink and interrupted text', () async {
+    final folder = await Directory.systemTemp.createTemp('tutor-history-');
+    addTearDown(() => folder.delete(recursive: true));
+    final image = File('${folder.path}/problems/original.png');
+    await image.parent.create();
+    await image.writeAsBytes(
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+      ),
+    );
+    final path = '${folder.path}/history.db';
+    var database = await AppDatabase.open(databasePath: path);
+    var repository = LocalTutorSessionRepository(database, const Clock());
+    final session =
+        (await repository.create(
+          const Problem(
+            id: 'history-equation',
+            stem: r'解释 $x^2+\frac{1}{2}$ 的含义。',
+            imagePath: 'problems/original.png',
+          ),
+        )).copyWith(
+          turns: const [
+            TutorTurn(
+              id: 'completed',
+              role: TurnRole.tutor,
+              blocks: [
+                TutorBlock.math(id: 'formula', latex: r'x^2+\frac{1}{2}'),
+              ],
+            ),
+            TutorTurn(
+              id: 'question-1',
+              role: TurnRole.student,
+              input: StudentInput.text(text: '平方是什么意思？'),
+              displayText: '平方是什么意思？',
+            ),
+            TutorTurn(
+              id: 'partial',
+              role: TurnRole.tutor,
+              blocks: [TutorBlock.text(id: 'partial-text', markdown: '平方表示')],
+              interrupted: true,
+            ),
+          ],
+        );
+    await repository.save(session);
+    await repository.saveScratch(session.id, const [
+      InkStroke(
+        id: 'ink-1',
+        points: [InkPoint(12, 24, .5), InkPoint(32, 44, .8)],
+        color: InkColor.blue,
+        width: 3,
+      ),
+    ]);
+    await database.db.close();
+    database = await AppDatabase.open(databasePath: path);
+    addTearDown(database.db.close);
+    repository = LocalTutorSessionRepository(database, const Clock());
+    final restored = (await repository.get(session.id))!;
+    expect(restored.problem.stem, r'解释 $x^2+\frac{1}{2}$ 的含义。');
+    expect(restored.turns.map((t) => t.id), [
+      'completed',
+      'question-1',
+      'partial',
+    ]);
+    expect(
+      (restored.turns.first.blocks.single as MathBlock).latex,
+      r'x^2+\frac{1}{2}',
+    );
+    expect((restored.turns.last.blocks.single as TextBlock).markdown, '平方表示');
+    expect(restored.turns.last.interrupted, isTrue);
+    expect(
+      restored.inputHistory,
+      isEmpty,
+      reason: 'displayed partial text is not a committed answer',
+    );
+    expect(restored.lastReplyUnfinished, isTrue);
+    expect(
+      File('${folder.path}/${restored.problem.imagePath}').existsSync(),
+      isTrue,
+    );
+    final ink = (await repository.loadScratch(session.id)).single;
+    expect(ink.id, 'ink-1');
+    expect(ink.points.map((p) => [p.x, p.y, p.pressure]), [
+      [12, 24, .5],
+      [32, 44, .8],
+    ]);
+    expect(ink.color, InkColor.blue);
+    expect(await AppDatabase.practiceRecords.count(database.db), 0);
+    expect(await AppDatabase.kpMastery.count(database.db), 0);
+  });
+
   const a = StudentInput.choice(key: 'a');
   const b = StudentInput.choice(key: 'b');
 

@@ -173,8 +173,10 @@ sealed class StudentInput with _$StudentInput {
   const factory StudentInput.hintRequest({required int level}) =
       HintRequestInput;
 
-  const factory StudentInput.command({required TutorCommand command}) =
-      CommandInput;
+  const factory StudentInput.command({
+    required TutorCommand command,
+    String? focusText,
+  }) = CommandInput;
 
   factory StudentInput.fromJson(Map<String, dynamic> json) =>
       _$StudentInputFromJson(json);

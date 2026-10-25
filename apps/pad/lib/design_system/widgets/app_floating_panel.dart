@@ -12,16 +12,21 @@ import '../tokens.dart';
 ///
 /// 里面的东西如果也要铺底色，就别再铺不透明的：那样半透明就白做了。
 class AppFloatingPanel extends StatelessWidget {
-  const AppFloatingPanel({super.key, required this.child});
+  const AppFloatingPanel({
+    super.key,
+    required this.child,
+    this.backgroundColor,
+  });
 
   final Widget child;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: context.appColors.scratchPaper,
+        color: backgroundColor ?? context.appColors.scratchPaper,
         shape: AppShapes.panel,
         shadows: AppForuiOverlays.shadow(scheme),
       ),

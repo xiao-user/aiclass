@@ -88,7 +88,11 @@ class TutorService:
             agent = TutorAgent.create(
                 self.deps, request.session_id, request.problem, request.context
             )
-            live = self.manager.create(agent.owner, agent.id, agent)
+            try:
+                live = self.manager.create(agent.owner, agent.id, agent)
+            except TaskConflict:
+                yield ErrorEvent(code="session_not_found", message="会话已删除或不可用")
+                return
         await live.acquire()
         try:
             async with aclosing(self._events(live, "start", request.to_wire())) as events:
@@ -134,10 +138,6 @@ class TutorService:
             return False
         self.plans.prepare(problem, grade.value, entry.reference if entry else None, context)
         return True
-
-    def forget(self, owner: str) -> None:
-        """清除学习数据：停下这个学习作用域进行中的任务，删除它的全部任务和回放记录。"""
-        self.manager.erase(owner)
 
     # ------------------------------------------------------------ 内部
 

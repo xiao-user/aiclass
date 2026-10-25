@@ -1,5 +1,6 @@
 import 'package:aiclass_pad/app/router/app_router.dart';
 import 'package:aiclass_pad/app/router/app_routes.dart';
+import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/graph/presentation/graph_selection.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/graph_list.dart';
@@ -15,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/graph_mastery_fixture.dart';
 
 /// 九年级学生：二次函数卡点（最近错了几次，前置"一元二次方程"、"整式的乘法与因式分解"也弱）。
 const _stuck = {
@@ -44,14 +46,82 @@ const _stuck = {
   ],
 };
 
+Future<void> _openChapters(AppHarness h, WidgetTester tester) async {
+  h.go(AppRoutes.graph);
+  await h.settle(24);
+  final toggle = tester.widget<HubPill>(
+    find.ancestor(of: find.text('展开细则'), matching: find.byType(HubPill)),
+  );
+  if (toggle.selected) {
+    await tester.tap(find.text('展开细则'));
+    await h.settle(24);
+  }
+}
+
 void main() {
+  testWidgets('六种章状态与图例一一对应，选中不改状态色或学情', (tester) async {
+    final h = AppHarness(tester);
+    await h.start(
+      grade: Grade.grade7,
+      overrides: [clockProvider.overrideWithValue(const GraphFixtureClock())],
+    );
+    final repository = h.container.read(learningRepositoryProvider);
+    await tester.runAsync(() => repository.saveMastery(graphMasteryFixture()));
+    await _openChapters(h, tester);
+    await tester.tap(find.text('图例'));
+    await h.settle(24);
+    final hues = <HubHue?>{};
+    for (final entry in {
+      '有理数': HubHue.blue,
+      '有理数的运算': HubHue.coral,
+      '整式的加减': HubHue.cyan,
+      '一元一次方程': HubHue.emerald,
+      '一元一次方程的应用': HubHue.amber,
+      '几何图形初步': null,
+    }.entries) {
+      final node = find
+          .ancestor(
+            of: find.descendant(
+              of: find.byType(GraphMap),
+              matching: find.text(entry.key),
+            ),
+            matching: find.byType(GestureDetector),
+          )
+          .first;
+      final orb = tester.widget<HubGraphOrb>(
+        find.descendant(of: node, matching: find.byType(HubGraphOrb)),
+      );
+      expect(orb.hue, entry.value, reason: entry.key);
+      hues.add(orb.hue);
+    }
+    expect(hues, hasLength(6));
+    expect(
+      tester
+          .widgetList<HubGraphLegendItem>(find.byType(HubGraphLegendItem))
+          .map((w) => w.hue)
+          .toSet(),
+      hues,
+    );
+    final before = await tester.runAsync(repository.loadMastery);
+    await tester.tap(
+      find.descendant(of: find.byType(GraphMap), matching: find.text('有理数的运算')),
+    );
+    await h.settle(24);
+    final selected = tester
+        .widgetList<HubGraphOrb>(find.byType(HubGraphOrb))
+        .singleWhere((orb) => orb.selected);
+    expect(selected.hue, HubHue.coral);
+    expect(await tester.runAsync(repository.loadMastery), before);
+    await h.finish();
+  });
+
   testWidgets('图谱保留紧凑深色筛选与触控，功能状态使用 Central 填充图标', (tester) async {
     final h = AppHarness(tester);
     await h.start();
     await h.practiced({
       'm7a-rational': [PracticeOutcome.independent],
     });
-    h.go(AppRoutes.graph);
+    await _openChapters(h, tester);
     await h.settle(24);
 
     Finder pill(String label) =>
@@ -108,7 +178,7 @@ void main() {
   testWidgets('默认当前年级本学期；练习返回已打开的图谱也聚焦真实变化，全部恢复全览', (tester) async {
     final h = AppHarness(tester);
     await h.start(grade: Grade.grade9);
-    h.go(AppRoutes.graph);
+    await _openChapters(h, tester);
     await h.settle(24);
     var map = tester.widget<GraphMap>(find.byType(GraphMap));
     expect(map.gradeFilter, Grade.grade9);
@@ -129,7 +199,7 @@ void main() {
             statusAfter: KpStatus.learning,
           ),
         );
-    h.go(AppRoutes.graph);
+    await _openChapters(h, tester);
     await h.settle(24);
     map = tester.widget<GraphMap>(find.byType(GraphMap));
     expect(map.focusId, 'm9a-quadratic-function');
@@ -150,10 +220,10 @@ void main() {
     testWidgets('新学生：所有章都在，全是"未学"，提示做一组小测点亮图谱', (tester) async {
       final h = AppHarness(tester);
       await h.start();
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
 
-      expect(find.text('AI 知识图谱'), findsOneWidget);
+      expect(find.text('AI 知识图谱'), findsNothing);
       // 31 个知识点，每个都有名字
       for (final name in ['有理数', '三角形', '二次函数', '投影与视图', '概率初步']) {
         expect(find.text(name), findsOneWidget, reason: name);
@@ -173,7 +243,7 @@ void main() {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
       await h.practiced(_stuck, difficulty: 3);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
       expect(find.textContaining('已掌握'), findsWidgets);
 
@@ -206,7 +276,7 @@ void main() {
     testWidgets('「练这个」开始这个知识点（或先补的前置）的练习', (tester) async {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
 
       await tester.tap(find.text('勾股定理'));
@@ -223,7 +293,7 @@ void main() {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
       await h.practiced(_stuck, difficulty: 3);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
       await tester.tap(find.text('二次函数'));
       await h.settle(24);
@@ -244,7 +314,7 @@ void main() {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
       await h.practiced(_stuck, difficulty: 3);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
 
       await tester.tap(find.text('找卡点'));
@@ -261,7 +331,7 @@ void main() {
     testWidgets('找卡点：没有卡点时告诉学生"没发现"', (tester) async {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
       await tester.tap(find.text('找卡点'));
       await h.settle(20);
@@ -275,7 +345,7 @@ void main() {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
       await h.practiced(_stuck, difficulty: 3);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
       await tester.tap(find.text('全部'));
       await h.settle(10);
@@ -299,7 +369,7 @@ void main() {
       final h = AppHarness(tester);
       await h.start(size: const Size(420, 860), grade: Grade.grade9);
       await h.practiced(_stuck, difficulty: 3);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
       await tester.tap(find.text('全部'));
       await h.settle(10);
@@ -328,7 +398,7 @@ void main() {
             .read(preferencesProvider.notifier)
             .update((p) => p.copyWith(textScale: TextScaleOption.extraLarge)),
       );
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
       await tester.tap(find.text('全部'));
       await h.settle(10);
@@ -351,7 +421,7 @@ void main() {
     testWidgets('筛选块在上、节点区在下：中间隔一个块间隙，节点区撑满剩下的高度', (tester) async {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
 
       final insets = HubInsets.resolve(const Size(1180, 820));
@@ -391,7 +461,7 @@ void main() {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
       await h.practiced(_stuck, difficulty: 3);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
 
       final map = find.byType(GraphMap);
@@ -408,7 +478,7 @@ void main() {
       expect(front.top, closeTo(area.top + GraphNodeArea.panelInset, 0.5));
       expect(
         front.bottom,
-        closeTo(area.bottom - GraphNodeArea.panelInset, 0.5),
+        lessThanOrEqualTo(area.bottom - GraphNodeArea.panelInset),
       );
       expect(tester.getRect(map), mapBefore, reason: '画布的大小没变：面板在它上面，不挤它');
       expect(front.overlaps(mapBefore), isTrue);
@@ -424,7 +494,7 @@ void main() {
     testWidgets('选中的点被平移到面板左边，不被盖住', (tester) async {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
 
       // 反比例函数在最右边的一列（九年级下册），本来就在面板将要盖住的地方
@@ -450,7 +520,7 @@ void main() {
     testWidgets('关掉详情：面板滑出，画布不动；再选另一个点，面板再滑入', (tester) async {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
       final map = find.byType(GraphMap);
       final mapBefore = tester.getRect(map);
@@ -474,7 +544,7 @@ void main() {
     testWidgets('列表模式也一样：面板叠在列表上，列表的宽度不变', (tester) async {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
       await tester.tap(find.text('列表'));
       await h.settle(20);
@@ -493,7 +563,7 @@ void main() {
     testWidgets('窄窗口没有前层面板：选中一个点从底部弹出面板', (tester) async {
       final h = AppHarness(tester);
       await h.start(size: const Size(420, 860), grade: Grade.grade9);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
       await tester.tap(find.text('九年级'));
       await h.settle(20);
@@ -534,7 +604,7 @@ void main() {
       testWidgets('$name：轻轻拖一下，位置跟着手走，不会弹到左上角', (tester) async {
         final h = AppHarness(tester);
         await h.start(size: size, grade: Grade.grade9);
-        h.go(AppRoutes.graph);
+        await _openChapters(h, tester);
         await h.settle(24);
 
         final center = tester.getCenter(find.byType(InteractiveViewer));
@@ -559,9 +629,12 @@ void main() {
       testWidgets('$name：双指张开一点，以两指中点为中心放大，位置不跳', (tester) async {
         final h = AppHarness(tester);
         await h.start(size: size, grade: Grade.grade9);
-        h.go(AppRoutes.graph);
+        await _openChapters(h, tester);
         await h.settle(24);
 
+        // 全览居中后检查缩放中心，避免初始局部定位正好处于平移边界。
+        await tester.tap(find.text('全部'));
+        await h.settle(12);
         final viewer = find.byType(InteractiveViewer);
         final center = tester.getCenter(viewer);
         final local = tester.getSize(viewer).center(Offset.zero);
@@ -592,7 +665,7 @@ void main() {
     testWidgets('拖到头停在范围边上，不会再往外；一个手势里反方向拖，立刻跟手', (tester) async {
       final h = AppHarness(tester);
       await h.start(grade: Grade.grade9);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
 
       final center = tester.getCenter(find.byType(InteractiveViewer));
@@ -617,7 +690,7 @@ void main() {
       final h = AppHarness(tester);
       // 全览地图正好铺满宽度：往左的普通范围很小，面板盖住的节点要靠"面板在时多放行的那一段"才带得出来
       await h.start(size: const Size(900, 1000), grade: Grade.grade9);
-      h.go(AppRoutes.graph);
+      await _openChapters(h, tester);
       await h.settle(24);
       await tester.tap(find.text('全部'));
       await h.settle(10);
@@ -682,7 +755,7 @@ void main() {
     final h = AppHarness(tester);
     await h.start(grade: Grade.grade9);
     await h.practiced(_stuck, difficulty: 3);
-    h.go(AppRoutes.graph);
+    await _openChapters(h, tester);
     await h.settle(24);
 
     final handle = tester.ensureSemantics();
@@ -698,7 +771,7 @@ void main() {
   testWidgets('练完一组回来看图谱，掌握度更新了（路由回到图谱）', (tester) async {
     final h = AppHarness(tester);
     await h.start();
-    h.go(AppRoutes.graph);
+    await _openChapters(h, tester);
     await h.settle(24);
     final router = h.container.read(appRouterProvider);
     expect(

@@ -15,7 +15,7 @@ abstract final class AppMotion {
   /// 页面过渡、展开折叠、弹窗进入。
   static const Duration normal = Duration(milliseconds: 250);
 
-  /// 进度填充。
+  /// 进度填充、圈选胶囊展开。
   static const Duration slow = Duration(milliseconds: 400);
 
   /// 里程碑徽章入场；全 App 只有这一处用。

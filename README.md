@@ -66,6 +66,8 @@ cd apps/pad && flutter run --dart-define=APP_ENV=dev
 | `make check` | 静态检查 + 全部测试（提交前必跑） |
 | `make run-remote API_BASE_URL=...` | 连接真实 AI 网关 |
 
+仓库根目录提供同 CI 一致的维护入口：`make ci-generated ci-pad ci-gateway ci-ink ci-tooling`（生成检查必须先于其他 Flutter 任务）；平台构建为 `ci-android`、`ci-ios`、`ci-ios-integration` 和 `ci-image`。根目录 Makefile 的 `FLUTTER` / `DART` / `UV` / `PYTHON` 可指定工具路径。GitLab 使用 `.gitlab-ci.yml`，Runner 要求与验证范围见 [部署文档第 12 节](docs/tech/deployment.md#12-检查流水线2026-10-22)。
+
 ### 3. 连接真实的 AI 网关（可选）
 
 网关的安装与配置见 [services/ai-gateway/README.md](services/ai-gateway/README.md)。启动后让 App 连接它：

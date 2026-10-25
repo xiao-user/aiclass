@@ -1941,6 +1941,23 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get graphPreviousTopic => '上一个知识点';
+
+  @override
+  String get graphNextTopic => '下一个知识点';
+
+  @override
+  String get graphChapterSummary => '全图 · 章级统计';
+
+  @override
+  String get graphSkillStatusScope => '节点颜色表示所在章状态，细则尚无独立掌握度';
+
+  @override
+  String graphLocalScope(String name, int count) {
+    return '$name · $count 个细则';
+  }
+
+  @override
   String get graphExpandSkills => '展开细则';
 
   @override
@@ -2247,4 +2264,112 @@ class AppLocalizationsZh extends AppLocalizations {
   String tutorPreparingAnnounce(String step) {
     return '正在理解你的问题，$step';
   }
+
+  @override
+  String get circleAskTitle => '圈选问 AI';
+
+  @override
+  String get circleReselect => '重新圈选';
+
+  @override
+  String get circleInstruction => '用笔或手指圈住不懂的地方，圈完整后抬起即可提问';
+
+  @override
+  String get circleReading => '正在读你圈出的内容…';
+
+  @override
+  String get circleThinking => '正在想怎么讲清楚…';
+
+  @override
+  String get circlePanelMove => '拖动标题栏移动面板，也可用方向键移动';
+
+  @override
+  String get circleRecognized => '识别内容';
+
+  @override
+  String get circleInvalid => '请圈出一个完整区域，尽量贴近想问的内容';
+
+  @override
+  String get circleUnreadable => '这块没看清，请重新圈选，保留完整的公式或文字';
+
+  @override
+  String get circleCaptureFailed => '暂时无法获取当前画面，请稍后再试';
+
+  @override
+  String get circleQuestion => '请帮我理解圈出的这一块，重点解释局部；如果缺少条件，请先问我。';
+
+  @override
+  String circleTutorQuestion(String text) {
+    return '我圈出的内容是：$text。请结合当前题目和我们刚才的过程，解释这一块。';
+  }
+
+  @override
+  String get historyNewChat => '新建对话';
+
+  @override
+  String get historyTitle => 'AI 会话';
+
+  @override
+  String get historyEmpty => '还没有 AI 会话';
+
+  @override
+  String get historyEmptyBody => '讲题、问 AI 和圈选解答会保存在这里。';
+
+  @override
+  String get historyTutor => '一对一讲题';
+
+  @override
+  String get historyAsk => '问 AI';
+
+  @override
+  String get historyCircle => '圈选解答';
+
+  @override
+  String get historyReadOnly => '历史回看';
+
+  @override
+  String get historyContinue => '继续对话';
+
+  @override
+  String get historyClosed => '已结束';
+
+  @override
+  String get historyInterrupted => '有未完成的回复';
+
+  @override
+  String get historyOngoing => '可查看或继续';
+
+  @override
+  String get historyUnavailable => '原会话已结束、已过期或连接已改变，可以继续回看本机记录。';
+
+  @override
+  String get historyReadOnlyNotice => '这条记录无法确认属于当前账号或服务，只能查看，不能继续追问。';
+
+  @override
+  String get historyDeleteTitle => '删除这段会话？';
+
+  @override
+  String get historyDeleteBody =>
+      '将删除这段历史和专属圈选图片，已产生的学情与错题会保留。离线时，远端记录将在重新连接原服务后清理。';
+
+  @override
+  String get historyDeleted => '会话已删除';
+
+  @override
+  String get historyMissing => '这段会话已删除或没有保存';
+
+  @override
+  String get historyParent => '查看来源会话';
+
+  @override
+  String get historyChild => '查看后续讲题';
+
+  @override
+  String get historySource => '当时圈选的内容';
+
+  @override
+  String get historyNoMessages => '这条旧记录没有保存对话正文。';
+
+  @override
+  String get historyDeleting => '正在删除';
 }

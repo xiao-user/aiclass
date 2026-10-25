@@ -68,6 +68,7 @@ class TutorController extends Notifier<TutorViewState> {
   TutorSession? _pendingSave;
   DateTime? _sentAt;
   bool _firstContentLogged = false;
+  bool _needsRestore = false;
 
   /// 在 build 中取好：onDispose 里不能使用 ref，也不能读 state。
   late TutorRepository _tutor;
@@ -141,14 +142,21 @@ class TutorController extends Notifier<TutorViewState> {
       lastInput: restored.lastInput,
     );
     if (!restored.isCompleted) {
-      await _tutor.restore(
-        sessionId: sessionId,
-        problem: restored.problem,
-        context: _context(),
-        history: restored.inputHistory,
-        conversation: restored.conversation,
-      );
+      _needsRestore = true;
+      try {
+        await _tutor.restore(
+          sessionId: sessionId,
+          problem: restored.problem,
+          context: _context(),
+          history: restored.inputHistory,
+          conversation: restored.conversation,
+        );
+      } on Object catch (error) {
+        if (ref.mounted) _onError(error);
+        return;
+      }
       if (!ref.mounted) return;
+      _needsRestore = false;
       _scheduleHintUnlock(restored.hint);
       _restartIdleTimer();
     } else if (!restored.completionRecorded && restored.outcome != null) {
@@ -169,6 +177,8 @@ class TutorController extends Notifier<TutorViewState> {
 
   /// 发送学生输入。如果 AI 正在回复，先打断它。
   void send(StudentInput input, {required String displayText}) {
+    if (_needsRestore) return;
+    if (state.error case ServerException(code: 'session_not_found')) return;
     final session = state.session;
     if (session == null || session.isCompleted) return;
     if (state.responding) {
@@ -209,6 +219,11 @@ class TutorController extends Notifier<TutorViewState> {
 
   /// 重新发送上一次输入（网络错误、超时之后）。
   void retry() {
+    if (state.error case ServerException(code: 'session_not_found')) return;
+    if (_needsRestore) {
+      unawaited(_load());
+      return;
+    }
     final session = state.session;
     if (session == null) return;
     state = state.copyWith(

@@ -43,6 +43,9 @@ abstract final class AppRoutes {
 
   /// 我的（枢纽页）。
   static const me = '/me';
+  static const conversations = '/me/conversations';
+  static String conversation(String id) => '/me/conversations/$id';
+  static String askHistory(String id) => '/home/ask-session/$id';
 
   /// 设置（功能区）。
   static const settings = '/me/settings';

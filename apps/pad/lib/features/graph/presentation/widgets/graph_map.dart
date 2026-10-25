@@ -8,6 +8,7 @@ import '../../../../shared/domain/enums.dart';
 import '../../../../shared/domain/knowledge_point.dart';
 import '../../../learning/learning.dart';
 import '../graph_labels.dart';
+import 'graph_link.dart';
 import 'map_bounds.dart';
 import 'map_reveal.dart';
 
@@ -127,8 +128,8 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
   }
 
   void _playChain() {
-    final segments = widget.chain.length - 1;
-    if (context.reduceMotion) {
+    final segments = widget.layout.remedialEdges(widget.chain).length;
+    if (segments == 0 || context.reduceMotion) {
       _chain.value = 1;
       return;
     }
@@ -195,7 +196,11 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
         ..addAll(graph.ancestors(selected));
       downstream.addAll(graph.descendants(selected));
     }
-    final chainSet = widget.chain.toSet();
+    final chainEdges = layout.remedialEdges(widget.chain);
+    final chainSet = {
+      ...widget.chain,
+      for (final edge in chainEdges) ...[edge.from, edge.to],
+    };
 
     bool dimmed(KnowledgePoint p) {
       if (selected == null &&
@@ -248,7 +253,7 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
                 selected: selected,
                 upstream: upstream,
                 downstream: downstream,
-                chain: widget.chain,
+                chain: chainEdges,
                 chainProgress: widget.chain.length > 1 ? _chain.value : 0,
               ),
             ),
@@ -330,7 +335,7 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
     final mastery = snapshot?.masteryOf(point.id);
     return Positioned(
       left: center.dx - width / 2,
-      top: center.dy - GraphLayout.nodeDiameter / 2 - GraphLayout.nodeHalo,
+      top: center.dy - GraphLayout.nodeDiameter / 2 - AppSizes.graphOrbHalo,
       width: width,
       child: _Node(
         name: widget.nameOf(point.id),
@@ -402,34 +407,24 @@ class _Node extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.tone(status.tone);
     final spring = AppSprings.bouncy;
     void tap() {
       context.feedback.fire(FeedbackEvent.select);
       onTap();
     }
 
-    final ring = MasteryRing(
-      value: mastery,
-      size: GraphLayout.nodeDiameter,
+    final ring = HubGraphOrb(
+      diameter: GraphLayout.nodeDiameter,
       tone: status.tone,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: status == KpStatus.notStarted
-              ? context.colors.surface
-              : colors.container,
-          shape: BoxShape.circle,
-        ),
-        child: SizedBox.square(
-          dimension: GraphLayout.nodeDiameter - 2 * AppSpacing.m,
-          child: Icon(
-            AppIcons.filled(status.icon),
-            size: AppIconSizes.m,
-            color: status == KpStatus.notStarted
-                ? context.colors.onSurfaceVariant
-                : colors.onContainer,
-          ),
-        ),
+      hue: status == KpStatus.notStarted ? null : status.hue,
+      selected: selected,
+      highlighted: highlighted,
+      showProgress: true,
+      progress: mastery,
+      child: Icon(
+        AppIcons.filled(status.icon),
+        size: AppIconSizes.m,
+        color: HubPalette.onHub,
       ),
     );
 
@@ -454,32 +449,13 @@ class _Node extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 光环的位置始终留着，选中时才画出来：选中不会让环挪位置
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selected
-                          ? context.colors.primary
-                          : AppColors.transparent,
-                      width: AppSizes.borderStrong,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(
-                      GraphLayout.nodeHalo - AppSizes.borderStrong,
-                    ),
-                    child: ring,
-                  ),
-                ),
+                ring,
                 const SizedBox(height: AppSpacing.xs),
-                // 名字有一层和章区同色的底：连线穿过时文字依然看得清
                 DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: context.colors.surfaceContainerLow.withValues(
-                      alpha: 0.88,
-                    ),
-                    shape: AppShapes.control,
+                  // 同列前置线经过名称下方，用不透明薄底保住文字可读性。
+                  decoration: const ShapeDecoration(
+                    color: HubPalette.backdropBottom,
+                    shape: AppShapes.card,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -491,7 +467,7 @@ class _Node extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: context.textStyles.labelMedium?.copyWith(
-                        color: context.colors.onSurface,
+                        color: HubPalette.onHub,
                         fontWeight: selected ? FontWeight.w700 : null,
                       ),
                     ),
@@ -537,14 +513,12 @@ class _EdgesPainter extends CustomPainter {
 
   final Set<String> upstream;
   final Set<String> downstream;
-  final List<String> chain;
+  final List<GraphEdge> chain;
   final double chainProgress;
-
-  static const _arrow = 7.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final chaining = chain.length > 1;
+    final chaining = chain.isNotEmpty;
 
     // 先画淡的，再画普通的，最后画高亮的，高亮的压在上面
     final faded = <GraphEdge>[];
@@ -576,7 +550,13 @@ class _EdgesPainter extends CustomPainter {
         final a = layout.positions[edge.from];
         final b = layout.positions[edge.to];
         if (a == null || b == null) continue;
-        _curve(canvas, GraphLayout.curveOf(a, b), color, width, opacity, 1);
+        drawGraphLink(
+          canvas,
+          GraphLayout.curveOf(a, b),
+          color,
+          width: width,
+          opacity: opacity,
+        );
       }
     }
 
@@ -586,70 +566,22 @@ class _EdgesPainter extends CustomPainter {
     draw(up, colors.up, 2.6);
 
     if (chaining) {
-      final segments = chain.length - 1;
+      final segments = chain.length;
       for (var i = 0; i < segments; i++) {
-        final a = layout.positions[chain[i]];
-        final b = layout.positions[chain[i + 1]];
+        final a = layout.positions[chain[i].from];
+        final b = layout.positions[chain[i].to];
         if (a == null || b == null) continue;
         final t = (chainProgress * segments - i).clamp(0.0, 1.0);
         if (t <= 0) continue;
-        _curve(canvas, GraphLayout.curveOf(a, b), colors.chain, 3, 1, t);
+        drawGraphLink(
+          canvas,
+          GraphLayout.curveOf(a, b),
+          colors.chain,
+          width: 3,
+          progress: t,
+        );
       }
     }
-  }
-
-  void _curve(
-    Canvas canvas,
-    EdgeCurve c,
-    Color color,
-    double width,
-    double opacity,
-    double progress,
-  ) {
-    final path = Path()
-      ..moveTo(c.start.dx, c.start.dy)
-      ..cubicTo(
-        c.control1.dx,
-        c.control1.dy,
-        c.control2.dx,
-        c.control2.dy,
-        c.end.dx,
-        c.end.dy,
-      );
-    final paint = Paint()
-      ..color = color.withValues(alpha: opacity)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round;
-    if (progress >= 1) {
-      canvas.drawPath(path, paint);
-      _arrowHead(canvas, c, color, opacity);
-      return;
-    }
-    for (final metric in path.computeMetrics()) {
-      canvas.drawPath(metric.extractPath(0, metric.length * progress), paint);
-    }
-  }
-
-  /// 箭头朝向"后学的"：画在曲线终点，沿着最后一段的方向。
-  void _arrowHead(Canvas canvas, EdgeCurve c, Color color, double opacity) {
-    final direction = c.end - c.control2;
-    if (direction.distance == 0) return;
-    final unit = direction / direction.distance;
-    final normal = Offset(-unit.dy, unit.dx);
-    final base = c.end - unit * _arrow;
-    final path = Path()
-      ..moveTo(c.end.dx, c.end.dy)
-      ..lineTo(
-        base.dx + normal.dx * _arrow * 0.55,
-        base.dy + normal.dy * _arrow * 0.55,
-      )
-      ..lineTo(
-        base.dx - normal.dx * _arrow * 0.55,
-        base.dy - normal.dy * _arrow * 0.55,
-      )
-      ..close();
-    canvas.drawPath(path, Paint()..color = color.withValues(alpha: opacity));
   }
 
   @override
@@ -659,5 +591,7 @@ class _EdgesPainter extends CustomPainter {
       old.chain != chain ||
       old.layout != layout ||
       old.colors.normal != colors.normal ||
-      old.colors.up != colors.up;
+      old.colors.up != colors.up ||
+      old.colors.down != colors.down ||
+      old.colors.chain != colors.chain;
 }

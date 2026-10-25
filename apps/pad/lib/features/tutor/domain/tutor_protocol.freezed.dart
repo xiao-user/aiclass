@@ -2507,14 +2507,14 @@ return command(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String text)?  text,TResult Function( String value)?  number,TResult Function( String key)?  choice,TResult Function( int level)?  hintRequest,TResult Function( TutorCommand command)?  command,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String text)?  text,TResult Function( String value)?  number,TResult Function( String key)?  choice,TResult Function( int level)?  hintRequest,TResult Function( TutorCommand command,  String? focusText)?  command,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case TextInput() when text != null:
 return text(_that.text);case NumberInput() when number != null:
 return number(_that.value);case ChoiceInput() when choice != null:
 return choice(_that.key);case HintRequestInput() when hintRequest != null:
 return hintRequest(_that.level);case CommandInput() when command != null:
-return command(_that.command);case _:
+return command(_that.command,_that.focusText);case _:
   return orElse();
 
 }
@@ -2532,14 +2532,14 @@ return command(_that.command);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String text)  text,required TResult Function( String value)  number,required TResult Function( String key)  choice,required TResult Function( int level)  hintRequest,required TResult Function( TutorCommand command)  command,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String text)  text,required TResult Function( String value)  number,required TResult Function( String key)  choice,required TResult Function( int level)  hintRequest,required TResult Function( TutorCommand command,  String? focusText)  command,}) {final _that = this;
 switch (_that) {
 case TextInput():
 return text(_that.text);case NumberInput():
 return number(_that.value);case ChoiceInput():
 return choice(_that.key);case HintRequestInput():
 return hintRequest(_that.level);case CommandInput():
-return command(_that.command);}
+return command(_that.command,_that.focusText);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -2553,14 +2553,14 @@ return command(_that.command);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String text)?  text,TResult? Function( String value)?  number,TResult? Function( String key)?  choice,TResult? Function( int level)?  hintRequest,TResult? Function( TutorCommand command)?  command,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String text)?  text,TResult? Function( String value)?  number,TResult? Function( String key)?  choice,TResult? Function( int level)?  hintRequest,TResult? Function( TutorCommand command,  String? focusText)?  command,}) {final _that = this;
 switch (_that) {
 case TextInput() when text != null:
 return text(_that.text);case NumberInput() when number != null:
 return number(_that.value);case ChoiceInput() when choice != null:
 return choice(_that.key);case HintRequestInput() when hintRequest != null:
 return hintRequest(_that.level);case CommandInput() when command != null:
-return command(_that.command);case _:
+return command(_that.command,_that.focusText);case _:
   return null;
 
 }
@@ -2872,10 +2872,11 @@ as int,
 @JsonSerializable()
 
 class CommandInput implements StudentInput {
-  const CommandInput({required this.command,  String? $type}): $type = $type ?? 'command';
+  const CommandInput({required this.command, this.focusText,  String? $type}): $type = $type ?? 'command';
   factory CommandInput.fromJson(Map<String, dynamic> json) => _$CommandInputFromJson(json);
 
  final  TutorCommand command;
+ final  String? focusText;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -2894,18 +2895,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandInput&&(identical(other.command, command) || other.command == command));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandInput&&(identical(other.command, command) || other.command == command)&&(identical(other.focusText, focusText) || other.focusText == focusText));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,command);
+    return Object.hash(runtimeType,command,focusText);
 }
 
 @override
 String toString() {
-    return 'StudentInput.command(command: $command)';
+    return 'StudentInput.command(command: $command, focusText: $focusText)';
 }
 
 
@@ -2916,7 +2917,7 @@ abstract mixin class $CommandInputCopyWith<$Res> implements $StudentInputCopyWit
   factory $CommandInputCopyWith(CommandInput value, $Res Function(CommandInput) _then) = _$CommandInputCopyWithImpl;
 @useResult
 $Res call({
- TutorCommand command
+ TutorCommand command, String? focusText
 });
 
 
@@ -2933,10 +2934,11 @@ class _$CommandInputCopyWithImpl<$Res>
 
 /// Create a copy of StudentInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? command = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? command = null,Object? focusText = freezed,}) {
   return _then(CommandInput(
 command: null == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
-as TutorCommand,
+as TutorCommand,focusText: freezed == focusText ? _self.focusText : focusText // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

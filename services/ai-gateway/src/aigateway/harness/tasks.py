@@ -61,6 +61,10 @@ class TaskStore:
                     output_tokens INTEGER NOT NULL DEFAULT 0,
                     PRIMARY KEY (owner, task_id)
                 );
+                CREATE TABLE IF NOT EXISTS deleted_tasks (
+                    owner TEXT NOT NULL, task_id TEXT NOT NULL, agent_id TEXT NOT NULL,
+                    PRIMARY KEY(owner, task_id, agent_id)
+                );
                 -- 旧版本的跨任务记忆（2026-10-17 起不再使用）：留下的数据一并清掉
                 DROP TABLE IF EXISTS memory_facts;
                 DROP TABLE IF EXISTS memory_revocations;
@@ -77,6 +81,11 @@ class TaskStore:
 
     def create(self, owner: str, task_id: str, agent: AgentDefinition, checkpoint: dict) -> None:
         with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute(
+                "SELECT 1 FROM deleted_tasks WHERE owner=? AND task_id=?", (owner, task_id)
+            ).fetchone():
+                raise TaskConflict("deleted task cannot restart")
             db.execute(
                 "INSERT INTO tasks(owner,task_id,agent_id,agent_version,state,checkpoint,updated) "
                 "VALUES(?,?,?,?,?,?,?)",
@@ -246,6 +255,22 @@ class TaskStore:
         return True
 
     # ------------------------------------------------------------ 清除与保留期
+
+    def erase_one(self, owner: str, task_id: str, agent: AgentDefinition) -> bool:
+        """类型和所有者均匹配才删除，旧运行随后不能提交。"""
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT agent_id FROM tasks WHERE owner=? AND task_id=?", (owner, task_id)
+            ).fetchone()
+            if row is not None and row["agent_id"] != agent.id:
+                return False
+            db.execute(
+                "INSERT OR IGNORE INTO deleted_tasks VALUES(?,?,?)", (owner, task_id, agent.id)
+            )
+            for table in ("runs", "task_budgets", "tasks"):
+                db.execute(f"DELETE FROM {table} WHERE owner=? AND task_id=?", (owner, task_id))
+        return True
 
     def erase(self, owner: str) -> list[str]:
         """清除学习数据：删除这个所有者的全部任务、运行记录和预算。返回被删的任务 ID。

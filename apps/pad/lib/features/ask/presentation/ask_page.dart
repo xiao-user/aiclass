@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,11 +8,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
 import '../../../core/analytics/analytics.dart';
+import '../../../core/error/app_exception.dart';
 import '../../../core/utils/ids.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/skill_catalog.dart';
 import '../../../shared/domain/problem.dart';
+import '../../../shared/history/conversation_store.dart';
 import '../../../shared/ink/ink_controller.dart';
 import '../../../shared/ink/scratchpad_layer.dart';
 import '../../mistakes/mistakes.dart';
@@ -26,29 +29,51 @@ import 'ask_controller.dart';
 /// 学生主动提问，不针对正在讲的某一道题。对话区、输入区和作答模块复用讲题；
 /// 「下一步」卡片上的按钮接到练习、错题本、讲题和拍题。
 class AskPage extends ConsumerStatefulWidget {
-  const AskPage({super.key, this.initialQuestion});
+  const AskPage({
+    super.key,
+    this.initialQuestion,
+    this.sessionId,
+    this.preview,
+    this.onClose,
+    this.onReselect,
+    this.onNextStep,
+    this.onResponseShown,
+    this.responseVisible = true,
+    this.onDragBy,
+  });
 
   /// 从别的入口带着问题进来；为空时显示说明和示例。
   final String? initialQuestion;
+  final String? sessionId;
+  final Widget? preview;
+  final VoidCallback? onClose;
+  final VoidCallback? onReselect;
+  final ValueChanged<NextStepBlock>? onNextStep;
+
+  /// 非空 AI 内容已进入显示帧；不代表判分或学生已经掌握。
+  final VoidCallback? onResponseShown;
+  final bool responseVisible;
+  final ValueChanged<Offset>? onDragBy;
 
   @override
   ConsumerState<AskPage> createState() => _AskPageState();
 }
 
 class _AskPageState extends ConsumerState<AskPage> {
-  /// 当前会话：换一个问题就是新的会话，旧的对话不再保留。
+  /// 当前会话：换一个问题创建新会话，旧的对话留在统一历史中。
   ({String sessionId, String question})? _start;
   late final InkController _ink = InkController();
   bool _scratchOpen = false;
   final _input = TextEditingController();
   final _focus = FocusNode();
+  bool _responseShown = false;
 
   @override
   void initState() {
     super.initState();
     final question = widget.initialQuestion?.trim();
     if (question != null && question.isNotEmpty) {
-      _start = (sessionId: newId(), question: question);
+      _start = (sessionId: widget.sessionId ?? newId(), question: question);
     }
   }
 
@@ -61,6 +86,10 @@ class _AskPageState extends ConsumerState<AskPage> {
   }
 
   void _exit() {
+    if (widget.onClose != null) {
+      widget.onClose!();
+      return;
+    }
     if (context.canPop()) {
       context.pop();
     } else {
@@ -81,6 +110,10 @@ class _AskPageState extends ConsumerState<AskPage> {
 
   /// 内容块上的「下一步」：去练、看错题、开始讲题、拍题。
   void _onNextStep(NextStepBlock block) {
+    if (widget.onNextStep != null) {
+      widget.onNextStep!(block);
+      return;
+    }
     final analytics = ref.read(analyticsProvider);
     analytics.track('ask_next_step_tap', {'action': block.action.name});
     switch (block.action) {
@@ -115,10 +148,13 @@ class _AskPageState extends ConsumerState<AskPage> {
   }
 
   Future<void> _startTutor(Problem problem) async {
+    final parentId = _start?.sessionId;
+    final archive = ref.read(conversationStoreProvider);
     final store = ref.read(tutorSessionRepositoryProvider);
     final analytics = ref.read(analyticsProvider);
     analytics.track('ask_handoff', {'kind': 'tutor'});
     final session = await store.create(problem);
+    if (parentId != null) await archive.link(parentId, session.id);
     if (!mounted) return;
     unawaited(context.push(AppRoutes.tutor(session.id)));
   }
@@ -145,6 +181,7 @@ class _AskPageState extends ConsumerState<AskPage> {
 
     final provider = askControllerProvider(start);
     final vm = ref.watch(provider);
+    _reportResponse(vm);
     ref.listen(provider, _react);
     final session = vm.session;
     final completed = session?.phase == TutorPhase.completed;
@@ -157,53 +194,68 @@ class _AskPageState extends ConsumerState<AskPage> {
           AppCallout.banner(
             tone: AppTone.hint,
             icon: AppIcons.offline,
-            message: l10n.errorMessage(vm.error!),
-            actionLabel: l10n.commonRetry,
-            onAction: ref.read(provider.notifier).retry,
+            message:
+                vm.error is ServerException &&
+                    (vm.error! as ServerException).code == 'session_not_found'
+                ? l10n.historyUnavailable
+                : l10n.errorMessage(vm.error!),
+            actionLabel:
+                vm.error is ServerException &&
+                    (vm.error! as ServerException).code == 'session_not_found'
+                ? l10n.commonBack
+                : l10n.commonRetry,
+            onAction:
+                vm.error is ServerException &&
+                    (vm.error! as ServerException).code == 'session_not_found'
+                ? _exit
+                : ref.read(provider.notifier).retry,
           ),
-        if (completed)
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.l),
-            child: _NewQuestionBar(input: _input, focus: _focus, onAsk: _ask),
-          )
-        else
-          TutorInputBar(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.l,
-              AppSpacing.l,
-              AppSpacing.l,
-              0,
-            ),
-            awaiting: vm.responding
-                ? const AwaitingInput()
-                : session?.awaiting ?? const AwaitingInput(),
-            hint: const HintState(available: false),
-            responding: vm.responding,
-            onStop: ref.read(provider.notifier).stop,
-            showHint: false,
-            quickReplies: [
-              TutorQuickReply(
-                label: l10n.askQuickDontUnderstand,
-                input: const StudentInput.command(
-                  command: TutorCommand.dontUnderstand,
-                ),
-              ),
-              TutorQuickReply(
-                label: l10n.askQuickRephrase,
-                input: const StudentInput.command(
-                  command: TutorCommand.rephrase,
-                ),
-              ),
-              TutorQuickReply(
-                label: l10n.askQuickUnderstood,
-                input: StudentInput.text(text: l10n.askQuickUnderstood),
-              ),
-            ],
-            onSend: (input, display) {
-              if (_scratchOpen) setState(() => _scratchOpen = false);
-              ref.read(provider.notifier).send(input, displayText: display);
-            },
+        TutorInputBar(
+          key: const ValueKey('ask-composer'),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.l,
+            AppSpacing.l,
+            AppSpacing.l,
+            0,
           ),
+          awaiting: completed
+              ? AwaitingInput(placeholder: l10n.askInputHint)
+              : vm.responding
+              ? const AwaitingInput()
+              : session?.awaiting ?? const AwaitingInput(),
+          hint: const HintState(available: false),
+          responding: vm.responding,
+          onStop: ref.read(provider.notifier).stop,
+          showHint: false,
+          quickReplies: completed
+              ? const []
+              : [
+                  TutorQuickReply(
+                    label: l10n.askQuickDontUnderstand,
+                    input: const StudentInput.command(
+                      command: TutorCommand.dontUnderstand,
+                    ),
+                  ),
+                  TutorQuickReply(
+                    label: l10n.askQuickRephrase,
+                    input: const StudentInput.command(
+                      command: TutorCommand.rephrase,
+                    ),
+                  ),
+                  TutorQuickReply(
+                    label: l10n.askQuickUnderstood,
+                    input: StudentInput.text(text: l10n.askQuickUnderstood),
+                  ),
+                ],
+          onSend: (input, display) {
+            if (completed) {
+              _ask(display);
+              return;
+            }
+            if (_scratchOpen) setState(() => _scratchOpen = false);
+            ref.read(provider.notifier).send(input, displayText: display);
+          },
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.l,
@@ -219,12 +271,46 @@ class _AskPageState extends ConsumerState<AskPage> {
     );
 
     final dialogue = DialogueView(
+      header: widget.sessionId == null || start.sessionId == widget.sessionId
+          ? widget.preview
+          : null,
       turns: session?.turns ?? const [],
       statusText: vm.statusText,
       activities: vm.activities,
       responding: vm.responding,
-      bottomPadding: AppSizes.fabClearance,
+      bottomPadding: widget.onClose == null
+          ? AppSizes.fabClearance
+          : AppSpacing.xxl,
     );
+
+    if (widget.onClose != null) {
+      return TutorBlockActions(
+        onNextStep: _onNextStep,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.m),
+              child: Row(
+                children: [
+                  Expanded(child: _dragTitle(context)),
+                  AppButton.text(
+                    label: l10n.circleReselect,
+                    onPressed: widget.onReselect,
+                  ),
+                  AppIconButton(
+                    tooltip: l10n.commonClose,
+                    icon: AppIcons.close,
+                    onPressed: _exit,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: dialogue),
+            footer(),
+          ],
+        ),
+      );
+    }
 
     return TutorBlockActions(
       onNextStep: _onNextStep,
@@ -275,6 +361,7 @@ class _AskPageState extends ConsumerState<AskPage> {
 
   /// 小题的反馈卡响（答对 / 需要纠正，和讲题一样）；追问的选项、讲解是安静的。
   void _react(AskViewState? previous, AskViewState next) {
+    _reportResponse(next);
     final feedback = context.feedback;
     final before = previous?.session;
     final after = next.session;
@@ -314,6 +401,74 @@ class _AskPageState extends ConsumerState<AskPage> {
         'action': cards.last.action.name,
       });
     }
+  }
+
+  void _reportResponse(AskViewState state) {
+    if (_responseShown ||
+        !widget.responseVisible ||
+        widget.onResponseShown == null ||
+        !state.hasResponseContent) {
+      return;
+    }
+    final start = _start;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          _responseShown ||
+          !widget.responseVisible ||
+          start == null ||
+          _start != start) {
+        return;
+      }
+      if (!ref.read(askControllerProvider(start)).hasResponseContent) return;
+      _responseShown = true;
+      widget.onResponseShown?.call();
+    });
+  }
+
+  Widget _dragTitle(BuildContext context) {
+    final title = Text(
+      context.l10n.circleAskTitle,
+      style: context.textStyles.titleMedium,
+    );
+    if (widget.onDragBy == null) return title;
+    return Focus(
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+          return KeyEventResult.ignored;
+        }
+        final delta = switch (event.logicalKey) {
+          LogicalKeyboardKey.arrowLeft => const Offset(-AppSpacing.l, 0),
+          LogicalKeyboardKey.arrowRight => const Offset(AppSpacing.l, 0),
+          LogicalKeyboardKey.arrowUp => const Offset(0, -AppSpacing.l),
+          LogicalKeyboardKey.arrowDown => const Offset(0, AppSpacing.l),
+          _ => null,
+        };
+        if (delta == null) return KeyEventResult.ignored;
+        widget.onDragBy!(delta);
+        return KeyEventResult.handled;
+      },
+      child: Semantics(
+        label: context.l10n.circlePanelMove,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.move,
+          child: GestureDetector(
+            dragStartBehavior: DragStartBehavior.down,
+            key: const ValueKey('circle-panel-drag'),
+            behavior: HitTestBehavior.opaque,
+            onPanUpdate: (details) => widget.onDragBy!(details.delta),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSizes.minTouchTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.s),
+                child: title,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

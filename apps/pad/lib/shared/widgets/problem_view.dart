@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design_system/design_system.dart';
 import '../../l10n/l10n.dart';
+import '../circle/circle_source.dart';
 import '../data/problem_image_store.dart';
 import '../domain/problem.dart';
 import '../domain/problem_text.dart';
@@ -38,49 +39,56 @@ class ProblemView extends StatelessWidget {
   Widget build(BuildContext context) {
     final textStyle = style ?? context.textStyles.bodyLarge;
     final path = problem.imagePath;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (showImage && path != null) ...[
-          ProblemImage(relativePath: path, maxHeight: 220),
-          const SizedBox(height: AppSpacing.m),
-        ],
-        if (maxLines == null)
-          for (final block in splitProblemText(problem.stem))
-            switch (block) {
-              ProblemParagraphBlock(:final text) => MathText(
-                text,
-                style: textStyle,
-              ),
-              final ProblemTableBlock table => Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.s),
-                child: ProblemTableView(table: table, style: textStyle),
-              ),
-            }
-        else
-          MathText(
-            problemPreviewText(
-              problem.stem,
-              tablePlaceholder: context.l10n.problemTablePlaceholder,
-            ),
-            style: textStyle,
-            maxLines: maxLines,
-          ),
-        if (maxLines == null) ...[
-          if (problem.figures.isNotEmpty)
-            ProblemFigures(figures: problem.figures),
-          if (showOptions)
-            for (final option in problem.options)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.s),
-                child: MathText(
-                  '${option.key.toUpperCase()}. ${option.text}',
+    return CircleSource(
+      content: CircleContent(
+        id: 'problem:${problem.id}',
+        text:
+            '${problem.stem}\n${problem.options.map((o) => '${o.key}. ${o.text}').join('\n')}',
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showImage && path != null) ...[
+            ProblemImage(relativePath: path, maxHeight: 220),
+            const SizedBox(height: AppSpacing.m),
+          ],
+          if (maxLines == null)
+            for (final block in splitProblemText(problem.stem))
+              switch (block) {
+                ProblemParagraphBlock(:final text) => MathText(
+                  text,
                   style: textStyle,
                 ),
+                final ProblemTableBlock table => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.s),
+                  child: ProblemTableView(table: table, style: textStyle),
+                ),
+              }
+          else
+            MathText(
+              problemPreviewText(
+                problem.stem,
+                tablePlaceholder: context.l10n.problemTablePlaceholder,
               ),
+              style: textStyle,
+              maxLines: maxLines,
+            ),
+          if (maxLines == null) ...[
+            if (problem.figures.isNotEmpty)
+              ProblemFigures(figures: problem.figures),
+            if (showOptions)
+              for (final option in problem.options)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.s),
+                  child: MathText(
+                    '${option.key.toUpperCase()}. ${option.text}',
+                    style: textStyle,
+                  ),
+                ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

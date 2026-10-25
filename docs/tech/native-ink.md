@@ -113,3 +113,17 @@ packages/native_ink/ios/
 | iOS | 模拟器上用触摸书写：笔迹、颜色、撤销重做、橡皮、撤销橡皮、清空 |
 | 安卓 | 编译通过；书写、延迟和压感在真机上验证；调整过 density 的设备（如华为 BZT3-AL00）上还要核对落笔位置和笔画粗细 |
 | 延迟 | 240 fps 慢动作录像，数笔尖与笔迹末端之间差几帧 |
+
+### 圈选截图的端侧回归
+
+全局通道 `native_ink` 的 `canCaptureWindow` 独立于书写的 `isAvailable`：Android API 26+ 返回 true，API 24/25 返回 false；iOS 返回 true。客户端在不支持窗口截图的原生平台隐藏圈选入口，不能退回不含原生视图的截图。未注册原生插件的测试及桌面环境仍可使用 Flutter 截图。
+
+**Android 目前由客户端（`circleCaptureAvailableProvider`）默认关闭入口**，插件的 `canCaptureWindow` 本身不变：`captureWindow` 用 `PixelCopy.request(Window…)`，它只复制窗口自己的缓冲，而 Flutter 默认画在独立的 SurfaceView 里，只有 Hybrid Composition 平台视图（原生笔画布）在屏时才会切成普通视图，所以没有笔画布的页面可能拿到缺少 Flutter 画面的位图。验证办法和修法见 `docs/product/features/circle-ask.md`「Android 窗口快照尚未在真机验证」；真机验证时用 `--dart-define=CIRCLE_ANDROID_CAPTURE=true` 构建打开。`integration_test/circle_native_test.dart` 的页面始终挂着原生笔画布，测不到这种情形，Android 上要另加一个没有笔画布页面的用例。
+
+`apps/pad/integration_test/circle_native_test.dart` 在真实原生视图中载入合成笔迹，检查窗口快照及实际上传裁图的像素，验证 Flutter / 原生混合画面与全局圈选链路。该测试不等同于实体笔和手掌误触测试。默认使用模拟答疑；显式传入 `CIRCLE_LIVE_GATEWAY` 才调用真实视觉模型。
+
+历史页回归按当前 AI 会话需求检查常驻输入框、打开时不自动聚焦、不触发新模型回合及不新增作答记录；不能再使用旧的「历史只读、没有输入框」断言。软件键盘回归要求测试模拟器关闭硬件键盘连接，保留键盘实际出现及回合结束后不消失的断言。
+
+Android CameraX 1.6.0 的元数据将 `androidx.concurrent:concurrent-futures:1.1.0` 仅列为 runtime 依赖；JDK 25 编译相机插件时会解析其带类型注解的成员，需要在该插件的 compile classpath 补上同版本 compileOnly 依赖。版本与原有 runtime 保持一致，不修改运行时相机版本。
+
+2026-10-22 维护：原生笔 Dart 包加入独立 analyze/test 检查，移除 foundation 已导出的重复 typed_data 导入；通道、笔画格式与平台实现不变。插件为仓库内部包（`publish_to: none`），保留当前已验证的 `pubspec.lock` 并纳入版本管理，CI 使用 `--enforce-lockfile`。模板里的忽略规则曾导致干净检出缺少锁文件，不能用开发机已有文件代替可复现输入。

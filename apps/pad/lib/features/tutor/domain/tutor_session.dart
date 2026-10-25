@@ -123,6 +123,9 @@ abstract class TutorSession with _$TutorSession {
                 QuestionBlock(:final markdown) ||
                 HintBlock(:final markdown) ||
                 FeedbackBlock(:final markdown) => markdown,
+                MathBlock(:final latex) => '\\($latex\\)',
+                StepsBlock(:final items) => items.join('\n'),
+                SummaryBlock(:final points) => points.join('\n'),
                 _ => '',
               },
             )

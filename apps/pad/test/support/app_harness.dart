@@ -1,5 +1,7 @@
 // 整个 App 的 widget 测试外壳：真实的路由和页面 + 内存数据库 + 演示数据，
 // 页面里的"模拟服务"（USE_MOCK）照常工作，所以练习、图谱等流程可以从头点到尾。
+import 'dart:io';
+
 import 'package:aiclass_pad/app/app.dart';
 import 'package:aiclass_pad/app/demo_seeder.dart';
 import 'package:aiclass_pad/app/router/app_router.dart';
@@ -7,6 +9,7 @@ import 'package:aiclass_pad/core/connectivity/connectivity.dart';
 import 'package:aiclass_pad/core/storage/app_database.dart';
 import 'package:aiclass_pad/core/storage/secure_store.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
+import 'package:aiclass_pad/shared/data/problem_image_store.dart';
 import 'package:aiclass_pad/shared/data/profile_repository.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/student_profile.dart';
@@ -28,6 +31,7 @@ class AppHarness {
   final feedback = RecordingFeedback();
   late ProviderContainer container;
   late AppDatabase database;
+  Directory? _documents;
 
   Future<void> start({
     Size size = const Size(1180, 820),
@@ -41,6 +45,12 @@ class AppHarness {
     TextbookEdition textbook = TextbookEdition.pep,
     List<Override> overrides = const [],
   }) async {
+    addTearDown(() {
+      final folder = _documents;
+      if (folder != null && folder.existsSync()) {
+        folder.deleteSync(recursive: true);
+      }
+    });
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
@@ -79,6 +89,14 @@ class AppHarness {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(database),
+          if (!overrides.any(
+            (override) => override.origin == documentsDirectoryProvider,
+          ))
+            documentsDirectoryProvider.overrideWith(
+              (ref) async => _documents ??= Directory.systemTemp.createTempSync(
+                'aiclass-widget-',
+              ),
+            ),
           appFeedbackProvider.overrideWithValue(feedback.feedback),
           ...overrides,
           secureStoreProvider.overrideWithValue(InMemorySecureStore()),

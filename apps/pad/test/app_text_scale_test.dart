@@ -5,6 +5,7 @@ import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/connectivity/connectivity.dart';
 import 'package:aiclass_pad/core/storage/app_database.dart';
 import 'package:aiclass_pad/core/storage/secure_store.dart';
+import 'package:aiclass_pad/features/ask/domain/ask_models.dart';
 import 'package:aiclass_pad/features/mistakes/mistakes.dart';
 import 'package:aiclass_pad/features/onboarding/presentation/onboarding_page.dart';
 import 'package:aiclass_pad/features/parent/presentation/parent_gate_controller.dart';
@@ -14,6 +15,8 @@ import 'package:aiclass_pad/shared/data/settings_providers.dart';
 import 'package:aiclass_pad/shared/domain/app_preferences.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/student_profile.dart';
+import 'package:aiclass_pad/shared/history/conversation_entry.dart';
+import 'package:aiclass_pad/shared/history/conversation_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -133,6 +136,38 @@ final _pathParamFixtures =
             .read(tutorSessionRepositoryProvider)
             .create(problem);
         return AppRoutes.tutor(session.id);
+      },
+      '/me/conversations/:sessionId': (container) async {
+        final session = await container
+            .read(tutorSessionRepositoryProvider)
+            .create(loadDemoContent().problems.first.problem);
+        return AppRoutes.conversation(session.id);
+      },
+      '/home/ask-session/:sessionId': (container) async {
+        const id = 'text-scale-ask';
+        final session = TutorSession(
+          id: id,
+          problem: loadDemoContent().problems.first.problem,
+          startedAt: DateTime(2026),
+        );
+        final store = container.read(conversationStoreProvider);
+        await store.save(
+          ConversationEntry(
+            id: id,
+            kind: ConversationKind.ask,
+            title: '为什么要通分？',
+            startedAt: session.startedAt,
+            updatedAt: session.startedAt,
+            payload: session.toJson(),
+            context: const AskContext(
+              grade: Grade.grade8,
+              textbook: TextbookEdition.pep,
+            ).toJson(),
+            binding: store.binding,
+          ),
+          epoch: store.database.learningEpoch,
+        );
+        return AppRoutes.askHistory(id);
       },
       '/mistakes/:id': (container) async {
         final mistakes = await container

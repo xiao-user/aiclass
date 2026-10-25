@@ -62,7 +62,13 @@ class AskService:
         if not self.enabled:
             yield ErrorEvent(code="upstream_unavailable", message="答疑暂时用不了，稍后再试。")
             return
-        if self.deps.blocked(request.question):
+        selection = request.context.selection
+        material = request.question + (
+            "\n" + selection.text + "\n" + selection.context_text if selection else ""
+        )
+        material += "\n" + request.context.material
+        material += "\n" + "\n".join(m.content for m in request.context.conversation)
+        if self.deps.blocked(material):
             yield ErrorEvent(code="content_blocked", message="这个问题我帮不了你，我们回到学习上吧")
             return
         live = self._live(request.session_id)

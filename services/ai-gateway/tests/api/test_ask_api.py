@@ -4,6 +4,8 @@
 """
 
 import json
+import sqlite3
+import time
 import uuid
 from typing import Any
 
@@ -490,6 +492,88 @@ async def test_the_same_event_replays_without_calling_the_model_again(settings):
     assert len(model.requests) == 2
 
 
+async def test_selection_and_pending_check_survive_gateway_restart_without_regrading(settings):
+    selection = {
+        "text": "请解释这个加法算式。",
+        "contextText": "合成材料：理解同号数相加。",
+        "source": "/practice/session",
+    }
+    app, first_model = gateway(
+        settings,
+        [decision(move="diagnose", ask=check("计算 $3+4=$", "7"), focus=RATIONAL)],
+    )
+    async with client_for(app) as client:
+        opening = await start(client, ask_body(selection=selection))
+    # Check the stored data independently from the in-memory Agent.
+    path = app.state.container.ask.manager.tasks.path
+    with sqlite3.connect(path) as db:
+        agent_id, raw = db.execute(
+            "SELECT agent_id, checkpoint FROM tasks WHERE task_id='a1'"
+        ).fetchone()
+    saved = json.loads(raw)
+    assert agent_id == "ask"
+    assert saved["context"]["selection"] == selection
+    assert saved["pending"] is not None
+    assert completed(opening)["awaiting"]["kind"] == "number"
+    assert len(first_model.requests) == 1
+
+    restarted, model = gateway(settings, [decision(move="explain", message="对，继续看数的含义。")])
+    async with client_for(restarted) as client:
+        # An already committed opening replays, preserving the displayed content.
+        replay = await start(client, ask_body(selection=selection))
+        assert durable(replay) == durable(opening)
+        assert len(model.requests) == 0
+        reply = await send(client, {"type": "number", "value": "7"}, event_id="answer-1")
+        duplicate = await send(client, {"type": "number", "value": "7"}, event_id="answer-1")
+    feedback = blocks(reply)[0]
+    assert feedback["type"] == "feedback" and feedback["tone"] == "positive"
+    assert durable(duplicate) == durable(reply)
+    assert len(model.requests) == 1
+    with sqlite3.connect(path) as db:
+        committed = db.execute(
+            "SELECT event_id, state FROM runs WHERE task_id='a1' ORDER BY event_id"
+        ).fetchall()
+    assert committed == [("input:answer-1", "committed"), ("start", "committed")]
+    # Public replay is a different representation from the private checkpoint.
+    assert all("checkpoint" not in event and "protected" not in event for _, event in replay)
+
+
+async def test_expired_ask_cannot_be_continued_after_checkpoint_purge(settings, monkeypatch):
+    app, _ = gateway(settings, [decision(move="explain", message="第一段。")])
+    async with client_for(app) as client:
+        await start(client)
+    later = time.time() + 31 * 86400
+    monkeypatch.setattr(time, "time", lambda: later)
+    app.state.container.ask.manager.maintain(force=True)
+    restarted, model = gateway(settings, [])
+    async with client_for(restarted) as client:
+        events = await send(client, {"type": "text", "text": "继续"}, event_id="after-expiry")
+    assert events[0][0] == "error" and events[0][1]["code"] == "session_not_found"
+    assert model.requests == []
+
+
+async def test_checkpoint_context_and_replay_are_not_a_complete_student_transcript(settings):
+    marker = "早期追问独立标记"
+    app, _ = gateway(
+        settings, [decision(move="explain", message="先理解每一个概念。") for _ in range(9)]
+    )
+    async with client_for(app) as client:
+        await start(client)
+        for index in range(8):
+            question = marker if index == 0 else "请再解释这个概念。" * 90
+            await send(client, {"type": "text", "text": question}, event_id=f"follow-{index}")
+    # The runtime stores a bounded context and input fingerprints, not full input events.
+    path = app.state.container.ask.manager.tasks.path
+    with sqlite3.connect(path) as db:
+        raw = db.execute("SELECT checkpoint FROM tasks WHERE task_id='a1'").fetchone()[0]
+        rows = db.execute("SELECT fingerprint, result FROM runs WHERE task_id='a1'").fetchall()
+    checkpoint = json.loads(raw)
+    assert len(checkpoint["conversation"]) == 12
+    assert len(checkpoint["student_text"]) <= 4000
+    assert marker not in raw
+    assert all(marker not in fingerprint and marker not in result for fingerprint, result in rows)
+
+
 @pytest.fixture
 def clear_scope():
     token = learning_owner.set(None)
@@ -553,3 +637,104 @@ async def test_the_prompt_carries_the_catalog_rules_and_learning_snapshot(settin
     assert "m7a-rational-ops 有理数的运算（七上）" in user
     assert "学习中 掌握 52%（6 次作答）" in user or "学习中" in user
     assert "「学生内容」开始" in user
+
+
+async def test_circle_selection_and_background_reach_agent_without_grading(settings):
+    app, model = gateway(settings, [decision(message="先看看这一步用了什么运算。")])
+    async with client_for(app) as client:
+        events = await start(
+            client,
+            ask_body(
+                question="请帮我理解圈选的内容。",
+                selection={
+                    "text": "x+3",
+                    "contextText": "原题：2x+3=11",
+                    "source": "/practice/session",
+                },
+            ),
+        )
+    assert "x+3" in last_prompt(model)
+    assert "原题：2x+3=11" in last_prompt(model)
+    assert "outcome" not in completed(events)
+
+
+async def test_history_status_and_delete_are_public_owner_and_type_scoped(settings):
+    app, model = gateway(settings, [decision(message="先看分母。")])
+    mine = {"X-Learning-Key": str(uuid.uuid4())}
+    other = {"X-Learning-Key": str(uuid.uuid4())}
+    async with client_for(app) as client:
+        await start(client, headers=mine)
+        lesson = await client.post("/v1/tutor/sessions", json=tutor_body("lesson"), headers=mine)
+        assert lesson.status_code == 200
+        calls = len(model.requests)
+        for kind, sid in (("ask", "a1"), ("tutor", "lesson")):
+            url = f"/v1/{kind}/sessions/{sid}"
+            assert (await client.get(url + "/status", headers=mine)).json() == {
+                "available": True,
+                "closed": False,
+            }
+            assert (await client.get(url + "/status", headers=other)).json() == {
+                "available": False,
+                "closed": True,
+            }
+            assert (await client.delete(url, headers=other)).status_code == 204
+            wrong_kind = "tutor" if kind == "ask" else "ask"
+            assert (
+                await client.delete(f"/v1/{wrong_kind}/sessions/{sid}", headers=mine)
+            ).status_code == 204
+            assert (await client.get(url + "/status", headers=mine)).json()["available"]
+        assert len(model.requests) == calls, "history operations must not call a model"
+        for _ in range(2):
+            assert (await client.delete("/v1/ask/sessions/a1", headers=mine)).status_code == 204
+        assert (await client.get("/v1/ask/sessions/a1/status", headers=mine)).json() == {
+            "available": False,
+            "closed": True,
+        }
+        delayed = await start(client, headers=mine)
+        assert delayed[0][0] == "error"
+        assert len(model.requests) == calls
+        assert (await client.get("/v1/tutor/sessions/lesson/status", headers=mine)).json()[
+            "available"
+        ]
+
+
+async def test_history_status_distinguishes_closed_and_expired_without_ai(settings):
+    app, model = gateway(settings, [decision(move="wrap_up", message="下次再继续。")])
+    async with client_for(app) as client:
+        await start(client)
+        assert (await client.get("/v1/ask/sessions/a1/status")).json() == {
+            "available": True,
+            "closed": True,
+        }
+        calls = len(model.requests)
+        with sqlite3.connect(app.state.container.ask.manager.tasks.path) as db:
+            db.execute("UPDATE tasks SET updated=0")
+        app.state.container.ask.manager.maintain(force=True)
+        assert (await client.get("/v1/ask/sessions/a1/status")).json() == {
+            "available": False,
+            "closed": True,
+        }
+        assert len(model.requests) == calls
+
+
+async def test_chat_history_is_background_without_replaying_old_answers(settings):
+    app, model = gateway(settings, [decision(message="分母相同后才比较分子。")])
+    async with client_for(app) as client:
+        events = await start(
+            client,
+            ask_body(
+                session_id="history-follow-up",
+                question="为什么这样做？",
+                material="原题：比较 1/2 和 1/3",
+                conversation=[
+                    {"role": "student", "content": "我不懂为什么先通分"},
+                    {"role": "tutor", "content": "先把分母化成相同的数"},
+                ],
+            ),
+        )
+    prompt = last_prompt(model)
+    assert "比较 1/2 和 1/3" in prompt
+    assert "我不懂为什么先通分" in prompt
+    assert "先把分母化成相同的数" in prompt
+    assert len(model.requests) == 1
+    assert "outcome" not in completed(events)

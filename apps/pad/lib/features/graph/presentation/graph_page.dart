@@ -49,7 +49,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   bool _legend = false;
 
   /// 展开细则：31 个章级节点换成它们的细分知识点。
-  bool _skills = false;
+  bool _skills = true;
   List<String> _chain = const [];
   int _chainToken = 0;
   bool _sheetOpen = false;
@@ -59,6 +59,9 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   GraphLayout? _layout;
   SkillCatalog? _skillLayoutFor;
   SkillLayout? _skillLayout;
+  SkillCatalog? _localSkillsFor;
+  String? _localLayoutId;
+  SkillLayout? _localLayout;
 
   GraphLayout _layoutOf(KnowledgeCatalog catalog) {
     if (!identical(_layoutFor, catalog)) {
@@ -99,6 +102,12 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   }
 
   void _select(String? id) {
+    if (_skills && id != null && _grade != null) {
+      final kp = ref.read(skillCatalogProvider).value?.byId(id)?.kpId ?? id;
+      if (ref.read(knowledgeCatalogProvider).value?.byId(kp) != null) {
+        setState(() => _initialFocus = kp);
+      }
+    }
     ref.read(graphSelectionProvider.notifier).select(id);
   }
 
@@ -210,8 +219,38 @@ class _GraphPageState extends ConsumerState<GraphPage> {
         weakOnly: _weakOnly,
       );
     }
-    return SkillMap(
-      layout: _skillLayoutOf(catalog, skills),
+    final scope = catalog.all
+        .where(
+          (p) =>
+              (_grade == null || p.grade == _grade) &&
+              (_term == null || p.term == _term),
+        )
+        .toList();
+    final focused = _grade == null
+        ? null
+        : catalog.byId(_initialFocus ?? '') ?? scope.firstOrNull;
+    final layoutId = '${focused?.id}/${_chain.join(',')}';
+    if (focused != null &&
+        (_localLayoutId != layoutId || !identical(_localSkillsFor, skills))) {
+      _localSkillsFor = skills;
+      _localLayoutId = layoutId;
+      _localLayout = SkillLayout.focused(
+        point: focused,
+        allSkills: skills.all,
+        includeKps: _chain,
+      );
+    }
+    final index = scope.indexWhere((p) => p.id == focused?.id);
+    void move(int to) {
+      setState(() {
+        _initialFocus = scope[to].id;
+        _chain = const [];
+      });
+      _select(null);
+    }
+
+    final map = SkillMap(
+      layout: focused == null ? _skillLayoutOf(catalog, skills) : _localLayout!,
       catalog: skills,
       points: {for (final p in catalog.all) p.id: p},
       snapshot: snapshot,
@@ -224,12 +263,70 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       weakOnly: _weakOnly,
       chain: _chain,
       obscuredRight: obscuredRight,
+      local: focused != null,
+    );
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.l,
+            AppSpacing.s,
+            AppSpacing.l,
+            AppSpacing.s,
+          ),
+          child: Row(
+            children: [
+              if (focused != null) ...[
+                AppIconButton(
+                  tooltip: context.l10n.graphPreviousTopic,
+                  icon: AppIcons.chevronLeft,
+                  onPressed: index > 0 ? () => move(index - 1) : null,
+                ),
+                Expanded(
+                  child: Text(
+                    _chain.isNotEmpty
+                        ? context.l10n.graphFindBlocker
+                        : context.l10n.graphLocalScope(
+                            nameOf(focused.id),
+                            skills.ofKp(focused.id).length,
+                          ),
+                    style: context.textStyles.titleMedium,
+                  ),
+                ),
+                AppIconButton(
+                  tooltip: context.l10n.graphNextTopic,
+                  icon: AppIcons.chevronRight,
+                  onPressed: index >= 0 && index + 1 < scope.length
+                      ? () => move(index + 1)
+                      : null,
+                ),
+              ] else
+                Expanded(
+                  child: Text(
+                    context.l10n.graphExpandSkills,
+                    style: context.textStyles.titleMedium,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              context.l10n.graphSkillStatusScope,
+              style: context.textStyles.bodySmall,
+            ),
+          ),
+        ),
+        Expanded(child: map),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final catalog = ref.watch(knowledgeCatalogProvider).value;
     final snapshot = ref.watch(learningSnapshotProvider).value;
     final selectedId = ref.watch(graphSelectionProvider);
@@ -240,29 +337,8 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       if (next != null && previous == null && !wide) unawaited(_openSheet());
     });
 
-    final counts = snapshot?.countByStatus();
     return Column(
       children: [
-        HubTopBar(
-          title: l10n.graphTitle,
-          trailing: [
-            // 摘要胶囊：已掌握 / 有把握 / 学习中的数量（没有学情时在下面的提示块里）
-            if (counts != null &&
-                snapshot != null &&
-                !snapshot.isEmpty &&
-                !context.windowSize.isCompact)
-              HubPill(
-                appearance: HubPillAppearance.graphFilter,
-                glass: true,
-                icon: AppIcons.knowledge,
-                label: l10n.graphSummary(
-                  counts[KpStatus.mastered] ?? 0,
-                  counts[KpStatus.solid] ?? 0,
-                  counts[KpStatus.learning] ?? 0,
-                ),
-              ),
-          ],
-        ),
         Expanded(
           child: catalog == null
               ? const LoadingView()
@@ -438,7 +514,16 @@ class _GraphPageState extends ConsumerState<GraphPage> {
             ),
             SizedBox(height: insets.gap),
             Expanded(
-              child: GraphNodeArea(canvas: canvas, panel: panel),
+              child: GraphNodeArea(
+                canvas: canvas,
+                panel: panel,
+                summary: snapshot == null || snapshot.isEmpty
+                    ? null
+                    : Text(
+                        '${context.l10n.graphChapterSummary}\n${context.l10n.graphSummary(snapshot.countByStatus()[KpStatus.mastered] ?? 0, snapshot.countByStatus()[KpStatus.solid] ?? 0, snapshot.countByStatus()[KpStatus.learning] ?? 0)}',
+                        style: context.textStyles.labelMedium,
+                      ),
+              ),
             ),
           ],
         ),
@@ -564,10 +649,10 @@ class _GraphPageState extends ConsumerState<GraphPage> {
             runSpacing: AppSpacing.s,
             children: [
               for (final status in KpStatus.values)
-                TagChip(
+                HubGraphLegendItem(
                   label: l10n.kpStatusLabel(status),
                   icon: AppIcons.filled(status.icon),
-                  tone: status.tone,
+                  hue: status == KpStatus.notStarted ? null : status.hue,
                 ),
             ],
           ),

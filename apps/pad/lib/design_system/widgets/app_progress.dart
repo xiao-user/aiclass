@@ -7,34 +7,6 @@ import '../app_colors.dart';
 import '../app_tone.dart';
 import '../tokens.dart';
 
-/// 圆角进度条，值变化时平滑填充（[AppMotion.slow]）。
-/// 用于复习进度、"已掌握 / 全部错题"的占比。
-class AppProgressBar extends StatelessWidget {
-  const AppProgressBar({
-    super.key,
-    required this.value,
-    this.tone = AppTone.brand,
-    this.semanticsLabel,
-  });
-
-  /// 0～1。
-  final double value;
-  final AppTone tone;
-  final String? semanticsLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final fill = context.tone(tone).accent;
-    return FDeterminateProgress(
-      value: value.clamp(0.0, 1.0),
-      semanticsLabel: semanticsLabel,
-      style: FDeterminateProgressStyleDelta.delta(
-        fillDecoration: DecorationDelta.shapeDelta(color: fill),
-      ),
-    );
-  }
-}
-
 /// 分段掌握度：每一段代表复习间隔的一个级别，走完最后一段就是"已掌握"。
 /// 已掌握时整条变成功语气的绿色。
 class MasteryMeter extends StatelessWidget {

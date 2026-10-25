@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import aclosing
@@ -642,7 +641,3 @@ def reading_feedback(reading: Reading, step: ScriptStep, protected, public_text:
             "incorrect": "还差一点，再检查一下这一步。",
         }.get(reading.verdict or "", "我还不太确定你的意思，可以再说具体一点吗？")
     return feedback_block(text, tone)
-
-
-def describe_input(answer: Any) -> str:
-    return json.dumps(answer, ensure_ascii=False)

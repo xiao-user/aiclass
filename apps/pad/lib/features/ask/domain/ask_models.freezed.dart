@@ -18,7 +18,7 @@ mixin _$AskContext {
 
  Grade get grade; TextbookEdition get textbook;/// 有作答证据的章级知识点，最多 31 个。
  List<AskKnowledgeState> get knowledgeStates;/// 错题本里每个章级知识点还没掌握的错题，最多 31 个。
- List<AskMistakeSummary> get mistakes;
+ List<AskMistakeSummary> get mistakes; AskSelection? get selection; List<TutorConversationMessage> get conversation; String get material;
 /// Create a copy of AskContext
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -32,20 +32,20 @@ $AskContextCopyWith<AskContext> get copyWith => _$AskContextCopyWithImpl<AskCont
 @override
 bool operator ==(Object other) {
   final _this = this as AskContext;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AskContext&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.textbook, _this.textbook) || other.textbook == _this.textbook)&&const DeepCollectionEquality().equals(other.knowledgeStates, _this.knowledgeStates)&&const DeepCollectionEquality().equals(other.mistakes, _this.mistakes));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AskContext&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.textbook, _this.textbook) || other.textbook == _this.textbook)&&const DeepCollectionEquality().equals(other.knowledgeStates, _this.knowledgeStates)&&const DeepCollectionEquality().equals(other.mistakes, _this.mistakes)&&(identical(other.selection, _this.selection) || other.selection == _this.selection)&&const DeepCollectionEquality().equals(other.conversation, _this.conversation)&&(identical(other.material, _this.material) || other.material == _this.material));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AskContext;
-  return Object.hash(runtimeType,_this.grade,_this.textbook,const DeepCollectionEquality().hash(_this.knowledgeStates),const DeepCollectionEquality().hash(_this.mistakes));
+  return Object.hash(runtimeType,_this.grade,_this.textbook,const DeepCollectionEquality().hash(_this.knowledgeStates),const DeepCollectionEquality().hash(_this.mistakes),_this.selection,const DeepCollectionEquality().hash(_this.conversation),_this.material);
 }
 
 @override
 String toString() {
   final _this = this as AskContext;
-  return 'AskContext(grade: ${_this.grade}, textbook: ${_this.textbook}, knowledgeStates: ${_this.knowledgeStates}, mistakes: ${_this.mistakes})';
+  return 'AskContext(grade: ${_this.grade}, textbook: ${_this.textbook}, knowledgeStates: ${_this.knowledgeStates}, mistakes: ${_this.mistakes}, selection: ${_this.selection}, conversation: ${_this.conversation}, material: ${_this.material})';
 }
 
 
@@ -56,11 +56,11 @@ abstract mixin class $AskContextCopyWith<$Res>  {
   factory $AskContextCopyWith(AskContext value, $Res Function(AskContext) _then) = _$AskContextCopyWithImpl;
 @useResult
 $Res call({
- Grade grade, TextbookEdition textbook, List<AskKnowledgeState> knowledgeStates, List<AskMistakeSummary> mistakes
+ Grade grade, TextbookEdition textbook, List<AskKnowledgeState> knowledgeStates, List<AskMistakeSummary> mistakes, AskSelection? selection, List<TutorConversationMessage> conversation, String material
 });
 
 
-
+$AskSelectionCopyWith<$Res>? get selection;
 
 }
 /// @nodoc
@@ -73,16 +73,31 @@ class _$AskContextCopyWithImpl<$Res>
 
 /// Create a copy of AskContext
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? grade = null,Object? textbook = null,Object? knowledgeStates = null,Object? mistakes = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? grade = null,Object? textbook = null,Object? knowledgeStates = null,Object? mistakes = null,Object? selection = freezed,Object? conversation = null,Object? material = null,}) {
   return _then(AskContext(
 grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
 as Grade,textbook: null == textbook ? _self.textbook : textbook // ignore: cast_nullable_to_non_nullable
 as TextbookEdition,knowledgeStates: null == knowledgeStates ? _self.knowledgeStates : knowledgeStates // ignore: cast_nullable_to_non_nullable
 as List<AskKnowledgeState>,mistakes: null == mistakes ? _self.mistakes : mistakes // ignore: cast_nullable_to_non_nullable
-as List<AskMistakeSummary>,
+as List<AskMistakeSummary>,selection: freezed == selection ? _self.selection : selection // ignore: cast_nullable_to_non_nullable
+as AskSelection?,conversation: null == conversation ? _self.conversation : conversation // ignore: cast_nullable_to_non_nullable
+as List<TutorConversationMessage>,material: null == material ? _self.material : material // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
+/// Create a copy of AskContext
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AskSelectionCopyWith<$Res>? get selection {
+    if (_self.selection == null) {
+    return null;
+  }
 
+  return $AskSelectionCopyWith<$Res>(_self.selection!, (value) {
+    return _then(_self.copyWith(selection: value));
+  });
+}
 }
 
 
@@ -164,10 +179,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Grade grade,  TextbookEdition textbook,  List<AskKnowledgeState> knowledgeStates,  List<AskMistakeSummary> mistakes)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Grade grade,  TextbookEdition textbook,  List<AskKnowledgeState> knowledgeStates,  List<AskMistakeSummary> mistakes,  AskSelection? selection,  List<TutorConversationMessage> conversation,  String material)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AskContext() when $default != null:
-return $default(_that.grade,_that.textbook,_that.knowledgeStates,_that.mistakes);case _:
+return $default(_that.grade,_that.textbook,_that.knowledgeStates,_that.mistakes,_that.selection,_that.conversation,_that.material);case _:
   return orElse();
 
 }
@@ -185,10 +200,10 @@ return $default(_that.grade,_that.textbook,_that.knowledgeStates,_that.mistakes)
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Grade grade,  TextbookEdition textbook,  List<AskKnowledgeState> knowledgeStates,  List<AskMistakeSummary> mistakes)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Grade grade,  TextbookEdition textbook,  List<AskKnowledgeState> knowledgeStates,  List<AskMistakeSummary> mistakes,  AskSelection? selection,  List<TutorConversationMessage> conversation,  String material)  $default,) {final _that = this;
 switch (_that) {
 case _AskContext():
-return $default(_that.grade,_that.textbook,_that.knowledgeStates,_that.mistakes);case _:
+return $default(_that.grade,_that.textbook,_that.knowledgeStates,_that.mistakes,_that.selection,_that.conversation,_that.material);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -205,10 +220,10 @@ return $default(_that.grade,_that.textbook,_that.knowledgeStates,_that.mistakes)
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Grade grade,  TextbookEdition textbook,  List<AskKnowledgeState> knowledgeStates,  List<AskMistakeSummary> mistakes)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Grade grade,  TextbookEdition textbook,  List<AskKnowledgeState> knowledgeStates,  List<AskMistakeSummary> mistakes,  AskSelection? selection,  List<TutorConversationMessage> conversation,  String material)?  $default,) {final _that = this;
 switch (_that) {
 case _AskContext() when $default != null:
-return $default(_that.grade,_that.textbook,_that.knowledgeStates,_that.mistakes);case _:
+return $default(_that.grade,_that.textbook,_that.knowledgeStates,_that.mistakes,_that.selection,_that.conversation,_that.material);case _:
   return null;
 
 }
@@ -220,7 +235,7 @@ return $default(_that.grade,_that.textbook,_that.knowledgeStates,_that.mistakes)
 @JsonSerializable()
 
 class _AskContext implements AskContext {
-  const _AskContext({required this.grade, required this.textbook,  List<AskKnowledgeState> knowledgeStates = const <AskKnowledgeState>[],  List<AskMistakeSummary> mistakes = const <AskMistakeSummary>[]}): _knowledgeStates = knowledgeStates,_mistakes = mistakes;
+  const _AskContext({required this.grade, required this.textbook,  List<AskKnowledgeState> knowledgeStates = const <AskKnowledgeState>[],  List<AskMistakeSummary> mistakes = const <AskMistakeSummary>[], this.selection,  List<TutorConversationMessage> conversation = const <TutorConversationMessage>[], this.material = ''}): _knowledgeStates = knowledgeStates,_mistakes = mistakes,_conversation = conversation;
   factory _AskContext.fromJson(Map<String, dynamic> json) => _$AskContextFromJson(json);
 
 @override final  Grade grade;
@@ -243,6 +258,15 @@ class _AskContext implements AskContext {
   return EqualUnmodifiableListView(_mistakes);
 }
 
+@override final  AskSelection? selection;
+ final  List<TutorConversationMessage> _conversation;
+@override@JsonKey() List<TutorConversationMessage> get conversation {
+  if (_conversation is EqualUnmodifiableListView) return _conversation;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_conversation);
+}
+
+@override@JsonKey() final  String material;
 
 /// Create a copy of AskContext
 /// with the given fields replaced by the non-null parameter values.
@@ -257,18 +281,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AskContext&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&const DeepCollectionEquality().equals(other.knowledgeStates, _knowledgeStates)&&const DeepCollectionEquality().equals(other.mistakes, _mistakes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AskContext&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&const DeepCollectionEquality().equals(other.knowledgeStates, _knowledgeStates)&&const DeepCollectionEquality().equals(other.mistakes, _mistakes)&&(identical(other.selection, selection) || other.selection == selection)&&const DeepCollectionEquality().equals(other.conversation, _conversation)&&(identical(other.material, material) || other.material == material));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,grade,textbook,const DeepCollectionEquality().hash(_knowledgeStates),const DeepCollectionEquality().hash(_mistakes));
+    return Object.hash(runtimeType,grade,textbook,const DeepCollectionEquality().hash(_knowledgeStates),const DeepCollectionEquality().hash(_mistakes),selection,const DeepCollectionEquality().hash(_conversation),material);
 }
 
 @override
 String toString() {
-    return 'AskContext(grade: $grade, textbook: $textbook, knowledgeStates: $knowledgeStates, mistakes: $mistakes)';
+    return 'AskContext(grade: $grade, textbook: $textbook, knowledgeStates: $knowledgeStates, mistakes: $mistakes, selection: $selection, conversation: $conversation, material: $material)';
 }
 
 
@@ -279,11 +303,11 @@ abstract mixin class _$AskContextCopyWith<$Res> implements $AskContextCopyWith<$
   factory _$AskContextCopyWith(_AskContext value, $Res Function(_AskContext) _then) = __$AskContextCopyWithImpl;
 @override @useResult
 $Res call({
- Grade grade, TextbookEdition textbook, List<AskKnowledgeState> knowledgeStates, List<AskMistakeSummary> mistakes
+ Grade grade, TextbookEdition textbook, List<AskKnowledgeState> knowledgeStates, List<AskMistakeSummary> mistakes, AskSelection? selection, List<TutorConversationMessage> conversation, String material
 });
 
 
-
+@override $AskSelectionCopyWith<$Res>? get selection;
 
 }
 /// @nodoc
@@ -296,13 +320,304 @@ class __$AskContextCopyWithImpl<$Res>
 
 /// Create a copy of AskContext
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? grade = null,Object? textbook = null,Object? knowledgeStates = null,Object? mistakes = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? grade = null,Object? textbook = null,Object? knowledgeStates = null,Object? mistakes = null,Object? selection = freezed,Object? conversation = null,Object? material = null,}) {
   return _then(_AskContext(
 grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
 as Grade,textbook: null == textbook ? _self.textbook : textbook // ignore: cast_nullable_to_non_nullable
 as TextbookEdition,knowledgeStates: null == knowledgeStates ? _self._knowledgeStates : knowledgeStates // ignore: cast_nullable_to_non_nullable
 as List<AskKnowledgeState>,mistakes: null == mistakes ? _self._mistakes : mistakes // ignore: cast_nullable_to_non_nullable
-as List<AskMistakeSummary>,
+as List<AskMistakeSummary>,selection: freezed == selection ? _self.selection : selection // ignore: cast_nullable_to_non_nullable
+as AskSelection?,conversation: null == conversation ? _self._conversation : conversation // ignore: cast_nullable_to_non_nullable
+as List<TutorConversationMessage>,material: null == material ? _self.material : material // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+/// Create a copy of AskContext
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AskSelectionCopyWith<$Res>? get selection {
+    if (_self.selection == null) {
+    return null;
+  }
+
+  return $AskSelectionCopyWith<$Res>(_self.selection!, (value) {
+    return _then(_self.copyWith(selection: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$AskSelection {
+
+ String get text; String get contextText; String get source;
+/// Create a copy of AskSelection
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AskSelectionCopyWith<AskSelection> get copyWith => _$AskSelectionCopyWithImpl<AskSelection>(this as AskSelection, _$identity);
+
+  /// Serializes this AskSelection to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as AskSelection;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AskSelection&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.contextText, _this.contextText) || other.contextText == _this.contextText)&&(identical(other.source, _this.source) || other.source == _this.source));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as AskSelection;
+  return Object.hash(runtimeType,_this.text,_this.contextText,_this.source);
+}
+
+@override
+String toString() {
+  final _this = this as AskSelection;
+  return 'AskSelection(text: ${_this.text}, contextText: ${_this.contextText}, source: ${_this.source})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AskSelectionCopyWith<$Res>  {
+  factory $AskSelectionCopyWith(AskSelection value, $Res Function(AskSelection) _then) = _$AskSelectionCopyWithImpl;
+@useResult
+$Res call({
+ String text, String contextText, String source
+});
+
+
+
+
+}
+/// @nodoc
+class _$AskSelectionCopyWithImpl<$Res>
+    implements $AskSelectionCopyWith<$Res> {
+  _$AskSelectionCopyWithImpl(this._self, this._then);
+
+  final AskSelection _self;
+  final $Res Function(AskSelection) _then;
+
+/// Create a copy of AskSelection
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? text = null,Object? contextText = null,Object? source = null,}) {
+  return _then(AskSelection(
+text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,contextText: null == contextText ? _self.contextText : contextText // ignore: cast_nullable_to_non_nullable
+as String,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [AskSelection].
+extension AskSelectionPatterns on AskSelection {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _AskSelection value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _AskSelection() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _AskSelection value)  $default,){
+final _that = this;
+switch (_that) {
+case _AskSelection():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _AskSelection value)?  $default,){
+final _that = this;
+switch (_that) {
+case _AskSelection() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String text,  String contextText,  String source)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _AskSelection() when $default != null:
+return $default(_that.text,_that.contextText,_that.source);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String text,  String contextText,  String source)  $default,) {final _that = this;
+switch (_that) {
+case _AskSelection():
+return $default(_that.text,_that.contextText,_that.source);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String text,  String contextText,  String source)?  $default,) {final _that = this;
+switch (_that) {
+case _AskSelection() when $default != null:
+return $default(_that.text,_that.contextText,_that.source);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _AskSelection implements AskSelection {
+  const _AskSelection({required this.text, this.contextText = '', this.source = ''});
+  factory _AskSelection.fromJson(Map<String, dynamic> json) => _$AskSelectionFromJson(json);
+
+@override final  String text;
+@override@JsonKey() final  String contextText;
+@override@JsonKey() final  String source;
+
+/// Create a copy of AskSelection
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$AskSelectionCopyWith<_AskSelection> get copyWith => __$AskSelectionCopyWithImpl<_AskSelection>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$AskSelectionToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AskSelection&&(identical(other.text, text) || other.text == text)&&(identical(other.contextText, contextText) || other.contextText == contextText)&&(identical(other.source, source) || other.source == source));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,text,contextText,source);
+}
+
+@override
+String toString() {
+    return 'AskSelection(text: $text, contextText: $contextText, source: $source)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$AskSelectionCopyWith<$Res> implements $AskSelectionCopyWith<$Res> {
+  factory _$AskSelectionCopyWith(_AskSelection value, $Res Function(_AskSelection) _then) = __$AskSelectionCopyWithImpl;
+@override @useResult
+$Res call({
+ String text, String contextText, String source
+});
+
+
+
+
+}
+/// @nodoc
+class __$AskSelectionCopyWithImpl<$Res>
+    implements _$AskSelectionCopyWith<$Res> {
+  __$AskSelectionCopyWithImpl(this._self, this._then);
+
+  final _AskSelection _self;
+  final $Res Function(_AskSelection) _then;
+
+/// Create a copy of AskSelection
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? text = null,Object? contextText = null,Object? source = null,}) {
+  return _then(_AskSelection(
+text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,contextText: null == contextText ? _self.contextText : contextText // ignore: cast_nullable_to_non_nullable
+as String,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

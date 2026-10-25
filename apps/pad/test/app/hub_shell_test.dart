@@ -246,6 +246,12 @@ void main() {
           .transformationController!
           .value
           .storage[12];
+      // 局部图本身可完整放入窗口，先放大制造可平移的内容，再验证手势归属。
+      final transform = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      transform.value = transform.value.clone()..scaleByDouble(1.5, 1.5, 1, 1);
+      await h.settle(8);
       final before = offsetX();
 
       await tester.dragFrom(const Offset(590, 440), const Offset(-300, 0));

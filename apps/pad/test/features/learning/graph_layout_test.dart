@@ -122,6 +122,50 @@ void main() {
       expect([for (final e in layout.edges) (e.from, e.to)], expected);
     });
 
+    test('真实目录中并列薄弱前置的补学顺序不能解释成直接知识关系', () {
+      final graph = KpGraph(points);
+      const geometry = 'm7a-geometry-basic';
+      const rational = 'm7a-rational';
+      const target = 'm7b-coordinate';
+      final plan = graph.remedialChain(target, {
+        geometry: const KpMastery(kpId: geometry, theta: -1, n: 4),
+        rational: const KpMastery(kpId: rational, theta: -1, n: 4),
+      });
+      expect(plan, [geometry, rational, target]);
+      expect(graph.ancestors(target), containsAll([geometry, rational]));
+      expect(graph.ancestors(rational), isNot(contains(geometry)));
+      expect(graph.ancestors(geometry), isNot(contains(rational)));
+      expect(
+        layout.edges.any((e) => e.from == geometry && e.to == rational),
+        isFalse,
+        reason: '补学清单首两项相邻，但既没有直接边也没有先后依赖，渲染不能凭清单新增箭头',
+      );
+    });
+
+    test('补学高亮保留健康中间节点，两个并列分支不产生虚假关系', () {
+      final highlighted = layout.remedialEdges([
+        'm7a-geometry-basic',
+        'm7a-rational',
+        'm7b-coordinate',
+      ]);
+      expect(
+        {for (final e in highlighted) (e.from, e.to)},
+        {
+          ('m7a-geometry-basic', 'm7b-parallel-lines'),
+          ('m7b-parallel-lines', 'm7b-coordinate'),
+          ('m7a-rational', 'm7b-coordinate'),
+        },
+      );
+      expect(
+        highlighted.map((e) => (e.from, e.to)).toSet().length,
+        highlighted.length,
+        reason: '共享路径不重复绘制',
+      );
+      expect(layout.remedialEdges([]), isEmpty);
+      expect(layout.remedialEdges(['m7b-coordinate']), isEmpty);
+      expect(layout.remedialEdges(['missing', 'm7b-coordinate']), isEmpty);
+    });
+
     test('整张图放得下一块平板：宽高合理', () {
       expect(layout.size.width, lessThan(1500));
       expect(layout.size.height, lessThan(1500));

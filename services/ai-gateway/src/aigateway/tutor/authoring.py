@@ -784,7 +784,3 @@ def find_leaks(plan: LessonPlan, problem: Problem) -> list[Leak]:
 
 def knowledge_catalog_text(points) -> str:
     return "\n".join(f"{p.id}：{p.name}" for p in points)
-
-
-def plan_debug(plan: LessonPlan) -> str:
-    return json.dumps(plan.model_dump(), ensure_ascii=False)[:2000]

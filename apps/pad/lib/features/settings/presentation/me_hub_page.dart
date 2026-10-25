@@ -58,7 +58,14 @@ class MeHubPage extends ConsumerWidget {
                     HubSummaryRow(
                       icon: AppIcons.settings,
                       title: l10n.meHubSettingsTitle,
+                      value: config.showDeveloperOptions ? l10n.devTitle : null,
                       onTap: () => context.push(AppRoutes.settings),
+                    ),
+                    const SizedBox(height: AppSpacing.m),
+                    HubSummaryRow(
+                      icon: AppIcons.ai,
+                      title: l10n.historyTitle,
+                      onTap: () => context.push(AppRoutes.conversations),
                     ),
                     const SizedBox(height: AppSpacing.m),
                     HubSummaryRow(
@@ -66,14 +73,6 @@ class MeHubPage extends ConsumerWidget {
                       title: l10n.settingsAbout,
                       value: l10n.meHubAboutBody(config.appVersion),
                     ),
-                    if (config.showDeveloperOptions) ...[
-                      const SizedBox(height: AppSpacing.m),
-                      HubSummaryRow(
-                        icon: AppIcons.gateway,
-                        title: l10n.devTitle,
-                        onTap: () => context.push(AppRoutes.settings),
-                      ),
-                    ],
                   ],
                 ),
               ),

@@ -32,7 +32,7 @@ from ..education.policy import (
     student_content,
 )
 from ..harness import Trace
-from ..harness.guards import SentenceFilter, run_output_guards
+from ..harness.guards import SentenceFilter
 from ..harness.models.base import ChatMessage, Tier
 from ..harness.objects import FieldDelta, FieldDone, FieldStarted, ObjectDone, ObjectEvent
 from ..harness.skill import Skill
@@ -301,12 +301,23 @@ def _messages(data: AskTurnInput) -> list[ChatMessage]:
     pending = agent.asks.get(agent.pending) if agent.pending else None
     diagnosed = agent.diagnosis[-1] if agent.diagnosis else None
     left = agent.turns_left
+    selection = agent.context.selection
+    selected = ""
+    if selection is not None:
+        selected = (
+            "\n学生圈选的焦点（优先解释这个局部；上下文仅用于理解，缺条件就澄清）：\n"
+            + student_content("圈选转写", selection.text)
+            + "\n"
+            + student_content("原题及已显示的背景", selection.context_text)
+        )
     return [
         ChatMessage.user(
             "知识点目录：\n"
             + catalog.outline
             + "\n\n"
             + student_content("学生的第一个问题", agent.question)
+            + selected
+            + student_content("原题公开材料", agent.context.material)
             + focus
             + "\n\n"
             + _learning(agent)
@@ -559,7 +570,7 @@ class AskStream:
             (KeywordModeration(), NoQuestionGuard(), AnswerLeakGuard()),
             GuardContext(
                 protected=self.agent.protected_answers(self.ask),
-                public_text=self.agent.student_text,
+                public_text=self.agent.public_text,
             ),
             label=self.reply.turn_id,
             drop_rewrites=True,
@@ -631,16 +642,6 @@ class AskStream:
             if self.sentences
             else [],
         }
-
-
-def check_question_ok(text: str, agent: AskAgent) -> bool:
-    """小题、追问的文字：过内容审核，不写出学生带来的式子的结果。"""
-    checked = run_output_guards(
-        text,
-        (KeywordModeration(), AnswerLeakGuard()),
-        GuardContext(protected=list(agent.protected), public_text=agent.student_text),
-    )
-    return checked.action == "allow"
 
 
 def handoff_blocks(problem: Any) -> tuple[dict, ...]:

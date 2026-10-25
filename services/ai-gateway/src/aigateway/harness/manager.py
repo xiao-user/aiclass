@@ -105,6 +105,14 @@ class TaskManager:
 
     # ------------------------------------------------------------ 清除与保留期
 
+    def erase_one(self, owner: str, task_id: str, definition: AgentDefinition) -> None:
+        if self.tasks.erase_one(owner, task_id, definition):
+            live = self._live.pop((owner, task_id), None)
+            if live is not None:
+                live.stop.set()
+            for listener in self._purge_listeners:
+                listener([(owner, task_id)])
+
     def erase(self, owner: str) -> list[str]:
         """清除学习数据：停下这个作用域进行中的任务，删除它的全部记录。"""
         for key in [key for key in self._live if key[0] == owner]:

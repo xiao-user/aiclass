@@ -76,8 +76,40 @@ class GraphLayout {
   /// 节点的圆（环）直径，边和节点的接口要对上。
   static const nodeDiameter = 64.0;
 
-  /// 环外面留给"选中光环"的一圈，节点控件比环大这么多（上下左右各一份）。
-  static const nodeHalo = 4.0;
+  /// 补学清单包含薄弱祖先与目标，不保证相邻项有直接关系。
+  /// 只返回清单前置到目标之间实际存在的边，保留健康中间节点。
+  List<GraphEdge> remedialEdges(List<String> plan) {
+    if (plan.length < 2) return const [];
+    final incoming = <String, List<String>>{};
+    final outgoing = <String, List<GraphEdge>>{};
+    for (final edge in edges) {
+      incoming.putIfAbsent(edge.to, () => []).add(edge.from);
+      outgoing.putIfAbsent(edge.from, () => []).add(edge);
+    }
+    final target = plan.last;
+    final ancestors = <String>{target};
+    final reverseQueue = <String>[target];
+    for (var i = 0; i < reverseQueue.length; i++) {
+      for (final pre in incoming[reverseQueue[i]] ?? const <String>[]) {
+        if (ancestors.add(pre)) reverseQueue.add(pre);
+      }
+    }
+    final seen = <String>{};
+    final queue = <String>[
+      for (final id in plan.take(plan.length - 1))
+        if (ancestors.contains(id) && seen.add(id)) id,
+    ];
+    final result = <GraphEdge>[];
+    for (var i = 0; i < queue.length; i++) {
+      if (queue[i] == target) continue;
+      for (final edge in outgoing[queue[i]] ?? const <GraphEdge>[]) {
+        if (!ancestors.contains(edge.to)) continue;
+        result.add(edge);
+        if (seen.add(edge.to)) queue.add(edge.to);
+      }
+    }
+    return result;
+  }
 
   static GraphLayout compute(Iterable<KnowledgePoint> points) {
     final all = points.toList();

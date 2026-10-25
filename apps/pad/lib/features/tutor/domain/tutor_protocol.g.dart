@@ -220,12 +220,14 @@ Map<String, dynamic> _$HintRequestInputToJson(HintRequestInput instance) =>
 
 CommandInput _$CommandInputFromJson(Map<String, dynamic> json) => CommandInput(
   command: $enumDecode(_$TutorCommandEnumMap, json['command']),
+  focusText: json['focusText'] as String?,
   $type: json['type'] as String?,
 );
 
 Map<String, dynamic> _$CommandInputToJson(CommandInput instance) =>
     <String, dynamic>{
       'command': _$TutorCommandEnumMap[instance.command]!,
+      'focusText': ?instance.focusText,
       'type': instance.$type,
     };
 

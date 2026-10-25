@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../shared/domain/enums.dart';
+import '../../tutor/domain/tutor_protocol.dart';
 
 part 'ask_models.freezed.dart';
 part 'ask_models.g.dart';
@@ -19,10 +20,25 @@ abstract class AskContext with _$AskContext {
 
     /// 错题本里每个章级知识点还没掌握的错题，最多 31 个。
     @Default(<AskMistakeSummary>[]) List<AskMistakeSummary> mistakes,
+    AskSelection? selection,
+    @Default(<TutorConversationMessage>[])
+    List<TutorConversationMessage> conversation,
+    @Default('') String material,
   }) = _AskContext;
 
   factory AskContext.fromJson(Map<String, dynamic> json) =>
       _$AskContextFromJson(json);
+}
+
+@freezed
+abstract class AskSelection with _$AskSelection {
+  const factory AskSelection({
+    required String text,
+    @Default('') String contextText,
+    @Default('') String source,
+  }) = _AskSelection;
+  factory AskSelection.fromJson(Map<String, dynamic> json) =>
+      _$AskSelectionFromJson(json);
 }
 
 @freezed

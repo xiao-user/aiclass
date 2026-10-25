@@ -33,7 +33,7 @@ void main() {
 
   setUp(() => analytics = _RecordingAnalytics());
 
-  /// 打开图谱、展开细则。
+  /// 打开默认细则图谱。
   Future<AppHarness> startOnGraph(
     WidgetTester tester, {
     Size size = const Size(1180, 820),
@@ -46,8 +46,6 @@ void main() {
       overrides: [analyticsProvider.overrideWithValue(analytics), ...overrides],
     );
     h.go(AppRoutes.graph);
-    await h.settle(24);
-    await tester.tap(find.text('展开细则'));
     await h.settle(24);
     return h;
   }

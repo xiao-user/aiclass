@@ -37,6 +37,30 @@ class AskTiming {
 class MockAskRepository implements AskRepository {
   MockAskRepository({this._timing = const AskTiming()});
 
+  @override
+  Future<bool> restore({
+    required String sessionId,
+    required String question,
+    required AskContext context,
+    required List<StudentInput> history,
+  }) async {
+    if (_engines.containsKey(sessionId)) return !_engines[sessionId]!._closed;
+    final engine = MockAskEngine(
+      sessionId: sessionId,
+      question: question,
+      context: context,
+      timing: _timing,
+    );
+    engine.planStart();
+    for (var i = 0; i < history.length; i++) {
+      final input = history[i];
+      if (i == 0 && input is TextInput && input.text == question) continue;
+      engine.plan(input);
+    }
+    _engines[sessionId] = engine;
+    return !engine._closed;
+  }
+
   final AskTiming _timing;
   final Map<String, MockAskEngine> _engines = {};
   final Map<String, List<TutorEvent>> _openings = {};
@@ -248,21 +272,26 @@ class MockAskEngine {
 
   AskPlan planStart() {
     _turns += 1;
+    if (context.selection != null) {
+      return _plan([
+        _text(
+          '这是圈选问 AI 的演示。你圈出的画面已保留，可以重新圈选或继续输入问题。'
+          '当前使用模拟服务，不会识别任意图片；连接真实 AI 网关后会针对圈内内容回应。',
+        ),
+      ], const AwaitingInput(kind: AwaitingKind.text));
+    }
     return switch (_topic) {
       _Topic.negative => _startNegative(),
       _Topic.fraction => _startFraction(),
       _Topic.formula => _startFormula(),
       _Topic.equation => _handoff(),
       _Topic.capture => _capture(),
-      _Topic.generic => _plan(
-        [
-          _text(
-            '这个我还得想想怎么讲。可以换个说法，或者问得更具体一点，'
-            '比如「为什么负负得正」「完全平方公式是怎么来的」。',
-          ),
-        ],
-        const AwaitingInput(kind: AwaitingKind.text),
-      ),
+      _Topic.generic => _plan([
+        _text(
+          '这个我还得想想怎么讲。可以换个说法，或者问得更具体一点，'
+          '比如「为什么负负得正」「完全平方公式是怎么来的」。',
+        ),
+      ], const AwaitingInput(kind: AwaitingKind.text)),
     };
   }
 
@@ -298,17 +327,17 @@ class MockAskEngine {
 
   AskPlan _startNegative() {
     _stage = 1;
-    return _plan([
-      _text('先确认一下你是在哪儿碰到「负负得正」的，我好讲到你卡住的地方。'),
-      _question('你是在哪儿碰到「负负得正」的？'),
-    ], const AwaitingInput(
-      kind: AwaitingKind.choice,
-      choices: [
-        InputChoice(key: 'a', text: '算乘法时，不明白为什么结果是正的'),
-        InputChoice(key: 'b', text: '做加减法时也这么用，结果常错'),
-        InputChoice(key: 'c', text: '会用，就是想知道为什么'),
-      ],
-    ));
+    return _plan(
+      [_text('先确认一下你是在哪儿碰到「负负得正」的，我好讲到你卡住的地方。'), _question('你是在哪儿碰到「负负得正」的？')],
+      const AwaitingInput(
+        kind: AwaitingKind.choice,
+        choices: [
+          InputChoice(key: 'a', text: '算乘法时，不明白为什么结果是正的'),
+          InputChoice(key: 'b', text: '做加减法时也这么用，结果常错'),
+          InputChoice(key: 'c', text: '会用，就是想知道为什么'),
+        ],
+      ),
+    );
   }
 
   AskPlan _answerNegative(StudentInput input) {
@@ -339,9 +368,7 @@ class MockAskEngine {
           correct ? '对了！同号相加，符号不变、绝对值相加。' : r'还差一点。从 $-3$ 出发，往左走 $5$ 格——不是往右。',
           correct ? FeedbackTone.positive : FeedbackTone.corrective,
         ),
-        _text(
-          r'「负负得正」只说乘法和除法；加法看数轴，从 $-3$ 往左走 $5$ 格到 $-8$。再试一个：',
-        ),
+        _text(r'「负负得正」只说乘法和除法；加法看数轴，从 $-3$ 往左走 $5$ 格到 $-8$。再试一个：'),
         _question(r'$(-4)+(-2)=$ ____'),
       ], const AwaitingInput(kind: AwaitingKind.number));
     }
@@ -387,19 +414,20 @@ class MockAskEngine {
 
   AskPlan _startFraction() {
     _stage = 1;
-    return _plan([
-      _text('问得很清楚。先确认一下你卡在哪一步——'),
-      _question(
-        r'解 $\frac{x}{x-1}-2=\frac{1}{x-1}$，两边同乘 $(x-1)$ 以后得到哪一个？',
-      ),
-    ], const AwaitingInput(
-      kind: AwaitingKind.choice,
-      choices: [
-        InputChoice(key: 'a', text: r'$x-2=1$'),
-        InputChoice(key: 'b', text: r'$x-2(x-1)=1$'),
-        InputChoice(key: 'c', text: r'$x-2x-2=1$'),
+    return _plan(
+      [
+        _text('问得很清楚。先确认一下你卡在哪一步——'),
+        _question(r'解 $\frac{x}{x-1}-2=\frac{1}{x-1}$，两边同乘 $(x-1)$ 以后得到哪一个？'),
       ],
-    ));
+      const AwaitingInput(
+        kind: AwaitingKind.choice,
+        choices: [
+          InputChoice(key: 'a', text: r'$x-2=1$'),
+          InputChoice(key: 'b', text: r'$x-2(x-1)=1$'),
+          InputChoice(key: 'c', text: r'$x-2x-2=1$'),
+        ],
+      ),
+    );
   }
 
   AskPlan _answerFraction(StudentInput input) {
@@ -407,17 +435,20 @@ class MockAskEngine {
       final key = input is ChoiceInput ? input.key.toLowerCase() : '';
       if (key == 'b') {
         _stage = 2;
-        return _plan([
-          _feedback(r'对，每一项都乘了 $(x-1)$。', FeedbackTone.positive),
-          _text('去分母是每一项都乘最简公分母，不带分母的那一项最容易漏。再确认一件事：'),
-          _question(r'解出来 $x=1$，代回原方程，这个解能用吗？'),
-        ], const AwaitingInput(
-          kind: AwaitingKind.choice,
-          choices: [
-            InputChoice(key: 'a', text: '能用'),
-            InputChoice(key: 'b', text: '不能用，分母为 0'),
+        return _plan(
+          [
+            _feedback(r'对，每一项都乘了 $(x-1)$。', FeedbackTone.positive),
+            _text('去分母是每一项都乘最简公分母，不带分母的那一项最容易漏。再确认一件事：'),
+            _question(r'解出来 $x=1$，代回原方程，这个解能用吗？'),
           ],
-        ));
+          const AwaitingInput(
+            kind: AwaitingKind.choice,
+            choices: [
+              InputChoice(key: 'a', text: '能用'),
+              InputChoice(key: 'b', text: '不能用，分母为 0'),
+            ],
+          ),
+        );
       }
       final feedback = key == 'c'
           ? r'去括号时符号错了：$-2(x-1)=-2x+2$。'
@@ -457,19 +488,20 @@ class MockAskEngine {
 
   AskPlan _startFormula() {
     _stage = 1;
-    return _plan([
-      _text(
-        r'$(a+b)^2$ 不是 $a^2+b^2$：它是 $(a+b)(a+b)$，乘开以后中间还有两项。',
-      ),
-      _question(r'$(x+3)^2$ 等于什么？'),
-    ], const AwaitingInput(
-      kind: AwaitingKind.choice,
-      choices: [
-        InputChoice(key: 'a', text: r'$x^2+9$'),
-        InputChoice(key: 'b', text: r'$x^2+6x+9$'),
-        InputChoice(key: 'c', text: r'$x^2+3x+9$'),
+    return _plan(
+      [
+        _text(r'$(a+b)^2$ 不是 $a^2+b^2$：它是 $(a+b)(a+b)$，乘开以后中间还有两项。'),
+        _question(r'$(x+3)^2$ 等于什么？'),
       ],
-    ));
+      const AwaitingInput(
+        kind: AwaitingKind.choice,
+        choices: [
+          InputChoice(key: 'a', text: r'$x^2+9$'),
+          InputChoice(key: 'b', text: r'$x^2+6x+9$'),
+          InputChoice(key: 'c', text: r'$x^2+3x+9$'),
+        ],
+      ),
+    );
   }
 
   AskPlan _answerFormula(StudentInput input) {
@@ -503,18 +535,18 @@ class MockAskEngine {
   }
 
   AskPlan _explainAgain() => _plan([
-    _text(
-      switch (_topic) {
-        _Topic.negative =>
-          r'换个说法：乘法可以看成「重复的加法」。$(-1)\times(-2)$ 的意思是'
-              r'「减去 $-2$，减两次」——减去一个负数等于加上它，所以是 $+2$。',
-        _Topic.fraction => '换个说法：去分母时，方程两边的每一项都要乘同一个数，'
+    _text(switch (_topic) {
+      _Topic.negative =>
+        r'换个说法：乘法可以看成「重复的加法」。$(-1)\times(-2)$ 的意思是'
+            r'「减去 $-2$，减两次」——减去一个负数等于加上它，所以是 $+2$。',
+      _Topic.fraction =>
+        '换个说法：去分母时，方程两边的每一项都要乘同一个数，'
             '没有分母的那一项也不能漏。',
-        _Topic.formula => r'换个说法：$(x+3)^2$ 就是两个 $(x+3)$ 相乘，'
+      _Topic.formula =>
+        r'换个说法：$(x+3)^2$ 就是两个 $(x+3)$ 相乘，'
             '每一项都要和另一边的每一项乘一次。',
-        _ => '换个说法：把问题说得再具体一点，比如你是在哪一道题、哪一步卡住的。',
-      },
-    ),
+      _ => '换个说法：把问题说得再具体一点，比如你是在哪一道题、哪一步卡住的。',
+    }),
   ], const AwaitingInput(kind: AwaitingKind.text));
 
   AskPlan _handoff() {
@@ -545,7 +577,7 @@ class MockAskEngine {
   AskPlan _plan(List<TutorBlock> blocks, AwaitingInput awaiting) {
     if (_turns >= 20) _closed = true;
     return AskPlan(
-      turnId: 't${++_turnCounter}',
+      turnId: '$sessionId-t${++_turnCounter}',
       blocks: blocks,
       phase: _closed ? TutorPhase.completed : TutorPhase.strategy,
       awaiting: _closed
@@ -562,7 +594,11 @@ class MockAskEngine {
       TutorBlock.question(id: 'b${++_blockCounter}', markdown: markdown);
 
   TutorBlock _feedback(String markdown, FeedbackTone tone) =>
-      TutorBlock.feedback(id: 'b${++_blockCounter}', tone: tone, markdown: markdown);
+      TutorBlock.feedback(
+        id: 'b${++_blockCounter}',
+        tone: tone,
+        markdown: markdown,
+      );
 
   TutorBlock _nextStep({
     required NextStepAction action,
@@ -601,9 +637,7 @@ class MockAskEngine {
     if (question.contains('分式方程')) return _Topic.fraction;
     if (question.contains('完全平方')) return _Topic.formula;
     // 打出了一道具体的题：式子里有等号，两边都有数或字母
-    if (RegExp(
-      r'[0-9a-zA-Z)]\s*[+\-*/=]\s*[0-9a-zA-Z(]',
-    ).hasMatch(question) &&
+    if (RegExp(r'[0-9a-zA-Z)]\s*[+\-*/=]\s*[0-9a-zA-Z(]').hasMatch(question) &&
         question.contains('=')) {
       return _Topic.equation;
     }

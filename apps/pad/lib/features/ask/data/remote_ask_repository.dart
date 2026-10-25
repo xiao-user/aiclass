@@ -17,6 +17,21 @@ class RemoteAskRepository implements AskRepository {
   final Map<String, CancelToken> _inFlight = {};
 
   @override
+  Future<bool> restore({
+    required String sessionId,
+    required String question,
+    required AskContext context,
+    required List<StudentInput> history,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/v1/ask/sessions/$sessionId/status',
+      options: Options(headers: await headers?.call()),
+    );
+    return response.data?['available'] == true &&
+        response.data?['closed'] == false;
+  }
+
+  @override
   Stream<TutorEvent> startSession({
     required String sessionId,
     required String question,
