@@ -766,7 +766,7 @@ class _ScriptedTutor implements TutorRepository {
 }
 
 /// 识别要等 [gate] 放行才有结果。
-class _Gated implements RecognitionRepository {
+class _Gated with RecognitionEventsFromResult implements RecognitionRepository {
   _Gated(this._inner, this._gate);
 
   final RecognitionRepository _inner;
@@ -777,6 +777,7 @@ class _Gated implements RecognitionRepository {
     ProcessedImage image, {
     CaptureMode mode = CaptureMode.single,
     Grade? grade,
+    TextbookEdition? textbook,
     String? sampleProblemId,
   }) async {
     await _gate;
@@ -789,7 +790,9 @@ class _Gated implements RecognitionRepository {
   }
 }
 
-class _WithPage implements RecognitionRepository {
+class _WithPage
+    with RecognitionEventsFromResult
+    implements RecognitionRepository {
   _WithPage(this.inner, this.page);
   final RecognitionRepository inner;
   final RecognizedPage page;
@@ -799,6 +802,7 @@ class _WithPage implements RecognitionRepository {
     ProcessedImage image, {
     CaptureMode mode = CaptureMode.single,
     Grade? grade,
+    TextbookEdition? textbook,
     String? sampleProblemId,
   }) async {
     final result = await inner.recognize(
@@ -822,7 +826,9 @@ class _WithPage implements RecognitionRepository {
 }
 
 /// 前 [failures] 次识别出错，之后正常。
-class _Failing implements RecognitionRepository {
+class _Failing
+    with RecognitionEventsFromResult
+    implements RecognitionRepository {
   _Failing(
     this._inner, {
     required this.failures,
@@ -839,6 +845,7 @@ class _Failing implements RecognitionRepository {
     ProcessedImage image, {
     CaptureMode mode = CaptureMode.single,
     Grade? grade,
+    TextbookEdition? textbook,
     String? sampleProblemId,
   }) {
     calls++;

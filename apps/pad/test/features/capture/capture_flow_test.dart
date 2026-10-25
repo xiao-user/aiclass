@@ -609,7 +609,9 @@ double _aspectRatioOf(List<int> jpeg) {
 }
 
 /// 第一次调用（[onCall] 返回 true）网络出错，之后正常。
-class _FlakyRecognition implements RecognitionRepository {
+class _FlakyRecognition
+    with RecognitionEventsFromResult
+    implements RecognitionRepository {
   _FlakyRecognition(this._inner, {required this.onCall});
 
   final RecognitionRepository _inner;
@@ -620,6 +622,7 @@ class _FlakyRecognition implements RecognitionRepository {
     ProcessedImage image, {
     CaptureMode mode = CaptureMode.single,
     Grade? grade,
+    TextbookEdition? textbook,
     String? sampleProblemId,
   }) {
     if (onCall()) throw const NetworkException('offline');
@@ -633,17 +636,22 @@ class _FlakyRecognition implements RecognitionRepository {
 }
 
 /// 什么题也没认出来。
-class _EmptyRecognition implements RecognitionRepository {
+class _EmptyRecognition
+    with RecognitionEventsFromResult
+    implements RecognitionRepository {
   @override
   Future<RecognitionResult> recognize(
     ProcessedImage image, {
     CaptureMode mode = CaptureMode.single,
     Grade? grade,
+    TextbookEdition? textbook,
     String? sampleProblemId,
   }) async => const RecognitionResult(problems: []);
 }
 
-class _PageRecognition implements RecognitionRepository {
+class _PageRecognition
+    with RecognitionEventsFromResult
+    implements RecognitionRepository {
   _PageRecognition(this.page);
   final RecognizedPage page;
 
@@ -652,6 +660,7 @@ class _PageRecognition implements RecognitionRepository {
     ProcessedImage image, {
     CaptureMode mode = CaptureMode.single,
     Grade? grade,
+    TextbookEdition? textbook,
     String? sampleProblemId,
   }) async {
     final result = await MockRecognitionRepository(

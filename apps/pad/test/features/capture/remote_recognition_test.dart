@@ -4,11 +4,15 @@ import 'dart:typed_data';
 
 import 'package:aiclass_pad/features/capture/data/recognition_repositories.dart';
 import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
+import 'package:aiclass_pad/features/capture/domain/recognition_assembler.dart';
+import 'package:aiclass_pad/features/capture/domain/recognition_repository.dart';
 import 'package:aiclass_pad/shared/data/problem_image_store.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'recognition_stream_mock_test.dart' show sameResult;
 
 /// 按路径返回预设响应的网络层。
 class _FakeGateway implements HttpClientAdapter {
@@ -160,5 +164,26 @@ void main() {
     expect(figure.url, '/v1/files/fig_aaaa.png');
     expect(figure.localPath, isNull);
     expect(result.page, isNull);
+  });
+  test('旧 JSON → 事件 → 折叠完整一致，含配图本地路径及 page 字节；可选教材只在提供时发', () async {
+    final result = await repository.recognize(
+      image,
+      mode: CaptureMode.page,
+      textbook: TextbookEdition.bnu,
+    );
+    expect(Map.fromEntries((gateway.requests.first.data as FormData).fields), {
+      'mode': 'page',
+      'textbook': 'bnu',
+    });
+    final a = RecognitionAssembler();
+    for (final event in recognitionEventsFromResult(
+      result,
+      recognitionId: 'legacy-fixed',
+      width: image.width,
+      height: image.height,
+    )) {
+      a.apply(event);
+    }
+    sameResult(a.snapshot.toResult(), result);
   });
 }

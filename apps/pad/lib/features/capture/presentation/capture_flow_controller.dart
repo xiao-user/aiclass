@@ -8,13 +8,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/utils/clock.dart';
 import '../../../shared/data/problem_image_store.dart';
 import '../../../shared/data/profile_repository.dart';
 import '../../../shared/data/settings_providers.dart';
+import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
 import '../data/image_pipeline.dart';
 import '../data/recognition_repositories.dart';
 import '../domain/capture_models.dart';
+import '../domain/recognition_assembler.dart';
+import '../domain/recognition_event.dart';
+import '../domain/recognition_repository.dart';
+
+enum CaptureStreamStatus { reading, complete, interrupted }
+
+enum CapturePageImageStatus { ready, downloading, failed }
 
 enum CaptureStage {
   idle,
@@ -43,6 +52,17 @@ class CaptureFlowState {
     this.page,
     this.sampleProblemId,
     this.error,
+    this.streamStatus,
+    this.pageImageStatus = CapturePageImageStatus.ready,
+    this.resultEpoch = 0,
+    this.retryingPage = false,
+    this.profileId,
+    this.grade,
+    this.textbook = TextbookEdition.pep,
+    this.recognitionId,
+    this.lastSeq = 0,
+    this.pageRevision = 0,
+    this.regionsReady = false,
   });
 
   final CaptureStage stage;
@@ -59,6 +79,19 @@ class CaptureFlowState {
   final RecognizedPage? page;
   final String? sampleProblemId;
   final AppException? error;
+  final CaptureStreamStatus? streamStatus;
+  final CapturePageImageStatus pageImageStatus;
+  final int resultEpoch;
+  final bool retryingPage;
+  final String? profileId;
+  final Grade? grade;
+  final TextbookEdition textbook;
+  final String? recognitionId;
+  final int lastSeq;
+  final int pageRevision;
+  final bool regionsReady;
+  int get interruptedCount =>
+      streamStatus == CaptureStreamStatus.interrupted ? recognized.length : 0;
 
   List<Problem> get problems => [for (final r in recognized) r.problem];
 
@@ -111,6 +144,16 @@ class CaptureFlowState {
     List<RecognizedProblem>? recognized,
     RecognizedPage? page,
     AppException? error,
+    CaptureStreamStatus? streamStatus,
+    CapturePageImageStatus? pageImageStatus,
+    int? resultEpoch,
+    bool? retryingPage,
+    String? recognitionId,
+    int? lastSeq,
+    int? pageRevision,
+    bool? regionsReady,
+    bool clearPage = false,
+    bool clearStream = false,
   }) {
     return CaptureFlowState(
       stage: stage ?? this.stage,
@@ -120,9 +163,20 @@ class CaptureFlowState {
       quad: quad ?? this.quad,
       processed: processed ?? this.processed,
       recognized: recognized ?? this.recognized,
-      page: page ?? this.page,
+      page: clearPage ? null : page ?? this.page,
       sampleProblemId: sampleProblemId,
       error: error,
+      streamStatus: clearStream ? null : streamStatus ?? this.streamStatus,
+      pageImageStatus: pageImageStatus ?? this.pageImageStatus,
+      resultEpoch: resultEpoch ?? this.resultEpoch,
+      retryingPage: retryingPage ?? this.retryingPage,
+      profileId: profileId,
+      grade: grade,
+      textbook: textbook,
+      recognitionId: recognitionId ?? this.recognitionId,
+      lastSeq: lastSeq ?? this.lastSeq,
+      pageRevision: pageRevision ?? this.pageRevision,
+      regionsReady: regionsReady ?? this.regionsReady,
     );
   }
 }
@@ -155,10 +209,25 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
   PreparedImageSource? _source;
   var _sourceEpoch = 0;
   var _sourceUsers = 0;
+  final _work = _CaptureWork();
+  bool _firstPageAttempt = true;
+  RecognitionAssembler? _assembler;
+  RecognizedPage? _readyPage;
+  final _chosen = <int>{};
+  final _crops = <int, Future<RecognizedProblem?>>{};
+  bool _requestRunning = false;
 
   @override
   CaptureFlowState build() {
+    final work = _work;
+    ref.listen(
+      currentProfileProvider.select((p) => (p?.id, p?.grade, p?.textbook)),
+      (previous, next) {
+        if (previous != next) reset();
+      },
+    );
     ref.onDispose(() {
+      work.cancel();
       _source?.dispose();
       _source = null;
     });
@@ -186,7 +255,17 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
   bool _current(int generation) => ref.mounted && generation == _generation;
 
   /// 重新开始拍题。
+  void _cancelWork() {
+    _work.cancel();
+    _requestRunning = false;
+    _assembler = null;
+    _readyPage = null;
+    _chosen.clear();
+    _crops.clear();
+  }
+
   void reset() {
+    _cancelWork();
     _generation++;
     _source?.dispose();
     _source = null;
@@ -213,7 +292,9 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
     LiveDocument? live,
     int? turns,
   }) async {
+    _cancelWork();
     final generation = ++_generation;
+    final profile = ref.read(currentProfileProvider);
     _source?.dispose();
     _source = null;
     _sourceEpoch++;
@@ -227,6 +308,9 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
       mode: mode,
       source: source,
       sampleProblemId: sampleProblemId,
+      profileId: profile?.id,
+      grade: profile?.grade,
+      textbook: profile?.textbook ?? TextbookEdition.pep,
     );
     _analytics.track('capture_shot', {
       'source': source.name,
@@ -287,6 +371,8 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
     final quad = state.quad;
     if (prepared == null || quad == null) return false;
     final pipeline = ref.read(imagePipelineProvider);
+    _cancelWork();
+    _firstPageAttempt = true;
     // 重新开始：上一次矫正、识别的结果（按单题重新框之后）不能留着
     state = CaptureFlowState(
       stage: CaptureStage.processing,
@@ -295,6 +381,9 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
       prepared: prepared,
       quad: quad,
       sampleProblemId: state.sampleProblemId,
+      profileId: state.profileId,
+      grade: state.grade,
+      textbook: state.textbook,
     );
     try {
       final page = state.mode == CaptureMode.page;
@@ -359,57 +448,73 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
     }
   }
 
-  /// 识别矫正后的这张图（拍题讲题页一打开就在进行；识别失败时「重试」再调一次）。
+  /// 首次整页读取用流；这次拍题之后的重试固定走旧接口。
   Future<bool> recognize() async {
     final processed = state.processed;
-    if (processed == null || state.stage == CaptureStage.recognizing) {
+    if (processed == null || _requestRunning || state.retryingPage) {
       return false;
     }
-    final generation = _generation;
-    // await 之后不能再用 ref（页面可能已关闭），依赖先取好
+    _cancelWork();
+    final generation = ++_generation;
     final repository = ref.read(recognitionRepositoryProvider);
+    _work.cancelRepository = repository is RecognitionCancellation
+        ? (repository as RecognitionCancellation).cancelRecognition
+        : null;
     final pipeline = ref.read(imagePipelineProvider);
     final images = ref.read(problemImageStoreProvider);
     final saveImages = ref.read(preferencesProvider).saveProblemImages;
-    final grade = ref.read(currentProfileProvider)?.grade;
-    final mode = state.mode;
-    final sampleProblemId = state.sampleProblemId;
-    state = state.copyWith(stage: CaptureStage.recognizing);
-    final started = DateTime.now();
+    final analytics = _analytics;
+    final clock = ref.read(clockProvider);
+    final initial = state;
+    final streamed =
+        initial.mode == CaptureMode.page &&
+        initial.canRetake &&
+        _firstPageAttempt;
+    _firstPageAttempt = false;
+    _requestRunning = true;
+    final started = clock.now();
+    state = state.copyWith(
+      stage: CaptureStage.recognizing,
+      clearStream: !streamed,
+      streamStatus: streamed ? CaptureStreamStatus.reading : null,
+    );
+    if (streamed) {
+      return _readPage(
+        repository,
+        pipeline,
+        analytics,
+        clock,
+        started,
+        processed,
+        generation,
+      );
+    }
     try {
       final result = await repository.recognize(
         processed,
-        mode: mode,
-        grade: grade,
-        sampleProblemId: sampleProblemId,
+        mode: initial.mode,
+        grade: initial.grade,
+        textbook: initial.textbook,
+        sampleProblemId: initial.sampleProblemId,
       );
+      if (!_current(generation)) return false;
       if (result.problems.isEmpty) {
         throw const RecognitionFailedException('no problem in image');
       }
+      final page = initial.mode == CaptureMode.page
+          ? await _filterPage(result.page, pipeline)
+          : result.page;
       if (!_current(generation)) return false;
-      var page = result.page;
-      if (mode == CaptureMode.page && page != null) {
-        try {
-          final displayBytes = await pipeline.filterDocument(page.bytes);
-          page = RecognizedPage(
-            bytes: page.bytes,
-            width: page.width,
-            height: page.height,
-            displayBytes: displayBytes,
-          );
-        } catch (error, stack) {
-          // 显示增强失败不影响识别；保留网关图，题框仍然对齐。
-          _log.warning('page display filter failed', error, stack);
-        }
-      }
-      if (!_current(generation)) return false;
-      // 单题：上传的图就是这道题；整页：学生第一次选中哪道才裁哪道（见 choose）
-      final imagePath = saveImages && mode == CaptureMode.single
+      final imagePath = saveImages && initial.mode == CaptureMode.single
           ? await images.save(processed.bytes)
           : null;
       if (!_current(generation)) return false;
+      _requestRunning = false;
       state = state.copyWith(
         stage: CaptureStage.recognized,
+        clearStream: true,
+        pageImageStatus: CapturePageImageStatus.ready,
+        clearPage: page == null,
         recognized: [
           for (final r in result.problems)
             r.withProblem(
@@ -418,22 +523,13 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
         ],
         page: page,
       );
-      _analytics.track('recognition_result', {
-        'success': true,
-        'mode': mode.name,
-        'duration_ms': DateTime.now().difference(started).inMilliseconds,
-        'problem_count': result.problems.length,
-        'bank_hit': result.problems.any((p) => p.problem.bankHit),
-        'needs_review': result.problems.any((p) => p.needsReview),
-      });
+      _trackResult(analytics, clock, started, success: true);
       return true;
     } catch (error, stack) {
       _log.warning('recognition failed', error, stack);
       if (!_current(generation)) return false;
-      _analytics.track('recognition_result', {
-        'success': false,
-        'mode': mode.name,
-      });
+      _requestRunning = false;
+      _trackResult(analytics, clock, started, success: false);
       state = state.copyWith(
         stage: CaptureStage.failed,
         error: AppException.from(error),
@@ -442,9 +538,390 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
     }
   }
 
+  Future<RecognizedPage?> _filterPage(
+    RecognizedPage? page,
+    ImagePipeline pipeline,
+  ) async {
+    if (page == null) return null;
+    try {
+      final display = await pipeline.filterDocument(page.bytes);
+      return RecognizedPage(
+        bytes: page.bytes,
+        width: page.width,
+        height: page.height,
+        displayBytes: display,
+      );
+    } catch (error, stack) {
+      _log.warning('page display filter failed', error, stack);
+      return page;
+    }
+  }
+
+  void _trackResult(
+    Analytics analytics,
+    Clock clock,
+    DateTime started, {
+    required bool success,
+    bool? streamed,
+    int? firstProblemMs,
+    bool? partial,
+    bool? fallback,
+  }) {
+    analytics.track('recognition_result', {
+      'success': success,
+      'mode': state.mode.name,
+      'duration_ms': clock.now().difference(started).inMilliseconds,
+      'problem_count': state.recognized.length,
+      'bank_hit': state.recognized.any((p) => p.problem.bankHit),
+      'needs_review': state.recognized.any((p) => p.needsReview),
+      'streamed': ?streamed,
+      'first_problem_ms': ?firstProblemMs,
+      'partial': ?partial,
+      'fallback': ?fallback,
+    });
+  }
+
+  Future<bool> _readPage(
+    RecognitionRepository repository,
+    ImagePipeline pipeline,
+    Analytics analytics,
+    Clock clock,
+    DateTime started,
+    ProcessedImage processed,
+    int generation,
+  ) {
+    final assembler = RecognitionAssembler();
+    _assembler = assembler;
+    final completed = Completer<bool>();
+    _work.completed = completed;
+    var terminal = false;
+    int? firstProblemMs;
+    var fallback = false;
+    var queue = Future<void>.value();
+    void fail(Object error) {
+      if (!_current(generation) || terminal) return;
+      terminal = true;
+      _requestRunning = false;
+      final partial = state.recognized.isNotEmpty;
+      state = state.copyWith(
+        stage: partial ? state.stage : CaptureStage.failed,
+        streamStatus: partial ? CaptureStreamStatus.interrupted : null,
+        clearStream: !partial,
+        lastSeq: assembler.snapshot.lastSeq,
+        error: error is RecognitionProtocolException
+            ? ServerException(error.message, cause: error)
+            : AppException.from(error),
+      );
+      _trackResult(
+        analytics,
+        clock,
+        started,
+        success: false,
+        streamed: true,
+        firstProblemMs: firstProblemMs,
+        partial: partial,
+        fallback: fallback,
+      );
+      if (!completed.isCompleted) completed.complete(false);
+    }
+
+    Future<void> handle(RecognitionEvent event) async {
+      if (!_current(generation)) return;
+      if (event.local) {
+        // 下载完成可晚于 wire 终态，仍须匹配当前请求和底图版本。
+        if (event.recognitionId != state.recognitionId) return;
+        if (event is RecognitionPageImage &&
+            event.pageRevision == state.pageRevision) {
+          await _acceptPageImage(
+            event.page,
+            event.pageRevision,
+            pipeline,
+            generation,
+          );
+        } else if (event is RecognitionPageImageFailed &&
+            event.pageRevision == state.pageRevision &&
+            state.pageImageStatus != CapturePageImageStatus.ready) {
+          state = state.copyWith(
+            pageImageStatus: CapturePageImageStatus.failed,
+            error: state.error,
+          );
+        }
+        return;
+      }
+      if (terminal) return;
+      final previous = assembler.snapshot;
+      final s = assembler.apply(event);
+      if (identical(previous, s)) return;
+      if (event is RecognitionPage) {
+        fallback = event.recognitionId.startsWith('legacy');
+        _readyPage = null;
+        state = state.copyWith(
+          recognitionId: s.recognitionId,
+          lastSeq: s.lastSeq,
+          pageRevision: s.pageRevision,
+          clearPage: true,
+          regionsReady: false,
+          pageImageStatus: event.page == null
+              ? CapturePageImageStatus.ready
+              : CapturePageImageStatus.downloading,
+        );
+      } else if (event is RecognitionProblem) {
+        firstProblemMs ??= clock.now().difference(started).inMilliseconds;
+        state = state.copyWith(
+          stage: state.recognized.isEmpty
+              ? CaptureStage.recognized
+              : state.stage,
+          recognized: [...state.recognized, s.problems.last],
+          lastSeq: s.lastSeq,
+        );
+      } else if (event is RecognitionRegions) {
+        _applyRegions();
+      } else if (event is RecognitionDone) {
+        if (state.recognized.isEmpty) {
+          fail(const RecognitionFailedException('no problem in image'));
+          return;
+        }
+        terminal = true;
+        _requestRunning = false;
+        state = state.copyWith(
+          streamStatus: CaptureStreamStatus.complete,
+          lastSeq: s.lastSeq,
+        );
+        _trackResult(
+          analytics,
+          clock,
+          started,
+          success: true,
+          streamed: true,
+          firstProblemMs: firstProblemMs,
+          partial: false,
+          fallback: fallback,
+        );
+        if (!completed.isCompleted) completed.complete(true);
+      } else if (event is RecognitionError) {
+        fail(event.exception);
+      } else {
+        state = state.copyWith(lastSeq: s.lastSeq);
+      }
+    }
+
+    final subscription = repository
+        .recognizePage(processed, grade: state.grade, textbook: state.textbook)
+        .listen(
+          (event) {
+            queue = queue.then((_) => handle(event)).catchError((
+              Object error,
+              StackTrace stack,
+            ) {
+              fail(error);
+              // 协议错误后关闭旧流和在途网络下载。
+              if (error is RecognitionProtocolException) {
+                unawaited(_work.subscription?.cancel());
+              }
+            });
+          },
+          onError: (Object error, StackTrace stack) {
+            queue = queue.then((_) => fail(error));
+          },
+          onDone: () {
+            queue = queue.then((_) {
+              if (!terminal) {
+                fail(
+                  const NetworkException(
+                    'recognition stream ended without terminal event',
+                  ),
+                );
+              }
+            });
+          },
+        );
+    _work.subscription = subscription;
+    return completed.future;
+  }
+
+  Future<void> _acceptPageImage(
+    RecognizedPage page,
+    int revision,
+    ImagePipeline pipeline,
+    int generation,
+  ) async {
+    final filtered = await _filterPage(page, pipeline);
+    if (!_current(generation) || revision != state.pageRevision) return;
+    _readyPage = filtered;
+    _applyRegions(imageReady: true);
+  }
+
+  void _applyRegions({bool imageReady = false}) {
+    final s = _assembler?.snapshot;
+    if (s == null) return;
+    final ready =
+        imageReady || state.pageImageStatus == CapturePageImageStatus.ready;
+    final recognized = ready && s.regionsReady
+        ? [for (final p in state.recognized) p.withRegion(s.regions[p.itemId])]
+        : state.recognized;
+    state = state.copyWith(
+      recognized: recognized,
+      page: ready ? _readyPage : null,
+      pageImageStatus: ready
+          ? CapturePageImageStatus.ready
+          : state.pageImageStatus,
+      regionsReady: s.regionsReady,
+      lastSeq: s.lastSeq,
+      error: state.error,
+    );
+    if (ready && s.regionsReady) {
+      for (final index in _chosen.toList()) {
+        unawaited(choose(index));
+      }
+    }
+  }
+
+  Future<bool> retryPageImage() async {
+    final page = _assembler?.snapshot.page;
+    if (page == null ||
+        state.pageImageStatus != CapturePageImageStatus.failed) {
+      return false;
+    }
+    final generation = _generation;
+    final revision = state.pageRevision;
+    final repository = ref.read(recognitionRepositoryProvider);
+    final pipeline = ref.read(imagePipelineProvider);
+    _work.cancelRepository = repository is RecognitionCancellation
+        ? (repository as RecognitionCancellation).cancelRecognition
+        : null;
+    state = state.copyWith(
+      pageImageStatus: CapturePageImageStatus.downloading,
+      error: state.error,
+    );
+    try {
+      final downloaded = await repository.downloadPage(page);
+      if (!_current(generation) || revision != state.pageRevision) return false;
+      if (downloaded == null) {
+        throw const NetworkException('page image unavailable');
+      }
+      await _acceptPageImage(downloaded, revision, pipeline, generation);
+      return _current(generation) && revision == state.pageRevision;
+    } catch (_) {
+      if (_current(generation) && revision == state.pageRevision) {
+        state = state.copyWith(
+          pageImageStatus: CapturePageImageStatus.failed,
+          error: state.error,
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<bool> retryPage() async {
+    if (state.streamStatus != CaptureStreamStatus.interrupted ||
+        state.retryingPage ||
+        state.processed == null) {
+      return false;
+    }
+    final initial = state;
+    final repository = ref.read(recognitionRepositoryProvider);
+    final pipeline = ref.read(imagePipelineProvider);
+    final analytics = _analytics;
+    final clock = ref.read(clockProvider);
+    final started = clock.now();
+    final previousAssembler = _assembler;
+    final previousPage = _readyPage;
+    final chosen = _chosen.toSet();
+    _cancelWork();
+    _work.cancelRepository = repository is RecognitionCancellation
+        ? (repository as RecognitionCancellation).cancelRecognition
+        : null;
+    final generation = ++_generation;
+    state = state.copyWith(retryingPage: true);
+    try {
+      final result = await repository.recognize(
+        initial.processed!,
+        mode: CaptureMode.page,
+        grade: initial.grade,
+        textbook: initial.textbook,
+      );
+      if (!_current(generation)) return false;
+      if (result.problems.isEmpty) {
+        throw const RecognitionFailedException('no problem in image');
+      }
+      final page = await _filterPage(result.page, pipeline);
+      if (!_current(generation)) return false;
+      final assembler = RecognitionAssembler();
+      for (final event in recognitionEventsFromResult(
+        RecognitionResult(problems: result.problems, page: page),
+        width: initial.processed!.width,
+        height: initial.processed!.height,
+      )) {
+        assembler.apply(event);
+      }
+      _assembler = assembler;
+      _readyPage = page;
+      state = state.copyWith(
+        recognized: assembler.snapshot.toResult().problems,
+        page: page,
+        clearPage: page == null,
+        streamStatus: CaptureStreamStatus.complete,
+        retryingPage: false,
+        resultEpoch: initial.resultEpoch + 1,
+        pageImageStatus: CapturePageImageStatus.ready,
+        recognitionId: assembler.snapshot.recognitionId,
+        pageRevision: assembler.snapshot.pageRevision,
+        lastSeq: assembler.snapshot.lastSeq,
+        regionsReady: true,
+      );
+      _trackResult(
+        analytics,
+        clock,
+        started,
+        success: true,
+        streamed: false,
+        partial: false,
+        fallback: false,
+      );
+      return true;
+    } catch (error) {
+      if (!_current(generation)) return false;
+      _assembler = previousAssembler;
+      _readyPage = previousPage;
+      _chosen.addAll(chosen);
+      state = state.copyWith(
+        retryingPage: false,
+        error: AppException.from(error),
+      );
+      _trackResult(
+        analytics,
+        clock,
+        started,
+        success: false,
+        streamed: false,
+        partial: true,
+        fallback: false,
+      );
+      return false;
+    }
+  }
+
   /// 整页模式第一次选中一道题：从整页裁出这道题的图，错题本保存、复习时看；只裁一次。
   /// 返回带上图片路径的这道题（不用裁、裁失败时原样返回）。
-  Future<RecognizedProblem?> choose(int index) async {
+  Future<RecognizedProblem?> choose(int index) {
+    if (index < 0 || index >= state.recognized.length) return Future.value();
+    _chosen.add(index);
+    final existing = _crops[index];
+    if (existing != null) return existing;
+    final generation = _generation;
+    final future = _choose(index);
+    _crops[index] = future;
+    unawaited(
+      future.whenComplete(() {
+        if (_current(generation) && identical(_crops[index], future)) {
+          _crops.remove(index);
+        }
+      }),
+    );
+    return future;
+  }
+
+  Future<RecognizedProblem?> _choose(int index) async {
     if (index < 0 || index >= state.recognized.length) return null;
     final chosen = state.recognized[index];
     final pageBytes = state.pageBytes;
@@ -462,6 +939,7 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
     final images = ref.read(problemImageStoreProvider);
     try {
       final cropped = await pipeline.cropRegion(pageBytes, region);
+      if (!_current(generation)) return chosen;
       final imagePath = await images.save(cropped);
       if (!_current(generation)) return chosen;
       // 裁图的时候学生可能改了题干：在最新的这道题上带上图片路径
@@ -486,8 +964,10 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
   /// 框题页确认（[submitCrop]）时才整个换掉。
   void recropAsSingle() {
     if (state.prepared == null) return;
+    _cancelWork();
     _generation++;
     state = state.copyWith(
+      clearStream: true,
       stage: CaptureStage.ready,
       mode: CaptureMode.single,
       quad: Quad.inset(),
@@ -504,5 +984,21 @@ class CaptureFlowController extends Notifier<CaptureFlowState> {
         ..[index] = current.withProblem(current.problem.copyWith(stem: stem)),
     );
     _analytics.track('confirm_edit', {'chars': stem.length});
+  }
+}
+
+/// 捕获的生命周期句柄；dispose 中不读取 ref 或 state。
+class _CaptureWork {
+  StreamSubscription<RecognitionEvent>? subscription;
+  Completer<bool>? completed;
+  void Function()? cancelRepository;
+  void cancel() {
+    unawaited(subscription?.cancel());
+    cancelRepository?.call();
+    cancelRepository = null;
+    subscription = null;
+    final pending = completed;
+    if (pending != null && !pending.isCompleted) pending.complete(false);
+    completed = null;
   }
 }

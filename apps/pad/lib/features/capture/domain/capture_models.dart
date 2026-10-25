@@ -243,6 +243,7 @@ class ImageQuality {
 class RecognizedProblem {
   const RecognizedProblem(
     this.problem, {
+    this.itemId,
     this.label,
     this.section,
     this.region,
@@ -250,6 +251,7 @@ class RecognizedProblem {
   });
 
   final Problem problem;
+  final String? itemId;
 
   /// 印刷的题号，例如 "5"。
   final String? label;
@@ -267,11 +269,22 @@ class RecognizedProblem {
 
   RecognizedProblem withProblem(Problem value) => RecognizedProblem(
     value,
+    itemId: itemId,
     label: label,
     section: section,
     region: region,
     confidence: confidence,
   );
+
+  RecognizedProblem withRegion(Rect? value, {String? itemId}) =>
+      RecognizedProblem(
+        problem,
+        itemId: itemId ?? this.itemId,
+        label: label,
+        section: section,
+        region: value,
+        confidence: confidence,
+      );
 }
 
 /// 网关矫正后的整页图片（整页模式）。有它时，各题的 [RecognizedProblem.region] 相对于它。
