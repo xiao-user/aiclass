@@ -30,6 +30,7 @@ from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
 from .ops import RateLimiter, ReviewLog, UsageMeter
 from .practice import TAGS_FILE, HintService, PracticeService, load_blocked, load_skill_tags
+from .protocol.tutor import TutorContext
 from .recognition.engines import (
     DocumentEngine,
     FakeEngine,
@@ -194,7 +195,15 @@ def build_container(
             files=files,
             harness=harness,
             knowledge=knowledge,
-            prefetch=tutor_service.prepare if settings.prepare_plan_on_recognition else None,
+            prefetch=(
+                lambda problem, grade, textbook: tutor_service.prepare(
+                    problem, grade, TutorContext(textbook=textbook)
+                )
+            )
+            if settings.prepare_plan_on_recognition
+            else None,
+            deadline_s=settings.recognition_deadline_s,
+            classify_concurrency=settings.recognition_classify_concurrency,
         ),
         files=files,
         bank=bank,

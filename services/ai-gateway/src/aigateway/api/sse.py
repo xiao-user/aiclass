@@ -10,10 +10,16 @@ import asyncio
 import contextlib
 import json
 from collections.abc import AsyncIterator
+from typing import Any, Protocol
 
 from fastapi.responses import StreamingResponse
 
-from ..protocol.tutor import TutorEvent
+
+class SseEvent(Protocol):
+    event: str
+
+    def to_wire(self) -> dict[str, Any]: ...
+
 
 HEADERS = {
     "Cache-Control": "no-cache",
@@ -22,16 +28,16 @@ HEADERS = {
 }
 
 
-def encode(event: TutorEvent) -> bytes:
+def encode(event: SseEvent) -> bytes:
     data = json.dumps(event.to_wire(), ensure_ascii=False, separators=(",", ":"))
     return f"event: {event.event}\ndata: {data}\n\n".encode()
 
 
 async def with_heartbeat(
-    events: AsyncIterator[TutorEvent], heartbeat_s: float
+    events: AsyncIterator[SseEvent], heartbeat_s: float
 ) -> AsyncIterator[bytes]:
     iterator = aiter(events)
-    pending: asyncio.Future[TutorEvent] | None = None
+    pending: asyncio.Future[SseEvent] | None = None
     try:
         while True:
             if pending is None:
@@ -57,7 +63,7 @@ async def with_heartbeat(
                 await close()
 
 
-def sse_response(events: AsyncIterator[TutorEvent], heartbeat_s: float) -> StreamingResponse:
+def sse_response(events: AsyncIterator[SseEvent], heartbeat_s: float) -> StreamingResponse:
     return StreamingResponse(
         with_heartbeat(events, heartbeat_s), media_type="text/event-stream", headers=HEADERS
     )

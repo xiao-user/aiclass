@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import dotenv_values
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -97,6 +98,9 @@ class Settings(BaseSettings):
     # 整页被拍成侧着、倒着的，读题之前先转正（PaddleOCR 的文档方向分类，装了才有）：
     # 模型估的切题框在侧着的页上完全不可信（ai-gateway.md 6.5）
     ocr_orient_pages: bool = True
+    recognition_stream: bool = True
+    recognition_deadline_s: float = 90.0
+    recognition_classify_concurrency: int = Field(default=3, ge=1)
 
     # 备课：同一道题备过课就存起来（内存 + DATA_DIR/plans），别的学生拍到同一题直接用
     plan_cache_days: int = 30

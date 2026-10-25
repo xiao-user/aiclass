@@ -80,6 +80,7 @@ async def test_vlm_page_regions_are_refined_with_text_lines(settings):
         settings.model_copy(update={"ocr_engine": "vlm"}),
         router=ModelRouter({Tier.vision: [model]}),
         lines=FakeLineEngine(LINES),
+        orientation=FakeOrientationEngine(),
     )
     page = cv2.imencode(".png", np.full((HEIGHT, WIDTH, 3), 255, dtype=np.uint8))[1].tobytes()
 
@@ -122,3 +123,50 @@ async def test_a_sideways_page_comes_back_turned_upright_with_regions_relative_t
     first, second = (p["recognition"]["region"] for p in body["problems"])
     assert first["y"] <= 100 / HEIGHT and first["y"] + first["height"] >= 162 / HEIGHT
     assert second["y"] <= 330 / HEIGHT and second["y"] + second["height"] >= 392 / HEIGHT
+
+
+async def test_legacy_wire_bytes_and_prefetch_are_unchanged_except_textbook(
+    settings, monkeypatch, tmp_path
+):
+    from aigateway.protocol.base import Grade, TextbookEdition
+    from aigateway.recognition.layout import QuestionDraft
+
+    from ..recognition.test_service import FIRST_STEM, photo, service_for
+
+    monkeypatch.setattr("secrets.token_hex", lambda n: "a" * (2 * n))
+    calls = []
+    service = service_for(
+        tmp_path, [QuestionDraft(FIRST_STEM)], prefetch=lambda *args: calls.append(args)
+    )
+    app = create_app(settings, router=ModelRouter({}), engine=FakeEngine())
+    app.state.container.recognition = service
+    expected = (
+        '{"problems":[{"id":"prb_aaaaaaaaaaaa","subject":"math","grade":"grade8",'
+        '"type":"solve","stem":"解一元一次方程 $2x+1=7$。","options":[],"figures":[],'
+        '"knowledgePointIds":["equation"],"bankHit":false,"recognition":{"confidence":1.0}}]}'
+    ).encode()
+    async with client_for(app) as client:
+        for textbook in (None, "bnu"):
+            response = await client.post(
+                "/v1/recognitions",
+                files={"image": ("p.png", photo())},
+                data={"grade": "grade8", **({"textbook": textbook} if textbook else {})},
+            )
+            assert response.status_code == 200 and response.content == expected
+        assert len(calls) == 2 and [c[2] for c in calls] == [
+            TextbookEdition.pep,
+            TextbookEdition.bnu,
+        ]
+        assert all(c[1] == Grade.grade8 and c[0].knowledge_point_ids == [] for c in calls)
+        # 旧整页模式仍不预热；请求、响应均没有新增字段。
+        page = await client.post(
+            "/v1/recognitions",
+            files={"image": ("p.png", photo())},
+            data={"grade": "grade8", "mode": "page"},
+        )
+        assert page.content == expected and len(calls) == 2
+        service._extractor.drafts = []
+        empty = await client.post("/v1/recognitions", files={"image": ("p.png", photo())})
+        assert empty.content == b'{"problems":[]}'
+        invalid = await client.post("/v1/recognitions", files={"image": ("p.png", b"bad")})
+        assert invalid.status_code == 422 and invalid.json()["error"]["code"] == "invalid_input"

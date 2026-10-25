@@ -1,0 +1,12 @@
+event: page
+data: {"recognitionId":"rec_aaaaaaaaaaaa","seq":1,"event":"page","pageRevision":1,"width":200,"height":200}
+
+event: problem
+data: {"recognitionId":"rec_aaaaaaaaaaaa","seq":2,"event":"problem","pageRevision":1,"itemId":"rec_aaaaaaaaaaaa:0","index":0,"problem":{"id":"prb_aaaaaaaaaaaa","subject":"math","grade":"grade7","type":"solve","stem":"解一元一次方程 $2x+1=7$。 第0项","options":[],"figures":[],"knowledgePointIds":["equation"],"bankHit":false,"recognition":{"confidence":0.9}}}
+
+event: problem
+data: {"recognitionId":"rec_aaaaaaaaaaaa","seq":3,"event":"problem","pageRevision":1,"itemId":"rec_aaaaaaaaaaaa:1","index":1,"problem":{"id":"prb_aaaaaaaaaaaa","subject":"math","grade":"grade7","type":"solve","stem":"解一元一次方程 $2x+1=7$。 第1项","options":[],"figures":[],"knowledgePointIds":["equation"],"bankHit":false,"recognition":{"confidence":0.9}}}
+
+event: error
+data: {"recognitionId":"rec_aaaaaaaaaaaa","seq":4,"event":"error","code":"invalid_output","message":"识题输出不完整，请重试。","retryable":true,"stage":"read","count":2}
+

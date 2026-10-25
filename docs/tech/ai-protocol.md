@@ -21,7 +21,7 @@
 | 方法 | 路径 | 说明 | 响应 |
 |---|---|---|---|
 | POST | `/v1/recognitions` | 题目识别（multipart 上传图片） | JSON |
-| POST | `/v1/recognitions/stream` | 整页逐题识别（批次 B 设计，已确认，待实施；3.1） | SSE |
+| POST | `/v1/recognitions/stream` | 整页逐题识别（批次 B：网关已实现，客户端待实施；3.1） | SSE |
 | POST | `/v1/tutor/sessions` | 开始讲题 | SSE：第一轮 AI 回复 |
 | POST | `/v1/tutor/sessions/{sessionId}/turns` | 发送学生输入 | SSE：这一轮 AI 回复 |
 | POST | `/v1/tutor/sessions/{sessionId}/cancel` | 停止正在生成的回复 | 204 |
@@ -99,7 +99,7 @@
 - 图片内容不合规：`403`，`error.code = "content_blocked"`
 - **标准答案不下发**：命中题库时，答案只留在网关内部，用于引导和校验
 
-### 3.1 整页流式识题（批次 B 设计，已确认，待实施）
+### 3.1 整页流式识题（批次 B：网关已实现，客户端待实施）
 
 新增 `POST /v1/recognitions/stream`，仅用于整页，响应为 SSE。第 3 节的 `POST /v1/recognitions` 仅增加可选表单字段 `textbook`，其余请求、响应、空结果、错误和执行行为全部保留；单题、示例题、旧客户端与回退继续走旧接口。以下是目标协议，不代表当前已实现。
 

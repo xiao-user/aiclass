@@ -9,21 +9,23 @@ import logging
 import re
 import secrets
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from ..bank import QuestionBank
 from ..content import KnowledgePoint
 from ..education.policy import LEARNING_RULES, student_content
 from ..harness import Harness, Trace
 from ..harness.models.base import ChatMessage, ModelUnavailableError, Tier
+from ..harness.objects import ItemDone, ObjectDone
 from ..harness.runtime import SkillError
 from ..harness.skill import Skill
-from ..protocol.base import Grade
+from ..protocol.base import Grade, TextbookEdition
 from ..protocol.problem import (
     PageImage,
     Problem,
@@ -34,8 +36,17 @@ from ..protocol.problem import (
     Region,
 )
 from ..protocol.problem import ProblemFigure as Figure
+from ..protocol.recognition import (
+    DoneEvent,
+    ErrorEvent,
+    PageEvent,
+    ProblemEvent,
+    RecognitionEvent,
+    RegionItem,
+    RegionsEvent,
+)
 from .engines.base import DocumentEngine, EngineUnavailableError, LineEngine, OrientationEngine
-from .engines.vlm import READ_SKILL, ReadInput, drafts_from_read
+from .engines.vlm import READ_SKILL, ReadInput, ReadQuestion, ReadResult, drafts_from_read
 from .files import FileStore
 from .imaging import crop, data_url, decode, encode_jpeg, encode_png, limit, upright
 from .layout import Extraction, QuestionDraft, TextLine
@@ -51,6 +62,41 @@ MAX_SIDE = {"single": 2048, "page": 3000}
 # 转错比不转更糟（正着的页被转成倒着的），所以只在把握大时才转
 ORIENT_MIN_CONFIDENCE = 0.8
 ORIENT_TIMEOUT_S = 5.0
+
+
+@dataclass
+class _ReadPage:
+    image: np.ndarray
+    rectified: bool
+
+
+@dataclass
+class _ReadFinished:
+    pass
+
+
+@dataclass
+class _StreamState:
+    recognition_id: str
+    started: float
+    seq: int = 0
+    count: int = 0
+    revision: int = 0
+    stage: Literal["read", "regions", "internal"] = "read"
+    page: _ReadPage | None = None
+    prefetched: bool = False
+
+    def fields(self) -> dict:
+        # 在最外层真正交出帧时才提交序号，逾期被拦下的帧不占号。
+        return {"recognition_id": self.recognition_id, "seq": self.seq + 1}
+
+    def log(self, phase: str) -> None:
+        log.info(
+            "recognition_id=%s elapsed_s=%.3f phase=%s",
+            self.recognition_id,
+            time.perf_counter() - self.started,
+            phase,
+        )
 
 
 class Extractor(Protocol):
@@ -131,6 +177,64 @@ class VlmExtractor:
             else:
                 reading.cancel()  # 一道题都没读出来，要换引擎了，用不着文字行
         return Extraction(drafts, image, turned, self.name)
+
+    async def stream_extract(
+        self, image: np.ndarray
+    ) -> AsyncIterator[_ReadPage | QuestionDraft | _ReadFinished | Extraction]:
+        """逐项转写；全部题到齐后才校准。文字行任务由这一层拥有并回收。"""
+        turned = False
+        if self._orientation is not None:
+            image, turned = await self._upright(image)
+        yield _ReadPage(image, turned)
+        reading = (
+            asyncio.create_task(self._read_lines(image), name="recognition-lines")
+            if self._lines is not None
+            else None
+        )
+        drafts: list[QuestionDraft] = []
+        processed = 0
+        final: dict | None = None
+        height, width = image.shape[:2]
+        try:
+            async with aclosing(
+                self._harness.stream_object(
+                    READ_SKILL,
+                    ReadInput(data_url(image), "page"),
+                    stream_items={"questions"},
+                    trace=Trace("recognition.read"),
+                )
+            ) as stream:
+                async for event in stream:
+                    if isinstance(event, ItemDone) and event.key == "questions":
+                        try:
+                            question = ReadQuestion.model_validate(event.value)
+                        except ValidationError as error:
+                            raise SkillError("invalid recognition item") from error
+                        if event.index != processed:
+                            raise SkillError("missing recognition item")
+                        processed += 1
+                        converted = drafts_from_read(
+                            ReadResult(questions=[question]), width, height
+                        )
+                        if converted:
+                            drafts.extend(converted)
+                            yield converted[0]
+                    elif isinstance(event, ObjectDone):
+                        final = event.value
+            if (
+                final is None
+                or not isinstance(final.get("questions"), list)
+                or processed != len(final["questions"])
+            ):
+                raise SkillError("incomplete recognition output")
+            yield _ReadFinished()
+            if reading is not None and drafts:
+                drafts = self._refine(drafts, await self._wait_for(reading), width, height)
+            yield Extraction(drafts, image, turned, self.name)
+        finally:
+            if reading is not None:
+                reading.cancel()
+                await asyncio.gather(reading, return_exceptions=True)
 
     async def _upright(self, image: np.ndarray) -> tuple[np.ndarray, bool]:
         """侧着、倒着的整页转正。返回（图，有没有转过）。"""
@@ -310,7 +414,9 @@ class RecognitionService:
         files: FileStore,
         harness: Harness,
         knowledge: Sequence[KnowledgePoint],
-        prefetch: Callable[[Problem, Grade], object] | None = None,
+        prefetch: Callable[[Problem, Grade, TextbookEdition], object] | None = None,
+        deadline_s: float = 90.0,
+        classify_concurrency: int = 3,
     ) -> None:
         self._extractor = extractor
         self._bank = bank
@@ -320,9 +426,16 @@ class RecognitionService:
         self._knowledge_ids = {p.id for p in self._knowledge}
         # 识到单独一道题时通知讲题服务预热备课（ai-gateway.md 5.8）
         self._prefetch = prefetch
+        self._deadline_s = deadline_s
+        self._classify_concurrency = max(1, classify_concurrency)
 
     async def recognize(
-        self, data: bytes, *, mode: Mode, grade: Grade | None = None
+        self,
+        data: bytes,
+        *,
+        mode: Mode,
+        grade: Grade | None = None,
+        textbook: TextbookEdition = TextbookEdition.pep,
     ) -> RecognitionResponse:
         image = limit(decode(data), MAX_SIDE[mode])
         extraction = await self._extractor.extract(image, mode=mode)
@@ -349,7 +462,7 @@ class RecognitionService:
             and mode == "single"
             and len(problems) == 1
         ):
-            self._prefetch(problems[0], grade)
+            self._prefetch(problems[0], grade, textbook)
         # 命中题库的知识点已校对；未命中题的分类与后台备课并行，按原位置回填。
         missing = [i for i, problem in enumerate(problems) if not problem.bank_hit]
         knowledge = await self._classify([drafts[i].stem for i in missing])
@@ -357,10 +470,271 @@ class RecognitionService:
             problems[index] = problems[index].model_copy(update={"knowledge_point_ids": ids})
         return RecognitionResponse(problems=problems, page=page_info)
 
+    async def recognize_stream(
+        self,
+        image: np.ndarray,
+        *,
+        grade: Grade | None = None,
+        textbook: TextbookEdition = TextbookEdition.pep,
+        started: float | None = None,
+    ) -> AsyncIterator[RecognitionEvent]:
+        """已解码图片的整页流；路由在 SSE 响应头之前解码。"""
+        state = _StreamState(
+            f"rec_{secrets.token_hex(6)}", started if started is not None else time.perf_counter()
+        )
+        deadline = asyncio.get_running_loop().time() + max(
+            0, self._deadline_s - (time.perf_counter() - state.started)
+        )
+        try:
+            async with aclosing(
+                self._stream_page(limit(image, MAX_SIDE["page"]), grade, textbook, state)
+            ) as stream:
+                while True:
+                    try:
+                        async with asyncio.timeout_at(deadline):
+                            event = await anext(stream)
+                    except StopAsyncIteration:
+                        break
+                    # 同步裁图/框计算期间无法调度 timeout 回调，交出每帧前再查绝对期限。
+                    if asyncio.get_running_loop().time() >= deadline:
+                        raise TimeoutError
+                    state.seq = event.seq
+                    if event.event == "problem":
+                        state.count += 1
+                        if state.count == 1:
+                            state.log("first_problem_sent")
+                    elif event.event == "regions":
+                        state.log("regions_sent")
+                    elif event.event == "done":
+                        state.log("done")
+                    yield event
+                    if event.event == "done":
+                        return
+        except (asyncio.CancelledError, GeneratorExit):
+            state.log("cancelled")
+            raise
+        except Exception as error:
+            state.log("error")
+            if isinstance(error, SkillError):
+                code, message = "invalid_output", "识题输出不完整，请重试。"
+            elif isinstance(error, ModelUnavailableError | EngineUnavailableError):
+                code, message = "engine_unavailable", "识题引擎暂不可用，请稍后重试。"
+            elif isinstance(error, TimeoutError):
+                code, message = "timeout", "识题超时，请重试。"
+            else:
+                code, message = "recognition_failed", "识题失败，请重新拍摄。"
+                log.exception("recognition_id=%s recognition failed", state.recognition_id)
+            yield ErrorEvent(
+                **state.fields(),
+                code=code,
+                message=message,
+                retryable=code != "recognition_failed",
+                stage=state.stage,
+                count=state.count,
+            )
+
+    async def _stream_page(
+        self,
+        image: np.ndarray,
+        grade: Grade | None,
+        textbook: TextbookEdition,
+        state: _StreamState,
+    ) -> AsyncIterator[RecognitionEvent]:
+        extractor = self._extractor
+        fallback = None
+        if isinstance(extractor, AutoExtractor):
+            fallback = extractor._fallback
+            extractor = extractor._primary
+        if extractor is None:
+            if fallback is None:
+                raise EngineUnavailableError("no recognition engine available")
+            extractor, fallback = fallback, None
+        try:
+            async with aclosing(
+                self._stream_attempt(extractor, image, grade, textbook, state)
+            ) as stream:
+                async for event in stream:
+                    yield event
+            if state.count or fallback is None:
+                return
+        except Exception:
+            if state.count or fallback is None:
+                raise
+            # 总期限由外层统一控制；取消不是 Exception，不会启动兜底。
+            log.info("recognition_id=%s trying layout fallback", state.recognition_id)
+        if time.perf_counter() - state.started >= self._deadline_s:
+            raise TimeoutError
+        state.stage = "read"
+        async with aclosing(
+            self._stream_attempt(fallback, image, grade, textbook, state)
+        ) as stream:
+            async for event in stream:
+                yield event
+
+    async def _extract_stream(
+        self, extractor: Extractor, image: np.ndarray
+    ) -> AsyncIterator[_ReadPage | QuestionDraft | _ReadFinished | Extraction]:
+        if isinstance(extractor, VlmExtractor):
+            async with aclosing(extractor.stream_extract(image)) as stream:
+                async for event in stream:
+                    yield event
+        else:
+            result = await extractor.extract(image, mode="page")
+            yield _ReadPage(result.page, result.rectified)
+            for draft in result.drafts:
+                yield draft
+            yield _ReadFinished()
+            yield result
+
+    async def _stream_attempt(
+        self,
+        extractor: Extractor,
+        image: np.ndarray,
+        grade: Grade | None,
+        textbook: TextbookEdition,
+        state: _StreamState,
+    ) -> AsyncIterator[RecognitionEvent]:
+        semaphore = asyncio.Semaphore(self._classify_concurrency)
+        tasks: list[asyncio.Task[RecognizedProblem]] = []
+        pending: asyncio.Task | None = None
+        extraction: Extraction | None = None
+        page: np.ndarray | None = None
+        sent = 0
+
+        async def classify(problem: RecognizedProblem, stem: str) -> RecognizedProblem:
+            if problem.bank_hit:
+                return problem
+            async with semaphore:
+                ids = (await self._classify([stem]))[0]
+            return problem.model_copy(update={"knowledge_point_ids": ids})
+
+        async with aclosing(self._extract_stream(extractor, image)) as stream:
+            try:
+                reading = True
+                while reading or sent < len(tasks):
+                    if reading and pending is None:
+                        pending = asyncio.create_task(anext(stream), name="recognition-read")
+                    waiting = {pending} if pending is not None else set()
+                    if sent < len(tasks):
+                        waiting.add(tasks[sent])
+                    await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
+                    if pending is not None and pending.done():
+                        finished, pending = pending, None
+                        try:
+                            item = finished.result()
+                        except StopAsyncIteration:
+                            reading = False
+                        else:
+                            if isinstance(item, _ReadPage):
+                                page = item.image
+                                state.log("orientation_completed")
+                                previous = state.page
+                                if (
+                                    previous is None
+                                    or previous.rectified != item.rectified
+                                    or not np.array_equal(previous.image, page)
+                                ):
+                                    state.revision += 1
+                                    state.page = item
+                                    height, width = page.shape[:2]
+                                    page_info = None
+                                    if item.rectified:
+                                        file_id = self._files.save(
+                                            encode_jpeg(page), prefix="pg", suffix="jpg"
+                                        )
+                                        page_info = PageImage(
+                                            url=FileStore.url(file_id), width=width, height=height
+                                        )
+                                    yield PageEvent(
+                                        **state.fields(),
+                                        page_revision=state.revision,
+                                        page=page_info,
+                                        width=width,
+                                        height=height,
+                                    )
+                            elif isinstance(item, QuestionDraft):
+                                assert page is not None
+                                if not tasks:
+                                    state.log("first_item_closed")
+                                state.stage = "internal"
+                                problem = self._to_problem(
+                                    item, page, grade, [], include_region=False
+                                )
+                                state.stage = "read"
+                                if not state.prefetched:
+                                    state.prefetched = True
+                                    if self._prefetch is not None and grade is not None:
+                                        try:
+                                            self._prefetch(problem, grade, textbook)
+                                            state.log("prefetch_registered")
+                                        except Exception:
+                                            log.exception(
+                                                "recognition_id=%s prefetch failed",
+                                                state.recognition_id,
+                                            )
+                                tasks.append(
+                                    asyncio.create_task(
+                                        classify(problem, item.stem), name="recognition-classify"
+                                    )
+                                )
+                            elif isinstance(item, _ReadFinished):
+                                state.stage = "regions"
+                                state.log("read_finished")
+                            else:
+                                extraction = item
+                    while sent < len(tasks) and tasks[sent].done():
+                        try:
+                            problem = tasks[sent].result()
+                        except Exception:
+                            state.stage = "internal"
+                            raise
+                        index = state.count
+                        sent += 1
+                        yield ProblemEvent(
+                            **state.fields(),
+                            page_revision=state.revision,
+                            item_id=f"{state.recognition_id}:{index}",
+                            index=index,
+                            problem=problem,
+                        )
+                if extraction is None or len(extraction.drafts) != sent:
+                    raise SkillError("incomplete recognition regions")
+                # 0 题时把兜底决定留给上一层，不提前交出成功终态。
+                if (
+                    not sent
+                    and isinstance(self._extractor, AutoExtractor)
+                    and extractor is self._extractor._primary
+                    and self._extractor._fallback is not None
+                ):
+                    return
+                yield RegionsEvent(
+                    **state.fields(),
+                    page_revision=state.revision,
+                    items=[
+                        RegionItem(
+                            item_id=f"{state.recognition_id}:{i}",
+                            index=i,
+                            region=_region(draft, extraction.page),
+                        )
+                        for i, draft in enumerate(extraction.drafts)
+                    ],
+                )
+                yield DoneEvent(**state.fields(), count=state.count)
+            finally:
+                owned = [*tasks, *([pending] if pending is not None else [])]
+                for task in owned:
+                    task.cancel()
+                await asyncio.gather(*owned, return_exceptions=True)
+
     def _to_problem(
-        self, draft: QuestionDraft, page: np.ndarray, grade: Grade | None, knowledge: list[str]
+        self,
+        draft: QuestionDraft,
+        page: np.ndarray,
+        grade: Grade | None,
+        knowledge: list[str],
+        *,
+        include_region: bool = True,
     ) -> RecognizedProblem:
-        height, width = page.shape[:2]
         figures = [
             Figure(
                 id=f"fig{i + 1}",
@@ -370,15 +744,7 @@ class RecognitionService:
             )
             for i, box in enumerate(draft.figure_boxes)
         ]
-        region = None
-        if draft.bbox is not None:
-            x0, y0, x1, y1 = draft.bbox
-            region = Region(
-                x=_clamp(x0 / width),
-                y=_clamp(y0 / height),
-                width=_clamp((x1 - x0) / width),
-                height=_clamp((y1 - y0) / height),
-            )
+        region = _region(draft, page) if include_region else None
         info = RecognitionInfo(
             label=draft.label, section=draft.section, region=region, confidence=draft.confidence
         )
@@ -430,6 +796,19 @@ class RecognitionService:
             if any(len(w) >= 3 and w in stem for w in words):
                 found.append(point.id)
         return found[:3]
+
+
+def _region(draft: QuestionDraft, page: np.ndarray) -> Region | None:
+    if draft.bbox is None:
+        return None
+    height, width = page.shape[:2]
+    x0, y0, x1, y1 = draft.bbox
+    return Region(
+        x=_clamp(x0 / width),
+        y=_clamp(y0 / height),
+        width=_clamp((x1 - x0) / width),
+        height=_clamp((y1 - y0) / height),
+    )
 
 
 def _clamp(value: float) -> float:

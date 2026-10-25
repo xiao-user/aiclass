@@ -109,7 +109,7 @@ async def test_single_prefetch_starts_before_classification_finishes(tmp_path):
         assert not completed.is_set()
         release.set()
 
-    def prefetch(problem, grade):
+    def prefetch(problem, grade, textbook):
         assert not completed.is_set()
         assert grade == Grade.grade8
         assert problem.knowledge_point_ids == []
@@ -211,7 +211,7 @@ async def test_prefetch_conditions_are_unchanged(tmp_path, bank_hit, mode, count
     service = service_for(
         tmp_path,
         [QuestionDraft(stem) for _ in range(count)],
-        prefetch=lambda problem, grade: calls.append((problem, grade)),
+        prefetch=lambda problem, grade, textbook: calls.append((problem, grade)),
     )
     await service.recognize(photo(), mode=mode, grade=grade)
     assert len(calls) == expected
