@@ -1,14 +1,18 @@
+import 'package:aiclass_pad/core/error/app_exception.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/l10n/generated/app_localizations.dart';
+import 'package:aiclass_pad/l10n/labels.dart';
 import 'package:aiclass_pad/shared/feedback/feedback_providers.dart';
 import 'package:aiclass_pad/shared/ink/ink_controller.dart';
 import 'package:aiclass_pad/shared/ink/ink_models.dart';
+import 'package:aiclass_pad/shared/ink/ink_reading.dart';
 import 'package:aiclass_pad/shared/ink/ink_surface.dart';
 import 'package:aiclass_pad/shared/ink/scratchpad_layer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_ink_reader.dart';
 import '../../support/recording_feedback.dart';
 
 /// 草稿纸：内容区左下角的悬浮按钮 + 点开的近全屏半透明弹层（docs/product/features/tutor.md「草稿纸」）。
@@ -18,12 +22,16 @@ void main() {
   late RecordingFeedback recording;
   late InkController controller;
   late List<bool> changes;
+  late FakeInkReader reader;
+  late List<InkReading> reads;
   var taps = 0;
 
   setUp(() {
     recording = RecordingFeedback();
     controller = InkController();
     changes = [];
+    reader = FakeInkReader();
+    reads = [];
     taps = 0;
   });
 
@@ -53,14 +61,19 @@ void main() {
     bool disableAnimations = false,
     Widget? child,
     Widget Function(Widget layer)? around,
+    bool canRead = false,
+    Size windowSize = size,
   }) async {
     tester.view
-      ..physicalSize = size
+      ..physicalSize = windowSize
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appFeedbackProvider.overrideWithValue(recording.feedback)],
+        overrides: [
+          appFeedbackProvider.overrideWithValue(recording.feedback),
+          inkReaderProvider.overrideWithValue(reader),
+        ],
         child: MaterialApp(
           theme: AppTheme.light(),
           locale: const Locale('zh', 'CN'),
@@ -80,6 +93,7 @@ void main() {
             changes: changes,
             margin: margin,
             around: around,
+            onRead: canRead ? reads.add : null,
             child: child ?? content(),
           ),
         ),
@@ -130,7 +144,9 @@ void main() {
       expect(find.text('收起'), findsOneWidget);
     });
 
-    testWidgets('工具栏在弹层的左下角（按钮原来的位置）：「收起」在最左，没有标题行', (tester) async {
+    testWidgets('工具托盘在弹层底部那一行（按钮原来的位置）：「收起」在最左，托盘在剩下的宽度里居中，没有标题行', (
+      tester,
+    ) async {
       await pump(tester);
       final fab = fabRect(tester);
       await tester.tap(find.byType(AppFab));
@@ -139,13 +155,24 @@ void main() {
       final panel = panelRect(tester);
       final canvas = tester.getRect(find.byType(InkSurface));
       final collapse = tester.getRect(find.text('收起'));
-      final eraser = tester.getRect(
-        find.byWidgetPredicate((w) => w is AppIconButton && w.tooltip == '橡皮'),
+      final collapseButton = tester.getRect(
+        find.widgetWithText(AppButton, '收起'),
       );
+      final tray = tester.getRect(find.byType(AppToolTray));
       expect(canvas.top, panel.top, reason: '顶上整块是书写区，没有标题行盖住下面的题');
       expect(collapse.top, greaterThanOrEqualTo(canvas.bottom));
-      expect(eraser.top, greaterThanOrEqualTo(canvas.bottom));
-      expect(collapse.left, lessThan(eraser.left));
+      expect(
+        tray.top,
+        greaterThanOrEqualTo(canvas.bottom),
+        reason: '托盘在书写区下面的一行里，不盖在原生画布上',
+      );
+      expect(tray.bottom, lessThanOrEqualTo(panel.bottom));
+      expect(collapseButton.right, lessThanOrEqualTo(tray.left));
+      expect(
+        tray.center.dx,
+        closeTo((collapseButton.right + panel.right - AppSpacing.s) / 2, 0.5),
+        reason: '在「收起」右边剩下的宽度里居中',
+      );
       expect(collapse.left - panel.left, lessThan(AppSizes.buttonLarge));
       expect(panel.bottom - collapse.bottom, lessThan(AppSizes.buttonLarge));
       expect(fab.overlaps(collapse), isTrue, reason: '「收起」就在手指刚点过的地方：再点一下回去');
@@ -300,6 +327,284 @@ void main() {
     });
   });
 
+  group('识别（草稿纸识别，docs/product/features/tutor.md）', () {
+    /// 写一笔，让草稿纸不是空的。
+    void write() => controller.commitStroke('s${controller.strokes.length}', [
+      const InkPoint(100, 100, 0.5),
+      const InkPoint(200, 100, 0.5),
+    ]);
+
+    Finder readButton() => find.widgetWithText(AppButton, '识别');
+    bool enabled(WidgetTester tester) =>
+        tester.widget<AppButton>(readButton()).onPressed != null;
+
+    testWidgets('页面没给地方放文字：没有「识别」', (tester) async {
+      await pump(tester, open: true);
+      expect(find.text('识别'), findsNothing);
+      expect(find.byType(AppToolTray), findsOneWidget);
+    });
+
+    testWidgets('页面给了地方：工具行最右边多一个「识别」；托盘在「收起」和「识别」之间居中', (tester) async {
+      await pump(tester, open: true, canRead: true);
+      final collapse = tester.getRect(find.widgetWithText(AppButton, '收起'));
+      final read = tester.getRect(readButton());
+      final tray = tester.getRect(find.byType(AppToolTray));
+      final panel = panelRect(tester);
+
+      expect(read.right, panel.right - AppSpacing.s, reason: '在工具行的最右端');
+      expect(collapse.right, lessThanOrEqualTo(tray.left));
+      expect(tray.right, lessThanOrEqualTo(read.left));
+      expect(
+        tray.center.dx,
+        closeTo((collapse.right + read.left) / 2, 0.5),
+        reason: '在两个按钮之间居中',
+      );
+      expect(read.center.dy, closeTo(collapse.center.dy, 0.5));
+    });
+
+    testWidgets('草稿纸是空的：不可点；写了字就可以点', (tester) async {
+      await pump(tester, open: true, canRead: true);
+      expect(enabled(tester), isFalse);
+
+      write();
+      await tester.pump();
+      expect(enabled(tester), isTrue);
+    });
+
+    testWidgets('点了才识别：读点下去那一刻的笔迹，成功后文字交给页面、草稿纸收起', (tester) async {
+      await pump(tester, open: true, canRead: true);
+      write();
+      await tester.pump();
+      expect(reader.requests, isEmpty, reason: '写字不会触发上传');
+
+      await tester.tap(readButton());
+      await tester.pumpAndSettle();
+
+      expect(reader.requests, hasLength(1));
+      expect(reads, hasLength(1));
+      expect(reads.single.result, 'x=2');
+      expect(changes, [false], reason: '页面收到文字后草稿纸收起');
+      expect(find.byType(AppFloatingPanel), findsNothing);
+      expect(controller.strokes, hasLength(1), reason: '笔迹还在');
+    });
+
+    testWidgets('识别中：按钮转圈、不能再点；草稿纸仍可继续写', (tester) async {
+      reader.hold = true;
+      await pump(tester, open: true, canRead: true);
+      write();
+      await tester.pump();
+
+      await tester.tap(readButton());
+      await tester.pump();
+      expect(enabled(tester), isFalse);
+      expect(
+        tester.widget<AppButton>(readButton()).loading,
+        isTrue,
+        reason: '转圈',
+      );
+      await tester.tap(readButton(), warnIfMissed: false);
+      await tester.pump();
+      expect(reader.requests, hasLength(1), reason: '再点没有第二次请求');
+
+      write();
+      await tester.pump();
+      expect(controller.strokes, hasLength(2), reason: '识别中还能写字');
+
+      reader.release();
+      await tester.pumpAndSettle();
+      expect(reads, hasLength(1));
+    });
+
+    testWidgets('识别中读屏读「正在识别草稿」：宽窗转圈时按钮里的字是透明的，读屏只会念「加载中」', (tester) async {
+      final semantics = tester.ensureSemantics();
+      reader.hold = true;
+      await pump(tester, open: true, canRead: true);
+      write();
+      await tester.pump();
+      expect(find.bySemanticsLabel('识别'), findsOneWidget);
+
+      await tester.tap(readButton());
+      await tester.pump();
+      expect(find.bySemanticsLabel('正在识别草稿'), findsOneWidget);
+      expect(find.bySemanticsLabel('识别'), findsNothing);
+      expect(find.bySemanticsLabel('加载中'), findsNothing);
+
+      // 识别完（没认出来），按钮回到「识别」
+      reader.answer = null;
+      reader.release();
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('识别'), findsOneWidget);
+      expect(find.bySemanticsLabel('正在识别草稿'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('识别中读屏读「正在识别草稿」：窄窗只有图标，读屏和提示都换成这句', (tester) async {
+      final semantics = tester.ensureSemantics();
+      reader.hold = true;
+      await pump(
+        tester,
+        open: true,
+        canRead: true,
+        windowSize: const Size(420, 700),
+      );
+      write();
+      await tester.pump();
+      Finder iconButton(String label) => find.byWidgetPredicate(
+        (widget) => widget is AppIconButton && widget.tooltip == label,
+      );
+      expect(find.bySemanticsLabel('识别'), findsOneWidget);
+
+      await tester.tap(iconButton('识别'));
+      await tester.pump();
+      expect(iconButton('识别'), findsNothing);
+      expect(find.bySemanticsLabel('正在识别草稿'), findsOneWidget);
+      expect(find.bySemanticsLabel('识别'), findsNothing);
+
+      reader.release();
+      await tester.pumpAndSettle();
+      semantics.dispose();
+    });
+
+    testWidgets('没认出来：提示，笔迹和草稿纸都不动，可以再点', (tester) async {
+      reader.answer = null;
+      await pump(tester, open: true, canRead: true);
+      write();
+      await tester.pump();
+
+      await tester.tap(readButton());
+      await tester.pumpAndSettle();
+
+      expect(find.text('没认出来，字写大一点、清楚一点再试一次'), findsOneWidget);
+      expect(reads, isEmpty);
+      expect(changes, isEmpty, reason: '草稿纸没有收起');
+      expect(find.byType(AppFloatingPanel), findsOneWidget);
+      expect(enabled(tester), isTrue);
+    });
+
+    testWidgets('网络或服务出错：按错误类型提示，笔迹不动，可以再点', (tester) async {
+      reader.error = const NetworkException('offline');
+      await pump(tester, open: true, canRead: true);
+      write();
+      await tester.pump();
+
+      await tester.tap(readButton());
+      await tester.pumpAndSettle();
+
+      final l10n = await AppLocalizations.delegate.load(
+        const Locale('zh', 'CN'),
+      );
+      expect(
+        find.text(l10n.errorMessage(const NetworkException('offline'))),
+        findsOneWidget,
+      );
+      expect(reads, isEmpty);
+      expect(find.byType(AppFloatingPanel), findsOneWidget);
+      expect(enabled(tester), isTrue);
+    });
+
+    testWidgets('识别途中点「收起」：这次识别取消，结果丢掉，不提示', (tester) async {
+      reader.hold = true;
+      await pump(tester, open: true, canRead: true);
+      write();
+      await tester.pump();
+      await tester.tap(readButton());
+      await tester.pump();
+
+      await tester.tap(find.text('收起'));
+      await tester.pumpAndSettle();
+      expect(reader.requests.single.isCancelled, isTrue);
+
+      reader.release();
+      await tester.pumpAndSettle();
+      expect(reads, isEmpty);
+      expect(find.text('没认出来，字写大一点、清楚一点再试一次'), findsNothing);
+    });
+
+    testWidgets('识别途中换了一张纸：取消，结果不会写到别的题', (tester) async {
+      reader.hold = true;
+      await pump(tester, open: true, canRead: true);
+      write();
+      await tester.pump();
+      await tester.tap(readButton());
+      await tester.pump();
+
+      final other = InkController();
+      addTearDown(other.dispose);
+      final first = controller;
+      controller = other;
+      await pump(tester, open: true, canRead: true);
+      controller = first;
+
+      expect(reader.requests.single.isCancelled, isTrue);
+      reader.release();
+      await tester.pumpAndSettle();
+      expect(reads, isEmpty);
+    });
+
+    testWidgets('识别途中页面不再收文字（比如这道题讲完了）：取消', (tester) async {
+      reader.hold = true;
+      await pump(tester, open: true, canRead: true);
+      write();
+      await tester.pump();
+      await tester.tap(readButton());
+      await tester.pump();
+
+      await pump(tester, open: true);
+      expect(reader.requests.single.isCancelled, isTrue);
+      expect(find.text('识别'), findsNothing);
+      reader.release();
+      await tester.pumpAndSettle();
+      expect(reads, isEmpty);
+    });
+
+    testWidgets('识别途中离开页面：取消', (tester) async {
+      reader.hold = true;
+      await pump(tester, open: true, canRead: true);
+      write();
+      await tester.pump();
+      await tester.tap(readButton());
+      await tester.pump();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(reader.requests.single.isCancelled, isTrue);
+      reader.release();
+      await tester.pumpAndSettle();
+      expect(reads, isEmpty);
+    });
+
+    testWidgets('专注区：识别没有声音和触感', (tester) async {
+      await pump(tester, open: true, canRead: true);
+      write();
+      await tester.pump();
+      await tester.tap(readButton());
+      await tester.pumpAndSettle();
+
+      expect(reads, hasLength(1));
+      expect(recording.player.played, isEmpty);
+      expect(recording.haptics.performed, isEmpty);
+    });
+
+    testWidgets('窄窗：只留图标（读屏和提示仍是「识别」），按钮不占字', (tester) async {
+      await pump(
+        tester,
+        open: true,
+        canRead: true,
+        windowSize: const Size(420, 700),
+      );
+      expect(find.text('识别'), findsNothing);
+      final button = find.byWidgetPredicate(
+        (widget) => widget is AppIconButton && widget.tooltip == '识别',
+      );
+      expect(button, findsOneWidget);
+
+      write();
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(reads, hasLength(1));
+    });
+  });
+
   testWidgets('页面结构换了（旋转、窗口尺寸切换）：这一层重建后，开着的还是开着', (tester) async {
     final wide = ValueNotifier(true);
     addTearDown(wide.dispose);
@@ -331,6 +636,7 @@ class _Host extends StatefulWidget {
     required this.margin,
     required this.child,
     this.around,
+    this.onRead,
   });
 
   final InkController controller;
@@ -339,6 +645,7 @@ class _Host extends StatefulWidget {
   final EdgeInsets margin;
   final Widget child;
   final Widget Function(Widget layer)? around;
+  final ValueChanged<InkReading>? onRead;
 
   @override
   State<_Host> createState() => _HostState();
@@ -357,6 +664,7 @@ class _HostState extends State<_Host> {
         setState(() => _open = open);
       },
       margin: widget.margin,
+      onRead: widget.onRead,
       child: widget.child,
     );
     return widget.around?.call(layer) ?? layer;

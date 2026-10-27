@@ -214,6 +214,7 @@
 | `optionTileMinWidth` | 150 | 一排等宽的选项块里每块的最小宽度（讲题输入区的短选项） |
 | `primaryActionMaxWidth` | 360 | 页面里只有一个主按钮、居中摆放时的最大宽度（引导的欢迎页、完成页） |
 | `graphPanelWidth` | 380 | 知识图谱横屏时右边详情面板的宽度 |
+| `toolTrayHeight` / `toolTrayPeek` / `toolTrayRaise` / `toolTrayToolWidth` / `toolTrayButton` | 72 / 46 / 12 / 56 / 40 | 手写工具托盘的高 / 没选中的工具探出浮条底边多少 / 选中的工具比其他工具再抬高多少 / 每件工具的触控宽度 / 托盘里圆形图标按钮的视觉直径（触控仍是 `minTouchTarget` 48）。工具图自己的大小是图的原始逻辑尺寸，约 34 × 67 |
 | `fabClearance` | 96 | 左下角悬浮按钮（草稿纸：高 56 + 离下边的页边距）占的位置：它下面的长列表、对话、题目卡的底部留这么多空（替换原来的底部内边距），最后一行不会被它盖住 |
 | 弹窗宽度 | 480 / 640 | 确认类 / 表单类 |
 | `hubTopBarHeight` / `hubDockHeight` | 72 / 76 | 枢纽页顶带高度（不含安全区）/ 坞的高度（图标方块 + 小字，没有底板） |
@@ -327,6 +328,7 @@
 | `AppSelect<T>` | 通用单选下拉：传 `label`、`value`、`items`（`AppSelectItem<T>`）、`onChanged`；显示当前值与 Central 下拉箭头，弹出菜单用对勾标记当前项，支持可空值、禁用、键盘与读屏。默认触发器复用 `AppChip`，可用 `triggerBuilder` 复用所在界面的现有控件；图谱直接复用 `HubPill.graphFilter`，不另定颜色、圆角、尺寸或固定宽度。最小触控高 48，文字随字号缩放；图谱年级和地图 / 列表共用 |
 | `AppFab` | 悬浮操作按钮：`.extended`（图标 + 文字，高 56）、`.large`（80 见方）、`.small`（附属操作，如"回到最新"，48 见方）：品牌蓝实心，悬浮时带轻阴影。`.quiet`（图标 + 文字，高 56）：浅品牌底 + 品牌色字 + 轻阴影，**不抢主按钮**，用在"随时可以点开、但不是这一屏要做的事"的悬浮入口（草稿纸）；不放声音和触感 |
 | `AppColorSwatch` | 圆形色块选择（草稿纸的笔色），选中的变大并带品牌色描边；触控 48，要给读屏用的文字标签 |
+| `AppToolTray` / `AppTrayTool` / `AppTrayButton` | 手写工具托盘（草稿纸、手写提问共用，规格见 [tutor.md「手写工具托盘」](features/tutor.md)）：高 `toolTrayHeight`（72）的药丸形浮条，`AppForuiOverlays.surface` 底色 + 轻阴影，不描边。`leading` 放撤销 / 重做，`tools` 放 `AppTrayTool`（工具图的顶端朝上、底部被浮条下沿裁掉；选中的比其他的高 `toolTrayRaise`（12），弹簧 `snappy`，「减少动态效果」时直接到位；触控 `toolTrayToolWidth`（56）宽 × 整条高；读屏读作按钮 + 已选中），`trailing` 放笔色、清空等。`AppTrayButton` 是托盘里的圆形浅灰图标按钮（视觉 40、触控 48，`onPressed` 为空时变淡）。放不下时浮条内部横向滚动，不换行、不缩小。不放声音和触感（专注区） |
 
 ### 3.2 弹窗、面板、提示条
 

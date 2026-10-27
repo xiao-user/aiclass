@@ -45,7 +45,7 @@ apps/pad/
 │   ├── shared/                   跨功能共享的业务模块
 │   │   ├── domain/               题目、知识点、学生档案、家长设置、偏好设置
 │   │   ├── data/                 档案、设置、家长 PIN、知识点目录、题目图片存储
-│   │   ├── ink/                  手写画布（草稿纸、手写提问）
+│   │   ├── ink/                  手写画布（草稿纸、手写提问）、草稿纸识别（InkReader：笔迹 → 文字）
 │   │   ├── feedback/             声音与触感：播放器实现（audioplayers）、读设置的 appFeedbackProvider
 │   │   ├── eye_care/             护眼计时与提醒浮层、每日时长
 │   │   ├── demo/                 示例题与讲题脚本的加载

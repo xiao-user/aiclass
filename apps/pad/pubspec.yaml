@@ -87,6 +87,7 @@ flutter:
     - assets/art/home/
     - assets/art/mistakes/
     - assets/art/me/
+    - assets/ink/
     - assets/navigation/
     - assets/data/
     - assets/data/textbooks/

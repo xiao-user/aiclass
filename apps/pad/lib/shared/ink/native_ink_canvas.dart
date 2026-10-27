@@ -75,7 +75,8 @@ class _NativeInkCanvasState extends State<NativeInkCanvas> {
         _palette == null ||
         _palette!.primary != palette.primary ||
         _palette!.blue != palette.blue ||
-        _palette!.red != palette.red;
+        _palette!.red != palette.red ||
+        _palette!.paper != palette.paper;
     if (changed) {
       // 第一次显示，或深浅色主题切换：按新配色重新下发全部笔迹
       _palette = palette;
@@ -145,7 +146,10 @@ class _NativeInkCanvasState extends State<NativeInkCanvas> {
       unawaited(
         c.tool == InkTool.eraser
             ? _native.setEraser()
-            : _native.setPen(color: palette.resolve(c.color), width: c.width),
+            : _native.setPen(
+                color: palette.resolve(c.color, c.brush),
+                width: c.width,
+              ),
       );
     }
     if (force || c.stylusOnly != _stylusOnly) {
@@ -156,7 +160,7 @@ class _NativeInkCanvasState extends State<NativeInkCanvas> {
 
   InkStrokeData _toData(InkStroke stroke) => InkStrokeData(
     id: stroke.id,
-    color: _palette!.resolve(stroke.color).toARGB32(),
+    color: _palette!.resolve(stroke.color, stroke.brush).toARGB32(),
     width: stroke.width,
     points: Float64List.fromList([
       for (final p in stroke.points) ...[p.x, p.y, p.pressure],

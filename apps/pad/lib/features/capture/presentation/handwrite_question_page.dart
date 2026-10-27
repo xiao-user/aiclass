@@ -10,7 +10,7 @@ import '../../../l10n/l10n.dart';
 import '../../../shared/ink/ink_canvas.dart';
 import '../../../shared/ink/ink_controller.dart';
 import '../../../shared/ink/ink_surface.dart';
-import '../../../shared/ink/ink_toolbar.dart';
+import '../../../shared/ink/ink_tool_tray.dart';
 import '../domain/capture_models.dart';
 import 'capture_flow_controller.dart';
 
@@ -107,8 +107,6 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
               children: [
                 Text(l10n.handwriteHint, style: context.textStyles.bodyLarge),
                 const SizedBox(height: AppSpacing.m),
-                InkToolbar(controller: _ink),
-                const SizedBox(height: AppSpacing.s),
                 Expanded(
                   child: ClipRSuperellipse(
                     borderRadius: AppRadii.card,
@@ -119,6 +117,9 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
                     ),
                   ),
                 ),
+                const SizedBox(height: AppSpacing.l),
+                // 工具托盘在画布下面，和草稿纸共用同一个
+                Center(child: InkToolTray(controller: _ink)),
               ],
             ),
           ),

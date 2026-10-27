@@ -16,6 +16,7 @@ import '../../../shared/data/skill_catalog.dart';
 import '../../../shared/domain/problem.dart';
 import '../../../shared/history/conversation_store.dart';
 import '../../../shared/ink/ink_controller.dart';
+import '../../../shared/ink/ink_reading.dart';
 import '../../../shared/ink/scratchpad_layer.dart';
 import '../../mistakes/mistakes.dart';
 import '../../practice/practice.dart' hide NextStepBlock;
@@ -210,6 +211,7 @@ class _AskPageState extends ConsumerState<AskPage> {
           ),
         TutorInputBar(
           key: const ValueKey('ask-composer'),
+          textController: _input,
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.l,
             AppSpacing.l,
@@ -317,6 +319,8 @@ class _AskPageState extends ConsumerState<AskPage> {
         open: _scratchOpen,
         onOpenChanged: (open) => setState(() => _scratchOpen = open),
         margin: const EdgeInsets.all(AppSpacing.l),
+        // 识别出来的字放进底部输入框（对话结束后它是「问新问题」的框）
+        onRead: (reading) => readIntoInput(context, _input, reading),
         child: AppContentScaffold(
           title: Text(l10n.askTitle),
           leading: back,

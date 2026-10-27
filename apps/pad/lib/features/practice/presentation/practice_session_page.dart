@@ -13,6 +13,7 @@ import '../../../shared/data/skill_catalog.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
 import '../../../shared/ink/ink_controller.dart';
+import '../../../shared/ink/ink_reading.dart';
 import '../../../shared/ink/scratchpad_layer.dart';
 import '../../../shared/widgets/problem_view.dart';
 import '../../graph/graph.dart';
@@ -86,6 +87,18 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     );
   }
 
+  /// 草稿纸「识别」：把草稿的最后一行放进作答框。输入框把程序改的字也当输入报出来
+  /// （[_onAnswerChanged]），和键盘输入走同一条路，「检查」随之可点；
+  /// 只是填进去让学生核对，点「检查」才判分（docs/product/features/tutor.md「草稿纸识别」）。
+  void _readIntoAnswer(InkReading reading) {
+    putText(_text, reading.result);
+    showAppToast(
+      context,
+      context.l10n.inkReadToAnswer,
+      icon: AppIcons.handwrite,
+    );
+  }
+
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
     await _flow.submit();
@@ -127,6 +140,9 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
         ),
       );
       await sessions.save(session);
+      // 练习里写的草稿带去讲题页：那里的草稿纸一打开就是这些笔迹，不用重写
+      final strokes = _scratch.strokes;
+      if (strokes.isNotEmpty) await sessions.saveScratch(session.id, strokes);
       if (!mounted) return;
       await context.push(AppRoutes.tutor(session.id));
       if (!mounted) return;
@@ -392,6 +408,7 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
             scratch: _scratch,
             scratchOpen: _scratchOpen,
             onScratchOpenChanged: (open) => setState(() => _scratchOpen = open),
+            onScratchRead: _readIntoAnswer,
             text: _text,
             focus: _focus,
             onSelect: (key) =>
@@ -499,6 +516,7 @@ class _ActiveView extends StatelessWidget {
     required this.scratch,
     required this.scratchOpen,
     required this.onScratchOpenChanged,
+    required this.onScratchRead,
     required this.text,
     required this.focus,
     required this.onSelect,
@@ -521,6 +539,9 @@ class _ActiveView extends StatelessWidget {
   final InkController scratch;
   final bool scratchOpen;
   final ValueChanged<bool> onScratchOpenChanged;
+
+  /// 草稿纸「识别」出文字后放进作答框；选择题没有作答框、判分后作答框锁定，那时不出现「识别」。
+  final ValueChanged<InkReading> onScratchRead;
   final TextEditingController text;
   final FocusNode focus;
   final ValueChanged<String> onSelect;
@@ -775,6 +796,7 @@ class _ActiveView extends StatelessWidget {
               open: scratchOpen,
               onOpenChanged: onScratchOpenChanged,
               margin: margin,
+              onRead: isChoice || locked ? null : onScratchRead,
               child: Padding(padding: margin, child: content),
             ),
           ),

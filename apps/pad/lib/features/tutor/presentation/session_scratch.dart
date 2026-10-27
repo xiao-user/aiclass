@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+
 import '../../../shared/ink/ink_controller.dart';
 import '../domain/tutor_repositories.dart';
 
@@ -16,6 +18,10 @@ class SessionScratch {
   final TutorSessionRepository _store;
   final String sessionId;
   final controller = InkController();
+
+  /// 这次讲题输入框里还没发出去的字：草稿纸「识别」把文字放进这里
+  /// （docs/product/features/tutor.md「草稿纸识别」）。拍题讲题页每道题各一个，切题时各题的输入保留。
+  final draft = TextEditingController();
   Timer? _saveTimer;
   bool _disposed = false;
 
@@ -37,5 +43,6 @@ class SessionScratch {
     if (_saveTimer?.isActive ?? false) _save();
     _saveTimer?.cancel();
     controller.dispose();
+    draft.dispose();
   }
 }

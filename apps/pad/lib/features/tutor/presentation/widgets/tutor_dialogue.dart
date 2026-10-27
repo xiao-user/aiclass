@@ -90,6 +90,7 @@ class TutorFooter extends ConsumerWidget {
     this.compactInput = false,
     this.inputPadding = const EdgeInsets.all(AppSpacing.l),
     this.inputMaxHeight,
+    this.textController,
   });
 
   final String sessionId;
@@ -109,6 +110,9 @@ class TutorFooter extends ConsumerWidget {
   final bool compactInput;
   final EdgeInsetsGeometry inputPadding;
   final double? inputMaxHeight;
+
+  /// 输入框里的字由外层持有：草稿纸「识别」要往里放文字（[TutorInputBar.textController]）。
+  final TextEditingController? textController;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -173,6 +177,7 @@ class TutorFooter extends ConsumerWidget {
           endedPanel!
         else if (!unavailable)
           TutorInputBar(
+            textController: textController,
             padding: padding.copyWith(bottom: 0),
             maxHeight: inputMaxHeight == null
                 ? null

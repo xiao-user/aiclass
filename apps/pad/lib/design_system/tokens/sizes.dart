@@ -101,6 +101,20 @@ abstract final class AppSizes {
   /// 的底部要留出这么多空（替换原来的底部内边距），免得最后一行被盖住。
   static const double fabClearance = 96;
 
+  /// 手写工具托盘（`AppToolTray`，草稿纸与手写提问共用）：浮条的高；它加上离弹层下边的 8 dp，
+  /// 正好落在 [fabClearance] 给草稿纸按钮留的位置里。
+  static const double toolTrayHeight = 72;
+
+  /// 托盘里没选中的工具探出浮条多少（工具图的上半截）；选中的再多出 [toolTrayRaise]。
+  static const double toolTrayPeek = 46;
+  static const double toolTrayRaise = 12;
+
+  /// 每件工具的触控宽度（高是整条浮条）。
+  static const double toolTrayToolWidth = 56;
+
+  /// 托盘里圆形图标按钮的视觉直径（触控区域补足到 [minTouchTarget]）。
+  static const double toolTrayButton = 40;
+
   /// 共用弥散背景最大解码宽度，避免大屏上无意义放大解码。
   static const int hubBackdropDecodeMax = 1920;
 

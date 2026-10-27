@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/ink/ink_reading.dart';
 import '../../../shared/ink/scratchpad_layer.dart';
 import '../data/tutor_providers.dart';
 import 'session_scratch.dart';
@@ -122,6 +123,7 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
     // 对话区底下的提示条和输入区（讲完了是结束卡）
     Widget footer({double? maxHeight}) => TutorFooter(
       sessionId: widget.sessionId,
+      textController: _scratch.draft,
       inputMaxHeight: maxHeight,
       inputPadding: wide
           ? const EdgeInsets.only(top: AppSpacing.l)
@@ -153,6 +155,10 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
       onOpenChanged: (open) => setState(() => _scratchOpen = open),
       // 内容区自己的页边距（题目卡、对话区都留 16）
       margin: const EdgeInsets.all(AppSpacing.l),
+      // 讲完以后没有输入区，草稿也就没处放
+      onRead: outcome == null
+          ? (reading) => readIntoInput(context, _scratch.draft, reading)
+          : null,
       child: child,
     );
 

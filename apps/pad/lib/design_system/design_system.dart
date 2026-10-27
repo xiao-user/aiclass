@@ -68,6 +68,7 @@ export 'widgets/app_segmented.dart';
 export 'widgets/app_select.dart';
 export 'widgets/app_text_field.dart';
 export 'widgets/app_toast.dart';
+export 'widgets/app_tool_tray.dart';
 export 'widgets/busy_overlay.dart';
 export 'widgets/choice_tile.dart';
 export 'widgets/feedback_bar.dart';

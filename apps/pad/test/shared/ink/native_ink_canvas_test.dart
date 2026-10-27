@@ -152,6 +152,99 @@ void main() {
     expect((toNative.single.arguments as Map)['value'], isTrue);
   }, variant: ios);
 
+  /// 铅笔是 Dart 这边的笔触（更细、颜色向纸色靠近的实色），原生那边没有新工具：
+  /// 仍然是 `setTool(pen, 颜色, 粗细)`（docs/tech/native-ink.md「铅笔」）。
+  group('铅笔', () {
+    Map<Object?, Object?> lastTool() =>
+        toNative.lastWhere((c) => c.method == 'setTool').arguments as Map;
+    double luminance(Object? argb) => Color(argb! as int).computeLuminance();
+
+    testWidgets('选铅笔：对原生仍是 pen 工具，颜色是更浅的实色、粗细 2；换回笔就恢复', (tester) async {
+      final controller = await pumpCanvas(tester);
+      final pen = Map.of(lastTool());
+      expect(pen['tool'], 'pen');
+      expect(pen['width'], 3.0);
+
+      controller.selectTool(InkTool.pencil);
+      await tester.pump();
+      final pencil = lastTool();
+      expect(pencil['tool'], 'pen', reason: '原生没有铅笔这个工具');
+      expect(pencil['width'], 2.0);
+      expect(pencil['color'], isNot(pen['color']));
+      expect(Color(pencil['color']! as int).a, 1, reason: '实色，不用透明度');
+      expect(luminance(pencil['color']), greaterThan(luminance(pen['color'])));
+
+      controller.selectTool(InkTool.pen);
+      await tester.pump();
+      expect(lastTool(), pen);
+    }, variant: ios);
+
+    testWidgets('选铅笔再换笔色：新颜色也按铅笔调浅', (tester) async {
+      final controller = await pumpCanvas(tester);
+      controller.selectTool(InkTool.pencil);
+      await tester.pump();
+      final black = lastTool();
+      controller.selectColor(InkColor.red);
+      await tester.pump();
+      final red = lastTool();
+      expect(red['tool'], 'pen');
+      expect(red['width'], 2.0);
+      expect(red['color'], isNot(black['color']));
+      expect(controller.tool, InkTool.pencil);
+    }, variant: ios);
+
+    testWidgets('原生写完一笔时选的是铅笔：记成铅笔、粗细 2；清空再撤销，重新下发的还是铅笔的颜色和粗细', (tester) async {
+      final controller = await pumpCanvas(tester);
+      controller.selectTool(InkTool.pencil);
+      await tester.pump();
+      final pencilColor = lastTool()['color'];
+      toNative.clear();
+
+      await fromNative(tester, 'strokeFinished', {'stroke': strokeMap('n1')});
+      expect(controller.strokes.single.brush, InkBrush.pencil);
+      expect(controller.strokes.single.width, 2);
+      expect(toNative, isEmpty, reason: '笔迹本来就在原生画布上');
+
+      controller.clear();
+      await tester.pump();
+      controller.undo();
+      await tester.pump();
+      final added = toNative.lastWhere((c) => c.method == 'addStroke');
+      final stroke = (added.arguments as Map)['stroke'] as Map;
+      expect(stroke['color'], pencilColor);
+      expect(stroke['width'], 2.0);
+    }, variant: ios);
+
+    testWidgets('载入存档里的铅笔笔迹：下发的颜色比同色的笔浅、粗细 2', (tester) async {
+      await pumpCanvas(
+        tester,
+        strokes: const [
+          InkStroke(
+            id: 'pen',
+            points: [InkPoint(1, 1, 0.5)],
+            color: InkColor.primary,
+            width: 3,
+          ),
+          InkStroke(
+            id: 'pencil',
+            points: [InkPoint(1, 5, 0.5)],
+            color: InkColor.primary,
+            width: 2,
+            brush: InkBrush.pencil,
+          ),
+        ],
+      );
+      final sent = ((toNative.first.arguments as Map)['strokes'] as List)
+          .cast<Map<Object?, Object?>>();
+      expect(sent.map((s) => s['id']), ['pen', 'pencil']);
+      expect(sent[1]['width'], 2.0);
+      expect(
+        luminance(sent[1]['color']),
+        greaterThan(luminance(sent[0]['color'])),
+      );
+    }, variant: ios);
+  });
+
   group('InkSurface', () {
     const pluginChannel = MethodChannel('native_ink');
 

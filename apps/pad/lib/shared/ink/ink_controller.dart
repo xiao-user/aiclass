@@ -18,12 +18,14 @@ class InkController extends ChangeNotifier {
 
   List<InkPoint>? _activePoints;
   InkColor _activeColor = InkColor.primary;
-  double _activeWidth = 3;
+  InkBrush _activeBrush = InkBrush.pen;
   int _revision = 0;
+
+  /// 最近用过的写字笔触：切到橡皮再选笔色时，回到它（而不是总回到笔）。
+  InkBrush _brush = InkBrush.pen;
 
   InkTool tool = InkTool.pen;
   InkColor color = InkColor.primary;
-  double width = 3;
 
   /// 只接受笔输入（防手掌误触）。检测到笔之后自动开启，学生也可以手动关闭。
   bool stylusOnly = false;
@@ -41,13 +43,20 @@ class InkController extends ChangeNotifier {
   bool get canRedo => _redo.isNotEmpty;
   bool get stylusDetected => _stylusDetected;
 
+  /// 现在写字用的笔触：选着橡皮时是橡皮之前用的那支。
+  InkBrush get brush => _brush;
+
+  /// 现在写字用的基础粗细，由笔触决定。
+  double get width => _brush.width;
+
   InkStroke? get activeStroke => _activePoints == null
       ? null
       : InkStroke(
           id: 'active',
           points: _activePoints!,
           color: _activeColor,
-          width: _activeWidth,
+          width: _activeBrush.width,
+          brush: _activeBrush,
         );
 
   bool accepts(PointerDeviceKind kind) {
@@ -69,12 +78,15 @@ class InkController extends ChangeNotifier {
 
   void selectTool(InkTool value) {
     tool = value;
+    final brush = value.brush;
+    if (brush != null) _brush = brush;
     notifyListeners();
   }
 
+  /// 选笔色：正在用橡皮时回到上一支写字的笔（笔或铅笔）。
   void selectColor(InkColor value) {
     color = value;
-    tool = InkTool.pen;
+    tool = _brush.tool;
     notifyListeners();
   }
 
@@ -84,7 +96,7 @@ class InkController extends ChangeNotifier {
       return;
     }
     _activeColor = color;
-    _activeWidth = width;
+    _activeBrush = _brush;
     _activePoints = [InkPoint(position.dx, position.dy, pressure)];
     notifyListeners();
   }
@@ -111,18 +123,20 @@ class InkController extends ChangeNotifier {
       id: newId(),
       points: List.unmodifiable(points),
       color: _activeColor,
-      width: _activeWidth,
+      width: _activeBrush.width,
+      brush: _activeBrush,
     );
     _apply(_AddStroke(stroke));
   }
 
-  /// 原生画布写完了一笔：按当前的颜色和粗细记入笔迹，可以撤销（docs/tech/native-ink.md）。
+  /// 原生画布写完了一笔：按当前的颜色和笔触记入笔迹，可以撤销（docs/tech/native-ink.md）。
   InkStroke commitStroke(String id, List<InkPoint> points) {
     final stroke = InkStroke(
       id: id,
       points: List.unmodifiable(points),
       color: color,
-      width: width,
+      width: _brush.width,
+      brush: _brush,
     );
     _apply(_AddStroke(stroke));
     return stroke;

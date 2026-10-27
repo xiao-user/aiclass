@@ -898,6 +898,24 @@ abstract class AppLocalizations {
   /// **'识别'**
   String get handwriteRecognize;
 
+  /// No description provided for @inkTools.
+  ///
+  /// In zh, this message translates to:
+  /// **'书写工具'**
+  String get inkTools;
+
+  /// No description provided for @inkPen.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔'**
+  String get inkPen;
+
+  /// No description provided for @inkPencil.
+  ///
+  /// In zh, this message translates to:
+  /// **'铅笔'**
+  String get inkPencil;
+
   /// No description provided for @inkColorDefault.
   ///
   /// In zh, this message translates to:
@@ -943,7 +961,7 @@ abstract class AppLocalizations {
   /// No description provided for @inkClearConfirmTitle.
   ///
   /// In zh, this message translates to:
-  /// **'清空草稿纸？'**
+  /// **'清空所有笔迹？'**
   String get inkClearConfirmTitle;
 
   /// No description provided for @inkStylusOnly.
@@ -957,6 +975,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'草稿纸'**
   String get inkScratchpad;
+
+  /// No description provided for @inkRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别'**
+  String get inkRead;
+
+  /// No description provided for @inkReadBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在识别草稿'**
+  String get inkReadBusy;
+
+  /// No description provided for @inkReadUnreadable.
+  ///
+  /// In zh, this message translates to:
+  /// **'没认出来，字写大一点、清楚一点再试一次'**
+  String get inkReadUnreadable;
+
+  /// No description provided for @inkReadToAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'已把最后一行写进答案，核对后点「检查」'**
+  String get inkReadToAnswer;
+
+  /// No description provided for @inkReadToInput.
+  ///
+  /// In zh, this message translates to:
+  /// **'已写进输入框，核对后再发送'**
+  String get inkReadToInput;
 
   /// No description provided for @problemFigureLabel.
   ///

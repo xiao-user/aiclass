@@ -431,6 +431,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get handwriteRecognize => '识别';
 
   @override
+  String get inkTools => '书写工具';
+
+  @override
+  String get inkPen => '笔';
+
+  @override
+  String get inkPencil => '铅笔';
+
+  @override
   String get inkColorDefault => '黑色';
 
   @override
@@ -452,13 +461,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inkClear => '清空';
 
   @override
-  String get inkClearConfirmTitle => '清空草稿纸？';
+  String get inkClearConfirmTitle => '清空所有笔迹？';
 
   @override
   String get inkStylusOnly => '只用笔书写';
 
   @override
   String get inkScratchpad => '草稿纸';
+
+  @override
+  String get inkRead => '识别';
+
+  @override
+  String get inkReadBusy => '正在识别草稿';
+
+  @override
+  String get inkReadUnreadable => '没认出来，字写大一点、清楚一点再试一次';
+
+  @override
+  String get inkReadToAnswer => '已把最后一行写进答案，核对后点「检查」';
+
+  @override
+  String get inkReadToInput => '已写进输入框，核对后再发送';
 
   @override
   String get problemFigureLabel => '题目配图';

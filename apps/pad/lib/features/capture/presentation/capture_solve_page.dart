@@ -13,6 +13,7 @@ import '../../../core/utils/clock.dart';
 import '../../../core/utils/ids.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/ink/ink_reading.dart';
 import '../../../shared/ink/scratchpad_layer.dart';
 import '../../mistakes/mistakes.dart';
 import '../../review/review.dart';
@@ -490,6 +491,7 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
           return _FooterPane(
             key: ValueKey('footer-$index-${_sessionIds[index]}'),
             sessionId: _sessionIds[index]!,
+            textController: _scratches[index]?.draft,
             streamStatus: next == null ? flow.streamStatus : null,
             count: problems.length,
             retryingPage: flow.retryingPage,
@@ -522,6 +524,14 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       onOpenChanged: (open) => setState(() => _scratchOpen = open),
       // 内容区自己的页边距
       margin: const EdgeInsets.all(AppSpacing.l),
+      // 识别出来的字放进这道题自己的输入框；这道题讲完 / 结束了就没有输入框
+      onRead: recognized && activeId != null && activeOpen
+          ? (reading) {
+              final scratch = _scratches[selected];
+              if (scratch == null) return;
+              readIntoInput(context, scratch.draft, reading);
+            }
+          : null,
       child: child,
     );
 
@@ -972,6 +982,7 @@ class _FooterPane extends StatelessWidget {
   const _FooterPane({
     super.key,
     required this.sessionId,
+    required this.textController,
     required this.nextLabel,
     required this.streamStatus,
     required this.count,
@@ -985,6 +996,7 @@ class _FooterPane extends StatelessWidget {
   });
 
   final String sessionId;
+  final TextEditingController? textController;
   final String? nextLabel;
   final CaptureStreamStatus? streamStatus;
   final int count;
@@ -1000,6 +1012,7 @@ class _FooterPane extends StatelessWidget {
   Widget build(BuildContext context) {
     return TutorFooter(
       sessionId: sessionId,
+      textController: textController,
       compactInput: true,
       onHome: onHome,
       onNextProblem: onNext,

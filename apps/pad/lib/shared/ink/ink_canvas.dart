@@ -36,6 +36,25 @@ class InkCanvas extends StatefulWidget {
     required Size size,
   }) => renderImage(strokes, size: size, palette: InkPalette.recognition);
 
+  /// 把草稿渲染成「读字」用的图：只取有笔迹的那一块（[InkReadingFrame]），白底，
+  /// 配色同 [renderForRecognition]；没有笔迹时为空。草稿纸识别用（docs/product/features/tutor.md）。
+  static Future<ui.Image?> renderForReading(List<InkStroke> strokes) async {
+    final frame = InkReadingFrame.of(strokes);
+    if (frame == null) return null;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..scale(frame.scale)
+      ..translate(-frame.rect.left, -frame.rect.top)
+      ..drawRect(frame.rect, Paint()..color = const Color(0xFFFFFFFF));
+    for (final stroke in strokes) {
+      _paintStroke(canvas, stroke, InkPalette.recognition);
+    }
+    return recorder.endRecording().toImage(
+      frame.pixels.width,
+      frame.pixels.height,
+    );
+  }
+
   /// 把笔迹渲染成 PNG。
   static Future<ui.Image> renderImage(
     List<InkStroke> strokes, {
@@ -140,12 +159,76 @@ class _InkCanvasState extends State<InkCanvas> {
   }
 }
 
+/// 交给识别读字的那一块：所有笔点的外接矩形四周留一点边，以及渲染时的放大倍数。
+///
+/// 只要字，不要整张画布的空白：图小了识别更快更准。笔迹小时放大（最多 3 倍），
+/// 整块太大时缩小到长边不超过 [maxLongEdge] 像素，结果在网关圈选转写的大小上限以内
+/// （解码后 ≤ 2 MB、≤ 4 百万像素，docs/tech/ai-protocol.md）。
+@immutable
+class InkReadingFrame {
+  const InkReadingFrame(this.rect, this.scale);
+
+  /// 笔迹四周留的边（画布坐标，dp）。
+  static const padding = 24.0;
+
+  /// 太小的一块（只写了个 `x=2`）也撑到这么大，免得图只有一条缝。
+  static const minSize = Size(160, 96);
+
+  /// 放大到长边大约这么多像素最好读；小字最多放大 3 倍。
+  static const targetLongEdge = 1200.0;
+  static const maxScale = 3.0;
+  static const maxLongEdge = 1600.0;
+
+  /// 在画布坐标里要渲染的矩形。
+  final Rect rect;
+
+  /// 画布坐标到像素的倍数。
+  final double scale;
+
+  /// 渲染出的图的像素大小。
+  ({int width, int height}) get pixels => (
+    width: (rect.width * scale).ceil(),
+    height: (rect.height * scale).ceil(),
+  );
+
+  /// 没有笔点时为空。
+  static InkReadingFrame? of(List<InkStroke> strokes) {
+    var left = double.infinity;
+    var top = double.infinity;
+    var right = double.negativeInfinity;
+    var bottom = double.negativeInfinity;
+    for (final stroke in strokes) {
+      for (final p in stroke.points) {
+        if (p.x < left) left = p.x;
+        if (p.x > right) right = p.x;
+        if (p.y < top) top = p.y;
+        if (p.y > bottom) bottom = p.y;
+      }
+    }
+    if (left > right) return null;
+    final ink = Rect.fromLTRB(left, top, right, bottom).inflate(padding);
+    final width = ink.width < minSize.width ? minSize.width : ink.width;
+    final height = ink.height < minSize.height ? minSize.height : ink.height;
+    final rect = Rect.fromCenter(
+      center: ink.center,
+      width: width,
+      height: height,
+    );
+    final longEdge = width > height ? width : height;
+    var scale = (targetLongEdge / longEdge).clamp(1.0, maxScale);
+    if (longEdge * scale > maxLongEdge) scale = maxLongEdge / longEdge;
+    return InkReadingFrame(rect, scale);
+  }
+}
+
 /// 笔迹颜色随主题变化。
 class InkPalette {
   const InkPalette({
     required this.primary,
     required this.blue,
     required this.red,
+    required this.paper,
+    this.softensBrushes = true,
   });
 
   factory InkPalette.of(BuildContext context) {
@@ -154,30 +237,44 @@ class InkPalette {
       primary: colors.inkBlack,
       blue: colors.inkBlue,
       red: colors.inkRed,
+      paper: colors.paper,
     );
   }
 
-  /// 导出给识别用的固定配色，不随主题变化。
+  /// 导出给识别用的固定配色，不随主题变化；铅笔和笔一样深（识别要高对比）。
   static const recognition = InkPalette(
     primary: Color(0xFF000000),
     blue: Color(0xFF1F4FD0),
     red: Color(0xFFC62828),
+    paper: Color(0xFFFFFFFF),
+    softensBrushes: false,
   );
 
   final Color primary;
   final Color blue;
   final Color red;
 
-  Color resolve(InkColor color) => switch (color) {
-    InkColor.primary => primary,
-    InkColor.blue => blue,
-    InkColor.red => red,
-  };
+  /// 纸色：铅笔的颜色向它靠近（[InkBrush.softness]）。
+  final Color paper;
+
+  /// 铅笔是否比笔浅。导出识别图时关掉。
+  final bool softensBrushes;
+
+  /// [color] 在 [brush] 下的实色：笔是原色，铅笔向纸色靠近 [InkBrush.softness]。
+  Color resolve(InkColor color, [InkBrush brush = InkBrush.pen]) {
+    final base = switch (color) {
+      InkColor.primary => primary,
+      InkColor.blue => blue,
+      InkColor.red => red,
+    };
+    final softness = softensBrushes ? brush.softness : 0.0;
+    return softness == 0 ? base : Color.lerp(base, paper, softness)!;
+  }
 }
 
 void _paintStroke(Canvas canvas, InkStroke stroke, InkPalette palette) {
   final paint = Paint()
-    ..color = palette.resolve(stroke.color)
+    ..color = palette.resolve(stroke.color, stroke.brush)
     ..strokeCap = StrokeCap.round
     ..style = PaintingStyle.stroke
     ..isAntiAlias = true;

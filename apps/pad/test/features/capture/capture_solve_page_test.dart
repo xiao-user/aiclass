@@ -27,6 +27,8 @@ import 'package:aiclass_pad/shared/domain/app_preferences.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:aiclass_pad/shared/ink/ink_controller.dart';
+import 'package:aiclass_pad/shared/ink/ink_models.dart';
+import 'package:aiclass_pad/shared/ink/ink_reading.dart';
 import 'package:aiclass_pad/shared/ink/scratchpad_layer.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -35,6 +37,7 @@ import 'package:image/image.dart' as img;
 
 import '../../helpers.dart';
 import '../../support/app_harness.dart';
+import '../../support/fake_ink_reader.dart';
 
 /// 拍题讲题页（capture.md「拍题讲题页」）：拍完直接进来的一个页面——上面是题号条，左边是矫正后的整页和
 /// 题框，右边是识别结果和讲题。识别、讲题都用假的（识别马上有结果、AI 只说测试推送的话），
@@ -85,6 +88,7 @@ void main() {
     RecognitionRepository? recognition,
     bool begin = true,
     bool started = true,
+    List<Override> overrides = const [],
   }) async {
     final h = AppHarness(tester);
     await h.start(
@@ -93,6 +97,7 @@ void main() {
         documentsDirectoryProvider.overrideWith((ref) async => documents),
         recognitionRepositoryProvider.overrideWithValue(recognition ?? mock()),
         tutorRepositoryProvider.overrideWithValue(tutor),
+        ...overrides,
       ],
     );
     if (begin) {
@@ -472,6 +477,107 @@ void main() {
       await h.settle(8);
       expect(ink(), same(one));
       await h.finish();
+    });
+
+    group('识别（草稿纸识别，tutor.md「草稿纸识别」）', () {
+      late FakeInkReader reader;
+
+      setUp(() => reader = FakeInkReader(text: '\$2x=4\$\n\$x=2\$'));
+
+      Future<AppHarness> openWithReader(WidgetTester tester) => open(
+        tester,
+        overrides: [inkReaderProvider.overrideWithValue(reader)],
+      );
+
+      InkController pad(WidgetTester tester) => tester
+          .widget<ScratchpadLayer>(find.byType(ScratchpadLayer))
+          .controller!;
+
+      Future<void> openAndWrite(AppHarness h) async {
+        await h.tester.tap(find.byType(AppFab));
+        await h.settle(8);
+        pad(h.tester).commitStroke('s1', [
+          const InkPoint(100, 100, 0.5),
+          const InkPoint(260, 100, 0.5),
+        ]);
+        await h.tester.pump();
+      }
+
+      String inputText(WidgetTester tester) => tester
+          .widget<EditableText>(find.byType(EditableText).last)
+          .controller
+          .text;
+
+      testWidgets('文字放进这道题自己的输入框；切到别的题不串，切回来还在', (tester) async {
+        final h = await openWithReader(tester);
+        await openAndWrite(h);
+        await tester.tap(find.widgetWithText(AppButton, '识别'));
+        await h.settle(10);
+
+        expect(reader.requests, hasLength(1));
+        expect(find.byType(AppFloatingPanel), findsNothing);
+        expect(inputText(tester), '2x=4；x=2');
+        expect(find.text('已写进输入框，核对后再发送'), findsOneWidget);
+
+        // 切到第 2 题：它的输入框是空的，笔迹是另一张纸
+        await tester.tap(tab('2'));
+        await until(h, () => tutor.starts.length == 2);
+        await h.settle(8);
+        expect(inputText(tester), isEmpty);
+        expect(pad(tester).strokes, isEmpty);
+
+        // 第 2 题也可以识别，写进第 2 题的输入框
+        reader.answer = InkReading('\$-5\$');
+        await openAndWrite(h);
+        await tester.tap(find.widgetWithText(AppButton, '识别'));
+        await h.settle(10);
+        expect(inputText(tester), '-5');
+
+        await tester.tap(tab('1'));
+        await h.settle(8);
+        expect(inputText(tester), '2x=4；x=2', reason: '第 1 题的输入没有被第 2 题的识别改掉');
+        await h.finish();
+      });
+
+      testWidgets('识别途中切到别的题：这次识别取消，字不会写到别的题里', (tester) async {
+        reader.hold = true;
+        final h = await openWithReader(tester);
+        await openAndWrite(h);
+        await tester.tap(find.widgetWithText(AppButton, '识别'));
+        await h.settle(4);
+
+        await tester.tap(tab('2'));
+        await until(h, () => tutor.starts.length == 2);
+        await h.settle(8);
+        expect(reader.requests.single.isCancelled, isTrue);
+        reader.release();
+        await h.settle(8);
+        expect(inputText(tester), isEmpty);
+        await tester.tap(tab('1'));
+        await h.settle(8);
+        expect(inputText(tester), isEmpty);
+        await h.finish();
+      });
+
+      testWidgets('这道题的讲题结束了：输入区换成「已结束」，草稿纸里没有「识别」', (tester) async {
+        final h = await openWithReader(tester);
+        await tester.tap(find.text('结束讲题'));
+        await h.settle(6);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AppDialog),
+            matching: find.text('结束讲题'),
+          ),
+        );
+        await h.settle(8);
+        expect(find.text('这道题的讲题已结束'), findsOneWidget);
+
+        await tester.tap(find.byType(AppFab));
+        await h.settle(8);
+        expect(find.byType(AppFloatingPanel), findsOneWidget);
+        expect(find.text('识别'), findsNothing);
+        await h.finish();
+      });
     });
   });
 

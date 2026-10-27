@@ -7,7 +7,7 @@
 | 项 | 标准 |
 |---|---|
 | 书写延迟 | iPad（PencilKit）< 20 ms；安卓 10 及以上（Jetpack Ink 前缓冲渲染）< 25 ms；Flutter 版 < 50 ms |
-| 功能 | 与 Flutter 版完全一致：3 种颜色 × 3 种粗细、整笔橡皮、撤销 / 重做 / 清空、只用笔书写（防误触）、自动保存、导出识别图片 |
+| 功能 | 与 Flutter 版完全一致：笔 / 铅笔 × 3 种颜色、整笔橡皮、撤销 / 重做 / 清空、只用笔书写（防误触）、自动保存、导出识别图片 |
 | 业务无感 | 业务代码只和 `InkController` 打交道，不关心底下是哪种实现 |
 
 ## 2. 结构
@@ -26,6 +26,10 @@ InkSurface（按平台选择实现）
 `packages/native_ink` 不依赖 App 的任何代码，笔迹用自己的简单格式，可以被其他 Flutter 工程复用。
 
 **底色（2026-10-10）**：`InkSurface` / `NativeInkCanvas` / `InkCanvas` 默认在画布下面铺一层不透明的纸（`AppColors.paper`）和网格；传 `showPaper: false` 就只画网格、不铺纸，由外面的容器给底色。草稿纸弹层（`ScratchpadLayer` → `AppFloatingPanel`）用后者：底色是半透明的纸（`AppColors.scratchPaper`），题目从下面隐约透出来。原生视图本来就是透明的，笔迹（原生视图）永远在半透明纸和题目的**上面**，所以笔迹是实色。弹层每次打开才创建画布（收起时不挂载），笔迹在 `InkController` 里，重新创建后由 `setStrokes` 同步回去。
+
+**铅笔（2026-10-27）**：铅笔是 Dart 侧的笔迹样式（`InkBrush.pencil`：基础粗细 2 dp，实色、颜色向纸色靠近 22%），不是原生的新笔刷。下发给原生的仍是 `setTool(pen, color, width)` 和每笔的 `color` / `width`，**通道协议、PencilKit 和 Jetpack Ink 的代码都没有改**；每一笔是笔还是铅笔记在 `InkStroke.brush` 里（存档字段 `b`，缺省是笔），重新下发时按它取颜色和粗细。不用透明度：Flutter 版逐段画线，半透明的圆头叠起来会出现一串深点，原生两边对半透明的混合方式也各不相同，实色在三套渲染里一致。要真正的铅笔纹理（PencilKit 的 `.pencil`）是以后的事，那时才需要给协议加样式字段。导出识别图时铅笔与笔同色（`InkPalette.recognition`），只是细一点。
+
+**导出给草稿纸识别的图（2026-10-27）**：`InkCanvas.renderForReading(strokes)` 只导出有笔迹的那一块（所有笔点的外接矩形，四周留 24 dp，至少 160 × 96 dp），白底，用 `InkPalette.recognition`，不画网格；小字按 2～3 倍放大，整块太大时缩小到长边 ≤ 1600 px，结果小于网关圈选转写的上限（解码后 ≤ 2 MB、≤ 4 百万像素）。和「手写提问」导出整张画布（`renderForRecognition`）不同：那个要保留整页的版面，这个只要字。图与原生还是 Flutter 画布无关——笔迹都在 `InkController` 里，不需要原生视图截图。
 
 ## 3. 分工
 
