@@ -12,6 +12,8 @@ import '../../../../shared/data/skill_catalog.dart';
 import '../../../../shared/domain/skill.dart';
 import '../../../learning/learning.dart';
 import '../../../practice/practice.dart';
+import '../graph_labels.dart';
+import 'graph_mastery_overview.dart';
 
 /// 一个细分知识点的详情：名称、一句话说明、先学、学了它之后能学（别的章的标章名）、常见易错、例子、容易混淆、所在章。
 /// 横屏在右侧，竖屏在底部面板里。内容是 AI 整理的，带「AI 生成」标识；掌握度按章记，这里只显示所在章的状态。
@@ -22,8 +24,7 @@ class SkillDetailPanel extends ConsumerWidget {
     required this.catalog,
     required this.snapshot,
     required this.onSelect,
-    required this.onClose,
-    this.pinActions = false,
+    this.bounded = false,
   });
 
   final Skill skill;
@@ -32,10 +33,9 @@ class SkillDetailPanel extends ConsumerWidget {
 
   /// 点先学、后学、易混、所在章：选中那个（细则 id 或章级知识点 id）。
   final ValueChanged<String> onSelect;
-  final VoidCallback onClose;
 
-  /// true：详情在上面滚动，按钮钉在底部（横屏右边的面板）；false：全部排成一列（底部面板里，外面套滚动）。
-  final bool pinActions;
+  /// true：上方统计固定，下方蓝色内容与按钮一起滚动；false：外层底部面板承载滚动。
+  final bool bounded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -87,23 +87,14 @@ class SkillDetailPanel extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(skill.name, style: context.textStyles.titleLarge),
-                  const SizedBox(height: AppSpacing.s),
-                  AiBadge(label: l10n.aiGeneratedLabel),
-                ],
+              child: Text(
+                l10n.graphKnowledgeDetails,
+                style: context.textStyles.titleMedium,
               ),
             ),
-            AppIconButton(
-              tooltip: l10n.graphPanelClose,
-              icon: AppIcons.close,
-              onPressed: onClose,
-            ),
+            AiBadge(label: l10n.aiGeneratedLabel),
           ],
         ),
         const SizedBox(height: AppSpacing.l),
@@ -190,6 +181,10 @@ class SkillDetailPanel extends ConsumerWidget {
       children: [
         // 主按钮练这个细则（题库按细则打了标：先练标着它的题，不够用这一章的题补）；次按钮是整章
         AppButton.primary(
+          onColor: true,
+          size: AppButtonSize.medium,
+          expand: true,
+          icon: AppIcons.practice,
           label: l10n.graphSkillPractice,
           onPressed: () {
             ref.read(analyticsProvider).track('graph_skill_practice', {
@@ -199,35 +194,42 @@ class SkillDetailPanel extends ConsumerWidget {
           },
         ),
         const SizedBox(height: AppSpacing.s),
-        AppButton.outline(
-          label: l10n.graphSkillPracticeChapter,
-          onPressed: () => startKpPractice(context, ref, skill.kpId),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        AppButton.text(
-          label: l10n.graphPanelOpenChapter,
-          onPressed: () => context.push(AppRoutes.practiceKp(skill.kpId)),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton.primary(
+                size: AppButtonSize.medium,
+                expand: true,
+                label: l10n.graphSkillPracticeChapter,
+                onPressed: () => startKpPractice(context, ref, skill.kpId),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.s),
+            Expanded(
+              child: AppButton.primary(
+                size: AppButtonSize.medium,
+                expand: true,
+                label: l10n.graphPanelOpenChapter,
+                onPressed: () => context.push(AppRoutes.practiceKp(skill.kpId)),
+              ),
+            ),
+          ],
         ),
       ],
     );
 
-    if (pinActions) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: SingleChildScrollView(child: details)),
-          const SizedBox(height: AppSpacing.l),
-          actions,
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        details,
-        const SizedBox(height: AppSpacing.xl),
-        actions,
-      ],
+    final why = snapshot?.explain(skill.kpId);
+    return GraphMasteryOverview(
+      title: skill.name,
+      kpId: skill.kpId,
+      snapshot: snapshot,
+      chapterName: kpName(skill.kpId),
+      explanation: why == null
+          ? l10n.graphWhyNotStarted
+          : l10n.kpWhy(why, kpName),
+      details: details,
+      actions: actions,
+      bounded: bounded,
     );
   }
 }

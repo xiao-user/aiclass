@@ -104,6 +104,37 @@ void main() {
   }
 
   group('松手', () {
+    for (final drag in [-700.0, 700.0, -300.0, 300.0]) {
+      testWidgets('拖动 $drag：800ms 轻微过冲回弹，不露出第三页', (tester) async {
+        await pumpPager(tester, initial: 2);
+        await tester.drag(find.byType(HubPager), Offset(drag, 0));
+        final start = controller.position.value;
+        final target = drag.abs() > 590 ? (drag < 0 ? 3 : 1) : 2;
+        final direction = (target - start).sign;
+        final pages = {2, drag < 0 ? 3 : 1};
+        await tester.pump();
+        var overshot = false;
+        for (var elapsed = 50; elapsed <= 750; elapsed += 50) {
+          await tester.pump(const Duration(milliseconds: 50));
+          final beyond = (controller.position.value - target) * direction;
+          overshot = overshot || beyond > 0;
+          expect(beyond, lessThan((target - start).abs() * 0.08));
+          for (var i = 0; i < 5; i++) {
+            if (!pages.contains(i)) {
+              expect(find.text('页 $i'), findsNothing);
+            }
+          }
+        }
+        expect(overshot, isTrue);
+        expect(tester.hasRunningAnimations, isTrue);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(controller.position.value, target.toDouble());
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.hasRunningAnimations, isFalse);
+        expect(changes, target == 2 ? isEmpty : [target]);
+      });
+    }
+
     testWidgets('拖过一半：翻到下一页，通知一次、发一次 tab 反馈，位置落在整数', (tester) async {
       await pumpPager(tester);
       await tester.drag(find.byType(HubPager), const Offset(-700, 0));

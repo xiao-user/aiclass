@@ -14,7 +14,7 @@ class GraphNodeArea extends StatefulWidget {
     super.key,
     required this.canvas,
     this.panel,
-    this.summary,
+    this.legend,
   });
 
   /// 后层：地图或列表。
@@ -22,7 +22,7 @@ class GraphNodeArea extends StatefulWidget {
 
   /// 前层：详情面板；null 表示没有选中，不显示。
   final Widget? panel;
-  final Widget? summary;
+  final Widget? legend;
 
   /// 面板离节点区边缘的距离（上、下、右）。
   static const double panelInset = AppSpacing.m;
@@ -82,29 +82,29 @@ class _GraphNodeAreaState extends State<GraphNodeArea>
   @override
   Widget build(BuildContext context) {
     final held = _held;
-    // 摘要固定在容器坐标系；画布和详情共用一条预留带，不会盖住节点或操作。
-    final footer = widget.summary == null
-        ? 0.0
-        : context.scaled(AppSizes.minTouchTarget + AppSpacing.l) + AppSpacing.m;
     return HubPanel(
       style: HubPanelStyle.deep,
       child: Stack(
         children: [
-          Positioned.fill(bottom: footer, child: widget.canvas),
-          if (widget.summary case final summary?)
+          const Positioned.fill(child: HubGraphStars()),
+          Positioned.fill(child: widget.canvas),
+          if (widget.legend case final legend?)
             PositionedDirectional(
               start: GraphNodeArea.panelInset,
-              end: GraphNodeArea.panelInset,
+              // 为右侧详情保留空间，图例始终固定在左下。
+              end: context.windowSize.atLeastExpanded
+                  ? GraphNodeArea.obscuredRight
+                  : GraphNodeArea.panelInset,
               bottom: GraphNodeArea.panelInset,
               child: Align(
                 alignment: AlignmentDirectional.bottomStart,
-                child: summary,
+                child: IgnorePointer(child: legend),
               ),
             ),
           if (held != null)
             PositionedDirectional(
               top: GraphNodeArea.panelInset,
-              bottom: GraphNodeArea.panelInset + footer,
+              bottom: GraphNodeArea.panelInset,
               end: GraphNodeArea.panelInset,
               width: AppSizes.graphPanelWidth,
               child: AnimatedBuilder(
@@ -112,11 +112,7 @@ class _GraphNodeAreaState extends State<GraphNodeArea>
                 // 滑出的时候面板里的按钮不能再点
                 child: IgnorePointer(
                   ignoring: widget.panel == null,
-                  child: HubPanel(
-                    style: HubPanelStyle.overlay,
-                    padding: AppInsets.dialog,
-                    child: held,
-                  ),
+                  child: HubPanel(style: HubPanelStyle.overlay, child: held),
                 ),
                 builder: (context, child) => FractionalTranslation(
                   // 从节点区的右边外面滑进来（多出的一截被节点区的圆角裁掉）

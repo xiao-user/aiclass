@@ -157,7 +157,7 @@ Future<AppHarness> startSession(
   await h.start(size: size, overrides: overrides);
   h.go(AppRoutes.practice);
   await h.settle(20);
-  await tester.tap(find.text('开始'));
+  await tester.tap(find.byType(HubHeroBlock).first);
   await h.settle(30);
   return h;
 }
@@ -180,11 +180,11 @@ void main() {
 
       expect(find.text('摸底小测'), findsWidgets);
       expect(find.text('摸底小测'), findsOneWidget);
-      expect(find.text('开始'), findsOneWidget);
+      expect(find.byType(HubHeroBlock), findsOneWidget);
       // 新学生没有挑战组
       expect(find.text('挑战一下'), findsNothing);
 
-      await tester.tap(find.text('开始'));
+      await tester.tap(find.byType(HubHeroBlock).first);
       await h.settle(30);
       expect(find.text('检查'), findsOneWidget);
       expect(find.textContaining('第 1 /'), findsWidgets);
@@ -205,7 +205,7 @@ void main() {
       expect(find.text('为你精选'), findsWidgets);
       // 最薄弱的是勾股定理（答错两次）
       expect(find.text('勾股定理'), findsWidgets);
-      expect(find.text('挑战一下'), findsWidgets);
+      expect(find.textContaining('挑战一下'), findsWidgets);
       expect(find.text('换一组'), findsOneWidget);
 
       await tester.tap(find.text('按章节'));
@@ -338,7 +338,7 @@ void main() {
       await h.settle(20);
       await tester.tap(find.textContaining('错题复习').first);
       await h.settle(20);
-      expect(find.text('开始复习'), findsWidgets);
+      expect(find.widgetWithText(HubBlock, '错题复习'), findsOneWidget);
       expect(find.textContaining('未来 7 天'), findsOneWidget);
       await h.finish();
     });
@@ -420,7 +420,7 @@ void main() {
       await h.start();
       h.go(AppRoutes.practice);
       await h.settle(20);
-      await tester.tap(find.text('开始'));
+      await tester.tap(find.byType(HubHeroBlock).first);
       await h.settle(30);
 
       final total =
@@ -492,7 +492,7 @@ void main() {
       h.feedback.player.played.clear();
       h.feedback.haptics.performed.clear();
 
-      await tester.tap(find.text('开始'));
+      await tester.tap(find.byType(HubHeroBlock).first);
       await h.settle(30);
       // 进入一组：一声"唰"；读题、选答案之前没有别的声音
       expect(h.feedback.player.sounds, contains(AppSound.whoosh));
@@ -538,7 +538,7 @@ void main() {
       await h.start();
       h.go(AppRoutes.practice);
       await h.settle(20);
-      await tester.tap(find.text('开始'));
+      await tester.tap(find.byType(HubHeroBlock).first);
       await h.settle(30);
 
       // 一题没做：直接回到首页
@@ -547,7 +547,7 @@ void main() {
       expect(find.text('检查'), findsNothing);
       expect(find.text('继续上次的练习'), findsNothing);
 
-      await tester.tap(find.text('开始'));
+      await tester.tap(find.byType(HubHeroBlock).first);
       await h.settle(30);
       await answerCurrent(h);
       await tester.tap(find.text('继续'));
@@ -567,7 +567,7 @@ void main() {
       await h.settle(30);
       expect(find.text('继续上次的练习'), findsOneWidget);
 
-      await tester.tap(find.text('继续').last);
+      await tester.tap(find.text('继续上次的练习'));
       await h.settle(30);
       expect(find.textContaining('第 2 /'), findsWidgets);
       await h.finish();
@@ -578,7 +578,7 @@ void main() {
       await h.start();
       h.go(AppRoutes.practice);
       await h.settle(20);
-      await tester.tap(find.text('开始'));
+      await tester.tap(find.byType(HubHeroBlock).first);
       await h.settle(30);
 
       final flow = h.container.read(practiceFlowProvider) as FlowActive;
@@ -842,7 +842,7 @@ void main() {
       );
       h.go(AppRoutes.practice);
       await h.settle(20);
-      await tester.tap(find.text('开始'));
+      await tester.tap(find.byType(HubHeroBlock).first);
       await h.settle(30);
 
       await tapHelp(h, '给我一个提示');

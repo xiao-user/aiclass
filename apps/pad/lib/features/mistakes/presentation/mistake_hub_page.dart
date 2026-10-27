@@ -24,7 +24,9 @@ class MistakeHubPage extends ConsumerWidget {
   void _open(BuildContext context, WidgetRef ref, MistakeFilter filter) {
     ref.read(mistakeFilterProvider.notifier).update((_) => filter);
     ref.read(selectedMistakeIdProvider.notifier).select(null);
-    context.push(AppRoutes.mistakeList);
+    context.push(
+      filter.isDefault ? AppRoutes.mistakeSubjects : AppRoutes.mistakeList,
+    );
   }
 
   @override
@@ -62,9 +64,7 @@ class MistakeHubPage extends ConsumerWidget {
       stage = HubMosaic(
         minBlockHeight: AppSizes.hubSummaryMinHeight,
         hero: HubHeroBlock(
-          art: HubIllustration(
-            asset: due > 0 ? HubAssets.mistakes : HubAssets.practice,
-          ),
+          backgroundArt: ArtSlots.mistakesReview,
           hue: due > 0 ? HubHue.amber : HubHue.emerald,
           tag: due > 0
               ? HubPill(icon: AppIcons.review, label: l10n.mistakesFilterDue)
@@ -77,10 +77,11 @@ class MistakeHubPage extends ConsumerWidget {
               ? '${l10n.mistakesDueBanner(due)}，${l10n.reviewStart}'
               : l10n.reviewAllDoneTitle,
           onTap: due > 0 ? () => context.push(AppRoutes.reviewSession) : null,
-          actions: due > 0 ? HubActionPill(label: l10n.reviewStart) : null,
         ),
         blocks: [
           HubSummaryPanel(
+            onTap: () => _open(context, ref, const MistakeFilter()),
+            backgroundArt: ArtSlots.homeMistakes,
             builder: (context, inner) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

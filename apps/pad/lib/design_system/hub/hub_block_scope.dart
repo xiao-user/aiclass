@@ -13,7 +13,6 @@ class HubBlockScope extends InheritedWidget {
 
   final bool highlighted;
   final bool colored;
-
   static bool coloredOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<HubBlockScope>()?.colored ??
       false;

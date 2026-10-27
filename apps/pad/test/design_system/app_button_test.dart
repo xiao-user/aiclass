@@ -9,6 +9,77 @@ import 'design_harness.dart';
 
 void main() {
   group('AppButton 种类和尺寸', () {
+    testWidgets('按住按钮只下沉，文字横纵尺寸与横向位置不变', (tester) async {
+      for (final kind in AppButtonKind.values) {
+        await pumpDesign(
+          tester,
+          AppButton(label: '按压', kind: kind, onPressed: _noop),
+        );
+        await tester.pumpAndSettle();
+        final before = tester.getRect(find.text('按压'));
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('按压')),
+        );
+        await tester.pumpAndSettle();
+        final pressed = tester.getRect(find.text('按压'));
+        expect(pressed.width, closeTo(before.width, 0.01));
+        expect(pressed.height, closeTo(before.height, 0.01));
+        expect(pressed.left, closeTo(before.left, 0.01));
+        expect(
+          pressed.top - before.top,
+          closeTo(kind == AppButtonKind.text ? 0 : AppSizes.pressDepth, 0.1),
+        );
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.text('按压')).top, closeTo(before.top, 0.1));
+      }
+    });
+
+    testWidgets('彩色底主按钮为白底蓝字，保留系统形状、按压及禁用状态', (tester) async {
+      for (final brightness in Brightness.values) {
+        final colors = brightness == Brightness.light
+            ? AppColors.light
+            : AppColors.dark;
+        var taps = 0;
+        await pumpDesign(
+          tester,
+          AppButton.primary(
+            label: '开始',
+            icon: AppIcons.practice,
+            onColor: true,
+            size: AppButtonSize.medium,
+            onPressed: () => taps++,
+          ),
+          brightness: brightness,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          shapeOf(tester, find.byType(AppButton)).color,
+          AppPalette.paperWhite,
+        );
+        expect(shapeOf(tester, find.byType(AppButton)).shape, AppShapes.button);
+        expect(textStyleOf(tester, find.text('开始')).color, colors.brandFill);
+        expect(
+          iconThemeOf(tester, find.byIcon(AppIcons.practice)).color,
+          colors.brandFill,
+        );
+        expect(find.byType(PressDepth), findsOneWidget);
+        await tester.tap(find.text('开始'));
+        await tester.pumpAndSettle();
+        expect(taps, 1);
+        await pumpDesign(
+          tester,
+          const AppButton.primary(label: '开始', onColor: true, onPressed: null),
+          brightness: brightness,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          shapeOf(tester, find.byType(AppButton)).color,
+          isNot(AppPalette.paperWhite),
+        );
+      }
+    });
+
     testWidgets('蓝、绿等实色按钮的文字与图标统一白色', (tester) async {
       for (final tone in AppTone.values) {
         await pumpDesign(

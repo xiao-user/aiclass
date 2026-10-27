@@ -163,16 +163,14 @@ class _AskPageState extends ConsumerState<AskPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final start = _start;
-    final back = AppStudyHeaderButton(
-      label: l10n.commonBack,
+    final back = AppIconButton(
+      tooltip: l10n.commonBack,
       icon: AppIcons.arrowBack,
-      iconOnly: true,
       onPressed: _exit,
     );
 
     if (start == null) {
-      return AppStudyLayout(
-        backgroundColor: AppPalette.brand,
+      return AppContentScaffold(
         title: Text(l10n.askTitle),
         leading: back,
         body: _Intro(input: _input, focus: _focus, onAsk: _ask),
@@ -319,8 +317,7 @@ class _AskPageState extends ConsumerState<AskPage> {
         open: _scratchOpen,
         onOpenChanged: (open) => setState(() => _scratchOpen = open),
         margin: const EdgeInsets.all(AppSpacing.l),
-        child: AppStudyLayout(
-          backgroundColor: AppPalette.brand,
+        child: AppContentScaffold(
           title: Text(l10n.askTitle),
           leading: back,
           actions: [
@@ -490,36 +487,39 @@ class _Intro extends StatelessWidget {
           constraints: const BoxConstraints(
             maxWidth: AppSizes.preparingMaxWidth,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l10n.askIntro,
-                textAlign: TextAlign.center,
-                style: context.textStyles.bodyLarge,
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: AppSpacing.s,
-                runSpacing: AppSpacing.s,
-                children: [
-                  for (final question in [
-                    l10n.askExampleNegative,
-                    l10n.askExampleFormula,
-                    l10n.askExampleMethod,
-                  ])
-                    AppChip(
-                      label: question,
-                      icon: AppIcons.help,
-                      onPressed: () => onAsk(question),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              _NewQuestionBar(input: input, focus: focus, onAsk: onAsk),
-            ],
+          child: AppCard(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.askIntro,
+                  textAlign: TextAlign.center,
+                  style: context.textStyles.bodyLarge,
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpacing.s,
+                  runSpacing: AppSpacing.s,
+                  children: [
+                    for (final question in [
+                      l10n.askExampleNegative,
+                      l10n.askExampleFormula,
+                      l10n.askExampleMethod,
+                    ])
+                      AppChip(
+                        label: question,
+                        icon: AppIcons.help,
+                        onPressed: () => onAsk(question),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                _NewQuestionBar(input: input, focus: focus, onAsk: onAsk),
+              ],
+            ),
           ),
         ),
       ),
@@ -545,15 +545,12 @@ class _NewQuestionBar extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: AppTutorSurface(
-            blackOverlay: true,
-            child: AppTextField(
-              controller: input,
-              focusNode: focus,
-              textInputAction: TextInputAction.send,
-              onSubmitted: onAsk,
-              hint: l10n.askInputHint,
-            ),
+          child: AppTextField(
+            controller: input,
+            focusNode: focus,
+            textInputAction: TextInputAction.send,
+            onSubmitted: onAsk,
+            hint: l10n.askInputHint,
           ),
         ),
         const SizedBox(width: AppSpacing.m),

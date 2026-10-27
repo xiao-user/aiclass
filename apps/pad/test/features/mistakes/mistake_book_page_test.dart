@@ -2,6 +2,7 @@ import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/mistakes/presentation/mistake_book_controller.dart';
+import 'package:aiclass_pad/features/mistakes/presentation/mistake_book_page.dart';
 import 'package:aiclass_pad/features/review/presentation/review_session_page.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:flutter/widgets.dart';
@@ -66,6 +67,59 @@ void main() {
     );
     expect(find.textContaining('到了复习时间'), findsNothing);
     expect(statusChip('待复习 0'), findsOneWidget);
+    await h.finish();
+  });
+
+  // 页内换科目用 context.replace：go_router 对 replace 复用页面 key——沿用同一个页面状态、
+  // 不跑页面转场。这两个用例把"分组方式不丢、页面不重建"钉住，防止以后换成 pushReplacement / go。
+  // （下拉菜单在测试里连开两次，Flutter 的语义树会报内部断言——错因菜单同样，和换科目无关，
+  // 所以每个用例只开一次科目下拉。）
+  testWidgets('页内换科目沿用同一个页面：分组方式不丢，限定科目后不显示全科复习提示', (tester) async {
+    final h = await open(tester);
+    expect(find.text('有 2 道错题到了复习时间'), findsOneWidget);
+    await tester.tap(find.text('知识分类'));
+    await h.settle(10);
+    bool byKnowledge() => tester
+        .widget<AppSegmented<bool>>(find.byType(AppSegmented<bool>))
+        .selected;
+    expect(byKnowledge(), isTrue);
+    final page = tester.state(find.byType(MistakeBookPage));
+
+    await tester.tap(find.widgetWithText(AppChip, '全部科目'));
+    await h.settle(10);
+    await tester.tap(find.text('数学'));
+    await h.settle(20);
+    expect(
+      tester.widget<MistakeBookPage>(find.byType(MistakeBookPage)).subject,
+      Subject.math,
+    );
+    expect(tester.state(find.byType(MistakeBookPage)), same(page));
+    expect(byKnowledge(), isTrue, reason: '分组方式留着');
+    expect(statusChip('全部 3'), findsOneWidget);
+    expect(find.textContaining('到了复习时间'), findsNothing);
+    await h.finish();
+  });
+
+  testWidgets('从某个科目切回全部科目：全科复习提示回来', (tester) async {
+    final h = AppHarness(tester);
+    await h.start();
+    h.go(AppRoutes.mistakesForSubject('physics'));
+    await h.settle(30);
+    expect(find.text('这个科目还没有错题'), findsOneWidget);
+    expect(find.textContaining('到了复习时间'), findsNothing);
+    final page = tester.state(find.byType(MistakeBookPage));
+
+    await tester.tap(find.widgetWithText(AppChip, '物理'));
+    await h.settle(10);
+    await tester.tap(find.text('全部科目'));
+    await h.settle(20);
+    expect(
+      tester.widget<MistakeBookPage>(find.byType(MistakeBookPage)).subject,
+      isNull,
+    );
+    expect(tester.state(find.byType(MistakeBookPage)), same(page));
+    expect(find.text('有 2 道错题到了复习时间'), findsOneWidget);
+    expect(statusChip('全部 3'), findsOneWidget);
     await h.finish();
   });
 

@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/graph_controls.dart';
 
 /// 展开细则的局部图：一章的细则 + 别的章的先学（左边的「先要会」）、跳转后的「返回」、「学完之后」。
 void main() {
@@ -34,10 +35,11 @@ void main() {
     Map<String, List<PracticeOutcome>>? practiced,
   }) async {
     final h = AppHarness(tester);
-    await h.start(grade: grade, size: size);
+    await h.start(grade: grade, size: size, demoData: false);
     if (practiced != null) await h.practiced(practiced, difficulty: 3);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
     return h;
   }
 
@@ -85,6 +87,8 @@ void main() {
       tester,
       practiced: {'m8a-polynomial-mult': List.filled(3, PracticeOutcome.wrong)},
     );
+    await focusChapter(h, 'm9a-quadratic-eq');
+    await clearGraphSelection(h);
     final handle = tester.ensureSemantics();
     expect(find.text('一元二次方程 · 9 个细则'), findsOneWidget);
     expect(find.text('先要会'), findsOneWidget);
@@ -179,7 +183,7 @@ void main() {
       expect(opacityOf(tester, name), lessThan(1), reason: name);
     }
 
-    await tester.tap(find.byIcon(AppIcons.close));
+    await dismissGraphDetails(tester);
     await h.settle(30);
     expect(opacityOf(tester, '最简二次根式'), 1);
     expect(opacityOf(tester, '因式分解法'), 1);
@@ -225,7 +229,7 @@ void main() {
     await tester.tap(inMap('单项式乘多项式'));
     await h.settle(30);
     expect(find.text('返回 一元二次方程'), findsOneWidget);
-    await tester.tap(find.byIcon(AppIcons.close));
+    await dismissGraphDetails(tester);
     await h.settle(30);
     expect(find.text('练这个细则'), findsNothing);
     expect(find.text('返回 一元二次方程'), findsOneWidget, reason: '关详情不结束这趟跳转');
@@ -271,39 +275,32 @@ void main() {
     await h.finish();
   });
 
-  testWidgets('学完之后：最多四个章，多的写「+N」；点一个跳到那一章（不选中任何细则），点「返回」回来', (tester) async {
+  testWidgets('学完之后：全部后置章节单行横向滚动；点章节和返回仍可用', (tester) async {
     final h = await open(tester, grade: Grade.grade7);
     await focusChapter(h, 'm7b-parallel-lines');
     expect(find.text('学完之后'), findsOneWidget);
-    // 教材顺序里的前四个；圆、相似是第五、第六
-    for (final chapter in ['平面直角坐标系', '三角形', '全等三角形', '平行四边形']) {
-      expect(find.text(chapter).hitTestable(), findsOneWidget, reason: chapter);
+    // 全部后置章节在同一行，超出横向滚动，不再换行或收成 +N。
+    final afterY = tester.getCenter(find.text('学完之后')).dy;
+    for (final chapter in ['平面直角坐标系', '三角形', '全等三角形', '平行四边形', '圆', '相似']) {
+      expect(find.text(chapter), findsOneWidget, reason: chapter);
+      expect(tester.getCenter(find.text(chapter)).dy, closeTo(afterY, 0.1));
     }
-    expect(find.text('+2'), findsOneWidget);
-    expect(find.text('圆'), findsNothing);
-    expect(find.text('相似'), findsNothing);
+    expect(find.text('+2'), findsNothing);
+    await tester.ensureVisible(find.text('相似'));
+    await h.settle(12);
+    expect(find.text('相似').hitTestable(), findsOneWidget);
 
-    // 详情面板打开时盖住这一行：胶囊淡出、不响应（面板里有这个细则自己的后学）；关掉又回来
-    double chipsOpacity() => tester
-        .widget<AnimatedOpacity>(
-          find
-              .ancestor(
-                of: find.text('三角形'),
-                matching: find.byType(AnimatedOpacity),
-              )
-              .first,
-        )
-        .opacity;
-    expect(chipsOpacity(), 1);
+    // 后学入口已移到工具栏，详情面板打开时仍可操作，不占画布高度。
+    final toolbar = find.byKey(const ValueKey('graph-filters'));
+    expect(
+      find.descendant(of: toolbar, matching: find.text('三角形')),
+      findsOneWidget,
+    );
     await tester.tap(inMap('点到直线的距离'));
     await h.settle(30);
-    expect(chipsOpacity(), 0);
-    expect(find.text('三角形').hitTestable(), findsNothing);
-    await tester.tap(find.byIcon(AppIcons.close));
-    await h.settle(30);
-    expect(chipsOpacity(), 1);
+    await tester.ensureVisible(find.text('三角形'));
+    await h.settle(12);
     expect(find.text('三角形').hitTestable(), findsOneWidget);
-
     await tester.tap(find.text('三角形'));
     await h.settle(30);
     expect(find.text('三角形 · 10 个细则'), findsOneWidget);
@@ -312,6 +309,8 @@ void main() {
     expect(arrow(tester, '上一个知识点').onPressed, isNotNull);
     expect(arrow(tester, '下一个知识点').onPressed, isNotNull);
 
+    await tester.ensureVisible(find.text('返回 相交线与平行线'));
+    await h.settle(12);
     await tester.tap(find.text('返回 相交线与平行线'));
     await h.settle(30);
     expect(find.text('相交线与平行线 · 10 个细则'), findsOneWidget);
@@ -375,6 +374,11 @@ void main() {
     expect(edges.top, isFalse, reason: '一开始从最上面看起');
 
     final viewer = find.byType(InteractiveViewer);
+    // 画布回收了标题和底部条带的高度，先用 1 倍显示制造足够的纵向溢出，
+    // 再验证两端渐隐随拖动切换，不依赖默认适配恰好剩多少像素。
+    tester.widget<InteractiveViewer>(viewer).transformationController!.value =
+        Matrix4.identity();
+    await h.settle(8);
     final center = tester.getCenter(viewer);
     await tester.dragFrom(center, const Offset(0, -120));
     await h.settle(10);

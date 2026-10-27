@@ -1,6 +1,7 @@
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/graph/presentation/graph_selection.dart';
+import 'package:aiclass_pad/features/graph/presentation/widgets/graph_legend.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/graph_map.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/graph_stage.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/skill_map.dart';
@@ -10,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/graph_controls.dart';
 
 /// 「展开细则」：31 个章级节点展开成 285 个细分知识点。
 void main() {
@@ -18,12 +20,13 @@ void main() {
     await h.start(grade: Grade.grade7);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
     expect(find.text('AI 知识图谱'), findsNothing);
     final map = tester.widget<SkillMap>(find.byType(SkillMap));
     expect(map.local, isTrue);
     expect(map.layout.nodes, hasLength(7));
     expect(find.text('有理数 · 7 个细则'), findsOneWidget);
-    expect(find.textContaining('细则尚无独立掌握度'), findsOneWidget);
+    expect(find.textContaining('细则尚无独立掌握度'), findsNothing);
     for (final name in [
       '正数与负数',
       '有理数的分类',
@@ -36,14 +39,42 @@ void main() {
       expect(find.text(name).hitTestable(), findsOneWidget, reason: name);
     }
     final area = tester.getRect(find.byType(GraphNodeArea));
-    final filter = tester.getRect(
-      find.byWidgetPredicate(
-        (w) => w is HubPanel && w.style == HubPanelStyle.glass,
-      ),
+    final filter = tester.getRect(find.byKey(const ValueKey('graph-filters')));
+    expect(
+      filter.top,
+      HubInsets.resolve(const Size(1180, 820)).top +
+          (tester.view.padding.top / tester.view.devicePixelRatio).clamp(
+            AppSpacing.xl,
+            double.infinity,
+          ),
     );
-    expect(filter.top, HubInsets.resolve(const Size(1180, 820)).top);
-    expect(area.bottom - area.top, greaterThanOrEqualTo(480));
-    await tester.tap(find.text('全部'));
+    expect(
+      tester.getRect(find.byType(InteractiveViewer)),
+      area,
+      reason: '图例和章节导航不占用画布高度',
+    );
+    final toolbar = find.byKey(const ValueKey('graph-filters'));
+    final firstControl = tester.getRect(
+      find.byKey(const ValueKey('graph-view-select')),
+    );
+    expect(firstControl.topLeft, filter.topLeft, reason: '筛选栏没有四周内边距');
+    expect(
+      find.descendant(
+        of: toolbar,
+        matching: find.byWidgetPredicate(
+          (w) => w is AppIconButton && w.tooltip == '下一个知识点',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(GraphNodeArea),
+        matching: find.text('有理数 · 7 个细则'),
+      ),
+      findsNothing,
+    );
+    await selectGraphOption(tester, h, '全部');
     await h.settle(24);
     expect(
       tester.widget<SkillMap>(find.byType(SkillMap)).layout.nodes,
@@ -52,7 +83,7 @@ void main() {
     await h.finish();
   });
 
-  testWidgets('章级摘要固定左下，拖图与详情均不覆盖它，关闭详情不重置镜头', (tester) async {
+  testWidgets('无标题图例固定左下，统计移到浮层顶部，关闭详情不重置镜头', (tester) async {
     final h = AppHarness(tester);
     await h.start(grade: Grade.grade7);
     await h.practiced({
@@ -60,7 +91,10 @@ void main() {
     });
     h.go(AppRoutes.graph);
     await h.settle(24);
-    final summary = find.textContaining('全图 · 章级统计');
+    await clearGraphSelection(h);
+    final summary = find.byType(GraphLegend);
+    expect(find.text('图例'), findsNothing);
+    expect(find.textContaining('已掌握 0 ·'), findsNothing);
     final before = tester.getRect(summary);
     final area = tester.getRect(find.byType(GraphNodeArea));
     expect(before.left, closeTo(area.left + GraphNodeArea.panelInset, 0.1));
@@ -85,12 +119,14 @@ void main() {
       ),
     );
     expect(selected.right, lessThan(front.left));
-    expect(selected.bottom, lessThan(before.top));
+    // 图例悬浮在画布上，不再为它压缩地图和详情面板。
+    expect(tester.getRect(viewer), area);
+    expect(front.bottom, closeTo(area.bottom - GraphNodeArea.panelInset, 0.1));
     final controller = tester
         .widget<InteractiveViewer>(viewer)
         .transformationController!;
     final matrix = controller.value.clone();
-    await tester.tap(find.byIcon(AppIcons.close));
+    await dismissGraphDetails(tester);
     await h.settle(24);
     expect(controller.value.storage[0], matrix.storage[0]);
     expect(tester.getRect(summary), before);
@@ -102,6 +138,7 @@ void main() {
     await h.start(grade: Grade.grade7);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
     await tester.tap(
       find.byWidgetPredicate(
         (w) => w is AppIconButton && w.tooltip == '下一个知识点',
@@ -122,6 +159,7 @@ void main() {
     await h.settle(12);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
     expect(controller.value, before);
     h.container
         .read(graphReturnFocusProvider.notifier)
@@ -183,6 +221,7 @@ void main() {
     await h.practiced(stuck, difficulty: 3);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
     expect(find.byType(SkillMap), findsOneWidget);
     expect(find.byType(GraphMap), findsNothing);
 
@@ -248,6 +287,7 @@ void main() {
     await h.practiced(stuck, difficulty: 3);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
     await tester.tap(find.text('找卡点'));
     await h.settle(30);
     expect(find.byType(GraphMap), findsOneWidget);
@@ -269,6 +309,7 @@ void main() {
     await h.practiced(stuck, difficulty: 3);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
     await tester.tap(find.text('找卡点'));
     await h.settle(30);
     await tester.tap(find.text('展开细则')); // 手动切回展开细则：路径结束
@@ -278,7 +319,7 @@ void main() {
     await h.settle(30);
     expect(find.byType(GraphMap), findsOneWidget);
     // 找卡点从选中的章追起：先关掉详情，从最近出错的卡点追
-    await tester.tap(find.byIcon(AppIcons.close));
+    await dismissGraphDetails(tester);
     await h.settle(30);
 
     await tester.tap(find.text('找卡点'));
@@ -297,6 +338,7 @@ void main() {
     await h.start(grade: Grade.grade7);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
     // 首次进入直接是局部细则图。
     expect(find.text('正数与负数'), findsOneWidget);
     expect(find.text('正数与负数'), findsOneWidget);
@@ -334,7 +376,8 @@ void main() {
       await h.start(size: const Size(2000, 1000), grade: Grade.grade7);
       h.go(AppRoutes.graph);
       await h.settle(24);
-      await tester.tap(find.text('全部'));
+      await clearGraphSelection(h);
+      await selectGraphOption(tester, h, '全部');
       await h.settle(24);
       final viewer = find.byType(InteractiveViewer);
       final controller = tester
@@ -396,6 +439,7 @@ void main() {
     await h.start(grade: Grade.grade7);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
 
     await tester.tap(find.text('正数与负数'));
     await h.settle(24);
@@ -423,6 +467,7 @@ void main() {
     await h.start(size: const Size(480, 900), grade: Grade.grade7);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
 
     // 列表里：章级知识点的标题行 + 它下面的细则
     expect(find.textContaining('有理数 · 第一章'), findsOneWidget);
@@ -444,8 +489,9 @@ void main() {
     await h.start(size: const Size(480, 900), grade: Grade.grade7);
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
 
-    await tester.tap(find.text('九年级'));
+    await selectGraphOption(tester, h, '九年级');
     await h.settle(24);
     expect(find.text('正数与负数'), findsNothing);
     expect(find.textContaining('一元二次方程 · 第'), findsOneWidget);

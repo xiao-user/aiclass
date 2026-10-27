@@ -1256,6 +1256,45 @@ void main() {
   });
 
   group('AssetSlot / ArtSlots', () {
+    testWidgets('卡片原图背景保持内容尺寸、沿父级圆角裁切且不阻挡操作', (tester) async {
+      var taps = 0;
+      Future<void> show({ArtSlot? background}) => pumpHub(
+        tester,
+        Center(
+          child: SizedBox(
+            width: 360,
+            height: 240,
+            child: HubBlock(
+              hue: HubHue.blue,
+              backgroundArt: background,
+              title: '拍照答题',
+              onTap: () => taps++,
+            ),
+          ),
+        ),
+      );
+      await show();
+      final titleRect = tester.getRect(find.text('拍照答题'));
+      await show(background: ArtSlots.homeCapture);
+      expect(tester.getRect(find.text('拍照答题')), titleRect);
+      expect(
+        find.ancestor(
+          of: find.byType(HubArtBackdrop),
+          matching: find.byType(ClipRSuperellipse),
+        ),
+        findsOneWidget,
+      );
+      final backdrop = find.byType(HubArtBackdrop);
+      final ignore = tester.widget<IgnorePointer>(
+        find.descendant(of: backdrop, matching: find.byType(IgnorePointer)),
+      );
+      expect(ignore.ignoring, isTrue);
+      await tester.tap(find.text('拍照答题'));
+      await settleHub(tester);
+      expect(taps, 1);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('素材没到位：不显示框、图标或素材名，读屏跳过', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpHub(

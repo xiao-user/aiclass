@@ -78,7 +78,7 @@ void main() {
   });
 
   testWidgets(
-    'Card actions have a shared size and type; status tags stay small',
+    'Cards use the full touch target; redundant action pills are absent',
     (tester) async {
       final h = AppHarness(tester);
       await h.start();
@@ -117,23 +117,25 @@ void main() {
           expect(height, AppSizes.hubPillHeight, reason: pill.label);
         }
       }
-      expect(actionCount, greaterThan(1));
-      final primary = find.byType(HubActionPill);
-      expect(primary, findsOneWidget);
-      expect(tester.getSize(primary).height, AppSizes.hubActionHeight);
-      final label = tester.widget<Text>(
-        find.descendant(of: primary, matching: find.byType(Text)),
-      );
-      expect(label.style?.color, HubPalette.onAction);
-      final arrow = tester.widget<Icon>(
-        find.descendant(of: primary, matching: find.byType(Icon)),
-      );
-      expect(arrow.color, HubPalette.onAction);
-      expect(arrow.icon?.fontFamily, 'CentralIcons');
-      expect(
-        tester.getSize(primary).width,
-        greaterThanOrEqualTo(AppSizes.hubActionMinWidth),
-      );
+      expect(actionCount, 0);
+      expect(find.byType(HubActionPill), findsNothing);
+      for (final title in ['手写提问', '问个问题', '试一试']) {
+        final card = find.ancestor(
+          of: find.text(title),
+          matching: find.byType(HubBlock),
+        );
+        expect(card, findsOneWidget);
+        expect(tester.widget<HubBlock>(card).onTap, isNotNull);
+        expect(
+          tester.getSize(card).height,
+          greaterThanOrEqualTo(AppSizes.minTouchTarget),
+        );
+        for (final icon in tester.widgetList<Icon>(
+          find.descendant(of: card, matching: find.byType(Icon)),
+        )) {
+          expect(icon.icon?.fontFamily, 'CentralIcons');
+        }
+      }
       await h.finish();
     },
   );

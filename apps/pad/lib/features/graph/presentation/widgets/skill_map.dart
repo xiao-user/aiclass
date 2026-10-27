@@ -9,6 +9,7 @@ import '../../../../shared/domain/enums.dart';
 import '../../../../shared/domain/knowledge_point.dart';
 import '../../../../shared/domain/skill.dart';
 import '../../../learning/learning.dart';
+import 'graph_flow_layer.dart';
 import 'graph_link.dart';
 import 'map_bounds.dart';
 import 'map_reveal.dart';
@@ -219,19 +220,13 @@ class _SkillMapState extends State<SkillMap>
       return false;
     }
 
-    final edgeColors = _EdgeColors(
-      normal: context.colors.outline,
-      up: context.colors.primary,
-      down: context.colors.onSurfaceVariant,
+    const edgeColors = _EdgeColors(
+      normal: HubPalette.graphLink,
+      up: HubPalette.graphLinkSelected,
+      down: HubPalette.graphLinkDownstream,
     );
 
     final children = <Widget>[
-      Positioned.fill(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onBackgroundTap,
-        ),
-      ),
       for (final zone in layout.zones)
         _Zone(
           zone: zone,
@@ -254,9 +249,33 @@ class _SkillMapState extends State<SkillMap>
           ),
         ),
       ),
+      if (focus.isNotEmpty)
+        Positioned.fill(
+          child: GraphFlowLayer(
+            targets: focus,
+            curves: [
+              for (final edge in layout.edges)
+                if (upstream.contains(edge.from) &&
+                    upstream.contains(edge.to) &&
+                    layout.nodes.containsKey(edge.from) &&
+                    layout.nodes.containsKey(edge.to))
+                  GraphFlowCurve(
+                    edge.from,
+                    edge.to,
+                    SkillLayout.curveOf(
+                      layout.nodes[edge.from]!,
+                      layout.nodes[edge.to]!,
+                      local: widget.local,
+                    ),
+                  ),
+            ],
+          ),
+        ),
       for (final skill in catalog.all)
         if (layout.nodes[skill.id] case final rect?)
           Positioned.fromRect(
+            // 全目录 / 局部布局均以细则身份保留动画状态。
+            key: ValueKey(skill.id),
             rect: rect,
             child: SkillLayout.isForeignRow(rect)
                 ? _ForeignRow(
@@ -310,18 +329,27 @@ class _SkillMapState extends State<SkillMap>
         // 在画布上横向拖动是平移地图：这几根手指不参与五个枢纽页的翻页
         final map = HubSwipeLock(
           child: ClipRect(
-            child: InteractiveViewer(
-              transformationController: _transform,
-              constrained: false,
-              minScale: _minScale,
-              maxScale: _maxScale,
-              // 范围由 MapBounds 管：自带的边界在视口比它还大时会把平移强行设成 0（地图弹到左上角）
-              boundaryMargin: const EdgeInsets.all(double.infinity),
-              onInteractionStart: (_) => _reveal.cancel(),
-              child: SizedBox(
-                width: layout.size.width,
-                height: layout.size.height,
-                child: Stack(clipBehavior: Clip.none, children: children),
+            // 点击属于固定视口；节点自己的点击识别器优先，平移缩放仍由 viewer 处理。
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onBackgroundTap,
+              child: Listener(
+                // 必须在按下时停镜头，不能等拖动被识别后才停。
+                onPointerDown: (_) => _reveal.cancel(),
+                child: InteractiveViewer(
+                  transformationController: _transform,
+                  constrained: false,
+                  minScale: _minScale,
+                  maxScale: _maxScale,
+                  // 范围由 MapBounds 管：自带的边界在视口比它还大时会把平移强行设成 0（地图弹到左上角）
+                  boundaryMargin: const EdgeInsets.all(double.infinity),
+                  onInteractionStart: (_) => _reveal.cancel(),
+                  child: SizedBox(
+                    width: layout.size.width,
+                    height: layout.size.height,
+                    child: Stack(clipBehavior: Clip.none, children: children),
+                  ),
+                ),
               ),
             ),
           ),
@@ -497,11 +525,6 @@ class _Node extends StatelessWidget {
                 tone: status.tone,
                 hue: status == KpStatus.notStarted ? null : status.hue,
                 selected: selected,
-                child: Icon(
-                  AppIcons.filled(status.icon),
-                  size: AppIconSizes.s,
-                  color: HubPalette.onHub,
-                ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Expanded(
@@ -681,15 +704,14 @@ class _EdgesPainter extends CustomPainter {
           color,
           width: width,
           opacity: opacity,
-          arrowSize: 6,
         );
       }
     }
 
-    draw(faded, colors.normal, 1, 0.14);
-    draw(normal, colors.normal, 1.2, 0.5);
-    draw(down, colors.down, 1.4, 0.55);
-    draw(up, colors.up, 2.2, 1);
+    draw(faded, colors.normal, AppSizes.graphLinkFadedWidth, 0.14);
+    draw(normal, colors.normal, AppSizes.graphLinkWidth, 0.48);
+    draw(down, colors.down, AppSizes.graphLinkDownstreamWidth, 0.5);
+    draw(up, colors.up, AppSizes.graphLinkSelectedWidth, 1);
   }
 
   @override
@@ -698,6 +720,7 @@ class _EdgesPainter extends CustomPainter {
       old.local != local ||
       old.colors.normal != colors.normal ||
       old.colors.up != colors.up ||
+      old.colors.down != colors.down ||
       old.focus != focus ||
       old.upstream != upstream ||
       old.downstream != downstream;

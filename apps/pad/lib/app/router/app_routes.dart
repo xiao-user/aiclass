@@ -26,6 +26,9 @@ abstract final class AppRoutes {
 
   /// 错题列表（功能区：列表 + 详情），筛选条件在进入前设好。
   static const mistakeList = '/mistakes/list';
+  static const mistakeSubjects = '/mistakes/subjects';
+  static String mistakesForSubject(String subject) =>
+      '$mistakeList?subject=$subject';
   static String mistake(String id) => '/mistakes/$id';
 
   static const practice = '/practice';

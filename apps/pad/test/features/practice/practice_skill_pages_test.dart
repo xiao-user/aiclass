@@ -1,5 +1,6 @@
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/analytics/analytics.dart';
+import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/skill_list.dart';
 import 'package:aiclass_pad/features/practice/data/mock/mock_practice_bank.dart';
 import 'package:aiclass_pad/features/practice/data/mock/mock_practice_repository.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/graph_controls.dart';
 
 class _RecordingAnalytics implements Analytics {
   final events = <({String name, Map<String, Object?> props})>[];
@@ -47,6 +49,7 @@ void main() {
     );
     h.go(AppRoutes.graph);
     await h.settle(24);
+    await clearGraphSelection(h);
     return h;
   }
 
@@ -85,7 +88,7 @@ void main() {
       h.container.read(practiceFlowProvider) as FlowActive;
 
   group('图谱里的细则详情', () {
-    testWidgets('三个按钮：练这个细则（主）、练这一章、看这一章的题，从上到下', (tester) async {
+    testWidgets('三个操作在同一蓝色内容块内复用系统主次按钮', (tester) async {
       final h = await startOnGraph(tester);
       await openSkill(h, '相反数');
 
@@ -96,7 +99,55 @@ void main() {
       final chapter = tester.getRect(find.text('练这一章'));
       final browse = tester.getRect(find.text('看这一章的题'));
       expect(skill.top, lessThan(chapter.top));
-      expect(chapter.top, lessThan(browse.top));
+      expect(chapter.top, browse.top);
+      expect(chapter.right, lessThan(browse.left));
+      final buttons = [
+        tester.widget<AppButton>(find.widgetWithText(AppButton, '练这个细则')),
+        tester.widget<AppButton>(find.widgetWithText(AppButton, '练这一章')),
+        tester.widget<AppButton>(find.widgetWithText(AppButton, '看这一章的题')),
+      ];
+      expect(buttons.map((b) => b.kind), [
+        AppButtonKind.filled,
+        AppButtonKind.filled,
+        AppButtonKind.filled,
+      ]);
+      expect(buttons.map((b) => b.onColor), [true, false, false]);
+      expect(
+        buttons.every((b) => b.size == AppButtonSize.medium),
+        isTrue,
+        reason: '复用系统按钮的 medium 尺寸',
+      );
+      for (final label in ['练这个细则', '练这一章', '看这一章的题']) {
+        expect(
+          find.ancestor(of: find.text(label), matching: find.byType(HubBlock)),
+          findsOneWidget,
+          reason: '按钮与概览、完整详情共用一个蓝色块',
+        );
+        expect(
+          tester.widget<HubBlock>(
+            find.ancestor(
+              of: find.text(label),
+              matching: find.byType(HubBlock),
+            ),
+          ),
+          same(
+            tester.widget<HubBlock>(
+              find.ancestor(
+                of: find.byType(HubMasteryValue),
+                matching: find.byType(HubBlock),
+              ),
+            ),
+          ),
+        );
+        expect(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(AppLightScope),
+          ),
+          findsNothing,
+          reason: '沿用当前系统主题，不为按钮再套一层主题',
+        );
+      }
       expect(tester.takeException(), isNull);
       await h.finish();
     });
@@ -104,6 +155,8 @@ void main() {
     testWidgets('点「练这个细则」：先出标着它的题，题卡上面写「练：相反数」，埋点记下来', (tester) async {
       final h = await startOnGraph(tester);
       await openSkill(h, '相反数');
+      await tester.ensureVisible(find.text('练这个细则'));
+      await h.settle(8);
       await tester.tap(find.text('练这个细则'));
       await h.settle(30);
 
@@ -132,6 +185,8 @@ void main() {
     testWidgets('这个细则没有专门的题：提示一句，照样给这一章的题，不挂细则标签', (tester) async {
       final h = await startOnGraph(tester);
       await openSkill(h, '正数与负数'); // 模拟题库里没有题标着它
+      await tester.ensureVisible(find.text('练这个细则'));
+      await h.settle(8);
       await tester.tap(find.text('练这个细则'));
       await h.settle(30);
 
@@ -150,6 +205,8 @@ void main() {
     testWidgets('点「练这一章」：整章的题，不挂细则标签，也没有细则的埋点', (tester) async {
       final h = await startOnGraph(tester);
       await openSkill(h, '相反数');
+      await tester.ensureVisible(find.text('练这一章'));
+      await h.settle(8);
       await tester.tap(find.text('练这一章'));
       await h.settle(30);
 
@@ -171,6 +228,8 @@ void main() {
     testWidgets('小结里说这一组有几题直接练它，其余是这一章的题', (tester) async {
       final h = await startOnGraph(tester);
       await openSkill(h, '绝对值'); // 主要考它的 1 道、解答里用到它的 1 道，这一章一共 3 道
+      await tester.ensureVisible(find.text('练这个细则'));
+      await h.settle(8);
       await tester.tap(find.text('练这个细则'));
       await h.settle(30);
       expect(find.text('练：绝对值'), findsOneWidget);
@@ -199,6 +258,8 @@ void main() {
         ],
       );
       await openSkill(h, '绝对值');
+      await tester.ensureVisible(find.text('练这个细则'));
+      await h.settle(8);
       await tester.tap(find.text('练这个细则'));
       await h.settle(30);
       expect(active(h).total, 2);
@@ -212,6 +273,8 @@ void main() {
     testWidgets('练这一章做完的小结：没有细则那一行', (tester) async {
       final h = await startOnGraph(tester);
       await openSkill(h, '绝对值');
+      await tester.ensureVisible(find.text('练这一章'));
+      await h.settle(8);
       await tester.tap(find.text('练这一章'));
       await h.settle(30);
 
@@ -242,6 +305,8 @@ void main() {
       await openSkill(h, '绝对值');
 
       await tester.ensureVisible(find.text('练这个细则'));
+      await tester.ensureVisible(find.text('练这个细则'));
+      await h.settle(8);
       await tester.tap(find.text('练这个细则'));
       await h.settle(30);
       expect(find.text('练：绝对值'), findsOneWidget);

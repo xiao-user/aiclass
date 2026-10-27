@@ -24,13 +24,13 @@ void main() {
     final h = await open(tester);
     expect(find.text('今天要复习 2 道'), findsOneWidget);
     expect(find.text('大约 2 分钟'), findsOneWidget);
-    expect(find.text('开始复习'), findsOneWidget);
+    expect(find.text('开始复习'), findsNothing);
     expect(find.text('未来 7 天'), findsOneWidget);
     expect(find.text('今天'), findsOneWidget, reason: '预测的第一根柱子是今天');
     expect(find.text('已掌握'), findsOneWidget);
     expect(find.text('复习中'), findsOneWidget);
     expect(find.text('已掌握 0 / 3 道'), findsOneWidget);
-    expect(find.byType(HubActionPill), findsOneWidget);
+    expect(find.byType(HubActionPill), findsNothing);
     expect(
       find.descendant(
         of: find.byType(HubMosaic),
@@ -43,7 +43,7 @@ void main() {
 
   testWidgets('点主推块：进入复习', (tester) async {
     final h = await open(tester);
-    await tester.tap(find.text('开始复习'));
+    await tester.tap(find.byType(HubHeroBlock));
     await h.settle(30);
     expect(find.byType(ReviewSessionPage), findsOneWidget);
     await h.finish();

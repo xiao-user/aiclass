@@ -42,61 +42,56 @@ class _HubShellState extends ConsumerState<HubShell> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final dueCount = ref.watch(todayReviewQueueProvider).length;
-    final online = ref.watch(isOnlineProvider);
-
     return HubPagerScope(
       controller: _pager,
       child: HubScope(
-        child: Column(
-          children: [
-            const _OfflineBanner(),
-            Expanded(
-              // 离线横幅已经占了状态栏的位置：枢纽页顶带不再让出第二次
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: !online,
-                child: widget.navigationShell,
+        child: SafeArea(
+          bottom: false,
+          minimum: const EdgeInsets.only(top: AppSpacing.xl),
+          child: Column(
+            children: [
+              const _OfflineBanner(),
+              Expanded(child: widget.navigationShell),
+              HubDock(
+                destinations: [
+                  HubDestination(
+                    icon: AppIcons.learn,
+                    iconAsset: HubAssets.home,
+                    label: l10n.navLearn,
+                    hue: HubHue.indigo,
+                  ),
+                  HubDestination(
+                    icon: AppIcons.practice,
+                    iconAsset: HubAssets.practice,
+                    label: l10n.navPractice,
+                    hue: HubHue.blue,
+                    badgeCount: dueCount,
+                  ),
+                  HubDestination(
+                    icon: AppIcons.knowledge,
+                    iconAsset: HubAssets.graph,
+                    label: l10n.navGraph,
+                    hue: HubHue.violet,
+                  ),
+                  HubDestination(
+                    icon: AppIcons.mistakes,
+                    iconAsset: HubAssets.mistakes,
+                    label: l10n.navMistakes,
+                    hue: HubHue.coral,
+                  ),
+                  HubDestination(
+                    icon: AppIcons.me,
+                    iconAsset: HubAssets.me,
+                    label: l10n.navMe,
+                    hue: HubHue.cyan,
+                  ),
+                ],
+                selectedIndex: widget.navigationShell.currentIndex,
+                onSelected: _select,
+                position: _pager.position,
               ),
-            ),
-            HubDock(
-              destinations: [
-                HubDestination(
-                  icon: AppIcons.learn,
-                  iconAsset: HubAssets.home,
-                  label: l10n.navLearn,
-                  hue: HubHue.indigo,
-                ),
-                HubDestination(
-                  icon: AppIcons.practice,
-                  iconAsset: HubAssets.practice,
-                  label: l10n.navPractice,
-                  hue: HubHue.blue,
-                  badgeCount: dueCount,
-                ),
-                HubDestination(
-                  icon: AppIcons.knowledge,
-                  iconAsset: HubAssets.graph,
-                  label: l10n.navGraph,
-                  hue: HubHue.violet,
-                ),
-                HubDestination(
-                  icon: AppIcons.mistakes,
-                  iconAsset: HubAssets.mistakes,
-                  label: l10n.navMistakes,
-                  hue: HubHue.coral,
-                ),
-                HubDestination(
-                  icon: AppIcons.me,
-                  iconAsset: HubAssets.me,
-                  label: l10n.navMe,
-                  hue: HubHue.cyan,
-                ),
-              ],
-              selectedIndex: widget.navigationShell.currentIndex,
-              onSelected: _select,
-              position: _pager.position,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -27,6 +27,7 @@ class HubBlock extends StatelessWidget {
     this.icon,
     this.inlineHeader = false,
     this.art,
+    this.backgroundArt,
     this.footer,
     this.onTap,
     this.featured = false,
@@ -56,6 +57,9 @@ class HubBlock extends StatelessWidget {
 
   /// 插图位（`AssetSlot`）：块够宽（≥ [artMinBlockWidth]）才放，占右边约 4 成，靠下。
   final Widget? art;
+
+  /// 原图铺在内容后方，不占用内容高度，裁切沿用卡片形状。
+  final ArtSlot? backgroundArt;
 
   /// 钉在块底部的胶囊（`HubPill` / `HubActionPill`）。
   final Widget? footer;
@@ -108,6 +112,7 @@ class HubBlock extends StatelessWidget {
       neutral: neutral,
       hue: hue,
       pressed: pressed,
+      backgroundArt: backgroundArt,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final inner = BoxConstraints(
@@ -125,6 +130,7 @@ class HubBlock extends StatelessWidget {
 
     if (onTap == null) return surface(pressed: false);
     return FTappable(
+      behavior: HitTestBehavior.opaque,
       semanticsLabel: _label,
       onPress: onTap,
       builder: (context, variants, _) =>
@@ -403,6 +409,7 @@ class _HubSurface extends StatelessWidget {
     required this.hue,
     required this.pressed,
     required this.child,
+    this.backgroundArt,
   });
 
   final bool featured;
@@ -410,12 +417,13 @@ class _HubSurface extends StatelessWidget {
   final HubHue hue;
   final bool pressed;
   final Widget child;
+  final ArtSlot? backgroundArt;
 
   @override
   Widget build(BuildContext context) {
     return HubBlockScope(
       highlighted: featured && !neutral,
-      colored: !neutral,
+      colored: !neutral || (backgroundArt?.ready ?? false),
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: neutral
@@ -430,7 +438,17 @@ class _HubSurface extends StatelessWidget {
             decoration: BoxDecoration(
               color: pressed ? HubPalette.pressedOverlay : null,
             ),
-            child: child,
+            child: backgroundArt?.ready == true
+                ? Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      Positioned.fill(
+                        child: HubArtBackdrop(slot: backgroundArt!),
+                      ),
+                      child,
+                    ],
+                  )
+                : child,
           ),
         ),
       ),
@@ -702,6 +720,7 @@ class HubPill extends StatelessWidget {
     super.key,
     required this.label,
     this.icon,
+    this.trailingIcon,
     this.onTap,
     this.glass = false,
     this.selected = false,
@@ -713,6 +732,9 @@ class HubPill extends StatelessWidget {
 
   final String label;
   final IconData? icon;
+
+  /// 下拉等复用胶囊外观的控件，在文字后追加图标。
+  final IconData? trailingIcon;
   final VoidCallback? onTap;
 
   /// 整块可点时，底部动作也用统一按钮尺寸。
@@ -729,7 +751,7 @@ class HubPill extends StatelessWidget {
     final graphFilter = appearance == HubPillAppearance.graphFilter;
     final actionable = !graphFilter && (action || onTap != null);
     final cardAction = actionable && !glass;
-    const foreground = HubPalette.onHub;
+    final foreground = context.hubBlockText;
     final fill = graphFilter ? HubPalette.graphChipFill : context.hubBlockChip;
     Widget pill({bool pressed = false}) => DecoratedBox(
       decoration: ShapeDecoration(
@@ -780,6 +802,14 @@ class HubPill extends StatelessWidget {
                           ),
                 ),
               ),
+              if (trailingIcon != null) ...[
+                SizedBox(width: actionable ? AppSpacing.s : AppSpacing.xs),
+                Icon(
+                  trailingIcon,
+                  size: actionable ? AppIconSizes.s : AppIconSizes.xs,
+                  color: foreground,
+                ),
+              ],
             ],
           ),
         ),
@@ -880,6 +910,7 @@ class HubActionPill extends StatelessWidget {
     final callback = onPressed;
     if (callback == null) return pill();
     return FTappable(
+      behavior: HitTestBehavior.opaque,
       semanticsLabel: label,
       excludeSemantics: true,
       onPress: () {

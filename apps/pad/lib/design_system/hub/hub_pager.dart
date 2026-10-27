@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../feedback/app_feedback.dart';
+import '../motion/spring.dart';
 import '../tokens.dart';
 
 /// 五个枢纽页的翻页状态：当前的连续位置（0 = 第一页，1.4 = 第二页和第三页之间）和"别翻"的登记处。
@@ -75,8 +76,8 @@ class HubSwipeLock extends StatelessWidget {
 ///
 /// - **松手**：快划（> [flingVelocity] dp/s）或拖过一半，翻到相邻那一页，否则弹回；一次只翻一页；
 ///   两头再往外拖有阻尼（橡皮筋）。翻定时才切换路由（[onChanged]：地址、坞的选中项、读屏焦点这时才变），
-///   拖到一半不改路由；翻页发 `FeedbackEvent.tab`（只一次）。滑到位用 [AppMotion.enter]，不回弹
-///   （回弹会让下一页从另一侧探出来）
+///   拖到一半不改路由；翻页发 `FeedbackEvent.tab`（只一次）。松手后用 [AppMotion.hubPageSettle]
+///   和 [AppSprings.snappy] 轻微过冲回弹，期间只显示本次拖动的两页。
 /// - **点坞切换**（路由从外面变了）：位置滑到新的一页；隔着几页时只露出起点和终点两页，中间的页不闪过
 /// - "减少动态效果"：手指仍然带着页面走（那是直接操作），松手和点坞后直接到位
 class HubPager extends StatefulWidget {
@@ -127,6 +128,9 @@ class _HubPagerState extends State<HubPager>
   int? _jumpFrom;
   int? _jumpTo;
 
+  /// 松手回弹时只显示原来的两页，过冲不带出第三页。
+  Set<int>? _releasePages;
+
   int get _last => widget.children.length - 1;
 
   @override
@@ -172,21 +176,32 @@ class _HubPagerState extends State<HubPager>
       return;
     }
     _settlingTo = null;
-    if (_jumpFrom != null && mounted) {
-      setState(() => _jumpFrom = _jumpTo = null);
+    if ((_jumpFrom != null || _releasePages != null) && mounted) {
+      setState(() {
+        _jumpFrom = _jumpTo = null;
+        _releasePages = null;
+      });
     }
   }
 
   /// 滑到 [index]（路由从外面变了，或者手指松开）。
-  void _animateTo(int index) {
+  void _animateTo(int index, {bool released = false}) {
     final from = _controller.value;
-    final duration = context.motion(AppMotion.normal);
+    final duration = context.motion(
+      released ? AppMotion.hubPageSettle : AppMotion.normal,
+    );
     final far = (index - from).abs() > 1.001;
-    final jump = far && duration != Duration.zero;
-    if (jump || _jumpFrom != null) {
+    final jump = !released && far && duration != Duration.zero;
+    if (released || jump || _jumpFrom != null || _releasePages != null) {
       setState(() {
         _jumpFrom = jump ? from.round() : null;
         _jumpTo = jump ? index : null;
+        _releasePages = released && duration != Duration.zero
+            ? {
+                (from < index ? from.floor() : from.ceil()).clamp(0, _last),
+                index,
+              }
+            : null;
       });
     }
     if (duration == Duration.zero) {
@@ -197,7 +212,7 @@ class _HubPagerState extends State<HubPager>
     _controller.animateTo(
       index.toDouble(),
       duration: duration,
-      curve: AppMotion.enter,
+      curve: released ? AppSprings.snappy.curve : AppMotion.enter,
     );
   }
 
@@ -206,7 +221,12 @@ class _HubPagerState extends State<HubPager>
   void _onDragStart(DragStartDetails details) {
     _dragging = true;
     _settlingTo = null;
-    if (_jumpFrom != null) setState(() => _jumpFrom = _jumpTo = null);
+    if (_jumpFrom != null || _releasePages != null) {
+      setState(() {
+        _jumpFrom = _jumpTo = null;
+        _releasePages = null;
+      });
+    }
     _controller.stop();
     _base = _controller.value.round().clamp(0, _last);
     _raw = _controller.value;
@@ -257,7 +277,7 @@ class _HubPagerState extends State<HubPager>
     } else {
       _settlingTo = null;
     }
-    _animateTo(target);
+    _animateTo(target, released: true);
   }
 
   Map<Type, GestureRecognizerFactory> get _gestures => {
@@ -291,7 +311,10 @@ class _HubPagerState extends State<HubPager>
       return (0, false);
     }
     final offset = i - position;
-    return (offset, offset.abs() < 1);
+    return (
+      offset,
+      offset.abs() < 1 && (_releasePages == null || _releasePages!.contains(i)),
+    );
   }
 
   @override

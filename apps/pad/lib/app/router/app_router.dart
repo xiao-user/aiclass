@@ -15,6 +15,7 @@ import '../../features/home/presentation/home_page.dart';
 import '../../features/mistakes/presentation/mistake_book_page.dart';
 import '../../features/mistakes/presentation/mistake_detail_view.dart';
 import '../../features/mistakes/presentation/mistake_hub_page.dart';
+import '../../features/mistakes/presentation/mistake_subjects_page.dart';
 import '../../features/onboarding/presentation/onboarding_page.dart';
 import '../../features/parent/presentation/parent_dashboard_page.dart';
 import '../../features/parent/presentation/parent_gate_controller.dart';
@@ -30,6 +31,7 @@ import '../../features/settings/presentation/settings_page.dart';
 import '../../features/tutor/presentation/tutor_session_page.dart';
 import '../../shared/circle/circle_source.dart';
 import '../../shared/data/profile_repository.dart';
+import '../../shared/domain/enums.dart';
 import '../shell/hub_shell.dart';
 import 'app_routes.dart';
 
@@ -201,7 +203,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const MistakeHubPage(),
                 routes: [
                   // 功能区：列表 + 详情（筛选条件在进入前设好）。要写在 :id 前面
-                  fullScreen('list', (_) => const MistakeBookPage()),
+                  fullScreen('subjects', (_) => const MistakeSubjectsPage()),
+                  fullScreen(
+                    'list',
+                    (state) => MistakeBookPage(
+                      subject: Subject.values
+                          .where(
+                            (s) =>
+                                s.name == state.uri.queryParameters['subject'],
+                          )
+                          .firstOrNull,
+                    ),
+                  ),
                   fullScreen(
                     ':id',
                     (state) => MistakeDetailPage(

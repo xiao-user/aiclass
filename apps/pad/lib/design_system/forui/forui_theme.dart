@@ -186,7 +186,7 @@ abstract final class AppForuiTheme {
         color: colors.primary,
         borderRadius: AppRadii.control,
       ),
-      // 按压反馈：100 ms 内变色，可点元素轻微缩小（见 docs 第 2.6 节）
+      // 全局按压不缩放；按钮的下沉只由 PressDepth 负责。
       tappableStyle: FTappableStyle(
         pressedEnterDuration: AppMotion.instant,
         pressedExitDuration: AppMotion.instant,
@@ -195,8 +195,7 @@ abstract final class AppForuiTheme {
           bounceUpDuration: AppMotion.instant,
           bounceDownCurve: AppMotion.standard,
           bounceUpCurve: AppMotion.standard,
-          bounceTween: FImmutableTween(begin: 1, end: 0.98),
-          // forui 默认让大块元素最多缩 5 px；我们统一缩到 98%，和原来的按压反馈一致
+          bounceTween: FImmutableTween(begin: 1, end: 1),
           bounceFloor: null,
         ),
       ),

@@ -568,6 +568,12 @@ abstract class AppLocalizations {
   /// **'今日任务'**
   String get homeTodayTask;
 
+  /// No description provided for @homeTaskCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务数：{count}'**
+  String homeTaskCount(int count);
+
   /// No description provided for @homeWeeklyTitle.
   ///
   /// In zh, this message translates to:
@@ -1419,6 +1425,84 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'想想怎么讲'**
   String get askActivityThink;
+
+  /// No description provided for @subjectMath.
+  ///
+  /// In zh, this message translates to:
+  /// **'数学'**
+  String get subjectMath;
+
+  /// No description provided for @subjectChinese.
+  ///
+  /// In zh, this message translates to:
+  /// **'语文'**
+  String get subjectChinese;
+
+  /// No description provided for @subjectEnglish.
+  ///
+  /// In zh, this message translates to:
+  /// **'英语'**
+  String get subjectEnglish;
+
+  /// No description provided for @subjectPhysics.
+  ///
+  /// In zh, this message translates to:
+  /// **'物理'**
+  String get subjectPhysics;
+
+  /// No description provided for @subjectChemistry.
+  ///
+  /// In zh, this message translates to:
+  /// **'化学'**
+  String get subjectChemistry;
+
+  /// No description provided for @mistakesSubject.
+  ///
+  /// In zh, this message translates to:
+  /// **'科目'**
+  String get mistakesSubject;
+
+  /// No description provided for @mistakesAllSubjects.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部科目'**
+  String get mistakesAllSubjects;
+
+  /// No description provided for @mistakesKnowledgeGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'知识分类'**
+  String get mistakesKnowledgeGroups;
+
+  /// No description provided for @mistakesUnclassified.
+  ///
+  /// In zh, this message translates to:
+  /// **'未分类'**
+  String get mistakesUnclassified;
+
+  /// No description provided for @mistakesSubjectEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个科目还没有错题'**
+  String get mistakesSubjectEmpty;
+
+  /// No description provided for @mistakesShelfPosition.
+  ///
+  /// In zh, this message translates to:
+  /// **'{current} / {total}'**
+  String mistakesShelfPosition(int current, int total);
+
+  /// No description provided for @mistakesShelfDue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 道待复习'**
+  String mistakesShelfDue(int count);
+
+  /// No description provided for @mistakesShelfFocusHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点一下移到中间，再点一下进入'**
+  String get mistakesShelfFocusHint;
 
   /// No description provided for @mistakesTitle.
   ///
@@ -3453,11 +3537,65 @@ abstract class AppLocalizations {
   /// **'AI 知识图谱'**
   String get graphTitle;
 
+  /// No description provided for @graphMasteryValueLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'掌握程度'**
+  String get graphMasteryValueLabel;
+
+  /// No description provided for @graphChapterMasteryValueLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'所在章掌握度'**
+  String get graphChapterMasteryValueLabel;
+
+  /// No description provided for @graphUntested.
+  ///
+  /// In zh, this message translates to:
+  /// **'未测试'**
+  String get graphUntested;
+
+  /// No description provided for @graphUntestedChapters.
+  ///
+  /// In zh, this message translates to:
+  /// **'未测试图谱'**
+  String get graphUntestedChapters;
+
+  /// No description provided for @graphMasteredOfAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握 / 全部图谱'**
+  String get graphMasteredOfAll;
+
+  /// No description provided for @graphSkillMasteryScope.
+  ///
+  /// In zh, this message translates to:
+  /// **'按所在章「{name}」的作答评估，细则暂无独立掌握度。'**
+  String graphSkillMasteryScope(String name);
+
+  /// No description provided for @graphKnowledgeDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'知识详情'**
+  String get graphKnowledgeDetails;
+
   /// No description provided for @graphModeMap.
   ///
   /// In zh, this message translates to:
   /// **'地图'**
   String get graphModeMap;
+
+  /// No description provided for @graphViewSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示方式'**
+  String get graphViewSelect;
+
+  /// No description provided for @graphGradeSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'年级'**
+  String get graphGradeSelect;
 
   /// No description provided for @graphModeList.
   ///
@@ -3567,12 +3705,6 @@ abstract class AppLocalizations {
   /// **'先补这个'**
   String get graphPanelFirstHere;
 
-  /// No description provided for @graphPanelClose.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭'**
-  String get graphPanelClose;
-
   /// No description provided for @graphSkillsTitle.
   ///
   /// In zh, this message translates to:
@@ -3614,18 +3746,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'下一个知识点'**
   String get graphNextTopic;
-
-  /// No description provided for @graphChapterSummary.
-  ///
-  /// In zh, this message translates to:
-  /// **'全图 · 章级统计'**
-  String get graphChapterSummary;
-
-  /// No description provided for @graphSkillStatusScope.
-  ///
-  /// In zh, this message translates to:
-  /// **'节点颜色表示所在章状态，细则尚无独立掌握度'**
-  String get graphSkillStatusScope;
 
   /// No description provided for @graphLocalScope.
   ///

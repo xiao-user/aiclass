@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 /// 页面里只用 `context.textStyles.<角色>`，不写 `fontSize`。
 abstract final class AppFontSizes {
   static const double displaySmall = 34;
+
+  /// 掌握度概览中的核心百分比数字。
+  static const double masteryValue = 72;
   static const double headlineMedium = 30;
   static const double headlineSmall = 26;
   static const double titleLarge = 22;

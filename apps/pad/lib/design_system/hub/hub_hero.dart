@@ -28,6 +28,7 @@ class HubHeroBlock extends StatelessWidget {
     this.meta,
     this.ring,
     this.art,
+    this.backgroundArt,
     this.onTap,
     this.semanticsLabel,
   });
@@ -56,6 +57,7 @@ class HubHeroBlock extends StatelessWidget {
 
   /// 插图位（`AssetSlot`）：块够高才放，占满剩下的空间。
   final Widget? art;
+  final ArtSlot? backgroundArt;
 
   /// 底部的一行：行动胶囊（可以带一个次要胶囊）。没有行动（"今天做完了"）时为空。
   final Widget? actions;
@@ -75,6 +77,7 @@ class HubHeroBlock extends StatelessWidget {
     return HubBlock(
       hue: hue,
       featured: true,
+      backgroundArt: backgroundArt,
       // 主推块是整页的主按钮：点一下有 press 的声音和触感
       onTap: onTap == null
           ? null

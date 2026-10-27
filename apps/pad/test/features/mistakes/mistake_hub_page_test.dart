@@ -43,7 +43,7 @@ void main() {
   testWidgets('有错题：主推块写几道到期，其余是全部、按知识点、按错因、最近错题；不滚动', (tester) async {
     final h = await open(tester);
     expect(find.text('2 道待复习'), findsOneWidget);
-    expect(find.text('开始复习'), findsOneWidget);
+    expect(find.text('开始复习'), findsNothing);
     expect(find.text('全部错题'), findsOneWidget);
     expect(
       find.byType(HubSummaryPanel),
@@ -67,7 +67,7 @@ void main() {
     expect(find.text('按错因'), findsOneWidget);
     expect(find.text('最近错题'), findsOneWidget);
     expect(find.text('已掌握'), findsNothing, reason: '没有已掌握的就不放这一块');
-    expect(find.byType(HubActionPill), findsOneWidget);
+    expect(find.byType(HubActionPill), findsNothing);
     expect(
       find.descendant(
         of: find.byType(HubMosaic),
@@ -80,13 +80,13 @@ void main() {
 
   testWidgets('点主推块：进入复习', (tester) async {
     final h = await open(tester);
-    await tester.tap(find.text('开始复习'));
+    await tester.tap(find.byType(HubHeroBlock));
     await h.settle(30);
     expect(find.byType(ReviewSessionPage), findsOneWidget);
     await h.finish();
   });
 
-  testWidgets('点「全部错题」：设成不筛选，进入错题列表', (tester) async {
+  testWidgets('点「全部错题」：设成不筛选，进入科目目录', (tester) async {
     final h = await open(tester);
     // 先留一个旧的筛选条件：进列表前要被重设
     h.container
@@ -94,7 +94,7 @@ void main() {
         .update((f) => f.copyWith(cause: ErrorCause.careless));
     await tester.tap(find.text('全部错题'));
     await h.settle(30);
-    expect(h.location, AppRoutes.mistakeList);
+    expect(h.location, AppRoutes.mistakeSubjects);
     expect(h.container.read(mistakeFilterProvider).isDefault, isTrue);
     expect(h.container.read(filteredMistakesProvider), hasLength(3));
     await h.finish();

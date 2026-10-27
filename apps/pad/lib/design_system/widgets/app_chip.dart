@@ -2,6 +2,8 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
+import '../hub/hub_block_scope.dart';
+import '../layout/content_scaffold.dart';
 import '../tokens.dart';
 
 /// 胶囊形的筛选块 / 选项 / 快捷回复。
@@ -18,6 +20,7 @@ class AppChip extends StatelessWidget {
     this.selected = false,
     this.onPressed,
     this.compact = false,
+    this.flat = false,
   });
 
   final String label;
@@ -26,23 +29,35 @@ class AppChip extends StatelessWidget {
   final bool selected;
   final VoidCallback? onPressed;
   final bool compact;
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
-    final fill = selected
+    final onColor = HubBlockScope.coloredOf(context);
+    final fill = onColor
+        ? selected
+              ? HubPalette.selectedFill
+              : HubPalette.glassFill
+        : selected
         ? scheme.primaryContainer
         : scheme.surfaceContainerLowest;
-    final foreground = selected ? scheme.primary : scheme.onSurface;
+    final foreground = onColor
+        ? context.hubBlockText
+        : selected
+        ? scheme.primary
+        : scheme.onSurface;
     final shown = selected ? AppIcons.check : icon;
 
     Widget chip(Color color) => DecoratedBox(
       decoration: ShapeDecoration(
         color: color,
         shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-          ),
+          side: onColor || flat || AppSoftSurfaceScope.of(context)
+              ? BorderSide.none
+              : BorderSide(
+                  color: selected ? scheme.primary : scheme.outlineVariant,
+                ),
         ),
       ),
       child: ConstrainedBox(
@@ -86,7 +101,9 @@ class AppChip extends StatelessWidget {
         onPress: onPressed,
         builder: (context, variants, _) => chip(
           variants.contains(FTappableVariant.pressed)
-              ? context.theme.colors.hover(fill)
+              ? onColor
+                    ? HubPalette.glassStrong
+                    : context.theme.colors.hover(fill)
               : fill,
         ),
       ),

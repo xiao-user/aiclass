@@ -5,10 +5,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/graph_controls.dart';
 
 Future<void> _openChapters(AppHarness h, WidgetTester tester) async {
   h.go(AppRoutes.graph);
   await h.settle(24);
+  await clearGraphSelection(h);
   final toggle = tester.widget<HubPill>(
     find.ancestor(of: find.text('展开细则'), matching: find.byType(HubPill)),
   );

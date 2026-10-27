@@ -186,7 +186,7 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
               icon: AppIcons.learn,
               label: l10n.mistakesRedo,
             ),
-            AppButton.outline(
+            AppButton.secondary(
               onPressed: () => _toggleMastered(entry),
               icon: entry.isActive ? AppIcons.doneAll : AppIcons.undo,
               label: entry.isActive
@@ -310,7 +310,7 @@ class _DiagnosisSection extends ConsumerWidget {
           MathText(diagnosis, style: context.textStyles.bodyLarge),
           if (skill != null) ...[
             const SizedBox(height: AppSpacing.m),
-            AppButton.outline(
+            AppButton.secondary(
               onPressed: () => startSkillPractice(context, ref, skill),
               icon: AppIcons.practice,
               label: l10n.mistakesPracticeMisconception,
@@ -378,11 +378,15 @@ class MistakeDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
+    return AppContentScaffold(
       title: Text(context.l10n.mistakesDetailTitle),
-      body: MistakeDetailView(
-        mistakeId: mistakeId,
-        onDeleted: () => context.pop(),
+      body: PageBody(
+        maxWidth: AppSizes.contentMedium,
+        padding: EdgeInsets.zero,
+        child: MistakeDetailView(
+          mistakeId: mistakeId,
+          onDeleted: () => context.pop(),
+        ),
       ),
     );
   }

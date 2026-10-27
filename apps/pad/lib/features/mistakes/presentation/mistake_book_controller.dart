@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/clock.dart';
+import '../../../shared/domain/enums.dart';
 import '../data/mistake_providers.dart';
 import '../domain/mistake_entry.dart';
 import '../domain/mistake_filter.dart';
@@ -18,6 +19,19 @@ class MistakeFilterController extends Notifier<MistakeFilter> {
       state = change(state);
 
   void reset() => state = const MistakeFilter();
+}
+
+/// 全部错题书列上次打开的科目（这次启动以来）：回到科目目录时书停在它上面，不必每次从数学翻起。
+final lastOpenedSubjectProvider =
+    NotifierProvider<LastOpenedSubjectController, Subject?>(
+      LastOpenedSubjectController.new,
+    );
+
+class LastOpenedSubjectController extends Notifier<Subject?> {
+  @override
+  Subject? build() => null;
+
+  void set(Subject subject) => state = subject;
 }
 
 /// 横屏双栏时右侧显示的错题。

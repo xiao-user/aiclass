@@ -97,8 +97,8 @@ void main() {
       final h = await start(tester, limit: 1);
       h.go(AppRoutes.practice);
       await h.settle(30);
-      expect(find.text('开始'), findsOneWidget, reason: '还没做满：照常推荐');
-      await tester.tap(find.text('开始'));
+      expect(find.byType(HubHeroBlock), findsOneWidget, reason: '还没做满：照常推荐');
+      await tester.tap(find.byType(HubHeroBlock).first);
       await h.settle(30);
 
       final total =
@@ -124,7 +124,7 @@ void main() {
       final h = await start(tester, limit: 3, done: 2);
       h.go(AppRoutes.practice);
       await h.settle(30);
-      expect(find.text('开始'), findsOneWidget);
+      expect(find.byType(HubHeroBlock), findsOneWidget);
       expect(find.textContaining('都做完了'), findsNothing);
       await h.finish();
     });
@@ -133,7 +133,7 @@ void main() {
       final h = await start(tester, limit: 0, done: 5);
       h.go(AppRoutes.practice);
       await h.settle(30);
-      expect(find.text('开始'), findsOneWidget);
+      expect(find.byType(HubHeroBlock), findsOneWidget);
       expect(find.textContaining('都做完了'), findsNothing);
       await h.finish();
     });

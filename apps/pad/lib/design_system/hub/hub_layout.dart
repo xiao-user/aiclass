@@ -324,6 +324,7 @@ class HubMosaic extends StatelessWidget {
     super.key,
     this.hero,
     this.blocks = const [],
+    this.shortcuts = const [],
     this.arrangement = HubMosaicArrangement.overview,
     this.minBlockHeight = AppSizes.hubBlockMinHeight,
   });
@@ -337,6 +338,9 @@ class HubMosaic extends StatelessWidget {
   /// 小块，最多 6 个。
   final List<Widget> blocks;
 
+  /// 独立快捷卡横排；窄窗口换行，与主舞台共用滚动兜底。
+  final List<Widget> shortcuts;
+
   /// 一屏最多放几个小块。
   static const int maxBlocks = 6;
 
@@ -348,11 +352,25 @@ class HubMosaic extends StatelessWidget {
     final padding = insets.stage;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final layout = layoutMosaic(
-          area: Size(
-            constraints.maxWidth - padding.horizontal,
-            constraints.maxHeight - padding.vertical,
+        final width = math.max(0.0, constraints.maxWidth - padding.horizontal);
+        final columns = math.max(
+          1,
+          math.min(
+            shortcuts.length,
+            ((width + insets.gap) /
+                    (context.scaled(AppSizes.hubCellMinWidth) + insets.gap))
+                .floor(),
           ),
+        );
+        final rows = (shortcuts.length / columns).ceil();
+        final shortcutHeight = context.scaled(AppSizes.hubShortcutMinHeight);
+        final footerHeight = rows == 0
+            ? 0.0
+            : rows * shortcutHeight + (rows - 1) * insets.gap;
+        final between = shortcuts.isEmpty ? 0.0 : insets.gap;
+        final available = constraints.maxHeight - padding.vertical;
+        final layout = layoutMosaic(
+          area: Size(width, math.max(0.0, available - footerHeight - between)),
           window: window,
           count: blocks.length,
           hasHero: hero != null,
@@ -364,10 +382,21 @@ class HubMosaic extends StatelessWidget {
         final stage = Padding(
           padding: padding,
           child: SizedBox(
-            height: layout.height,
+            height: layout.height + between + footerHeight,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
+                for (var i = 0; i < shortcuts.length; i++)
+                  Positioned(
+                    left: (i % columns) * ((width + insets.gap) / columns),
+                    top:
+                        layout.height +
+                        between +
+                        (i ~/ columns) * (shortcutHeight + insets.gap),
+                    width: (width - (columns - 1) * insets.gap) / columns,
+                    height: shortcutHeight,
+                    child: StaggerIn(index: i, child: shortcuts[i]),
+                  ),
                 if (hero != null && layout.hero != null)
                   Positioned.fromRect(
                     rect: layout.hero!,
@@ -385,7 +414,9 @@ class HubMosaic extends StatelessWidget {
             ),
           ),
         );
-        return layout.scrolls ? SingleChildScrollView(child: stage) : stage;
+        return layout.height + between + footerHeight > available + 0.5
+            ? SingleChildScrollView(child: stage)
+            : stage;
       },
     );
   }
@@ -393,14 +424,22 @@ class HubMosaic extends StatelessWidget {
 
 /// 枢纽页里等大的块网格（章节）：行列数由 [chooseGrid] 按舞台大小定。
 class HubGrid extends StatelessWidget {
-  const HubGrid({super.key, required this.children});
+  const HubGrid({
+    super.key,
+    required this.children,
+    this.padding,
+    this.minCellHeight = AppSizes.hubCellMinHeight,
+    this.minCellWidth = AppSizes.hubCellMinWidth,
+  });
 
   final List<Widget> children;
+  final EdgeInsets? padding;
+  final double minCellHeight, minCellWidth;
 
   @override
   Widget build(BuildContext context) {
     final insets = HubInsets.of(context);
-    final padding = insets.stage;
+    final padding = this.padding ?? insets.stage;
     return LayoutBuilder(
       builder: (context, constraints) {
         final area = Size(
@@ -408,13 +447,14 @@ class HubGrid extends StatelessWidget {
           constraints.maxHeight - padding.vertical,
         );
         final gap = insets.gap;
-        final minHeight = context.scaled(AppSizes.hubCellMinHeight);
+        final minHeight = context.scaled(minCellHeight);
         final available = area.height.isFinite ? area.height : 0.0;
         final shape = chooseGrid(
           count: children.length,
           area: Size(area.width, available),
           gap: gap,
           minCellHeight: minHeight,
+          minCellWidth: context.scaled(minCellWidth),
         );
         if (shape.cols == 0) return const SizedBox.shrink();
         final needed = shape.rows * minHeight + gap * (shape.rows - 1);

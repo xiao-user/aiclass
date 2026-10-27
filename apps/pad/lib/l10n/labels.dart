@@ -4,6 +4,14 @@ import 'generated/app_localizations.dart';
 
 /// 枚举、异常到界面文案的映射，集中在这里，页面代码不写 switch。
 extension L10nLabels on AppLocalizations {
+  String subjectLabel(Subject subject) => switch (subject) {
+    Subject.math => subjectMath,
+    Subject.chinese => subjectChinese,
+    Subject.english => subjectEnglish,
+    Subject.physics => subjectPhysics,
+    Subject.chemistry => subjectChemistry,
+  };
+
   String gradeLabel(Grade grade) => switch (grade) {
     Grade.grade7 => gradeSeven,
     Grade.grade8 => gradeEight,

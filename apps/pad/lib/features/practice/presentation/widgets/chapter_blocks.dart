@@ -104,6 +104,7 @@ class ChapterBlocks extends ConsumerWidget {
           ),
         Expanded(
           child: HubGrid(
+            minCellWidth: AppSizes.hubChapterMinWidth,
             children: [
               for (final point in points)
                 _ChapterBlock(

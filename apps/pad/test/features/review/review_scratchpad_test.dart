@@ -27,7 +27,7 @@ void main() {
     await h.start(size: size);
     h.go('${AppRoutes.practice}?tab=review');
     await h.settle(30);
-    await tester.tap(find.text('开始复习'));
+    await tester.tap(find.byType(HubHeroBlock));
     await h.settle(30);
     expect(find.byType(ReviewSessionPage), findsOneWidget);
     return h;

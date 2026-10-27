@@ -192,8 +192,8 @@ void main() {
     testWidgets('从首页一路划到「我的」：五个页面依次切换；到头了再划只是弹一下', (tester) async {
       final h = AppHarness(tester);
       await h.start();
-      // 从顶带的空处起手：图谱的画布中间是地图，在那里拖是平移
-      const topBar = Offset(600, 40);
+      // 从顶部留白起手：图谱筛选栏横滑是滚动，画布横滑是平移。
+      const topBar = Offset(600, AppSpacing.xl + AppSpacing.l);
       for (final route in [
         AppRoutes.practice,
         AppRoutes.graph,
@@ -261,16 +261,21 @@ void main() {
       await h.finish();
     });
 
-    testWidgets('图谱页的筛选块上划是翻页（它不是画布）', (tester) async {
+    testWidgets('图谱筛选栏横滑滚动，不触发主导航翻页', (tester) async {
       final h = AppHarness(tester);
-      await h.start();
+      await h.start(size: const Size(900, 820), grade: Grade.grade7);
       h.go(AppRoutes.graph);
       await h.settle(24);
 
-      // 筛选块右边没有胶囊的空处
-      await tester.dragFrom(const Offset(1060, 136), const Offset(-700, 0));
+      final toolbar = find.byKey(const ValueKey('graph-toolbar-scroll'));
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: toolbar, matching: find.byType(Scrollable)),
+      );
+      expect(scroll.position.maxScrollExtent, greaterThan(0));
+      await tester.drag(toolbar, const Offset(-400, 0));
       await h.settle(20);
-      expect(h.location, AppRoutes.mistakes);
+      expect(scroll.position.pixels, greaterThan(0));
+      expect(h.location, AppRoutes.graph);
       await h.finish();
     });
   });

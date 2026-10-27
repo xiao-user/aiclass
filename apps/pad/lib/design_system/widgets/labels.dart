@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
 import '../app_tone.dart';
+import '../hub/hub_block_scope.dart';
 import '../tokens.dart';
 
 /// 小标签：知识点、错因、状态等。按 [tone] 着色，默认中性灰。
@@ -21,14 +22,17 @@ class TagChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.tone(tone);
-    final foreground = tone == AppTone.brand
+    final onColor = HubBlockScope.coloredOf(context);
+    final foreground = onColor
+        ? context.hubBlockText
+        : tone == AppTone.brand
         ? colors.accent
         : colors.onContainer;
     return FBadge.raw(
       variant: FBadgeVariant.secondary,
       style: FBadgeStyleDelta.delta(
         decoration: DecorationDelta.shapeDelta(
-          color: colors.container,
+          color: onColor ? HubPalette.glassFill : colors.container,
           shape: AppShapes.pill,
         ),
       ),

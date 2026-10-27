@@ -36,6 +36,24 @@ abstract final class HubPalette {
   /// 背景上的标签（坞里的小字、没选中的页签）：64% 白。
   static const Color onHubMuted = Color(0xA3FFFFFF);
 
+  // ---- 图谱徽章：来自用户提供的蓝色圆角六边形参考，独立于通用品牌蓝 ----
+  static const Color graphBadgeBlue = Color(0xFF136AF4);
+  static const Color graphBadgeNeutral = Color(0xFF748596);
+  static const Color graphBadgeBottom = Color(0xFF61A8F6);
+  static const Color graphBadgeShell = Color(0xFF0048A3);
+  static const Color graphBadgeGlow = Color(0xFF005ACB);
+  static const Color graphBadgeRim = Color(0xFFC8DAFC);
+  static const Color graphBadgeStarTop = Color(0xFFECF3FF);
+  static const Color graphBadgeStarBottom = Color(0xFFA5C8F9);
+  static const Color graphLink = Color(0xFF7892B0);
+  static const Color graphLinkSelected = Color(0xFF82C4F6);
+  static const Color graphLinkDownstream = Color(0xFF95AAC4);
+
+  /// 稀疏星空：冷蓝为主，少量冰白与暖色亮点。
+  static const Color graphStarBlue = Color(0xFF388DB8);
+  static const Color graphStarIce = Color(0xFFB9D6E4);
+  static const Color graphStarWarm = Color(0xFFD29456);
+
   // ---- 玻璃与胶囊 ----
 
   /// 块上的胶囊：白 24%，文字和图标统一白色。
@@ -67,6 +85,10 @@ abstract final class HubPalette {
 
   /// 按压时盖在块上的提亮：白 6%。
   static const Color pressedOverlay = Color(0x0FFFFFFF);
+
+  /// 背景图的主题色过渡：底部 80% 不透明度，到中部完全透明。
+  static final Color artTintBottom = AppPalette.brand.withValues(alpha: 0.8);
+  static final Color artTintTop = AppPalette.brand.withValues(alpha: 0);
 
   /// 插图占位块：白 8% 的底、白 24% 的线（占位的虚框，素材放进去就没了，是唯一留着线的地方）。
   static const Color placeholderFill = Color(0x14FFFFFF);

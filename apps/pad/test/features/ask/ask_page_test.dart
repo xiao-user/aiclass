@@ -62,7 +62,7 @@ void main() {
 
   Finder tile(String letter) => find.widgetWithText(AppOptionTile, letter);
 
-  testWidgets('首页「拍题问 AI」卡片上有「问个问题」：一次点击到答疑页，先是说明和示例', (tester) async {
+  testWidgets('首页独立「问个问题」卡片：一次点击到答疑页，先是说明和示例', (tester) async {
     final h = AppHarness(tester);
     await h.start();
     await h.settle(20);
@@ -211,11 +211,11 @@ void main() {
     await h.finish();
   });
 
-  testWidgets('首页仍然不滚动、只有一个行动胶囊（加了第三个胶囊之后）', (tester) async {
+  testWidgets('首页提问拆成独立卡后仍一屏展示，卡内不重复放行动胶囊', (tester) async {
     final h = AppHarness(tester);
     await h.start();
     await h.settle(20);
-    expect(find.byType(HubActionPill), findsOneWidget);
+    expect(find.byType(HubActionPill), findsNothing);
     expect(tester.takeException(), isNull);
     await h.finish();
   });

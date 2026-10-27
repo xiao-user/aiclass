@@ -39,12 +39,11 @@ class ReviewHub extends ConsumerWidget {
             ? l10n.reviewAllDoneTitle
             : l10n.reviewTodayCount(queue.length),
         body: done ? l10n.reviewAllDoneMessage : l10n.reviewEstimate(minutes),
-        art: const AssetSlot(ArtSlots.homeReview),
+        backgroundArt: ArtSlots.mistakesReview,
         semanticsLabel: done
             ? l10n.reviewAllDoneTitle
             : '${l10n.reviewTodayCount(queue.length)}，${l10n.reviewStart}',
         onTap: done ? null : () => context.push(sessionRoute),
-        actions: done ? null : HubActionPill(label: l10n.reviewStart),
       ),
       blocks: [
         HubBlock(

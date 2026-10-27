@@ -1,11 +1,8 @@
-import 'package:aiclass_pad/app/router/app_router.dart';
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
-import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
 import 'package:aiclass_pad/features/tutor/tutor.dart';
-import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,68 +10,45 @@ import '../../helpers.dart';
 import '../../support/app_harness.dart';
 
 void main() {
-  testWidgets('新学生：下一步是摸底小测，知识点数量来自真实图谱，无箭头且保留小测入口', (tester) async {
+  testWidgets('窄窗口三个提问入口仍是独立整卡，滚动可达且没有相册入口', (tester) async {
     final h = AppHarness(tester);
-    await h.start();
-    await h.settle(20);
-
-    expect(find.text('AI 推荐'), findsOneWidget);
-    expect(find.text('摸底小测'), findsOneWidget);
-    expect(find.text('拍题问 AI'), findsOneWidget);
-    expect(find.text('我的知识点'), findsOneWidget);
-    final snapshot = h.container.read(learningSnapshotProvider).value!;
-    expect(
-      find.text('已掌握 0\n未掌握 ${snapshot.graph.all.length}'),
-      findsOneWidget,
-    );
-    final summary = find.ancestor(
-      of: find.text('我的知识点'),
-      matching: find.byType(HubSummaryRow),
-    );
-    expect(
-      find.descendant(
-        of: summary,
-        matching: find.byIcon(AppIcons.chevronRight),
-      ),
-      findsNothing,
-    );
-    await tester.tap(find.text('我的知识点'));
+    await h.start(size: const Size(420, 860));
     await h.settle(24);
-    expect(h.location, AppRoutes.practice);
-    expect(find.text('知识诊断'), findsNothing);
-    expect(find.text('即将上线'), findsNothing);
+    expect(find.text('从相册导入'), findsNothing);
+    for (final label in ['手写提问', '问个问题', '试一试']) {
+      final card = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(HubBlock),
+      );
+      expect(card, findsOneWidget);
+      expect(tester.widget<HubBlock>(card).onTap, isNotNull);
+      await tester.ensureVisible(card);
+      await h.settle(12);
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    }
+    // 点文字之外的卡内区域也能进入，主操作不依赖单独按钮。
+    final handwrite = find.ancestor(
+      of: find.text('手写提问'),
+      matching: find.byType(HubBlock),
+    );
+    await tester.ensureVisible(handwrite);
+    await h.settle(12);
+    await tester.tapAt(
+      tester.getTopRight(handwrite) + const Offset(-AppSpacing.l, AppSpacing.l),
+    );
+    await h.settle(24);
+    expect(h.location, AppRoutes.handwrite);
     await h.finish();
   });
 
-  testWidgets('有学情：下一步是最需要巩固的那一组；图谱卡有数字和卡点提醒；点图谱卡进图谱', (tester) async {
+  testWidgets('首页移除知识概览，保留推荐与独立提问入口', (tester) async {
     final h = AppHarness(tester);
-    await h.start(grade: Grade.grade9);
-    await h.practiced({
-      'm7a-rational': List.filled(6, PracticeOutcome.independent),
-      'm8a-polynomial-mult': List.filled(3, PracticeOutcome.wrong),
-      'm9a-quadratic-eq': List.filled(3, PracticeOutcome.wrong),
-      'm9a-quadratic-function': [
-        PracticeOutcome.wrong,
-        PracticeOutcome.independent,
-        PracticeOutcome.wrong,
-        PracticeOutcome.wrong,
-      ],
-    }, difficulty: 3);
-    await h.settle(60);
-
+    await h.start();
+    await h.settle(20);
     expect(find.text('AI 推荐'), findsOneWidget);
-    expect(find.text('摸底小测'), findsNothing);
-    expect(find.text('为你精选'), findsWidgets);
-    expect(find.textContaining('已掌握'), findsWidgets);
-    expect(find.textContaining('卡住了'), findsOneWidget);
-
-    await tester.tap(find.text('我的知识点'));
-    await h.settle(24);
-    final router = h.container.read(appRouterProvider);
-    expect(
-      router.routerDelegate.currentConfiguration.uri.path,
-      AppRoutes.graph,
-    );
+    expect(find.text('摸底小测'), findsOneWidget);
+    expect(find.text('我的知识点'), findsNothing);
+    expect(find.byType(HubSummaryPanel), findsNothing);
     await h.finish();
   });
 
@@ -82,7 +56,7 @@ void main() {
     final h = AppHarness(tester);
     await h.start();
     await h.settle(20);
-    await tester.tap(find.text('开始').first);
+    await tester.tap(find.byType(HubHeroBlock).first);
     await h.settle(40);
     expect(find.text('检查'), findsOneWidget);
     await h.finish();
@@ -92,7 +66,7 @@ void main() {
     final h = AppHarness(tester);
     await h.start();
     await h.settle(20);
-    await tester.tap(find.text('开始').first);
+    await tester.tap(find.byType(HubHeroBlock).first);
     await h.settle(40);
     // 做完第一题再退出，留下一组没做完的
     await tester.tap(find.text('A'));
@@ -109,16 +83,11 @@ void main() {
     h.go(AppRoutes.home);
     await h.settle(30);
     expect(find.text('继续上次的练习'), findsOneWidget);
-    final action = find.byType(HubActionPill);
-    final resume = tester.widget<Text>(
-      find.descendant(of: action, matching: find.text('继续')),
-    );
-    expect(resume.style?.color, HubPalette.blockAccent);
-    final arrow = tester.widget<Icon>(
-      find.descendant(of: action, matching: find.byType(Icon)),
-    );
-    expect(arrow.color, HubPalette.blockAccent);
-    expect(arrow.icon?.fontFamily, 'CentralIcons');
+    expect(find.byType(HubActionPill), findsNothing);
+    expect(find.text('继续'), findsNothing);
+    await tester.tap(find.text('继续上次的练习'));
+    await h.settle(30);
+    expect(find.text('检查'), findsOneWidget);
     await h.finish();
   });
 
@@ -133,9 +102,7 @@ void main() {
   });
 
   group('枢纽页：功能块', () {
-    testWidgets('有数据时：主推块 + 拍题、今日任务、图谱、最近错题、本周进步、试一试；一屏装得下，没有滚动', (
-      tester,
-    ) async {
+    testWidgets('有数据时：主推块、常用卡与三张快捷卡，一屏装得下', (tester) async {
       final h = AppHarness(tester);
       await h.start();
       await h.settle(20);
@@ -155,11 +122,11 @@ void main() {
         tester.getCenter(taskIcon).dy,
         closeTo(tester.getCenter(find.text('今日任务')).dy, 1),
       );
-      expect(find.text('我的知识点'), findsOneWidget);
+      expect(find.text('我的知识点'), findsNothing);
       expect(find.text('最近的错题'), findsOneWidget);
-      expect(find.text('本周进步'), findsOneWidget);
+      expect(find.text('本周进步'), findsNothing);
       expect(find.text('试一试'), findsOneWidget);
-      expect(find.byType(HubBlock), findsNWidgets(5));
+      expect(find.byType(HubBlock), findsNWidgets(7));
       expect(
         find.descendant(
           of: find.byType(HubMosaic),
@@ -167,7 +134,7 @@ void main() {
         ),
         findsNothing,
       );
-      expect(find.byType(HubActionPill), findsOneWidget);
+      expect(find.byType(HubActionPill), findsNothing);
       await h.finish();
     });
 
@@ -184,11 +151,23 @@ void main() {
       await h.finish();
     });
 
-    testWidgets('拍题块：点整块进拍题；手写提问去手写页；也有「从相册导入」', (tester) async {
+    testWidgets('拍题和手写为独立卡，首页没有相册入口', (tester) async {
       final h = AppHarness(tester);
       await h.start();
       await h.settle(20);
-      expect(find.text('从相册导入'), findsOneWidget);
+      expect(find.text('从相册导入'), findsNothing);
+      for (final label in ['手写提问', '问个问题', '试一试']) {
+        final card = find.ancestor(
+          of: find.text(label),
+          matching: find.byType(HubBlock),
+        );
+        expect(card, findsOneWidget);
+        expect(tester.widget<HubBlock>(card).onTap, isNotNull);
+        expect(
+          find.descendant(of: card, matching: find.byType(HubPill)),
+          findsNothing,
+        );
+      }
 
       await tester.tap(find.text('手写提问'));
       await h.settle(20);
@@ -212,17 +191,22 @@ void main() {
         matching: find.byType(HubBlock),
       );
       expect(
-        find.descendant(of: task, matching: find.text('2')),
+        find.descendant(of: task, matching: find.text('任务数：2')),
         findsOneWidget,
       );
-      expect(find.text('道待复习 · 约 2 分钟'), findsOneWidget);
+      expect(
+        find.descendant(of: task, matching: find.byType(HubPill)),
+        findsNothing,
+      );
+      expect(tester.widget<HubBlock>(task).value, isNull);
+      expect(tester.widget<HubBlock>(task).subtitleMaxLines, 1);
       await tester.tap(find.text('今日任务'));
       await h.settle(20);
       expect(h.location, AppRoutes.reviewSession);
       await h.finish();
     });
 
-    testWidgets('今日任务：都复习完了写"今天的复习完成了"，点不动', (tester) async {
+    testWidgets('没有到期复习时不再展示任务或已移除的概览', (tester) async {
       final h = AppHarness(tester);
       await h.start(
         overrides: [
@@ -232,77 +216,44 @@ void main() {
         ],
       );
       await h.settle(20);
-      expect(find.text('今天的复习完成了'), findsOneWidget);
-      expect(find.text('今日任务'), findsNothing, reason: '完成态收进概览，不占独立色块');
+      expect(find.text('今天的复习完成了'), findsNothing);
+      expect(find.text('今日任务'), findsNothing, reason: '没有任务时不占独立色块');
       expect(h.location, AppRoutes.home);
       await h.finish();
     });
 
-    testWidgets('最近的错题：点进详情；「查看全部」去错题本', (tester) async {
+    testWidgets('最近的错题：单行摘要，整卡进详情，不再单列查看按钮', (tester) async {
       final h = AppHarness(tester);
       await h.start();
       await h.settle(20);
 
-      await tester.tap(find.text('查看全部'));
-      await h.settle(20);
-      expect(h.location, AppRoutes.mistakes);
-      h.go(AppRoutes.home);
-      await h.settle(20);
-
+      expect(find.text('查看全部'), findsNothing);
+      final card = tester.widget<HubBlock>(
+        find.ancestor(of: find.text('最近的错题'), matching: find.byType(HubBlock)),
+      );
+      expect(card.detailMaxLines, 1);
+      expect(card.footer, isNull);
       await tester.tap(find.text('最近的错题'));
       await h.settle(20);
       expect(h.location, startsWith('${AppRoutes.mistakes}/'));
       await h.finish();
     });
 
-    testWidgets('本周进步：讲完几道、独立完成几道', (tester) async {
+    testWidgets('三个快捷入口同排等宽，位于学习卡下方', (tester) async {
       final h = AppHarness(tester);
       await h.start();
       await h.settle(20);
-      expect(find.byType(HubSummaryPanel), findsOneWidget);
-      final completed = find.ancestor(
-        of: find.text('讲完的题'),
-        matching: find.byType(HubMetric),
+      Rect card(String label) => tester.getRect(
+        find.ancestor(of: find.text(label), matching: find.byType(HubBlock)),
       );
-      final independent = find.ancestor(
-        of: find.text('独立完成'),
-        matching: find.byType(HubMetric),
-      );
-      expect(
-        find.descendant(of: completed, matching: find.text('1')),
-        findsOneWidget,
-      );
-      // 示例讲题用过 L1，不能计为独立完成。
-      expect(independent, findsNothing);
-      final repository = h.container.read(tutorSessionRepositoryProvider);
-      final now = h.container.read(clockProvider).now();
-      await tester.runAsync(() async {
-        final session = await repository.create(
-          loadDemoContent().problems.first.problem,
-        );
-        await repository.save(
-          session.copyWith(
-            completedAt: now,
-            phase: TutorPhase.completed,
-            outcome: const SessionOutcome(
-              solved: true,
-              hintsUsed: 0,
-              maxHintLevel: 0,
-              wrongAttempts: 0,
-            ),
-          ),
-        );
-      });
-      await h.settle(20);
-      expect(
-        find.descendant(of: completed, matching: find.text('2')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: independent, matching: find.text('1')),
-        findsOneWidget,
-        reason: '只有新完成的零提示讲题计为独立完成',
-      );
+      final handwrite = card('手写提问');
+      final ask = card('问个问题');
+      final demo = card('试一试');
+      expect(ask.top, handwrite.top);
+      expect(demo.top, handwrite.top);
+      expect(ask.width, handwrite.width);
+      expect(demo.width, handwrite.width);
+      expect(handwrite.top, greaterThan(card('拍题问 AI').bottom));
       await h.finish();
     });
 
@@ -333,20 +284,15 @@ void main() {
       await h.settle(20);
 
       expect(find.text('继续上次的讲题'), findsOneWidget);
-      final resume = find.ancestor(
-        of: find.text('继续'),
-        matching: find.byType(HubPill),
+      expect(find.text('继续'), findsNothing);
+      final resume = tester.widget<HubBlock>(
+        find.ancestor(
+          of: find.text('继续上次的讲题'),
+          matching: find.byType(HubBlock),
+        ),
       );
-      expect(
-        tester.widget<Text>(find.text('继续')).style?.color,
-        HubPalette.onHub,
-      );
-      final icon = tester.widget<Icon>(
-        find.descendant(of: resume, matching: find.byType(Icon)),
-      );
-      expect(icon.color, HubPalette.onHub);
-      expect(icon.icon, AppIcons.filled(AppIcons.play));
-      expect(icon.icon?.fontFamily, 'CentralIcons');
+      expect(resume.detailMaxLines, 1);
+      expect(resume.footer, isNull);
       await tester.tap(find.text('继续上次的讲题'));
       await h.settle(30);
       expect(h.location, AppRoutes.tutor(session!.id));

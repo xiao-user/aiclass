@@ -9,6 +9,7 @@ import '../../../../shared/domain/knowledge_point.dart';
 import '../../../learning/learning.dart';
 import '../../../practice/practice.dart';
 import '../graph_labels.dart';
+import 'graph_mastery_overview.dart';
 import 'skill_section.dart';
 
 /// 一个知识点的详情：状态和原因、最近 5 次、前置和后续、本章的细分知识点、「练这个」。
@@ -19,18 +20,15 @@ class GraphDetailPanel extends ConsumerWidget {
     required this.point,
     required this.snapshot,
     required this.onSelect,
-    required this.onClose,
-    this.pinActions = false,
+    this.bounded = false,
   });
 
   final KnowledgePoint point;
   final LearningSnapshot? snapshot;
   final ValueChanged<String> onSelect;
-  final VoidCallback onClose;
 
-  /// true：详情在上面滚动，「练这个」和「打开这一章」钉在底部（横屏右边的面板，放在有限的高度里）；
-  /// false：全部排成一列（底部面板里，外面套滚动）。
-  final bool pinActions;
+  /// true：统计固定，蓝色内容与按钮一起滚动；false：由外层底部面板承载滚动。
+  final bool bounded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,7 +36,6 @@ class GraphDetailPanel extends ConsumerWidget {
     final nameOf = ref.watch(kpNameProvider);
     final snap = snapshot;
     final status = snap?.statusOf(point.id) ?? KpStatus.notStarted;
-    final mastery = snap?.masteryOf(point.id);
     final why = snap?.explain(point.id);
     final weak = why?.weakPrerequisite;
     final graph = snap?.graph;
@@ -51,55 +48,13 @@ class GraphDetailPanel extends ConsumerWidget {
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            MasteryRing(
-              value: mastery,
-              from: mastery == null ? null : 0,
-              tone: status.tone,
-              emptyLabel: l10n.kpStatusNotStarted,
-            ),
-            const SizedBox(width: AppSpacing.l),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(point.name, style: context.textStyles.titleLarge),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    point.chapter,
-                    style: context.textStyles.bodyMedium?.copyWith(
-                      color: context.colors.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.s),
-                  TagChip(
-                    label: l10n.kpStatusLabel(status),
-                    icon: status.icon,
-                    tone: status.tone,
-                  ),
-                ],
-              ),
-            ),
-            AppIconButton(
-              tooltip: l10n.graphPanelClose,
-              icon: AppIcons.close,
-              onPressed: onClose,
-            ),
-          ],
+        Text(point.chapter, style: context.textStyles.titleMedium),
+        const SizedBox(height: AppSpacing.s),
+        TagChip(
+          label: l10n.kpStatusLabel(status),
+          icon: status.icon,
+          tone: status.tone,
         ),
-        if (why != null) ...[
-          const SizedBox(height: AppSpacing.l),
-          AppCallout(
-            tone: status.tone == AppTone.neutral
-                ? AppTone.neutral
-                : status.tone,
-            icon: status.icon,
-            label: l10n.graphPanelWhy,
-            message: l10n.kpWhy(why, nameOf),
-          ),
-        ],
         if (recent.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.l),
           Row(
@@ -161,36 +116,35 @@ class GraphDetailPanel extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppButton.primary(
+          onColor: true,
+          size: AppButtonSize.medium,
+          expand: true,
+          icon: AppIcons.practice,
           label: weak == null
               ? l10n.graphPanelPractice
               : l10n.graphPanelPracticeFirst(nameOf(weak)),
           onPressed: () => startKpPractice(context, ref, weak ?? point.id),
         ),
         const SizedBox(height: AppSpacing.s),
-        AppButton.outline(
+        AppButton.primary(
+          size: AppButtonSize.medium,
+          expand: true,
           label: l10n.graphPanelOpenChapter,
           onPressed: () => context.push(AppRoutes.practiceKp(point.id)),
         ),
       ],
     );
 
-    if (pinActions) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: SingleChildScrollView(child: details)),
-          const SizedBox(height: AppSpacing.l),
-          actions,
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        details,
-        const SizedBox(height: AppSpacing.xl),
-        actions,
-      ],
+    return GraphMasteryOverview(
+      title: point.name,
+      kpId: point.id,
+      snapshot: snapshot,
+      explanation: why == null
+          ? l10n.graphWhyNotStarted
+          : l10n.kpWhy(why, nameOf),
+      details: details,
+      actions: actions,
+      bounded: bounded,
     );
   }
 }

@@ -83,6 +83,10 @@ flutter:
   assets:
     - assets/tutor/
     - assets/art/
+    - assets/art/backdrop/
+    - assets/art/home/
+    - assets/art/mistakes/
+    - assets/art/me/
     - assets/navigation/
     - assets/data/
     - assets/data/textbooks/

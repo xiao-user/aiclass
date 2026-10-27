@@ -47,10 +47,10 @@ class MeHubPage extends ConsumerWidget {
                     semanticsLabel:
                         '${profile.nickname}，${l10n.settingsEditProfile}',
                     onTap: () => showEditProfileDialog(context, ref),
-                    actions: HubActionPill(label: l10n.settingsEditProfile),
                   ),
             blocks: [
               HubSummaryPanel(
+                onTap: () => context.push(AppRoutes.settings),
                 builder: (context, inner) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -78,6 +78,7 @@ class MeHubPage extends ConsumerWidget {
               ),
               HubBlock(
                 hue: HubHue.rose,
+                backgroundArt: ArtSlots.meParent,
                 icon: AppIcons.family,
                 title: l10n.parentTitle,
                 onTap: () => context.push(AppRoutes.parentGate),

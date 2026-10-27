@@ -257,6 +257,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeTodayTask => '今日任务';
 
   @override
+  String homeTaskCount(int count) {
+    return '任务数：$count';
+  }
+
+  @override
   String get homeWeeklyTitle => '本周进步';
 
   @override
@@ -710,6 +715,49 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get askActivityThink => '想想怎么讲';
+
+  @override
+  String get subjectMath => '数学';
+
+  @override
+  String get subjectChinese => '语文';
+
+  @override
+  String get subjectEnglish => '英语';
+
+  @override
+  String get subjectPhysics => '物理';
+
+  @override
+  String get subjectChemistry => '化学';
+
+  @override
+  String get mistakesSubject => '科目';
+
+  @override
+  String get mistakesAllSubjects => '全部科目';
+
+  @override
+  String get mistakesKnowledgeGroups => '知识分类';
+
+  @override
+  String get mistakesUnclassified => '未分类';
+
+  @override
+  String get mistakesSubjectEmpty => '这个科目还没有错题';
+
+  @override
+  String mistakesShelfPosition(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String mistakesShelfDue(int count) {
+    return '$count 道待复习';
+  }
+
+  @override
+  String get mistakesShelfFocusHint => '点一下移到中间，再点一下进入';
 
   @override
   String get mistakesTitle => '错题本';
@@ -1850,7 +1898,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get graphTitle => 'AI 知识图谱';
 
   @override
+  String get graphMasteryValueLabel => '掌握程度';
+
+  @override
+  String get graphChapterMasteryValueLabel => '所在章掌握度';
+
+  @override
+  String get graphUntested => '未测试';
+
+  @override
+  String get graphUntestedChapters => '未测试图谱';
+
+  @override
+  String get graphMasteredOfAll => '已掌握 / 全部图谱';
+
+  @override
+  String graphSkillMasteryScope(String name) {
+    return '按所在章「$name」的作答评估，细则暂无独立掌握度。';
+  }
+
+  @override
+  String get graphKnowledgeDetails => '知识详情';
+
+  @override
   String get graphModeMap => '地图';
+
+  @override
+  String get graphViewSelect => '显示方式';
+
+  @override
+  String get graphGradeSelect => '年级';
 
   @override
   String get graphModeList => '列表';
@@ -1913,9 +1990,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get graphPanelFirstHere => '先补这个';
 
   @override
-  String get graphPanelClose => '关闭';
-
-  @override
   String graphSkillsTitle(int count) {
     return '本章的知识点（$count）';
   }
@@ -1945,12 +2019,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get graphNextTopic => '下一个知识点';
-
-  @override
-  String get graphChapterSummary => '全图 · 章级统计';
-
-  @override
-  String get graphSkillStatusScope => '节点颜色表示所在章状态，细则尚无独立掌握度';
 
   @override
   String graphLocalScope(String name, int count) {

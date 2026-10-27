@@ -14,6 +14,35 @@ import 'radii.dart';
 /// 例外：forui 自己画、不接受自定义形状的浮层（菜单、提示气泡）仍是普通圆角（`design_system/forui/`）。
 /// 见 docs/product/03-design-system.md 第 2.3 节。
 abstract final class AppShapes {
+  /// 硬封皮：装订侧薄锐，右侧两角连续圆滑。
+  static const RoundedSuperellipseBorder book = RoundedSuperellipseBorder(
+    borderRadius: AppRadii.book,
+  );
+
+  /// 页块是封皮轮廓的真实内缩，圆角半径与悬边同步减小。
+  static Path bookPages(
+    Rect rect, {
+    required double inset,
+    required double bindingWidth,
+  }) => Path.combine(
+    PathOperation.intersect,
+    Path()
+      ..addRSuperellipse(AppRadii.book.toRSuperellipse(rect).deflate(inset)),
+    Path()..addRect(
+      Rect.fromLTRB(
+        rect.left + bindingWidth,
+        rect.top,
+        rect.right,
+        rect.bottom,
+      ),
+    ),
+  );
+
+  /// 装订端盖沿用超椭圆，同时收圆纸块一侧的端角，不留下斜切口。
+  static Path bookBinding(Rect rect, {required double width}) => book
+      .copyWith(borderRadius: BorderRadius.all(AppRadii.book.bottomLeft))
+      .getOuterPath(Rect.fromLTWH(rect.left, rect.top, width, rect.height));
+
   /// 缩略图、题目图。
   static const RoundedSuperellipseBorder image = RoundedSuperellipseBorder(
     borderRadius: AppRadii.image,

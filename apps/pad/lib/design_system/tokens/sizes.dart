@@ -21,6 +21,9 @@ abstract final class AppSizes {
   static const double buttonSmall = 40;
   static const double buttonMinWidth = 64;
 
+  /// 章节导航的最大宽度，包含文字时随字号缩放。
+  static const double graphChapterNavigationWidth = 300;
+
   static const double chipHeight = 40;
 
   /// 侧边栏顶部的大号拍题按钮（侧边栏宽 96，两边各留 8）。
@@ -98,12 +101,40 @@ abstract final class AppSizes {
   /// 的底部要留出这么多空（替换原来的底部内边距），免得最后一行被盖住。
   static const double fabClearance = 96;
 
+  /// 共用弥散背景最大解码宽度，避免大屏上无意义放大解码。
+  static const int hubBackdropDecodeMax = 1920;
+
   /// 知识图谱：横屏时右边详情面板的宽度。
-  static const double graphPanelWidth = 380;
+  static const double graphPanelWidth = 320;
+
+  /// 星空仅用于装饰，不参与节点布局与热区。
+  static const double graphStarArea = 1800;
+  static const int graphStarLimit = 560;
+  static const double graphStarSmall = .35;
+  static const double graphStarMedium = .8;
+  static const double graphStarLarge = 1.2;
+  static const double graphStarHalo = 3.5;
+  static const double graphStarDrift = 6;
+  static const double graphStarDriftNear = 12;
 
   /// 球体与外晕，技能节点整体热区由布局另行保留。
   static const double graphOrb = 48;
   static const double graphOrbHalo = 8;
+
+  static const double graphOrbSelectedScale = 1.28;
+  static const double graphOrbHighlightedScale = 1.05;
+  static const double graphLinkWidth = 1;
+  static const double graphLinkFadedWidth = .8;
+  static const double graphLinkDownstreamWidth = 1.1;
+  static const double graphLinkSelectedWidth = 1.7;
+  static const double graphLinkChainWidth = 2;
+  static const double graphArrowSize = 4.5;
+  static const double graphArrowWidth = .9;
+  static const double graphArrowGap = 2;
+  static const double graphFlowSpeed = 180;
+  static const double graphFlowTrail = 34;
+  static const double graphFlowCoreWidth = 1.3;
+  static const double graphFlowGlowWidth = 4;
 
   /// 知识图谱地图：平移时四周能拖出多少空白。
   static const double graphPanMargin = 120;
@@ -116,6 +147,10 @@ abstract final class AppSizes {
 
   /// 内容最大宽度：仪表盘类 / 报告类 / 表单与设置。
   static const double contentMaxWidth = 1200;
+  static const double mistakeContentWidth = 1080;
+  static const double mistakeCardMinWidth = 280;
+  static const double mistakeCardHeight = 300;
+  static const double hubShortcutMinHeight = 72;
   static const double contentMedium = 960;
   static const double contentNarrow = 720;
 
@@ -152,6 +187,9 @@ abstract final class AppSizes {
 
   /// 等大的块网格（章节）和横屏马赛克右边的小块，每块至少这么宽（不随字号放大）。
   static const double hubCellMinWidth = 168;
+
+  /// 章节标题可用两行，矮横屏允许六列，避免挤压顶部安全区。
+  static const double hubChapterMinWidth = 160;
 
   /// 等大的块网格（章节）每块至少这么高（用的时候乘字号缩放）：章节块里只有环、状态胶囊和章名，
   /// 没有可点的胶囊，比功能块（[hubBlockMinHeight]）矮一档：内边距 32 + 环 56 + 两行章名 56。

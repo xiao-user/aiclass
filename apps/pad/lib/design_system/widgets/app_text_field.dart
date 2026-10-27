@@ -3,6 +3,7 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../forui/superellipse_input_border.dart';
+import '../layout/content_scaffold.dart';
 import '../tokens.dart';
 
 /// 统一的输入框：白底 + 细边框，聚焦时品牌蓝粗边框（输入框必须一眼看出来）。
@@ -63,9 +64,14 @@ class AppTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FTextField(
-      style: composer
+      style: composer || AppSoftSurfaceScope.of(context)
           ? context.theme.textFieldStyles.lg.copyWith(
-              color: FVariants(Colors.transparent, variants: const {}),
+              color: FVariants(
+                AppSoftSurfaceScope.of(context)
+                    ? Theme.of(context).colorScheme.surfaceContainerLowest
+                    : Colors.transparent,
+                variants: const {},
+              ),
               border: FVariants(
                 const SuperellipseInputBorder(
                   borderRadius: AppRadii.pill,

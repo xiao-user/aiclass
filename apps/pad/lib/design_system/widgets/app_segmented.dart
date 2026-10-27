@@ -20,11 +20,13 @@ class AppSegmented<T> extends StatelessWidget {
     required this.segments,
     required this.selected,
     required this.onChanged,
+    this.quiet = false,
   });
 
   final List<AppSegment<T>> segments;
   final T selected;
   final ValueChanged<T> onChanged;
+  final bool quiet;
 
   /// 弹性系数里给内边距和对勾留的"字数"。
   static const _flexPadding = 4;
@@ -38,7 +40,7 @@ class AppSegmented<T> extends StatelessWidget {
       decoration: ShapeDecoration(
         shape: AppShapes.of(
           AppRadii.control,
-          side: BorderSide(color: scheme.outline),
+          side: quiet ? BorderSide.none : BorderSide(color: scheme.outline),
         ),
       ),
       child: ClipRSuperellipse(
@@ -49,7 +51,7 @@ class AppSegmented<T> extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < segments.length; i++) ...[
-                if (i > 0)
+                if (i > 0 && !quiet)
                   ColoredBox(
                     color: scheme.outline,
                     child: const SizedBox(width: AppSizes.borderThin),

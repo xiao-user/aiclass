@@ -13,8 +13,10 @@ import '../../../shared/data/knowledge_catalog.dart';
 import '../../../shared/data/skill_catalog.dart';
 import '../../../shared/domain/enums.dart';
 import '../../learning/learning.dart';
+import '../domain/graph_initial_selection.dart';
 import 'graph_selection.dart';
 import 'widgets/graph_detail_panel.dart';
+import 'widgets/graph_legend.dart';
 import 'widgets/graph_list.dart';
 import 'widgets/graph_map.dart';
 import 'widgets/graph_stage.dart';
@@ -43,10 +45,12 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   Grade? _grade;
   Term? _term;
   bool _initialized = false;
+  bool _initialSelectionApplied = false;
+  int _selectionRequest = 0;
+  String? _pendingReturnedSelection;
   String? _initialFocus;
   MasteryChange? _returnChange;
   bool _weakOnly = false;
-  bool _legend = false;
 
   /// 展开细则：31 个章级节点换成它们的细分知识点。
   bool _skills = true;
@@ -105,9 +109,6 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     }
   }
 
-  /// 「学完之后」最多列几个章，多的显示「+N」。
-  static const _successorChips = 4;
-
   /// 字号放大到这个倍数以上，地图上的文字太挤，自动改用列表。
   static const _listTextScale = 1.3;
 
@@ -120,6 +121,8 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   }
 
   void _select(String? id) {
+    // 手动操作优先，取消尚未提交的默认选中请求。
+    _selectionRequest++;
     if (_skills && id != null && _grade != null) {
       final kp = ref.read(skillCatalogProvider).value?.byId(id)?.kpId ?? id;
       if (ref.read(knowledgeCatalogProvider).value?.byId(kp) != null) {
@@ -127,6 +130,26 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       }
     }
     ref.read(graphSelectionProvider.notifier).select(id);
+  }
+
+  void _scheduleSelection(
+    String chapter,
+    SkillCatalog skills, {
+    bool replace = false,
+  }) {
+    final request = ++_selectionRequest;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || request != _selectionRequest) return;
+      if (!replace && ref.read(graphSelectionProvider) != null) return;
+      final id = _skills
+          ? skills.ofKp(chapter).firstOrNull?.id ?? chapter
+          : chapter;
+      _select(id);
+    });
+  }
+
+  void _tapNode(String id) {
+    _select(ref.read(graphSelectionProvider) == id ? null : id);
   }
 
   /// 局部图换到 [kpId] 这一章（点别章的细则、「学完之后」里的章）。从别的章跳过来的记下原来的章，标题旁出现「返回」。
@@ -171,7 +194,6 @@ class _GraphPageState extends ConsumerState<GraphPage> {
                 catalog: skills,
                 snapshot: ref.watch(learningSnapshotProvider).value,
                 onSelect: _select,
-                onClose: () => Navigator.pop(sheet),
               ),
             );
           }
@@ -182,7 +204,6 @@ class _GraphPageState extends ConsumerState<GraphPage> {
               point: point,
               snapshot: ref.watch(learningSnapshotProvider).value,
               onSelect: _select,
-              onClose: () => Navigator.pop(sheet),
             ),
           );
         },
@@ -279,7 +300,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
         catalog: skills,
         snapshot: snapshot,
         kpName: nameOf,
-        onSelect: _select,
+        onSelect: _tapNode,
         selected: selectedId,
         gradeFilter: _grade,
         termFilter: _term,
@@ -303,32 +324,13 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       _localLayoutId = focused.id;
       _localLayout = SkillLayout.focused(point: focused, allSkills: skills.all);
     }
-    // 上一章 / 下一章：在筛选范围里走；当前章不在范围里（从别的年级跳过来的）就按全部目录的顺序走
-    final order = scope.any((p) => p.id == focused?.id) ? scope : catalog.all;
-    final index = order.indexWhere((p) => p.id == focused?.id);
-    void move(int to) {
-      setState(() {
-        _initialFocus = order[to].id;
-        _trailFrom = null;
-      });
-      _select(null);
-    }
-
-    final backTo = _trailFrom != null && _trailFrom != focused?.id
-        ? _trailFrom
-        : null;
-    final successors = focused == null
-        ? const <String>[]
-        : _successorsOf(focused.id, catalog, skills);
-    final l10n = context.l10n;
-
     final map = SkillMap(
       layout: focused == null ? _skillLayoutOf(catalog, skills) : _localLayout!,
       catalog: skills,
       points: {for (final p in catalog.all) p.id: p},
       snapshot: snapshot,
       kpName: nameOf,
-      onSelect: _select,
+      onSelect: _tapNode,
       onBackgroundTap: () => _select(null),
       selected: selectedId,
       gradeFilter: _grade,
@@ -337,112 +339,96 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       obscuredRight: obscuredRight,
       local: focused != null,
     );
-    return Column(
-      children: [
-        // 一行：上一章、标题（跳转来的有「返回」）、右边是学完之后能接着学的章、下一章；
-        // 窗口窄了右边的胶囊自己换行，这一行变高。地图的高度宝贵，不单独占一行
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.l,
-            AppSpacing.s,
-            AppSpacing.l,
-            AppSpacing.s,
-          ),
-          child: Row(
-            children: [
-              if (focused != null) ...[
-                AppIconButton(
-                  tooltip: l10n.graphPreviousTopic,
-                  icon: AppIcons.chevronLeft,
-                  onPressed: index > 0 ? () => move(index - 1) : null,
-                ),
-                Flexible(
-                  child: Text(
-                    l10n.graphLocalScope(
-                      nameOf(focused.id),
-                      skills.ofKp(focused.id).length,
-                    ),
-                    style: context.textStyles.titleMedium,
-                  ),
-                ),
-                if (backTo != null) ...[
-                  const SizedBox(width: AppSpacing.m),
-                  HubPill(
-                    appearance: HubPillAppearance.graphFilter,
-                    icon: AppIcons.chevronLeft,
-                    label: l10n.graphBackTo(nameOf(backTo)),
-                    onTap: _backToTrail,
-                  ),
-                ],
-                const SizedBox(width: AppSpacing.m),
-                Expanded(
-                  // 详情面板叠在这一行的右边：它打开时这些胶囊被盖住，面板里自己有后学可以点，
-                  // 所以淡出并停止响应（占的位置不变，免得画布的高度跟着选中变）
-                  child: IgnorePointer(
-                    ignoring: obscuredRight > 0,
-                    child: AnimatedOpacity(
-                      duration: context.motion(AppMotion.normal),
-                      opacity: obscuredRight > 0 ? 0 : 1,
-                      child: Wrap(
-                        alignment: WrapAlignment.end,
-                        spacing: AppSpacing.s,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (successors.isNotEmpty)
-                            Text(
-                              l10n.graphAfterThis,
-                              style: context.textStyles.labelMedium?.copyWith(
-                                color: HubPalette.onHubMuted,
-                              ),
-                            ),
-                          for (final id in successors.take(_successorChips))
-                            HubPill(
-                              appearance: HubPillAppearance.graphFilter,
-                              label: nameOf(id),
-                              onTap: () => _focusChapter(id),
-                            ),
-                          if (successors.length > _successorChips)
-                            HubPill(
-                              appearance: HubPillAppearance.graphFilter,
-                              label: l10n.graphAfterMore(
-                                successors.length - _successorChips,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                AppIconButton(
-                  tooltip: l10n.graphNextTopic,
-                  icon: AppIcons.chevronRight,
-                  onPressed: index >= 0 && index + 1 < order.length
-                      ? () => move(index + 1)
-                      : null,
-                ),
-              ] else
-                Expanded(
-                  child: Text(
-                    l10n.graphExpandSkills,
-                    style: context.textStyles.titleMedium,
-                  ),
-                ),
-            ],
-          ),
+    return map;
+  }
+
+  /// 局部章节导航与筛选同处工具栏，画布不为它预留标题行。
+  List<Widget> _chapterControls(KnowledgeCatalog catalog, SkillCatalog skills) {
+    final scope = catalog.all
+        .where(
+          (p) =>
+              (_grade == null || p.grade == _grade) &&
+              (_term == null || p.term == _term),
+        )
+        .toList();
+    final focused = _grade == null
+        ? null
+        : catalog.byId(_initialFocus ?? '') ?? scope.firstOrNull;
+    if (focused == null) return const [];
+    final order = scope.any((p) => p.id == focused.id) ? scope : catalog.all;
+    final index = order.indexWhere((p) => p.id == focused.id);
+    void move(int to) {
+      setState(() {
+        _initialFocus = order[to].id;
+        _trailFrom = null;
+      });
+      _select(null);
+    }
+
+    final nameOf = ref.read(kpNameProvider);
+    final l10n = context.l10n;
+    final backTo = _trailFrom != null && _trailFrom != focused.id
+        ? _trailFrom
+        : null;
+    final successors = _successorsOf(focused.id, catalog, skills);
+    return [
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: context.scaled(AppSizes.graphChapterNavigationWidth),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              l10n.graphSkillStatusScope,
-              style: context.textStyles.bodySmall,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIconButton(
+              tooltip: l10n.graphPreviousTopic,
+              icon: AppIcons.chevronLeft,
+              onPressed: index > 0 ? () => move(index - 1) : null,
             ),
+            Flexible(
+              child: Text(
+                l10n.graphLocalScope(
+                  nameOf(focused.id),
+                  skills.ofKp(focused.id).length,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: context.textStyles.titleSmall,
+              ),
+            ),
+            AppIconButton(
+              tooltip: l10n.graphNextTopic,
+              icon: AppIcons.chevronRight,
+              onPressed: index >= 0 && index + 1 < order.length
+                  ? () => move(index + 1)
+                  : null,
+            ),
+          ],
+        ),
+      ),
+      if (backTo != null)
+        HubPill(
+          appearance: HubPillAppearance.graphFilter,
+          icon: AppIcons.chevronLeft,
+          label: l10n.graphBackTo(nameOf(backTo)),
+          onTap: _backToTrail,
+        ),
+      if (successors.isNotEmpty)
+        Text(
+          l10n.graphAfterThis,
+          style: context.textStyles.labelMedium?.copyWith(
+            color: HubPalette.onHubMuted,
           ),
         ),
-        Expanded(child: map),
-      ],
-    );
+      for (final id in successors)
+        HubPill(
+          appearance: HubPillAppearance.graphFilter,
+          label: nameOf(id),
+          onTap: () {
+            _focusChapter(id);
+            _select(null);
+          },
+        ),
+    ];
   }
 
   @override
@@ -490,23 +476,14 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       _grade = ref.read(studentGradeProvider);
       final month = ref.read(clockProvider).now().month;
       _term = month >= 3 && month <= 8 ? Term.lower : Term.upper;
-      final recent =
-          snapshot.mastery.values
-              .where(
-                (m) =>
-                    m.lastAt != null &&
-                    catalog.byId(m.kpId)?.grade == _grade &&
-                    catalog.byId(m.kpId)?.term == _term,
-              )
-              .toList()
-            ..sort((a, b) => b.lastAt!.compareTo(a.lastAt!));
       _initialFocus =
           returned?.kpId ??
-          recent.firstOrNull?.kpId ??
-          points
-              .where((p) => p.grade == _grade && p.term == _term)
-              .firstOrNull
-              ?.id;
+          initialGraphChapter(snapshot, grade: _grade!, term: _term!);
+      final initial = catalog.byId(_initialFocus ?? '');
+      if (initial != null) {
+        _grade = initial.grade;
+        _term = initial.term;
+      }
     }
     // 图谱标签页会保留状态，每次从练习返回都接收新的定位，而非只在首次打开处理。
     if (returned != null && !identical(returned, _returnChange)) {
@@ -515,6 +492,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
       _trailFrom = null;
       final point = catalog.byId(returned.kpId);
       if (point != null) {
+        _pendingReturnedSelection = point.id;
         _grade = point.grade;
         _term = point.term;
       }
@@ -522,9 +500,38 @@ class _GraphPageState extends ConsumerState<GraphPage> {
         if (mounted) ref.read(graphReturnFocusProvider.notifier).focus(null);
       });
     }
+    final skills = ref.watch(skillCatalogProvider).value;
+    final visible =
+        TickerMode.valuesOf(context).enabled &&
+        GoRouter.of(context).routeInformationProvider.value.uri.path ==
+            AppRoutes.graph;
+    if (visible && snapshot != null && skills != null) {
+      final pending = _pendingReturnedSelection;
+      if (pending != null) {
+        _pendingReturnedSelection = null;
+        _initialSelectionApplied = true;
+        _scheduleSelection(pending, skills, replace: true);
+      } else if (!_initialSelectionApplied) {
+        _initialSelectionApplied = true;
+        final month = ref.read(clockProvider).now().month;
+        final chapter = selectedId == null
+            ? initialGraphChapter(
+                snapshot,
+                grade: ref.read(studentGradeProvider),
+                term: month >= 3 && month <= 8 ? Term.lower : Term.upper,
+              )
+            : skills.byId(selectedId)?.kpId ?? selectedId;
+        final point = chapter == null ? null : catalog.byId(chapter);
+        if (point != null) {
+          _initialFocus = point.id;
+          _grade = point.grade;
+          _term = point.term;
+          if (selectedId == null) _scheduleSelection(point.id, skills);
+        }
+      }
+    }
     final focus = _initialFocus;
     final mode = _modeFor(context);
-    final skills = ref.watch(skillCatalogProvider).value;
     final selectedPoint = selectedId == null ? null : catalog.byId(selectedId);
     final selectedSkill = selectedId == null ? null : skills?.byId(selectedId);
 
@@ -537,16 +544,14 @@ class _GraphPageState extends ConsumerState<GraphPage> {
             catalog: skills,
             snapshot: snapshot,
             onSelect: _select,
-            onClose: () => _select(null),
-            pinActions: true,
+            bounded: true,
           )
         : selectedPoint != null
         ? GraphDetailPanel(
             point: selectedPoint,
             snapshot: snapshot,
             onSelect: _select,
-            onClose: () => _select(null),
-            pinActions: true,
+            bounded: true,
           )
         : null;
     // 画布被面板盖住的宽度：选中的节点落在这一段里时，画布自己平移把它带出来
@@ -587,7 +592,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
             points: {for (final p in points) p.id: p},
             snapshot: snapshot,
             nameOf: nameOf,
-            onSelect: _select,
+            onSelect: _tapNode,
             onBackgroundTap: () => _select(null),
             selected: selectedId,
             gradeFilter: _grade,
@@ -602,7 +607,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
               points: points,
               snapshot: snapshot,
               nameOf: nameOf,
-              onSelect: _select,
+              onSelect: _tapNode,
               selected: selectedId,
               gradeFilter: _grade,
               termFilter: _term,
@@ -618,18 +623,18 @@ class _GraphPageState extends ConsumerState<GraphPage> {
         builder: (context, constraints) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            HubPanel(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.l,
-                vertical: AppSpacing.s,
+            ConstrainedBox(
+              key: const ValueKey('graph-filters'),
+              constraints: BoxConstraints(
+                maxHeight: math.max(constraints.maxHeight / 2, 0),
               ),
-              // 窗口很矮、字号很大时筛选块最多占一半高，超出的在块里滚动，节点区不会被挤没
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: math.max(constraints.maxHeight / 2, 0),
-                ),
-                child: SingleChildScrollView(
-                  child: _filters(context, mode: mode, snapshot: snapshot),
+              child: SingleChildScrollView(
+                child: _filters(
+                  context,
+                  mode: mode,
+                  snapshot: snapshot,
+                  catalog: catalog,
+                  skills: skills,
                 ),
               ),
             ),
@@ -638,12 +643,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
               child: GraphNodeArea(
                 canvas: canvas,
                 panel: panel,
-                summary: snapshot == null || snapshot.isEmpty
-                    ? null
-                    : Text(
-                        '${context.l10n.graphChapterSummary}\n${context.l10n.graphSummary(snapshot.countByStatus()[KpStatus.mastered] ?? 0, snapshot.countByStatus()[KpStatus.solid] ?? 0, snapshot.countByStatus()[KpStatus.learning] ?? 0)}',
-                        style: context.textStyles.labelMedium,
-                      ),
+                legend: const GraphLegend(),
               ),
             ),
           ],
@@ -652,103 +652,124 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     );
   }
 
-  /// 筛选块里的内容：一排胶囊、图例、没有学情时的提示。
+  /// 透明工具栏：通用下拉、筛选、章节导航与没有学情时的提示。
   Widget _filters(
     BuildContext context, {
     required _GraphMode mode,
     required LearningSnapshot? snapshot,
+    required KnowledgeCatalog catalog,
+    required SkillCatalog? skills,
   }) {
     final l10n = context.l10n;
     final month = ref.read(clockProvider).now().month;
     final currentTerm = month >= 3 && month <= 8 ? Term.lower : Term.upper;
+    Widget filterSelect<T>({
+      required Key key,
+      required String label,
+      required T value,
+      required List<AppSelectItem<T>> items,
+      required ValueChanged<T> onChanged,
+    }) => AppSelect<T>(
+      key: key,
+      label: label,
+      value: value,
+      items: items,
+      onChanged: onChanged,
+      triggerBuilder: (context, text, onTap) => HubPill(
+        appearance: HubPillAppearance.graphFilter,
+        label: text,
+        trailingIcon: AppIcons.expandMore,
+        onTap: onTap,
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Wrap(
-          spacing: AppSpacing.s,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            HubPill(
-              appearance: HubPillAppearance.graphFilter,
-              selected: mode == _GraphMode.map,
-              label: l10n.graphModeMap,
-              onTap: () => setState(() => _mode = _GraphMode.map),
+        HubSwipeLock(
+          child: SingleChildScrollView(
+            key: const ValueKey('graph-toolbar-scroll'),
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: AppSpacing.s,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                filterSelect<_GraphMode>(
+                  key: const ValueKey('graph-view-select'),
+                  label: l10n.graphViewSelect,
+                  value: mode,
+                  items: [
+                    AppSelectItem(
+                      value: _GraphMode.map,
+                      label: l10n.graphModeMap,
+                    ),
+                    AppSelectItem(
+                      value: _GraphMode.list,
+                      label: l10n.graphModeList,
+                    ),
+                  ],
+                  onChanged: (value) => setState(() => _mode = value),
+                ),
+                filterSelect<Grade?>(
+                  key: const ValueKey('graph-grade-select'),
+                  label: l10n.graphGradeSelect,
+                  value: _grade,
+                  items: [
+                    AppSelectItem(value: null, label: l10n.graphFilterAll),
+                    for (final grade in Grade.values)
+                      AppSelectItem(
+                        value: grade,
+                        label: l10n.gradeLabel(grade),
+                      ),
+                  ],
+                  onChanged: (grade) => setState(() {
+                    _grade = grade;
+                    _term = null;
+                    _initialFocus = null;
+                    _trailFrom = null;
+                    _returnChange = null;
+                    ref.read(graphReturnFocusProvider.notifier).focus(null);
+                  }),
+                ),
+                HubPill(
+                  appearance: HubPillAppearance.graphFilter,
+                  icon: AppIcons.expandMore,
+                  selected: _skills,
+                  label: l10n.graphExpandSkills,
+                  onTap: _toggleSkills,
+                ),
+                HubPill(
+                  appearance: HubPillAppearance.graphFilter,
+                  label: _term == null || _term == currentTerm
+                      ? l10n.graphFilterCurrentTerm
+                      : _term == Term.upper
+                      ? l10n.practiceTermUp
+                      : l10n.practiceTermDown,
+                  selected: _term != null,
+                  onTap: () => setState(() {
+                    _grade ??= ref.read(studentGradeProvider);
+                    _term = _term == null ? currentTerm : null;
+                  }),
+                ),
+                HubPill(
+                  appearance: HubPillAppearance.graphFilter,
+                  icon: AppIcons.filled(AppIcons.growth),
+                  selected: _weakOnly,
+                  label: l10n.graphFilterWeak,
+                  onTap: () => setState(() => _weakOnly = !_weakOnly),
+                ),
+                HubPill(
+                  appearance: HubPillAppearance.graphFilter,
+                  icon: AppIcons.filled(AppIcons.route),
+                  selected: _chain.isNotEmpty,
+                  label: l10n.graphFindBlocker,
+                  onTap: () => _findBlocker(snapshot),
+                ),
+                if (_skills && skills != null && mode == _GraphMode.map)
+                  ..._chapterControls(catalog, skills),
+              ],
             ),
-            HubPill(
-              appearance: HubPillAppearance.graphFilter,
-              selected: mode == _GraphMode.list,
-              label: l10n.graphModeList,
-              onTap: () => setState(() => _mode = _GraphMode.list),
-            ),
-            HubPill(
-              appearance: HubPillAppearance.graphFilter,
-              icon: AppIcons.expandMore,
-              selected: _skills,
-              label: l10n.graphExpandSkills,
-              onTap: _toggleSkills,
-            ),
-            HubPill(
-              appearance: HubPillAppearance.graphFilter,
-              selected: _grade == null,
-              label: l10n.graphFilterAll,
-              onTap: () => setState(() {
-                _grade = null;
-                _term = null;
-                _initialFocus = null;
-                _trailFrom = null;
-                _returnChange = null;
-                ref.read(graphReturnFocusProvider.notifier).focus(null);
-              }),
-            ),
-            for (final grade in Grade.values)
-              HubPill(
-                appearance: HubPillAppearance.graphFilter,
-                selected: _grade == grade,
-                label: l10n.gradeLabel(grade),
-                onTap: () => setState(() {
-                  _grade = grade;
-                  _term = null;
-                  _initialFocus = null;
-                  _trailFrom = null;
-                  _returnChange = null;
-                }),
-              ),
-            HubPill(
-              appearance: HubPillAppearance.graphFilter,
-              label: _term == null || _term == currentTerm
-                  ? l10n.graphFilterCurrentTerm
-                  : _term == Term.upper
-                  ? l10n.practiceTermUp
-                  : l10n.practiceTermDown,
-              selected: _term != null,
-              onTap: () => setState(() {
-                _grade ??= ref.read(studentGradeProvider);
-                _term = _term == null ? currentTerm : null;
-              }),
-            ),
-            HubPill(
-              appearance: HubPillAppearance.graphFilter,
-              icon: AppIcons.filled(AppIcons.growth),
-              selected: _weakOnly,
-              label: l10n.graphFilterWeak,
-              onTap: () => setState(() => _weakOnly = !_weakOnly),
-            ),
-            HubPill(
-              appearance: HubPillAppearance.graphFilter,
-              icon: AppIcons.filled(AppIcons.route),
-              selected: _chain.isNotEmpty,
-              label: l10n.graphFindBlocker,
-              onTap: () => _findBlocker(snapshot),
-            ),
-            HubPill(
-              appearance: HubPillAppearance.graphFilter,
-              icon: AppIcons.filled(AppIcons.info),
-              selected: _legend,
-              label: l10n.graphLegend,
-              onTap: () => setState(() => _legend = !_legend),
-            ),
-          ],
+          ),
         ),
         if (_returnChange case final change?) ...[
           const SizedBox(height: AppSpacing.s),
@@ -764,30 +785,6 @@ class _GraphPageState extends ConsumerState<GraphPage> {
                     (change.after * 100).round(),
                   ),
           ),
-        ],
-        if (_legend) ...[
-          const SizedBox(height: AppSpacing.s),
-          Wrap(
-            spacing: AppSpacing.s,
-            runSpacing: AppSpacing.s,
-            children: [
-              for (final status in KpStatus.values)
-                HubGraphLegendItem(
-                  label: l10n.kpStatusLabel(status),
-                  icon: AppIcons.filled(status.icon),
-                  hue: status == KpStatus.notStarted ? null : status.hue,
-                ),
-            ],
-          ),
-          if (_skills) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              l10n.graphSkillLegend,
-              style: context.textStyles.labelMedium?.copyWith(
-                color: HubPalette.onHubMuted,
-              ),
-            ),
-          ],
         ],
         if (snapshot != null && snapshot.isEmpty) ...[
           const SizedBox(height: AppSpacing.s),

@@ -14,7 +14,7 @@ import '../start_practice.dart';
 /// 主推块：首页和练习页的"AI 为你选好的下一步"。
 ///
 /// 三种样子（见 [NextStep]）：继续没做完的一组、今天约定的组数做满了、推荐的一组。
-/// 整块可点，开始的行动胶囊只是示意；[extra] 放在行动胶囊旁边（练习页的"换一组"）。
+/// 整块可点；[extra] 仅放用途不同的次要操作（练习页的"换一组"）。
 class NextStepBlock extends ConsumerWidget {
   const NextStepBlock({super.key, required this.step, this.extra});
 
@@ -26,20 +26,13 @@ class NextStepBlock extends ConsumerWidget {
     final l10n = context.l10n;
     final nameOf = ref.watch(kpNameProvider);
 
-    Widget actions(
-      String label, {
-      Widget? second,
-      bool preserveForeground = false,
-    }) => Wrap(
-      spacing: AppSpacing.m,
-      runSpacing: AppSpacing.s,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        HubActionPill(label: label, preserveForeground: preserveForeground),
-        ?second,
-        ?extra,
-      ],
-    );
+    Widget? actions({Widget? second}) => second == null && extra == null
+        ? null
+        : Wrap(
+            spacing: AppSpacing.m,
+            runSpacing: AppSpacing.s,
+            children: [?second, ?extra],
+          );
 
     switch (step) {
       case ResumeStep(:final session):
@@ -57,8 +50,6 @@ class NextStepBlock extends ConsumerWidget {
               '${l10n.practiceResumeTitle}，$title，$progress，${l10n.practiceResumeAction}',
           onTap: () => resumeSession(context, ref, session),
           actions: actions(
-            l10n.practiceResumeAction,
-            preserveForeground: true,
             second: HubPill(
               label: l10n.practiceResumeDiscard,
               onTap: () async {
@@ -94,7 +85,6 @@ class NextStepBlock extends ConsumerWidget {
           tag: diagnostic
               ? null
               : HubPill(
-                  action: true,
                   icon: diagnosis ? AppIcons.diagnosis : plan.kind.icon,
                   label: diagnosis
                       ? l10n.practiceKindDiagnosis
@@ -112,7 +102,7 @@ class NextStepBlock extends ConsumerWidget {
           semanticsLabel:
               '${l10n.homeNextStepTitle}，$title，${l10n.practiceStart}',
           onTap: () => startPlan(context, ref, plan),
-          actions: actions(l10n.practiceStart),
+          actions: actions(),
         );
     }
   }
@@ -144,8 +134,7 @@ class PlanBlock extends ConsumerWidget {
       hue: hue,
       icon: diagnosis ? AppIcons.diagnosis : plan.kind.icon,
       title: title,
-      subtitle: reason,
-      footer: HubPill(action: true, icon: plan.kind.icon, label: kindLabel),
+      subtitle: '$kindLabel · $reason',
       semanticsLabel: '$title，$kindLabel，${l10n.practiceStart}',
       onTap: () => startPlan(context, ref, plan),
     );
@@ -180,15 +169,11 @@ class ReviewBlock extends StatelessWidget {
     final l10n = context.l10n;
     return HubBlock(
       hue: HubHue.amber,
+      backgroundArt: ArtSlots.mistakesReview,
       icon: AppIcons.review,
       title: l10n.practiceReviewCardTitle,
       value: count.toString(),
       subtitle: l10n.hubDueLabel,
-      footer: HubPill(
-        action: true,
-        icon: AppIcons.play,
-        label: l10n.reviewStart,
-      ),
       onTap: onStart,
     );
   }

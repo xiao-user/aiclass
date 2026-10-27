@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_colors.dart';
 import '../app_tone.dart';
 import '../feedback/app_feedback.dart';
+import '../hub/hub_block_scope.dart';
 import '../motion/press_depth.dart';
 import '../tokens.dart';
 
@@ -67,7 +68,16 @@ abstract final class AppButtonStyles {
     required AppColors colors,
     required AppButtonKind kind,
     required AppTone tone,
+    bool onColor = false,
+    bool coloredSurface = false,
   }) {
+    if (onColor && kind == AppButtonKind.filled) {
+      return (AppPalette.paperWhite, colors.brandFill);
+    }
+    if (coloredSurface &&
+        (kind == AppButtonKind.tonal || kind == AppButtonKind.outlined)) {
+      return (HubPalette.glassFill, HubPalette.onHub);
+    }
     final t = AppToneColors.resolve(tone, scheme, colors);
     return switch (kind) {
       AppButtonKind.filled => (t.solid ?? t.marker, AppPalette.paperWhite),
@@ -97,6 +107,7 @@ abstract final class AppButtonStyles {
     required AppButtonKind kind,
     required AppButtonSize size,
     AppTone tone = AppTone.brand,
+    bool onColor = false,
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -110,6 +121,8 @@ abstract final class AppButtonStyles {
           : textTheme.labelLarge!,
       kind: kind,
       tone: tone,
+      onColor: onColor,
+      coloredSurface: HubBlockScope.coloredOf(context),
       constraints: BoxConstraints(
         minWidth: AppSizes.buttonMinWidth,
         minHeight: size.height,
@@ -139,12 +152,16 @@ abstract final class AppButtonStyles {
     ShapeBorder shape = _shape,
     EdgeInsetsGeometry? iconPadding,
     List<BoxShadow>? shadows,
+    bool onColor = false,
+    bool coloredSurface = false,
   }) {
     final (background, foreground) = colorsOf(
       scheme: scheme,
       colors: colors,
       kind: kind,
       tone: tone,
+      onColor: onColor,
+      coloredSurface: coloredSurface,
     );
     final toneColors = AppToneColors.resolve(tone, scheme, colors);
     final fColors = forui.colors;
@@ -158,7 +175,7 @@ abstract final class AppButtonStyles {
       AppButtonKind.text => foreground.withValues(alpha: 0.08),
     };
 
-    final BorderSide side = kind == AppButtonKind.outlined
+    final BorderSide side = kind == AppButtonKind.outlined && !coloredSurface
         ? BorderSide(
             color: tone == AppTone.brand || tone == AppTone.neutral
                 ? scheme.outlineVariant
@@ -301,6 +318,7 @@ class AppButton extends StatelessWidget {
     this.size,
     this.expand = false,
     this.loading = false,
+    this.onColor = false,
   }) : assert((label != null) != (child != null), 'label 和 child 必须且只能传一个');
 
   const AppButton.primary({
@@ -312,6 +330,7 @@ class AppButton extends StatelessWidget {
     AppButtonSize? size,
     bool expand = false,
     bool loading = false,
+    bool onColor = false,
   }) : this(
          key: key,
          label: label,
@@ -321,6 +340,7 @@ class AppButton extends StatelessWidget {
          size: size,
          expand: expand,
          loading: loading,
+         onColor: onColor,
        );
 
   const AppButton.secondary({
@@ -446,6 +466,9 @@ class AppButton extends StatelessWidget {
   final bool expand;
   final bool loading;
 
+  /// 彩色底上的白色主按钮；沿用系统尺寸、形状和按压效果。
+  final bool onColor;
+
   @override
   Widget build(BuildContext context) {
     final size =
@@ -458,6 +481,7 @@ class AppButton extends StatelessWidget {
       kind: kind,
       tone: tone,
       size: size,
+      onColor: onColor,
     );
 
     final content = Row(
@@ -513,13 +537,17 @@ class AppButton extends StatelessWidget {
       colors: Theme.of(context).extension<AppColors>()!,
       kind: kind,
       tone: tone,
+      onColor: onColor,
+      coloredSurface: HubBlockScope.coloredOf(context),
     );
     final chunky = kind != AppButtonKind.text;
     final pressable = chunky && background != null
         ? PressDepth(
             enabled: onPressed != null,
             shape: AppShapes.button,
-            edgeColor: kind == AppButtonKind.outlined
+            edgeColor: onColor
+                ? edgeOf(background)
+                : kind == AppButtonKind.outlined
                 ? context.colors.outlineVariant
                 : kind == AppButtonKind.filled
                 ? context.tone(tone).edge ?? edgeOf(background)

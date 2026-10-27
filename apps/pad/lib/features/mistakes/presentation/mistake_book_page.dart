@@ -13,146 +13,222 @@ import '../data/mistake_providers.dart';
 import '../domain/mistake_entry.dart';
 import '../domain/mistake_filter.dart';
 import 'mistake_book_controller.dart';
-import 'mistake_detail_view.dart';
 
-/// 错题本（docs/product/features/mistakes.md）。横屏列表 + 详情双栏，竖屏点击进入详情页。
+/// 错题陈列：按日期或知识点分组，居中网格，整卡进入详情。
 class MistakeBookPage extends ConsumerWidget {
-  const MistakeBookPage({super.key});
+  const MistakeBookPage({super.key, this.subject});
+  final Subject? subject;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final all = ref.watch(allMistakesProvider);
     final filtered = ref.watch(filteredMistakesProvider);
-    final selectedId = ref.watch(selectedMistakeIdProvider);
-    final wide = context.windowSize.atLeastExpanded;
-
-    Widget body;
-    if (filtered == null) {
+    final scoped = all.value
+        ?.where((e) => subject == null || e.problem.subject == subject)
+        .toList();
+    final entries = filtered
+        ?.where((e) => subject == null || e.problem.subject == subject)
+        .toList();
+    final Widget body;
+    if (entries == null || scoped == null) {
       body = all.hasError
           ? ErrorView(message: l10n.errorMessage(all.error!))
           : const LoadingView();
-    } else if ((all.value ?? const []).isEmpty) {
-      body = EmptyView(
-        icon: AppIcons.mistakes,
-        title: l10n.mistakesEmptyTitle,
-        message: l10n.mistakesEmptyMessage,
-        actionLabel: l10n.homeCaptureTitle,
-        onAction: () => context.push(AppRoutes.capture),
-      );
     } else {
-      final list = _MistakeList(
-        entries: filtered,
-        selectedId: wide ? selectedId : null,
-        onTap: (entry) {
-          if (wide) {
-            ref.read(selectedMistakeIdProvider.notifier).select(entry.id);
-          } else {
-            context.push(AppRoutes.mistake(entry.id));
-          }
-        },
+      body = _MistakeList(
+        entries: entries,
+        all: scoped,
+        subject: subject,
+        onTap: (entry) => context.push(AppRoutes.mistake(entry.id)),
       );
-      body = wide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: MediaQuery.sizeOf(context).width * 0.38,
-                  child: list,
-                ),
-                const AppDivider(vertical: true),
-                Expanded(
-                  child: selectedId == null
-                      ? EmptyView(
-                          icon: AppIcons.tap,
-                          title: l10n.mistakesSelectHint,
-                        )
-                      : MistakeDetailView(
-                          key: ValueKey(selectedId),
-                          mistakeId: selectedId,
-                          onDeleted: () => ref
-                              .read(selectedMistakeIdProvider.notifier)
-                              .select(null),
-                        ),
-                ),
-              ],
-            )
-          : list;
     }
-
-    return AppScaffold(title: Text(l10n.mistakesTitle), body: body);
+    return AppScaffold(
+      title: Text(
+        subject == null ? l10n.mistakesHubAll : l10n.subjectLabel(subject!),
+      ),
+      backgroundColor: context.colors.surfaceContainerLow,
+      body: body,
+    );
   }
 }
 
 class _MistakeList extends ConsumerStatefulWidget {
   const _MistakeList({
     required this.entries,
-    required this.selectedId,
+    required this.all,
+    required this.subject,
     required this.onTap,
   });
-
-  final List<MistakeEntry> entries;
-  final String? selectedId;
+  final List<MistakeEntry> entries, all;
+  final Subject? subject;
   final ValueChanged<MistakeEntry> onTap;
-
   @override
   ConsumerState<_MistakeList> createState() => _MistakeListState();
 }
 
 class _MistakeListState extends ConsumerState<_MistakeList> {
-  /// 已经画出来过的错题：入场动画只做一次，往回滚动再看到时不重播。
   final _shown = <String>{};
+  bool _byKnowledge = false;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final entries = widget.entries;
+    final catalog = ref.watch(knowledgeCatalogProvider).value;
+    final sorted = [...widget.entries]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final groups = <String, List<MistakeEntry>>{};
+    for (final entry in sorted) {
+      final date = entry.createdAt;
+      final key = _byKnowledge
+          ? entry.primaryKnowledgePoint
+          : DateTime(date.year, date.month, date.day).toIso8601String();
+      groups.putIfAbsent(key, () => []).add(entry);
+    }
+    // 全科复习提示仅在未限定科目的列表显示（此时 all 就是全部错题），
+    // 避免在空科目展示其他科目的复习；限定了科目就不用数。
     final now = ref.watch(clockProvider).now();
-    final due = [
-      for (final e
-          in ref.watch(allMistakesProvider).value ?? const <MistakeEntry>[])
-        if (e.isDue(now)) e,
-    ].length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (due > 0) _DueBanner(count: due),
-        const _FilterBar(),
-        Expanded(
-          child: entries.isEmpty
-              ? EmptyView(
-                  icon: AppIcons.clearFilter,
-                  title: l10n.mistakesNoMatch,
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.l,
-                    AppSpacing.s,
-                    AppSpacing.l,
-                    AppSpacing.xxl,
-                  ),
-                  itemCount: entries.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.m),
-                  itemBuilder: (context, index) {
-                    final entry = entries[index];
-                    // 最前面的几张错开升起；每张只在第一次画出来时动
-                    final play =
-                        _shown.add(entry.id) && index < AppStagger.maxSteps;
-                    return StaggerIn(
-                      key: ValueKey(entry.id),
-                      index: index,
-                      play: play,
-                      child: MistakeListTile(
-                        entry: entry,
-                        selected: entry.id == widget.selectedId,
-                        onTap: () => widget.onTap(entry),
+    final due = widget.subject == null
+        ? widget.all.where((e) => e.isDue(now)).length
+        : 0;
+    final insets = HubInsets.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - insets.horizontal * 2).clamp(
+          0.0,
+          AppSizes.mistakeContentWidth,
+        );
+        final columns =
+            ((width + insets.gap) /
+                    (context.scaled(AppSizes.mistakeCardMinWidth) + insets.gap))
+                .floor()
+                .clamp(1, 3);
+        final orderOf = {
+          for (var i = 0; i < sorted.length; i++) sorted[i].id: i,
+        };
+        final cellWidth = (width - (columns - 1) * insets.gap) / columns;
+        final groupPadding = {
+          for (final group in groups.entries)
+            group.key:
+                (columns - group.value.length.clamp(1, columns)) *
+                (cellWidth + insets.gap) /
+                2,
+        };
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: width,
+            child: CustomScrollView(
+              key: PageStorageKey(
+                'mistakes-${widget.subject?.name}-$_byKnowledge',
+              ),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: insets.top,
+                      bottom: AppSpacing.l,
+                    ),
+                    child: Align(
+                      child: AppSegmented<bool>(
+                        quiet: true,
+                        segments: [
+                          AppSegment(value: false, label: l10n.mistakesHubAll),
+                          AppSegment(
+                            value: true,
+                            label: l10n.mistakesKnowledgeGroups,
+                          ),
+                        ],
+                        selected: _byKnowledge,
+                        onChanged: (value) =>
+                            setState(() => _byKnowledge = value),
                       ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
-        ),
-      ],
+                SliverToBoxAdapter(
+                  child: _FilterBar(subject: widget.subject, all: widget.all),
+                ),
+                if (due > 0) SliverToBoxAdapter(child: _DueBanner(count: due)),
+                if (sorted.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyView(
+                      icon: AppIcons.mistakes,
+                      title: widget.all.isEmpty
+                          ? widget.subject == null
+                                ? l10n.mistakesEmptyTitle
+                                : l10n.mistakesSubjectEmpty
+                          : l10n.mistakesNoMatch,
+                      message: widget.all.isEmpty
+                          ? l10n.mistakesEmptyMessage
+                          : null,
+                      actionLabel: widget.all.isEmpty
+                          ? l10n.homeCaptureTitle
+                          : null,
+                      onAction: widget.all.isEmpty
+                          ? () => context.push(AppRoutes.capture)
+                          : null,
+                    ),
+                  ),
+                for (final group in groups.entries) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        groupPadding[group.key]!,
+                        AppSpacing.xl,
+                        groupPadding[group.key]!,
+                        AppSpacing.m,
+                      ),
+                      child: Text(
+                        _byKnowledge
+                            ? (group.key.isEmpty
+                                  ? l10n.mistakesUnclassified
+                                  : catalog?.nameOf(group.key) ?? group.key)
+                            : l10n.shortDate(group.value.first.createdAt),
+                        style: context.textStyles.titleSmall?.copyWith(
+                          color: context.colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: groupPadding[group.key]!,
+                    ),
+                    sliver: SliverGrid(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: group.value.length.clamp(1, columns),
+                        mainAxisSpacing: insets.gap,
+                        crossAxisSpacing: insets.gap,
+                        mainAxisExtent: context.scaled(
+                          AppSizes.mistakeCardHeight,
+                        ),
+                      ),
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final entry = group.value[index];
+                        final order = orderOf[entry.id]!;
+                        return StaggerIn(
+                          key: ValueKey(entry.id),
+                          index: order,
+                          play:
+                              _shown.add(entry.id) &&
+                              order < AppStagger.maxSteps,
+                          child: MistakeListTile(
+                            entry: entry,
+                            onTap: () => widget.onTap(entry),
+                          ),
+                        );
+                      }, childCount: group.value.length),
+                    ),
+                  ),
+                ],
+                SliverToBoxAdapter(child: SizedBox(height: insets.bottom)),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -174,7 +250,7 @@ class _DueBanner extends StatelessWidget {
         AppSpacing.s,
       ),
       child: AppCard(
-        tone: AppTone.hint,
+        flat: true,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.l,
           vertical: AppSpacing.m,
@@ -204,7 +280,9 @@ class _DueBanner extends StatelessWidget {
 }
 
 class _FilterBar extends ConsumerWidget {
-  const _FilterBar();
+  const _FilterBar({required this.subject, required this.all});
+  final Subject? subject;
+  final List<MistakeEntry> all;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -212,31 +290,57 @@ class _FilterBar extends ConsumerWidget {
     final filter = ref.watch(mistakeFilterProvider);
     final controller = ref.read(mistakeFilterProvider.notifier);
     final catalog = ref.watch(knowledgeCatalogProvider).value;
-    final all = ref.watch(allMistakesProvider).value ?? const <MistakeEntry>[];
+
     final now = ref.watch(clockProvider).now();
     final knowledgeIds = {for (final e in all) ...e.knowledgePointIds}.toList();
-    // 每个状态块上的数量：按当前的错因、知识点算，点了之后列表里就是这么多
-    int countOf(MistakeStatusFilter status) =>
-        filter.copyWith(status: status).apply(all, now).length;
+    // 每个状态块上的数量：按当前的错因、知识点算，点了之后列表里就是这么多（一遍扫完）
+    final counts = filter.statusCounts(all, now);
+    int countOf(MistakeStatusFilter status) => switch (status) {
+      MistakeStatusFilter.all => counts.all,
+      MistakeStatusFilter.due => counts.due,
+      MistakeStatusFilter.mastered => counts.mastered,
+    };
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.l,
-        AppSpacing.s,
-        AppSpacing.l,
-        0,
-      ),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s),
       child: Wrap(
         spacing: AppSpacing.s,
         runSpacing: AppSpacing.s,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          AppSelect<Subject?>(
+            label: l10n.mistakesSubject,
+            value: subject,
+            triggerBuilder: (context, label, onTap) => AppTouchHeight(
+              child: AppChip(
+                flat: true,
+                label: label,
+                onPressed: onTap,
+                trailing: const Icon(AppIcons.expandMore, size: AppIconSizes.s),
+              ),
+            ),
+            items: [
+              AppSelectItem(value: null, label: l10n.mistakesAllSubjects),
+              for (final s in Subject.values)
+                AppSelectItem(value: s, label: l10n.subjectLabel(s)),
+            ],
+            // replace 复用页面 key：沿用同一个页面，不重播转场，分组方式和已升起的卡片都留着
+            onChanged: (value) {
+              controller.reset();
+              context.replace(
+                value == null
+                    ? AppRoutes.mistakeList
+                    : AppRoutes.mistakesForSubject(value.name),
+              );
+            },
+          ),
           for (final (status, label) in [
             (MistakeStatusFilter.all, l10n.mistakesFilterAll),
             (MistakeStatusFilter.due, l10n.mistakesFilterDue),
             (MistakeStatusFilter.mastered, l10n.mistakesFilterMastered),
           ])
             AppChip(
+              flat: true,
               label: l10n.mistakesFilterWithCount(label, countOf(status)),
               selected: filter.status == status,
               onPressed: () =>
@@ -252,6 +356,7 @@ class _FilterBar extends ConsumerWidget {
                 AppMenuItem(value: cause, label: l10n.errorCauseLabel(cause)),
             ],
             child: AppChip(
+              flat: true,
               icon: AppIcons.thinking,
               label: filter.cause == null
                   ? l10n.mistakesFilterCause
@@ -273,6 +378,7 @@ class _FilterBar extends ConsumerWidget {
                   AppMenuItem(value: id, label: catalog?.nameOf(id) ?? id),
               ],
               child: AppChip(
+                flat: true,
                 icon: AppIcons.knowledge,
                 label: filter.knowledgePointId == null
                     ? l10n.mistakesFilterKnowledge
@@ -309,12 +415,17 @@ class MistakeListTile extends ConsumerWidget {
     final catalog = ref.watch(knowledgeCatalogProvider).value;
     final now = ref.watch(clockProvider).now();
     return AppCard(
+      flat: true,
       onTap: onTap,
       selected: selected,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ProblemView(problem: entry.problem, maxLines: 2),
+          Expanded(
+            child: ClipRect(
+              child: ProblemView(problem: entry.problem, maxLines: 6),
+            ),
+          ),
           const SizedBox(height: AppSpacing.m),
           Wrap(
             spacing: AppSpacing.s,

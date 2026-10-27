@@ -39,6 +39,49 @@ Future<void> pumpIn(
 }
 
 void main() {
+  testWidgets('彩色块内全局卡片、胶囊、标签和次要按钮统一白色 10% 底', (tester) async {
+    await pumpIn(
+      tester,
+      SizedBox(
+        width: 360,
+        child: AppDarkScope(
+          child: HubBlock(
+            hue: HubHue.blue,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AppCard(child: Text('例子')),
+                AppCard(onTap: () {}, child: const Text('先学')),
+                AppChip(label: '后学', onPressed: () {}),
+                const TagChip(label: '学习中', tone: AppTone.brand),
+                AppButton.secondary(label: '副按钮', onPressed: () {}),
+                AppButton.outline(label: '备选', onPressed: () {}),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final type in [AppCard, AppChip, TagChip, AppButton]) {
+      final controls = find.byType(type);
+      for (var i = 0; i < controls.evaluate().length; i++) {
+        expect(
+          shapeOf(tester, controls.at(i)).color,
+          HubPalette.glassFill,
+          reason: '$type 使用同一个白色透明底令牌',
+        );
+      }
+    }
+    expect(textStyleOf(tester, find.text('例子')).color, HubPalette.onHub);
+    expect(
+      (borderOf(tester, find.byType(AppCard).first).shape
+              as RoundedSuperellipseBorder)
+          .side,
+      BorderSide.none,
+    );
+  });
+
   group('AppCard', () {
     testWidgets('默认：白底、1 dp 细边框、16 圆角', (tester) async {
       await pumpIn(tester, const AppCard(child: Text('内容')));

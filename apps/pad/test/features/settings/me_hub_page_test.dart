@@ -21,8 +21,8 @@ void main() {
     expect(find.text('小明'), findsOneWidget);
     expect(find.text('八年级 · 人教版'), findsOneWidget);
     expect(find.textContaining('今天已使用'), findsOneWidget);
-    expect(find.text('修改档案'), findsOneWidget);
-    expect(find.byType(HubActionPill), findsOneWidget);
+    expect(find.text('修改档案'), findsNothing);
+    expect(find.byType(HubActionPill), findsNothing);
     expect(
       find.descendant(
         of: find.byType(HubMosaic),
@@ -39,7 +39,7 @@ void main() {
 
   testWidgets('点档案：弹出修改档案的弹窗，改昵称保存后马上生效', (tester) async {
     final h = await open(tester);
-    await tester.tap(find.text('修改档案'));
+    await tester.tap(find.byType(HubHeroBlock));
     await h.settle(20);
     expect(find.byType(AppDialog), findsOneWidget);
 

@@ -1,4 +1,4 @@
-import 'dart:ui' show PointMode;
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' show Theme;
 
 import '../app_design_scope.dart';
 import '../tokens.dart';
+import 'art_slot.dart';
 
 /// 枢纽页的外壳：深色主题 + 靛蓝背景 + 浅色状态栏图标。
 ///
@@ -43,70 +44,47 @@ class HubScope extends StatelessWidget {
   }
 }
 
-/// 枢纽页的背景：偏蓝炭灰竖向渐变 + 两团低亮度冷蓝光 + 极淡的点阵。
+/// 五个枢纽共用的淡弥散背景。位于翻页容器外，固定且不接收手势。
 class HubBackdrop extends StatelessWidget {
   const HubBackdrop({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const RepaintBoundary(
-      child: CustomPaint(painter: _BackdropPainter(), child: SizedBox.expand()),
+    const slot = ArtSlots.backdropHub;
+    return RepaintBoundary(
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: ColoredBox(
+            color: HubPalette.backdropBottom,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // 按 cover 后的实际宽度解码，竖屏也不会把背景拉伸。
+                final width = math.max(
+                  constraints.maxWidth,
+                  constraints.maxHeight * slot.width / slot.height,
+                );
+                final decodeWidth =
+                    (width * MediaQuery.devicePixelRatioOf(context))
+                        .ceil()
+                        .clamp(
+                          1,
+                          math.min(slot.width, AppSizes.hubBackdropDecodeMax),
+                        )
+                        .toInt();
+                return Image.asset(
+                  slot.assetPath,
+                  key: const ValueKey('hub-backdrop-image'),
+                  fit: BoxFit.cover,
+                  cacheWidth: decodeWidth,
+                  gaplessPlayback: true,
+                  errorBuilder: (context, error, stack) =>
+                      const SizedBox.expand(),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
     );
   }
-}
-
-class _BackdropPainter extends CustomPainter {
-  const _BackdropPainter();
-
-  /// 点阵的间距和点的大小：装饰，不是布局间距。
-  static const double _dotGap = 28;
-  static const double _dotSize = 1.6;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [HubPalette.backdropTop, HubPalette.backdropBottom],
-        ).createShader(rect),
-    );
-
-    final reach = size.longestSide;
-    void glow(Offset center, double radius, Color color, double alpha) {
-      final bounds = Rect.fromCircle(center: center, radius: radius);
-      canvas.drawRect(
-        rect,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              color.withValues(alpha: alpha),
-              color.withAlpha(0),
-            ],
-          ).createShader(bounds),
-      );
-    }
-
-    glow(Offset(size.width * 0.9, 0), reach * 0.55, HubPalette.glowTop, 0.12);
-    glow(Offset(0, size.height), reach * 0.6, HubPalette.glowBottom, 0.10);
-
-    final dots = <Offset>[
-      for (var y = _dotGap / 2; y < size.height; y += _dotGap)
-        for (var x = _dotGap / 2; x < size.width; x += _dotGap) Offset(x, y),
-    ];
-    canvas.drawPoints(
-      PointMode.points,
-      dots,
-      Paint()
-        ..color = HubPalette.onHub.withValues(alpha: 0.035)
-        ..strokeWidth = _dotSize
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BackdropPainter oldDelegate) => false;
 }

@@ -8,6 +8,7 @@ import '../../../../shared/domain/enums.dart';
 import '../../../../shared/domain/knowledge_point.dart';
 import '../../../learning/learning.dart';
 import '../graph_labels.dart';
+import 'graph_flow_layer.dart';
 import 'graph_link.dart';
 import 'map_bounds.dart';
 import 'map_reveal.dart';
@@ -287,19 +288,13 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
 
     final tone = context.tone;
     final edgeColors = _EdgeColors(
-      normal: context.colors.outline,
-      up: context.colors.primary,
-      down: context.colors.onSurfaceVariant,
+      normal: HubPalette.graphLink,
+      up: HubPalette.graphLinkSelected,
+      down: HubPalette.graphLinkDownstream,
       chain: tone(AppTone.corrective).accent,
     );
 
     final children = <Widget>[
-      Positioned.fill(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onBackgroundTap,
-        ),
-      ),
       for (final zone in layout.zones) _Zone(zone: zone),
       Positioned.fill(
         child: IgnorePointer(
@@ -319,6 +314,27 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
           ),
         ),
       ),
+      if (selected != null)
+        Positioned.fill(
+          child: GraphFlowLayer(
+            targets: {selected},
+            curves: [
+              for (final edge in layout.displayEdges)
+                if (upstream.contains(edge.from) &&
+                    upstream.contains(edge.to) &&
+                    layout.positions.containsKey(edge.from) &&
+                    layout.positions.containsKey(edge.to))
+                  GraphFlowCurve(
+                    edge.from,
+                    edge.to,
+                    GraphLayout.curveOf(
+                      layout.positions[edge.from]!,
+                      layout.positions[edge.to]!,
+                    ),
+                  ),
+            ],
+          ),
+        ),
       for (final entry in layout.positions.entries)
         if (widget.points[entry.key] case final point?)
           _positionedNode(
@@ -361,18 +377,27 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
         // 在画布上横向拖动是平移地图：这几根手指不参与五个枢纽页的翻页
         return HubSwipeLock(
           child: ClipRect(
-            child: InteractiveViewer(
-              transformationController: _transform,
-              constrained: false,
-              minScale: _minScale,
-              maxScale: _maxScale,
-              // 范围由 MapBounds 管：自带的边界在视口比它还大时会把平移强行设成 0（地图弹到左上角）
-              boundaryMargin: const EdgeInsets.all(double.infinity),
-              onInteractionStart: (_) => _reveal.cancel(),
-              child: SizedBox(
-                width: layout.size.width,
-                height: layout.size.height,
-                child: Stack(clipBehavior: Clip.none, children: children),
+            // 点击属于固定视口；节点自己的点击识别器优先，平移缩放仍由 viewer 处理。
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onBackgroundTap,
+              child: Listener(
+                // 必须在按下时停镜头，不能等拖动被识别后才停。
+                onPointerDown: (_) => _reveal.cancel(),
+                child: InteractiveViewer(
+                  transformationController: _transform,
+                  constrained: false,
+                  minScale: _minScale,
+                  maxScale: _maxScale,
+                  // 范围由 MapBounds 管：自带的边界在视口比它还大时会把平移强行设成 0（地图弹到左上角）
+                  boundaryMargin: const EdgeInsets.all(double.infinity),
+                  onInteractionStart: (_) => _reveal.cancel(),
+                  child: SizedBox(
+                    width: layout.size.width,
+                    height: layout.size.height,
+                    child: Stack(clipBehavior: Clip.none, children: children),
+                  ),
+                ),
               ),
             ),
           ),
@@ -393,6 +418,8 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
     final status = snapshot?.statusOf(point.id) ?? KpStatus.notStarted;
     final mastery = snapshot?.masteryOf(point.id);
     return Positioned(
+      // 流光层增删时，动画状态跟随知识点，不能按 Stack 中的序号复用。
+      key: ValueKey(point.id),
       left: center.dx - width / 2,
       top: center.dy - GraphLayout.nodeDiameter / 2 - AppSizes.graphOrbHalo,
       width: width,
@@ -466,7 +493,6 @@ class _Node extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final spring = AppSprings.bouncy;
     void tap() {
       context.feedback.fire(FeedbackEvent.select);
       onTap();
@@ -480,11 +506,6 @@ class _Node extends StatelessWidget {
       highlighted: highlighted,
       showProgress: true,
       progress: mastery,
-      child: Icon(
-        AppIcons.filled(status.icon),
-        size: AppIconSizes.m,
-        color: HubPalette.onHub,
-      ),
     );
 
     return Semantics(
@@ -499,41 +520,34 @@ class _Node extends StatelessWidget {
         child: AnimatedOpacity(
           duration: context.motion(AppMotion.normal),
           opacity: dimmed ? 0.28 : 1,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 1, end: selected || highlighted ? 1.12 : 1),
-            duration: context.springDuration(spring),
-            curve: spring.curve,
-            builder: (context, scale, child) =>
-                Transform.scale(scale: scale, child: child),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ring,
-                const SizedBox(height: AppSpacing.xs),
-                DecoratedBox(
-                  // 同列前置线经过名称下方，用不透明薄底保住文字可读性。
-                  decoration: const ShapeDecoration(
-                    color: HubPalette.backdropBottom,
-                    shape: AppShapes.card,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ring,
+              const SizedBox(height: AppSpacing.xs),
+              DecoratedBox(
+                // 同列前置线经过名称下方，用不透明薄底保住文字可读性。
+                decoration: const ShapeDecoration(
+                  color: HubPalette.backdropBottom,
+                  shape: AppShapes.card,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs,
-                    ),
-                    child: Text(
-                      name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: context.textStyles.labelMedium?.copyWith(
-                        color: HubPalette.onHub,
-                        fontWeight: selected ? FontWeight.w700 : null,
-                      ),
+                  child: Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: context.textStyles.labelMedium?.copyWith(
+                      color: HubPalette.onHub,
+                      fontWeight: selected ? FontWeight.w700 : null,
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -619,10 +633,10 @@ class _EdgesPainter extends CustomPainter {
       }
     }
 
-    draw(faded, colors.normal, 1.2, opacity: 0.18);
-    draw(normal, colors.normal, 1.4, opacity: 0.6);
-    draw(down, colors.down, 1.6, opacity: 0.55);
-    draw(up, colors.up, 2.6);
+    draw(faded, colors.normal, AppSizes.graphLinkFadedWidth, opacity: 0.16);
+    draw(normal, colors.normal, AppSizes.graphLinkWidth, opacity: 0.48);
+    draw(down, colors.down, AppSizes.graphLinkDownstreamWidth, opacity: 0.5);
+    draw(up, colors.up, AppSizes.graphLinkSelectedWidth);
 
     if (chaining) {
       final segments = chain.length;
@@ -636,7 +650,7 @@ class _EdgesPainter extends CustomPainter {
           canvas,
           GraphLayout.curveOf(a, b),
           colors.chain,
-          width: 3,
+          width: AppSizes.graphLinkChainWidth,
           progress: t,
         );
       }

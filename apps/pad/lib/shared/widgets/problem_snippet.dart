@@ -36,7 +36,7 @@ class ProblemSnippet extends StatelessWidget {
               problem: problem,
               maxLines: lines,
               style: context.textStyles.bodyMedium?.copyWith(
-                color: HubPalette.onHubSecondary,
+                color: context.hubBlockSecondary,
               ),
             ),
           ),

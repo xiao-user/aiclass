@@ -1,0 +1,16 @@
+{
+  "before": {
+    "record_p50_us": 232.542,
+    "record_p95_us": 326.5,
+    "software_raster_readback_p50_us": 4631.708,
+    "software_raster_readback_p95_us": 18334.167,
+    "samples": 1400
+  },
+  "optimized": {
+    "record_p50_us": 12.958,
+    "record_p95_us": 20.209,
+    "software_raster_readback_p50_us": 2674.5,
+    "software_raster_readback_p95_us": 8599.875,
+    "samples": 1400
+  }
+}

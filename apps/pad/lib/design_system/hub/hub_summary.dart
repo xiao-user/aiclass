@@ -4,16 +4,30 @@ import 'package:forui/forui.dart';
 import '../app_colors.dart';
 import '../feedback/app_feedback.dart';
 import '../tokens.dart';
+import 'art_slot.dart';
 import 'hub_block.dart';
+import 'hub_block_scope.dart';
 
 /// 真实统计与导航的中性面板，不增加装饰色或虚构图表。
 class HubSummaryPanel extends StatelessWidget {
-  const HubSummaryPanel({super.key, required this.builder});
+  const HubSummaryPanel({
+    super.key,
+    required this.builder,
+    this.backgroundArt,
+    this.onTap,
+  });
   final Widget Function(BuildContext, BoxConstraints) builder;
+  final ArtSlot? backgroundArt;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) =>
-      HubBlock(hue: HubHue.blue, neutral: true, builder: builder);
+  Widget build(BuildContext context) => HubBlock(
+    hue: HubHue.blue,
+    neutral: true,
+    backgroundArt: backgroundArt,
+    builder: builder,
+    onTap: onTap,
+  );
 }
 
 /// 面板内的简洁导航/信息行。整行可点，实际摘要仍由原来的题目渲染器提供。
@@ -61,7 +75,7 @@ class HubSummaryRow extends StatelessWidget {
                     Icon(
                       AppIcons.filled(icon!),
                       size: AppIconSizes.m,
-                      color: HubPalette.onHub,
+                      color: context.hubBlockText,
                     ),
                     const SizedBox(width: AppSpacing.m),
                   ],
@@ -74,7 +88,7 @@ class HubSummaryRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.textStyles.titleMedium?.copyWith(
-                            color: HubPalette.onHub,
+                            color: context.hubBlockText,
                           ),
                         ),
                         if (subtitle != null) ...[
@@ -84,7 +98,7 @@ class HubSummaryRow extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: context.textStyles.bodySmall?.copyWith(
-                              color: HubPalette.onHubSecondary,
+                              color: context.hubBlockSecondary,
                             ),
                           ),
                         ],
@@ -98,16 +112,16 @@ class HubSummaryRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: context.textStyles.bodySmall?.copyWith(
-                        color: HubPalette.onHubSecondary,
+                        color: context.hubBlockSecondary,
                       ),
                     ),
                   ],
                   if (onTap != null && showChevron) ...[
                     const SizedBox(width: AppSpacing.s),
-                    const Icon(
+                    Icon(
                       AppIcons.chevronRight,
                       size: AppIconSizes.s,
-                      color: HubPalette.onHubMuted,
+                      color: context.hubBlockMuted,
                     ),
                   ],
                 ],
@@ -130,6 +144,7 @@ class HubSummaryRow extends StatelessWidget {
     );
     if (onTap == null) return content(false);
     return FTappable.static(
+      behavior: HitTestBehavior.opaque,
       semanticsLabel: [title, ?subtitle, ?value].join('，'),
       onPress: () {
         context.feedback.fire(FeedbackEvent.press);
@@ -143,32 +158,42 @@ class HubSummaryRow extends StatelessWidget {
 
 /// 面板内真实数量，读屏完整读出数量和指标。
 class HubMetric extends StatelessWidget {
-  const HubMetric({super.key, required this.value, required this.label});
+  const HubMetric({
+    super.key,
+    required this.value,
+    required this.label,
+    this.textAlign = TextAlign.start,
+  });
   final String value;
   final String label;
+  final TextAlign textAlign;
 
   @override
   Widget build(BuildContext context) => Semantics(
     label: '$value $label',
     excludeSemantics: true,
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: textAlign == TextAlign.center
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       children: [
         Text(
           value,
+          textAlign: textAlign,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: context.textStyles.headlineSmall?.copyWith(
-            color: HubPalette.onHub,
+            color: context.hubBlockText,
           ),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           label,
+          textAlign: textAlign,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: context.textStyles.labelMedium?.copyWith(
-            color: HubPalette.onHubSecondary,
+            color: context.hubBlockSecondary,
           ),
         ),
       ],

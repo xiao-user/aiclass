@@ -163,11 +163,13 @@ class _DockItem extends StatelessWidget {
             SizedBox.square(
               dimension: tile,
               child: TweenAnimationBuilder<double>(
-                tween: Tween(end: pressed ? 0.94 : 1.0),
+                tween: Tween(end: pressed ? AppSizes.pressDepth : 0.0),
                 duration: context.springDuration(AppSprings.snappy),
                 curve: AppSprings.snappy.curve,
-                builder: (context, press, child) =>
-                    Transform.scale(scale: base * press, child: child),
+                builder: (context, press, child) => Transform.translate(
+                  offset: Offset(0, press),
+                  child: Transform.scale(scale: base, child: child),
+                ),
                 child: _Tile(
                   destination: destination,
                   emphasis: emphasis,

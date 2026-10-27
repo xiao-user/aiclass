@@ -44,7 +44,7 @@ class _ReviewSessionPageState extends ConsumerState<ReviewSessionPage> {
     final async = ref.watch(reviewSessionProvider);
     final s = async.value;
 
-    return AppScaffold(
+    return AppContentScaffold(
       title: Text(
         s == null || s.finished
             ? l10n.reviewTitle

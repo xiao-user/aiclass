@@ -1,8 +1,20 @@
 import 'package:flutter/painting.dart';
 
+import '../../../../design_system/design_system.dart';
 import '../../../learning/domain/graph_layout.dart';
 
-/// 单层细曲线与方向箭头，保留原图谱的线条样式。
+/// 细曲线与独立实体箭头：线身提前结束，箭头保留间隔和自身尺寸。
+Path graphLinkPath(EdgeCurve curve) => Path()
+  ..moveTo(curve.start.dx, curve.start.dy)
+  ..cubicTo(
+    curve.control1.dx,
+    curve.control1.dy,
+    curve.control2.dx,
+    curve.control2.dy,
+    curve.end.dx,
+    curve.end.dy,
+  );
+
 void drawGraphLink(
   Canvas canvas,
   EdgeCurve curve,
@@ -10,28 +22,14 @@ void drawGraphLink(
   required double width,
   double opacity = 1,
   double progress = 1,
-  double arrowSize = 7,
+  double arrowSize = AppSizes.graphArrowSize,
 }) {
-  final full = Path()
-    ..moveTo(curve.start.dx, curve.start.dy)
-    ..cubicTo(
-      curve.control1.dx,
-      curve.control1.dy,
-      curve.control2.dx,
-      curve.control2.dy,
-      curve.end.dx,
-      curve.end.dy,
-    );
-  var path = full;
-  if (progress < 1) {
-    path = Path();
-    for (final metric in full.computeMetrics()) {
-      path.addPath(
-        metric.extractPath(0, metric.length * progress),
-        Offset.zero,
-      );
-    }
-  }
+  final full = graphLinkPath(curve);
+  final metric = full.computeMetrics().firstOrNull;
+  if (metric == null || metric.length == 0) return;
+  final shaftLength = (metric.length - arrowSize - AppSizes.graphArrowGap)
+      .clamp(0.0, metric.length);
+  final path = metric.extractPath(0, shaftLength * progress.clamp(0.0, 1.0));
   final paint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round;
@@ -42,24 +40,26 @@ void drawGraphLink(
       ..strokeWidth = width,
   );
   if (progress < 1) return;
-  final direction = curve.end - curve.control2;
-  if (direction.distance == 0) return;
-  final unit = direction / direction.distance;
+  final tangent = metric.getTangentForOffset(metric.length);
+  if (tangent == null) return;
+  final unit = tangent.vector;
   final normal = Offset(-unit.dy, unit.dx);
   final arrow = arrowSize;
   final base = curve.end - unit * arrow;
   canvas.drawPath(
     Path()
-      ..moveTo(curve.end.dx, curve.end.dy)
-      ..lineTo(
-        base.dx + normal.dx * arrow * .55,
-        base.dy + normal.dy * arrow * .55,
+      ..moveTo(
+        base.dx + normal.dx * arrow * .42,
+        base.dy + normal.dy * arrow * .42,
       )
+      ..lineTo(curve.end.dx, curve.end.dy)
       ..lineTo(
-        base.dx - normal.dx * arrow * .55,
-        base.dy - normal.dy * arrow * .55,
+        base.dx - normal.dx * arrow * .42,
+        base.dy - normal.dy * arrow * .42,
       )
       ..close(),
-    Paint()..color = color.withValues(alpha: opacity),
+    Paint()
+      ..color = color.withValues(alpha: opacity)
+      ..style = PaintingStyle.fill,
   );
 }

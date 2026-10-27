@@ -15,8 +15,18 @@ abstract final class AppMotion {
   /// 页面过渡、展开折叠、弹窗进入。
   static const Duration normal = Duration(milliseconds: 250);
 
+  /// 枢纽页松手归位：轻微过冲后回弹收稳。
+  static const Duration hubPageSettle = Duration(milliseconds: 800);
+
   /// 进度填充、圈选胶囊展开。
   static const Duration slow = Duration(milliseconds: 400);
+
+  /// 图谱节点选中时循环边缘流光的一周期。
+  static const Duration graphNodeSweep = Duration(milliseconds: 1600);
+  static const Duration graphFlowRest = Duration(milliseconds: 450);
+
+  /// 星空漂浮以 20 / 10 秒循环，明暗呼吸以 5 / 2.5 秒循环。
+  static const Duration graphStars = Duration(seconds: 20);
 
   /// 里程碑徽章入场；全 App 只有这一处用。
   static const Duration celebrate = Duration(milliseconds: 600);

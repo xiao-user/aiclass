@@ -73,14 +73,14 @@ void main() {
         expect(sizes.tile, AppSizes.buttonLarge);
       });
 
-      test('按压反馈：100 ms，缩到 98%（任何大小的元素都一样），不过冲', () {
+      test('按压反馈：100 ms，全局不做横向或竖向缩放', () {
         for (final style in [forui.tappableStyle, forui.style.tappableStyle]) {
           expect(style.pressedEnterDuration, AppMotion.instant);
           expect(style.pressedExitDuration, AppMotion.instant);
           expect(style.motion.bounceDownDuration, AppMotion.instant);
           expect(style.motion.bounceUpDuration, AppMotion.instant);
           expect(style.motion.bounceFloor, isNull);
-          expect(style.motion.bounceTween.transform(1), 0.98);
+          expect(style.motion.bounceTween.transform(1), 1);
           expect(style.motion.bounceTween.transform(0), 1);
         }
       });

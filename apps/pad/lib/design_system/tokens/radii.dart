@@ -24,6 +24,13 @@ abstract final class AppRadii {
   /// 所有文字按钮使用独立的 16 dp 超椭圆。
   static const BorderRadius button = BorderRadius.all(Radius.circular(l));
 
+  static const BorderRadius book = BorderRadius.only(
+    topLeft: Radius.circular(2),
+    bottomLeft: Radius.circular(2),
+    topRight: Radius.circular(m),
+    bottomRight: Radius.circular(m),
+  );
+
   static const BorderRadius image = BorderRadius.all(Radius.circular(s));
   static const BorderRadius control = BorderRadius.all(Radius.circular(m));
   static const BorderRadius card = BorderRadius.all(Radius.circular(l));

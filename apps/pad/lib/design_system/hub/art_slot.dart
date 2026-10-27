@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../tokens.dart';
+
 /// 一块插图的"预订单"：名字、画什么、多大。素材没到位时不展示、不占用布局空间；
 /// 到位后把 [ready] 改成 true（并把 PNG 放进 `assets/art/<名字>.png`），页面不用改。
 ///
@@ -40,15 +42,17 @@ abstract final class ArtSlots {
   );
   static const homeCapture = ArtSlot(
     'home/capture',
-    '手机取景框 + 一道题，青色调',
-    width: 360,
-    height: 360,
+    '用户提供的手机取景场景原图',
+    width: 1143,
+    height: 705,
+    ready: true,
   );
   static const homeReview = ArtSlot(
     'home/review',
-    '沙漏或闹钟，琥珀色调',
-    width: 280,
-    height: 280,
+    '用户提供的金色任务清单原图',
+    width: 1078,
+    height: 652,
+    ready: true,
   );
   static const homeGraph = ArtSlot(
     'home/graph',
@@ -58,9 +62,10 @@ abstract final class ArtSlots {
   );
   static const homeMistakes = ArtSlot(
     'home/mistakes',
-    '笔记本 + 书签，珊瑚色调',
-    width: 280,
-    height: 280,
+    '用户提供的紫色活页错题本原图',
+    width: 1281,
+    height: 691,
+    ready: true,
   );
   static const homeWeekly = ArtSlot(
     'home/weekly',
@@ -70,9 +75,10 @@ abstract final class ArtSlots {
   );
   static const homeResume = ArtSlot(
     'home/resume',
-    '书签 / 继续播放',
-    width: 220,
-    height: 220,
+    '用户提供的平板与对话气泡原图',
+    width: 1023,
+    height: 683,
+    ready: true,
   );
   static const homeTry = ArtSlot('home/try', '灯泡', width: 220, height: 220);
   static const practiceChallenge = ArtSlot(
@@ -99,6 +105,13 @@ abstract final class ArtSlots {
     width: 360,
     height: 360,
   );
+  static const mistakesReview = ArtSlot(
+    'mistakes/review',
+    '用户提供的绿色循环箭头与错题册原图',
+    width: 1025,
+    height: 635,
+    ready: true,
+  );
   static const meSettings = ArtSlot(
     'me/settings',
     '齿轮',
@@ -107,15 +120,17 @@ abstract final class ArtSlots {
   );
   static const meParent = ArtSlot(
     'me/parent',
-    '盾牌或小房子',
-    width: 280,
-    height: 280,
+    '用户提供的亲子与盾牌原图',
+    width: 1540,
+    height: 696,
+    ready: true,
   );
   static const backdropHub = ArtSlot(
     'backdrop/hub',
-    '可选：整页的星空背景（现在用代码画的渐变 + 光斑）',
-    width: 2732,
-    height: 2048,
+    '用户提供的蓝青灰弥散背景原图，五个枢纽页共用且固定',
+    width: 1920,
+    height: 1080,
+    ready: true,
   );
 
   static const List<ArtSlot> all = [
@@ -130,6 +145,7 @@ abstract final class ArtSlots {
     practiceChallenge,
     practiceChapters,
     mistakesCauses,
+    mistakesReview,
     meProfile,
     meSettings,
     meParent,
@@ -163,4 +179,30 @@ class AssetSlot extends StatelessWidget {
     }
     return const SizedBox.shrink();
   }
+}
+
+/// 原图上的主题色仅从底部过渡到中部，上半部透明，不拦截点击。
+class HubArtBackdrop extends StatelessWidget {
+  const HubArtBackdrop({super.key, required this.slot});
+
+  final ArtSlot slot;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        AssetSlot(slot, fit: BoxFit.cover, alignment: Alignment.topCenter),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.center,
+              colors: [HubPalette.artTintBottom, HubPalette.artTintTop],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
