@@ -114,6 +114,8 @@ class _ItemView extends StatelessWidget {
                 const SizedBox(height: AppSpacing.m),
                 _DiagnosisCard(diagnosis: diagnosis.trim()),
               ],
+              // 揭开以后才给看：题还没做就看当时的写法，等于先给了提示（没有草稿时什么都不显示）
+              MistakeDraftCard(sessionId: entry.sessionId),
               const SizedBox(height: AppSpacing.l),
               Text(
                 l10n.reviewSelfAssess,

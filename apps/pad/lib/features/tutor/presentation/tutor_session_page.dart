@@ -13,6 +13,7 @@ import 'tutor_controller.dart';
 import 'tutor_reactions.dart';
 import 'widgets/end_tutor_dialog.dart';
 import 'widgets/problem_panel.dart';
+import 'widgets/tutor_completion_overlay.dart';
 import 'widgets/tutor_dialogue.dart';
 import 'widgets/tutor_phase_bar.dart';
 import 'widgets/tutor_preparing_view.dart';
@@ -121,25 +122,29 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
         _problemCollapsedByStudent ?? context.windowSize.isCompact;
 
     // 对话区底下的提示条和输入区（讲完了是结束卡）
-    Widget footer({double? maxHeight}) => TutorFooter(
-      sessionId: widget.sessionId,
-      textController: _scratch.draft,
-      inputMaxHeight: maxHeight,
-      inputPadding: wide
-          ? const EdgeInsets.only(top: AppSpacing.l)
-          : const EdgeInsets.all(AppSpacing.l),
-      onHome: session.fromPractice ? _exit : () => context.go(AppRoutes.home),
-      onNextProblem: session.fromPractice
-          ? _exit
-          : () => context.go(AppRoutes.capture),
-      nextLabel: session.fromPractice ? l10n.tutorContinuePractice : null,
-      nextIcon: session.fromPractice ? AppIcons.arrowBack : AppIcons.camera,
-      showHome: !session.fromPractice,
-      // 竖屏 / 窄窗里输入区在弹层外面：发出去（含「给我提示」）就收起草稿纸，免得盖住 AI 的回复
-      onSend: () {
-        if (_scratchOpen) setState(() => _scratchOpen = false);
-      },
-    );
+    Widget footer({double? maxHeight, bool completionOnly = false}) =>
+        TutorFooter(
+          sessionId: widget.sessionId,
+          completionOnly: completionOnly,
+          textController: _scratch.draft,
+          inputMaxHeight: maxHeight,
+          inputPadding: wide
+              ? const EdgeInsets.only(top: AppSpacing.l)
+              : const EdgeInsets.all(AppSpacing.l),
+          onHome: session.fromPractice
+              ? _exit
+              : () => context.go(AppRoutes.home),
+          onNextProblem: session.fromPractice
+              ? _exit
+              : () => context.go(AppRoutes.capture),
+          nextLabel: session.fromPractice ? l10n.tutorContinuePractice : null,
+          nextIcon: session.fromPractice ? AppIcons.arrowBack : AppIcons.camera,
+          showHome: !session.fromPractice,
+          // 竖屏 / 窄窗里输入区在弹层外面：发出去（含「给我提示」）就收起草稿纸，免得盖住 AI 的回复
+          onSend: () {
+            if (_scratchOpen) setState(() => _scratchOpen = false);
+          },
+        );
 
     // 竖屏 / 窄窗里草稿纸的悬浮按钮盖在对话区的左下角：列表底部留出它的位置
     final dialogueView = TutorDialogueList(
@@ -154,11 +159,21 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
       open: _scratchOpen,
       onOpenChanged: (open) => setState(() => _scratchOpen = open),
       // 内容区自己的页边距（题目卡、对话区都留 16）
-      margin: const EdgeInsets.all(AppSpacing.l),
+      margin: EdgeInsets.fromLTRB(
+        AppSpacing.l,
+        AppSpacing.l,
+        AppSpacing.l,
+        AppSpacing.l +
+            (outcome != null && !_scratchOpen
+                ? AppSizes.minTouchTarget + AppSpacing.s
+                : 0),
+      ),
       // 讲完以后没有输入区，草稿也就没处放
       onRead: outcome == null
           ? (reading) => readIntoInput(context, _scratch.draft, reading)
           : null,
+      // 草稿里写的是另一道题：带着笔迹去「手写提问」，在那里点识别（讲完以后也能用）
+      onAsk: (strokes) => context.push(AppRoutes.handwrite, extra: strokes),
       child: child,
     );
 
@@ -276,7 +291,15 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ExcludeSemantics(excluding: preparing, child: page),
+        ExcludeSemantics(
+          excluding: preparing,
+          child: TutorCompletionOverlay(
+            sessionId: widget.sessionId,
+            held: _scratchOpen,
+            completion: footer(completionOnly: true),
+            child: page,
+          ),
+        ),
         TutorPreparingOverlay(
           active: preparing,
           problem: session.problem,

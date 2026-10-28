@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
 import '../feedback/app_feedback.dart';
+import '../perf/perf_scope.dart';
 import '../tokens.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/mastery_ring.dart';
@@ -508,6 +509,9 @@ enum HubPanelStyle {
 
 /// 枢纽页上不是"功能块"的大块面板（图谱页的筛选块、节点区、详情面板）：超椭圆圆角、**没有描边**，
 /// 里面的内容按形状裁剪。规范见 docs/product/06-hub-style.md 第 3.2、4.3 节。
+///
+/// 前层面板（[HubPanelStyle.overlay]）的柔和投影用几层实心形状叠出来（不用模糊，
+/// docs/tech/performance.md 规则 4），`lite` 档不画。
 class HubPanel extends StatelessWidget {
   const HubPanel({
     super.key,
@@ -523,7 +527,7 @@ class HubPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final overlay = style == HubPanelStyle.overlay;
-    return DecoratedBox(
+    final panel = DecoratedBox(
       decoration: ShapeDecoration(
         color: switch (style) {
           HubPanelStyle.glass => HubPalette.glassFill,
@@ -531,22 +535,58 @@ class HubPanel extends StatelessWidget {
           HubPanelStyle.overlay => HubPalette.overlayFill,
         },
         shape: overlay ? AppShapes.card : AppShapes.panel,
-        shadows: overlay
-            ? const [
-                BoxShadow(
-                  color: HubPalette.overlayShadow,
-                  blurRadius: 32,
-                  offset: Offset(0, 12),
-                ),
-              ]
-            : null,
       ),
       child: ClipRSuperellipse(
         borderRadius: overlay ? AppRadii.card : AppRadii.panel,
         child: Padding(padding: padding, child: child),
       ),
     );
+    if (!overlay || !context.perfTier.panelShadow) return panel;
+    return CustomPaint(
+      painter: const _SteppedShadow(
+        shape: AppShapes.card,
+        color: HubPalette.overlayShadow,
+      ),
+      child: panel,
+    );
   }
+}
+
+/// 前层面板的投影：六层实心形状，每层比上一层向外多一点、淡一点，向下偏 12。
+/// 近似原来"模糊半径 32、向下偏 12"的高斯投影——每层的透明度是高斯曲线在那一段上的增量。
+class _SteppedShadow extends CustomPainter {
+  const _SteppedShadow({required this.shape, required this.color});
+
+  final ShapeBorder shape;
+
+  /// 最里面一层叠加后的整体浓度；每层取它的一个比例。
+  final Color color;
+
+  /// （向外多少，这一层透明度占 [color] 的比例），由外到内。
+  static const _steps = [
+    (32.0, .034),
+    (26.4, .036),
+    (20.8, .060),
+    (15.2, .089),
+    (9.6, .116),
+    (4.0, .115),
+  ];
+  static const _dy = 12.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).shift(const Offset(0, _dy));
+    for (final (spread, weight) in _steps) {
+      canvas.drawPath(
+        shape.getOuterPath(rect.inflate(spread)),
+        Paint()..color = color.dimmed(weight),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SteppedShadow old) =>
+      old.shape != shape || old.color != color;
 }
 
 /// 彩色块上的进度条：半透明白的底、白色的填充，值变化时平滑填充。

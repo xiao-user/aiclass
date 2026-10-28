@@ -38,6 +38,7 @@ import 'package:image/image.dart' as img;
 import '../../helpers.dart';
 import '../../support/app_harness.dart';
 import '../../support/fake_ink_reader.dart';
+import '../../support/pad_actions.dart';
 
 /// 拍题讲题页（capture.md「拍题讲题页」）：拍完直接进来的一个页面——上面是题号条，左边是矫正后的整页和
 /// 题框，右边是识别结果和讲题。识别、讲题都用假的（识别马上有结果、AI 只说测试推送的话），
@@ -298,6 +299,7 @@ void main() {
 
       tutor.finish(tutor.starts[0].sessionId, 't1');
       await until(h, () => find.text('下一题').evaluate().isNotEmpty);
+      await h.settle(6); // 等复制的结束浮层完成滑入后再点按钮。
       expect(
         find.descendant(of: tabs, matching: find.byIcon(AppIcons.check)),
         findsOneWidget,
@@ -317,16 +319,19 @@ void main() {
       // 第 1 题讲完，下一题、再下一题
       tutor.finish(tutor.starts[0].sessionId, 't1');
       await until(h, () => find.text('下一题').evaluate().isNotEmpty);
+      await h.settle(6); // 等复制的结束浮层完成滑入后再点按钮。
       await tester.tap(find.text('下一题'));
       await until(h, () => tutor.starts.length == 2);
       tutor.finish(tutor.starts[1].sessionId, 't1');
       await until(h, () => find.text('下一题').evaluate().isNotEmpty);
+      await h.settle(6); // 等复制的结束浮层完成滑入后再点按钮。
       await tester.tap(find.text('下一题'));
       await until(h, () => tutor.starts.length == 3);
 
       // 最后一道讲完：没有没讲的了
       tutor.finish(tutor.starts[2].sessionId, 't1');
       await until(h, () => find.text('再拍一道').evaluate().isNotEmpty);
+      await h.settle(6); // 等复制的结束浮层完成滑入后再点按钮。
       expect(find.text('下一题'), findsNothing);
       expect(
         find.descendant(of: tabs, matching: find.byIcon(AppIcons.check)),
@@ -575,7 +580,7 @@ void main() {
         await tester.tap(find.byType(AppFab));
         await h.settle(8);
         expect(find.byType(AppFloatingPanel), findsOneWidget);
-        expect(find.text('识别'), findsNothing);
+        expect(padAction('识别'), findsNothing);
         await h.finish();
       });
     });
@@ -775,6 +780,7 @@ void main() {
 
         tutor.finish(tutor.starts[0].sessionId, 't1');
         await until(h, () => find.text('下一题').evaluate().isNotEmpty);
+        await h.settle(6); // 等复制的结束浮层完成滑入后再点按钮。
         await h.settle(8);
         expect(tester.takeException(), isNull);
         await h.finish();
@@ -786,6 +792,7 @@ void main() {
 /// 由测试手动推送事件的讲题服务：AI 只说测试让它说的话。每次开讲都记下是哪个会话、哪道题。
 class _ScriptedTutor implements TutorRepository {
   final starts = <({String sessionId, Problem problem})>[];
+  final inputs = <({String sessionId, StudentInput input})>[];
   final prepared = <String>[];
   final _streams = <String, StreamController<TutorEvent>>{};
 
@@ -807,7 +814,10 @@ class _ScriptedTutor implements TutorRepository {
     required String sessionId,
     required StudentInput input,
     String? eventId,
-  }) => _stream(sessionId);
+  }) {
+    inputs.add((sessionId: sessionId, input: input));
+    return _stream(sessionId);
+  }
 
   @override
   Future<void> restore({

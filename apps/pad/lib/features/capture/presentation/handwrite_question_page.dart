@@ -9,14 +9,21 @@ import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/ink/ink_canvas.dart';
 import '../../../shared/ink/ink_controller.dart';
+import '../../../shared/ink/ink_fit.dart';
+import '../../../shared/ink/ink_models.dart';
 import '../../../shared/ink/ink_surface.dart';
 import '../../../shared/ink/ink_tool_tray.dart';
 import '../domain/capture_models.dart';
 import 'capture_flow_controller.dart';
 
 /// 手写提问：把题目写在画布上，导出为图片后走与拍照相同的识别流程。
+///
+/// [initialStrokes]：从讲题页草稿纸的「当新题问」带过来的笔迹（docs/product/features/tutor.md「当新题问」），
+/// 进来时已经在画布上；画布放不下就等比缩小。识别仍由学生在这里点「识别」。
 class HandwriteQuestionPage extends ConsumerStatefulWidget {
-  const HandwriteQuestionPage({super.key});
+  const HandwriteQuestionPage({super.key, this.initialStrokes = const []});
+
+  final List<InkStroke> initialStrokes;
 
   @override
   ConsumerState<HandwriteQuestionPage> createState() =>
@@ -37,8 +44,18 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
     super.initState();
     // 构建阶段不能修改 Provider，放到首帧之后重置上一次的拍题流程
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(captureFlowProvider.notifier).reset();
+      if (!mounted) return;
+      ref.read(captureFlowProvider.notifier).reset();
+      _loadInitialStrokes();
     });
+  }
+
+  /// 画布排好版以后才知道多大，所以等首帧之后再放笔迹。
+  void _loadInitialStrokes() {
+    if (widget.initialStrokes.isEmpty) return;
+    final box = _canvasKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    _ink.load(fitStrokesInto(widget.initialStrokes, box.size));
   }
 
   @override

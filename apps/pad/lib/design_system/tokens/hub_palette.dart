@@ -2,6 +2,13 @@ import 'package:flutter/painting.dart';
 
 import 'palette.dart';
 
+/// 变淡的东西在绘制时把不透明度乘进颜色，不开离屏层（docs/tech/performance.md 规则 4）。
+extension HubColorOpacity on Color {
+  /// 颜色的透明度再乘 [opacity]（1 就是原色）。
+  Color dimmed(double opacity) =>
+      opacity >= 1 ? this : withValues(alpha: a * opacity);
+}
+
 /// 枢纽页（底部的坞里的五个页面）专用的色值：深色沉浸的背景、功能块的纯色、玻璃和胶囊。
 ///
 /// 页面不直接取这里的颜色：功能块传 [HubHue]，其余由 `Hub*` 组件（design_system/hub/）自己取。

@@ -451,6 +451,30 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
             onAction: _retake,
           );
 
+    Widget footerFor(int index, {bool completionOnly = false}) {
+      final next = _nextOpen(index, problems.length, progress);
+      return _FooterPane(
+        key: ValueKey('footer-$index-${_sessionIds[index]}'),
+        sessionId: _sessionIds[index]!,
+        completionOnly: completionOnly,
+        textController: _scratches[index]?.draft,
+        streamStatus: next == null ? flow.streamStatus : null,
+        count: problems.length,
+        retryingPage: flow.retryingPage,
+        onRetryPage: _retryPage,
+        nextLabel: next == null ? null : l10n.solveNextQuestion,
+        nextIcon: next == null ? AppIcons.camera : AppIcons.arrowForward,
+        onNext: next == null
+            ? () => context.go(AppRoutes.capture)
+            : () => _select(next, via: 'next'),
+        onHome: () => context.go(AppRoutes.home),
+        onRestart: () => _restart(index),
+        onSend: () {
+          if (_scratchOpen) setState(() => _scratchOpen = false);
+        },
+      );
+    }
+
     // 讲题区：识别出来之前是进度 / 失败说明，之后是每道题各自的对话和输入区
     final Widget talk;
     final Widget footer;
@@ -486,28 +510,7 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
         selected: selected,
         indices: _sessionIds.keys.toList()..sort(),
         fit: StackFit.loose,
-        builder: (index) {
-          final next = _nextOpen(index, problems.length, progress);
-          return _FooterPane(
-            key: ValueKey('footer-$index-${_sessionIds[index]}'),
-            sessionId: _sessionIds[index]!,
-            textController: _scratches[index]?.draft,
-            streamStatus: next == null ? flow.streamStatus : null,
-            count: problems.length,
-            retryingPage: flow.retryingPage,
-            onRetryPage: _retryPage,
-            nextLabel: next == null ? null : l10n.solveNextQuestion,
-            nextIcon: next == null ? AppIcons.camera : AppIcons.arrowForward,
-            onNext: next == null
-                ? () => context.go(AppRoutes.capture)
-                : () => _select(next, via: 'next'),
-            onHome: () => context.go(AppRoutes.home),
-            onRestart: () => _restart(index),
-            onSend: () {
-              if (_scratchOpen) setState(() => _scratchOpen = false);
-            },
-          );
-        },
+        builder: footerFor,
       );
     } else {
       talk = _StatePanel(
@@ -523,7 +526,15 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       open: _scratchOpen,
       onOpenChanged: (open) => setState(() => _scratchOpen = open),
       // 内容区自己的页边距
-      margin: const EdgeInsets.all(AppSpacing.l),
+      margin: EdgeInsets.fromLTRB(
+        AppSpacing.l,
+        AppSpacing.l,
+        AppSpacing.l,
+        AppSpacing.l +
+            (progress[selected] == _Progress.done && !_scratchOpen
+                ? AppSizes.minTouchTarget + AppSpacing.s
+                : 0),
+      ),
       // 识别出来的字放进这道题自己的输入框；这道题讲完 / 结束了就没有输入框
       onRead: recognized && activeId != null && activeOpen
           ? (reading) {
@@ -712,7 +723,7 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       );
     }
 
-    return TutorResponseOverlay(
+    final responsePage = TutorResponseOverlay(
       sessionId: activeId,
       held: _scratchOpen,
       onSend: () {
@@ -769,6 +780,14 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
         ],
         body: body,
       ),
+    );
+    return TutorCompletionOverlay(
+      sessionId: activeId,
+      held: _scratchOpen,
+      completion: activeId == null
+          ? const SizedBox.shrink()
+          : footerFor(selected, completionOnly: true),
+      child: responsePage,
     );
   }
 }
@@ -993,9 +1012,11 @@ class _FooterPane extends StatelessWidget {
     required this.onHome,
     required this.onRestart,
     required this.onSend,
+    this.completionOnly = false,
   });
 
   final String sessionId;
+  final bool completionOnly;
   final TextEditingController? textController;
   final String? nextLabel;
   final CaptureStreamStatus? streamStatus;
@@ -1012,6 +1033,7 @@ class _FooterPane extends StatelessWidget {
   Widget build(BuildContext context) {
     return TutorFooter(
       sessionId: sessionId,
+      completionOnly: completionOnly,
       textController: textController,
       compactInput: true,
       onHome: onHome,

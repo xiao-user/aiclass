@@ -9,6 +9,7 @@ import '../shared/feedback/feedback_providers.dart';
 import 'app_lifecycle_host.dart';
 import 'circle_ask_host.dart';
 import 'display_metrics_reporter.dart';
+import 'perf_host.dart';
 import 'router/app_router.dart';
 
 class AiClassApp extends ConsumerWidget {
@@ -40,35 +41,37 @@ class AiClassApp extends ConsumerWidget {
       builder: (context, child) {
         final media = MediaQuery.of(context);
         return AppLifecycleHost(
-          child: DisplayMetricsReporter(
-            child: MediaQuery(
-              data: media.copyWith(
-                textScaler: TextScaler.linear(
-                  media.textScaler.scale(1) * textScale.factor,
+          child: PerfHost(
+            child: DisplayMetricsReporter(
+              child: MediaQuery(
+                data: media.copyWith(
+                  textScaler: TextScaler.linear(
+                    media.textScaler.scale(1) * textScale.factor,
+                  ),
                 ),
-              ),
-              child: AppDesignScope(
-                feedback: ref.watch(appFeedbackProvider),
-                child: Stack(
-                  children: [
-                    CircleAskHost(
-                      router: router,
-                      child: child ?? const SizedBox.expand(),
-                    ),
-                    if (warmFilter)
-                      IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: AppPalette.warmFilter.withValues(
-                              alpha: 0.14,
-                            ),
-                            backgroundBlendMode: BlendMode.multiply,
-                          ),
-                          child: const SizedBox.expand(),
-                        ),
+                child: AppDesignScope(
+                  feedback: ref.watch(appFeedbackProvider),
+                  child: Stack(
+                    children: [
+                      CircleAskHost(
+                        router: router,
+                        child: child ?? const SizedBox.expand(),
                       ),
-                    const EyeCareOverlay(),
-                  ],
+                      if (warmFilter)
+                        IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppPalette.warmFilter.withValues(
+                                alpha: 0.14,
+                              ),
+                              backgroundBlendMode: BlendMode.multiply,
+                            ),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      const EyeCareOverlay(),
+                    ],
+                  ),
                 ),
               ),
             ),

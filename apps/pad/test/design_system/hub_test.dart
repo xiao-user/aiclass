@@ -1633,7 +1633,9 @@ void main() {
                 .decoration
             as ShapeDecoration;
 
-    testWidgets('三种质地：玻璃 / 深色玻璃 / 前层面板；都是超椭圆、没有描边，只有前层有投影', (tester) async {
+    testWidgets('三种质地：玻璃 / 深色玻璃 / 前层面板；都是超椭圆、没有描边，三者的装饰上都没有模糊投影', (
+      tester,
+    ) async {
       await pumpHub(
         tester,
         const Column(
@@ -1656,7 +1658,11 @@ void main() {
       }
       expect(glass.shadows, anyOf(isNull, isEmpty));
       expect(deep.shadows, anyOf(isNull, isEmpty));
-      expect(overlay.shadows, isNotEmpty);
+      expect(
+        overlay.shadows,
+        anyOf(isNull, isEmpty),
+        reason: '前层的投影是几层实心形状叠出来的，不是带模糊的 BoxShadow',
+      );
       // 前层的圆角比底下的块小：内层不大于外层
       expect(
         (overlay.shape as RoundedSuperellipseBorder).borderRadius,

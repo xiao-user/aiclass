@@ -200,18 +200,10 @@ void main() {
     ],
   };
 
-  double opacityOfChapter(WidgetTester tester, String name) {
-    final box = find
-        .ancestor(
-          of: find.descendant(
-            of: find.byType(GraphMap),
-            matching: find.text(name),
-          ),
-          matching: find.byType(AnimatedOpacity),
-        )
-        .first;
-    return tester.widget<AnimatedOpacity>(box).opacity;
-  }
+  double opacityOfChapter(WidgetTester tester, String name) => nodeOpacity(
+    tester,
+    find.descendant(of: find.byType(GraphMap), matching: find.text(name)),
+  );
 
   testWidgets('展开细则时找卡点：切到章级图画补学链、不被年级压暗、镜头放进整条链；再点一次回到原来的局部细则图', (
     tester,

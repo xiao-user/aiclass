@@ -6,6 +6,7 @@ export 'tokens/hub_palette.dart';
 export 'tokens/icons.dart';
 export 'tokens/motion.dart';
 export 'tokens/palette.dart';
+export 'tokens/perf.dart';
 export 'tokens/radii.dart';
 export 'tokens/shapes.dart';
 export 'tokens/sizes.dart';

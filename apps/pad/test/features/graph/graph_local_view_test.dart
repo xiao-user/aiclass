@@ -49,13 +49,8 @@ void main() {
   Finder inMap(String text) =>
       find.descendant(of: find.byType(SkillMap), matching: find.text(text));
 
-  double opacityOf(WidgetTester tester, String name) => tester
-      .widget<AnimatedOpacity>(
-        find
-            .ancestor(of: inMap(name), matching: find.byType(AnimatedOpacity))
-            .first,
-      )
-      .opacity;
+  double opacityOf(WidgetTester tester, String name) =>
+      nodeOpacity(tester, inMap(name));
 
   /// 标题那一行里的某个按钮（上一章 / 下一章）。
   AppIconButton arrow(WidgetTester tester, String tooltip) =>

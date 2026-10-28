@@ -68,6 +68,30 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   String? _trailFrom;
   bool _sheetOpen = false;
 
+  /// 被盖住或翻到别的页（`TickerMode` 关着）时，数据再怎么变也不重建：沿用最后一次建好的界面，
+  /// 回到前台时补一次（docs/tech/performance.md 规则 7）。后台期间什么都没变，回来时连这一次也省了。
+  Widget? _frozen;
+
+  /// 上一次 build 时在不在前台；最后一次真正建界面时是不是真的在这一页上（前台且地址对）。
+  var _wasShown = true;
+  var _builtVisible = false;
+
+  /// 后台期间有过 build（数据、尺寸或状态变了），回到前台要重建。
+  var _dirty = false;
+
+  /// 最后一次真正建界面用的输入，用来判断回前台时要不要重建。
+  ({
+    KnowledgeCatalog? catalog,
+    LearningSnapshot? snapshot,
+    String? selectedId,
+    Object nameOf,
+    MasteryChange? returned,
+    SkillCatalog? skills,
+    WindowSizeClass windowSize,
+    double textScale,
+  })?
+  _builtFrom;
+
   /// 布局只和目录有关，目录不变就不重算。
   KnowledgeCatalog? _layoutFor;
   GraphLayout? _layout;
@@ -433,17 +457,69 @@ class _GraphPageState extends ConsumerState<GraphPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 先读：回到前台（开关变了）时这里会重新走一遍
+    final shown = TickerMode.valuesOf(context).enabled;
+    // 在这一页上：前台，而且地址就是图谱（翻页拖动中前台已经开了，地址要等翻定才变）
+    final visible =
+        shown &&
+        GoRouter.of(context).routeInformationProvider.value.uri.path ==
+            AppRoutes.graph;
     final catalog = ref.watch(knowledgeCatalogProvider).value;
     final snapshot = ref.watch(learningSnapshotProvider).value;
     final selectedId = ref.watch(graphSelectionProvider);
     final nameOf = ref.watch(kpNameProvider);
-    final wide = context.windowSize.atLeastExpanded;
+    // 这两个只有 _body 用，但必须在这里读：Riverpod 只认最近一次 build 里读过的，
+    // 沿用旧界面的那几次 build 要是不读，后台期间它们变了就没人知道
+    final returned = ref.watch(graphReturnFocusProvider);
+    final skills = ref.watch(skillCatalogProvider).value;
+    final windowSize = context.windowSize;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final wide = windowSize.atLeastExpanded;
 
     ref.listen(graphSelectionProvider, (previous, next) {
       if (next != null && previous == null && !wide) unawaited(_openSheet());
     });
 
-    return Column(
+    // 看不见就不重建（第一次还是要建，翻到这一页时才不会卡一下）
+    final frozen = _frozen;
+    final from = _builtFrom;
+    if (frozen != null && from != null) {
+      final changed =
+          !identical(catalog, from.catalog) ||
+          !identical(snapshot, from.snapshot) ||
+          selectedId != from.selectedId ||
+          !identical(nameOf, from.nameOf) ||
+          !identical(returned, from.returned) ||
+          !identical(skills, from.skills) ||
+          windowSize != from.windowSize ||
+          textScale != from.textScale;
+      if (!shown) {
+        // 刚翻走那一次 build 只是开关变了；已经在后台又来 build，就是数据、尺寸或状态变了
+        if (changed || !_wasShown) _dirty = true;
+        _wasShown = false;
+        return frozen;
+      }
+      if (!_wasShown && _builtVisible && !_dirty && !changed) {
+        // 刚回到前台，后台期间什么都没变，冻住的又是在这一页上建的：沿用
+        _wasShown = true;
+        return frozen;
+      }
+    }
+    _wasShown = shown;
+    _builtVisible = visible;
+    _dirty = false;
+    _builtFrom = (
+      catalog: catalog,
+      snapshot: snapshot,
+      selectedId: selectedId,
+      nameOf: nameOf,
+      returned: returned,
+      skills: skills,
+      windowSize: windowSize,
+      textScale: textScale,
+    );
+
+    return _frozen = Column(
       children: [
         Expanded(
           child: catalog == null
@@ -454,6 +530,9 @@ class _GraphPageState extends ConsumerState<GraphPage> {
                   snapshot: snapshot,
                   selectedId: selectedId,
                   nameOf: nameOf,
+                  returned: returned,
+                  skills: skills,
+                  visible: visible,
                   wide: wide,
                 ),
         ),
@@ -467,10 +546,12 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     required LearningSnapshot? snapshot,
     required String? selectedId,
     required String Function(String) nameOf,
+    required MasteryChange? returned,
+    required SkillCatalog? skills,
+    required bool visible,
     required bool wide,
   }) {
     final points = catalog.all;
-    final returned = ref.watch(graphReturnFocusProvider);
     if (!_initialized && snapshot != null) {
       _initialized = true;
       _grade = ref.read(studentGradeProvider);
@@ -500,11 +581,6 @@ class _GraphPageState extends ConsumerState<GraphPage> {
         if (mounted) ref.read(graphReturnFocusProvider.notifier).focus(null);
       });
     }
-    final skills = ref.watch(skillCatalogProvider).value;
-    final visible =
-        TickerMode.valuesOf(context).enabled &&
-        GoRouter.of(context).routeInformationProvider.value.uri.path ==
-            AppRoutes.graph;
     if (visible && snapshot != null && skills != null) {
       final pending = _pendingReturnedSelection;
       if (pending != null) {

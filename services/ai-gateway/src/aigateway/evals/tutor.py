@@ -80,6 +80,7 @@ def isolated_settings(
     bank.mkdir()
     (content / "demo_tutor_scripts.json").write_text('{"problems":[]}')
     (content / "knowledge_points.json").write_text('{"points":[]}')
+    (content / "skill_graph.json").write_text('{"skills":[]}')
     records = []
     for case in cases:
         if case.reference is not None:

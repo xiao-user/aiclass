@@ -112,15 +112,16 @@ class _GraphNodeAreaState extends State<GraphNodeArea>
                 // 滑出的时候面板里的按钮不能再点
                 child: IgnorePointer(
                   ignoring: widget.panel == null,
-                  child: HubPanel(style: HubPanelStyle.overlay, child: held),
-                ),
-                builder: (context, child) => FractionalTranslation(
-                  // 从节点区的右边外面滑进来（多出的一截被节点区的圆角裁掉）
-                  translation: Offset((1 - _curved.value) * 1.1, 0),
-                  child: Opacity(
-                    opacity: _curved.value.clamp(0.0, 1.0),
-                    child: child,
+                  // 面板自成一层：滑动的每一帧只挪这一层，不重画面板里的内容
+                  child: RepaintBoundary(
+                    child: HubPanel(style: HubPanelStyle.overlay, child: held),
                   ),
+                ),
+                // 从节点区的右边外面滑进来（多出的一截被节点区的圆角裁掉）；只位移不渐变——
+                // 渐变要整块面板开一层离屏（docs/tech/performance.md 规则 4）
+                builder: (context, child) => FractionalTranslation(
+                  translation: Offset((1 - _curved.value) * 1.1, 0),
+                  child: child,
                 ),
               ),
             ),

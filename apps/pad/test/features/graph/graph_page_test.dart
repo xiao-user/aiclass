@@ -371,19 +371,13 @@ void main() {
       await _openChapters(h, tester);
       await h.settle(24);
       final names = h.container.read(kpNameProvider);
-      double opacityOf(String kpId) => tester
-          .widget<AnimatedOpacity>(
-            find
-                .ancestor(
-                  of: find.descendant(
-                    of: find.byType(GraphMap),
-                    matching: find.text(names(kpId)),
-                  ),
-                  matching: find.byType(AnimatedOpacity),
-                )
-                .first,
-          )
-          .opacity;
+      double opacityOf(String kpId) => nodeOpacity(
+        tester,
+        find.descendant(
+          of: find.byType(GraphMap),
+          matching: find.text(names(kpId)),
+        ),
+      );
 
       // 没选中：年级筛选是九年级上学期，七年级、八年级的章压暗
       expect(opacityOf('m9a-quadratic-function'), 1);

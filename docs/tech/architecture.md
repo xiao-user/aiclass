@@ -30,6 +30,7 @@ apps/pad/
 │   │   ├── shell/                主框架 HubShell：深色背景 + 离线横幅 + 五个枢纽页（HubPager，左右滑动翻页）+ 底部的坞（五个目的地）
 │   │   ├── app_lifecycle_host.dart  前后台切换：暂停护眼计时、锁定家长模式
 │   │   ├── display_metrics_reporter.dart  启动后上报一次显示信息（display_metrics）
+│   │   ├── perf_host.dart        性能档位宿主：FrameBudgetMonitor 听帧耗时自动升降档 + 共用的 AmbientClock，经 PerfScope 交给整棵树（`--dart-define=PERF_TIER` 可固定档位）
 │   │   └── demo_seeder.dart      开发环境示例数据
 │   ├── core/                     与业务无关的基础设施
 │   │   ├── config/               AppConfig（--dart-define）、模拟 / 远程服务切换
@@ -41,7 +42,7 @@ apps/pad/
 │   │   ├── connectivity/         网络状态
 │   │   ├── logging/              日志（含内存环形缓冲，开发者选项可查看）
 │   │   └── utils/                Clock（可替换时间源）、ID
-│   ├── design_system/            设计令牌、主题、窗口尺寸分级、通用组件、公式文字、动效零件（motion/）、声音与触感出口（feedback/）、枢纽页组件（hub/）
+│   ├── design_system/            设计令牌、主题、窗口尺寸分级、通用组件、公式文字、动效零件（motion/，含低帧率的环境时钟 `ambient_clock.dart`）、声音与触感出口（feedback/）、枢纽页组件（hub/）、性能档位（perf/：`PerfTier`、`FrameBudgetMonitor`、`PerfScope`，规则见 [performance.md](performance.md)）
 │   ├── shared/                   跨功能共享的业务模块
 │   │   ├── domain/               题目、知识点、学生档案、家长设置、偏好设置
 │   │   ├── data/                 档案、设置、家长 PIN、知识点目录、题目图片存储
@@ -253,6 +254,7 @@ design_system/
 │   ├── typography.dart    AppTypography（字号表，AppTheme 据此生成 TextTheme）
 │   ├── icons.dart         AppIcons：语义图标目录（Lucide 线性图标）
 │   ├── palette.dart       AppPalette（原始色值，仅设计系统内部使用）、AppCameraColors
+│   ├── perf.dart          AppPerf：卡顿判定、升降档阈值、环境动画帧率、选中反馈圈数
 │   └── hub_palette.dart   HubPalette、HubHue：枢纽页的背景、功能块渐变、玻璃和胶囊（枢纽页永远是深色，不随系统主题变）
 ├── app_colors.dart        AppColors：学习语义色，浅色 / 深色各一套；context.appColors
 ├── app_tone.dart          AppTone：语气（neutral / brand / success / hint / corrective / summary / danger）
@@ -297,7 +299,8 @@ design_system/
 | `test/design_system/app_dialog_test.dart` | 确认弹窗返回值、危险确认、自定义弹窗、进入动画与减少动态效果、提示条、页面跳转后仍能提示、底部面板、菜单 |
 | `test/design_system/milestone_test.dart` | 里程碑徽章入场与静止、进度条平滑填充、掌握度分段与语义、统计块、主操作卡按压、空状态与错误状态 |
 | `test/design_system/components_test.dart` | 卡片、标签、提示块与横幅、操作栏（宽窗 / 窄窗）、底部面板、处理中遮罩、头像、PIN 盘 |
-| `test/design_system/design_rules_test.dart` | 页面代码不绕过设计系统（不引入 Material / forui、原生按钮、弹窗、原始颜色 / 曲线 / 字号 / 圆角 / 间距），并验证规则本身抓得到违规、不误报 |
+| `test/design_system/design_rules_test.dart` | 页面代码不绕过设计系统（不引入 Material / forui、原生按钮、弹窗、原始颜色 / 曲线 / 字号 / 圆角 / 间距），并验证规则本身抓得到违规、不误报；枢纽页组件、图谱、坞的外壳里不出现离屏层 / 模糊 / 自己跑的循环动画（性能规则） |
+| `test/design_system/perf_test.dart`、`hub_graph_stars_test.dart`、`hub_graph_orb_test.dart`、`hub_edge_fade_test.dart`、`hub_panel_shadow_test.dart`、`test/app/perf_host_test.dart`、`test/features/graph/graph_perf_test.dart` | 性能档位与环境时钟、按档位降帧 / 停、选中反馈演有限圈数、遮罩层数、投影、平移时不重画、全目录只建看得见的节点、盖住的页不重建（见 [performance.md](performance.md) 第 4 节） |
 | `test/features/tutor/session_encouragement_test.dart` | 讲题结束的鼓励语分类，以及文案不夸聪明、不评判 |
 | `test/app_text_scale_test.dart` | "特大"字号（1.3 倍）下，compact / medium / large 与安卓平板两种横屏（1176 × 706、1000 × 600）共 5 种窗口里，**路由表中的每个页面**都不溢出、也没被守卫跳走；页面清单自动遍历路由表，新页面无需登记（带路径参数的补一行造地址的方法，打不开的写明原因）；引导页另测 |
 | `test/core/display_info_test.dart` | 原生层显示信息的解析（缺字段、整数 / 小数）与上报字段 |

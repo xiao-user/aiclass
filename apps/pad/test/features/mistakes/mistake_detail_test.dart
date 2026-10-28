@@ -2,8 +2,12 @@ import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/mistakes/mistakes.dart';
 import 'package:aiclass_pad/features/review/review.dart';
+import 'package:aiclass_pad/features/tutor/tutor.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
+import 'package:aiclass_pad/shared/ink/ink_canvas.dart';
+import 'package:aiclass_pad/shared/ink/ink_models.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
@@ -13,7 +17,11 @@ void main() {
   const diagnosis = '把“绝对值最小”当成“数本身最小”';
   const label = '讲题时发现的误解';
 
-  MistakeEntry entryWith({String? diagnosis, String? focusSkill}) {
+  MistakeEntry entryWith({
+    String? diagnosis,
+    String? focusSkill,
+    String? sessionId,
+  }) {
     final now = DateTime.now();
     return MistakeEntry(
       id: 'abs-min',
@@ -23,6 +31,7 @@ void main() {
         knowledgePointIds: ['m7a-rational'],
       ),
       source: MistakeSource.tutor,
+      sessionId: sessionId,
       knowledgePointIds: const ['m7a-rational'],
       errorCause: ErrorCause.concept,
       diagnosis: diagnosis,
@@ -122,5 +131,99 @@ void main() {
     expect(find.text(label), findsNothing);
     expect(find.byType(AiBadge), findsNothing);
     await h.finish();
+  });
+
+  // ---------------------------------------------------------------- 当时的草稿
+
+  group('你当时的草稿（mistakes.md「当时的草稿」）', () {
+    const title = '你当时的草稿';
+
+    InkStroke stroke(String id, double x2) => InkStroke(
+      id: id,
+      points: [const InkPoint(100, 100, 0.5), InkPoint(x2, 160, 0.5)],
+      color: InkColor.primary,
+      width: 3,
+    );
+
+    /// 把一份草稿存成某次讲题的草稿纸（和讲题页存的是同一个地方）。
+    Future<void> saveDraft(
+      AppHarness h,
+      String sessionId,
+      List<InkStroke> strokes,
+    ) => h.tester.runAsync(
+      () => h.container
+          .read(tutorSessionRepositoryProvider)
+          .saveScratch(sessionId, strokes),
+    );
+
+    Future<AppHarness> openWith(
+      WidgetTester tester, {
+      String? sessionId,
+      List<InkStroke>? strokes,
+    }) async {
+      final h = AppHarness(tester);
+      await h.start();
+      if (sessionId != null && strokes != null) {
+        await saveDraft(h, sessionId, strokes);
+      }
+      await tester.runAsync(
+        () => h.container
+            .read(mistakeRepositoryProvider)
+            .save(entryWith(sessionId: sessionId)),
+      );
+      h.go(AppRoutes.mistake('abs-min'));
+      await h.settle(20);
+      return h;
+    }
+
+    Future<void> reveal(AppHarness h) async {
+      await h.tester.tap(find.text('查看'));
+      await h.settle(10);
+    }
+
+    testWidgets('答案揭开以后，答案卡下面一张"你当时的草稿"：缩略图 + 笔数，不放大', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final h = await openWith(
+        tester,
+        sessionId: 's1',
+        strokes: [stroke('a', 260), stroke('b', 200)],
+      );
+      expect(find.text(title), findsNothing, reason: '草稿里可能写着答案：揭开前不给看');
+      expect(find.byType(InkThumbnail), findsNothing);
+
+      await reveal(h);
+      expect(find.text(title), findsOneWidget);
+      expect(find.byType(InkThumbnail), findsOneWidget);
+      // 读屏读到标题和"共 N 笔"（笔迹是图，读不出内容）
+      expect(find.bySemanticsLabel(RegExp('手写草稿，共 2 笔')), findsOneWidget);
+      // 位置：答案卡下面
+      expect(
+        tester.getTopLeft(find.text(title)).dy,
+        greaterThan(tester.getBottomLeft(find.text('答案')).dy),
+      );
+      // 笔迹 160×60 → 外框 208×108：比卡片窄，按原来的大小
+      expect(
+        tester.getSize(find.byType(InkThumbnail)),
+        const Size(208, 108),
+        reason: '不放大',
+      );
+      semantics.dispose();
+      await h.finish();
+    });
+
+    testWidgets('没有来源讲题会话（练习里记下的、手动添加的）：没有这张卡', (tester) async {
+      final h = await openWith(tester);
+      await reveal(h);
+      expect(find.text(title), findsNothing);
+      expect(find.byType(InkThumbnail), findsNothing);
+      await h.finish();
+    });
+
+    testWidgets('有会话但没写过草稿（或讲题被删了）：没有这张卡，也不留空位', (tester) async {
+      final h = await openWith(tester, sessionId: 's2', strokes: const []);
+      await reveal(h);
+      expect(find.text(title), findsNothing);
+      await h.finish();
+    });
   });
 }

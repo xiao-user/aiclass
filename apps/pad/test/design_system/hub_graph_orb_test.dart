@@ -17,28 +17,40 @@ void main() {
     bool showProgress = false,
     double? progress,
     bool tickerEnabled = true,
-  }) => tester.pumpWidget(
-    designApp(
-      TickerMode(
-        enabled: tickerEnabled,
-        child: Center(
-          child: RepaintBoundary(
-            key: boundaryKey,
-            child: ColoredBox(
-              color: HubPalette.backdropBottom,
-              child: HubGraphOrb(
-                diameter: diameter,
-                hue: hue,
-                selected: selected,
-                showProgress: showProgress,
-                progress: progress,
-              ),
-            ),
+    PerfTier? tier,
+    double opacity = 1,
+  }) {
+    Widget orb = Center(
+      child: RepaintBoundary(
+        key: boundaryKey,
+        child: ColoredBox(
+          color: HubPalette.backdropBottom,
+          child: HubGraphOrb(
+            diameter: diameter,
+            hue: hue,
+            selected: selected,
+            showProgress: showProgress,
+            progress: progress,
+            opacity: opacity,
           ),
         ),
       ),
-    ),
-  );
+    );
+    if (tier != null) {
+      // 指定档位：监视器锁死；时钟用不到，但 PerfScope 要有
+      final monitor = FrameBudgetMonitor(initial: tier, locked: true);
+      final clock = AmbientClock(monitor: monitor);
+      addTearDown(() {
+        clock.dispose();
+        monitor.dispose();
+      });
+      orb = PerfScope(monitor: monitor, clock: clock, child: orb);
+    }
+    return tester.pumpWidget(
+      designApp(TickerMode(enabled: tickerEnabled, child: orb)),
+    );
+  }
+
   Future<Uint8List> pixels(WidgetTester tester) async {
     final bytes = await tester.runAsync(() async {
       final boundary =
@@ -134,7 +146,7 @@ void main() {
     expect(green[center + 1], greaterThan(green[center + 2]));
   });
 
-  testWidgets('选中持续循环流光，取消后回到原图且不再排帧', (tester) async {
+  testWidgets('选中的流光演 3 圈就停（不再排帧），停下后是静态的选中画面；取消后回到原图', (tester) async {
     await render(tester, hue: HubHue.coral);
     await tester.pump(const Duration(milliseconds: 1100));
     final start = await pixels(tester);
@@ -146,17 +158,94 @@ void main() {
     final end = await pixels(tester);
     expect(mid, isNot(orderedEquals(start)));
     expect(mid, isNot(orderedEquals(end)));
-    // 超过一轮后仍排帧，不退回一次性流光。
+    // 一圈以后仍在演、仍排帧
     await tester.pump(const Duration(milliseconds: 16));
     expect(tester.binding.hasScheduledFrame, isTrue);
+    // 3 圈演完：不再排帧，画面是静态的选中画面（和隐藏时直接给的最终画面一样）
+    await tester.pump(AppMotion.graphNodeSweep * 2);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    final settled = await pixels(tester);
+    await render(
+      tester,
+      hue: HubHue.coral,
+      selected: true,
+      tickerEnabled: false,
+    );
+    await tester.pump();
+    expect(settled, orderedEquals(await pixels(tester)));
+    expect(settled, isNot(orderedEquals(start)));
     await render(tester, hue: HubHue.coral);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final reversing = await pixels(tester);
-    expect(reversing, isNot(orderedEquals(end)));
+    expect(reversing, isNot(orderedEquals(settled)));
     expect(reversing, isNot(orderedEquals(start)));
     await tester.pump(const Duration(milliseconds: 1100));
     expect(await pixels(tester), orderedEquals(start));
+  });
+
+  testWidgets('流光的圈数随档位：balanced 2 圈、lite 不演', (tester) async {
+    await render(tester, hue: HubHue.blue, tier: PerfTier.balanced);
+    await tester.pump(const Duration(milliseconds: 1100));
+    await render(
+      tester,
+      hue: HubHue.blue,
+      selected: true,
+      tier: PerfTier.balanced,
+    );
+    await tester.pump();
+    await tester.pump(
+      AppMotion.graphNodeSweep * 2 - const Duration(milliseconds: 100),
+    );
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: '第二圈还没演完');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: '演完 2 圈就停');
+
+    await render(tester, hue: HubHue.blue, tier: PerfTier.lite);
+    await tester.pump(const Duration(milliseconds: 1100));
+    await render(tester, hue: HubHue.blue, selected: true, tier: PerfTier.lite);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'lite 档不演流光');
+  });
+
+  testWidgets('opacity 在每一笔里乘进去：0 时什么都不剩，中间值介于底色和原色之间', (tester) async {
+    const bg = HubPalette.backdropBottom;
+    Future<Uint8List> at(double opacity) async {
+      await render(tester, hue: HubHue.blue, opacity: opacity);
+      await tester.pump(const Duration(milliseconds: 1100));
+      return pixels(tester);
+    }
+
+    final full = await at(1);
+    final faded = await at(.4);
+    final gone = await at(0);
+    // 球的外晕大于外形，整张图的边长是 64 + 2 * 外晕
+    for (var i = 0; i < gone.length; i += 4) {
+      expect(gone[i], (bg.r * 255).round(), reason: 'R @ $i');
+      expect(gone[i + 1], (bg.g * 255).round(), reason: 'G @ $i');
+      expect(gone[i + 2], (bg.b * 255).round(), reason: 'B @ $i');
+    }
+    // 中心附近（星形）：full 最亮，faded 在底色和 full 之间
+    const side = 64 + 2 * 8;
+    const center = ((side ~/ 2) * side + side ~/ 2) * 4;
+    final bgR = (bg.r * 255).round();
+    expect(full[center], greaterThan(bgR + 40));
+    expect(faded[center], inInclusiveRange(bgR, full[center]));
+    expect(faded[center], lessThan(full[center]));
+    expect(faded[center], greaterThan(gone[center]));
+  });
+
+  testWidgets('不透明度变化只重画，不新建组件树（变淡过渡不闪）', (tester) async {
+    await render(tester, hue: HubHue.blue);
+    await tester.pump(const Duration(milliseconds: 1100));
+    final before = tester.element(find.byType(HubGraphOrb));
+    await render(tester, hue: HubHue.blue, opacity: .5);
+    await tester.pump();
+    expect(tester.element(find.byType(HubGraphOrb)), same(before));
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   testWidgets('主体弹簧先过冲再停在放大态，节点布局热区不变', (tester) async {
@@ -203,7 +292,7 @@ void main() {
     expect(seam, isNot(orderedEquals(staticFrame)));
   });
 
-  testWidgets('快速取消与隐藏均停止流光，重新选中可再次播放', (tester) async {
+  testWidgets('快速取消与隐藏均停止流光；取消后重新选中可再次播放，隐藏后再显示不重播', (tester) async {
     await render(tester, hue: HubHue.blue);
     await tester.pump(const Duration(milliseconds: 1100));
     await render(tester, hue: HubHue.blue, selected: true);
@@ -222,8 +311,22 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 1100));
     expect(tester.binding.hasScheduledFrame, isFalse);
+    // 这一次选中的流光已经开始过了：隐藏又显示不重播（选中反馈是一次性的）
     await render(tester, hue: HubHue.blue, selected: true);
     await tester.pump(const Duration(milliseconds: 1100));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    // 还没来得及演就被隐藏的，显示出来以后照常演一次
+    await render(tester, hue: HubHue.blue);
+    await tester.pump(const Duration(milliseconds: 1100));
+    await render(
+      tester,
+      hue: HubHue.blue,
+      selected: true,
+      tickerEnabled: false,
+    );
+    await tester.pump();
+    await render(tester, hue: HubHue.blue, selected: true);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(tester.binding.hasScheduledFrame, isTrue);
   });
 

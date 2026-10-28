@@ -173,7 +173,7 @@ POST /v1/tutor/sessions/{sessionId}/turns
 | `number` | `value` | 原样上传（可能是 `3/4`、`96元`、全角数字），网关负责解析 |
 | `choice` | `key` | 选项 key，如 `b` |
 | `hint_request` | `level` | 请求下一级提示；是否给出由网关按规则判断 |
-| `command` | `command` | `dont_understand` / `rephrase` / `i_solved_it` / `skip_variant` |
+| `command` | `command`、可选 `focusText` | `dont_understand` / `rephrase` / `i_solved_it` / `skip_variant`；`focusText` ≤ 2000 字，只有 `dont_understand`（圈选）用 |
 
 ### 4.3 SSE 事件
 

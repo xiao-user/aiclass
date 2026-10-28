@@ -159,6 +159,90 @@ class _InkCanvasState extends State<InkCanvas> {
   }
 }
 
+/// 只读的笔迹缩略图：纸色底 + 当前主题的墨色，只取有笔迹的那一块（[InkReadingFrame]），
+/// 等比缩小到放进 [maxHeight] 和可用宽度，**不放大**（只写了一行的草稿就按原来的大小）。
+/// 错题详情、复习里的「你当时的草稿」用（docs/product/features/mistakes.md「当时的草稿」）。没有笔迹时什么都不画。
+class InkThumbnail extends StatelessWidget {
+  const InkThumbnail({super.key, required this.strokes, this.maxHeight = 280});
+
+  final List<InkStroke> strokes;
+  final double maxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = InkReadingFrame.of(strokes);
+    if (frame == null) return const SizedBox.shrink();
+    final palette = InkPalette.of(context);
+    final paper = context.appColors.paper;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final natural = frame.rect.size;
+        var scale = 1.0;
+        if (constraints.hasBoundedWidth &&
+            natural.width > constraints.maxWidth) {
+          scale = constraints.maxWidth / natural.width;
+        }
+        if (natural.height * scale > maxHeight) {
+          scale = maxHeight / natural.height;
+        }
+        // 大小就是画出来的那块（不随父级撑满），靠左
+        return Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: ClipRSuperellipse(
+            borderRadius: AppRadii.image,
+            child: ColoredBox(
+              color: paper,
+              child: CustomPaint(
+                size: natural * scale,
+                painter: _ThumbnailPainter(
+                  strokes: strokes,
+                  rect: frame.rect,
+                  scale: scale,
+                  palette: palette,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ThumbnailPainter extends CustomPainter {
+  _ThumbnailPainter({
+    required this.strokes,
+    required this.rect,
+    required this.scale,
+    required this.palette,
+  });
+
+  final List<InkStroke> strokes;
+  final Rect rect;
+  final double scale;
+  final InkPalette palette;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..scale(scale)
+      ..translate(-rect.left, -rect.top);
+    for (final stroke in strokes) {
+      _paintStroke(canvas, stroke, palette);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ThumbnailPainter old) =>
+      !identical(old.strokes, strokes) ||
+      old.rect != rect ||
+      old.scale != scale ||
+      old.palette.primary != palette.primary ||
+      old.palette.paper != palette.paper;
+}
+
 /// 交给识别读字的那一块：所有笔点的外接矩形四周留一点边，以及渲染时的放大倍数。
 ///
 /// 只要字，不要整张画布的空白：图小了识别更快更准。笔迹小时放大（最多 3 倍），

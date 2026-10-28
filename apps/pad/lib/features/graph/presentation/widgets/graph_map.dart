@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
@@ -81,8 +82,27 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
   );
   Size? _fittedFor;
 
+  /// 连线的几何随布局算一次（布局换了才重建）：重画只是 drawPath。
+  GraphLinkShapes? _shapes;
+  GraphLayout? _shapesFor;
+
+  GraphLinkShapes _shapesOf(GraphLayout layout) {
+    if (!identical(_shapesFor, layout)) {
+      _shapesFor = layout;
+      _shapes = GraphLinkShapes(layout.displayEdges, (edge) {
+        final a = layout.positions[edge.from];
+        final b = layout.positions[edge.to];
+        return a == null || b == null ? null : GraphLayout.curveOf(a, b);
+      });
+    }
+    return _shapes!;
+  }
+
   static const _minScale = 0.35;
   static const _maxScale = 3.0;
+
+  /// 变淡的节点画成这个不透明度（在绘制时乘进去，不用离屏层）。
+  static const _dimmedOpacity = 0.28;
 
   /// 镜头把补学链放进视野时缩放的下限：再小节点上的字就看不清了，放不下就从链的起点看起。
   static const _chainMinScale = 0.55;
@@ -298,17 +318,18 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
       for (final zone in layout.zones) _Zone(zone: zone),
       Positioned.fill(
         child: IgnorePointer(
-          child: AnimatedBuilder(
-            animation: _chain,
-            builder: (context, _) => CustomPaint(
+          // 连线自成一层：补学链点亮时只重画它，节点不跟着重画；平移时整层不重画
+          child: RepaintBoundary(
+            child: CustomPaint(
               painter: _EdgesPainter(
                 layout: layout,
+                shapes: _shapesOf(layout),
                 colors: edgeColors,
                 selected: selected,
                 upstream: upstream,
                 downstream: downstream,
                 chain: chainEdges,
-                chainProgress: widget.chain.length > 1 ? _chain.value : 0,
+                chainProgress: _chain,
               ),
             ),
           ),
@@ -392,10 +413,13 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
                   // 范围由 MapBounds 管：自带的边界在视口比它还大时会把平移强行设成 0（地图弹到左上角）
                   boundaryMargin: const EdgeInsets.all(double.infinity),
                   onInteractionStart: (_) => _reveal.cancel(),
-                  child: SizedBox(
-                    width: layout.size.width,
-                    height: layout.size.height,
-                    child: Stack(clipBehavior: Clip.none, children: children),
+                  // 整张地图一层：平移只动这一层的变换，不重画 31 个节点和连线（规则 8）
+                  child: RepaintBoundary(
+                    child: SizedBox(
+                      width: layout.size.width,
+                      height: layout.size.height,
+                      child: Stack(clipBehavior: Clip.none, children: children),
+                    ),
                   ),
                 ),
               ),
@@ -427,7 +451,7 @@ class _GraphMapState extends State<GraphMap> with TickerProviderStateMixin {
         name: widget.nameOf(point.id),
         status: status,
         mastery: mastery,
-        dimmed: dimmed,
+        opacity: dimmed ? _dimmedOpacity : 1,
         selected: selected,
         highlighted: inChain,
         onTap: () => widget.onSelect(point.id),
@@ -476,7 +500,7 @@ class _Node extends StatelessWidget {
     required this.name,
     required this.status,
     required this.mastery,
-    required this.dimmed,
+    required this.opacity,
     required this.selected,
     required this.highlighted,
     required this.onTap,
@@ -485,7 +509,9 @@ class _Node extends StatelessWidget {
   final String name;
   final KpStatus status;
   final double? mastery;
-  final bool dimmed;
+
+  /// 整个节点的不透明度（变淡的节点小于 1）：球、名称底和名称字各自乘进颜色，没有离屏层。
+  final double opacity;
   final bool selected;
   final bool highlighted;
   final VoidCallback onTap;
@@ -506,6 +532,7 @@ class _Node extends StatelessWidget {
       highlighted: highlighted,
       showProgress: true,
       progress: mastery,
+      opacity: opacity,
     );
 
     return Semantics(
@@ -517,38 +544,32 @@ class _Node extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: tap,
-        child: AnimatedOpacity(
-          duration: context.motion(AppMotion.normal),
-          opacity: dimmed ? 0.28 : 1,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ring,
-              const SizedBox(height: AppSpacing.xs),
-              DecoratedBox(
-                // 同列前置线经过名称下方，用不透明薄底保住文字可读性。
-                decoration: const ShapeDecoration(
-                  color: HubPalette.backdropBottom,
-                  shape: AppShapes.card,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                  ),
-                  child: Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: context.textStyles.labelMedium?.copyWith(
-                      color: HubPalette.onHub,
-                      fontWeight: selected ? FontWeight.w700 : null,
-                    ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ring,
+            const SizedBox(height: AppSpacing.xs),
+            DecoratedBox(
+              // 同列前置线经过名称下方，用不透明薄底保住文字可读性。
+              decoration: ShapeDecoration(
+                color: HubPalette.backdropBottom.dimmed(opacity),
+                shape: AppShapes.card,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: context.textStyles.labelMedium?.copyWith(
+                    color: HubPalette.onHub.dimmed(opacity),
+                    fontWeight: selected ? FontWeight.w700 : null,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -572,83 +593,89 @@ class _EdgeColors {
 class _EdgesPainter extends CustomPainter {
   _EdgesPainter({
     required this.layout,
+    required this.shapes,
     required this.colors,
     required this.selected,
     required this.upstream,
     required this.downstream,
     required this.chain,
     required this.chainProgress,
-  });
+  }) : super(repaint: chainProgress);
 
   final GraphLayout layout;
+  final GraphLinkShapes shapes;
   final _EdgeColors colors;
   final String? selected;
 
   final Set<String> upstream;
   final Set<String> downstream;
   final List<GraphEdge> chain;
-  final double chainProgress;
+
+  /// 补学链的点亮进度（0～1）。它是重画的触发源：动画走的时候只重画这一层，不重建界面。
+  final Animation<double> chainProgress;
 
   @override
   void paint(Canvas canvas, Size size) {
     final chaining = chain.isNotEmpty;
 
     // 先画淡的，再画普通的，最后画高亮的，高亮的压在上面
-    final faded = <GraphEdge>[];
-    final normal = <GraphEdge>[];
-    final up = <GraphEdge>[];
-    final down = <GraphEdge>[];
+    final faded = <GraphLinkShape>[];
+    final normal = <GraphLinkShape>[];
+    final up = <GraphLinkShape>[];
+    final down = <GraphLinkShape>[];
     for (final edge in layout.displayEdges) {
+      final shape = shapes[edge];
+      if (shape == null) continue;
       if (chaining) {
-        faded.add(edge);
+        faded.add(shape);
       } else if (selected == null) {
-        normal.add(edge);
+        normal.add(shape);
       } else if (upstream.contains(edge.from) && upstream.contains(edge.to)) {
-        up.add(edge);
+        up.add(shape);
       } else if (edge.from == selected ||
           (downstream.contains(edge.from) && downstream.contains(edge.to))) {
-        down.add(edge);
+        down.add(shape);
       } else {
-        faded.add(edge);
+        faded.add(shape);
       }
     }
 
-    void draw(
-      Iterable<GraphEdge> edges,
-      Color color,
-      double width, {
-      double opacity = 1,
-    }) {
-      for (final edge in edges) {
-        final a = layout.positions[edge.from];
-        final b = layout.positions[edge.to];
-        if (a == null || b == null) continue;
-        drawGraphLink(
-          canvas,
-          GraphLayout.curveOf(a, b),
-          color,
-          width: width,
-          opacity: opacity,
-        );
-      }
-    }
-
-    draw(faded, colors.normal, AppSizes.graphLinkFadedWidth, opacity: 0.16);
-    draw(normal, colors.normal, AppSizes.graphLinkWidth, opacity: 0.48);
-    draw(down, colors.down, AppSizes.graphLinkDownstreamWidth, opacity: 0.5);
-    draw(up, colors.up, AppSizes.graphLinkSelectedWidth);
+    drawGraphLinks(
+      canvas,
+      faded,
+      colors.normal,
+      width: AppSizes.graphLinkFadedWidth,
+      opacity: 0.16,
+    );
+    drawGraphLinks(
+      canvas,
+      normal,
+      colors.normal,
+      width: AppSizes.graphLinkWidth,
+      opacity: 0.48,
+    );
+    drawGraphLinks(
+      canvas,
+      down,
+      colors.down,
+      width: AppSizes.graphLinkDownstreamWidth,
+      opacity: 0.5,
+    );
+    drawGraphLinks(
+      canvas,
+      up,
+      colors.up,
+      width: AppSizes.graphLinkSelectedWidth,
+    );
 
     if (chaining) {
       final segments = chain.length;
+      final progress = chainProgress.value;
       for (var i = 0; i < segments; i++) {
-        final a = layout.positions[chain[i].from];
-        final b = layout.positions[chain[i].to];
-        if (a == null || b == null) continue;
-        final t = (chainProgress * segments - i).clamp(0.0, 1.0);
+        final t = (progress * segments - i).clamp(0.0, 1.0);
         if (t <= 0) continue;
-        drawGraphLink(
+        shapes[chain[i]]?.draw(
           canvas,
-          GraphLayout.curveOf(a, b),
           colors.chain,
           width: AppSizes.graphLinkChainWidth,
           progress: t,
@@ -660,9 +687,11 @@ class _EdgesPainter extends CustomPainter {
   @override
   bool shouldRepaint(_EdgesPainter old) =>
       old.selected != selected ||
-      old.chainProgress != chainProgress ||
-      old.chain != chain ||
-      old.layout != layout ||
+      !identical(old.layout, layout) ||
+      !identical(old.shapes, shapes) ||
+      !listEquals(old.chain, chain) ||
+      !setEquals(old.upstream, upstream) ||
+      !setEquals(old.downstream, downstream) ||
       old.colors.normal != colors.normal ||
       old.colors.up != colors.up ||
       old.colors.down != colors.down ||

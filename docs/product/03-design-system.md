@@ -1,3 +1,5 @@
+**2026-10-28 性能与环境动画**：新增 `design_system/perf/`（`PerfTier` 三档、`FrameBudgetMonitor` 按最近 90 帧的卡顿比例自动升降档、`PerfScope` 把档位和时钟交给整棵树）和 `design_system/motion/ambient_clock.dart`（`AmbientClock`：定时器驱动的低帧率环境时钟，只在有订阅者时运行，隐藏页、"减少动态效果"、30 秒无触摸都停）。装饰性的持续动画（星空）一律走它，不自己 `repeat()`；选中反馈（球的流光、连线的光带）是有限圈数。枢纽页和图谱里不再使用离屏层（见 `design_rules_test` 的性能规则）。规则与预算见 [tech/performance.md](../tech/performance.md)。
+
 **2026-10-27 书列性能与手感**：轮廓点数降到约 1/7（密采样后再简化到 `AppBookMetrics.contourSimplify`），翻页 / 聚焦时每帧的几何开销约 1/11（JIT 探针的相对值，不是设备帧率）；点击聚焦的书一到位就能进入，不再有 1.5 s 的死时间；按压改弹簧、翻页有选中反馈、方向键与读屏提示补全、封面可带一行"待复习"小字。详见 [科目书列交互规格](../design/mistake-bookshelf.md)。
 
 **2026-10-26 书列回弹与蓝灰投影**：选中投影右移 24 dp，加入少量品牌蓝灰；书列聚焦/键盘/读屏和松手吸附统一使用用户指定的 linear 采样曲线，首次过冲 21.8%，1500 ms 收稳，减少动态效果跳过。保留拖动接管、边界、两段点击及连续边角修复。
@@ -277,8 +279,8 @@
 
 - 页面里不写 `Curves.xxx`，不写动画用的 `Duration(milliseconds: …)`
 - **尊重系统"减少动态效果"**：开启时所有时长为 0（`context.motion(d)`）
-- 不做循环动画（加载指示除外：翻页书、旋转页片、`AiSparkle`、`Shimmer`，都只在 AI 真的在做事的时候循环）、不做闪烁（频率 < 3 Hz）；答错不做惩罚性的动画：选项块变红色纠正、轻轻抖一下（4 次衰减，400 ms），**不打叉、不做惩罚性动效**
-- 动效的零件在 `design_system/motion/`：`PressDepth`（按压下沉）、`Shake`、`PopIn`、`StaggerIn`、`CountUp`、`DrawCheck`、`ConfettiBurst`、`FlippingBook` / `RotatingPages` / `BookGlow`（等 AI 的整页加载动画）、`AiSparkle` / `Shimmer` / `GraphemeRevealText`（AI 的"正在做什么"一行：星光、扫光、逐字显示，第 3.3 节）；全部读取"减少动态效果"（弹簧和回弹降级为直接到位，彩纸、抖动取消）。`PopIn` 和 `StaggerIn` 有 `play` 参数：只在第一次构建时看它，`false` 就直接显示、不做动画（恢复会话、往回滚动时已有的内容不该重播）
+- 不做循环动画（加载指示除外：翻页书、旋转页片、`AiSparkle`、`Shimmer`，都只在 AI 真的在做事的时候循环；图谱节点区的星空例外，它走 `AmbientClock`——低帧率、空闲停、读取性能档位，不自己 `repeat()`）、不做闪烁（频率 < 3 Hz）；答错不做惩罚性的动画：选项块变红色纠正、轻轻抖一下（4 次衰减，400 ms），**不打叉、不做惩罚性动效**
+- 动效的零件在 `design_system/motion/`：`PressDepth`（按压下沉）、`Shake`、`PopIn`、`StaggerIn`、`CountUp`、`DrawCheck`、`ConfettiBurst`、`FlippingBook` / `RotatingPages` / `BookGlow`（等 AI 的整页加载动画）、`AiSparkle` / `Shimmer` / `GraphemeRevealText`（AI 的"正在做什么"一行：星光、扫光、逐字显示，第 3.3 节）、`AmbientClock`（装饰性持续动画的低帧率时钟，由 `PerfScope` 提供，档位见 [tech/performance.md](../tech/performance.md)）；全部读取"减少动态效果"（弹簧和回弹降级为直接到位，彩纸、抖动取消）。`PopIn` 和 `StaggerIn` 有 `play` 参数：只在第一次构建时看它，`false` 就直接显示、不做动画（恢复会话、往回滚动时已有的内容不该重播）
 - 页面过渡：Android 及其他平台用统一的"淡入 + 轻微上移"，250 ms；iOS 保留系统的滑动返回手势（学生习惯右滑返回，不能拿掉）
 
 ### 2.7 层级（阴影）
@@ -435,7 +437,7 @@
 | `HubInsets` | 枢纽页的留白，一处给出，取值**随窗口宽度和高度**：左右边距（compact 16 / 其余 32）、块间隙（16 / 24）、舞台上边距（顶带到第一排块）和舞台下边距（= 最后一排块到坞的距离）——窗口高度 ≥ `hubRoomyHeight`（760）是"宽松档"：上 32 / 下 32（compact 上 16 / 下 24）；更矮是"收紧档"：上 24 / 下 24（compact 上 12 / 下 16）。坞到屏幕底边同样取下边距。外边距 ≥ 块间隙 ≥ 块内边距，页面里自己排的东西（图谱的画布、筛选行）也取这里的值，不另写数字（06 第 3.1 节）。用法：`HubInsets.of(context)`，纯函数 `HubInsets.resolve(Size)` 给测试用 |
 | `HubDock` | 底部的坞：五个目的地（渐变圆角方块 + 小字，数字角标），**没有底板和描边，也没有 AI 球**；选中只靠大小区分（选中的方块 100%、其余 86%，位置和字都不动，没有光圈和发光）；可以接 `HubPagerScope` 的连续位置，在手指拖动翻页时大小跟着渐变；读屏标签带选中状态；`FeedbackEvent.tab` |
 | `HubPager` / `HubPagerScope` / `HubSwipeLock` | 五个枢纽页的**左右滑动翻页**（06 第 6.1 节）。`HubPager` 是路由壳的分支容器：五页同时挂载，按手指位置平移，同一时刻最多露出相邻两页；`HubPagerScope` 把连续位置（0..4）递给坞；`HubSwipeLock` 包住自己要横向拖动的区域（图谱画布、草稿纸一类），在这个区域里按下的手指不会触发翻页 |
-| `HubEdgeFade` | 让子内容的某几条边往里渐隐（`left` / `top` / `right` / `bottom`，渐隐宽度 `extent` 默认 32），提示"这个方向还有内容，可以继续拖"。用遮罩（`BlendMode.dstIn`），玻璃、渐变背景上都能用；结构固定（四条边都不渐隐时也包着全不透明的遮罩），所以边在拖动中亮起、熄灭不会重建里面的画布（`InteractiveViewer` 的手势不断）。图谱的局部细则图装不下时用 |
+| `HubEdgeFade` | 让子内容的某几条边往里渐隐（`left` / `top` / `right` / `bottom`，渐隐宽度 `extent` 默认 32），提示"这个方向还有内容，可以继续拖"。用遮罩（`BlendMode.dstIn`），玻璃、渐变背景上都能用；是一个自己的渲染对象（结构固定，边在拖动中亮起、熄灭不会重建里面的画布，`InteractiveViewer` 的手势不断），**只给要渐隐的方向各推一层遮罩，没有渐隐的边零成本**（原先常驻两层整块遮罩）。图谱的局部细则图装不下时用 |
 | `AssetSlot` / `ArtSlots` | 插图位：素材没到位时是透明浅占位块（白 8% 底、白 24% 细线、素材名），`ArtSlots` 里 `ready` 的素材显示 `assets/art/<名字>.png`；读屏跳过 |
 
 ## 4. 页面搭建规则
@@ -515,6 +517,7 @@
 | `tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长在 02 规定范围、触控尺寸达标、字号表、页面过渡 |
 | `forui_theme_test.dart` | forui 主题是令牌的忠实翻译：颜色、字号、圆角、尺寸档、按压反馈；浅色 / 深色切换、`AppDarkScope`、提示条宿主在导航器之上 |
 | `app_button_test.dart`、`app_dialog_test.dart`、`components_test.dart`、`milestone_test.dart`、`layout_components_test.dart`、`app_floating_panel_test.dart` | 组件渲染结果：尺寸、颜色、圆角、禁用、加载、返回值、按压缩放、减少动态效果、语气配色、激励组件、页面骨架与导航；悬浮面板的半透明底、边框、裁切；`AppFab.quiet` 的浅底、尺寸、不出声 |
+| `perf_test.dart`、`design_rules_test.dart`（性能规则） | `FrameBudgetMonitor` 升降档与防抖、`AmbientClock` 帧率与停止；枢纽页 / 图谱 / 壳不出现离屏层、模糊、无限 `repeat()`（例外登记在测试里）。详见 [tech/performance.md](../tech/performance.md) |
 | `motion_test.dart` | 弹簧的曲线端点、回弹幅度和稳定时间；`PressDepth` 的下沉、回弹、禁用、撑满宽度、减少动态效果；`Shake`、`CountUp`、入场、彩纸 |
 | `practice_widgets_test.dart` | 选项块（可点、判分后锁住、图标不只靠颜色、读屏、抖和弹）、反馈条、分段进度条、掌握度环 |
 | `feedback_test.dart` | 安静时段（含跨午夜）、事件到声音和触感的对应、设置过滤、80 ms 去重、优先级、播放失败；音效文件的大小、格式、峰值 |
@@ -629,6 +632,8 @@ AppFloatingPanel 可用 backgroundColor 覆盖纸面；圈选答疑使用不透�
 
 AppTutorResponseDock 在窗口根 Stack 上悬浮，四周 AppSpacing.l 留白，AppShapes.panel 四角连续圆角；沿用白底、轻投影与现有光晕。只做从底部滑动/淡入退出，不再用 SizeTransition 改变主工作区高度。最大高度按可用窗口比例限制，不以缩小原页面获得空间。安全区和键盘处理沿用，拖动与长选项滚动互不干扰。
 
+**2026-10-28 讲题结束面板**：按用户要求，直接复制 `AppTutorResponseDock` 为独立的 `AppTutorCompletionDock`，并复制答题浮层为 `TutorCompletionOverlay`，保留原位置、动画、明亮主题、拖动折叠与高度限制，只替换内部为 `SessionCompleteCard` 的原有完成内容，不再套 `AppBottomPanel`。完成态有独立的折叠 / 展开 / 调高读屏文案；原互动答题的浮层、容器、选项文件不改。
+
 AI 会话历史（2026-10-22）：我的页增加一行统一入口；功能区复用 AppScaffold / AppListTile / DialogueView / MathText，详情默认只读，不挂载教学控制器。仅显式继续按钮启动教学，删除使用 showAppConfirm；消息与圈选材料共享滚动区域。
 
 
@@ -638,7 +643,7 @@ AI 会话历史（2026-10-22）：我的页增加一行统一入口；功能区�
 
 ### 2026-10-22 图谱光核节点
 
-`HubGraphOrb` 使用用户 2026-10-25 提供的实心徽章参考：圆角六边形（宽高约 0.89）、独立且裁切在主体内的白色内发光（上强下弱）、仅蓝到浅蓝的实心渐变、1.25 倍且下方开口的外轮廓、有限外晕和渐变冰白四角星。蓝色材质的测量色值集中在 `HubPalette`，其他学习状态使用同一材质的语义色变体；不改变通用品牌色。章级与细则共用绘制，不添加位图依赖。选中仅加强轮廓与柔光，保留状态色，`AppMotion.slow`（400ms）过渡并尊重减少动态效果，无持续动画或离屏合成层；内发光仅对节点边缘做小范围模糊并裁切在主体内部。章级数值弧仍表达真实掌握度，细则不画数值弧。状态色、图例与读屏语义保留；中心四角星是参考徽章几何的一部分，不再由页面传状态图标。名称与触控热区保持。此几何轮廓仅用于用户指定的数据节点。
+`HubGraphOrb` 使用用户 2026-10-25 提供的实心徽章参考：圆角六边形（宽高约 0.89）、独立且裁切在主体内的白色内发光（上强下弱）、仅蓝到浅蓝的实心渐变、1.25 倍且下方开口的外轮廓、有限外晕和渐变冰白四角星。蓝色材质的测量色值集中在 `HubPalette`，其他学习状态使用同一材质的语义色变体；不改变通用品牌色。章级与细则共用绘制，不添加位图依赖。选中仅加强轮廓与柔光，保留状态色，`AppMotion.slow`（400ms）过渡并尊重减少动态效果；**没有离屏合成层**（2026-10-28 起也没有模糊遮罩和裁剪：内发光是画在主体内侧的两道描边，一道宽而淡、一道细而亮）；选中的边缘流光演有限圈数（`full` 3 圈、`balanced` 2 圈、`lite` 不演）；渐变 Shader 随颜色缓存、不逐帧新建；节点变淡由 `opacity` 参数在绘制时乘进去，不用 `AnimatedOpacity`。章级数值弧仍表达真实掌握度，细则不画数值弧。状态色、图例与读屏语义保留；中心四角星是参考徽章几何的一部分，不再由页面传状态图标。名称与触控热区保持。此几何轮廓仅用于用户指定的数据节点。
 
 
 ### 2026-10-22 维护清理

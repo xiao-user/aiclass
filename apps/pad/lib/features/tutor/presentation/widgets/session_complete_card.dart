@@ -48,93 +48,91 @@ class SessionCompleteCard extends StatelessWidget {
                 60)
             .ceil();
 
-    return AppBottomPanel(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 里程碑：一道题真的讲完了。徽章入场一次，配一句针对过程的鼓励
-          Row(
-            children: [
-              const MilestoneBadge(diameter: AppIconSizes.xl),
-              const SizedBox(width: AppSpacing.s),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.tutorCompleteTitle,
-                      style: context.textStyles.titleLarge,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 里程碑：一道题真的讲完了。徽章入场一次，配一句针对过程的鼓励
+        Row(
+          children: [
+            const MilestoneBadge(diameter: AppIconSizes.xl),
+            const SizedBox(width: AppSpacing.s),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.tutorCompleteTitle,
+                    style: context.textStyles.titleLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    l10n.encouragementLabel(outcome.encouragement),
+                    style: context.textStyles.bodyLarge?.copyWith(
+                      color: context.colors.onSurfaceVariant,
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      l10n.encouragementLabel(outcome.encouragement),
-                      style: context.textStyles.bodyLarge?.copyWith(
-                        color: context.colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.m),
-          Wrap(
-            spacing: AppSpacing.s,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.m),
+        Wrap(
+          spacing: AppSpacing.s,
+          runSpacing: AppSpacing.s,
+          children: [
+            TagChip(
+              label: l10n.tutorCompleteMinutes(minutes),
+              icon: AppIcons.timer,
+            ),
+            TagChip(
+              label: outcome.hintsUsed == 0
+                  ? l10n.tutorCompleteNoHints
+                  : l10n.tutorCompleteHints(
+                      outcome.hintsUsed,
+                      outcome.maxHintLevel,
+                    ),
+              icon: AppIcons.hint,
+            ),
+            if (outcome.independent)
+              TagChip(
+                label: l10n.tutorCompleteIndependent,
+                icon: AppIcons.star,
+                tone: AppTone.success,
+              ),
+            if (recordedMistake ?? false)
+              TagChip(
+                label: l10n.tutorCompleteAddedToReview,
+                icon: AppIcons.review,
+                tone: AppTone.hint,
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.l),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Wrap(
+            spacing: AppSpacing.m,
             runSpacing: AppSpacing.s,
             children: [
-              TagChip(
-                label: l10n.tutorCompleteMinutes(minutes),
-                icon: AppIcons.timer,
-              ),
-              TagChip(
-                label: outcome.hintsUsed == 0
-                    ? l10n.tutorCompleteNoHints
-                    : l10n.tutorCompleteHints(
-                        outcome.hintsUsed,
-                        outcome.maxHintLevel,
-                      ),
-                icon: AppIcons.hint,
-              ),
-              if (outcome.independent)
-                TagChip(
-                  label: l10n.tutorCompleteIndependent,
-                  icon: AppIcons.star,
-                  tone: AppTone.success,
+              if (showHome)
+                AppButton.outline(
+                  onPressed: onHome,
+                  label: homeLabel ?? l10n.tutorBackHome,
                 ),
-              if (recordedMistake ?? false)
-                TagChip(
-                  label: l10n.tutorCompleteAddedToReview,
-                  icon: AppIcons.review,
-                  tone: AppTone.hint,
+              if (pendingNote != null)
+                pendingNote!
+              else
+                AppButton.primary(
+                  onPressed: onNextProblem,
+                  icon: nextIcon,
+                  label: nextLabel ?? l10n.tutorNextProblem,
                 ),
             ],
           ),
-          const SizedBox(height: AppSpacing.l),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Wrap(
-              spacing: AppSpacing.m,
-              runSpacing: AppSpacing.s,
-              children: [
-                if (showHome)
-                  AppButton.outline(
-                    onPressed: onHome,
-                    label: homeLabel ?? l10n.tutorBackHome,
-                  ),
-                if (pendingNote != null)
-                  pendingNote!
-                else
-                  AppButton.primary(
-                    onPressed: onNextProblem,
-                    icon: nextIcon,
-                    label: nextLabel ?? l10n.tutorNextProblem,
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

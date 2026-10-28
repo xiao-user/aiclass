@@ -110,4 +110,77 @@ void main() {
     await tester.pumpWidget(designApp(build(left: false)));
     expect(identical(key.currentContext, element), isTrue);
   });
+
+  /// 当前画面的合成层里有几层遮罩（离屏的 saveLayer）。
+  int maskLayers(WidgetTester tester) {
+    var count = 0;
+    void visit(Layer layer) {
+      if (layer is ShaderMaskLayer) count++;
+      if (layer is ContainerLayer) {
+        for (Layer? c = layer.firstChild; c != null; c = c.nextSibling) {
+          visit(c);
+        }
+      }
+    }
+
+    visit(tester.binding.renderViews.first.debugLayer!);
+    return count;
+  }
+
+  testWidgets('遮罩层数跟着渐隐的方向走：没有渐隐的边零层，一个方向一层，两个方向两层', (tester) async {
+    Future<int> layers(HubEdgeFade fade) async {
+      await render(tester, fade);
+      return maskLayers(tester);
+    }
+
+    expect(
+      await layers(const HubEdgeFade(child: solid)),
+      0,
+      reason: '没有渐隐不开离屏层',
+    );
+    expect(await layers(const HubEdgeFade(left: true, child: solid)), 1);
+    expect(
+      await layers(const HubEdgeFade(left: true, right: true, child: solid)),
+      1,
+    );
+    expect(await layers(const HubEdgeFade(top: true, child: solid)), 1);
+    expect(
+      await layers(const HubEdgeFade(left: true, bottom: true, child: solid)),
+      2,
+    );
+    expect(await layers(const HubEdgeFade(child: solid)), 0, reason: '熄灭后层也撤掉');
+  });
+
+  testWidgets('平移途中重建但边没变：不重画子树、不新建渐变', (tester) async {
+    var paints = 0;
+    final probe = CustomPaint(
+      painter: _CountingPainter(() => paints++),
+      size: const Size.square(side),
+    );
+    await render(
+      tester,
+      HubEdgeFade(left: true, child: RepaintBoundary(child: probe)),
+    );
+    await tester.pump();
+    final before = paints;
+    // 同样的边再来很多次（拖动的每一帧都会重建一次 HubEdgeFade）
+    for (var i = 0; i < 10; i++) {
+      await render(
+        tester,
+        HubEdgeFade(left: true, child: RepaintBoundary(child: probe)),
+      );
+    }
+    expect(paints, before, reason: '边没变，里面（有自己的重绘边界）不重画');
+  });
+}
+
+class _CountingPainter extends CustomPainter {
+  _CountingPainter(this.onPaint);
+  final VoidCallback onPaint;
+
+  @override
+  void paint(Canvas canvas, Size size) => onPaint();
+
+  @override
+  bool shouldRepaint(_CountingPainter old) => false;
 }

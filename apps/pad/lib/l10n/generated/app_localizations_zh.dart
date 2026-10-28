@@ -485,6 +485,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inkReadToInput => '已写进输入框，核对后再发送';
 
   @override
+  String get inkAskNew => '当新题问';
+
+  @override
   String get problemFigureLabel => '题目配图';
 
   @override
@@ -638,6 +641,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tutorCompleteTitle => '这道题讲完啦！';
+
+  @override
+  String get tutorCompleteResize => '拖动调整讲题结束面板高度';
+
+  @override
+  String get tutorCompleteExpand => '展开讲题结束面板';
+
+  @override
+  String get tutorCompleteCollapse => '收起讲题结束面板';
 
   @override
   String tutorCompleteMinutes(int minutes) {
@@ -851,6 +863,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mistakesSetCause => '标记错因';
+
+  @override
+  String get mistakesDraftTitle => '你当时的草稿';
+
+  @override
+  String mistakesDraftSemantics(int count) {
+    return '手写草稿，共 $count 笔';
+  }
 
   @override
   String get mistakesDiagnosisLabel => '讲题时发现的误解';

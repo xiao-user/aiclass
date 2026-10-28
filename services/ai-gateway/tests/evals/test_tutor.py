@@ -126,6 +126,8 @@ def test_fixture_environment_isolated_and_uses_only_self_authored_records(settin
     assert json.loads((isolated.content_dir / "demo_tutor_scripts.json").read_text()) == {
         "problems": []
     }
+    # 隔离环境要真能建出应用（缺教材文件时 create_app 会直接失败，评测就起不来）
+    assert create_app(isolated, router=ModelRouter({})) is not None
 
 
 def test_summary_counts_the_answer_mode_of_each_next_question():

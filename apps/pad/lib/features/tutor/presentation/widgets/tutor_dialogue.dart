@@ -91,9 +91,13 @@ class TutorFooter extends ConsumerWidget {
     this.inputPadding = const EdgeInsets.all(AppSpacing.l),
     this.inputMaxHeight,
     this.textController,
+    this.completionOnly = false,
   });
 
   final String sessionId;
+
+  /// 结束浮层只取完成内容；普通页脚在讲完后不再重复显示结束卡。
+  final bool completionOnly;
   final VoidCallback onHome;
 
   /// 结束卡的主按钮（默认"再拍一道"）。
@@ -132,6 +136,41 @@ class TutorFooter extends ConsumerWidget {
         AppSpacing.s +
         padding.bottom;
 
+    final attribution = Padding(
+      padding: EdgeInsets.fromLTRB(
+        padding.left,
+        AppSpacing.s,
+        padding.right,
+        padding.bottom,
+      ),
+      child: Center(
+        child: AppTutorAttribution(label: l10n.tutorAiGeneratedFooter),
+      ),
+    );
+    if (completionOnly) {
+      if (outcome == null) return const SizedBox.shrink();
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SessionCompleteCard(
+            session: session,
+            outcome: outcome,
+            recordedMistake: vm.recordedMistake,
+            onHome: onHome,
+            onNextProblem: onNextProblem,
+            nextLabel: nextLabel,
+            pendingNote: pendingNote,
+            homeLabel: homeLabel,
+            showHome: showHome,
+            nextIcon: nextIcon,
+          ),
+          attribution,
+        ],
+      );
+    }
+    if (outcome != null) return const SizedBox.shrink();
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,20 +199,7 @@ class TutorFooter extends ConsumerWidget {
             icon: AppIcons.wave,
             message: l10n.tutorIdleNudge,
           ),
-        if (outcome != null)
-          SessionCompleteCard(
-            session: session,
-            outcome: outcome,
-            recordedMistake: vm.recordedMistake,
-            onHome: onHome,
-            onNextProblem: onNextProblem,
-            nextLabel: nextLabel,
-            pendingNote: pendingNote,
-            homeLabel: homeLabel,
-            showHome: showHome,
-            nextIcon: nextIcon,
-          )
-        else if (session.abandoned && endedPanel != null)
+        if (session.abandoned && endedPanel != null)
           endedPanel!
         else if (!unavailable)
           TutorInputBar(
@@ -194,17 +220,7 @@ class TutorFooter extends ConsumerWidget {
               controller.send(input, displayText: display);
             },
           ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            padding.left,
-            AppSpacing.s,
-            padding.right,
-            padding.bottom,
-          ),
-          child: Center(
-            child: AppTutorAttribution(label: l10n.tutorAiGeneratedFooter),
-          ),
-        ),
+        attribution,
       ],
     );
   }

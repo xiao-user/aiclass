@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
@@ -75,8 +77,39 @@ class _SkillMapState extends State<SkillMap>
   );
   Size? _fittedFor;
 
+  /// 连线的几何随布局算一次（布局换了才重建）：重画只是 drawPath。
+  GraphLinkShapes? _shapes;
+  SkillLayout? _shapesFor;
+
+  GraphLinkShapes _shapesOf(SkillLayout layout) {
+    if (!identical(_shapesFor, layout) || _shapesLocal != widget.local) {
+      _shapesFor = layout;
+      _shapesLocal = widget.local;
+      _shapes = GraphLinkShapes(layout.edges, (edge) {
+        final a = layout.nodes[edge.from];
+        final b = layout.nodes[edge.to];
+        return a == null || b == null
+            ? null
+            : SkillLayout.curveOf(a, b, local: widget.local);
+      });
+    }
+    return _shapes!;
+  }
+
+  bool _shapesLocal = false;
+
+  /// 全目录（节点多）才按视口建节点；局部图和小目录全建。
+  bool get _culling =>
+      !widget.local && widget.layout.nodes.length > AppSizes.graphCullAbove;
+
+  /// 现在建的是哪一块（画布坐标）、是不是缩得只剩章（语义缩放）。
+  _Cull _cull = _Cull.all;
+
   static const _minScale = 0.35;
   static const _maxScale = 3.0;
+
+  /// 变淡的节点画成这个不透明度（在绘制时乘进去，不用离屏层）。
+  static const _dimmedOpacity = 0.55;
 
   /// 局部图一开始缩放的下限：再小名字和热区就太小了，装不下的方向靠拖动。
   static const _localMinScale = 0.75;
@@ -105,6 +138,61 @@ class _SkillMapState extends State<SkillMap>
     _transform.value = Matrix4.identity()
       ..translateByDouble(dx, dy, 0, 1)
       ..scaleByDouble(scale, scale, 1, 1);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _transform.addListener(_onTransform);
+  }
+
+  var _fitting = false;
+
+  /// 视口移动或缩放：建的那一块不够了（或语义缩放翻转）才重建，平移途中的大多数帧什么都不做。
+  void _onTransform() {
+    if (!_culling || _fitting) return;
+    final next = _nextCull();
+    if (next == _cull) return;
+    _cull = next;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      // 正在 build / 布局：等这一帧结束再重建
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  /// 按现在的视口算要建哪一块：看得见的那块外扩一格（一列宽、一行高），[force] 是重新算；
+  /// 否则看得见的部分还在已建的那块里就沿用。
+  _Cull _nextCull({bool force = false}) {
+    final viewport = _bounds.viewport;
+    final matrix = _transform.value;
+    final scale = matrix.storage[0];
+    final overview = _cull.overview
+        ? scale < AppSizes.graphSemanticZoomBack
+        : scale < AppSizes.graphSemanticZoom;
+    if (viewport.isEmpty || !(scale > 0)) {
+      return force ? _Cull(Rect.zero, overview) : _Cull(_cull.built, overview);
+    }
+    final visible = Rect.fromLTWH(
+      -matrix.storage[12] / scale,
+      -matrix.storage[13] / scale,
+      viewport.width / scale,
+      viewport.height / scale,
+    );
+    if (!force && _cull.covers(visible)) return _Cull(_cull.built, overview);
+    return _Cull(
+      Rect.fromLTRB(
+        visible.left - SkillLayout.columnWidth,
+        visible.top - SkillLayout.rowHeight,
+        visible.right + SkillLayout.columnWidth,
+        visible.bottom + SkillLayout.rowHeight,
+      ),
+      overview,
+    );
   }
 
   @override
@@ -159,6 +247,7 @@ class _SkillMapState extends State<SkillMap>
 
   @override
   void dispose() {
+    _transform.removeListener(_onTransform);
     _reveal.dispose();
     _bounds.dispose();
     _transform.dispose();
@@ -226,30 +315,34 @@ class _SkillMapState extends State<SkillMap>
       down: HubPalette.graphLinkDownstream,
     );
 
-    final children = <Widget>[
+    // 节点列表要等适配出矩阵、知道看得见哪一块之后才建（见 LayoutBuilder 里）
+    List<Widget> childrenOf() => <Widget>[
       for (final zone in layout.zones)
         _Zone(
           zone: zone,
           kpName: widget.kpName,
           statusOf: (kpId) => snapshot?.statusOf(kpId) ?? KpStatus.notStarted,
         ),
-      Positioned.fill(
-        child: IgnorePointer(
-          child: RepaintBoundary(
-            child: CustomPaint(
-              painter: _EdgesPainter(
-                layout: layout,
-                local: widget.local,
-                colors: edgeColors,
-                focus: focus,
-                upstream: upstream,
-                downstream: downstream,
+      // 缩得只剩章的时候（语义缩放）不画连线和节点
+      if (!_cull.overview)
+        Positioned.fill(
+          child: IgnorePointer(
+            // 连线自成一层：选中变化才重画，平移时整层不重画
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _EdgesPainter(
+                  layout: layout,
+                  shapes: _shapesOf(layout),
+                  colors: edgeColors,
+                  focus: focus,
+                  upstream: upstream,
+                  downstream: downstream,
+                ),
               ),
             ),
           ),
         ),
-      ),
-      if (focus.isNotEmpty)
+      if (focus.isNotEmpty && !_cull.overview)
         Positioned.fill(
           child: GraphFlowLayer(
             targets: focus,
@@ -272,31 +365,32 @@ class _SkillMapState extends State<SkillMap>
           ),
         ),
       for (final skill in catalog.all)
-        if (layout.nodes[skill.id] case final rect?)
-          Positioned.fromRect(
-            // 全目录 / 局部布局均以细则身份保留动画状态。
-            key: ValueKey(skill.id),
-            rect: rect,
-            child: SkillLayout.isForeignRow(rect)
-                ? _ForeignRow(
-                    skill: skill,
-                    kpName: widget.kpName(skill.kpId),
-                    status:
-                        snapshot?.statusOf(skill.kpId) ?? KpStatus.notStarted,
-                    dimmed: dimmed(skill),
-                    selected: focus.contains(skill.id),
-                    onTap: () => widget.onSelect(skill.id),
-                  )
-                : _Node(
-                    skill: skill,
-                    kpName: widget.kpName(skill.kpId),
-                    status:
-                        snapshot?.statusOf(skill.kpId) ?? KpStatus.notStarted,
-                    dimmed: dimmed(skill),
-                    selected: focus.contains(skill.id),
-                    onTap: () => widget.onSelect(skill.id),
-                  ),
-          ),
+        if (!_cull.overview)
+          if (layout.nodes[skill.id] case final rect? when _cull.admits(rect))
+            Positioned.fromRect(
+              // 全目录 / 局部布局均以细则身份保留动画状态。
+              key: ValueKey(skill.id),
+              rect: rect,
+              child: SkillLayout.isForeignRow(rect)
+                  ? _ForeignRow(
+                      skill: skill,
+                      kpName: widget.kpName(skill.kpId),
+                      status:
+                          snapshot?.statusOf(skill.kpId) ?? KpStatus.notStarted,
+                      opacity: dimmed(skill) ? _dimmedOpacity : 1,
+                      selected: focus.contains(skill.id),
+                      onTap: () => widget.onSelect(skill.id),
+                    )
+                  : _Node(
+                      skill: skill,
+                      kpName: widget.kpName(skill.kpId),
+                      status:
+                          snapshot?.statusOf(skill.kpId) ?? KpStatus.notStarted,
+                      opacity: dimmed(skill) ? _dimmedOpacity : 1,
+                      selected: focus.contains(skill.id),
+                      onTap: () => widget.onSelect(skill.id),
+                    ),
+            ),
       for (final column in layout.columns)
         Positioned(
           left: column.bounds.left,
@@ -325,7 +419,15 @@ class _SkillMapState extends State<SkillMap>
           ..content = layout.size
           ..viewport = viewport
           ..obscuredRight = widget.obscuredRight;
+        _fitting = true;
         _fit(viewport);
+        _fitting = false;
+        if (_culling) {
+          _cull = _nextCull(force: true);
+        } else if (_cull != _Cull.all) {
+          _cull = _Cull.all;
+        }
+        final children = childrenOf();
         // 在画布上横向拖动是平移地图：这几根手指不参与五个枢纽页的翻页
         final map = HubSwipeLock(
           child: ClipRect(
@@ -344,10 +446,13 @@ class _SkillMapState extends State<SkillMap>
                   // 范围由 MapBounds 管：自带的边界在视口比它还大时会把平移强行设成 0（地图弹到左上角）
                   boundaryMargin: const EdgeInsets.all(double.infinity),
                   onInteractionStart: (_) => _reveal.cancel(),
-                  child: SizedBox(
-                    width: layout.size.width,
-                    height: layout.size.height,
-                    child: Stack(clipBehavior: Clip.none, children: children),
+                  // 整张地图一层：平移只动这一层的变换，不重画节点和连线（规则 8）
+                  child: RepaintBoundary(
+                    child: SizedBox(
+                      width: layout.size.width,
+                      height: layout.size.height,
+                      child: Stack(clipBehavior: Clip.none, children: children),
+                    ),
                   ),
                 ),
               ),
@@ -487,7 +592,7 @@ class _Node extends StatelessWidget {
     required this.skill,
     required this.kpName,
     required this.status,
-    required this.dimmed,
+    required this.opacity,
     required this.selected,
     required this.onTap,
   });
@@ -495,7 +600,9 @@ class _Node extends StatelessWidget {
   final Skill skill;
   final String kpName;
   final KpStatus status;
-  final bool dimmed;
+
+  /// 整个节点的不透明度（变淡的节点小于 1）：球和名称字各自乘进颜色，没有离屏层。
+  final double opacity;
   final bool selected;
   final VoidCallback onTap;
 
@@ -516,34 +623,31 @@ class _Node extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: tap,
-        child: AnimatedOpacity(
-          duration: context.motion(AppMotion.normal),
-          opacity: dimmed ? 0.55 : 1,
-          child: Column(
-            children: [
-              HubGraphOrb(
-                tone: status.tone,
-                hue: status == KpStatus.notStarted ? null : status.hue,
-                selected: selected,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Text(
-                    skill.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: context.textStyles.labelMedium?.copyWith(
-                      color: HubPalette.onHub,
-                      fontWeight: selected ? FontWeight.w700 : null,
-                    ),
+        child: Column(
+          children: [
+            HubGraphOrb(
+              tone: status.tone,
+              hue: status == KpStatus.notStarted ? null : status.hue,
+              selected: selected,
+              opacity: opacity,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Text(
+                  skill.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: context.textStyles.labelMedium?.copyWith(
+                    color: HubPalette.onHub.dimmed(opacity),
+                    fontWeight: selected ? FontWeight.w700 : null,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -557,7 +661,7 @@ class _ForeignRow extends StatelessWidget {
     required this.skill,
     required this.kpName,
     required this.status,
-    required this.dimmed,
+    required this.opacity,
     required this.selected,
     required this.onTap,
   });
@@ -565,7 +669,9 @@ class _ForeignRow extends StatelessWidget {
   final Skill skill;
   final String kpName;
   final KpStatus status;
-  final bool dimmed;
+
+  /// 整行的不透明度（变淡的行小于 1）：底、图标和字各自乘进颜色，没有离屏层。
+  final double opacity;
   final bool selected;
   final VoidCallback onTap;
 
@@ -585,50 +691,50 @@ class _ForeignRow extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: tap,
-        child: AnimatedOpacity(
-          duration: context.motion(AppMotion.normal),
-          opacity: dimmed ? 0.55 : 1,
-          child: Align(
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: selected
-                    ? HubPalette.selectedFill
-                    : HubPalette.graphChipFill,
-                shape: AppShapes.pill,
+        child: Align(
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color:
+                  (selected
+                          ? HubPalette.selectedFill
+                          : HubPalette.graphChipFill)
+                      .dimmed(opacity),
+              shape: AppShapes.pill,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: double.infinity,
+                minHeight: AppSizes.hubPillHeight,
               ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: double.infinity,
-                  minHeight: AppSizes.hubPillHeight,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.m,
+                  vertical: AppSpacing.xs,
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.m,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        AppIcons.filled(status.icon),
-                        size: AppIconSizes.xs,
-                        color: status == KpStatus.notStarted
-                            ? HubPalette.onHubMuted
-                            : status.hue.fill,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          skill.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.textStyles.labelMedium?.copyWith(
-                            color: HubPalette.onHub,
-                            fontWeight: selected ? FontWeight.w700 : null,
-                          ),
+                child: Row(
+                  children: [
+                    Icon(
+                      AppIcons.filled(status.icon),
+                      size: AppIconSizes.xs,
+                      color:
+                          (status == KpStatus.notStarted
+                                  ? HubPalette.onHubMuted
+                                  : status.hue.fill)
+                              .dimmed(opacity),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        skill.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.textStyles.labelMedium?.copyWith(
+                          color: HubPalette.onHub.dimmed(opacity),
+                          fontWeight: selected ? FontWeight.w700 : null,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -651,10 +757,38 @@ class _EdgeColors {
   final Color down;
 }
 
+/// 现在建哪一块（画布坐标）：看得见的那块外扩一格；[overview] 是缩得只剩章（语义缩放），不建节点和连线。
+class _Cull {
+  const _Cull(this.built, this.overview);
+
+  /// 全建（局部图和小目录）。
+  static const all = _Cull(Rect.largest, false);
+
+  final Rect built;
+  final bool overview;
+
+  /// [rect] 在建的这一块里（有交集就算）。
+  bool admits(Rect rect) => built.overlaps(rect);
+
+  /// [visible] 整个在建的这一块里。
+  bool covers(Rect visible) =>
+      built.left <= visible.left &&
+      built.top <= visible.top &&
+      built.right >= visible.right &&
+      built.bottom >= visible.bottom;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Cull && other.built == built && other.overview == overview;
+
+  @override
+  int get hashCode => Object.hash(built, overview);
+}
+
 class _EdgesPainter extends CustomPainter {
-  _EdgesPainter({
+  const _EdgesPainter({
     required this.layout,
-    required this.local,
+    required this.shapes,
     required this.colors,
     required this.focus,
     required this.upstream,
@@ -662,7 +796,7 @@ class _EdgesPainter extends CustomPainter {
   });
 
   final SkillLayout layout;
-  final bool local;
+  final GraphLinkShapes shapes;
   final _EdgeColors colors;
   final Set<String> focus;
   final Set<String> upstream;
@@ -671,57 +805,62 @@ class _EdgesPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     // 先画淡的，再画普通的，最后画高亮的，高亮的压在上面
-    final faded = <GraphEdge>[];
-    final normal = <GraphEdge>[];
-    final up = <GraphEdge>[];
-    final down = <GraphEdge>[];
+    final faded = <GraphLinkShape>[];
+    final normal = <GraphLinkShape>[];
+    final up = <GraphLinkShape>[];
+    final down = <GraphLinkShape>[];
     for (final edge in layout.edges) {
+      final shape = shapes[edge];
+      if (shape == null) continue;
       if (focus.isEmpty) {
-        normal.add(edge);
+        normal.add(shape);
       } else if (upstream.contains(edge.from) && upstream.contains(edge.to)) {
-        up.add(edge);
+        up.add(shape);
       } else if (focus.contains(edge.from) ||
           (downstream.contains(edge.from) && downstream.contains(edge.to))) {
-        down.add(edge);
+        down.add(shape);
       } else {
-        faded.add(edge);
+        faded.add(shape);
       }
     }
 
-    void draw(
-      Iterable<GraphEdge> edges,
-      Color color,
-      double width,
-      double opacity,
-    ) {
-      for (final edge in edges) {
-        final a = layout.nodes[edge.from];
-        final b = layout.nodes[edge.to];
-        if (a == null || b == null) continue;
-        drawGraphLink(
-          canvas,
-          SkillLayout.curveOf(a, b, local: local),
-          color,
-          width: width,
-          opacity: opacity,
-        );
-      }
-    }
-
-    draw(faded, colors.normal, AppSizes.graphLinkFadedWidth, 0.14);
-    draw(normal, colors.normal, AppSizes.graphLinkWidth, 0.48);
-    draw(down, colors.down, AppSizes.graphLinkDownstreamWidth, 0.5);
-    draw(up, colors.up, AppSizes.graphLinkSelectedWidth, 1);
+    drawGraphLinks(
+      canvas,
+      faded,
+      colors.normal,
+      width: AppSizes.graphLinkFadedWidth,
+      opacity: 0.14,
+    );
+    drawGraphLinks(
+      canvas,
+      normal,
+      colors.normal,
+      width: AppSizes.graphLinkWidth,
+      opacity: 0.48,
+    );
+    drawGraphLinks(
+      canvas,
+      down,
+      colors.down,
+      width: AppSizes.graphLinkDownstreamWidth,
+      opacity: 0.5,
+    );
+    drawGraphLinks(
+      canvas,
+      up,
+      colors.up,
+      width: AppSizes.graphLinkSelectedWidth,
+    );
   }
 
   @override
   bool shouldRepaint(_EdgesPainter old) =>
-      old.layout != layout ||
-      old.local != local ||
+      !identical(old.layout, layout) ||
+      !identical(old.shapes, shapes) ||
       old.colors.normal != colors.normal ||
       old.colors.up != colors.up ||
       old.colors.down != colors.down ||
-      old.focus != focus ||
-      old.upstream != upstream ||
-      old.downstream != downstream;
+      !setEquals(old.focus, focus) ||
+      !setEquals(old.upstream, upstream) ||
+      !setEquals(old.downstream, downstream);
 }

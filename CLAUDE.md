@@ -8,6 +8,7 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 - 架构、目录、分层规则：`docs/tech/architecture.md`
 - 界面样式、组件、激励方式：`docs/product/03-design-system.md`（改任何界面前先读）；一级页（坞里的五个页面）的结构和样式：`docs/product/06-hub-style.md`
 - AI 网关接口与流式协议：`docs/tech/ai-protocol.md`
+- 性能预算、降档、动画与离屏层规则、守卫测试：`docs/tech/performance.md`（碰枢纽页、图谱、任何持续动画之前读）
 
 ## 环境
 
@@ -53,7 +54,8 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
     - 容器里放文字或公式、又要写死宽高时，用 `context.scaled(...)`，字号放大到 130% 才不会溢出（`test/app_text_scale_test.dart` 自动遍历路由表里的所有页面检查，新页面不用登记；只有带路径参数的页面要在该测试里补一行造地址的方法）
     - `test/design_system/design_rules_test.dart` 会检查这些规则；确实需要例外时，先想是不是该补令牌或组件
 12. **学情与练习**：掌握度的更新规则在客户端 `features/learning/domain/mastery_model.dart`，选题策略在网关 `practice/policy.py`；两边的常数（难度档、选择题猜测因子、年级先验）用 `services/ai-gateway/tests/practice/mastery_contract.json` 对齐，改一边就改另一边并重新生成这个文件。别的功能要记作答证据只调 `LearningService.record(PracticeRecord)`（同一道题 24 小时内只计一次，跳过不计），要让学生练某个知识点只用 `startKpPractice`，都经 `features/learning/learning.dart`、`features/practice/practice.dart`。推荐列表跟着学情变（`RecommendationController` 监听学情），不要在页面里缓存推荐结果
-13. **widget 测试**用 `test/support/app_harness.dart`：整个 App + 内存数据库 + 演示数据，声音和触感只记录不播放；`h.go(路径)` 跳转，`h.location` 读当前最上面的页面的地址（`push` 进去的也算）。它在每个测试开始前清了 `rootBundle` 的缓存——缓存里的 Future 是上一个测试（已结束的假时钟）里创建的，到下一个测试里等不到结果，页面会一直在"加载中"；自己搭外壳时也要清。页面一个文件里测多个场景可以，但渲染截图的临时脚本一个场景一个进程（连着渲染很多场景会卡死），临时脚本不要放进仓库
+13. **性能**：低配安卓平板是最差基准机，规则在 `docs/tech/performance.md`。装饰性的持续动画走 `AmbientClock`（`PerfScope` 提供），不自己 `repeat()`；选中反馈只演有限圈数；`design_system/hub/`、`features/graph/`、`app/shell/` 里不用离屏层和模糊（`MaskFilter` / `ImageFilter` / `BackdropFilter` / `saveLayer` / `ShaderMask` / `Opacity` / `AnimatedOpacity` / `FadeTransition` / `BoxShadow`），变淡在绘制时乘透明度（`Color.dimmed`、`HubGraphOrb.opacity`），柔和的投影用几层实心形状叠；静态几何（连线路径 `GraphLinkShapes`）算一次、逐帧不新建 Shader；画布里的 `CustomPaint` 放 `RepaintBoundary`，`InteractiveViewer` 里的整张地图也是一层；`design_rules_test` 的性能规则会检查，例外（`HubEdgeFade` 的遮罩）要登记并写理由
+14. **widget 测试**用 `test/support/app_harness.dart`：整个 App + 内存数据库 + 演示数据，声音和触感只记录不播放；`h.go(路径)` 跳转，`h.location` 读当前最上面的页面的地址（`push` 进去的也算）。它在每个测试开始前清了 `rootBundle` 的缓存——缓存里的 Future 是上一个测试（已结束的假时钟）里创建的，到下一个测试里等不到结果，页面会一直在"加载中"；自己搭外壳时也要清。页面一个文件里测多个场景可以，但渲染截图的临时脚本一个场景一个进程（连着渲染很多场景会卡死），临时脚本不要放进仓库
 
 ## AI 网关（services/ai-gateway）
 

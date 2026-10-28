@@ -17,6 +17,9 @@ class GraphFlowCurve {
 }
 
 /// 只重绘光带。静态地图与节点不监听这个时钟。
+///
+/// 光带只演 [PerfTier.flowCycles] 圈就停（`lite` 档不演），之后画面是静态的；选中另一个点、
+/// 路径变了才重新演。隐藏又显示、档位变化不重播。规则见 docs/tech/performance.md。
 class GraphFlowLayer extends StatefulWidget {
   const GraphFlowLayer({
     super.key,
@@ -36,6 +39,10 @@ class _GraphFlowLayerState extends State<GraphFlowLayer>
   GraphFlowPlan _plan = const GraphFlowPlan([], 0);
   final _metrics = <GraphFlowEdge, PathMetric>{};
   double _cycle = 1;
+
+  /// 这一组光带已经开始（或演完）过了：依赖变化不重播。
+  var _played = false;
+  var _cycles = 1;
 
   @override
   void initState() {
@@ -61,12 +68,7 @@ class _GraphFlowLayerState extends State<GraphFlowLayer>
         _plan.travelSeconds +
         AppSizes.graphFlowTrail / AppSizes.graphFlowSpeed +
         AppMotion.graphFlowRest.inMicroseconds / Duration.microsecondsPerSecond;
-    _clock.duration = Duration(
-      microseconds: math.max(
-        1,
-        (_cycle * Duration.microsecondsPerSecond).round(),
-      ),
-    );
+    _played = false;
     _clock.value = 0;
   }
 
@@ -87,13 +89,29 @@ class _GraphFlowLayerState extends State<GraphFlowLayer>
   }
 
   void _sync() {
-    if (_plan.legs.isNotEmpty &&
+    final cycles = PerfScope.tierOf(context).flowCycles;
+    final playable =
+        _plan.legs.isNotEmpty &&
+        cycles > 0 &&
         !context.reduceMotion &&
-        TickerMode.valuesOf(context).enabled) {
-      if (!_clock.isAnimating) _clock.repeat();
-    } else {
+        TickerMode.valuesOf(context).enabled;
+    if (!playable) {
+      // 没演的时候画面里不留光带（时间 0 什么都不画）
       _clock.stop();
+      if (_clock.value != 0) _clock.value = 0;
+      return;
     }
+    if (_played) return;
+    _played = true;
+    _cycles = cycles;
+    _clock
+      ..duration = Duration(
+        microseconds: math.max(
+          1,
+          (_cycle * cycles * Duration.microsecondsPerSecond).round(),
+        ),
+      )
+      ..forward(from: 0);
   }
 
   @override
@@ -127,6 +145,7 @@ class _GraphFlowLayerState extends State<GraphFlowLayer>
           plan: _plan,
           metrics: Map.of(_metrics),
           cycle: _cycle,
+          cycles: _cycles,
           enabled:
               !context.reduceMotion && TickerMode.valuesOf(context).enabled,
         ),
@@ -141,18 +160,21 @@ class _FlowPainter extends CustomPainter {
     required this.plan,
     required this.metrics,
     required this.cycle,
+    required this.cycles,
     required this.enabled,
   }) : super(repaint: clock);
   final AnimationController clock;
   final GraphFlowPlan plan;
   final Map<GraphFlowEdge, PathMetric> metrics;
   final double cycle;
+  final int cycles;
   final bool enabled;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (!enabled) return;
-    final seconds = clock.value * cycle;
+    // 时钟走完所有圈数：每一圈内的时间 = 总进度 × 圈数 取小数部分（走完时回到 0，什么都不画）
+    final seconds = (clock.value * cycles) % 1 * cycle;
     for (final leg in plan.legs) {
       final metric = metrics[leg.edge]!;
       final head = (seconds - leg.start) * AppSizes.graphFlowSpeed;
@@ -197,5 +219,8 @@ class _FlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FlowPainter old) =>
-      old.plan != plan || old.enabled != enabled || old.cycle != cycle;
+      old.plan != plan ||
+      old.enabled != enabled ||
+      old.cycle != cycle ||
+      old.cycles != cycles;
 }

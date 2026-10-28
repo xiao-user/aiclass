@@ -153,6 +153,14 @@ abstract final class AppSizes {
   /// 知识图谱地图：平移时四周能拖出多少空白。
   static const double graphPanMargin = 120;
 
+  /// 全目录地图的节点多于这个数才做视口裁剪和语义缩放（局部图不到 25 个，不裁剪）。
+  static const int graphCullAbove = 48;
+
+  /// 语义缩放：缩放低于它只画章区和列标题，不画节点和连线；放大到 [graphSemanticZoomBack]
+  /// 以上才画回来（两个值错开，缩放停在门槛上不会闪）。
+  static const double graphSemanticZoom = 0.45;
+  static const double graphSemanticZoomBack = 0.5;
+
   /// 一组练习的结果页，横屏时左边成绩和按钮那一列的宽度。
   static const double practiceResultSideWidth = 340;
 

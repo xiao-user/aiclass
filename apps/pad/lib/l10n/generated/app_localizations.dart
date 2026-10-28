@@ -1006,6 +1006,12 @@ abstract class AppLocalizations {
   /// **'已写进输入框，核对后再发送'**
   String get inkReadToInput;
 
+  /// No description provided for @inkAskNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'当新题问'**
+  String get inkAskNew;
+
   /// No description provided for @problemFigureLabel.
   ///
   /// In zh, this message translates to:
@@ -1287,6 +1293,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'这道题讲完啦！'**
   String get tutorCompleteTitle;
+
+  /// No description provided for @tutorCompleteResize.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动调整讲题结束面板高度'**
+  String get tutorCompleteResize;
+
+  /// No description provided for @tutorCompleteExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开讲题结束面板'**
+  String get tutorCompleteExpand;
+
+  /// No description provided for @tutorCompleteCollapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起讲题结束面板'**
+  String get tutorCompleteCollapse;
 
   /// No description provided for @tutorCompleteMinutes.
   ///
@@ -1677,6 +1701,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'标记错因'**
   String get mistakesSetCause;
+
+  /// No description provided for @mistakesDraftTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'你当时的草稿'**
+  String get mistakesDraftTitle;
+
+  /// No description provided for @mistakesDraftSemantics.
+  ///
+  /// In zh, this message translates to:
+  /// **'手写草稿，共 {count} 笔'**
+  String mistakesDraftSemantics(int count);
 
   /// No description provided for @mistakesDiagnosisLabel.
   ///

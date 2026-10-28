@@ -32,6 +32,7 @@ import '../../features/tutor/presentation/tutor_session_page.dart';
 import '../../shared/circle/circle_source.dart';
 import '../../shared/data/profile_repository.dart';
 import '../../shared/domain/enums.dart';
+import '../../shared/ink/ink_models.dart';
 import '../shell/hub_shell.dart';
 import 'app_routes.dart';
 
@@ -146,7 +147,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                   fullScreen('crop', (_) => const CropPage()),
-                  fullScreen('handwrite', (_) => const HandwriteQuestionPage()),
+                  fullScreen(
+                    'handwrite',
+                    // 讲题页草稿纸的「当新题问」把笔迹放在 extra 里带过来
+                    (state) => HandwriteQuestionPage(
+                      initialStrokes: switch (state.extra) {
+                        final List<InkStroke> strokes => strokes,
+                        _ => const [],
+                      },
+                    ),
+                  ),
                   fullScreen('diagnosis', (_) => const DiagnosisPage()),
                   fullScreen(
                     'tutor/:sessionId',

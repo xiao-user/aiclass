@@ -1,13 +1,18 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../motion/ambient_clock.dart';
 import '../motion/spring.dart';
+import '../perf/perf_scope.dart';
 import '../tokens.dart';
 
-/// 图谱星空：图集与缓冲复用，每帧一次批量绘制，不参与地图手势。
+/// 图谱星空：图集与缓冲复用，每次节拍一次批量绘制，不参与地图手势。
+///
+/// 时间来自 [AmbientClock]（定时器驱动的低帧率时钟，帧率随性能档位，空闲 30 秒停）：不自己 `repeat()`，
+/// 所以静止时不排帧。隐藏（`TickerMode` 关）或"减少动态效果"时退出订阅，画面停在当前相位，恢复后接着走。
 class HubGraphStars extends StatefulWidget {
   const HubGraphStars({super.key});
 
@@ -15,14 +20,15 @@ class HubGraphStars extends StatefulWidget {
   State<HubGraphStars> createState() => _HubGraphStarsState();
 }
 
-class _HubGraphStarsState extends State<HubGraphStars>
-    with SingleTickerProviderStateMixin {
+class _HubGraphStarsState extends State<HubGraphStars> {
   final _geometry = _StarGeometry();
+  final _repaint = _Ping();
   late final ui.Image _atlas;
-  late final _clock = AnimationController(
-    vsync: this,
-    duration: AppMotion.graphStars,
-  );
+
+  /// 没有 [PerfScope] 时自带的时钟（测试、预览）。
+  AmbientClock? _local;
+  AmbientClock? _clock;
+  var _subscribed = false;
 
   @override
   void initState() {
@@ -33,16 +39,35 @@ class _HubGraphStarsState extends State<HubGraphStars>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!context.reduceMotion && TickerMode.valuesOf(context).enabled) {
-      if (!_clock.isAnimating) _clock.repeat();
-    } else {
-      _clock.stop();
+    final clock = PerfScope.clockOf(context) ?? (_local ??= AmbientClock());
+    if (!identical(clock, _clock)) {
+      _unsubscribe();
+      _clock = clock;
     }
+    if (!context.reduceMotion && TickerMode.valuesOf(context).enabled) {
+      _subscribe();
+    } else {
+      _unsubscribe();
+    }
+  }
+
+  void _subscribe() {
+    if (_subscribed) return;
+    _clock!.addListener(_repaint.ping);
+    _subscribed = true;
+  }
+
+  void _unsubscribe() {
+    if (!_subscribed) return;
+    _clock!.removeListener(_repaint.ping);
+    _subscribed = false;
   }
 
   @override
   void dispose() {
-    _clock.dispose();
+    _unsubscribe();
+    _local?.dispose();
+    _repaint.dispose();
     _atlas.dispose();
     super.dispose();
   }
@@ -53,7 +78,8 @@ class _HubGraphStarsState extends State<HubGraphStars>
       child: RepaintBoundary(
         child: CustomPaint(
           painter: _StarsPainter(
-            clock: _clock,
+            clock: _clock!,
+            repaint: _repaint,
             geometry: _geometry,
             atlas: _atlas,
           ),
@@ -62,6 +88,11 @@ class _HubGraphStarsState extends State<HubGraphStars>
       ),
     ),
   );
+}
+
+/// 把时钟的节拍转给画笔的 `repaint`：只有订阅着的星空才会收到，隐藏的页面不会让时钟一直走。
+class _Ping extends ChangeNotifier {
+  void ping() => notifyListeners();
 }
 
 /// 两个白色精灵：远点、带弱光晕的近点。颜色/透明度由顶点颜色批量调制。
@@ -213,10 +244,11 @@ class _StarGeometry {
 class _StarsPainter extends CustomPainter {
   _StarsPainter({
     required this.clock,
+    required Listenable repaint,
     required this.geometry,
     required this.atlas,
-  }) : super(repaint: clock);
-  final Animation<double> clock;
+  }) : super(repaint: repaint);
+  final AmbientClock clock;
   final _StarGeometry geometry;
   final ui.Image atlas;
 
@@ -224,7 +256,7 @@ class _StarsPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     geometry.prepare(size);
     if (geometry.stars.isEmpty) return;
-    geometry.update(clock.value * math.pi * 2);
+    geometry.update(clock.phase(AppMotion.graphStars) * math.pi * 2);
     canvas.drawRawAtlas(
       atlas,
       geometry.transforms,

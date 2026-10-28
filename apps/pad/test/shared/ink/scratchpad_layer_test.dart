@@ -24,6 +24,7 @@ void main() {
   late List<bool> changes;
   late FakeInkReader reader;
   late List<InkReading> reads;
+  late List<List<InkStroke>> asks;
   var taps = 0;
 
   setUp(() {
@@ -32,6 +33,7 @@ void main() {
     changes = [];
     reader = FakeInkReader();
     reads = [];
+    asks = [];
     taps = 0;
   });
 
@@ -62,7 +64,9 @@ void main() {
     Widget? child,
     Widget Function(Widget layer)? around,
     bool canRead = false,
+    bool canAsk = false,
     Size windowSize = size,
+    double textScale = 1,
   }) async {
     tester.view
       ..physicalSize = windowSize
@@ -83,8 +87,10 @@ void main() {
             ...AppDesignScope.localizationsDelegates,
           ],
           builder: (context, c) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(disableAnimations: disableAnimations),
+            data: MediaQuery.of(context).copyWith(
+              disableAnimations: disableAnimations,
+              textScaler: TextScaler.linear(textScale),
+            ),
             child: AppDesignScope(child: c!),
           ),
           home: _Host(
@@ -94,6 +100,7 @@ void main() {
             margin: margin,
             around: around,
             onRead: canRead ? reads.add : null,
+            onAsk: canAsk ? asks.add : null,
             child: child ?? content(),
           ),
         ),
@@ -605,6 +612,354 @@ void main() {
     });
   });
 
+  group('当新题问（docs/product/features/tutor.md「当新题问」）', () {
+    /// 写一笔，让草稿纸不是空的。
+    void write() => controller.commitStroke('s${controller.strokes.length}', [
+      const InkPoint(100, 100, 0.5),
+      const InkPoint(200, 100, 0.5),
+    ]);
+
+    Finder askButton() => find.widgetWithText(AppButton, '当新题问');
+    Finder iconOf(String label) => find.byWidgetPredicate(
+      (widget) => widget is AppIconButton && widget.tooltip == label,
+    );
+
+    testWidgets('页面没给地方带去：没有「当新题问」', (tester) async {
+      await pump(tester, open: true, canRead: true);
+      expect(askButton(), findsNothing);
+      expect(iconOf('当新题问'), findsNothing);
+    });
+
+    testWidgets('页面给了（窗口放得下带字的）：在工具行最右边；托盘在「收起」和它之间居中', (tester) async {
+      await pump(tester, open: true, canAsk: true);
+      final collapse = tester.getRect(find.widgetWithText(AppButton, '收起'));
+      final ask = tester.getRect(askButton());
+      final tray = tester.getRect(find.byType(AppToolTray));
+
+      expect(ask.right, panelRect(tester).right - AppSpacing.s);
+      expect(tray.right, lessThanOrEqualTo(ask.left));
+      expect(
+        tray.center.dx,
+        closeTo((collapse.right + ask.left) / 2, 0.5),
+        reason: '在两个按钮之间居中',
+      );
+      expect(ask.center.dy, closeTo(collapse.center.dy, 0.5));
+    });
+
+    testWidgets('草稿纸是空的：不可点；写了字就可以点', (tester) async {
+      await pump(tester, open: true, canAsk: true);
+      expect(tester.widget<AppButton>(askButton()).onPressed, isNull);
+      await tester.tap(askButton(), warnIfMissed: false);
+      await tester.pump();
+      expect(asks, isEmpty);
+
+      write();
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppButton>(askButton()).onPressed, isNotNull);
+    });
+
+    testWidgets('点了：把现在的笔迹原样交给页面，草稿纸收起，笔迹还留在这张纸上；不识别、不上传、不弹窗', (tester) async {
+      await pump(tester, open: true, canAsk: true);
+      write();
+      write();
+      await tester.pump();
+      final before = controller.strokes;
+
+      await tester.tap(askButton());
+      await tester.pumpAndSettle();
+
+      expect(asks, hasLength(1));
+      expect(asks.single.map((s) => s.id), before.map((s) => s.id));
+      expect(
+        asks.single.expand((s) => s.points).map((p) => (p.x, p.y, p.pressure)),
+        before.expand((s) => s.points).map((p) => (p.x, p.y, p.pressure)),
+        reason: '一个点都没变',
+      );
+      expect(changes, [false], reason: '草稿纸收起');
+      expect(find.byType(AppFloatingPanel), findsNothing);
+      expect(controller.strokes, hasLength(2), reason: '这张纸上原样留着');
+      expect(reader.requests, isEmpty, reason: '点「当新题问」本身不上传');
+      expect(find.byType(AppDialog), findsNothing);
+    });
+
+    testWidgets('交出去的是一份拷贝：之后在纸上清空、再写，都不会动它', (tester) async {
+      await pump(tester, open: true, canAsk: true);
+      write();
+      await tester.pump();
+      await tester.tap(askButton());
+      await tester.pumpAndSettle();
+      final handed = asks.single;
+
+      controller.clear();
+      write();
+      write();
+      expect(handed, hasLength(1));
+      expect(handed.single.id, 's0');
+      expect(
+        () => handed.add(handed.single),
+        throwsUnsupportedError,
+        reason: '页面拿到的是只读的一份',
+      );
+    });
+
+    testWidgets('读草稿的过程中：「当新题问」暂时不可点也不转圈，点了没有反应', (tester) async {
+      reader.hold = true;
+      await pump(tester, open: true, canRead: true, canAsk: true);
+      write();
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(AppButton, '识别'));
+      await tester.pump();
+      expect(tester.widget<AppButton>(askButton()).onPressed, isNull);
+      expect(tester.widget<AppButton>(askButton()).loading, isFalse);
+      await tester.tap(askButton(), warnIfMissed: false);
+      await tester.pump();
+      expect(asks, isEmpty);
+      expect(changes, isEmpty, reason: '没有收起，正在读的那次也没被取消');
+      expect(reader.requests.single.isCancelled, isFalse);
+
+      reader.release();
+      await tester.pumpAndSettle();
+      expect(reads, hasLength(1));
+      expect(asks, isEmpty);
+    });
+
+    testWidgets('专注区：没有声音和触感', (tester) async {
+      await pump(tester, open: true, canAsk: true);
+      write();
+      await tester.pump();
+      await tester.tap(askButton());
+      await tester.pumpAndSettle();
+      expect(asks, hasLength(1));
+      expect(recording.player.played, isEmpty);
+      expect(recording.haptics.performed, isEmpty);
+    });
+
+    testWidgets('两个按钮一起（横屏 1180 宽）：都带字，和托盘在同一行，托盘完整露出来', (tester) async {
+      await pump(
+        tester,
+        open: true,
+        canRead: true,
+        canAsk: true,
+        windowSize: const Size(1180, 820),
+      );
+      for (final label in ['识别', '当新题问']) {
+        expect(find.widgetWithText(AppButton, label), findsOneWidget);
+        expect(iconOf(label), findsNothing);
+      }
+      final tray = tester.getRect(find.byType(AppToolTray));
+      final read = tester.getRect(find.widgetWithText(AppButton, '识别'));
+      final ask = tester.getRect(askButton());
+      expect(read.center.dy, closeTo(tray.center.dy, 0.5), reason: '和托盘一行');
+      expect(tray.right, lessThanOrEqualTo(read.left));
+      expect(read.right, lessThanOrEqualTo(ask.left - AppSpacing.s));
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(AppToolTray),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(scroll.position.maxScrollExtent, 0, reason: '横屏里两个按钮没有把托盘挤得要横向滚动');
+
+      write();
+      await tester.pump();
+      await tester.tap(askButton());
+      await tester.pumpAndSettle();
+      expect(asks, hasLength(1));
+    });
+
+    // 带字还是只留图标：窄窗一律只留图标；窗口不到横屏宽度、有两个按钮时另起一行，放得下字；
+    // 横屏里和托盘一行，带字。哪一种都不能溢出。
+    for (final (name, windowSize, read, ask, labelled) in [
+      ('窄窗，一个按钮', const Size(420, 700), true, false, false),
+      ('窄窗，两个按钮', const Size(320, 700), true, true, false),
+      ('中等，一个按钮', const Size(700, 1000), true, false, true),
+      ('中等，两个按钮', const Size(700, 1000), true, true, true),
+      ('横屏，一个按钮', const Size(1000, 700), true, false, true),
+      ('横屏下限，两个按钮', const Size(840, 700), true, true, true),
+      ('横屏，两个按钮', const Size(1000, 700), true, true, true),
+      ('大屏，两个按钮', const Size(1300, 800), true, true, true),
+    ]) {
+      testWidgets('带字还是只留图标：$name（${windowSize.width.toInt()} 宽）', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          open: true,
+          canRead: read,
+          canAsk: ask,
+          windowSize: windowSize,
+        );
+        final labels = [if (read) '识别', if (ask) '当新题问'];
+        for (final label in labels) {
+          expect(
+            find.widgetWithText(AppButton, label),
+            labelled ? findsOneWidget : findsNothing,
+          );
+          expect(iconOf(label), labelled ? findsNothing : findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    group('竖屏、窄窗：按钮另起一行，在托盘上面、靠右', () {
+      Future<void> pumpTwo(
+        WidgetTester tester,
+        Size windowSize, {
+        double textScale = 1,
+      }) => pump(
+        tester,
+        open: true,
+        canRead: true,
+        canAsk: true,
+        windowSize: windowSize,
+        textScale: textScale,
+      );
+
+      ScrollableState trayScroll(WidgetTester tester) =>
+          tester.state<ScrollableState>(
+            find.descendant(
+              of: find.byType(AppToolTray),
+              matching: find.byType(Scrollable),
+            ),
+          );
+
+      testWidgets('竖屏 iPad（820 宽）：两个带字的按钮在上一行，「收起」和托盘在下一行，托盘完整露出来', (
+        tester,
+      ) async {
+        await pumpTwo(tester, const Size(820, 1180));
+        final panel = panelRect(tester);
+        final collapse = tester.getRect(find.widgetWithText(AppButton, '收起'));
+        final tray = tester.getRect(find.byType(AppToolTray));
+        final rects = [
+          for (final label in ['识别', '当新题问'])
+            tester.getRect(find.widgetWithText(AppButton, label)),
+        ];
+
+        for (final rect in rects) {
+          expect(rect.bottom, lessThanOrEqualTo(tray.top), reason: '按钮在托盘上面一行');
+          expect(rect.center.dy, closeTo(rects.first.center.dy, 0.5));
+        }
+        expect(
+          rects.last.right,
+          panel.right - AppSpacing.s,
+          reason: '靠右，和横屏时按钮的右边对齐',
+        );
+        expect(rects[0].right, lessThanOrEqualTo(rects[1].left - AppSpacing.s));
+        expect(
+          collapse.left - panel.left,
+          lessThan(AppSizes.buttonLarge),
+          reason: '「收起」仍在左下角',
+        );
+        expect(panel.bottom - collapse.bottom, lessThan(AppSizes.buttonLarge));
+        expect(
+          tray.center.dx,
+          closeTo((collapse.right + panel.right - AppSpacing.s) / 2, 0.5),
+          reason: '托盘在「收起」右边剩下的宽度里居中',
+        );
+        expect(trayScroll(tester).position.maxScrollExtent, 0);
+      });
+
+      testWidgets('另起一行的按钮点得到：当新题问把笔迹交出去', (tester) async {
+        await pumpTwo(tester, const Size(820, 1180));
+        controller.commitStroke('s0', [
+          const InkPoint(100, 100, 0.5),
+          const InkPoint(200, 100, 0.5),
+        ]);
+        await tester.pump();
+        await tester.tap(find.widgetWithText(AppButton, '当新题问'));
+        await tester.pumpAndSettle();
+        expect(asks, hasLength(1));
+        expect(changes, [false]);
+      });
+
+      testWidgets('同一行被挤窄时：托盘和两边的按钮之间留一点空隙，不贴着', (tester) async {
+        await pump(
+          tester,
+          open: true,
+          canRead: true,
+          windowSize: const Size(600, 900),
+        );
+        final collapse = tester.getRect(find.widgetWithText(AppButton, '收起'));
+        final read = tester.getRect(find.widgetWithText(AppButton, '识别'));
+        final tray = tester.getRect(find.byType(AppToolTray));
+        expect(
+          trayScroll(tester).position.maxScrollExtent,
+          greaterThan(0),
+          reason: '这个窗口里托盘确实被挤窄了',
+        );
+        expect(tray.left - collapse.right, AppSpacing.xs);
+        expect(read.left - tray.right, AppSpacing.xs);
+      });
+
+      testWidgets('只有一个按钮时不另起一行：和托盘在同一行', (tester) async {
+        await pump(
+          tester,
+          open: true,
+          canRead: true,
+          windowSize: const Size(820, 1180),
+        );
+        final tray = tester.getRect(find.byType(AppToolTray));
+        final read = tester.getRect(find.widgetWithText(AppButton, '识别'));
+        expect(read.center.dy, closeTo(tray.center.dy, 0.5));
+        expect(tray.right, lessThanOrEqualTo(read.left));
+      });
+
+      testWidgets('窄窗（320 宽）：只留图标，按钮一行、托盘一行，不溢出，托盘还能用', (tester) async {
+        await pumpTwo(tester, const Size(320, 700));
+        final tray = tester.getRect(find.byType(AppToolTray));
+        final icons = [
+          for (final label in ['识别', '当新题问']) tester.getRect(iconOf(label)),
+        ];
+        for (final icon in icons) {
+          expect(icon.bottom, lessThanOrEqualTo(tray.top));
+        }
+        expect(tray.width, greaterThan(120), reason: '不会被按钮挤得看不见');
+      });
+
+      testWidgets('字号放大到 130%，窗口又窄（600 宽）：不溢出，两个都在', (tester) async {
+        await pumpTwo(tester, const Size(600, 900), textScale: 1.3);
+        for (final label in ['识别', '当新题问']) {
+          expect(find.widgetWithText(AppButton, label), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('这一层比窗口窄、一行放不下：折行，折出来的每一行都靠右，不溢出', (tester) async {
+        await pump(
+          tester,
+          open: true,
+          canRead: true,
+          canAsk: true,
+          windowSize: const Size(700, 1000),
+          around: (layer) => Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 340, height: 1000, child: layer),
+          ),
+        );
+        final panel = panelRect(tester);
+        final rects = [
+          for (final label in ['识别', '当新题问'])
+            tester.getRect(find.widgetWithText(AppButton, label)),
+        ];
+        expect(tester.takeException(), isNull);
+
+        final lines = <double, List<Rect>>{};
+        for (final rect in rects) {
+          lines.putIfAbsent(rect.center.dy.roundToDouble(), () => []).add(rect);
+        }
+        expect(lines.length, greaterThan(1), reason: '这一层只有 340 宽，放不下一行');
+        for (final line in lines.values) {
+          expect(
+            line.map((r) => r.right).reduce((a, b) => a > b ? a : b),
+            panel.right - AppSpacing.s,
+            reason: '折出来的每一行都靠右',
+          );
+        }
+      });
+    });
+  });
+
   testWidgets('页面结构换了（旋转、窗口尺寸切换）：这一层重建后，开着的还是开着', (tester) async {
     final wide = ValueNotifier(true);
     addTearDown(wide.dispose);
@@ -637,6 +992,7 @@ class _Host extends StatefulWidget {
     required this.child,
     this.around,
     this.onRead,
+    this.onAsk,
   });
 
   final InkController controller;
@@ -646,6 +1002,7 @@ class _Host extends StatefulWidget {
   final Widget child;
   final Widget Function(Widget layer)? around;
   final ValueChanged<InkReading>? onRead;
+  final ValueChanged<List<InkStroke>>? onAsk;
 
   @override
   State<_Host> createState() => _HostState();
@@ -665,6 +1022,7 @@ class _HostState extends State<_Host> {
       },
       margin: widget.margin,
       onRead: widget.onRead,
+      onAsk: widget.onAsk,
       child: widget.child,
     );
     return widget.around?.call(layer) ?? layer;

@@ -20,6 +20,8 @@ export 'presentation/tutor_reactions.dart' show reactToTutorChange;
 export 'presentation/widgets/dialogue_view.dart' show DialogueView;
 export 'presentation/widgets/end_tutor_dialog.dart' show confirmEndTutor;
 export 'presentation/widgets/tutor_block_actions.dart' show TutorBlockActions;
+export 'presentation/widgets/tutor_completion_overlay.dart'
+    show TutorCompletionOverlay;
 export 'presentation/widgets/tutor_dialogue.dart'
     show TutorDialogueList, TutorFooter;
 export 'presentation/widgets/tutor_input_bar.dart'

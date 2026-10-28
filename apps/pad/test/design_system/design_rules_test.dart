@@ -58,6 +58,65 @@ List<String> _shapeViolations(String path, String code) {
   return found;
 }
 
+/// 性能守卫管的目录：枢纽页的组件、图谱、坞的外壳——低配安卓平板上最容易掉帧的地方。
+/// 规则与理由见 docs/tech/performance.md 第 2 节。
+const _perfScopes = [
+  'lib/design_system/hub/',
+  'lib/features/graph/',
+  'lib/app/shell/',
+];
+
+/// 唯一允许开离屏遮罩层的地方：只有装不下的方向才有遮罩，没有渐隐的边零成本。
+const _edgeFade = 'lib/design_system/hub/hub_edge_fade.dart';
+
+final _perfRules = <_Rule>[
+  _Rule(
+    '离屏层或模糊',
+    RegExp(
+      r'\bsaveLayer\(|\bMaskFilter\b|\bImageFilter\b|\bBackdropFilter\b|\bColorFiltered\b',
+    ),
+    '枢纽页和图谱里不开离屏层、不用模糊：变淡在绘制时乘透明度（Color.dimmed），'
+        '柔和的投影用几层实心形状叠（HubPanel 的前层）；性能规则 4',
+  ),
+  _Rule(
+    '遮罩层',
+    RegExp(r'\bShaderMask(?:Layer)?\b'),
+    '遮罩是离屏层，只有 HubEdgeFade（装不下的方向才有，没有渐隐的边零成本）可以用；性能规则 4',
+    allowed: {_edgeFade},
+  ),
+  _Rule(
+    '透明度层',
+    RegExp(r'\b(?:Opacity|AnimatedOpacity|FadeTransition)\('),
+    '每个变淡的节点一个离屏层，285 个节点就是 285 层：把不透明度传给要画的东西，'
+        '绘制时乘进颜色（HubGraphOrb.opacity、Color.dimmed）；性能规则 4',
+  ),
+  _Rule(
+    '投影用了 BoxShadow',
+    RegExp(r'\bBoxShadow\('),
+    '带模糊的投影是离屏的高斯模糊：用几层实心形状叠（HubPanel 的前层）；性能规则 4',
+  ),
+  _Rule(
+    '自己跑的持续动画',
+    RegExp(r'\.repeat\(|\bTimer\.periodic\b'),
+    '装饰性的持续动画走 AmbientClock（PerfScope 提供，低帧率、可停）；'
+        '选中反馈只演有限圈数，用 forward() 而不是 repeat()；性能规则 2、3',
+  ),
+];
+
+List<String> _perfViolations(String path, String code) {
+  if (!_perfScopes.any(path.startsWith)) return const [];
+  final found = <String>[];
+  for (final rule in _perfRules) {
+    if (rule.allowed.contains(path)) continue;
+    for (final m in rule.pattern.allMatches(code)) {
+      found.add(
+        '$path:${_lineOf(code, m.start)}  ${m.group(0)}  ← ${rule.id}：${rule.hint}',
+      );
+    }
+  }
+  return found;
+}
+
 final _rules = <_Rule>[
   _Rule(
     '引入了 Material / Cupertino / forui',
@@ -205,7 +264,10 @@ String? _arguments(String text, int openParen) {
 /// 扫描一个文件，返回违规说明。[path] 相对工程根目录，用 / 分隔。
 List<String> findViolations(String path, String source) {
   final code = _stripComments(source);
-  final found = <String>[..._shapeViolations(path, code)];
+  final found = <String>[
+    ..._shapeViolations(path, code),
+    ..._perfViolations(path, code),
+  ];
 
   if (path.startsWith('lib/design_system/')) {
     // 设计系统只能依赖 Flutter 和自己：分层是 app → features → shared → design_system / core
@@ -278,11 +340,100 @@ void main() {
 
   test('例外文件都真实存在（文件改名或删除后要同步清理）', () {
     final existing = _sources().map(_relative).toSet();
-    for (final rule in _rules) {
+    for (final rule in [..._rules, ..._perfRules]) {
       for (final path in rule.allowed) {
         expect(existing, contains(path), reason: '${rule.id} 豁免了不存在的 $path');
       }
     }
+  });
+
+  test('性能守卫管的目录都真实存在', () {
+    for (final scope in _perfScopes) {
+      expect(Directory(scope).existsSync(), isTrue, reason: scope);
+    }
+  });
+
+  group('性能守卫本身有效：抓得到离屏层、模糊和自己跑的循环动画', () {
+    const hubFile = 'lib/design_system/hub/hub_block.dart';
+    const graphFile = 'lib/features/graph/presentation/widgets/skill_map.dart';
+    const shellFile = 'lib/app/shell/hub_shell.dart';
+
+    final bad = <String, String>{
+      '透明度层 Opacity': 'Opacity(opacity: .5, child: a)',
+      '透明度层 AnimatedOpacity':
+          'AnimatedOpacity(opacity: dimmed ? .28 : 1, duration: d, child: a)',
+      '透明度层 FadeTransition': 'FadeTransition(opacity: anim, child: a)',
+      '模糊 BackdropFilter': 'BackdropFilter(filter: f, child: a)',
+      '模糊 ImageFilter': 'ImageFilter.blur(sigmaX: 8, sigmaY: 8)',
+      '模糊 MaskFilter': 'Paint()..maskFilter = MaskFilter.blur(s, 8)',
+      '离屏 saveLayer': 'canvas.saveLayer(rect, Paint())',
+      '遮罩 ShaderMask': 'ShaderMask(shaderCallback: cb, child: a)',
+      '遮罩层 ShaderMaskLayer': 'final layer = ShaderMaskLayer();',
+      '带模糊的 BoxShadow': 'BoxShadow(color: c, blurRadius: 32)',
+      '无限循环 repeat': '_controller.repeat()',
+      '无限循环（来回） repeat reverse': '_controller.repeat(reverse: true)',
+      '自己的定时器': 'Timer.periodic(const Duration(seconds: 1), tick)',
+    };
+    for (final entry in bad.entries) {
+      for (final path in [hubFile, graphFile, shellFile]) {
+        test('${entry.key}（$path）', () {
+          expect(
+            findViolations(path, entry.value),
+            isNotEmpty,
+            reason: '应该被抓住：${entry.value}',
+          );
+        });
+      }
+    }
+
+    final good = <String, String>{
+      '变淡乘进颜色': 'color: HubPalette.onHub.dimmed(opacity)',
+      '参数名叫 opacity': 'HubGraphOrb(opacity: dimmed ? .28 : 1)',
+      '一次性动画': '_controller.forward(from: 0)',
+      '实心形状的投影': 'canvas.drawPath(shape.getOuterPath(r), Paint()..color = c)',
+      '颜色里带透明度': 'color.withValues(alpha: .4)',
+    };
+    for (final entry in good.entries) {
+      test('不误报：${entry.key}', () {
+        expect(
+          findViolations(hubFile, entry.value),
+          isEmpty,
+          reason: '不该报：${entry.value}',
+        );
+      });
+    }
+
+    test('范围之外不管：别的功能里用 Opacity 和 repeat 不报', () {
+      const other = 'lib/features/practice/presentation/practice_page.dart';
+      expect(
+        findViolations(other, 'Opacity(opacity: .5, child: a); c.repeat();'),
+        isEmpty,
+      );
+      // 设计系统别的目录（widgets）也不在范围内：它们是按需用的通用组件
+      expect(
+        findViolations(
+          'lib/design_system/widgets/app_toast.dart',
+          'Opacity(opacity: .5, child: a)',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('HubEdgeFade 是唯一可以开遮罩层的地方，而且只豁免遮罩这一条', () {
+      expect(findViolations(_edgeFade, 'ShaderMaskLayer()'), isEmpty);
+      expect(findViolations(_edgeFade, 'ShaderMask(child: a)'), isEmpty);
+      expect(
+        findViolations(_edgeFade, 'Opacity(opacity: .5, child: a)'),
+        isNotEmpty,
+      );
+      expect(findViolations(_edgeFade, 'BackdropFilter(child: a)'), isNotEmpty);
+    });
+
+    test('报告里带文件名、行号和性能规则的出处', () {
+      final v = findViolations(hubFile, '\n\nOpacity(opacity: .5, child: a)');
+      expect(v.single, contains('$hubFile:3'));
+      expect(v.single, contains('性能规则'));
+    });
   });
 
   test('forui 适配层目录真实存在', () {

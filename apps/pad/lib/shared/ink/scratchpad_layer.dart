@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design_system/design_system.dart';
 import '../../l10n/l10n.dart';
 import 'ink_controller.dart';
+import 'ink_models.dart';
 import 'ink_reading.dart';
 import 'ink_surface.dart';
 import 'ink_tool_tray.dart';
@@ -30,6 +31,10 @@ import 'ink_tool_tray.dart';
 /// 把草稿读成文字交给页面——这一页有地方放文字（作答框、输入框）才传。点了才识别、才上传；
 /// 识别中不能再点；收起、换纸、离开页面会取消；没认出来、出错在这里提示；成功就把结果交给 [onRead]
 /// 再收起草稿纸，文字放在哪、提示什么由页面决定。
+///
+/// **当新题问**（docs/product/features/tutor.md「当新题问」）：页面传了 [onAsk]（讲题页才传），再多一个
+/// 「当新题问」：草稿里写的是另一道题，点了把这些笔迹原样交给 [onAsk]（页面带去「手写提问」，识别在那里点）并收起草稿纸。
+/// 它不读草稿、不上传，所以不转圈；识别中不可点；笔迹是拷贝给出去的，这张纸上原样留着。
 class ScratchpadLayer extends ConsumerStatefulWidget {
   const ScratchpadLayer({
     super.key,
@@ -39,6 +44,7 @@ class ScratchpadLayer extends ConsumerStatefulWidget {
     required this.margin,
     required this.child,
     this.onRead,
+    this.onAsk,
   });
 
   final InkController? controller;
@@ -53,6 +59,9 @@ class ScratchpadLayer extends ConsumerStatefulWidget {
 
   /// 读出草稿的文字后怎么用；为空就没有「识别」。
   final ValueChanged<InkReading>? onRead;
+
+  /// 把现在的笔迹当一道新题去问（页面负责带去「手写提问」）；为空就没有「当新题问」。
+  final ValueChanged<List<InkStroke>>? onAsk;
 
   /// 弹层刚开始展开时的大小（相对完整大小），从左下角的按钮位置长出来。
   static const double _expandFrom = 0.4;
@@ -114,7 +123,8 @@ class _ScratchpadLayerState extends ConsumerState<ScratchpadLayer>
     widget.onOpenChanged(true);
   }
 
-  /// 点「识别」：读点下去那一刻的笔迹。
+  /// 点「识别」：读点下去那一刻的笔迹，文字交给页面，收起草稿纸。没认出来、出错在这里提示；
+  /// 取消了（收起、换纸、离开）、没认出来、出错都不交给页面。
   Future<void> _read() async {
     final controller = widget.controller;
     if (controller == null || widget.onRead == null) return;
@@ -155,20 +165,39 @@ class _ScratchpadLayerState extends ConsumerState<ScratchpadLayer>
     widget.onOpenChanged(false);
   }
 
-  /// 工具行最右边的「识别」：草稿空着、正在识别时不可点；窄窗只留图标。
-  Widget _readButton(BuildContext context, InkController controller) {
+  /// 点「当新题问」：把现在的笔迹交给页面，收起草稿纸；笔迹还留在这张纸上。
+  void _ask() {
+    final onAsk = widget.onAsk;
+    final controller = widget.controller;
+    if (onAsk == null || controller == null || controller.isEmpty) return;
+    final strokes = controller.strokes;
+    widget.onOpenChanged(false);
+    onAsk(strokes);
+  }
+
+  /// 工具行里作用在草稿上的按钮（「识别」「当新题问」）：草稿空着、正在识别时不可点；
+  /// [labelled] 为假时只留图标（名字在提示和读屏里）。[reads] 是读草稿的那个（「识别」），识别时转圈；
+  /// 不读草稿的（「当新题问」）不转圈。
+  Widget _toolButton(
+    BuildContext context,
+    InkController controller, {
+    required bool labelled,
+    bool reads = false,
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
     final l10n = context.l10n;
-    final busy = _reading != null;
+    final busy = reads && _reading != null;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final onPressed = busy || controller.isEmpty ? null : _read;
-        final label = busy ? l10n.inkReadBusy : l10n.inkRead;
-        if (context.windowSize.isCompact) {
+        final onPressed = _reading != null || controller.isEmpty ? null : onTap;
+        if (!labelled) {
           return AppIconButton(
             kind: AppIconButtonKind.tonal,
-            icon: AppIcons.scanDocument,
-            tooltip: label,
+            icon: icon,
+            tooltip: busy ? l10n.inkReadBusy : label,
             onPressed: onPressed,
           );
         }
@@ -177,16 +206,90 @@ class _ScratchpadLayerState extends ConsumerState<ScratchpadLayer>
           container: busy,
           button: busy,
           enabled: busy ? false : null,
-          label: busy ? label : null,
+          label: busy ? l10n.inkReadBusy : null,
           excludeSemantics: busy,
           child: AppButton.secondary(
-            label: l10n.inkRead,
-            icon: AppIcons.scanDocument,
+            label: label,
+            icon: icon,
             loading: busy,
             onPressed: onPressed,
           ),
         );
       },
+    );
+  }
+
+  /// 弹层最下面的工具行：「收起」在左下角（悬浮按钮原来的位置，收起就在手指刚点过的地方），
+  /// 工具托盘在剩下的宽度里居中，读草稿、用草稿的按钮在最右边。
+  ///
+  /// 托盘自己就有 528 dp 宽（检测到手写笔还要多一个开关），和两个带字的按钮挤一行放不下。
+  /// 所以窗口不到横屏宽度（[WindowSizeClass.expanded]）又有两个按钮时，按钮另起一行，在托盘上面、靠右：
+  /// 一整行都是它们，放得下字（再窄放不下 [Wrap] 会折行，不会溢出）。横屏里按钮和托盘一行；
+  /// 窄窗（compact）一律只留图标。
+  Widget _toolRow(BuildContext context, InkController controller) {
+    final l10n = context.l10n;
+    final windowSize = context.windowSize;
+    final actions = [widget.onRead, widget.onAsk].nonNulls.length;
+    final stacked = actions > 1 && !windowSize.atLeastExpanded;
+    final labelled = windowSize.atLeastMedium;
+
+    final collapse = AppButton.text(
+      label: l10n.commonCollapse,
+      icon: AppIcons.expandMore,
+      onPressed: () => widget.onOpenChanged(false),
+    );
+    final tray = Expanded(
+      child: Padding(
+        // 托盘被挤窄时也不贴着两边的按钮
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        child: Center(
+          child: InkToolTray(
+            key: ObjectKey(controller),
+            controller: controller,
+          ),
+        ),
+      ),
+    );
+    final buttons = Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.s,
+      runSpacing: AppSpacing.s,
+      children: [
+        if (widget.onRead != null)
+          _toolButton(
+            context,
+            controller,
+            labelled: labelled,
+            reads: true,
+            label: l10n.inkRead,
+            icon: AppIcons.scanDocument,
+            onTap: _read,
+          ),
+        if (widget.onAsk != null)
+          _toolButton(
+            context,
+            controller,
+            labelled: labelled,
+            label: l10n.inkAskNew,
+            icon: AppIcons.help,
+            onTap: _ask,
+          ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.s),
+      child: stacked
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                buttons,
+                const SizedBox(height: AppSpacing.s),
+                Row(children: [collapse, tray]),
+              ],
+            )
+          : Row(children: [collapse, tray, buttons]),
     );
   }
 
@@ -197,7 +300,6 @@ class _ScratchpadLayerState extends ConsumerState<ScratchpadLayer>
     final open = widget.open && controller != null;
     final l10n = context.l10n;
     final margin = widget.margin;
-
     // 弹层本身只建一次，动画只改它的大小和透明度
     final panel = controller == null
         ? null
@@ -219,35 +321,7 @@ class _ScratchpadLayerState extends ConsumerState<ScratchpadLayer>
                       showGrid: false,
                     ),
                   ),
-                  // 工具行：「收起」在左下角（悬浮按钮原来的位置，收起就在手指刚点过的地方），
-                  // 工具托盘在剩下的宽度里居中
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.s,
-                      AppSpacing.s,
-                      AppSpacing.s,
-                      AppSpacing.s,
-                    ),
-                    child: Row(
-                      children: [
-                        AppButton.text(
-                          label: l10n.commonCollapse,
-                          icon: AppIcons.expandMore,
-                          onPressed: () => widget.onOpenChanged(false),
-                        ),
-                        Expanded(
-                          child: Center(
-                            child: InkToolTray(
-                              key: ObjectKey(controller),
-                              controller: controller,
-                            ),
-                          ),
-                        ),
-                        if (widget.onRead != null)
-                          _readButton(context, controller),
-                      ],
-                    ),
-                  ),
+                  _toolRow(context, controller),
                 ],
               ),
             ),

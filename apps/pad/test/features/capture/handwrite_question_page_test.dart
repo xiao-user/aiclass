@@ -8,8 +8,10 @@ import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/capture/data/image_pipeline.dart';
 import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
 import 'package:aiclass_pad/features/capture/presentation/capture_flow_controller.dart';
+import 'package:aiclass_pad/shared/ink/ink_controller.dart';
 import 'package:aiclass_pad/shared/ink/ink_models.dart';
 import 'package:aiclass_pad/shared/ink/ink_surface.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
@@ -82,6 +84,127 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(ink.strokes, isEmpty, reason: '托盘上的撤销接在这一页的画布上');
     await h.finish();
+  });
+
+  group('从讲题页草稿纸的「当新题问」带来的笔迹', () {
+    InkStroke line(String id, double x1, double y1, double x2, double y2) =>
+        InkStroke(
+          id: id,
+          points: [InkPoint(x1, y1, 0.5), InkPoint(x2, y2, 0.5)],
+          color: InkColor.blue,
+          width: 3,
+          brush: InkBrush.pencil,
+        );
+
+    Future<AppHarness> openWith(
+      WidgetTester tester,
+      Object? extra, {
+      List<Override> overrides = const [],
+    }) async {
+      final h = AppHarness(tester);
+      await h.start(overrides: overrides);
+      unawaited(
+        h.container
+            .read(appRouterProvider)
+            .push(AppRoutes.handwrite, extra: extra),
+      );
+      await h.settle();
+      return h;
+    }
+
+    InkController canvas(WidgetTester tester) =>
+        tester.widget<InkSurface>(find.byType(InkSurface)).controller;
+
+    testWidgets('放得下的原样放在画布上：一笔一笔、颜色笔触都在，识别键可点', (tester) async {
+      final strokes = [
+        line('a', 100, 100, 300, 100),
+        line('b', 100, 150, 200, 200),
+      ];
+      final h = await openWith(tester, strokes);
+
+      final ink = canvas(tester);
+      expect(ink.strokes.map((s) => s.id), ['a', 'b']);
+      expect(ink.strokes.first.points.map((p) => (p.x, p.y)), [
+        (100, 100),
+        (300, 100),
+      ]);
+      expect(ink.strokes.first.color, InkColor.blue);
+      expect(ink.strokes.first.brush, InkBrush.pencil);
+      expect(
+        tester
+            .widget<AppButton>(find.widgetWithText(AppButton, '识别'))
+            .onPressed,
+        isNotNull,
+      );
+      await h.finish();
+    });
+
+    testWidgets('比画布大的缩小进画布，位置关系不变，一笔都不出界', (tester) async {
+      final strokes = [
+        line('wide', 0, 0, 3000, 0),
+        line('tall', 1500, 0, 1500, 2000),
+      ];
+      final h = await openWith(tester, strokes);
+
+      final size = tester.getSize(find.byType(InkSurface));
+      final points = [for (final s in canvas(tester).strokes) ...s.points];
+      for (final p in points) {
+        expect(p.x, inInclusiveRange(16, size.width - 16));
+        expect(p.y, inInclusiveRange(16, size.height - 16));
+      }
+      final wide = canvas(tester).strokes[0].points;
+      final tall = canvas(tester).strokes[1].points;
+      expect(
+        (wide[0].x + wide[1].x) / 2,
+        closeTo(tall[0].x, 0.001),
+        reason: '竖线仍在横线正中间',
+      );
+      expect(tall[0].y, closeTo(wide[0].y, 0.001), reason: '竖线仍从横线上起笔');
+      await h.finish();
+    });
+
+    testWidgets('带来的笔迹点「识别」会导出去识别，和自己写的一样', (tester) async {
+      final pipeline = _HeldPreparePipeline();
+      final h = await openWith(
+        tester,
+        [line('a', 100, 100, 300, 100)],
+        overrides: [imagePipelineProvider.overrideWithValue(pipeline)],
+      );
+      await tester.tap(find.text('识别'));
+      await until(h, () => pipeline.prepared != null);
+      addTearDown(() {
+        if (!pipeline.release.isCompleted) pipeline.release.complete();
+        pipeline.prepared?.source.dispose();
+      });
+      expect(pipeline.prepared, isNotNull);
+      await h.finish();
+    });
+
+    testWidgets('带来的笔迹能用托盘清空：清空后识别键不可点', (tester) async {
+      final h = await openWith(tester, [line('a', 100, 100, 300, 100)]);
+      canvas(tester).clear();
+      await tester.pump();
+      expect(canvas(tester).strokes, isEmpty);
+      expect(
+        tester
+            .widget<AppButton>(find.widgetWithText(AppButton, '识别'))
+            .onPressed,
+        isNull,
+      );
+      await h.finish();
+    });
+
+    testWidgets('什么都没带（从首页进来）：画布是空的', (tester) async {
+      final h = await openWith(tester, null);
+      expect(canvas(tester).strokes, isEmpty);
+      await h.finish();
+    });
+
+    testWidgets('带来的不是笔迹（别处误传了别的东西）：当作没带，画布是空的', (tester) async {
+      final h = await openWith(tester, '不是笔迹');
+      expect(canvas(tester).strokes, isEmpty);
+      await h.finish();
+    });
   });
 
   testWidgets('手写图片还在准备时退出：迟到的源图被释放', (tester) async {

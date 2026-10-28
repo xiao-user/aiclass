@@ -66,3 +66,11 @@ Future<void> dismissGraphDetails(WidgetTester tester) async {
     );
   }
 }
+
+/// 地图上一个节点的不透明度。变淡在绘制时乘进颜色（球的 `opacity`、名称字的透明度），不再有
+/// `AnimatedOpacity` 这样的离屏层，所以用名称字的颜色透明度换算（没变淡就是 1）。
+/// [name] 是节点名称的 `Finder`（取第一个）。
+double nodeOpacity(WidgetTester tester, Finder name) {
+  final color = tester.widget<Text>(name.first).style!.color!;
+  return color.a / HubPalette.onHub.a;
+}

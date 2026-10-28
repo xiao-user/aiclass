@@ -18,6 +18,7 @@ import '../../review/review.dart';
 import '../../tutor/tutor.dart';
 import '../data/mistake_providers.dart';
 import '../domain/mistake_entry.dart';
+import 'widgets/mistake_draft_card.dart';
 
 /// 错题详情：题目 → 知识点与错因 → 讲题时发现的误解（有才显示）→ 掌握进度 → 答案与方法（默认遮住）
 /// → 复习记录 → 操作。
@@ -162,6 +163,8 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
           revealed: _revealed,
           onReveal: () => setState(() => _revealed = true),
         ),
+        // 草稿里可能写着答案：跟答案一起揭开才给看
+        if (_revealed) MistakeDraftCard(sessionId: entry.sessionId),
         if (entry.review.history.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.l),
           SectionHeader(title: l10n.mistakesHistory),

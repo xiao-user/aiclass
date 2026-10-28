@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fake_ink_reader.dart';
+import '../../support/pad_actions.dart';
 
 class _QuietTutor implements TutorRepository {
   final inputs = <StudentInput>[];
@@ -140,9 +141,9 @@ void main() {
     testWidgets('$size：「识别」把全部行连成一行放进输入框，草稿纸收起；点发送才发出去，和手打的一样', (tester) async {
       final h = await open(tester, size: size);
       await openAndWrite(h);
-      expect(find.widgetWithText(AppButton, '识别'), findsOneWidget);
+      expect(padAction('识别'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(AppButton, '识别'));
+      await tester.tap(padAction('识别'));
       await h.settle(10);
 
       expect(reader.requests, hasLength(1));
@@ -165,7 +166,7 @@ void main() {
   testWidgets('学生改过输入框里的字再发，发的是改过的', (tester) async {
     final h = await open(tester, size: const Size(1180, 820));
     await openAndWrite(h);
-    await tester.tap(find.widgetWithText(AppButton, '识别'));
+    await tester.tap(padAction('识别'));
     await h.settle(10);
 
     await tester.enterText(find.byType(EditableText).last, 'x=2');
@@ -180,7 +181,7 @@ void main() {
     final h = await open(tester, size: const Size(1180, 820));
     await tester.enterText(find.byType(EditableText).last, '先打了一半');
     await openAndWrite(h);
-    await tester.tap(find.widgetWithText(AppButton, '识别'));
+    await tester.tap(padAction('识别'));
     await h.settle(10);
 
     expect(find.text('没认出来，字写大一点、清楚一点再试一次'), findsOneWidget);
@@ -194,10 +195,12 @@ void main() {
 
   testWidgets('讲完了没有输入框：草稿纸里没有「识别」', (tester) async {
     final h = await open(tester, size: const Size(1180, 820), finished: true);
+    await tester.tap(find.bySemanticsLabel('拖动调整讲题结束面板高度'));
+    await h.settle(6);
     await tester.tap(find.byType(AppFab));
     await h.settle(10);
     expect(find.byType(AppFloatingPanel), findsOneWidget);
-    expect(find.text('识别'), findsNothing);
+    expect(padAction('识别'), findsNothing);
     expect(find.byType(AppToolTray), findsOneWidget);
     await h.finish();
   });
