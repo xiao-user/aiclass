@@ -10,12 +10,16 @@ import '../../helpers.dart';
 import '../../support/app_harness.dart';
 
 void main() {
-  testWidgets('窄窗口三个提问入口仍是独立整卡，滚动可达且没有相册入口', (tester) async {
+  testWidgets('提问入口已迁至练习，窄窗整卡滚动可达且没有相册入口', (tester) async {
     final h = AppHarness(tester);
     await h.start(size: const Size(420, 860));
     await h.settle(24);
+    expect(find.text('手写提问'), findsNothing);
+    expect(find.text('问一问'), findsNothing);
+    h.go(AppRoutes.practice);
+    await h.settle(24);
     expect(find.text('从相册导入'), findsNothing);
-    for (final label in ['手写提问', '问个问题', '试一试']) {
+    for (final label in ['手写提问', '问一问', '试一试']) {
       final card = find.ancestor(
         of: find.text(label),
         matching: find.byType(HubBlock),
@@ -38,6 +42,9 @@ void main() {
     );
     await h.settle(24);
     expect(h.location, AppRoutes.handwrite);
+    await tester.tap(find.byIcon(AppIcons.arrowBack));
+    await h.settle(24);
+    expect(h.location, AppRoutes.practice);
     await h.finish();
   });
 
@@ -102,7 +109,7 @@ void main() {
   });
 
   group('枢纽页：功能块', () {
-    testWidgets('有数据时：主推块、常用卡与三张快捷卡，一屏装得下', (tester) async {
+    testWidgets('有数据时：主推块和常用卡，三个提问入口已迁出，一屏装得下', (tester) async {
       final h = AppHarness(tester);
       await h.start();
       await h.settle(20);
@@ -125,8 +132,8 @@ void main() {
       expect(find.text('我的知识点'), findsNothing);
       expect(find.text('最近的错题'), findsOneWidget);
       expect(find.text('本周进步'), findsNothing);
-      expect(find.text('试一试'), findsOneWidget);
-      expect(find.byType(HubBlock), findsNWidgets(7));
+      expect(find.text('试一试'), findsNothing);
+      expect(find.byType(HubBlock), findsNWidgets(4));
       expect(
         find.descendant(
           of: find.byType(HubMosaic),
@@ -156,19 +163,9 @@ void main() {
       await h.start();
       await h.settle(20);
       expect(find.text('从相册导入'), findsNothing);
-      for (final label in ['手写提问', '问个问题', '试一试']) {
-        final card = find.ancestor(
-          of: find.text(label),
-          matching: find.byType(HubBlock),
-        );
-        expect(card, findsOneWidget);
-        expect(tester.widget<HubBlock>(card).onTap, isNotNull);
-        expect(
-          find.descendant(of: card, matching: find.byType(HubPill)),
-          findsNothing,
-        );
-      }
-
+      expect(find.text('试一试'), findsNothing);
+      h.go(AppRoutes.practice);
+      await h.settle(24);
       await tester.tap(find.text('手写提问'));
       await h.settle(20);
       expect(h.location, AppRoutes.handwrite);
@@ -239,21 +236,31 @@ void main() {
       await h.finish();
     });
 
-    testWidgets('三个快捷入口同排等宽，位于学习卡下方', (tester) async {
+    testWidgets('三个入口都在练习主网格中，使用常规卡片而非底部长条', (tester) async {
       final h = AppHarness(tester);
       await h.start();
       await h.settle(20);
       Rect card(String label) => tester.getRect(
         find.ancestor(of: find.text(label), matching: find.byType(HubBlock)),
       );
-      final handwrite = card('手写提问');
-      final ask = card('问个问题');
-      final demo = card('试一试');
-      expect(ask.top, handwrite.top);
-      expect(demo.top, handwrite.top);
-      expect(ask.width, handwrite.width);
-      expect(demo.width, handwrite.width);
-      expect(handwrite.top, greaterThan(card('拍题问 AI').bottom));
+      expect(find.text('手写提问'), findsNothing);
+      expect(find.text('问一问'), findsNothing);
+      expect(find.text('试一试'), findsNothing);
+      h.go(AppRoutes.practice);
+      await h.settle(24);
+      for (final label in ['手写提问', '问一问', '试一试']) {
+        final rect = card(label);
+        expect(rect.height, greaterThanOrEqualTo(AppSizes.hubCellMinHeight));
+        expect(rect.width / rect.height, lessThan(3));
+        final block = tester.widget<HubBlock>(
+          find.ancestor(of: find.text(label), matching: find.byType(HubBlock)),
+        );
+        expect(block.inlineHeader, isFalse);
+      }
+      expect(
+        tester.widget<HubMosaic>(find.byType(HubMosaic)).shortcuts,
+        isEmpty,
+      );
       await h.finish();
     });
 
@@ -261,6 +268,8 @@ void main() {
       final h = AppHarness(tester);
       await h.start();
       await h.settle(20);
+      h.go(AppRoutes.practice);
+      await h.settle(24);
       await tester.tap(find.text('试一试'));
       await h.settle(30);
       expect(h.location, startsWith('${AppRoutes.home}/tutor/'));

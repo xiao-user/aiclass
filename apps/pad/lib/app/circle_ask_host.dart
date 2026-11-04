@@ -28,6 +28,7 @@ import '../shared/circle/circle_source.dart';
 import '../shared/data/skill_catalog.dart';
 import '../shared/history/conversation_store.dart';
 import 'router/app_routes.dart';
+import 'router/root_modal_observer.dart';
 
 /// 全局入口与冻结画面。圈选在独立层中完成，不把笔画交给原页面。
 class CircleAskHost extends ConsumerStatefulWidget {
@@ -76,6 +77,8 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
   bool get _allowed =>
       _path.isNotEmpty &&
       !_path.startsWith('/me/') &&
+      // 板书页有当前行求助；播放时不把全局圈选按钮压在解析纸面上。
+      !_path.startsWith('/home/explain/') &&
       _path != AppRoutes.onboarding &&
       _path != AppRoutes.capture;
 
@@ -461,6 +464,7 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
 
   @override
   Widget build(BuildContext context) {
+    final modalVisible = ref.watch(rootModalProvider);
     final captureAvailable =
         ref.watch(circleCaptureAvailableProvider).value == true;
     final l10n = context.l10n;
@@ -500,7 +504,11 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
                 ),
               ),
             ),
-            if (image == null && !_capturing && _allowed && captureAvailable)
+            if (image == null &&
+                !_capturing &&
+                _allowed &&
+                captureAvailable &&
+                !modalVisible)
               Align(
                 alignment: Alignment.centerRight,
                 child: Padding(
@@ -707,7 +715,7 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
                     label: context.l10n.circleReselect,
                     onPressed: _reselect,
                   ),
-                  AppButton.outline(
+                  AppButton.secondary(
                     label: context.l10n.commonRetry,
                     onPressed: () {
                       if (_lasso != null) unawaited(_read(_lasso!));

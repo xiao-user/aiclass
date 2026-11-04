@@ -251,7 +251,7 @@ class _ProblemList extends StatelessWidget {
             itemBuilder: (context, index) {
               if (index == count) {
                 return Align(
-                  child: AppButton.outline(
+                  child: AppButton.secondary(
                     onPressed: listing.loadingMore ? null : onMore,
                     label: listing.loadMoreFailed
                         ? l10n.devBankMoreFailed

@@ -57,10 +57,8 @@ void main() {
             final base = (edge.decoration as ShapeDecoration).shape;
             expect(base, roomy ? AppShapes.panel : AppShapes.control);
             expect(AppShapes.radiusOf(face), AppShapes.radiusOf(base));
-            expect(
-              (face as RoundedSuperellipseBorder).side.color,
-              (edge.decoration as ShapeDecoration).color,
-            );
+            // 整块不描边（03 第 2.7 节）：状态色只在底边（按压的厚度）上
+            expect((face as RoundedSuperellipseBorder).side, BorderSide.none);
             if (visual == OptionVisual.selected) {
               expect(
                 (edge.decoration as ShapeDecoration).color,
@@ -211,7 +209,7 @@ void main() {
       expect(find.text('继续'), findsOneWidget);
     });
 
-    testWidgets('答错用纠正语气（珊瑚橙），不是红', (tester) async {
+    testWidgets('答错用 Radix Red 浅底，通过语义和文案与危险操作区分', (tester) async {
       await tester.pumpWidget(bar(tone: AppTone.corrective));
       await tester.pump(const Duration(seconds: 2));
       final context = tester.element(find.byType(AppFeedbackBar));
@@ -226,7 +224,7 @@ void main() {
           .whereType<ShapeDecoration>()
           .first;
       expect(decoration.color, context.tone(AppTone.corrective).container);
-      expect(decoration.color, isNot(context.tone(AppTone.danger).container));
+      expect(decoration.color, context.tone(AppTone.danger).container);
     });
 
     testWidgets('"减少动态效果"时直接就位', (tester) async {

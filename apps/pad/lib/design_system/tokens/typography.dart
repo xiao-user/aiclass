@@ -29,6 +29,12 @@ abstract final class AppFontSizes {
 
 abstract final class AppTypography {
   static const fontFamily = 'MaoKenTangYuan';
+
+  /// 用户选定的板书阅读样例使用中性中文；iPad 沿用原生 PingFang，其他平台用既有回退。
+  static const readingFontFamily = 'PingFang SC';
+
+  /// 板书参考图的手写阅读字体，随 App 打包，缺字回退系统中文。
+  static const lessonFontFamily = 'LessonHandwriting';
   static const fontAsset = 'assets/fonts/mao_ken_tang_yuan_beta.ttf';
   static const fontFamilyFallback = [
     'PingFang SC',

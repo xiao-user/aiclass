@@ -23,7 +23,6 @@ class MistakeSubjectsPage extends ConsumerWidget {
     final l10n = context.l10n;
     return AppScaffold(
       title: Text(l10n.mistakesHubAll),
-      backgroundColor: context.colors.surfaceContainerLow,
       body: all.when(
         loading: () => const LoadingView(),
         error: (error, _) => ErrorView(message: l10n.errorMessage(error)),

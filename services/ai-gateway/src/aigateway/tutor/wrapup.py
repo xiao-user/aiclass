@@ -50,6 +50,8 @@ _MOVES = {
 INSTRUCTIONS = """\
 你是初中老师。学生刚刚在你的带领下做对了原题的最终答案，请为这次讲题收尾。
 你会看到：题目和最终答案、方法卡要点、学生真实的作答记录（含判定和命中的误解）、讲题中途你做过的事、你的诊断、帮助用量和对话。要做这几件事：
+参考 unverified 的作答判定只供带练，不据此断言学生错；诊断里的 suspected 不能说成已确认。
+原题做对不自动说明某条误解已纠正，repaired 也只代表本次相关验证。
 1. message：两三句话的收尾，直接说内容，不要"好的/恭喜/太棒了"这类开场：
    - 具体说出他这次做成了什么、在哪里绕了一下——只依据作答记录、诊断和对话，没有出错就肯定他的思路清楚，不要编造；
    - 有确认过的误解，就用他听得懂的话点破它（例如“你刚开始把‘绝对值最小’当成了‘数最小’”）；
@@ -213,7 +215,9 @@ async def _decide(agent: TutorAgent) -> WrapUp:
         method_points=tuple(script.summary.points),
         attempts=tuple(_attempt(agent, e) for e in agent.evidence if e.submitted),
         detours=_detours(agent),
-        diagnosis=agent.diagnosis_text() or "",
+        diagnosis=(agent.diagnosis_text() or "（无已确认诊断）")
+        + "；当前状态："
+        + "、".join(f"{d.get('misconception')}={d['status']}" for d in agent.current_diagnosis()),
         wrong_attempts=ledger.wrong_attempts,
         hints_used=ledger.hints_used,
         max_hint_level=ledger.max_hint_level,
@@ -236,7 +240,9 @@ def _attempt(agent: TutorAgent, evidence) -> tuple[str, str, str, str]:
     return (
         question[:80],
         shown[:100],
-        evidence.verdict,
+        f"{evidence.verdict}（来源 {evidence.source}；"
+        f"参考 {evidence.reference_assessment.status}/{evidence.reference_assessment.source}；"
+        f"客观证据 {evidence.objective}；有帮助 {evidence.assisted}）",
         misconception.description if misconception else "",
     )
 

@@ -11,6 +11,7 @@ SessionOutcome outcome({
   int wrongAttempts = 0,
 }) => SessionOutcome(
   solved: solved,
+  independenceEligible: true,
   hintsUsed: hintsUsed,
   maxHintLevel: maxHintLevel,
   wrongAttempts: wrongAttempts,

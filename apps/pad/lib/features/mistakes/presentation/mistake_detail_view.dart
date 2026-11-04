@@ -108,7 +108,16 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
     return ListView(
       padding: PageBody.paddingFor(context.windowSize),
       children: [
-        AppCard(child: ProblemView(problem: entry.problem, showImage: true)),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ProblemView(problem: entry.problem, showImage: true),
+              const SizedBox(height: AppSpacing.m),
+              ProblemExplainButton(problem: entry.problem),
+            ],
+          ),
+        ),
         const SizedBox(height: AppSpacing.l),
         Wrap(
           spacing: AppSpacing.s,
@@ -133,6 +142,7 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
                     : l10n.errorCauseLabel(entry.errorCause!),
                 icon: AppIcons.edit,
                 tone: AppTone.corrective,
+                subtle: true,
               ),
             ),
             TagChip(
@@ -147,6 +157,7 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
                   : entry.isDue(now)
                   ? AppTone.hint
                   : AppTone.neutral,
+              subtle: true,
             ),
           ],
         ),
@@ -381,7 +392,7 @@ class MistakeDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppContentScaffold(
+    return AppScaffold(
       title: Text(context.l10n.mistakesDetailTitle),
       body: PageBody(
         maxWidth: AppSizes.contentMedium,

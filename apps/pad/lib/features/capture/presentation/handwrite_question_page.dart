@@ -116,44 +116,54 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
     final busy = _working;
     return AppScaffold(
       title: Text(l10n.handwriteTitle),
+      background: const HandwritingBackground(),
       body: Stack(
         children: [
-          PageBody(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.handwriteHint, style: context.textStyles.bodyLarge),
-                const SizedBox(height: AppSpacing.m),
-                Expanded(
-                  child: ClipRSuperellipse(
-                    borderRadius: AppRadii.card,
-                    child: InkSurface(
-                      key: _canvasKey,
-                      controller: _ink,
-                      showGrid: false,
+          SafeArea(
+            top: false,
+            child: PageBody(
+              maxWidth: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: context.appColors.scratchPaper,
+                      shape: AppShapes.panel,
+                    ),
+                    child: ClipRSuperellipse(
+                      borderRadius: AppRadii.panel,
+                      child: InkSurface(
+                        key: _canvasKey,
+                        controller: _ink,
+                        showGrid: false,
+                        showPaper: false,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.l),
-                // 工具托盘在画布下面，和草稿纸共用同一个
-                Center(child: InkToolTray(controller: _ink)),
-              ],
+                  Positioned(
+                    left: AppSpacing.m,
+                    right: AppSpacing.m,
+                    bottom: AppSpacing.xl,
+                    child: Center(
+                      child: InkToolTray(
+                        controller: _ink,
+                        actions: [
+                          InkTrayAction(
+                            label: l10n.handwriteRecognize,
+                            icon: AppIcons.scanDocument,
+                            onPressed: busy ? null : _recognize,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           if (busy) BusyOverlay(message: l10n.captureProcessing),
         ],
-      ),
-      bottomBar: ListenableBuilder(
-        listenable: _ink,
-        builder: (context, _) => AppActionBar(
-          actions: [
-            AppButton.primary(
-              onPressed: busy || _ink.strokes.isEmpty ? null : _recognize,
-              icon: AppIcons.scanDocument,
-              label: l10n.handwriteRecognize,
-            ),
-          ],
-        ),
       ),
     );
   }

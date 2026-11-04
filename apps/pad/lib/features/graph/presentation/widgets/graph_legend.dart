@@ -12,7 +12,7 @@ class GraphLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return DecoratedBox(
-      decoration: const ShapeDecoration(
+      decoration: ShapeDecoration(
         color: HubPalette.panelFill,
         shape: AppShapes.card,
       ),

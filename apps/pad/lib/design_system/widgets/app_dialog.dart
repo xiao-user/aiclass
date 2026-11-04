@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_tone.dart';
 import '../forui/forui_overlays.dart';
+import '../layout/surface_scope.dart';
 import '../tokens.dart';
 import 'app_button.dart';
 
@@ -130,8 +131,10 @@ class AppDialogPanel extends StatelessWidget {
       animation: animation,
       semanticsLabel: title,
       constraints: BoxConstraints(maxWidth: maxWidth),
-      builder: (context, style) =>
-          Padding(padding: AppInsets.dialog, child: body),
+      builder: (context, style) => AppSurfaceScope(
+        level: AppSurfaceLevel.block,
+        child: Padding(padding: AppInsets.dialog, child: body),
+      ),
     );
   }
 }
@@ -211,7 +214,26 @@ Future<T?> showAppDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
+  Color? barrierColor,
 }) {
+  // 原生画布上的确认用真实颜色遮罩，避免 BackdropFilter 的合成范围受平台视图影响。
+  if (barrierColor != null) {
+    return showGeneralDialog<T>(
+      context: context,
+      // showGeneralDialog 默认挂根导航器，遮罩覆盖整个窗口。
+      barrierDismissible: barrierDismissible,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: barrierColor,
+      transitionDuration: context.motion(AppMotion.normal),
+      pageBuilder: (context, animation, secondaryAnimation) =>
+          _DialogRouteScope(
+            animation: animation,
+            child: Builder(builder: builder),
+          ),
+      transitionBuilder: (context, animation, secondaryAnimation, child) =>
+          child,
+    );
+  }
   return showFDialog<T>(
     context: context,
     // 和原来一样盖在整个 App 上（包括侧边导航栏），而不是只盖在当前分支的页面里
@@ -237,9 +259,11 @@ Future<bool> showAppConfirm({
   String? message,
   bool destructive = false,
   IconData? icon,
+  Color? barrierColor,
 }) async {
   final result = await showAppDialog<bool>(
     context: context,
+    barrierColor: barrierColor,
     builder: (context) => AppDialog(
       title: title,
       message: message,
@@ -313,25 +337,28 @@ class AppSheetSurface extends StatelessWidget {
       ),
       child: ClipRSuperellipse(
         borderRadius: AppRadii.sheet,
-        child: showDragHandle
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: AppSpacing.m),
-                  SizedBox(
-                    width: AppSizes.minTouchTarget,
-                    height: AppSpacing.xs,
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: scheme.outline,
-                        shape: AppShapes.pill,
+        child: AppSurfaceScope(
+          level: AppSurfaceLevel.block,
+          child: showDragHandle
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: AppSpacing.m),
+                    SizedBox(
+                      width: AppSizes.minTouchTarget,
+                      height: AppSpacing.xs,
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: scheme.outline,
+                          shape: AppShapes.pill,
+                        ),
                       ),
                     ),
-                  ),
-                  Flexible(child: child),
-                ],
-              )
-            : child,
+                    Flexible(child: child),
+                  ],
+                )
+              : child,
+        ),
       ),
     );
   }

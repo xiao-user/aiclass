@@ -29,10 +29,13 @@ enum PracticeOutcome {
     required bool solved,
     required int maxHintLevel,
     required int wrongAttempts,
+    bool independenceEligible = true,
   }) {
     if (!solved) return wrong;
     if (maxHintLevel >= 3) return tutored;
-    if (maxHintLevel > 0 || wrongAttempts > 0) return helped;
+    if (maxHintLevel > 0 || wrongAttempts > 0 || !independenceEligible) {
+      return helped;
+    }
     return independent;
   }
 

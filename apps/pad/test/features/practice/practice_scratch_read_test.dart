@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fake_ink_reader.dart';
+import '../../support/pad_actions.dart';
 
 /// 练习里的草稿纸识别和「带去讲题」（docs/product/features/practice.md、tutor.md「草稿纸识别」）。
 void main() {
@@ -72,7 +73,7 @@ void main() {
     await h.settle(20);
   }
 
-  Finder readButton() => find.widgetWithText(AppButton, '识别');
+  Finder readButton() => padAction('识别');
 
   testWidgets('填空 / 解答题：「识别」把草稿的最后一行放进作答框，「检查」亮起，学生点了才判分', (tester) async {
     reader.answer = InkReading('解：\$2x=4\$\n\$x=\\frac{1}{2}\$。');
@@ -151,7 +152,7 @@ void main() {
       await h.settle(10);
       if (isChoice(h)) {
         sawChoice = true;
-        expect(find.text('识别'), findsNothing, reason: '选择题第 ${i + 1} 题');
+        expect(padAction('识别'), findsNothing, reason: '选择题第 ${i + 1} 题');
       } else {
         sawText = true;
         expect(readButton(), findsOneWidget, reason: '打字题第 ${i + 1} 题');
@@ -170,7 +171,7 @@ void main() {
       await h.settle(10);
       await tester.tap(find.byType(AppFab));
       await h.settle(10);
-      expect(find.text('识别'), findsNothing, reason: '判分后第 ${i + 1} 题');
+      expect(padAction('识别'), findsNothing, reason: '判分后第 ${i + 1} 题');
       await collapse(h);
       // 最后一题的按钮是「看小结」
       final last = find.text('继续').evaluate().isEmpty;

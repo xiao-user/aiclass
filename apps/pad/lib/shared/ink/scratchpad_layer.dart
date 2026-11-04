@@ -175,121 +175,47 @@ class _ScratchpadLayerState extends ConsumerState<ScratchpadLayer>
     onAsk(strokes);
   }
 
-  /// 工具行里作用在草稿上的按钮（「识别」「当新题问」）：草稿空着、正在识别时不可点；
-  /// [labelled] 为假时只留图标（名字在提示和读屏里）。[reads] 是读草稿的那个（「识别」），识别时转圈；
-  /// 不读草稿的（「当新题问」）不转圈。
-  Widget _toolButton(
-    BuildContext context,
-    InkController controller, {
-    required bool labelled,
-    bool reads = false,
-    required String label,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    final l10n = context.l10n;
-    final busy = reads && _reading != null;
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final onPressed = _reading != null || controller.isEmpty ? null : onTap;
-        if (!labelled) {
-          return AppIconButton(
-            kind: AppIconButtonKind.tonal,
-            icon: icon,
-            tooltip: busy ? l10n.inkReadBusy : label,
-            onPressed: onPressed,
-          );
-        }
-        // 转圈时按钮里的字是透明的，读屏只会念「加载中」：换成说清楚在做什么的一句
-        return Semantics(
-          container: busy,
-          button: busy,
-          enabled: busy ? false : null,
-          label: busy ? l10n.inkReadBusy : null,
-          excludeSemantics: busy,
-          child: AppButton.secondary(
-            label: label,
-            icon: icon,
-            loading: busy,
-            onPressed: onPressed,
-          ),
-        );
-      },
-    );
-  }
-
-  /// 弹层最下面的工具行：「收起」在左下角（悬浮按钮原来的位置，收起就在手指刚点过的地方），
-  /// 工具托盘在剩下的宽度里居中，读草稿、用草稿的按钮在最右边。
-  ///
-  /// 托盘自己就有 528 dp 宽（检测到手写笔还要多一个开关），和两个带字的按钮挤一行放不下。
-  /// 所以窗口不到横屏宽度（[WindowSizeClass.expanded]）又有两个按钮时，按钮另起一行，在托盘上面、靠右：
-  /// 一整行都是它们，放得下字（再窄放不下 [Wrap] 会折行，不会溢出）。横屏里按钮和托盘一行；
-  /// 窄窗（compact）一律只留图标。
+  /// 纸面动作都放进共用托盘、紧邻清空；收起仍在左下角。
   Widget _toolRow(BuildContext context, InkController controller) {
     final l10n = context.l10n;
-    final windowSize = context.windowSize;
-    final actions = [widget.onRead, widget.onAsk].nonNulls.length;
-    final stacked = actions > 1 && !windowSize.atLeastExpanded;
-    final labelled = windowSize.atLeastMedium;
-
-    final collapse = AppButton.text(
-      label: l10n.commonCollapse,
-      icon: AppIcons.expandMore,
-      onPressed: () => widget.onOpenChanged(false),
-    );
-    final tray = Expanded(
-      child: Padding(
-        // 托盘被挤窄时也不贴着两边的按钮
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-        child: Center(
-          child: InkToolTray(
-            key: ObjectKey(controller),
-            controller: controller,
-          ),
-        ),
-      ),
-    );
-    final buttons = Wrap(
-      alignment: WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpacing.s,
-      runSpacing: AppSpacing.s,
-      children: [
-        if (widget.onRead != null)
-          _toolButton(
-            context,
-            controller,
-            labelled: labelled,
-            reads: true,
-            label: l10n.inkRead,
-            icon: AppIcons.scanDocument,
-            onTap: _read,
-          ),
-        if (widget.onAsk != null)
-          _toolButton(
-            context,
-            controller,
-            labelled: labelled,
-            label: l10n.inkAskNew,
-            icon: AppIcons.help,
-            onTap: _ask,
-          ),
-      ],
-    );
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.s),
-      child: stacked
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                buttons,
-                const SizedBox(height: AppSpacing.s),
-                Row(children: [collapse, tray]),
-              ],
-            )
-          : Row(children: [collapse, tray, buttons]),
+      child: Row(
+        children: [
+          AppButton.text(
+            label: l10n.commonCollapse,
+            icon: AppIcons.expandMore,
+            onPressed: () => widget.onOpenChanged(false),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              child: Center(
+                child: InkToolTray(
+                  key: ObjectKey(controller),
+                  controller: controller,
+                  actions: [
+                    if (widget.onRead != null)
+                      InkTrayAction(
+                        label: l10n.inkRead,
+                        icon: AppIcons.scanDocument,
+                        loading: _reading != null,
+                        loadingLabel: l10n.inkReadBusy,
+                        onPressed: _reading == null ? _read : null,
+                      ),
+                    if (widget.onAsk != null)
+                      InkTrayAction(
+                        label: l10n.inkAskNew,
+                        icon: AppIcons.help,
+                        onPressed: _reading == null ? _ask : null,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

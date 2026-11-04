@@ -143,6 +143,12 @@ final _pathParamFixtures =
             .create(loadDemoContent().problems.first.problem);
         return AppRoutes.conversation(session.id);
       },
+      '/home/explain/:sessionId': (container) async {
+        final session = await container
+            .read(tutorSessionRepositoryProvider)
+            .create(loadDemoContent().problems.first.problem);
+        return AppRoutes.explain(session.id);
+      },
       '/home/ask-session/:sessionId': (container) async {
         const id = 'text-scale-ask';
         final session = TutorSession(

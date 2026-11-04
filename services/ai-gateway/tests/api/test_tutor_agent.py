@@ -68,7 +68,11 @@ async def test_the_entry_answer_reaches_the_agent_with_the_misconception_it_reve
             decision(
                 "p2",
                 message="你选了 -5。先看看 -5 离原点有多远。",
-                diagnosis={"misconception": "m1", "status": "suspected"},
+                diagnosis={
+                    "misconception": "m1",
+                    "status": "suspected",
+                    "support_ids": ["practice-entry"],
+                },
             )
         ],
     )
@@ -125,9 +129,11 @@ async def test_the_steps_of_one_skill_share_one_row_on_the_process_page(settings
 
 
 async def test_a_verified_answer_shows_its_feedback_before_the_agent_speaks(settings):
+    lesson = plan(ABS_PLAN)
+    lesson["steps"][1].update(question="计算 2+3 的值。", on_correct="对，2+3=5。")
     app, model, _ = gateway(
         settings,
-        plans=[ABS_PLAN],
+        plans=[lesson],
         solve="b",
         decide=[
             decision("p2"),
@@ -139,12 +145,12 @@ async def test_a_verified_answer_shows_its_feedback_before_the_agent_speaks(sett
         events = await send(client, {"type": "number", "value": "5"})
     shown = blocks(events)
     assert [b["type"] for b in shown] == ["feedback", "text", "question"]
-    assert shown[0]["tone"] == "positive" and "|-5|=5" in shown[0]["markdown"]  # 备课写好的
+    assert shown[0]["tone"] == "positive" and "2+3=5" in shown[0]["markdown"]  # 备课写好的
     assert shown[2]["markdown"] == "回到原题：选出正确的选项。"
     assert completed(events)["awaiting"]["choices"][0] == {"key": "a", "text": "-5"}
     # Agent 知道学生已经看到了什么，不再重复对错
     text = prompt(model, 1)
-    assert "答题模块判定：correct" in text and "本轮已经显示：对，|-5|=5" in text
+    assert "答题模块判定：correct" in text and "本轮已经显示：对，2+3=5" in text
 
 
 async def test_only_the_answer_module_can_solve_the_original(settings):
@@ -293,8 +299,12 @@ async def test_the_agent_reads_free_text_on_a_teaching_checkpoint(settings):
                     "misconception": "m2",
                     "feedback": "八折不是便宜 80%。",
                 },
-                # Agent 的诊断可以和这一次错答命中的不同：它综合了全部证据，确认的诊断优先
-                diagnosis={"misconception": "m1", "status": "confirmed"},
+                # 可保留不同的解释假设，但模型阅读不能自行确认根因。
+                diagnosis={
+                    "misconception": "m1",
+                    "status": "suspected",
+                    "support_ids": ["answer:1"],
+                },
                 message="打八折是按标价的十分之八来卖。",
             ),
             decision(
@@ -319,19 +329,34 @@ async def test_the_agent_reads_free_text_on_a_teaching_checkpoint(settings):
         ("incorrect", "agent", "m2")
     ]
     assert agent.ledger.record("p1").attempts == 1 and agent.ledger.wrong_attempts == 1
-    assert agent.diagnosis_text() == "把八折用在了售价上，用 128×0.8 去算标价"
+    assert agent.diagnosis_text() is None
+    assert agent.current_diagnosis()[0]["status"] == "suspected"
+    assert "answer:1" in str(decide_requests(model)[1].messages[1].content)
     assert agent.error_cause() == "method"
 
 
-async def test_a_confirmed_misconception_becomes_the_outcome_diagnosis(settings):
+async def test_correct_final_does_not_confirm_an_unreviewed_diagnosis(settings):
     app, _, _ = gateway(
         settings,
         plans=[ABS_PLAN],
         solve="b",
         decide=[
-            decision("p2", diagnosis={"misconception": "m1", "status": "suspected"}),
             decision(
-                "final", move="verify", diagnosis={"misconception": "m1", "status": "confirmed"}
+                "p2",
+                diagnosis={
+                    "misconception": "m1",
+                    "status": "suspected",
+                    "support_ids": ["practice-entry"],
+                },
+            ),
+            decision(
+                "final",
+                move="verify",
+                diagnosis={
+                    "misconception": "m1",
+                    "status": "confirmed",
+                    "support_ids": ["answer:1"],
+                },
             ),
         ],
         wrapups=[{"message": "你把绝对值最小当成了数最小。", "variant": "offer"}],
@@ -344,7 +369,8 @@ async def test_a_confirmed_misconception_becomes_the_outcome_diagnosis(settings)
     shown = [b["type"] for b in blocks(solved)]
     assert shown[:2] == ["feedback", "text"] and "summary" in shown and "variant" in shown
     outcome = completed(done)["outcome"]
-    assert outcome["diagnosis"] == "把“绝对值最小”当成“数最小”"
+    assert "diagnosis" not in outcome
+    assert agent_of(app).diagnosis_admissions[-1]["reason"] == "reviewed_probe_required"
     assert outcome["suggestedErrorCause"] == "concept"
 
 
@@ -353,7 +379,7 @@ async def test_a_confirmed_misconception_becomes_the_outcome_diagnosis(settings)
 
 MICRO = {
     "phase": "strategy",
-    "question": "在数轴上，点 $3$ 到原点的距离是多少？",
+    "question": "$1+2$ 等于多少？",
     "answer": {"kind": "number", "value": "3"},
     "hints": ["从 0 数到 3", "数单位长度"],
     "on_correct": "对，距离是 3。",
@@ -609,7 +635,8 @@ async def test_without_a_light_model_the_fallback_route_still_teaches(settings):
         opening = await start(client, body(problem=SHIRT))
         assert blocks(opening)[-1]["markdown"] == "打八折是按标价的多少来卖？"
         right = await send(client, {"type": "choice", "key": "a"})
-        assert blocks(right)[0]["tone"] == "positive"
+        assert blocks(right)[0]["tone"] == "neutral"
+        assert "参考答案尚待核验" in blocks(right)[0]["markdown"]
         assert "系数" in blocks(right)[-1]["markdown"]  # 下一个没做过的检查点
         said = await send(client, {"type": "text", "text": "我觉得是零点八"})
         assert "用选项、数字来回答" in blocks(said)[0]["markdown"]
@@ -685,7 +712,8 @@ async def test_a_generated_choice_variant_reaches_the_client_with_its_options_on
         assert awaiting["kind"] == "choice"
         assert [(c["key"], c["text"]) for c in awaiting["choices"]] == shown
         done = await send(client, {"type": "choice", "key": "b"})
-    assert completed(done)["outcome"]["variantOutcome"]["correct"]
+    variant_outcome = completed(done)["outcome"]["variantOutcome"]
+    assert "correct" not in variant_outcome and not variant_outcome["evidenceEligible"]
 
 
 async def test_multi_part_finals_must_all_be_answered(settings):

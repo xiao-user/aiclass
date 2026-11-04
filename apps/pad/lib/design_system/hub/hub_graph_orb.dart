@@ -144,7 +144,7 @@ class _HubGraphOrbState extends State<HubGraphOrb>
   @override
   Widget build(BuildContext context) {
     final accent =
-        (widget.hue == HubHue.blue || widget.hue == HubHue.indigo
+        (widget.hue == HubHue.blue
             ? HubPalette.graphBadgeBlue
             : widget.hue?.fill) ??
         (widget.tone == AppTone.neutral
@@ -439,14 +439,16 @@ class _OrbArt {
 
   /// 把整体不透明度乘进所有带渐变的画笔：Skia 和 Impeller 都把画笔颜色的透明度当作渐变的系数。
   void applyOpacity(double opacity) {
-    final all = Color.fromRGBO(0, 0, 0, opacity);
+    final all = AppPalette.black.withValues(alpha: opacity);
     glow.color = all;
     shellFill.color = all;
     rimStroke.color = all;
     coreFill.color = all;
     starFill.color = all;
     for (var i = 0; i < light.length; i++) {
-      light[i].color = Color.fromRGBO(0, 0, 0, _innerLight[i].$2 * opacity);
+      light[i].color = AppPalette.black.withValues(
+        alpha: _innerLight[i].$2 * opacity,
+      );
     }
   }
 

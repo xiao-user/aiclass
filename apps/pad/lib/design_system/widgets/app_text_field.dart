@@ -3,12 +3,17 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../forui/superellipse_input_border.dart';
-import '../layout/content_scaffold.dart';
+import '../layout/surface_scope.dart';
 import '../tokens.dart';
 
-/// 统一的输入框：白底 + 细边框，聚焦时品牌蓝粗边框（输入框必须一眼看出来）。
+/// 统一的输入框：填充式，**不描边**（03 第 2.7 节）。
 ///
-/// 外观来自主题；多行输入用 [maxLines] / [minLines]。页面里不直接用 `TextField` / `FTextField`。
+/// 底色取所在层的下一层——放在块里是嵌入层，直接放在画布上是块层——所以永远比周围
+/// 深（或浅）一档，一眼看得出来；聚焦时是 2 dp 品牌蓝焦点环（可达性例外），
+/// 出错时是纠正浅底加红色提示文字。
+/// [composer]：放在带练输入条的胶囊里，自己不画底。
+///
+/// 多行输入用 [maxLines] / [minLines]。页面里不直接用 `TextField` / `FTextField`。
 class AppTextField extends StatelessWidget {
   const AppTextField({
     super.key,
@@ -63,42 +68,67 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FTextField(
-      style: composer || AppSoftSurfaceScope.of(context)
-          ? context.theme.textFieldStyles.lg.copyWith(
-              color: FVariants(
-                AppSoftSurfaceScope.of(context)
-                    ? Theme.of(context).colorScheme.surfaceContainerLowest
-                    : Colors.transparent,
-                variants: const {},
-              ),
-              border: FVariants(
-                const SuperellipseInputBorder(
-                  borderRadius: AppRadii.pill,
-                  borderSide: BorderSide.none,
+    final scheme = Theme.of(context).colorScheme;
+    final fill = composer ? AppPalette.transparent : context.nestedFill;
+    final radius = composer ? AppRadii.pill : AppRadii.control;
+    SuperellipseInputBorder border([Color? ring]) => SuperellipseInputBorder(
+      borderRadius: radius,
+      borderSide: ring == null
+          ? BorderSide.none
+          : BorderSide(color: ring, width: AppSizes.borderStrong),
+    );
+    final base = composer || !compact
+        ? context.theme.textFieldStyles.lg
+        : context.theme.textFieldStyles.md;
+    final style = base.copyWith(
+      color:
+          FVariants<
+            FTextFieldVariantConstraint,
+            FTextFieldVariant,
+            Color?,
+            Delta
+          >(
+            fill,
+            variants: {
+              [FTextFieldVariantConstraint.disabled]: context.theme.colors
+                  .disable(fill),
+              if (!composer)
+                [FTextFieldVariantConstraint.error]: scheme.errorContainer,
+            },
+          ),
+      border:
+          FVariants<
+            FTextFieldVariantConstraint,
+            FTextFieldVariant,
+            InputBorder,
+            Delta
+          >(
+            border(),
+            variants: {
+              [FTextFieldVariantConstraint.focused]: border(scheme.primary),
+              [
+                FTextFieldVariantConstraint.error.and(
+                  FTextFieldVariantConstraint.focused,
                 ),
-                variants: {
-                  [
-                    FTextFieldVariantConstraint.focused,
-                  ]: SuperellipseInputBorder(
-                    borderRadius: AppRadii.pill,
-                    borderSide: BorderSide(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                },
+              ]: border(
+                scheme.error,
               ),
-              constraints: const BoxConstraints(
-                minHeight: AppSizes.buttonLarge,
-              ),
-              contentPadding: const EdgeInsetsGeometryDelta.value(
-                EdgeInsets.symmetric(
-                  horizontal: AppSpacing.l,
-                  vertical: AppSpacing.m,
-                ),
+            },
+          ),
+      constraints: composer
+          ? const BoxConstraints(minHeight: AppSizes.buttonLarge)
+          : null,
+      contentPadding: composer
+          ? const EdgeInsetsGeometryDelta.value(
+              EdgeInsets.symmetric(
+                horizontal: AppSpacing.l,
+                vertical: AppSpacing.m,
               ),
             )
-          : const FTextFieldStyleDelta.context(),
+          : null,
+    );
+    return FTextField(
+      style: style,
       control: FTextFieldControl.managed(
         controller: controller,
         onChange: onChanged == null ? null : (value) => onChanged!(value.text),

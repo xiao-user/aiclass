@@ -19,6 +19,16 @@ import '../../support/app_harness.dart';
 
 /// 由测试手动推送事件的讲题服务：这里只关心页面，AI 不回话。
 class _ScriptedTutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => sendInput(
+    sessionId: sessionId,
+    input: const StudentInput.command(command: TutorCommand.showExplanation),
+  );
+
   var events = StreamController<TutorEvent>();
 
   Stream<TutorEvent> _next() =>

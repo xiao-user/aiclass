@@ -1,7 +1,7 @@
 """带练测试的共用件：题目、教研分析（备课结果）、Agent 决定、带脚本假模型的网关。
 
 脚本假模型按系统指令里的关键词分流，各技能各拿各的回复：
-备课 PLAN_KEY、独立解题 SOLVE_KEY、回合决策 DECIDE_KEY、提示 HINT_KEY、收尾 WRAPUP_KEY、文字核对 CHECK_KEY。
+备课 PLAN_KEY、独立解题 SOLVE_KEY、回合决策 DECIDE_KEY、提示 HINT_KEY、收尾 WRAPUP_KEY、文字核对 CHECK_KEY、板书讲解 EXPLAIN_KEY。
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ DECIDE_KEY = "一对一带一个学生"
 HINT_KEY = "点了「给我提示」"
 WRAPUP_KEY = "为这次讲题收尾"
 CHECK_KEY = "核对学生对这一问的回答"
+EXPLAIN_KEY = "在黑板前"
 
 DISCOUNT = {
     "id": "demo-discount",
@@ -242,6 +243,7 @@ def gateway(
     hints=(),
     wrapups=(),
     checks=(),
+    explains=(),
     plans=(),
     solve: str | None = None,
     light: bool = True,
@@ -254,6 +256,9 @@ def gateway(
             HINT_KEY: _replies(hints, lambda h: json.dumps({"hint": h}, ensure_ascii=False)),
             WRAPUP_KEY: _replies(wrapups, lambda w: json.dumps(w, ensure_ascii=False)),
             CHECK_KEY: _replies(checks, lambda c: json.dumps(c, ensure_ascii=False)),
+            EXPLAIN_KEY: _replies(
+                explains, lambda e: e if isinstance(e, str) else json.dumps(e, ensure_ascii=False)
+            ),
         },
         name="test:light",
     )

@@ -5,6 +5,21 @@ import 'enums.dart';
 part 'student_profile.freezed.dart';
 part 'student_profile.g.dart';
 
+enum StudentAvatar {
+  boyBlue,
+  girlSage,
+  boySand,
+  girlLilac;
+
+  /// 保留旧存储值；旧款按对应人物归到当前两张用户提供的头像。
+  StudentAvatar get canonical => switch (this) {
+    boyBlue || boySand => boyBlue,
+    girlSage || girlLilac => girlSage,
+  };
+
+  static const choices = [boyBlue, girlSage];
+}
+
 @freezed
 abstract class StudentProfile with _$StudentProfile {
   const factory StudentProfile({
@@ -13,6 +28,10 @@ abstract class StudentProfile with _$StudentProfile {
     required Grade grade,
     required TextbookEdition textbook,
     required DateTime createdAt,
+    @Default('') String className,
+    @JsonKey(unknownEnumValue: StudentAvatar.boyBlue)
+    @Default(StudentAvatar.boyBlue)
+    StudentAvatar avatar,
   }) = _StudentProfile;
 
   const StudentProfile._();

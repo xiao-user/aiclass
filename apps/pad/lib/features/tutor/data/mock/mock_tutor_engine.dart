@@ -100,6 +100,36 @@ class MockTutorEngine {
   int _variantHintsUsed = 0;
   bool _mainSolved = false;
   bool _adaptiveTeaching = false;
+  bool _helpKnown = true;
+  final _sentHelp =
+      <String, ({bool variant, int level, int step, bool hintRequest})>{};
+  int _initialHelp = 0;
+
+  void markHelpUnknown() => _helpKnown = false;
+
+  void _retainSentHelp() {
+    final main = _sentHelp.values.where((e) => !e.variant);
+    final variant = _sentHelp.values.where((e) => e.variant);
+    _hintsUsed = math.max(_hintsUsed, _initialHelp + main.length);
+    _variantHintsUsed = math.max(_variantHintsUsed, variant.length);
+    for (final e in _sentHelp.values) {
+      if (e.variant) {
+        _variantHintLevel = math.max(_variantHintLevel, e.level);
+      } else {
+        _maxHintLevel = math.max(_maxHintLevel, e.level);
+      }
+      if (e.hintRequest && e.variant == _inVariant && e.step == _stepIndex) {
+        _hintLevel = math.max(_hintLevel, e.level);
+      }
+    }
+  }
+
+  /// 卡住了怎么办（与网关一致，docs/product/features/tutor.md）：连续答错几次（答对清零）、
+  /// 上次询问时累计答错几次、现在摆着的是不是那道询问、完整讲解是不是已经给过。
+  int _consecutiveWrong = 0;
+  int _wrongAtCheckIn = 0;
+  bool _checkInPending = false;
+  bool _fullSolutionShown = false;
 
   /// 做对过的脚本步骤（按先后）；讲题进度只看它，不看当前在哪个阶段。
   List<String> _passed = const [];
@@ -125,6 +155,7 @@ class MockTutorEngine {
     final attempt = context.initialAttempt;
     _hintsUsed = math.max(context.practiceHintsUsed, attempt?.hintsUsed ?? 0);
     _maxHintLevel = _hintsUsed;
+    _initialHelp = _hintsUsed;
     StudentInput? input;
     if (attempt != null) {
       input = switch (attempt.kind) {
@@ -141,7 +172,10 @@ class MockTutorEngine {
           _stepIndex = script.steps.length - 1;
           return;
         }
-        if (attempt.reportedCorrect != null) _wrongAttempts = 1;
+        if (attempt.reportedCorrect != null) {
+          _wrongAttempts = 1;
+          _consecutiveWrong = 1;
+        }
         // 与网关一致：练习里的错答按原题最终一问的常见错误找误解
         _noteMisconception(_mistakeFor(last, input));
       }
@@ -165,6 +199,10 @@ class MockTutorEngine {
       _plan(status: '正在看题…', blocks: [...script.intro, ..._step.ask]);
 
   TurnPlan plan(StudentInput input, {OpenAnswerJudgment? judgment}) {
+    // 看板书不是讲题里的一次输入：不改任何教学状态，也不受“询问中”“已完成”的影响
+    if (input case CommandInput(command: TutorCommand.showExplanation)) {
+      return _onShowExplanation();
+    }
     if (_completed) {
       // 结束之后再收到输入：阶段保持"已完成"，没有新的结果（与网关一致）。
       return _plan(
@@ -172,6 +210,13 @@ class MockTutorEngine {
         blocks: [_feedback(FeedbackTone.neutral, '这道题已经讲完啦。可以回到首页，再拍一道题试试。')],
         phase: TutorPhase.completed,
       );
+    }
+    if (_checkInPending) {
+      final offered = _checkInChoices().map((c) => c.key);
+      if (input case ChoiceInput(:final key) when offered.contains(key)) {
+        return _onCheckIn(key);
+      }
+      _checkInPending = false; // 没选询问的选项而是继续做：当作「我再试试」，这个输入照常处理
     }
     return switch (input) {
       HintRequestInput() => _onHintRequest(),
@@ -207,6 +252,29 @@ class MockTutorEngine {
       activity: activity.copyWith(state: 'completed'),
     );
     for (final block in plan.blocks) {
+      final level = block is HintBlock
+          ? block.level
+          : block is BeatBlock && !_completed
+          ? 4
+          : block is FeedbackBlock && block.tone == FeedbackTone.corrective ||
+                block is TextBlock &&
+                    plan.turnId != '$sessionId-t1' &&
+                    !_mainSolved &&
+                    !_completed
+          ? 1
+          : 0;
+      if (level > 0) {
+        _sentHelp.putIfAbsent(
+          block.id,
+          () => (
+            variant: _inVariant,
+            level: level,
+            step: _stepIndex,
+            hintRequest: block is HintBlock,
+          ),
+        );
+        _retainSentHelp();
+      }
       final text = _streamableText(block);
       if (text == null) {
         await _wait(timing.blockGap);
@@ -252,6 +320,24 @@ class MockTutorEngine {
 
   TurnPlan _onAnswer(StudentInput input, OpenAnswerJudgment? judgment) {
     final step = _step;
+    if (_inVariant && script.variantAnswerStatus != 'verified') {
+      _variantCorrect = null;
+      _variantAnswerCorrect = null;
+      return _complete([
+        _feedback(FeedbackTone.neutral, '这道同类题的答案还不能确认，这次先不判分，之后请老师核对。'),
+      ]);
+    }
+    if (script.canSolve &&
+        !_inVariant &&
+        step.phase == TutorPhase.answer &&
+        script.answerStatus != 'verified') {
+      return _plan(
+        status: '正在核对…',
+        blocks: [
+          _feedback(FeedbackTone.neutral, '这道题的答案还不能确认，可以先讨论思路；最终结果建议请老师核对。'),
+        ],
+      );
+    }
     if (step.accept is! AnyAnswer && step.accept is! TextAnswer) {
       judgment = null;
     }
@@ -299,6 +385,7 @@ class MockTutorEngine {
       _variantAttempts++;
     } else {
       _wrongAttempts++;
+      _consecutiveWrong++;
     }
 
     final targeted = _mistakeFor(step, input);
@@ -323,10 +410,95 @@ class MockTutorEngine {
         _feedback(FeedbackTone.neutral, '没关系，先看看这道同类题的讲解，之后再独立试一次。'),
       ]);
     }
+    if (!_inVariant && _stuck) return _askCheckIn(blocks);
     if (_attemptsInStep >= 2 && _hintLevel == 0) {
       blocks.add(_feedback(FeedbackTone.neutral, '卡住了也没关系，可以点下面的「给我提示」。'));
     }
     return _plan(status: '正在检查你的这一步…', blocks: blocks);
+  }
+
+  // ---------------------------------------------------------------- 卡住了怎么办
+
+  static const _stuckLimit = 5;
+  static const _retry = 'retry';
+  static const _explain = 'explain';
+  static const _stop = 'stop';
+
+  /// 连续答错到了上限，而且距上次询问又答错了这么多次：停下来问他。
+  bool get _stuck =>
+      _consecutiveWrong >= _stuckLimit &&
+      _wrongAttempts - _wrongAtCheckIn >= _stuckLimit;
+
+  /// 完整讲解（第 4 级提示）进选项的条件：连续答错数达到家长设的"先试几次"，没给过。
+  bool get _canExplain =>
+      !_fullSolutionShown &&
+      _consecutiveWrong >= policy.attemptsRequiredForFullSolution;
+
+  List<InputChoice> _checkInChoices() => [
+    const InputChoice(key: _retry, text: '我再试试'),
+    if (_canExplain) const InputChoice(key: _explain, text: '看这道题的完整讲解'),
+    const InputChoice(key: _stop, text: '今天先到这里'),
+  ];
+
+  TurnPlan _askCheckIn(List<Object> prelude) {
+    _checkInPending = true;
+    _wrongAtCheckIn = _wrongAttempts;
+    return _plan(
+      status: '正在思考…',
+      blocks: [
+        ...prelude,
+        {'type': 'text', 'markdown': '连着几次都没对，这道题确实不好做，别着急，我们先停一下。'},
+        {'type': 'question', 'markdown': '你想怎么办？'},
+      ],
+      awaiting: AwaitingInput(
+        kind: AwaitingKind.choice,
+        choices: _checkInChoices(),
+      ),
+    );
+  }
+
+  TurnPlan _onCheckIn(String key) {
+    _checkInPending = false;
+    switch (key) {
+      case _stop:
+        final summary = script.summary;
+        return _complete([
+          _feedback(
+            FeedbackTone.neutral,
+            '好的，今天先到这里。这道题的答案和方法放在下面，过几天再回来看，会比今天顺。',
+          ),
+          if (summary.finalAnswer != null)
+            {'type': 'text', 'markdown': '这道题的答案：${summary.finalAnswer}'},
+          ...summary.extra,
+          {'type': 'summary', 'title': summary.title, 'points': summary.points},
+        ]);
+      case _explain:
+        // 直接给原题最终核对的完整讲解（第 4 级提示），回到最终核对，答案仍要他自己写
+        _stepIndex = script.steps.length - 1;
+        _resetStep();
+        _hintLevel = HintPolicy.maxLevel;
+        _lastHintAt = clock.now();
+        _hintsUsed++;
+        _maxHintLevel = HintPolicy.maxLevel;
+        _fullSolutionShown = true;
+        final hints = _step.hints;
+        return _plan(
+          status: '正在准备讲解…',
+          blocks: [
+            _feedback(FeedbackTone.neutral, '好的，这道题的完整讲解放在下面。看完以后，请你把答案自己写出来：'),
+            {
+              'type': 'hint',
+              'level': HintPolicy.maxLevel,
+              'markdown': hints.isEmpty
+                  ? '想一想这一步和题目里哪个条件有关。'
+                  : hints[math.min(HintPolicy.maxLevel, hints.length) - 1],
+            },
+            ..._step.ask,
+          ],
+        );
+      default:
+        return _onCommand(TutorCommand.rephrase);
+    }
   }
 
   TurnPlan _onCorrect() {
@@ -346,6 +518,7 @@ class MockTutorEngine {
         _feedback(FeedbackTone.positive, '同类题也做对了！'),
       ]);
     }
+    _consecutiveWrong = 0;
     if (!_passed.contains(step.id)) _passed = [..._passed, step.id];
     if (_stepIndex < script.steps.length - 1) {
       _stepIndex++;
@@ -466,7 +639,110 @@ class MockTutorEngine {
         return _complete([
           _feedback(FeedbackTone.neutral, '好的，今天先到这里。这道同类题之后再练。'),
         ]);
+      case TutorCommand.showExplanation:
+        return _onShowExplanation();
     }
+  }
+
+  /// 可从题目直接看板书，不把观看行为算作作答或完成。
+  /// 模拟服务没有模型：脚本里写了板就照着放，没写就用和网关降级一样的朴素板。
+  TurnPlan _onShowExplanation() {
+    const status = '正在备课板书…';
+    final beats = script.explanation ?? _explanationBeats();
+    return _plan(
+      status: status,
+      blocks: beats.isEmpty
+          ? [_feedback(FeedbackTone.neutral, '这道题的完整讲解暂时没准备好。')]
+          : [
+              for (final beat in beats) {'type': 'beat', ...beat},
+            ],
+      phase: _completed ? TutorPhase.completed : null,
+    );
+  }
+
+  /// 降级的板（和网关 `fallback_beats` 一样）：每一问一张解题卡，完整解答按句拆成拍，最后是结论。
+  List<Map<String, dynamic>> _explanationBeats() {
+    if (!script.canSolve) return const [];
+    // 自适应教学补的核对问（verify-original）是 answer 阶段，但没有解答可讲，不进板
+    final finals = script.steps.where(
+      (s) => s.phase == TutorPhase.answer && s.id != 'verify-original',
+    );
+    if (finals.isEmpty) return const [];
+    final beats = <Map<String, dynamic>>[];
+    var number = 0;
+    for (final step in [
+      ...script.steps.where((s) => s.phase != TutorPhase.answer),
+      ...finals,
+    ]) {
+      final solution = step.hints.isNotEmpty
+          ? step.hints.last
+          : _textOf(step.onCorrect);
+      final pieces = _pieces(solution);
+      if (pieces.isEmpty) continue;
+      number++;
+      for (var j = 0; j < pieces.length; j++) {
+        final line = 'f$number-$j';
+        beats.add({
+          'say': pieces[j],
+          'acts': [
+            if (j == 0)
+              {
+                'do': 'card',
+                'card': 'f$number',
+                'kind': 'step',
+                'title': '第 $number 步',
+              },
+            {'do': 'write', 'line': line, 'kind': 'text', 'content': pieces[j]},
+            {'do': 'highlight', 'line': line},
+          ],
+        });
+      }
+    }
+    final answer = script.summary.finalAnswer;
+    if (beats.length > _maxBeats - 1) {
+      beats.removeRange(_maxBeats - 1, beats.length);
+    }
+    if (answer != null && answer.isNotEmpty) {
+      beats.add({
+        'say': answer.length <= 60 ? '所以，$answer。' : '所以，最终的答案就在这一行。',
+        'acts': [
+          {'do': 'card', 'card': 'end-c', 'kind': 'result', 'title': '结论'},
+          {'do': 'write', 'line': 'end-l', 'kind': 'text', 'content': answer},
+          {'do': 'circle', 'line': 'end-l'},
+        ],
+      });
+    }
+    return beats;
+  }
+
+  static const _maxBeats = 24;
+  static const _maxSay = 90;
+  static final _sentence = RegExp(r'[^。；！？\n]+[。；！？]?');
+
+  static String _textOf(List<Map<String, dynamic>> blocks) => blocks
+      .map((b) => b['markdown'])
+      .whereType<String>()
+      .where((text) => text.isNotEmpty)
+      .join('\n')
+      .trim();
+
+  /// 一段解答拆成一拍一句；太长的句子在逗号处再拆，实在没有逗号就整句留着（和网关 `_pieces` 一样）。
+  static List<String> _pieces(String text) {
+    final out = <String>[];
+    for (final found in _sentence.allMatches(text)) {
+      var sentence = found.group(0)!.trim();
+      while (sentence.length > _maxSay) {
+        final cut = math.max(
+          sentence.lastIndexOf('，', _maxSay - 1),
+          sentence.lastIndexOf(',', _maxSay - 1),
+        );
+        if (cut <= 0) break;
+        out.add(sentence.substring(0, cut + 1));
+        sentence = sentence.substring(cut + 1).trim();
+      }
+      if (sentence.isNotEmpty) out.add(sentence);
+    }
+    return out;
   }
 
   /// 记下当前的教学状态，返回把状态恢复到此刻的函数。
@@ -491,6 +767,10 @@ class MockTutorEngine {
     final mainSolved = _mainSolved;
     final passed = _passed;
     final misconceptionHits = _misconceptionHits;
+    final consecutiveWrong = _consecutiveWrong;
+    final wrongAtCheckIn = _wrongAtCheckIn;
+    final checkInPending = _checkInPending;
+    final fullSolutionShown = _fullSolutionShown;
     return () {
       _stepIndex = stepIndex;
       _inVariant = inVariant;
@@ -511,6 +791,11 @@ class MockTutorEngine {
       _mainSolved = mainSolved;
       _passed = passed;
       _misconceptionHits = misconceptionHits;
+      _consecutiveWrong = consecutiveWrong;
+      _wrongAtCheckIn = wrongAtCheckIn;
+      _checkInPending = checkInPending;
+      _fullSolutionShown = fullSolutionShown;
+      _retainSentHelp();
     };
   }
 
@@ -575,7 +860,18 @@ class MockTutorEngine {
       awaiting: const AwaitingInput(),
       outcome: SessionOutcome(
         solved: _mainSolved,
-        evidenceEligible: _mainSolved,
+        // 与网关一致：解出了，或答错过（没解出来又一次都没试的说明不了什么）
+        evidenceEligible:
+            script.answerStatus == 'verified' &&
+            (_mainSolved || _wrongAttempts > 0),
+        independenceEligible:
+            _helpKnown &&
+            script.answerStatus == 'verified' &&
+            _mainSolved &&
+            _maxHintLevel == 0 &&
+            _wrongAttempts == 0,
+        answerStatus: script.answerStatus,
+        answerSource: 'demo_script',
         hintsUsed: _hintsUsed,
         maxHintLevel: _maxHintLevel,
         wrongAttempts: _wrongAttempts,
@@ -623,6 +919,14 @@ class MockTutorEngine {
       hintsUsed: _variantHintsUsed,
       maxHintLevel: _variantHintLevel,
       wrongAttempts: _variantAttempts,
+      evidenceEligible: script.variantAnswerStatus == 'verified',
+      independenceEligible:
+          _helpKnown &&
+          script.variantAnswerStatus == 'verified' &&
+          _variantAnswerCorrect == true &&
+          _variantHintLevel == 0 &&
+          _variantAttempts == 0,
+      answerStatus: script.variantAnswerStatus,
       finalAnswer: label,
       methodPoints: points.isEmpty ? script.summary.points : points,
     );

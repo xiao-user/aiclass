@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../shared/widgets/problem_view.dart';
+import '../../../tutor/tutor.dart';
 import '../../domain/capture_models.dart';
 
 /// 识别结果卡：拍题讲题页右边对话区的第一条（capture.md「识别结果卡」）。
@@ -16,6 +17,8 @@ class RecognitionCard extends StatelessWidget {
     required this.saved,
     required this.onEdit,
     required this.onSave,
+    this.sessionId,
+    this.explainEnabled = true,
   });
 
   final RecognizedProblem recognized;
@@ -24,6 +27,8 @@ class RecognitionCard extends StatelessWidget {
   final bool saved;
   final VoidCallback onEdit;
   final VoidCallback onSave;
+  final String? sessionId;
+  final bool explainEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -75,11 +80,24 @@ class RecognitionCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.m),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: AppButton.outline(
-                  onPressed: saved ? null : onSave,
-                  size: AppButtonSize.small,
-                  icon: saved ? AppIcons.check : AppIcons.bookmark,
-                  label: saved ? l10n.solveSavedMistake : l10n.solveSaveMistake,
+                child: Wrap(
+                  spacing: AppSpacing.s,
+                  runSpacing: AppSpacing.s,
+                  children: [
+                    ProblemExplainButton(
+                      problem: problem,
+                      sessionId: sessionId,
+                      enabled: explainEnabled,
+                    ),
+                    AppButton.secondary(
+                      onPressed: saved ? null : onSave,
+                      size: AppButtonSize.small,
+                      icon: saved ? AppIcons.check : AppIcons.bookmark,
+                      label: saved
+                          ? l10n.solveSavedMistake
+                          : l10n.solveSaveMistake,
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -20,19 +20,20 @@ extension KpStatusStyle on KpStatus {
   AppTone get tone => switch (this) {
     KpStatus.notStarted => AppTone.neutral,
     KpStatus.learning => AppTone.brand,
-    KpStatus.solid || KpStatus.mastered => AppTone.success,
+    KpStatus.solid => AppTone.confident,
+    KpStatus.mastered => AppTone.success,
     KpStatus.dueReview => AppTone.hint,
     KpStatus.stuck => AppTone.corrective,
   };
 
   /// 在枢纽页上用的色相（章节块）。
   HubHue get hue => switch (this) {
-    KpStatus.notStarted => HubHue.indigo,
+    KpStatus.notStarted => HubHue.gray,
     KpStatus.learning => HubHue.blue,
-    KpStatus.solid => HubHue.cyan,
-    KpStatus.mastered => HubHue.emerald,
+    KpStatus.solid => HubHue.mint,
+    KpStatus.mastered => HubHue.green,
     KpStatus.dueReview => HubHue.amber,
-    KpStatus.stuck => HubHue.coral,
+    KpStatus.stuck => HubHue.red,
   };
 
   IconData get icon => switch (this) {

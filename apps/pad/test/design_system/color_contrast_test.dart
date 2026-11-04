@@ -38,11 +38,22 @@ void main() {
             greaterThanOrEqualTo(_text),
             reason: '$tone: onContainer / container',
           );
+          // 淡底（AI 输出里按类型分的块，Radix 2 阶）上的文字和图标同样要读得清
+          expect(
+            contrast(t.onContainer, t.subtle),
+            greaterThanOrEqualTo(_text),
+            reason: '$tone: onContainer / subtle（淡底）',
+          );
           if (tone != AppTone.brand) {
             expect(
               contrast(t.accent, t.container),
               greaterThanOrEqualTo(_graphic),
               reason: '$tone: accent / container',
+            );
+            expect(
+              contrast(t.accent, t.subtle),
+              greaterThanOrEqualTo(_graphic),
+              reason: '$tone: accent / subtle（淡底）',
             );
           }
         }
@@ -82,16 +93,17 @@ void main() {
         }
       });
 
-      test('非品牌文字按钮和描边按钮放在页面底、卡片底上 ≥ 4.5', () {
+      test('非品牌文字按钮放在页面底、画布、块、嵌入层上 ≥ 4.5', () {
         final surfaces = {
           'surface': scheme.surface,
-          'surfaceContainerLowest': scheme.surfaceContainerLowest,
-          'surfaceContainerLow': scheme.surfaceContainerLow,
+          'canvas': colors.canvas,
+          'block': colors.block,
+          'inset': colors.inset,
         };
         for (final tone in AppTone.values) {
           // 用户指定品牌按钮使用鲜亮主题蓝；精确色值由按钮组件测试覆盖。
           if (tone == AppTone.brand) continue;
-          for (final kind in [AppButtonKind.text, AppButtonKind.outlined]) {
+          for (final kind in [AppButtonKind.text]) {
             final (_, foreground) = AppButtonStyles.colorsOf(
               scheme: scheme,
               colors: colors,
@@ -116,16 +128,18 @@ void main() {
             scheme.onSurfaceVariant,
             scheme.surface,
           ),
-          'onSurfaceVariant / surfaceContainerLow（输入框底）': (
+          'onSurface / 画布': (scheme.onSurface, colors.canvas),
+          'onSurface / 块': (scheme.onSurface, colors.block),
+          'onSurface / 嵌入': (scheme.onSurface, colors.inset),
+          'onSurfaceVariant / 画布': (scheme.onSurfaceVariant, colors.canvas),
+          'onSurfaceVariant / 块（卡片底）': (scheme.onSurfaceVariant, colors.block),
+          'onSurfaceVariant / 嵌入（输入框底）': (
             scheme.onSurfaceVariant,
-            scheme.surfaceContainerLow,
+            colors.inset,
           ),
-          'onSurfaceVariant / surfaceContainerLowest（卡片底）': (
-            scheme.onSurfaceVariant,
-            scheme.surfaceContainerLowest,
-          ),
-          'aiBadge / 卡片底': (colors.aiBadge, scheme.surfaceContainerLowest),
-          'aiBadge / 页面底': (colors.aiBadge, scheme.surface),
+          'aiBadge / 块': (colors.aiBadge, colors.block),
+          'aiBadge / 嵌入': (colors.aiBadge, colors.inset),
+          'aiBadge / 画布': (colors.aiBadge, colors.canvas),
           'onStudentBubble / studentBubble': (
             colors.onStudentBubble,
             colors.studentBubble,
@@ -163,11 +177,53 @@ void main() {
         }
       });
 
-      test('描边和分隔的可见度', () {
+      test('焦点环的可见度（描边只剩焦点环和内容线）', () {
+        // 品牌蓝是用户指定的鲜亮主题蓝：浅色下落在白 / 浅灰块上只有 2.1～2.4:1，
+        // 作为明确例外记录（03 第 2.1 节）；2 dp 的粗环加上输入框聚焦时的底色变化一起
+        // 承担可见度。这里只守一个下限，免得有人把品牌色换得更浅。深色下仍要 ≥ 3:1
+        final ringFloor = brightness == Brightness.light ? 2.0 : _graphic;
         expect(
-          contrast(scheme.outline, scheme.surface),
-          greaterThanOrEqualTo(_graphic),
-          reason: 'outline（描边按钮、输入框边）',
+          contrast(scheme.primary, colors.block),
+          greaterThanOrEqualTo(ringFloor),
+          reason: '品牌蓝焦点环 / 块',
+        );
+        expect(
+          contrast(scheme.primary, colors.inset),
+          greaterThanOrEqualTo(ringFloor),
+          reason: '品牌蓝焦点环 / 嵌入',
+        );
+        // 内容线（函数图坐标框、取景框、进度里"跳过"的那一段）画在纸面 / 块上：≥ 3:1
+        for (final (name, background) in [
+          ('纸面', scheme.surface),
+          ('块', colors.block),
+        ]) {
+          expect(
+            contrast(scheme.outline, background),
+            greaterThanOrEqualTo(_graphic),
+            reason: 'outline（内容线）/ $name',
+          );
+        }
+        // 画布比块深一档（层才分得开，上面的相邻层检查），所以直接画在画布上的状态图形
+        // 在浅色下是 2.9:1，作为明确例外记录（03 第 2.7 节）；这里守住下限
+        expect(
+          contrast(scheme.outline, colors.canvas),
+          greaterThanOrEqualTo(2.8),
+          reason: 'outline（内容线）/ 画布',
+        );
+      });
+
+      // 没有线，层要靠底色分得开：相邻两层的明度比 ≥ 1.1:1（03 第 2.7 节）
+      test('画布 / 块 / 嵌入：相邻两层分得开', () {
+        const layerGap = 1.1;
+        expect(
+          contrast(colors.canvas, colors.block),
+          greaterThanOrEqualTo(layerGap),
+          reason: '画布 / 块',
+        );
+        expect(
+          contrast(colors.block, colors.inset),
+          greaterThanOrEqualTo(layerGap),
+          reason: '块 / 嵌入',
         );
       });
     });

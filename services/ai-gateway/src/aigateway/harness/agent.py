@@ -81,7 +81,10 @@ class Emit:
 
 @dataclass(frozen=True)
 class Reserve:
-    """新的回滚点：之后失败就回到这个检查点（只能是没有推进业务的状态，例如用过的编号）。"""
+    """新的回滚点：只保留不可撤回的执行事实（用过的编号、准备交付的副作用）。
+
+    领域负责构造它；不得夹带尚未提交的决策、判分等可回滚状态。
+    """
 
     checkpoint: dict
 
@@ -122,7 +125,10 @@ class Agent(Protocol):
     def restore(self, checkpoint: dict) -> None: ...
     def execute(self, run: RunContext) -> AsyncIterator[Signal]: ...
     def verify(self, result: dict, checkpoint: dict, completed: bool) -> bool:
-        """提交前核对结果和检查点是否一致（领域规则）；不一致这一轮不提交。"""
+        """提交前核对结果和检查点是否一致（领域规则）；不一致这一轮不提交。
+
+        领域也可实现 verify_transition(before, result, after, completed)；Runner 优先采用它。
+        """
         ...
 
 
@@ -177,7 +183,19 @@ class AgentRunner:
                             records.append(event.record())
                         yield event
                     elif isinstance(signal, Finish):
-                        if not agent.verify(signal.result, signal.checkpoint, signal.completed):
+                        # 可选领域转移核验；起点不随 Reserve 推进，旧 Agent 继续沿用 verify。
+                        verify_transition = getattr(agent, "verify_transition", None)
+                        valid = (
+                            verify_transition(
+                                deepcopy(checkpoint),
+                                signal.result,
+                                signal.checkpoint,
+                                signal.completed,
+                            )
+                            if verify_transition is not None
+                            else agent.verify(signal.result, signal.checkpoint, signal.completed)
+                        )
+                        if not valid:
                             raise ResultRejected("domain result verification failed")
                         event = RuntimeEvent(
                             "completed" if signal.completed else "waiting", deepcopy(signal.result)

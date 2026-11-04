@@ -95,7 +95,10 @@ class TutorService:
                 return
         await live.acquire()
         try:
-            async with aclosing(self._events(live, "start", request.to_wire())) as events:
+            payload = request.to_wire()
+            if request.mode == "tutor":
+                payload.pop("mode", None)  # 兼容已有开场事件的幂等负载。
+            async with aclosing(self._events(live, "start", payload)) as events:
                 async for event in events:
                     yield event
         finally:

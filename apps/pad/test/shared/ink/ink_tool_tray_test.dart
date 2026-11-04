@@ -23,7 +23,11 @@ void main() {
 
   tearDown(() => controller.dispose());
 
-  Future<void> pump(WidgetTester tester, {InkController? ink}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    InkController? ink,
+    List<InkTrayAction> actions = const [],
+  }) async {
     tester.view
       ..physicalSize = const Size(1000, 400)
       ..devicePixelRatio = 1;
@@ -40,7 +44,9 @@ void main() {
             ...AppDesignScope.localizationsDelegates,
           ],
           builder: (context, c) => AppDesignScope(child: c!),
-          home: Center(child: InkToolTray(controller: ink ?? controller)),
+          home: Center(
+            child: InkToolTray(controller: ink ?? controller, actions: actions),
+          ),
         ),
       ),
     );
@@ -71,6 +77,51 @@ void main() {
       c.commitStroke('s${c.strokes.length}', const [InkPoint(40, 40, 0.5)]);
 
   group('初始', () {
+    testWidgets('识别、当新题问与清空统一为圆形浅底图标按钮', (tester) async {
+      await pump(
+        tester,
+        actions: [
+          InkTrayAction(
+            label: '识别',
+            icon: AppIcons.scanDocument,
+            onPressed: () {},
+          ),
+          InkTrayAction(label: '当新题问', icon: AppIcons.help, onPressed: () {}),
+        ],
+      );
+      commit(controller);
+      await tester.pump();
+      Color? fill(String label) {
+        final target = find.byWidgetPredicate(
+          (w) => w is AppTrayButton && w.tooltip == label,
+        );
+        expect(
+          tester.getSize(target),
+          const Size.square(AppSizes.minTouchTarget),
+        );
+        final circle = find.descendant(
+          of: target,
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration is ShapeDecoration &&
+                (w.decoration as ShapeDecoration).shape is CircleBorder,
+          ),
+        );
+        expect(
+          tester.getSize(circle),
+          const Size.square(AppSizes.toolTrayButton),
+        );
+        expect(find.text(label), findsNothing);
+        return (tester.widget<DecoratedBox>(circle).decoration
+                as ShapeDecoration)
+            .color;
+      }
+
+      expect(fill('识别'), fill('清空'));
+      expect(fill('当新题问'), fill('清空'));
+    });
+
     testWidgets('三件工具：笔、铅笔、橡皮，笔选中；三种笔色，黑色选中', (tester) async {
       await pump(tester);
       expect(find.byType(AppTrayTool), findsNWidgets(3));

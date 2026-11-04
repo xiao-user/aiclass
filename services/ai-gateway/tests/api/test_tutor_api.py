@@ -50,15 +50,15 @@ async def test_bank_problem_streams_protocol_events(offline_app):
     assert done["progress"] == {"done": 0, "total": 4}
 
 
-async def test_answers_get_feedback_right_away_with_the_tone_the_client_sounds(offline_app):
+async def test_unverified_references_get_neutral_feedback_before_continuing(offline_app):
     async with client_for(offline_app) as client:
         await client.post("/v1/tutor/sessions", json=start_body())
         wrong = await turn(client, "s1", {"type": "choice", "key": "a"})
         feedback = blocks(wrong)[0]
-        assert feedback["type"] == "feedback" and feedback["tone"] == "corrective"
+        assert feedback["type"] == "feedback" and feedback["tone"] == "neutral"
         assert completed(wrong)["awaiting"]["kind"] == "choice"  # 还在这一问
         right = await turn(client, "s1", {"type": "choice", "key": "b"})
-        assert blocks(right)[0]["tone"] == "positive"
+        assert blocks(right)[0]["tone"] == "neutral"
         assert completed(right)["progress"] == {"done": 1, "total": 4}
         # 没有模型：降级路线问下一个没做过的检查点
         assert completed(right)["awaiting"]["kind"] == "number"
@@ -80,7 +80,7 @@ async def test_a_whole_lesson_to_the_variant_and_its_outcome(offline_app):
         done = await turn(client, "s1", {"type": "number", "value": "200"})
         outcome = completed(done)["outcome"]
         assert outcome["solved"] and outcome["evidenceEligible"]
-        assert outcome["wrongAttempts"] == 1 and outcome["variantCorrect"] is True
+        assert outcome["wrongAttempts"] == 0 and outcome["variantCorrect"] is True
         assert outcome["finalAnswer"] == "标价是 120 元"
         assert outcome["variantOutcome"]["correct"] is True
         after = await turn(client, "s1", {"type": "number", "value": "1"})
@@ -159,9 +159,9 @@ async def test_a_cancelled_turn_does_not_take_effect(offline_app):
                     await service.cancel("s1")
         assert not any(e.event == "turn_completed" for e in events)
         agent = service.session("s1")
-        assert agent.ledger.hints_used == 1  # 没看完的提示不算用过
+        assert agent.ledger.hints_used == 2  # 发送边界已过，取消不能证明没看到。
         retry = [e async for e in service.send("s1", HintRequestInput(level=2), "h2")]
-        assert retry[-1].event == "turn_completed" and service.session("s1").ledger.hints_used == 2
+        assert retry[-1].event == "turn_completed" and service.session("s1").ledger.hints_used == 3
     finally:
         client_label.reset(token)
 
@@ -266,5 +266,7 @@ async def test_two_sessions_run_side_by_side(offline_app):
             turn(client, "a", {"type": "choice", "key": "b"}),
             turn(client, "b", {"type": "choice", "key": "a"}),
         )
-    assert blocks(a)[0]["tone"] == "positive" and blocks(b)[0]["tone"] == "corrective"
+    assert blocks(a)[0]["tone"] == blocks(b)[0]["tone"] == "neutral"
+    assert "可以继续" in blocks(a)[0]["markdown"]
+    assert "与当前参考不同" in blocks(b)[0]["markdown"]
     assert NumberInput(value="1").type == "number"

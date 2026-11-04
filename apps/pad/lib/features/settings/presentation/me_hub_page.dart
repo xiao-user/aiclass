@@ -8,6 +8,7 @@ import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/profile_repository.dart';
 import '../../../shared/eye_care/eye_care_controller.dart';
+import '../../../shared/widgets/student_avatar.dart';
 import 'profile_dialog.dart';
 
 /// 我的（枢纽页，docs/product/features/settings.md、06-hub-style.md 第 4.5 节）：
@@ -33,7 +34,7 @@ class MeHubPage extends ConsumerWidget {
                 ? null
                 : HubHeroBlock(
                     art: const HubIllustration(asset: HubAssets.me),
-                    hue: HubHue.cyan,
+                    hue: HubHue.mint,
                     tag: HubPill(
                       icon: AppIcons.learn,
                       label:
@@ -41,9 +42,7 @@ class MeHubPage extends ConsumerWidget {
                     ),
                     title: profile.nickname,
                     body: l10n.homeTodayMinutes(minutes),
-                    ring: AppAvatar(
-                      initial: profile.nickname.characters.firstOrNull,
-                    ),
+                    ring: StudentAvatarView(avatar: profile.avatar),
                     semanticsLabel:
                         '${profile.nickname}，${l10n.settingsEditProfile}',
                     onTap: () => showEditProfileDialog(context, ref),
@@ -77,7 +76,7 @@ class MeHubPage extends ConsumerWidget {
                 ),
               ),
               HubBlock(
-                hue: HubHue.rose,
+                hue: HubHue.orange,
                 backgroundArt: ArtSlots.meParent,
                 icon: AppIcons.family,
                 title: l10n.parentTitle,

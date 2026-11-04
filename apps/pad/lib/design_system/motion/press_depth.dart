@@ -121,9 +121,6 @@ class _PressDepthState extends State<PressDepth>
   }
 }
 
-/// 比 [base] 深一档的颜色：给 [PressDepth] 做底边。浅色（浅底的按钮）压得轻一些。
-Color edgeOf(Color base) {
-  final hsl = HSLColor.fromColor(base);
-  final drop = hsl.lightness > 0.7 ? 0.10 : 0.14;
-  return hsl.withLightness((hsl.lightness - drop).clamp(0.0, 1.0)).toColor();
-}
+/// 底边由同一色板的中性阴影混合，保留按钮原色；品牌按钮显式使用 Blue 10。
+Color edgeOf(Color base) =>
+    Color.alphaBlend(AppPalette.black.withValues(alpha: 0.18), base);

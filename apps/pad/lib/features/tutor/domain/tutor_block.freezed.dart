@@ -60,6 +60,10 @@ TutorBlock _$TutorBlockFromJson(
           return NextStepBlock.fromJson(
             json
           );
+                case 'beat':
+          return BeatBlock.fromJson(
+            json
+          );
         
           default:
             return UnsupportedBlock.fromJson(
@@ -151,7 +155,7 @@ extension TutorBlockPatterns on TutorBlock {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( TextBlock value)?  text,TResult Function( MathBlock value)?  math,TResult Function( StepsBlock value)?  steps,TResult Function( QuestionBlock value)?  question,TResult Function( HintBlock value)?  hint,TResult Function( FeedbackBlock value)?  feedback,TResult Function( FunctionPlotBlock value)?  functionPlot,TResult Function( InteractiveBlock value)?  interactive,TResult Function( SummaryBlock value)?  summary,TResult Function( VariantBlock value)?  variant,TResult Function( NextStepBlock value)?  nextStep,TResult Function( UnsupportedBlock value)?  unsupported,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( TextBlock value)?  text,TResult Function( MathBlock value)?  math,TResult Function( StepsBlock value)?  steps,TResult Function( QuestionBlock value)?  question,TResult Function( HintBlock value)?  hint,TResult Function( FeedbackBlock value)?  feedback,TResult Function( FunctionPlotBlock value)?  functionPlot,TResult Function( InteractiveBlock value)?  interactive,TResult Function( SummaryBlock value)?  summary,TResult Function( VariantBlock value)?  variant,TResult Function( NextStepBlock value)?  nextStep,TResult Function( BeatBlock value)?  beat,TResult Function( UnsupportedBlock value)?  unsupported,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case TextBlock() when text != null:
@@ -165,7 +169,8 @@ return functionPlot(_that);case InteractiveBlock() when interactive != null:
 return interactive(_that);case SummaryBlock() when summary != null:
 return summary(_that);case VariantBlock() when variant != null:
 return variant(_that);case NextStepBlock() when nextStep != null:
-return nextStep(_that);case UnsupportedBlock() when unsupported != null:
+return nextStep(_that);case BeatBlock() when beat != null:
+return beat(_that);case UnsupportedBlock() when unsupported != null:
 return unsupported(_that);case _:
   return orElse();
 
@@ -184,7 +189,7 @@ return unsupported(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( TextBlock value)  text,required TResult Function( MathBlock value)  math,required TResult Function( StepsBlock value)  steps,required TResult Function( QuestionBlock value)  question,required TResult Function( HintBlock value)  hint,required TResult Function( FeedbackBlock value)  feedback,required TResult Function( FunctionPlotBlock value)  functionPlot,required TResult Function( InteractiveBlock value)  interactive,required TResult Function( SummaryBlock value)  summary,required TResult Function( VariantBlock value)  variant,required TResult Function( NextStepBlock value)  nextStep,required TResult Function( UnsupportedBlock value)  unsupported,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( TextBlock value)  text,required TResult Function( MathBlock value)  math,required TResult Function( StepsBlock value)  steps,required TResult Function( QuestionBlock value)  question,required TResult Function( HintBlock value)  hint,required TResult Function( FeedbackBlock value)  feedback,required TResult Function( FunctionPlotBlock value)  functionPlot,required TResult Function( InteractiveBlock value)  interactive,required TResult Function( SummaryBlock value)  summary,required TResult Function( VariantBlock value)  variant,required TResult Function( NextStepBlock value)  nextStep,required TResult Function( BeatBlock value)  beat,required TResult Function( UnsupportedBlock value)  unsupported,}){
 final _that = this;
 switch (_that) {
 case TextBlock():
@@ -198,7 +203,8 @@ return functionPlot(_that);case InteractiveBlock():
 return interactive(_that);case SummaryBlock():
 return summary(_that);case VariantBlock():
 return variant(_that);case NextStepBlock():
-return nextStep(_that);case UnsupportedBlock():
+return nextStep(_that);case BeatBlock():
+return beat(_that);case UnsupportedBlock():
 return unsupported(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -213,7 +219,7 @@ return unsupported(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( TextBlock value)?  text,TResult? Function( MathBlock value)?  math,TResult? Function( StepsBlock value)?  steps,TResult? Function( QuestionBlock value)?  question,TResult? Function( HintBlock value)?  hint,TResult? Function( FeedbackBlock value)?  feedback,TResult? Function( FunctionPlotBlock value)?  functionPlot,TResult? Function( InteractiveBlock value)?  interactive,TResult? Function( SummaryBlock value)?  summary,TResult? Function( VariantBlock value)?  variant,TResult? Function( NextStepBlock value)?  nextStep,TResult? Function( UnsupportedBlock value)?  unsupported,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( TextBlock value)?  text,TResult? Function( MathBlock value)?  math,TResult? Function( StepsBlock value)?  steps,TResult? Function( QuestionBlock value)?  question,TResult? Function( HintBlock value)?  hint,TResult? Function( FeedbackBlock value)?  feedback,TResult? Function( FunctionPlotBlock value)?  functionPlot,TResult? Function( InteractiveBlock value)?  interactive,TResult? Function( SummaryBlock value)?  summary,TResult? Function( VariantBlock value)?  variant,TResult? Function( NextStepBlock value)?  nextStep,TResult? Function( BeatBlock value)?  beat,TResult? Function( UnsupportedBlock value)?  unsupported,}){
 final _that = this;
 switch (_that) {
 case TextBlock() when text != null:
@@ -227,7 +233,8 @@ return functionPlot(_that);case InteractiveBlock() when interactive != null:
 return interactive(_that);case SummaryBlock() when summary != null:
 return summary(_that);case VariantBlock() when variant != null:
 return variant(_that);case NextStepBlock() when nextStep != null:
-return nextStep(_that);case UnsupportedBlock() when unsupported != null:
+return nextStep(_that);case BeatBlock() when beat != null:
+return beat(_that);case UnsupportedBlock() when unsupported != null:
 return unsupported(_that);case _:
   return null;
 
@@ -245,7 +252,7 @@ return unsupported(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String id,  String markdown)?  text,TResult Function( String id,  String latex)?  math,TResult Function( String id,  String? title,  List<String> items)?  steps,TResult Function( String id,  String markdown)?  question,TResult Function( String id,  int level,  String markdown)?  hint,TResult Function( String id,  FeedbackTone tone,  String markdown)?  feedback,TResult Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)?  functionPlot,TResult Function( String id,  String html,  double height,  String? title)?  interactive,TResult Function( String id,  String title,  List<String> points)?  summary,TResult Function( String id,  Problem problem)?  variant,TResult Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)?  nextStep,TResult Function( String id)?  unsupported,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String id,  String markdown)?  text,TResult Function( String id,  String latex)?  math,TResult Function( String id,  String? title,  List<String> items)?  steps,TResult Function( String id,  String markdown)?  question,TResult Function( String id,  int level,  String markdown)?  hint,TResult Function( String id,  FeedbackTone tone,  String markdown)?  feedback,TResult Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)?  functionPlot,TResult Function( String id,  String html,  double height,  String? title)?  interactive,TResult Function( String id,  String title,  List<String> points)?  summary,TResult Function( String id,  Problem problem)?  variant,TResult Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)?  nextStep,TResult Function( String id,  String say,  List<BoardAct> acts)?  beat,TResult Function( String id)?  unsupported,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case TextBlock() when text != null:
 return text(_that.id,_that.markdown);case MathBlock() when math != null:
@@ -258,7 +265,8 @@ return functionPlot(_that.id,_that.series,_that.xMin,_that.xMax,_that.yMin,_that
 return interactive(_that.id,_that.html,_that.height,_that.title);case SummaryBlock() when summary != null:
 return summary(_that.id,_that.title,_that.points);case VariantBlock() when variant != null:
 return variant(_that.id,_that.problem);case NextStepBlock() when nextStep != null:
-return nextStep(_that.id,_that.action,_that.knowledgePointId,_that.skillId,_that.problem);case UnsupportedBlock() when unsupported != null:
+return nextStep(_that.id,_that.action,_that.knowledgePointId,_that.skillId,_that.problem);case BeatBlock() when beat != null:
+return beat(_that.id,_that.say,_that.acts);case UnsupportedBlock() when unsupported != null:
 return unsupported(_that.id);case _:
   return orElse();
 
@@ -277,7 +285,7 @@ return unsupported(_that.id);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String id,  String markdown)  text,required TResult Function( String id,  String latex)  math,required TResult Function( String id,  String? title,  List<String> items)  steps,required TResult Function( String id,  String markdown)  question,required TResult Function( String id,  int level,  String markdown)  hint,required TResult Function( String id,  FeedbackTone tone,  String markdown)  feedback,required TResult Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)  functionPlot,required TResult Function( String id,  String html,  double height,  String? title)  interactive,required TResult Function( String id,  String title,  List<String> points)  summary,required TResult Function( String id,  Problem problem)  variant,required TResult Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)  nextStep,required TResult Function( String id)  unsupported,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String id,  String markdown)  text,required TResult Function( String id,  String latex)  math,required TResult Function( String id,  String? title,  List<String> items)  steps,required TResult Function( String id,  String markdown)  question,required TResult Function( String id,  int level,  String markdown)  hint,required TResult Function( String id,  FeedbackTone tone,  String markdown)  feedback,required TResult Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)  functionPlot,required TResult Function( String id,  String html,  double height,  String? title)  interactive,required TResult Function( String id,  String title,  List<String> points)  summary,required TResult Function( String id,  Problem problem)  variant,required TResult Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)  nextStep,required TResult Function( String id,  String say,  List<BoardAct> acts)  beat,required TResult Function( String id)  unsupported,}) {final _that = this;
 switch (_that) {
 case TextBlock():
 return text(_that.id,_that.markdown);case MathBlock():
@@ -290,7 +298,8 @@ return functionPlot(_that.id,_that.series,_that.xMin,_that.xMax,_that.yMin,_that
 return interactive(_that.id,_that.html,_that.height,_that.title);case SummaryBlock():
 return summary(_that.id,_that.title,_that.points);case VariantBlock():
 return variant(_that.id,_that.problem);case NextStepBlock():
-return nextStep(_that.id,_that.action,_that.knowledgePointId,_that.skillId,_that.problem);case UnsupportedBlock():
+return nextStep(_that.id,_that.action,_that.knowledgePointId,_that.skillId,_that.problem);case BeatBlock():
+return beat(_that.id,_that.say,_that.acts);case UnsupportedBlock():
 return unsupported(_that.id);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -305,7 +314,7 @@ return unsupported(_that.id);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String id,  String markdown)?  text,TResult? Function( String id,  String latex)?  math,TResult? Function( String id,  String? title,  List<String> items)?  steps,TResult? Function( String id,  String markdown)?  question,TResult? Function( String id,  int level,  String markdown)?  hint,TResult? Function( String id,  FeedbackTone tone,  String markdown)?  feedback,TResult? Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)?  functionPlot,TResult? Function( String id,  String html,  double height,  String? title)?  interactive,TResult? Function( String id,  String title,  List<String> points)?  summary,TResult? Function( String id,  Problem problem)?  variant,TResult? Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)?  nextStep,TResult? Function( String id)?  unsupported,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String id,  String markdown)?  text,TResult? Function( String id,  String latex)?  math,TResult? Function( String id,  String? title,  List<String> items)?  steps,TResult? Function( String id,  String markdown)?  question,TResult? Function( String id,  int level,  String markdown)?  hint,TResult? Function( String id,  FeedbackTone tone,  String markdown)?  feedback,TResult? Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)?  functionPlot,TResult? Function( String id,  String html,  double height,  String? title)?  interactive,TResult? Function( String id,  String title,  List<String> points)?  summary,TResult? Function( String id,  Problem problem)?  variant,TResult? Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)?  nextStep,TResult? Function( String id,  String say,  List<BoardAct> acts)?  beat,TResult? Function( String id)?  unsupported,}) {final _that = this;
 switch (_that) {
 case TextBlock() when text != null:
 return text(_that.id,_that.markdown);case MathBlock() when math != null:
@@ -318,7 +327,8 @@ return functionPlot(_that.id,_that.series,_that.xMin,_that.xMax,_that.yMin,_that
 return interactive(_that.id,_that.html,_that.height,_that.title);case SummaryBlock() when summary != null:
 return summary(_that.id,_that.title,_that.points);case VariantBlock() when variant != null:
 return variant(_that.id,_that.problem);case NextStepBlock() when nextStep != null:
-return nextStep(_that.id,_that.action,_that.knowledgePointId,_that.skillId,_that.problem);case UnsupportedBlock() when unsupported != null:
+return nextStep(_that.id,_that.action,_that.knowledgePointId,_that.skillId,_that.problem);case BeatBlock() when beat != null:
+return beat(_that.id,_that.say,_that.acts);case UnsupportedBlock() when unsupported != null:
 return unsupported(_that.id);case _:
   return null;
 
@@ -1252,6 +1262,91 @@ $ProblemCopyWith<$Res>? get problem {
 /// @nodoc
 @JsonSerializable()
 
+class BeatBlock implements TutorBlock {
+  const BeatBlock({required this.id, required this.say,  List<BoardAct> acts = const <BoardAct>[],  String? $type}): _acts = acts,$type = $type ?? 'beat';
+  factory BeatBlock.fromJson(Map<String, dynamic> json) => _$BeatBlockFromJson(json);
+
+@override final  String id;
+ final  String say;
+ final  List<BoardAct> _acts;
+@JsonKey() List<BoardAct> get acts {
+  if (_acts is EqualUnmodifiableListView) return _acts;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_acts);
+}
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of TutorBlock
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BeatBlockCopyWith<BeatBlock> get copyWith => _$BeatBlockCopyWithImpl<BeatBlock>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$BeatBlockToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BeatBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.say, say) || other.say == say)&&const DeepCollectionEquality().equals(other.acts, _acts));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,say,const DeepCollectionEquality().hash(_acts));
+}
+
+@override
+String toString() {
+    return 'TutorBlock.beat(id: $id, say: $say, acts: $acts)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BeatBlockCopyWith<$Res> implements $TutorBlockCopyWith<$Res> {
+  factory $BeatBlockCopyWith(BeatBlock value, $Res Function(BeatBlock) _then) = _$BeatBlockCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String say, List<BoardAct> acts
+});
+
+
+
+
+}
+/// @nodoc
+class _$BeatBlockCopyWithImpl<$Res>
+    implements $BeatBlockCopyWith<$Res> {
+  _$BeatBlockCopyWithImpl(this._self, this._then);
+
+  final BeatBlock _self;
+  final $Res Function(BeatBlock) _then;
+
+/// Create a copy of TutorBlock
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? say = null,Object? acts = null,}) {
+  return _then(BeatBlock(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,say: null == say ? _self.say : say // ignore: cast_nullable_to_non_nullable
+as String,acts: null == acts ? _self._acts : acts // ignore: cast_nullable_to_non_nullable
+as List<BoardAct>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
 class UnsupportedBlock implements TutorBlock {
   const UnsupportedBlock({this.id = '',  String? $type}): $type = $type ?? 'unsupported';
   factory UnsupportedBlock.fromJson(Map<String, dynamic> json) => _$UnsupportedBlockFromJson(json);
@@ -1318,6 +1413,300 @@ class _$UnsupportedBlockCopyWithImpl<$Res>
   return _then(UnsupportedBlock(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$BoardAct {
+
+@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) BoardActKind get act; int get at;/// card：卡片编号。
+ String? get card;/// card：given / method / step / result；write：text / formula。
+ String? get kind; String? get title;/// write：新行的编号；highlight / underline / circle：要标的行。
+ String? get line; String? get content;
+/// Create a copy of BoardAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BoardActCopyWith<BoardAct> get copyWith => _$BoardActCopyWithImpl<BoardAct>(this as BoardAct, _$identity);
+
+  /// Serializes this BoardAct to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as BoardAct;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BoardAct&&(identical(other.act, _this.act) || other.act == _this.act)&&(identical(other.at, _this.at) || other.at == _this.at)&&(identical(other.card, _this.card) || other.card == _this.card)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.line, _this.line) || other.line == _this.line)&&(identical(other.content, _this.content) || other.content == _this.content));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as BoardAct;
+  return Object.hash(runtimeType,_this.act,_this.at,_this.card,_this.kind,_this.title,_this.line,_this.content);
+}
+
+@override
+String toString() {
+  final _this = this as BoardAct;
+  return 'BoardAct(act: ${_this.act}, at: ${_this.at}, card: ${_this.card}, kind: ${_this.kind}, title: ${_this.title}, line: ${_this.line}, content: ${_this.content})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BoardActCopyWith<$Res>  {
+  factory $BoardActCopyWith(BoardAct value, $Res Function(BoardAct) _then) = _$BoardActCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) BoardActKind act, int at, String? card, String? kind, String? title, String? line, String? content
+});
+
+
+
+
+}
+/// @nodoc
+class _$BoardActCopyWithImpl<$Res>
+    implements $BoardActCopyWith<$Res> {
+  _$BoardActCopyWithImpl(this._self, this._then);
+
+  final BoardAct _self;
+  final $Res Function(BoardAct) _then;
+
+/// Create a copy of BoardAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? act = null,Object? at = null,Object? card = freezed,Object? kind = freezed,Object? title = freezed,Object? line = freezed,Object? content = freezed,}) {
+  return _then(BoardAct(
+act: null == act ? _self.act : act // ignore: cast_nullable_to_non_nullable
+as BoardActKind,at: null == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
+as int,card: freezed == card ? _self.card : card // ignore: cast_nullable_to_non_nullable
+as String?,kind: freezed == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as String?,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String?,line: freezed == line ? _self.line : line // ignore: cast_nullable_to_non_nullable
+as String?,content: freezed == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [BoardAct].
+extension BoardActPatterns on BoardAct {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _BoardAct value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _BoardAct() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _BoardAct value)  $default,){
+final _that = this;
+switch (_that) {
+case _BoardAct():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _BoardAct value)?  $default,){
+final _that = this;
+switch (_that) {
+case _BoardAct() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown)  BoardActKind act,  int at,  String? card,  String? kind,  String? title,  String? line,  String? content)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _BoardAct() when $default != null:
+return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,_that.content);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown)  BoardActKind act,  int at,  String? card,  String? kind,  String? title,  String? line,  String? content)  $default,) {final _that = this;
+switch (_that) {
+case _BoardAct():
+return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,_that.content);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown)  BoardActKind act,  int at,  String? card,  String? kind,  String? title,  String? line,  String? content)?  $default,) {final _that = this;
+switch (_that) {
+case _BoardAct() when $default != null:
+return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,_that.content);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _BoardAct implements BoardAct {
+  const _BoardAct({@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) this.act = BoardActKind.unknown, this.at = 0, this.card, this.kind, this.title, this.line, this.content});
+  factory _BoardAct.fromJson(Map<String, dynamic> json) => _$BoardActFromJson(json);
+
+@override@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) final  BoardActKind act;
+@override@JsonKey() final  int at;
+/// card：卡片编号。
+@override final  String? card;
+/// card：given / method / step / result；write：text / formula。
+@override final  String? kind;
+@override final  String? title;
+/// write：新行的编号；highlight / underline / circle：要标的行。
+@override final  String? line;
+@override final  String? content;
+
+/// Create a copy of BoardAct
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BoardActCopyWith<_BoardAct> get copyWith => __$BoardActCopyWithImpl<_BoardAct>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$BoardActToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BoardAct&&(identical(other.act, act) || other.act == act)&&(identical(other.at, at) || other.at == at)&&(identical(other.card, card) || other.card == card)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.title, title) || other.title == title)&&(identical(other.line, line) || other.line == line)&&(identical(other.content, content) || other.content == content));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,act,at,card,kind,title,line,content);
+}
+
+@override
+String toString() {
+    return 'BoardAct(act: $act, at: $at, card: $card, kind: $kind, title: $title, line: $line, content: $content)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BoardActCopyWith<$Res> implements $BoardActCopyWith<$Res> {
+  factory _$BoardActCopyWith(_BoardAct value, $Res Function(_BoardAct) _then) = __$BoardActCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) BoardActKind act, int at, String? card, String? kind, String? title, String? line, String? content
+});
+
+
+
+
+}
+/// @nodoc
+class __$BoardActCopyWithImpl<$Res>
+    implements _$BoardActCopyWith<$Res> {
+  __$BoardActCopyWithImpl(this._self, this._then);
+
+  final _BoardAct _self;
+  final $Res Function(_BoardAct) _then;
+
+/// Create a copy of BoardAct
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? act = null,Object? at = null,Object? card = freezed,Object? kind = freezed,Object? title = freezed,Object? line = freezed,Object? content = freezed,}) {
+  return _then(_BoardAct(
+act: null == act ? _self.act : act // ignore: cast_nullable_to_non_nullable
+as BoardActKind,at: null == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
+as int,card: freezed == card ? _self.card : card // ignore: cast_nullable_to_non_nullable
+as String?,kind: freezed == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as String?,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String?,line: freezed == line ? _self.line : line // ignore: cast_nullable_to_non_nullable
+as String?,content: freezed == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

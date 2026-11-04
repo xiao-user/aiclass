@@ -62,18 +62,23 @@ void main() {
 
   Finder tile(String letter) => find.widgetWithText(AppOptionTile, letter);
 
-  testWidgets('首页独立「问个问题」卡片：一次点击到答疑页，先是说明和示例', (tester) async {
+  testWidgets('练习独立「问一问」卡片：一次点击到答疑页，先是说明和示例', (tester) async {
     final h = AppHarness(tester);
     await h.start();
     await h.settle(20);
     expect(find.text('拍题问 AI'), findsOneWidget);
 
-    await tester.tap(find.text('问个问题'));
+    h.go(AppRoutes.practice);
+    await h.settle(24);
+    await tester.tap(find.text('问一问'));
     await h.settle(20);
     expect(h.location, AppRoutes.ask);
     expect(find.text('问 AI'), findsOneWidget);
     expect(find.text('为什么负负得正？'), findsOneWidget);
     expect(find.text('完全平方公式是怎么来的？'), findsOneWidget);
+    await tester.tap(find.byIcon(AppIcons.arrowBack));
+    await h.settle(24);
+    expect(h.location, AppRoutes.practice);
     await h.finish();
   });
 

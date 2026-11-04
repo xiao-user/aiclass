@@ -6,6 +6,13 @@ import 'tutor_session.dart';
 
 /// 与 AI 讲题服务的交互。实现：远程网关（SSE）与模拟服务。
 abstract interface class TutorRepository {
+  /// 从题目直接看板书，不先启动一对一，不创建本地讲题/学习结果记录。
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  });
+
   /// 开始讲题，返回第一轮 AI 回复的事件流。
   Stream<TutorEvent> startSession({
     required String sessionId,

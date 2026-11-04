@@ -33,6 +33,7 @@ from .answers import (
     TextAnswer,
     parse_student_number,
 )
+from .assessment import assess_calculation
 from .prompts import figure_note, problem_text, subject_name, subject_note
 from .script import (
     Misconception,
@@ -43,6 +44,7 @@ from .script import (
     TutorScript,
     feedback_block,
 )
+from .solution_check import solution_problem
 
 log = logging.getLogger(__name__)
 
@@ -182,7 +184,10 @@ class PlannedVariant(_ModelOutput):
         "下面）；选择题的题干里留答题括号（　　）"
     )
     question: str
-    solution_steps: list[str] = Field(min_length=1, description="学生做错两次后展示的讲解步骤")
+    solution_steps: list[str] = Field(
+        min_length=1,
+        description="学生做错两次后展示的讲解步骤：整理好的做法，不写试错、不改口；最后一步的结论就是 answer",
+    )
 
     @model_validator(mode="after")
     def _judgeable(self) -> PlannedVariant:
@@ -294,6 +299,8 @@ PLAN_INSTRUCTIONS = """\
 7. variant 出一道同类题，针对最主要的那个误解：有这个误解的学生会做错，真懂了就能做对。答案最好是一个数。
    题干和选项分开写：variant.stem 只写题干、不含选项；选择题的选项只写在 variant.options 里（每项只写内容，程序编成 A、B、C、D），
    题干里留答题括号（　　）。
+   同类题的 answer 写在讲解之前：动笔写 answer 前，先把这道同类题自己完整算一遍（选择题逐个选项核对），确定了再写；
+   solution_steps 只写整理好的做法，不写试错、不改口（不出现“不对”“重新算”“等等”“请以……为准”），最后一步的结论就是 answer。
 8. 这份分析给同年级、同教材的所有学生共用，不针对某一个学生：前置概念要不要先确认、步子迈多大，由 AI 老师按每个学生的学情现场决定。不编造教材知识点。"""
 
 
@@ -428,7 +435,7 @@ def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
             hints=_without_final_answer(planned.hints, protected, problem),
             known=known,
         )
-        if i in leaks or repeats_final(step, finals):
+        if step.assessment.status == "conflict" or i in leaks or repeats_final(step, finals):
             # 底线：提问里写出了这一步（或最终）的答案，或者它就是换了说法的原题（答案就是原题答案）。
             # 这一问不用；Agent 还有别的检查点，也能现出小问题，做到这一步就直接请学生交原题答案
             log.warning("drop checkpoint %d of %s: %s", i, problem.id, planned.question[:80])
@@ -471,6 +478,7 @@ def checkpoint(
         mistakes=_mistakes(answer, planned.mistakes, known or set()),
         on_correct=[feedback_block(planned.on_correct, FeedbackTone.positive)],
         hints=list(planned.hints if hints is None else hints),
+        assessment=assess_calculation(planned.question, planned.answer),
     )
 
 
@@ -672,6 +680,17 @@ def _variant(plan: LessonPlan, problem: Problem) -> ScriptVariant | None:
         solution=[{"type": "steps", "title": "讲解", "items": v.solution_steps}],
         final_answer=label,
     )
+
+
+def variant_problem(plan: LessonPlan) -> str | None:
+    """同类题的讲解有毛病（自我纠正、结论和 answer 对不上）就返回一句话，没有同类题或没毛病返回 None。
+
+    同类题的答案没有像原题那样另有一次独立求解核对，讲解写歪了，学生看到的就是歪的（solution_check.py）。"""
+    v = plan.variant
+    if v is None:
+        return None
+    answer = v.planned_answer()  # 选择题的 value 一定是选项的字母（_accept 已经核对过）
+    return solution_problem(answer.kind, answer.value, v.solution_steps)
 
 
 def _mistakes(

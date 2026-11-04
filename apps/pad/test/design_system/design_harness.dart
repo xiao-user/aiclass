@@ -77,22 +77,6 @@ Finder shapeBox(Finder component) => find
     )
     .first;
 
-/// 画在内容上面的描边那一层（前景的 [ShapeDecoration]）。卡片、分段控件的边框画在这一层，
-/// 免得被满铺的内容盖住。
-ShapeDecoration borderOf(WidgetTester tester, Finder component) {
-  final boxes = find.descendant(
-    of: component,
-    matching: find.byWidgetPredicate(
-      (w) =>
-          w is DecoratedBox &&
-          w.position == DecorationPosition.foreground &&
-          w.decoration is ShapeDecoration,
-    ),
-  );
-  expect(boxes, findsWidgets, reason: '$component 里没有前景描边');
-  return tester.widget<DecoratedBox>(boxes.first).decoration as ShapeDecoration;
-}
-
 ShapeDecoration shapeOf(WidgetTester tester, Finder component) {
   final box = shapeBox(component);
   expect(box, findsOneWidget, reason: '$component 里没有带形状的底');

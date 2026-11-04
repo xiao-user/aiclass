@@ -1,14 +1,15 @@
 import 'package:flutter/painting.dart';
 
 import 'palette.dart';
+import 'radix_colors.dart';
 
 /// 科目书本统一材质。封面色用于辨认科目，不表示学情好坏。
 enum AppBookColor {
-  green(AppPalette.success, AppPalette.onSuccessMarker),
-  orange(AppPalette.hint, AppPalette.onHintMarker),
-  blue(AppPalette.brand, AppPalette.onBrandMarker),
-  violet(AppPalette.summary, AppPalette.onSummaryMarker),
-  rose(AppPalette.corrective, AppPalette.onCorrectiveMarker);
+  green(AppPalette.success, AppRadixLight.green12),
+  orange(AppPalette.orange, AppRadixLight.orange12),
+  blue(AppPalette.brand, AppRadixLight.blue12),
+  violet(AppPalette.summary, AppRadixLight.purple12),
+  rose(AppPalette.corrective, AppRadixLight.red12);
 
   const AppBookColor(this.accent, this.ink);
   final Color accent, ink;
@@ -67,7 +68,8 @@ abstract final class AppBookMetrics {
   static const double pageInset = 1.6;
   static const double spineBulge = 2.7;
   static const int spineSegments = 8;
-  static const Color shadow = Color(0xFF292929);
+  // 纯黑加透明度：深色画布（Gray1）比 Gray12 还暗，用灰色做阴影会比底更亮
+  static const Color shadow = AppPalette.black;
   static final Color selectedShadow = Color.lerp(
     shadow,
     AppPalette.brandInk,

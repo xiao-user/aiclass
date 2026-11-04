@@ -1,79 +1,62 @@
 import 'package:flutter/painting.dart';
 
-/// 原始色值。只有设计系统内部（主题、`AppColors`）引用；页面通过 `ColorScheme`、
-/// `AppColors` 和 `AppTone` 取色。色值说明见 docs/product/03-design-system.md 第 2.1 节。
+import 'radix_colors.dart';
+
+/// 兼容的语义原语入口；彩色值全部引用 Radix，页面使用主题 / AppTone。
+/// 黑、白和透明是图像、纸面及遮罩必需的原语，不另建彩色色板。
 abstract final class AppPalette {
-  /// 鲜亮品牌填充：Macaw 天蓝。文字和细描边使用独立可读蓝。
-  static const Color brand = Color(0xFF1CB0F6);
-
-  /// 深色主题的天蓝：适当提亮，保持暗底上的可辨性。
-  static const Color brandOnDark = Color(0xFF49C0F8);
-
-  static const Color brandInk = Color(0xFF0070A0);
-  static const Color onBrand = Color(0xFFFFFFFF);
-  static const Color onBrandMarker = Color(0xFF002B40);
-  static const Color brandEdge = Color(0xFF1899D6);
-  static const Color success = Color(0xFF58CC02);
-  static const Color onSuccessMarker = Color(0xFF274A00);
-  static const Color hint = Color(0xFFFFC800);
-  static const Color onHintMarker = Color(0xFF624A00);
-  static const Color corrective = Color(0xFFFF4B4B);
-  static const Color onCorrectiveMarker = Color(0xFF4C0911);
-  static const Color summary = Color(0xFFCE82FF);
-  static const Color onSummaryMarker = Color(0xFF44216B);
-
-  /// 功能区与纸张采用干净白底；护眼暖色叠加由设置单独控制。
+  static const Color black = Color(0xFF000000);
   static const Color paperWhite = Color(0xFFFFFFFF);
+  static const Color transparent = Color(0x00000000);
 
-  /// 暖色护眼叠加层。
-  static const Color warmFilter = Color(0xFFFFB347);
+  static const Color brand = AppRadixLight.blue9;
+  static const Color brandOnDark = AppRadixDark.blue9;
+  static const Color brandInk = AppRadixLight.blue12;
+  static const Color onBrand = paperWhite;
+  static const Color onBrandMarker = black;
+  static const Color brandEdge = AppRadixLight.blue10;
+  static const Color success = AppRadixLight.green9;
+  static const Color onSuccessMarker = black;
+  static const Color confident = AppRadixLight.mint11;
+  static const Color onConfidentMarker = paperWhite;
+  static const Color hint = AppRadixLight.amber9;
+  static const Color onHintMarker = AppRadixLight.gray12;
+  static const Color corrective = AppRadixLight.red9;
+  static const Color onCorrectiveMarker = black;
+  static const Color summary = AppRadixLight.purple9;
+  static const Color onSummaryMarker = paperWhite;
+  static const Color orange = AppRadixLight.orange9;
+  static const Color warmFilter = AppRadixLight.orange9;
 }
 
-/// 答题工作区：安静蓝灰底和两档白色进度。
+/// 工作区固定深色，以对应的 Dark Gray / Alpha 呈现。
 abstract final class AppStudyColors {
-  static const Color background = Color(0xFF24343E);
-  static const Color current = Color(0x99FFFFFF);
-  static const Color pending = Color(0x4DFFFFFF);
-  static const Color headerSurface = Color(0x33FFFFFF);
+  static const Color background = AppRadixDark.gray3;
+  static const Color current = AppRadixDark.grayA10;
+  static const Color pending = AppRadixDark.grayA8;
+  static const Color headerSurface = AppRadixDark.grayA5;
 }
 
-/// Local treatment for the tutoring composer's button capsules.
 abstract final class AppTutorColors {
-  static const Color attribution = Color.from(
-    alpha: 0.25,
-    red: 0,
-    green: 0,
-    blue: 0,
-  );
-  static const Color capsuleOverlay = Color.from(
-    alpha: 0.05,
-    red: 0,
-    green: 0,
-    blue: 0,
-  );
+  static const Color capsuleOverlay = AppRadixLight.grayA3;
 }
 
-/// 相机、框题是深色专属界面（不随系统主题变化），颜色都在这里。
+/// 相机、框题固定深色；检测框使用可在白纸上辨认的浅色主题正文蓝。
 abstract final class AppCameraColors {
-  static const Color background = Color(0xFF000000);
-  static const Color onBackground = Color(0xFFFFFFFF);
-
-  /// 深色底上的次要文字和图标。
-  static const Color onBackgroundMuted = Color(0xB3FFFFFF);
-
-  /// 半透明遮罩：提示条、加载遮罩、图标按钮底。
-  static const Color overlay = Color(0x8A000000);
-
-  /// 预览里实时标出的纸张：边线和角点。画在白纸上，要用饱和的品牌蓝才看得清
-  /// （深色主题的浅蓝在白纸上几乎看不出来）。
+  static const Color background = AppPalette.black;
+  static const Color onBackground = AppPalette.paperWhite;
+  static const Color onBackgroundMuted = AppRadixDark.gray11;
+  static const Color overlay = AppRadixLight.grayA10;
   static const Color detection = AppPalette.brandInk;
+  static final Color detectionFill = detection.withValues(alpha: 0.2);
+  static const Color cropScrim = AppRadixLight.grayA10;
+  static const Color handleShadow = AppRadixLight.grayA8;
+}
 
-  /// 预览里实时标出的纸张：里面的半透明填充（[detection] 的 20%）。
-  static const Color detectionFill = Color(0x330070A0);
-
-  /// 框题时选区外压暗。
-  static const Color cropScrim = Color(0x88000000);
-
-  /// 框题拖拽手柄的投影。
-  static const Color handleShadow = Color(0x61000000);
+/// 识别导出的纸墨不随主题切换；深蓝 / 红取 Radix 高对比文字阶。
+abstract final class AppInkExportColors {
+  static const Color paper = AppPalette.paperWhite;
+  static const Color black = AppPalette.black;
+  static const Color blue = AppRadixLight.blue12;
+  static const Color red = AppRadixLight.red11;
 }

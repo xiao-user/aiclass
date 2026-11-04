@@ -19,6 +19,9 @@ class TutorScript {
     this.misconceptions = const [],
     this.focusSkill,
     this.canSolve = true,
+    this.explanation,
+    this.answerStatus = 'unverified',
+    this.variantAnswerStatus = 'unverified',
   });
 
   factory TutorScript.fromJson(Map<String, dynamic> json) => TutorScript(
@@ -37,6 +40,15 @@ class TutorScript {
         .toList(growable: false),
     focusSkill: _optionalText(json['focusSkill']),
     canSolve: json['canSolve'] as bool? ?? true,
+    answerStatus:
+        (json['answerAssessment'] as Map<String, dynamic>?)?['status']
+            as String? ??
+        'unverified',
+    variantAnswerStatus:
+        (json['variantAssessment'] as Map<String, dynamic>?)?['status']
+            as String? ??
+        'unverified',
+    explanation: json['explain'] == null ? null : _blocks(json['explain']),
   );
 
   /// 没有脚本的题目（模拟模式下学生拍了一道真实的题）使用的通用脚本。
@@ -121,6 +133,9 @@ class TutorScript {
       summary: summary,
       variant: variant,
       misconceptions: misconceptions,
+      explanation: explanation,
+      answerStatus: answerStatus,
+      variantAnswerStatus: variantAnswerStatus,
     );
   }
 
@@ -133,6 +148,12 @@ class TutorScript {
   /// 讲题里确认了误解时，模拟服务给出的代表细则（和网关的 `outcome.focusSkill` 同一个字段）。
   final String? focusSkill;
   final bool canSolve;
+  final String answerStatus;
+  final String variantAnswerStatus;
+
+  /// 手写的板书讲解（`explain`：一拍一项，格式同协议 4.13 的 `beat` 去掉 `type` 和 `id`）。
+  /// 没写的题，模拟服务用和网关降级一样的朴素板。网关不读这个字段。
+  final List<Map<String, dynamic>>? explanation;
 
   ScriptMisconception? misconception(String? id) =>
       misconceptions.where((m) => m.id == id).firstOrNull;

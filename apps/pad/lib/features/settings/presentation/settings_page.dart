@@ -48,7 +48,6 @@ class SettingsPage extends ConsumerWidget {
                       onChanged: (v) =>
                           updatePrefs((p) => p.copyWith(warmFilter: v)),
                       title: Text(l10n.settingsWarmFilter),
-                      subtitle: Text(l10n.settingsWarmFilterDesc),
                     ),
                     AppListTile(
                       leading: const Icon(AppIcons.textSize),
@@ -129,7 +128,6 @@ class SettingsPage extends ConsumerWidget {
                       onChanged: (v) =>
                           updatePrefs((p) => p.copyWith(hapticsEnabled: v)),
                       title: Text(l10n.settingsHaptics),
-                      subtitle: Text(l10n.settingsHapticsDesc),
                     ),
                     AppSwitchTile(
                       leading: const Icon(AppIcons.gallery),

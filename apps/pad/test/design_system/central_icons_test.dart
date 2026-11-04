@@ -119,7 +119,9 @@ void main() {
       }
       expect(actionCount, 0);
       expect(find.byType(HubActionPill), findsNothing);
-      for (final title in ['手写提问', '问个问题', '试一试']) {
+      h.go(AppRoutes.practice);
+      await h.settle(24);
+      for (final title in ['手写提问', '问一问', '试一试']) {
         final card = find.ancestor(
           of: find.text(title),
           matching: find.byType(HubBlock),

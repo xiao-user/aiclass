@@ -1,6 +1,7 @@
 import 'package:flutter/painting.dart';
 
 import 'palette.dart';
+import 'radix_colors.dart';
 
 /// 变淡的东西在绘制时把不透明度乘进颜色，不开离屏层（docs/tech/performance.md 规则 4）。
 extension HubColorOpacity on Color {
@@ -18,123 +19,108 @@ extension HubColorOpacity on Color {
 abstract final class HubPalette {
   // ---- 背景 ----
 
-  /// 页面底的竖向渐变（偏蓝炭灰），保持中性、不染绿。
-  static const Color backdropTop = Color(0xFF171B26);
-  static const Color backdropBottom = Color(0xFF11151F);
+  /// 页面底：深色 Gray 2 → 1。
+  static const Color backdropTop = AppRadixDark.gray2;
+  static const Color backdropBottom = AppRadixDark.gray1;
 
   /// 两团低亮度冷蓝光，保持背景层次，不混入绿色。
-  static const Color glowTop = Color(0xFF425B86);
-  static const Color glowBottom = Color(0xFF294C74);
+  static const Color glowTop = AppRadixDark.blue7;
+  static const Color glowBottom = AppRadixDark.blue5;
 
   /// 主块与次块的统一平涂底色。
   static const Color highlightFill = AppPalette.brand;
   static const Color onHighlight = AppPalette.paperWhite;
-  static const Color blockFill = Color(0xFF262B36);
+  static const Color blockFill = AppRadixDark.gray4;
   static const Color blockAccent = AppPalette.brand;
 
   // ---- 文字 ----
 
   /// 块上的标题。
-  static const Color onHub = Color(0xFFFFFFFF);
+  static const Color onHub = AppPalette.paperWhite;
 
-  /// 块上的说明（86% 白：再淡对比度就不够了）。
-  static const Color onHubSecondary = Color(0xDBFFFFFF);
+  /// 块上的说明：深色 Gray 12。
+  static const Color onHubSecondary = AppRadixDark.gray12;
 
-  /// 背景上的标签（坞里的小字、没选中的页签）：64% 白。
-  static const Color onHubMuted = Color(0xA3FFFFFF);
+  /// 背景上的标签（坞里的小字、没选中的页签）：深色 Gray 11。
+  static const Color onHubMuted = AppRadixDark.gray11;
 
-  // ---- 图谱徽章：来自用户提供的蓝色圆角六边形参考，独立于通用品牌蓝 ----
-  static const Color graphBadgeBlue = Color(0xFF136AF4);
-  static const Color graphBadgeNeutral = Color(0xFF748596);
-  static const Color graphBadgeBottom = Color(0xFF61A8F6);
-  static const Color graphBadgeShell = Color(0xFF0048A3);
-  static const Color graphBadgeGlow = Color(0xFF005ACB);
-  static const Color graphBadgeRim = Color(0xFFC8DAFC);
-  static const Color graphBadgeStarTop = Color(0xFFECF3FF);
-  static const Color graphBadgeStarBottom = Color(0xFFA5C8F9);
-  static const Color graphLink = Color(0xFF7892B0);
-  static const Color graphLinkSelected = Color(0xFF82C4F6);
-  static const Color graphLinkDownstream = Color(0xFF95AAC4);
+  // ---- 图谱徽章：保留参考材质结构，颜色统一到品牌 Blue 色阶 ----
+  static const Color graphBadgeBlue = AppPalette.brand;
+  static const Color graphBadgeNeutral = AppRadixDark.gray9;
+  static const Color graphBadgeBottom = AppRadixDark.blue11;
+  static const Color graphBadgeShell = AppRadixLight.blue12;
+  static const Color graphBadgeGlow = AppRadixDark.blue8;
+  static const Color graphBadgeRim = AppRadixDark.blue12;
+  static const Color graphBadgeStarTop = AppRadixLight.blue2;
+  static const Color graphBadgeStarBottom = AppRadixDark.blue12;
+  static const Color graphLink = AppRadixDark.gray9;
+  static const Color graphLinkSelected = AppRadixDark.blue11;
+  static const Color graphLinkDownstream = AppRadixDark.gray11;
 
   /// 稀疏星空：冷蓝为主，少量冰白与暖色亮点。
-  static const Color graphStarBlue = Color(0xFF388DB8);
-  static const Color graphStarIce = Color(0xFFB9D6E4);
-  static const Color graphStarWarm = Color(0xFFD29456);
+  static const Color graphStarBlue = AppRadixDark.blue11;
+  static const Color graphStarIce = AppRadixDark.blue12;
+  static const Color graphStarWarm = AppRadixDark.amber11;
 
   // ---- 玻璃与胶囊 ----
 
-  /// 块上的胶囊：白 24%，文字和图标统一白色。
-  static const Color chipFill = Color(0x3DFFFFFF);
-  static const Color onChip = Color(0xFF0F2434);
+  /// 块上的胶囊：深色 Gray Alpha 7，搭配深色前景。
+  static const Color chipFill = AppRadixDark.grayA7;
+  static const Color onChip = AppPalette.black;
 
-  /// 图谱未选中筛选胶囊：黑 24%，保留原有紧凑深色呈现。
-  static const Color graphChipFill = Color(0x3D000000);
+  /// 图谱未选中筛选胶囊：浅色 Gray Alpha 7，保留原有紧凑深色呈现。
+  static const Color graphChipFill = AppRadixLight.grayA7;
 
-  /// 顶带的状态胶囊底：白 10%。
-  static const Color glassFill = Color(0x1AFFFFFF);
+  /// 顶带的状态胶囊底：深色 Gray Alpha 4。
+  static const Color glassFill = AppRadixDark.grayA4;
 
-  /// 比 [glassFill] 亮一档的玻璃：白 18%。按下去的胶囊和卡片、进度条和环的底圈用它。
+  /// 比 [glassFill] 亮一档的玻璃：深色 Gray Alpha 6。按下去的胶囊和卡片、进度条和环的底圈用它。
   /// （枢纽页的块、卡片、胶囊都没有描边，所以它只做填充。）
-  static const Color glassStrong = Color(0x2EFFFFFF);
+  static const Color glassStrong = AppRadixDark.grayA6;
 
-  /// 选中的玻璃胶囊（年级、筛选）：白 22%。
-  static const Color selectedFill = Color(0x38FFFFFF);
+  /// 选中的玻璃胶囊（年级、筛选）：深色 Gray Alpha 7。
+  static const Color selectedFill = AppRadixDark.grayA7;
 
-  /// 一整块深色玻璃的底：深靛蓝 55%。图谱的节点区（后层）用它，没有描边。
-  static const Color panelFill = Color(0xA6111622);
+  /// 一整块深色玻璃的底：深色 Gray 2、65% 不透明度。图谱的节点区（后层）用它，没有描边。
+  static final Color panelFill = AppRadixDark.gray2.withValues(alpha: 0.65);
 
-  /// 叠在画布上的前层面板的底：深靛蓝 94%，几乎不透——后面的节点透出来会和面板上的字打架。
+  /// 叠在画布上的前层面板的底：深色 Gray 2，完全不透——后面的节点透出来会和面板上的字打架。
   /// 图谱的详情面板用它，靠柔和的投影和后层分开（没有描边）。
-  static const Color overlayFill = Color(0xFA1B2030);
+  static const Color overlayFill = AppRadixDark.gray2;
 
-  /// 前层面板的投影：黑 45%。
-  static const Color overlayShadow = Color(0x73000000);
+  /// 前层面板的投影：浅色 Gray Alpha 9。
+  static const Color overlayShadow = AppRadixLight.grayA9;
 
-  /// 按压时盖在块上的提亮：白 6%。
-  static const Color pressedOverlay = Color(0x0FFFFFFF);
+  /// 按压时盖在块上的提亮：深色 Gray Alpha 3。
+  static const Color pressedOverlay = AppRadixDark.grayA3;
 
   /// 背景图的主题色过渡：底部 80% 不透明度，到中部完全透明。
   static final Color artTintBottom = AppPalette.brand.withValues(alpha: 0.8);
   static final Color artTintTop = AppPalette.brand.withValues(alpha: 0);
 
-  /// 插图占位块：白 8% 的底、白 24% 的线（占位的虚框，素材放进去就没了，是唯一留着线的地方）。
-  static const Color placeholderFill = Color(0x14FFFFFF);
-  static const Color placeholderStroke = Color(0x3DFFFFFF);
+  /// 插图占位块：深色 Gray Alpha 3 的底、Alpha 7 的线（占位的虚框，素材放进去就没了，是唯一留着线的地方）。
+  static const Color placeholderFill = AppRadixDark.grayA3;
+  static const Color placeholderStroke = AppRadixDark.grayA7;
 
   // ---- 行动胶囊（整屏唯一"响亮"的颜色） ----
 
   /// 明亮天蓝的渐变，白字，与实色按钮一致。
-  static const Color actionTop = Color(0xFF49C0F8);
-  static const Color actionBottom = Color(0xFF1CB0F6);
-  static const Color onAction = Color(0xFFFFFFFF);
+  static const Color actionTop = AppRadixDark.blue11;
+  static const Color actionBottom = AppPalette.brand;
+  static const Color onAction = AppPalette.paperWhite;
 }
 
 /// 功能块的纯色：按入口固定，蓝色直接引用系统品牌色。
 /// 色块白字沿用用户指定的搭配；不渲染空间渐变。
 enum HubHue {
-  /// 练习、下一步（品牌色）。
   blue(AppPalette.brand),
-
-  /// 学习（首页）、继续上次。
-  indigo(AppPalette.brand),
-
-  /// 知识图谱、挑战。
-  violet(Color(0xFF8752EB)),
-
-  /// 按章节练、我的。
-  cyan(Color(0xFF14B8CF)),
-
-  /// 本周进步、已掌握。
-  emerald(Color(0xFF16BCAA)),
-
-  /// 复习。
-  amber(Color(0xFFF39A28)),
-
-  /// 错题。
-  coral(Color(0xFFD65C78)),
-
-  /// 试一试、家长模式。
-  rose(Color(0xFFB465C7));
+  purple(AppPalette.summary),
+  mint(AppPalette.confident),
+  green(AppPalette.success),
+  amber(AppPalette.hint),
+  red(AppPalette.corrective),
+  orange(AppPalette.orange),
+  gray(AppRadixDark.gray9);
 
   const HubHue(this.fill);
 

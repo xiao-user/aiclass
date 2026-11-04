@@ -4,14 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
 import '../../../core/analytics/analytics.dart';
-import '../../../core/utils/clock.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/profile_repository.dart';
-import '../../../shared/data/settings_providers.dart';
-import '../../../shared/demo/demo_content.dart';
+import '../../../shared/domain/student_profile.dart';
 import '../../../shared/eye_care/eye_care_controller.dart';
 import '../../../shared/widgets/problem_snippet.dart';
+import '../../../shared/widgets/student_avatar.dart';
 import '../../mistakes/mistakes.dart';
 import '../../practice/practice.dart';
 import '../../review/review.dart';
@@ -36,7 +35,6 @@ class HomePage extends ConsumerWidget {
           in ref.watch(allMistakesProvider).value ?? const <MistakeEntry>[])
         if (e.isActive) e,
     ];
-    final showTry = !ref.watch(preferencesProvider.select((p) => p.demoTried));
 
     final blocks = <Widget>[
       if (session != null) _ContinueBlock(session: session),
@@ -54,7 +52,6 @@ class HomePage extends ConsumerWidget {
             hero: step == null ? null : NextStepBlock(step: step),
             blocks: blocks,
             minBlockHeight: AppSizes.hubCellMinHeight,
-            shortcuts: _questionShortcuts(context, ref, showTry: showTry),
           ),
         ),
       ],
@@ -69,17 +66,15 @@ class _TopBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final profile = ref.watch(currentProfileProvider);
-    final hour = ref.watch(clockProvider).now().hour;
     final minutes = ref.watch(eyeCareProvider.select((s) => s.todayMinutes));
-    final greeting = switch (hour) {
-      >= 5 && < 11 => l10n.greetingMorning,
-      >= 11 && < 13 => l10n.greetingNoon,
-      >= 13 && < 18 => l10n.greetingAfternoon,
-      _ => l10n.greetingEvening,
-    };
     return HubTopBar(
-      leading: AppAvatar(initial: profile?.nickname.characters.firstOrNull),
-      title: l10n.homeGreeting(greeting, profile?.nickname ?? ''),
+      leading: StudentAvatarView(
+        avatar: profile?.avatar ?? StudentAvatar.boyBlue,
+      ),
+      title: profile?.nickname ?? l10n.defaultNickname,
+      subtitle: profile == null
+          ? null
+          : '${l10n.gradeLabel(profile.grade)}  ${profile.className.isEmpty ? l10n.studentClassUnset : profile.className}',
       trailing: [
         if (!context.windowSize.isCompact)
           HubPill(
@@ -101,7 +96,7 @@ class _CaptureBlock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => HubBlock(
-    hue: HubHue.cyan,
+    hue: HubHue.mint,
     backgroundArt: ArtSlots.homeCapture,
     icon: AppIcons.camera,
     title: context.l10n.homeCaptureTitle,
@@ -110,45 +105,6 @@ class _CaptureBlock extends ConsumerWidget {
       context.push(AppRoutes.capture);
     },
   );
-}
-
-/// 三张独立卡片共用网格空间，各自承担一次完整的点击操作。
-List<Widget> _questionShortcuts(
-  BuildContext context,
-  WidgetRef ref, {
-  required bool showTry,
-}) {
-  final l10n = context.l10n;
-  return [
-    HubBlock(
-      hue: HubHue.cyan,
-      icon: AppIcons.handwrite,
-      inlineHeader: true,
-      title: l10n.homeHandwrite,
-      onTap: () {
-        _track(ref, 'handwrite');
-        context.push(AppRoutes.handwrite);
-      },
-    ),
-    HubBlock(
-      hue: HubHue.indigo,
-      icon: AppIcons.help,
-      inlineHeader: true,
-      title: l10n.askHomePill,
-      onTap: () {
-        _track(ref, 'ask');
-        context.push(AppRoutes.ask);
-      },
-    ),
-    if (showTry)
-      HubBlock(
-        hue: HubHue.violet,
-        icon: AppIcons.ai,
-        inlineHeader: true,
-        title: l10n.homeTryTitle,
-        onTap: () => _startDemo(context, ref),
-      ),
-  ];
 }
 
 /// 没做完的讲题：单行题目摘要，整卡继续。
@@ -161,7 +117,7 @@ class _ContinueBlock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     return HubBlock(
-      hue: HubHue.indigo,
+      hue: HubHue.blue,
       backgroundArt: ArtSlots.homeResume,
       semanticsLabel: '${l10n.homeContinueTitle}，${l10n.homeContinueAction}',
       onTap: () {
@@ -187,7 +143,7 @@ class _TodayBlock extends ConsumerWidget {
     final l10n = context.l10n;
     final done = due == 0;
     return HubBlock(
-      hue: done ? HubHue.emerald : HubHue.amber,
+      hue: done ? HubHue.green : HubHue.amber,
       backgroundArt: ArtSlots.homeReview,
       icon: done ? AppIcons.done : AppIcons.review,
       title: l10n.homeTodayTask,
@@ -214,7 +170,7 @@ class _MistakesBlock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     return HubBlock(
-      hue: HubHue.coral,
+      hue: HubHue.red,
       backgroundArt: ArtSlots.homeMistakes,
       neutral: true,
       semanticsLabel: l10n.homeRecentMistakes,
@@ -228,13 +184,4 @@ class _MistakesBlock extends ConsumerWidget {
       detailMaxLines: 1,
     );
   }
-}
-
-Future<void> _startDemo(BuildContext context, WidgetRef ref) async {
-  _track(ref, 'try_demo');
-  final demo = await ref.read(demoContentProvider.future);
-  final session = await ref
-      .read(tutorSessionRepositoryProvider)
-      .create(demo.problems.first.problem);
-  if (context.mounted) await context.push(AppRoutes.tutor(session.id));
 }

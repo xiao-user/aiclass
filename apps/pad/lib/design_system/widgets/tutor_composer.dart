@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
 import '../feedback/app_feedback.dart';
+import '../layout/surface_scope.dart';
 import '../tokens.dart';
 import '../window_size.dart';
 import 'app_chip.dart';
@@ -84,12 +85,7 @@ class AppTutorQuickAction extends StatelessWidget {
               )!
             : null,
         gradient: emphasis ? null : _surfaceGradient(context, tinted: true),
-        shape: AppShapes.withSide(
-          AppShapes.pill,
-          emphasis
-              ? BorderSide(color: colors.primary.withValues(alpha: 0.25))
-              : BorderSide.none,
-        ),
+        shape: AppShapes.pill,
         shadows: [_surfaceShadow(context)],
       ),
       child: ConstrainedBox(
@@ -205,7 +201,7 @@ class AppTutorAttribution extends StatelessWidget {
       fontSize: AppFontSizes.tutorAttribution,
       height: 1,
       fontWeight: FontWeight.w400,
-      color: AppTutorColors.attribution,
+      color: context.colors.onSurfaceVariant,
     ),
   );
 }
@@ -238,47 +234,51 @@ class _AppTutorResponsePanelState extends State<AppTutorResponsePanel> {
   }
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: ShapeDecoration(
-      color: context.colors.surfaceContainerLowest,
-      shape: widget.floating ? AppShapes.panel : AppShapes.tutorSheet,
-      shadows: [
-        BoxShadow(
-          color: context.colors.shadow.withValues(alpha: 0.05),
-          blurRadius: AppSpacing.m,
-          offset: const Offset(0, -AppSpacing.xs),
-        ),
-      ],
-    ),
-    child: ClipRSuperellipse(
-      borderRadius: widget.floating ? AppRadii.panel : AppRadii.tutorSheet,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ExcludeSemantics(child: _ResponseGlows()),
-            ),
-          ),
-          Padding(
-            padding:
-                widget.padding ??
-                const EdgeInsets.fromLTRB(
-                  AppSpacing.xl,
-                  AppSpacing.xl,
-                  AppSpacing.xl,
-                  AppSpacing.xxl + AppSpacing.m,
-                ),
-            child: !widget.scrollable
-                ? widget.child
-                : Scrollbar(
-                    controller: _scroll,
-                    child: SingleChildScrollView(
-                      controller: _scroll,
-                      child: widget.child,
-                    ),
-                  ),
+  Widget build(BuildContext context) => AppSurfaceScope(
+    // 面板是"块"，里面的选项、卡片、输入框用嵌入层（03 第 2.7 节）
+    level: AppSurfaceLevel.block,
+    child: DecoratedBox(
+      decoration: ShapeDecoration(
+        color: context.appColors.block,
+        shape: widget.floating ? AppShapes.panel : AppShapes.tutorSheet,
+        shadows: [
+          BoxShadow(
+            color: context.colors.shadow.withValues(alpha: 0.05),
+            blurRadius: AppSpacing.m,
+            offset: const Offset(0, -AppSpacing.xs),
           ),
         ],
+      ),
+      child: ClipRSuperellipse(
+        borderRadius: widget.floating ? AppRadii.panel : AppRadii.tutorSheet,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ExcludeSemantics(child: _ResponseGlows()),
+              ),
+            ),
+            Padding(
+              padding:
+                  widget.padding ??
+                  const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.xxl + AppSpacing.m,
+                  ),
+              child: !widget.scrollable
+                  ? widget.child
+                  : Scrollbar(
+                      controller: _scroll,
+                      child: SingleChildScrollView(
+                        controller: _scroll,
+                        child: widget.child,
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     ),
   );

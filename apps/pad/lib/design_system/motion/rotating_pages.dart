@@ -202,7 +202,8 @@ class _PagesPainter extends CustomPainter {
       // 淡入整张材质，避免两层渐变分别降透明度而改变封面颜色。
       canvas.saveLayer(
         face,
-        Paint()..color = Color.fromRGBO(0, 0, 0, panel.alpha * enter),
+        Paint()
+          ..color = AppPalette.black.withValues(alpha: panel.alpha * enter),
       );
       canvas.clipPath(path);
       material.paint(canvas, face);

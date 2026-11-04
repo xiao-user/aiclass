@@ -141,10 +141,10 @@ void main() {
     test('蓝色入口统一品牌蓝，其他功能色保持区别', () {
       expect(
         {for (final hue in HubHue.values) hue.fill}.length,
-        HubHue.values.length - 1,
+        HubHue.values.length,
       );
       expect(HubHue.blue.fill, HubPalette.highlightFill);
-      expect(HubHue.indigo.fill, AppPalette.brand);
+      expect(HubHue.blue.fill, AppPalette.brand);
     });
   });
 }

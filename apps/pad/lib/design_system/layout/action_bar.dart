@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app_colors.dart';
 import '../tokens.dart';
 import '../window_size.dart';
+import 'surface_scope.dart';
 
 /// 页面底部操作栏（放在 `Scaffold.bottomNavigationBar`）：
 /// 左侧可放一句说明，右侧放按钮，最后一个是主按钮。
@@ -58,7 +60,8 @@ class AppActionBar extends StatelessWidget {
   }
 }
 
-/// 页面底部的固定面板（讲题输入区、讲题结束卡）：底色 + 顶部细线 + 安全区。
+/// 页面底部的固定面板（讲题输入区、讲题结束卡）：块层底色 + 安全区，不画顶线
+/// （和上面的内容靠底色差分开，03 第 2.7 节）。里面的输入框、卡片用嵌入层。
 class AppBottomPanel extends StatelessWidget {
   const AppBottomPanel({
     super.key,
@@ -71,15 +74,14 @@ class AppBottomPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        border: Border(top: BorderSide(color: scheme.outlineVariant)),
-      ),
+      decoration: BoxDecoration(color: context.appColors.block),
       child: SafeArea(
         top: false,
-        child: Padding(padding: padding, child: child),
+        child: AppSurfaceScope(
+          level: AppSurfaceLevel.block,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }

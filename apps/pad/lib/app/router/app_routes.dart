@@ -21,6 +21,9 @@ abstract final class AppRoutes {
   static const diagnosis = '/home/diagnosis';
   static String tutor(String sessionId) => '/home/tutor/$sessionId';
 
+  /// 板书讲解（功能区）：从题目直接观看，不要求先完成一对一。
+  static String explain(String sessionId) => '/home/explain/$sessionId';
+
   /// 错题本的枢纽页。
   static const mistakes = '/mistakes';
 

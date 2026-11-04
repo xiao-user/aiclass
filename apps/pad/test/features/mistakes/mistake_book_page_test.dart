@@ -1,6 +1,7 @@
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
+import 'package:aiclass_pad/features/mistakes/mistakes.dart';
 import 'package:aiclass_pad/features/mistakes/presentation/mistake_book_controller.dart';
 import 'package:aiclass_pad/features/mistakes/presentation/mistake_book_page.dart';
 import 'package:aiclass_pad/features/review/presentation/review_session_page.dart';
@@ -8,6 +9,7 @@ import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../design_system/design_harness.dart' show shapeOf;
 import '../../helpers.dart';
 import '../../support/app_harness.dart';
 
@@ -31,6 +33,37 @@ void main() {
     expect(statusChip('全部 3'), findsOneWidget);
     expect(statusChip('待复习 2'), findsOneWidget);
     expect(statusChip('已掌握 0'), findsOneWidget);
+    await h.finish();
+  });
+
+  testWidgets('卡片上的错因和复习状态标签用语气的淡底，和错题详情一致', (tester) async {
+    final h = await open(tester);
+    // 示例数据里没有已掌握的错题：把一道标成已掌握，「已掌握」标签也要检查到
+    final repository = h.container.read(mistakeRepositoryProvider);
+    final first = (await tester.runAsync(repository.getAll))!.first;
+    await tester.runAsync(
+      () => repository.save(first.copyWith(masteredAt: DateTime.now())),
+    );
+    await h.settle(20);
+    final chips = find.byType(TagChip);
+    final tones = <AppTone>{};
+    for (var i = 0; i < chips.evaluate().length; i++) {
+      final chip = tester.widget<TagChip>(chips.at(i));
+      if (chip.tone == AppTone.neutral) continue;
+      final tone = tester.element(chips.at(i)).tone(chip.tone);
+      expect(chip.subtle, isTrue, reason: chip.label);
+      expect(
+        shapeOf(tester, chips.at(i)).color,
+        tone.subtle,
+        reason: chip.label,
+      );
+      tones.add(chip.tone);
+    }
+    expect(
+      tones,
+      containsAll([AppTone.corrective, AppTone.success, AppTone.hint]),
+      reason: '错因、已掌握、到期三种带语气的标签都要检查到',
+    );
     await h.finish();
   });
 

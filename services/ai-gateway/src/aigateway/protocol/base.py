@@ -95,6 +95,7 @@ class TutorCommand(StrEnum):
     rephrase = "rephrase"
     i_solved_it = "i_solved_it"
     skip_variant = "skip_variant"
+    show_explanation = "show_explanation"
 
 
 class FeedbackTone(StrEnum):

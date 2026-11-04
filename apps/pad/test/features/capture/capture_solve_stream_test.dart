@@ -271,6 +271,16 @@ class Sessions implements TutorSessionRepository {
 }
 
 class Tutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => sendInput(
+    sessionId: sessionId,
+    input: const StudentInput.command(command: TutorCommand.showExplanation),
+  );
+
   final starts = <({String id, Problem problem})>[];
   final prepared = <Problem>[];
   final cancelled = <String>[];

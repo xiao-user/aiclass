@@ -132,6 +132,47 @@ void main() {
   CaptureFlowState flow(AppHarness h) => h.container.read(captureFlowProvider);
 
   group('横屏：上面题号条，左边整页，右边识别结果和讲题', () {
+    testWidgets('题目卡在一题未答时可打开板书，沿用当前题而不另开一对一', (tester) async {
+      final h = await open(tester);
+      final session = tutor.starts.single;
+      tutor.reply(session.sessionId, '先看这道题的条件。');
+      await h.settle(12);
+      await tester.ensureVisible(find.text('看板书讲解'));
+      await tester.tap(find.text('看板书讲解'));
+      await until(h, () => tutor.inputs.isNotEmpty);
+      expect(tutor.inputs.single.sessionId, session.sessionId);
+      expect(
+        tutor.inputs.single.input,
+        const StudentInput.command(command: TutorCommand.showExplanation),
+      );
+      expect(h.location, AppRoutes.explain(session.sessionId));
+      expect(tutor.starts, hasLength(1));
+      tutor._streams[session.sessionId]!.add(
+        const TutorEvent.blockCompleted(
+          turnId: 'board',
+          block: TutorBlock.beat(
+            id: 'board-1',
+            say: '先列式。',
+            acts: [
+              BoardAct(
+                act: BoardActKind.write,
+                line: 'l1',
+                content: '根据题目条件列式。',
+              ),
+            ],
+          ),
+        ),
+      );
+      await h.settle(8);
+      expect(find.text('思路分析'), findsOneWidget);
+      h.container.read(appRouterProvider).pop();
+      await h.settle(8);
+      expect(h.location, AppRoutes.solve);
+      expect(flow(h).recognized.first.problem.id, session.problem.id);
+      expect(tester.takeException(), isNull);
+      await h.finish();
+    });
+
     testWidgets('识别前使用设备端滤镜图，网关换了方向后图片和题框一起换到新图', (tester) async {
       final gate = Completer<void>();
       final page = RecognizedPage(
@@ -516,7 +557,7 @@ void main() {
       testWidgets('文字放进这道题自己的输入框；切到别的题不串，切回来还在', (tester) async {
         final h = await openWithReader(tester);
         await openAndWrite(h);
-        await tester.tap(find.widgetWithText(AppButton, '识别'));
+        await tester.tap(padAction('识别'));
         await h.settle(10);
 
         expect(reader.requests, hasLength(1));
@@ -534,7 +575,7 @@ void main() {
         // 第 2 题也可以识别，写进第 2 题的输入框
         reader.answer = InkReading('\$-5\$');
         await openAndWrite(h);
-        await tester.tap(find.widgetWithText(AppButton, '识别'));
+        await tester.tap(padAction('识别'));
         await h.settle(10);
         expect(inputText(tester), '-5');
 
@@ -548,7 +589,7 @@ void main() {
         reader.hold = true;
         final h = await openWithReader(tester);
         await openAndWrite(h);
-        await tester.tap(find.widgetWithText(AppButton, '识别'));
+        await tester.tap(padAction('识别'));
         await h.settle(4);
 
         await tester.tap(tab('2'));
@@ -791,6 +832,16 @@ void main() {
 
 /// 由测试手动推送事件的讲题服务：AI 只说测试让它说的话。每次开讲都记下是哪个会话、哪道题。
 class _ScriptedTutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => sendInput(
+    sessionId: sessionId,
+    input: const StudentInput.command(command: TutorCommand.showExplanation),
+  );
+
   final starts = <({String sessionId, Problem problem})>[];
   final inputs = <({String sessionId, StudentInput input})>[];
   final prepared = <String>[];

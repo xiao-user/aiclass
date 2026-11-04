@@ -15,6 +15,7 @@ import 'package:aiclass_pad/features/tutor/domain/tutor_repositories.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
 import 'package:aiclass_pad/features/tutor/tutor.dart';
 import 'package:aiclass_pad/shared/data/settings_providers.dart';
+import 'package:aiclass_pad/shared/domain/app_preferences.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/parent_settings.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
@@ -102,6 +103,16 @@ class _OfflineHints implements PracticeRepository {
 }
 
 class _CompletedTutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => sendInput(
+    sessionId: sessionId,
+    input: const StudentInput.command(command: TutorCommand.showExplanation),
+  );
+
   @override
   Stream<TutorEvent> startSession({
     required String sessionId,
@@ -354,6 +365,66 @@ void main() {
   });
 
   group('一组练习', () {
+    for (final size in [const Size(1180, 820), const Size(390, 844)]) {
+      testWidgets('填空作答 $size：特大字号可输入符号、滚动检查并访问反馈操作', (tester) async {
+        final h = await startSession(tester, size: size);
+        await tester.runAsync(
+          () => h.container
+              .read(preferencesProvider.notifier)
+              .update((p) => p.copyWith(textScale: TextScaleOption.extraLarge)),
+        );
+        final current = h.container.read(practiceFlowProvider) as FlowActive;
+        final entry = mockBank.firstWhere((e) => e.type == ProblemType.fill);
+        final plan = current.session.plan.copyWith(
+          id: 'compact-fill-layout',
+          problems: [
+            PlannedProblem(
+              id: entry.id,
+              kpIds: [entry.kp],
+              focusKp: entry.kp,
+              difficulty: entry.difficulty,
+              type: entry.type,
+              role: PlanRole.focus,
+              predicted: 0.7,
+            ),
+          ],
+        );
+        await tester.runAsync(
+          () => h.container.read(practiceFlowProvider.notifier).start(plan),
+        );
+        await h.settle(20);
+        final field = find.byType(AppTextField);
+        await tester.ensureVisible(field);
+        expect(
+          tester.getSize(field).width,
+          lessThanOrEqualTo(AppSizes.practiceAnswerWidth),
+        );
+        await tester.enterText(find.byType(EditableText), '1');
+        await tester.ensureVisible(find.text('π'));
+        await tester.tap(find.text('π'));
+        await h.settle(4);
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          '1π',
+        );
+        await tester.enterText(find.byType(EditableText), entry.answer);
+        await h.settle(4);
+        await tester.ensureVisible(find.text('检查'));
+        await tester.tap(find.text('检查'));
+        await h.settle(20);
+        expect(find.text('答对了'), findsOneWidget);
+        expect(find.byType(AppBottomPanel), findsNothing);
+        await tester.ensureVisible(find.text('看小结'));
+        await tester.tap(find.text('看小结'));
+        await h.settle(20);
+        expect(tester.takeException(), isNull);
+        await h.finish();
+      });
+    }
+
     for (final circleHelp in [false, true]) {
       testWidgets('从错答进入AI带练保留作答与帮助上下文：圈选帮助=$circleHelp', (tester) async {
         final h = await startSession(tester);
@@ -612,26 +683,31 @@ void main() {
       await h.settle(10);
     }
 
-    testWidgets('横屏：作答区左下角一个草稿纸按钮，没有常驻的草稿纸；底部的检查栏在这一层外面', (tester) async {
+    testWidgets('横屏：检查和我不会紧跟答案，草稿按钮固定左下角，不再有独立底栏', (tester) async {
       final h = await startSession(tester);
       final layer = layerRect(tester);
       final fab = tester.getRect(find.byType(AppFab));
       expect(find.text('草稿纸'), findsOneWidget);
       expect(fab.left, layer.left + wideMargin.left);
       expect(fab.bottom, layer.bottom - wideMargin.bottom);
-      final footer = tester.getRect(find.byType(AppBottomPanel));
-      expect(footer.left, layer.left + wideMargin.left);
-      expect(footer.right, layer.right - wideMargin.right);
-      expect(
-        tester.getRect(find.byType(AppStudyLayout)).bottom - footer.bottom,
-        2 * AppSpacing.l,
-        reason: '外壳与答题面板底部各留16，与左右一致',
-      );
+      expect(find.byType(AppBottomPanel), findsNothing);
       expect(find.byType(InkSurface), findsNothing);
+      final check = tester.getRect(find.widgetWithText(AppButton, '检查'));
+      final help = tester.getRect(find.widgetWithText(AppButton, '我不会'));
+      final answer = tester.getRect(find.byType(AppOptionTile).last);
+      expect(check.top, greaterThanOrEqualTo(answer.bottom));
+      expect(check.top - answer.bottom, lessThanOrEqualTo(AppSpacing.l));
+      expect(check.center.dy, help.center.dy);
+      expect(check.width, lessThan(AppSizes.practiceCheckWidth));
       expect(
-        tester.getRect(find.text('检查')).top,
-        greaterThanOrEqualTo(layer.bottom),
+        check.height,
+        lessThanOrEqualTo(AppSizes.buttonMedium + AppSizes.pressDepth),
       );
+      expect(layer.contains(check.center), isTrue);
+      // 顶部仍然保留关闭的48dp触控区，只收紧空白。
+      final close = tester.getRect(find.byType(AppIconButton).first);
+      expect(close.height, AppSizes.minTouchTarget);
+      expect(layer.top - close.bottom, AppSpacing.s);
       await h.finish();
     });
 
@@ -665,20 +741,27 @@ void main() {
       await h.finish();
     });
 
-    testWidgets('弹层开着也能点底部的「检查」：检查完弹层自己收起，对错的反馈看得见', (tester) async {
+    testWidgets('草稿收起后可检查，判分反馈继续留在答案流中', (tester) async {
       final h = await startSession(tester);
       await answerCurrent(h, check: false);
       await toggle(h);
       expect(find.byType(AppFloatingPanel), findsOneWidget);
 
+      await tester.tap(find.text('收起'));
+      await h.settle(10);
       await tester.tap(find.text('检查'));
       await h.settle(20);
       expect(find.byType(AppFloatingPanel), findsNothing);
       expect(find.text('答对了'), findsOneWidget);
+      expect(
+        tester.widget<AppFeedbackBar>(find.byType(AppFeedbackBar)).inline,
+        isTrue,
+      );
+      expect(find.byType(AppBottomPanel), findsNothing);
       await h.finish();
     });
 
-    testWidgets('换题：弹层收起、草稿纸清空；反馈条上的「继续」在弹层外面，开着也能点', (tester) async {
+    testWidgets('判分后可回看草稿，收起并继续后草稿清空', (tester) async {
       final h = await startSession(tester);
       await toggle(h);
       final pad = tester
@@ -694,6 +777,8 @@ void main() {
       expect(find.byType(AppFloatingPanel), findsOneWidget);
       expect(pad.strokes, isNotEmpty);
 
+      await tester.tap(find.text('收起'));
+      await h.settle(10);
       await tester.tap(find.text('继续'));
       await h.settle(20);
       expect(find.byType(AppFloatingPanel), findsNothing);

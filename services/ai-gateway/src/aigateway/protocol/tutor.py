@@ -105,6 +105,9 @@ class SessionOutcome(Wire):
     # 客户端用它推一组针对这个误解的题（ai-protocol.md 4.7）
     focus_skill: str | None = None
     evidence_eligible: bool = True
+    independence_eligible: bool = False
+    answer_status: Literal["verified", "unverified", "conflict", "reference"] = "unverified"
+    answer_source: str = "legacy_or_missing"
     variant_outcome: VariantOutcome | None = None
 
 
@@ -117,6 +120,8 @@ class VariantOutcome(Wire):
     final_answer: str | None = None
     method_points: list[str] = []
     evidence_eligible: bool = True
+    independence_eligible: bool = False
+    answer_status: Literal["verified", "unverified", "conflict", "reference"] = "unverified"
 
 
 class KnowledgeState(Wire):
@@ -158,6 +163,7 @@ class StartSessionRequest(Wire):
     session_id: str
     problem: Problem
     context: TutorContext = TutorContext()
+    mode: Literal["tutor", "explain"] = "tutor"
 
 
 class SendInputRequest(Wire):

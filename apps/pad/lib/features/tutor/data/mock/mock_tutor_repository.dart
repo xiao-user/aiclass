@@ -25,6 +25,21 @@ class MockTutorRepository implements TutorRepository {
   _committed = {};
   final Map<String, List<TutorEvent>> _openings = {};
 
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) async* {
+    final engine =
+        _engines[sessionId] ?? await _createEngine(sessionId, problem, context);
+    yield* engine.stream(
+      engine.plan(
+        const StudentInput.command(command: TutorCommand.showExplanation),
+      ),
+    );
+  }
+
   /// 每个会话还没完整发出的一轮，以及丢弃它的方法（ai-protocol.md 4.8）。
   final Map<String, ({String turnId, void Function() discard})> _pending = {};
 
@@ -105,6 +120,7 @@ class MockTutorRepository implements TutorRepository {
   }) async {
     if (_engines.containsKey(sessionId)) return;
     final engine = await _createEngine(sessionId, problem, context)
+      ..markHelpUnknown()
       ..planStart();
     for (final input in history) {
       engine.plan(input);

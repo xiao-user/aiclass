@@ -169,23 +169,26 @@ async def test_reference_plan_gets_an_independent_check_that_never_sees_the_refe
 
 
 async def test_the_independent_check_does_not_hold_up_the_lesson(tmp_path):
-    service, review = build_with_slow_verifier(tmp_path, verify_value="150", delay_s=0.3, grace_s=5)
-    # grace_s=5：没有标准答案的题会等第二意见；有标准答案的题不等，核对和学生看到的讲题无关
+    service, review = build_with_slow_verifier(
+        tmp_path, verify_value="150", delay_s=0.3, grace_s=0.01
+    )
+    # 有界宽限期后先交付参考状态；不能把未完成核验当作可信答案。
     started = asyncio.get_running_loop().time()
     prepared = await service.ensure(SHIRT, "grade7", Reference("number", "160"))
     assert asyncio.get_running_loop().time() - started < 0.25
-    assert not prepared.uncertain and review.recent() == []
+    assert prepared.assessment.status == "reference" and prepared.uncertain
+    assert review.recent() == []
     assert service.stats()["reference_checks"] == {}  # 还没回来
     await service.settle()
     assert service.stats()["reference_checks"] == {"checked": 1, "suspect": 1}
 
 
-async def test_disputed_reference_goes_to_review_but_the_student_is_not_warned(tmp_path):
+async def test_disputed_reference_is_flagged_and_loses_evidence_eligibility(tmp_path):
     service, _, review = build(tmp_path, solve_value="150")
     prepared = await service.ensure(SHIRT, "grade7", Reference("number", "160"), session_id="s9")
     await service.settle()
-    # 备课被要求和标准答案一致，所以没有提醒；单次独立求解自己也会错（约 10%），直接提醒虚惊太多
-    assert not prepared.uncertain and not service.peek(SHIRT, "grade7").uncertain
+    assert prepared.uncertain and service.peek(SHIRT, "grade7").uncertain
+    assert prepared.assessment.status == "conflict"
     item = review.recent()[0]
     assert item["kind"] == "reference_suspect" and item["session"] == "s9"
     assert (item["reference"], item["solve"], item["plan"]) == ("160", "150", "160")
@@ -212,7 +215,8 @@ async def test_check_that_gets_no_answer_is_not_an_error(tmp_path):
     )
     prepared = await service.ensure(SHIRT, "grade7", Reference("number", "160"))
     await service.settle()
-    assert not prepared.uncertain and review.recent() == []
+    assert prepared.uncertain and review.recent() == []
+    assert prepared.assessment.status == "reference"
     assert service.stats()["reference_checks"] == {"no_result": 1}
 
 
@@ -236,7 +240,7 @@ async def test_plan_that_contradicts_the_reference_is_flagged(tmp_path):
     service, _, review = build(tmp_path, plans=(CHOICE_PLAN,))
     prepared = await service.ensure(SHIRT_CHOICE, "grade7", Reference("choice", "a"))
     assert prepared.uncertain
-    item = review.recent()[0]
+    item = next(i for i in review.recent() if i["kind"] == "reference_mismatch")
     assert item["kind"] == "reference_mismatch" and item["plan"] == "b" and item["reference"] == "a"
 
 
@@ -275,6 +279,90 @@ async def test_a_plan_that_still_does_not_fit_is_not_delivered(tmp_path):
         await service.ensure(FILL, "grade9")
     assert review.recent()[0]["kind"] == "plan_failed"
     assert service.peek(FILL, "grade9") is None
+
+
+GOOD_VARIANT = {
+    "answer": {"kind": "number", "value": "135", "unit": "元"},
+    "options": [],
+    "stem": "一双鞋原价 150 元，打九折后卖多少元？",
+    "question": "打九折后卖多少元？",
+    "solution_steps": ["九折就是乘以 0.9", "$150 \\times 0.9 = 135$", "所以售价是 135 元"],
+}
+# 存档里真实出现过的两种毛病：讲解里边算边改口、讲解的结论和 answer 相反
+CORRECTS_ITSELF = {
+    **GOOD_VARIANT,
+    "solution_steps": [
+        "九折就是乘以 0.9",
+        "$150 \\times 0.9 = 125$？不对——重新算：$150\\times0.9=135$",
+        "所以售价是 135 元",
+    ],
+}
+CONTRADICTS_ITSELF = {
+    **GOOD_VARIANT,
+    "solution_steps": ["九折就是乘以 0.9", "所以售价是 125 元"],
+}
+
+
+def with_variant(variant, base=PLAN):
+    data = copy.deepcopy(base)
+    data["variant"] = variant
+    return data
+
+
+async def test_a_variant_that_corrects_itself_is_sent_back_once_with_the_reason(tmp_path):
+    service, model, review = build(
+        tmp_path, plans=(with_variant(CORRECTS_ITSELF), with_variant(GOOD_VARIANT))
+    )
+    prepared = await service.ensure(SHIRT, "grade7")
+    assert asked(model, "教研分析") == 2
+    retry = [r for r in model.requests if "教研分析" in r.messages[0].content][1]
+    assert "上一版教研分析有问题" in str(retry.messages[1].content)
+    assert "自我纠正" in str(retry.messages[1].content)
+    assert prepared.plan.variant.solution_steps == GOOD_VARIANT["solution_steps"]
+    assert review.recent() == []
+
+
+async def test_a_clean_variant_costs_no_second_plan(tmp_path):
+    service, model, review = build(tmp_path, plans=(with_variant(GOOD_VARIANT),))
+    prepared = await service.ensure(SHIRT, "grade7")
+    assert asked(model, "教研分析") == 1 and prepared.plan.variant is not None
+    assert review.recent() == []
+
+
+async def test_a_variant_that_still_contradicts_its_answer_is_left_out_and_flagged(tmp_path):
+    # 答案可能就是错的：学生做对了也会被判错，宁可没有同类题；原题的讲题照常
+    bad = with_variant(CONTRADICTS_ITSELF)
+    service, model, review = build(tmp_path, plans=(bad, bad))
+    prepared = await service.ensure(SHIRT, "grade7")
+    assert asked(model, "教研分析") == 2
+    assert prepared.plan.variant is None and prepared.plan.answers[0].value == "160"
+    assert service.peek(SHIRT, "grade7") is not None
+    [item] = review.recent()
+    assert item["kind"] == "variant_dropped" and "125" in item["reason"]
+
+
+async def test_a_rewrite_that_breaks_the_plan_is_not_used_for_a_variant_fix(tmp_path):
+    # 为了改同类题把别处弄坏了（这里是填空题写成选择题的答案）：用第一版，只是不出同类题
+    broken = with_variant(GOOD_VARIANT)
+    broken["answers"] = [{"kind": "choice", "value": "a"}]
+    service, model, review = build(tmp_path, plans=(with_variant(CONTRADICTS_ITSELF), broken))
+    prepared = await service.ensure(SHIRT, "grade7")
+    assert asked(model, "教研分析") == 2
+    assert prepared.plan.variant is None and prepared.plan.answers[0].kind == "number"
+    assert [i["kind"] for i in review.recent()] == ["variant_dropped"]
+
+
+async def test_a_plan_already_sent_back_for_its_structure_is_not_sent_back_for_its_variant(
+    tmp_path,
+):
+    # 备课最多重写一次：结构问题已经用掉了这一次，同类题有毛病就只是不出
+    as_choice = with_variant(CONTRADICTS_ITSELF)
+    as_choice["answers"] = [{"kind": "choice", "value": "a"}]
+    service, model, review = build(tmp_path, plans=(as_choice, with_variant(CONTRADICTS_ITSELF)))
+    prepared = await service.ensure(SHIRT, "grade7")
+    assert asked(model, "教研分析") == 2
+    assert prepared.plan.variant is None
+    assert [i["kind"] for i in review.recent()] == ["variant_dropped"]
 
 
 def test_a_choice_problems_final_value_stays_the_option_key():
@@ -404,8 +492,8 @@ async def test_a_slow_second_opinion_does_not_hold_up_the_lesson(tmp_path):
     )
     prepared = await service.ensure(SHIRT, "grade7")
     # 备课先交出去：学生不能干等第二意见
-    assert not prepared.uncertain and review.recent() == []
-    assert not service.peek(SHIRT, "grade7").uncertain
+    assert prepared.uncertain and prepared.assessment.status == "unverified"
+    assert review.recent() == [] and service.peek(SHIRT, "grade7").uncertain
     # 第二意见晚到，对不上：缓存里这份补标"没把握"，后面的学生会看到提醒，复核队列有记录
     await service.settle()
     assert service.peek(SHIRT, "grade7").uncertain
@@ -419,8 +507,9 @@ async def test_a_slow_second_opinion_that_agrees_changes_nothing(tmp_path):
     )
     prepared = await service.ensure(SHIRT, "grade7")
     await service.settle()
-    assert not prepared.uncertain and not service.peek(SHIRT, "grade7").uncertain
-    assert review.recent() == []
+    assert prepared.uncertain and prepared.assessment.status == "unverified"
+    assert service.peek(SHIRT, "grade7").assessment.status == "verified"
+    assert not service.peek(SHIRT, "grade7").uncertain and review.recent() == []
 
 
 async def test_a_checkpoint_that_gives_the_answer_away_is_flagged_not_rewritten(tmp_path):

@@ -75,9 +75,9 @@ void main() {
     final hues = <HubHue?>{};
     for (final entry in {
       '有理数': HubHue.blue,
-      '有理数的运算': HubHue.coral,
-      '整式的加减': HubHue.cyan,
-      '一元一次方程': HubHue.emerald,
+      '有理数的运算': HubHue.red,
+      '整式的加减': HubHue.mint,
+      '一元一次方程': HubHue.green,
       '一元一次方程的应用': HubHue.amber,
       '几何图形初步': null,
     }.entries) {
@@ -112,7 +112,7 @@ void main() {
     final selected = tester
         .widgetList<HubGraphOrb>(find.byType(HubGraphOrb))
         .singleWhere((orb) => orb.selected);
-    expect(selected.hue, HubHue.coral);
+    expect(selected.hue, HubHue.red);
     expect(await tester.runAsync(repository.loadMastery), before);
     await h.finish();
   });

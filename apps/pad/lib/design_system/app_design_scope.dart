@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_theme.dart';
 import 'feedback/app_feedback.dart';
 import 'forui/forui_theme.dart';
+import 'tokens/typography.dart';
 
 /// 设计系统的根：给整个 App 提供 forui 主题和提示条（toast）宿主。
 ///
@@ -64,6 +65,40 @@ class AppLightScope extends StatelessWidget {
     data: _light,
     child: _ForuiThemeScope(child: child),
   );
+}
+
+/// 板书等长阅读区域采用系统中文字体，与数学排版配合。
+/// 沿用现有字号角色、品牌色与控件；不改变全局装饰字体或主题明暗。
+class AppReadingScope extends StatefulWidget {
+  const AppReadingScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<AppReadingScope> createState() => _AppReadingScopeState();
+}
+
+class _AppReadingScopeState extends State<AppReadingScope> {
+  ThemeData? _source;
+  late ThemeData _reading;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (!identical(theme, _source)) {
+      _source = theme;
+      _reading = theme.copyWith(
+        textTheme: theme.textTheme.apply(
+          fontFamily: AppTypography.readingFontFamily,
+          fontFamilyFallback: AppTypography.fontFamilyFallback,
+        ),
+      );
+    }
+    return Theme(
+      data: _reading,
+      child: _ForuiThemeScope(child: widget.child),
+    );
+  }
 }
 
 /// 把当前的 Material 主题翻译成 forui 主题并提供给子树。

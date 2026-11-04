@@ -11,10 +11,12 @@ import 'package:aiclass_pad/features/capture/presentation/capture_flow_controlle
 import 'package:aiclass_pad/shared/ink/ink_controller.dart';
 import 'package:aiclass_pad/shared/ink/ink_models.dart';
 import 'package:aiclass_pad/shared/ink/ink_surface.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/pad_actions.dart';
 
 void main() {
   Future<void> until(AppHarness h, bool Function() done) async {
@@ -44,7 +46,7 @@ void main() {
       ..extend(const Offset(160, 160), 0.5)
       ..end();
     await tester.pump();
-    await tester.tap(find.text('识别'));
+    await tester.tap(padAction('识别'));
     await until(h, () => pipeline.prepared != null);
     addTearDown(() {
       if (!pipeline.release.isCompleted) pipeline.release.complete();
@@ -53,7 +55,7 @@ void main() {
     return h;
   }
 
-  testWidgets('工具托盘在画布下面、识别栏上面，在画布下居中；选铅笔后写出来的一笔是铅笔', (tester) async {
+  testWidgets('工具托盘悬浮于纸面内并留安全距离，识别紧邻清空；选铅笔后笔触不变', (tester) async {
     final h = AppHarness(tester);
     await h.start();
     h.go(AppRoutes.handwrite);
@@ -61,9 +63,23 @@ void main() {
 
     final canvas = tester.getRect(find.byType(InkSurface));
     final tray = tester.getRect(find.byType(AppToolTray));
-    final recognize = tester.getRect(find.text('识别'));
-    expect(tray.top, greaterThanOrEqualTo(canvas.bottom), reason: '不盖在原生画布上');
-    expect(tray.bottom, lessThanOrEqualTo(recognize.top));
+    final recognize = tester.getRect(padAction('识别'));
+    expect(canvas.contains(tray.topLeft), isTrue, reason: '托盘悬浮在完整画布内');
+    expect(canvas.contains(tray.bottomRight), isTrue);
+    expect(tray.contains(recognize.center), isTrue);
+    expect(canvas.bottom - tray.bottom, AppSpacing.xl);
+    expect(tray.bottom, 820 - AppSpacing.xl - AppSpacing.xl);
+    expect(find.text('把题目写在下面，写完点「识别」。'), findsNothing);
+    final clear = tester.getRect(
+      find.byWidgetPredicate((w) => w is AppTrayButton && w.tooltip == '清空'),
+    );
+    final button = padAction('识别');
+    expect(tester.getRect(button).left - clear.right, AppSpacing.s);
+    expect(find.byType(AppActionBar), findsNothing);
+    expect(
+      find.descendant(of: find.byType(AppToolTray), matching: button),
+      findsOneWidget,
+    );
     expect(tray.center.dx, closeTo(canvas.center.dx, 0.5));
 
     final ink = tester.widget<InkSurface>(find.byType(InkSurface)).controller;
@@ -83,6 +99,72 @@ void main() {
     await tester.tap(find.bySemanticsLabel('撤销').first);
     await tester.pump(const Duration(milliseconds: 300));
     expect(ink.strokes, isEmpty, reason: '托盘上的撤销接在这一页的画布上');
+    await h.finish();
+  });
+
+  for (final size in [const Size(820, 1180), const Size(320, 700)]) {
+    testWidgets('手写页 $size：托盘悬浮在纸面内，底部保留安全区、页边距和 24dp', (tester) async {
+      final h = AppHarness(tester);
+      await h.start(size: size);
+      tester.view
+        ..padding = const FakeViewPadding(bottom: 34)
+        ..viewPadding = const FakeViewPadding(bottom: 34);
+      h.go(AppRoutes.handwrite);
+      await h.settle();
+      final tray = tester.getRect(find.byType(AppToolTray));
+      final canvas = tester.getRect(find.byType(InkSurface));
+      final pageInsets = PageBody.paddingFor(
+        tester.element(find.byType(InkSurface)).windowSize,
+      );
+      expect(canvas.bottom, size.height - 34 - pageInsets.bottom);
+      expect(tray.bottom, canvas.bottom - AppSpacing.xl);
+      expect(canvas.contains(tray.center), isTrue);
+      final action = find.byWidgetPredicate(
+        (w) => w is AppTrayButton && w.tooltip == '识别',
+      );
+      expect(
+        find.descendant(of: find.byType(AppToolTray), matching: action),
+        findsOneWidget,
+      );
+      expect(find.byType(AppActionBar), findsNothing);
+      expect(tray.contains(tester.getRect(action).center), isTrue);
+      expect(tester.takeException(), isNull);
+      await h.finish();
+    });
+  }
+
+  testWidgets('清空确认覆盖整个窗口，包含顶栏；取消保留、确认才清除', (tester) async {
+    final h = AppHarness(tester);
+    await h.start();
+    h.go(AppRoutes.handwrite);
+    await h.settle();
+    final ink = tester.widget<InkSurface>(find.byType(InkSurface)).controller;
+    ink.commitStroke('clear-me', const [InkPoint(80, 80, 0.5)]);
+    await tester.pump();
+    final clear = find.byWidgetPredicate(
+      (w) => w is AppTrayButton && w.tooltip == '清空',
+    );
+    await tester.tap(clear);
+    await h.settle();
+    final barrier = find.byType(ModalBarrier).last;
+    expect(tester.getRect(barrier), const Rect.fromLTWH(0, 0, 1180, 820));
+    expect(
+      tester.widget<ModalBarrier>(barrier).color,
+      tester.element(find.byType(AppDialog)).appColors.scrim,
+    );
+    expect(find.text('清空所有笔迹？'), findsOneWidget);
+    expect(find.byKey(const ValueKey('circle-ask-entry')), findsNothing);
+    await tester.tapAt(const Offset(1150, 20));
+    await h.settle();
+    expect(h.location, AppRoutes.handwrite);
+    expect(ink.strokes, hasLength(1));
+    expect(find.byKey(const ValueKey('circle-ask-entry')), findsOneWidget);
+    await tester.tap(clear);
+    await h.settle();
+    await tester.tap(find.text('清空'));
+    await h.settle();
+    expect(ink.strokes, isEmpty);
+    expect(tester.widget<AppTrayButton>(padAction('识别')).onPressed, isNull);
     await h.finish();
   });
 
@@ -131,9 +213,7 @@ void main() {
       expect(ink.strokes.first.color, InkColor.blue);
       expect(ink.strokes.first.brush, InkBrush.pencil);
       expect(
-        tester
-            .widget<AppButton>(find.widgetWithText(AppButton, '识别'))
-            .onPressed,
+        tester.widget<AppTrayButton>(padAction('识别')).onPressed,
         isNotNull,
       );
       await h.finish();
@@ -170,7 +250,7 @@ void main() {
         [line('a', 100, 100, 300, 100)],
         overrides: [imagePipelineProvider.overrideWithValue(pipeline)],
       );
-      await tester.tap(find.text('识别'));
+      await tester.tap(padAction('识别'));
       await until(h, () => pipeline.prepared != null);
       addTearDown(() {
         if (!pipeline.release.isCompleted) pipeline.release.complete();
@@ -185,12 +265,7 @@ void main() {
       canvas(tester).clear();
       await tester.pump();
       expect(canvas(tester).strokes, isEmpty);
-      expect(
-        tester
-            .widget<AppButton>(find.widgetWithText(AppButton, '识别'))
-            .onPressed,
-        isNull,
-      );
+      expect(tester.widget<AppTrayButton>(padAction('识别')).onPressed, isNull);
       await h.finish();
     });
 

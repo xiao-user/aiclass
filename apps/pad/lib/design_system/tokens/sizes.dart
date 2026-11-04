@@ -88,6 +88,8 @@ abstract final class AppSizes {
   /// 最近几次对错的小圆点。
   static const double recentDot = 12;
 
+  /// 填空答案保持可读的行长，窄窗口自然收缩。
+  static const double practiceAnswerWidth = 480;
   static const double practiceCheckWidth = 320;
   static const double practiceStageWidth = 1040;
   static const double practiceQuestionMinHeight = 248;
@@ -96,6 +98,31 @@ abstract final class AppSizes {
   static const double practiceOptionBadge = 40;
   static const double practiceHeaderWidth = 720;
   static const double practiceResultItemWidth = 40;
+
+  /// 板书讲解的两栏最小阅读宽度（包含各自内边距），随字号调整断点。
+  /// 参考图双页布局：左题 45%、右解析 55%，按实际窗口与字号决定重排。
+  static const int explainQuestionFlex = 45;
+  static const int explainAnalysisFlex = 55;
+  static const double explainSpreadMinWidth = 760;
+  static const double explainFullSpeedLabelWidth = 380;
+  static const double explainQuestionStackHeight = 176;
+  static const double explainQuestionStackShare = 0.3;
+
+  /// 透明笔尖资源包含留白；以参考图的可见笔身大小呈现，不撑高公式行。
+  static const double explainPencilWidth = 72;
+  static const double explainPencilHeight = 80;
+  static const double explainBoardMinWidth = 480;
+  static const double explainCompanionMinWidth = 320;
+  static const double explainCompanionShare = 0.34;
+  static const double explainCompanionMaxHeightShare = 0.45;
+
+  /// 窄窗中主操作换成上下两排，给正文和稳定操作区留足高度。
+  static const double explainCompactCompanionMaxHeightShare = 0.6;
+  static const double explainHelpShare = 0.6;
+
+  /// 求助面板的标题、输入控件和最小阅读空间；键盘挤压后优先展开面板。
+  static const double explainHelpMinHeight = 320;
+  static const double explainActionsMinWidth = 360;
 
   /// 内容区左下角有悬浮的草稿纸按钮（高 56 + 离下边的页边距）：它下面的长列表、对话、题目卡
   /// 的底部要留出这么多空（替换原来的底部内边距），免得最后一行被盖住。

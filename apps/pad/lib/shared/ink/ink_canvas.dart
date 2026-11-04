@@ -45,7 +45,7 @@ class InkCanvas extends StatefulWidget {
     final canvas = Canvas(recorder)
       ..scale(frame.scale)
       ..translate(-frame.rect.left, -frame.rect.top)
-      ..drawRect(frame.rect, Paint()..color = const Color(0xFFFFFFFF));
+      ..drawRect(frame.rect, Paint()..color = AppInkExportColors.paper);
     for (final stroke in strokes) {
       _paintStroke(canvas, stroke, InkPalette.recognition);
     }
@@ -60,7 +60,7 @@ class InkCanvas extends StatefulWidget {
     List<InkStroke> strokes, {
     required Size size,
     required InkPalette palette,
-    Color background = const Color(0xFFFFFFFF),
+    Color background = AppInkExportColors.paper,
   }) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
@@ -327,10 +327,10 @@ class InkPalette {
 
   /// 导出给识别用的固定配色，不随主题变化；铅笔和笔一样深（识别要高对比）。
   static const recognition = InkPalette(
-    primary: Color(0xFF000000),
-    blue: Color(0xFF1F4FD0),
-    red: Color(0xFFC62828),
-    paper: Color(0xFFFFFFFF),
+    primary: AppInkExportColors.black,
+    blue: AppInkExportColors.blue,
+    red: AppInkExportColors.red,
+    paper: AppInkExportColors.paper,
     softensBrushes: false,
   );
 

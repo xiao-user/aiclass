@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$StudentProfile {
 
- String get id; String get nickname; Grade get grade; TextbookEdition get textbook; DateTime get createdAt;
+ String get id; String get nickname; Grade get grade; TextbookEdition get textbook; DateTime get createdAt; String get className;@JsonKey(unknownEnumValue: StudentAvatar.boyBlue) StudentAvatar get avatar;
 /// Create a copy of StudentProfile
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $StudentProfileCopyWith<StudentProfile> get copyWith => _$StudentProfileCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as StudentProfile;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is StudentProfile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.nickname, _this.nickname) || other.nickname == _this.nickname)&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.textbook, _this.textbook) || other.textbook == _this.textbook)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is StudentProfile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.nickname, _this.nickname) || other.nickname == _this.nickname)&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.textbook, _this.textbook) || other.textbook == _this.textbook)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.className, _this.className) || other.className == _this.className)&&(identical(other.avatar, _this.avatar) || other.avatar == _this.avatar));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as StudentProfile;
-  return Object.hash(runtimeType,_this.id,_this.nickname,_this.grade,_this.textbook,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.nickname,_this.grade,_this.textbook,_this.createdAt,_this.className,_this.avatar);
 }
 
 @override
 String toString() {
   final _this = this as StudentProfile;
-  return 'StudentProfile(id: ${_this.id}, nickname: ${_this.nickname}, grade: ${_this.grade}, textbook: ${_this.textbook}, createdAt: ${_this.createdAt})';
+  return 'StudentProfile(id: ${_this.id}, nickname: ${_this.nickname}, grade: ${_this.grade}, textbook: ${_this.textbook}, createdAt: ${_this.createdAt}, className: ${_this.className}, avatar: ${_this.avatar})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $StudentProfileCopyWith<$Res>  {
   factory $StudentProfileCopyWith(StudentProfile value, $Res Function(StudentProfile) _then) = _$StudentProfileCopyWithImpl;
 @useResult
 $Res call({
- String id, String nickname, Grade grade, TextbookEdition textbook, DateTime createdAt
+ String id, String nickname, Grade grade, TextbookEdition textbook, DateTime createdAt, String className,@JsonKey(unknownEnumValue: StudentAvatar.boyBlue) StudentAvatar avatar
 });
 
 
@@ -71,14 +71,16 @@ class _$StudentProfileCopyWithImpl<$Res>
 
 /// Create a copy of StudentProfile
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? nickname = null,Object? grade = null,Object? textbook = null,Object? createdAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? nickname = null,Object? grade = null,Object? textbook = null,Object? createdAt = null,Object? className = null,Object? avatar = null,}) {
   return _then(StudentProfile(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,nickname: null == nickname ? _self.nickname : nickname // ignore: cast_nullable_to_non_nullable
 as String,grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
 as Grade,textbook: null == textbook ? _self.textbook : textbook // ignore: cast_nullable_to_non_nullable
 as TextbookEdition,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime,
+as DateTime,className: null == className ? _self.className : className // ignore: cast_nullable_to_non_nullable
+as String,avatar: null == avatar ? _self.avatar : avatar // ignore: cast_nullable_to_non_nullable
+as StudentAvatar,
   ));
 }
 
@@ -163,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String nickname,  Grade grade,  TextbookEdition textbook,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String nickname,  Grade grade,  TextbookEdition textbook,  DateTime createdAt,  String className, @JsonKey(unknownEnumValue: StudentAvatar.boyBlue)  StudentAvatar avatar)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _StudentProfile() when $default != null:
-return $default(_that.id,_that.nickname,_that.grade,_that.textbook,_that.createdAt);case _:
+return $default(_that.id,_that.nickname,_that.grade,_that.textbook,_that.createdAt,_that.className,_that.avatar);case _:
   return orElse();
 
 }
@@ -184,10 +186,10 @@ return $default(_that.id,_that.nickname,_that.grade,_that.textbook,_that.created
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String nickname,  Grade grade,  TextbookEdition textbook,  DateTime createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String nickname,  Grade grade,  TextbookEdition textbook,  DateTime createdAt,  String className, @JsonKey(unknownEnumValue: StudentAvatar.boyBlue)  StudentAvatar avatar)  $default,) {final _that = this;
 switch (_that) {
 case _StudentProfile():
-return $default(_that.id,_that.nickname,_that.grade,_that.textbook,_that.createdAt);case _:
+return $default(_that.id,_that.nickname,_that.grade,_that.textbook,_that.createdAt,_that.className,_that.avatar);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -204,10 +206,10 @@ return $default(_that.id,_that.nickname,_that.grade,_that.textbook,_that.created
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String nickname,  Grade grade,  TextbookEdition textbook,  DateTime createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String nickname,  Grade grade,  TextbookEdition textbook,  DateTime createdAt,  String className, @JsonKey(unknownEnumValue: StudentAvatar.boyBlue)  StudentAvatar avatar)?  $default,) {final _that = this;
 switch (_that) {
 case _StudentProfile() when $default != null:
-return $default(_that.id,_that.nickname,_that.grade,_that.textbook,_that.createdAt);case _:
+return $default(_that.id,_that.nickname,_that.grade,_that.textbook,_that.createdAt,_that.className,_that.avatar);case _:
   return null;
 
 }
@@ -219,7 +221,7 @@ return $default(_that.id,_that.nickname,_that.grade,_that.textbook,_that.created
 @JsonSerializable()
 
 class _StudentProfile extends StudentProfile {
-  const _StudentProfile({required this.id, required this.nickname, required this.grade, required this.textbook, required this.createdAt}): super._();
+  const _StudentProfile({required this.id, required this.nickname, required this.grade, required this.textbook, required this.createdAt, this.className = '', @JsonKey(unknownEnumValue: StudentAvatar.boyBlue) this.avatar = StudentAvatar.boyBlue}): super._();
   factory _StudentProfile.fromJson(Map<String, dynamic> json) => _$StudentProfileFromJson(json);
 
 @override final  String id;
@@ -227,6 +229,8 @@ class _StudentProfile extends StudentProfile {
 @override final  Grade grade;
 @override final  TextbookEdition textbook;
 @override final  DateTime createdAt;
+@override@JsonKey() final  String className;
+@override@JsonKey(unknownEnumValue: StudentAvatar.boyBlue) final  StudentAvatar avatar;
 
 /// Create a copy of StudentProfile
 /// with the given fields replaced by the non-null parameter values.
@@ -241,18 +245,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _StudentProfile&&(identical(other.id, id) || other.id == id)&&(identical(other.nickname, nickname) || other.nickname == nickname)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _StudentProfile&&(identical(other.id, id) || other.id == id)&&(identical(other.nickname, nickname) || other.nickname == nickname)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.textbook, textbook) || other.textbook == textbook)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.className, className) || other.className == className)&&(identical(other.avatar, avatar) || other.avatar == avatar));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,nickname,grade,textbook,createdAt);
+    return Object.hash(runtimeType,id,nickname,grade,textbook,createdAt,className,avatar);
 }
 
 @override
 String toString() {
-    return 'StudentProfile(id: $id, nickname: $nickname, grade: $grade, textbook: $textbook, createdAt: $createdAt)';
+    return 'StudentProfile(id: $id, nickname: $nickname, grade: $grade, textbook: $textbook, createdAt: $createdAt, className: $className, avatar: $avatar)';
 }
 
 
@@ -263,7 +267,7 @@ abstract mixin class _$StudentProfileCopyWith<$Res> implements $StudentProfileCo
   factory _$StudentProfileCopyWith(_StudentProfile value, $Res Function(_StudentProfile) _then) = __$StudentProfileCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String nickname, Grade grade, TextbookEdition textbook, DateTime createdAt
+ String id, String nickname, Grade grade, TextbookEdition textbook, DateTime createdAt, String className,@JsonKey(unknownEnumValue: StudentAvatar.boyBlue) StudentAvatar avatar
 });
 
 
@@ -280,14 +284,16 @@ class __$StudentProfileCopyWithImpl<$Res>
 
 /// Create a copy of StudentProfile
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? nickname = null,Object? grade = null,Object? textbook = null,Object? createdAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? nickname = null,Object? grade = null,Object? textbook = null,Object? createdAt = null,Object? className = null,Object? avatar = null,}) {
   return _then(_StudentProfile(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,nickname: null == nickname ? _self.nickname : nickname // ignore: cast_nullable_to_non_nullable
 as String,grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
 as Grade,textbook: null == textbook ? _self.textbook : textbook // ignore: cast_nullable_to_non_nullable
 as TextbookEdition,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime,
+as DateTime,className: null == className ? _self.className : className // ignore: cast_nullable_to_non_nullable
+as String,avatar: null == avatar ? _self.avatar : avatar // ignore: cast_nullable_to_non_nullable
+as StudentAvatar,
   ));
 }
 

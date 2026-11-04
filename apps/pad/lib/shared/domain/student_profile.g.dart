@@ -13,6 +13,14 @@ _StudentProfile _$StudentProfileFromJson(Map<String, dynamic> json) =>
       grade: $enumDecode(_$GradeEnumMap, json['grade']),
       textbook: $enumDecode(_$TextbookEditionEnumMap, json['textbook']),
       createdAt: DateTime.parse(json['createdAt'] as String),
+      className: json['className'] as String? ?? '',
+      avatar:
+          $enumDecodeNullable(
+            _$StudentAvatarEnumMap,
+            json['avatar'],
+            unknownValue: StudentAvatar.boyBlue,
+          ) ??
+          StudentAvatar.boyBlue,
     );
 
 Map<String, dynamic> _$StudentProfileToJson(_StudentProfile instance) =>
@@ -22,6 +30,8 @@ Map<String, dynamic> _$StudentProfileToJson(_StudentProfile instance) =>
       'grade': _$GradeEnumMap[instance.grade]!,
       'textbook': _$TextbookEditionEnumMap[instance.textbook]!,
       'createdAt': instance.createdAt.toIso8601String(),
+      'className': instance.className,
+      'avatar': _$StudentAvatarEnumMap[instance.avatar]!,
     };
 
 const _$GradeEnumMap = {
@@ -38,4 +48,11 @@ const _$TextbookEditionEnumMap = {
   TextbookEdition.zjep: 'zjep',
   TextbookEdition.hkp: 'hkp',
   TextbookEdition.other: 'other',
+};
+
+const _$StudentAvatarEnumMap = {
+  StudentAvatar.boyBlue: 'boyBlue',
+  StudentAvatar.girlSage: 'girlSage',
+  StudentAvatar.boySand: 'boySand',
+  StudentAvatar.girlLilac: 'girlLilac',
 };

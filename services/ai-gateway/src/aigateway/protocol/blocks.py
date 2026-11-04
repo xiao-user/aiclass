@@ -107,6 +107,28 @@ class NextStepBlock(Wire):
     problem: Problem | None = None
 
 
+class BoardAct(Wire):
+    """板书上的一个动作（ai-protocol.md 4.13）。`at` 是说到话里第几个字时触发。"""
+
+    do: Literal["card", "write", "highlight", "underline", "circle"]
+    at: int = Field(default=0, ge=0)
+    card: str | None = None
+    # card：given 已知 / method 方法 / step 解题 / result 结论；write：text 文字行 / formula 公式行
+    kind: str | None = None
+    title: str | None = None
+    line: str | None = None
+    content: str | None = None
+
+
+class BeatBlock(Wire):
+    """板书讲解的一拍：一句话和这句话里要发生的板书动作（ai-protocol.md 4.13）。"""
+
+    type: Literal["beat"] = "beat"
+    id: str
+    say: str
+    acts: list[BoardAct] = []
+
+
 TutorBlock = Annotated[
     TextBlock
     | MathBlock
@@ -118,7 +140,8 @@ TutorBlock = Annotated[
     | InteractiveBlock
     | SummaryBlock
     | VariantBlock
-    | NextStepBlock,
+    | NextStepBlock
+    | BeatBlock,
     Field(discriminator="type"),
 ]
 

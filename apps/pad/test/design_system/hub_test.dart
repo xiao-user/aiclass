@@ -565,7 +565,7 @@ void main() {
 
   group('HubMosaic', () {
     Widget stage(int blocks, {bool hero = true}) => HubMosaic(
-      hero: hero ? _block('主推', hue: HubHue.indigo) : null,
+      hero: hero ? _block('主推') : null,
       blocks: [for (var i = 0; i < blocks; i++) _block('块$i')],
     );
 
@@ -768,7 +768,7 @@ void main() {
           child: SizedBox(
             width: 300,
             height: 180,
-            child: _block('块', hue: HubHue.coral),
+            child: _block('块', hue: HubHue.red),
           ),
         ),
       );
@@ -781,7 +781,7 @@ void main() {
           )
           .map((d) => d.decoration)
           .whereType<ShapeDecoration>();
-      expect(fills.single.color, HubHue.coral.fill);
+      expect(fills.single.color, HubHue.red.fill);
       expect(fills.every((d) => d.gradient == null), isTrue);
       expect(styleOf(tester, find.text('块')).color, HubPalette.onHub);
       expect(
@@ -818,7 +818,7 @@ void main() {
           width: width,
           height: 200,
           child: const HubBlock(
-            hue: HubHue.cyan,
+            hue: HubHue.mint,
             title: '练习册',
             subtitle: '说明',
             art: SizedBox(key: ValueKey('real-art')),
@@ -839,7 +839,7 @@ void main() {
             width: 220,
             height: AppSizes.hubBlockMinHeight,
             child: HubBlock(
-              hue: HubHue.cyan,
+              hue: HubHue.mint,
               icon: AppIcons.knowledge,
               title: '标题',
               subtitle: '一句很长很长很长很长很长很长很长很长很长很长的说明',
@@ -859,7 +859,7 @@ void main() {
             width: 300,
             height: 180,
             child: HubBlock(
-              hue: HubHue.violet,
+              hue: HubHue.purple,
               icon: AppIcons.knowledge,
               title: '知识图谱',
             ),
@@ -1089,16 +1089,16 @@ void main() {
 
   group('HubDock', () {
     const destinations = [
-      HubDestination(icon: AppIcons.learn, label: '学习', hue: HubHue.indigo),
+      HubDestination(icon: AppIcons.learn, label: '学习', hue: HubHue.blue),
       HubDestination(
         icon: AppIcons.practice,
         label: '练习',
         hue: HubHue.blue,
         badgeCount: 6,
       ),
-      HubDestination(icon: AppIcons.knowledge, label: '图谱', hue: HubHue.violet),
-      HubDestination(icon: AppIcons.mistakes, label: '错题本', hue: HubHue.coral),
-      HubDestination(icon: AppIcons.me, label: '我的', hue: HubHue.cyan),
+      HubDestination(icon: AppIcons.knowledge, label: '图谱', hue: HubHue.purple),
+      HubDestination(icon: AppIcons.mistakes, label: '错题本', hue: HubHue.red),
+      HubDestination(icon: AppIcons.me, label: '我的', hue: HubHue.mint),
     ];
 
     Widget dock({
@@ -1527,7 +1527,7 @@ void main() {
             width: 460,
             height: 300,
             child: HubHeroBlock(
-              hue: HubHue.emerald,
+              hue: HubHue.green,
               title: '今天都做完了',
               body: '休息一下，让眼睛放松放松。',
             ),

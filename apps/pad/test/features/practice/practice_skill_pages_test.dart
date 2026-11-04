@@ -64,11 +64,13 @@ void main() {
     final flow = h.container.read(practiceFlowProvider) as FlowActive;
     final entry = mockBank.firstWhere((e) => e.id == flow.planned.id);
     if (entry.type == ProblemType.choice) {
+      await h.tester.ensureVisible(find.text(entry.answer.toUpperCase()));
       await h.tester.tap(find.text(entry.answer.toUpperCase()));
     } else {
       await h.tester.enterText(find.byType(EditableText).first, entry.answer);
     }
     await h.settle(4);
+    await h.tester.ensureVisible(find.text('检查'));
     await h.tester.tap(find.text('检查'));
     await h.settle(10);
   }
@@ -78,7 +80,9 @@ void main() {
     final total = (h.container.read(practiceFlowProvider) as FlowActive).total;
     for (var i = 0; i < total; i++) {
       await answer(h);
-      await h.tester.tap(find.text(i == total - 1 ? '看小结' : '继续'));
+      final next = find.text(i == total - 1 ? '看小结' : '继续');
+      await h.tester.ensureVisible(next);
+      await h.tester.tap(next);
       await h.settle(20);
     }
     await h.settle(30);

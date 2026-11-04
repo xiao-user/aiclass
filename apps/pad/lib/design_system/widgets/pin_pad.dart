@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
 import '../app_tone.dart';
+import '../layout/surface_scope.dart';
 import '../tokens.dart';
 import 'app_button.dart';
 
@@ -46,6 +47,7 @@ class PinPadState extends State<PinPad> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
+    final dotFill = context.nestedFill;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -59,15 +61,10 @@ class PinPadState extends State<PinPad> {
                 margin: const EdgeInsets.symmetric(horizontal: AppSpacing.s),
                 width: AppSizes.pinDot,
                 height: AppSizes.pinDot,
+                // 填满的是品牌色，空着的是所在层的底色（不描边，03 第 2.7 节）
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i < _value.length
-                      ? scheme.primary
-                      : Colors.transparent,
-                  border: Border.all(
-                    color: scheme.outline,
-                    width: AppSizes.borderStrong,
-                  ),
+                  color: i < _value.length ? scheme.primary : dotFill,
                 ),
               ),
           ],

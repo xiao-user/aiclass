@@ -1,6 +1,7 @@
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/shared/data/profile_repository.dart';
+import 'package:aiclass_pad/shared/domain/student_profile.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,13 +44,28 @@ void main() {
     await h.settle(20);
     expect(find.byType(AppDialog), findsOneWidget);
 
-    await tester.enterText(find.byType(EditableText), '小红');
+    await tester.enterText(find.byType(EditableText).first, '小红');
+    await tester.enterText(find.byType(EditableText).last, '3班');
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is AppAvatarChoice && w.label == '女生头像'),
+    );
     await h.settle(4);
     await tester.tap(find.text('保存'));
     await h.settle(30);
     expect(h.container.read(currentProfileProvider)!.nickname, '小红');
     expect(find.text('小红'), findsOneWidget);
     expect(find.text('小明'), findsNothing);
+    final saved = await tester.runAsync(
+      () => h.container.read(profileRepositoryProvider).loadCurrent(),
+    );
+    expect(saved!.className, '3班');
+    expect(saved.avatar, StudentAvatar.girlSage);
+    h.go(AppRoutes.home);
+    await h.settle(24);
+    expect(find.text('小红'), findsOneWidget);
+    expect(find.text('八年级  3班'), findsOneWidget);
+    final avatar = tester.widget<AppAvatar>(find.byType(AppAvatar));
+    expect(avatar.image, AssetImage(ArtSlots.studentGirl.assetPath));
     await h.finish();
   });
 

@@ -416,7 +416,7 @@ async def test_bank_problem_without_script_is_planned_against_its_reference(sett
     assert app.state.container.tutor.plans.stats()["reference_checks"] == {"checked": 1}
 
 
-async def test_bank_reference_that_an_independent_solve_disputes_goes_to_review_only(settings):
+async def test_bank_reference_dispute_is_reviewed_and_prevents_grading(settings):
     # 标准答案是 b，独立求解（提示里没有标准答案）得到 a；备课被要求和标准答案一致，所以写的是 b
     app, _ = reference_app(settings, "b", solve_key="a")
     async with client_for(app) as client:
@@ -424,9 +424,8 @@ async def test_bank_reference_that_an_independent_solve_disputes_goes_to_review_
             (await client.post("/v1/tutor/sessions", json=start_body(problem=CHOICE_PROBLEM))).text
         )
     await app.state.container.tutor.plans.settle()
-    # 学生那边：没有"没把握"的提醒（单次独立求解自己也会错，直接提醒虚惊太多）
-    assert not app.state.container.tutor.session("s1").script.uncertain
-    assert not any("不太有把握" in b["markdown"] for b in blocks(understood))
+    assert app.state.container.tutor.session("s1").script.uncertain
+    assert any("答案还不能确认" in b["markdown"] for b in blocks(understood))
     item = app.state.container.review.recent()[0]
     assert item["kind"] == "reference_suspect"
     assert (item["reference"], item["solve"], item["plan"]) == ("b", "a", "b")
@@ -443,8 +442,8 @@ async def test_plan_disagreeing_with_the_reference_tells_the_student(settings):
             (await client.post("/v1/tutor/sessions", json=start_body(problem=CHOICE_PROBLEM))).text
         )
     assert app.state.container.tutor.session("s1").script.uncertain
-    assert any("不太有把握" in b["markdown"] for b in blocks(understood))
-    assert app.state.container.review.recent()[0]["kind"] == "reference_mismatch"
+    assert any("答案还不能确认" in b["markdown"] for b in blocks(understood))
+    assert any(i["kind"] == "reference_mismatch" for i in app.state.container.review.recent())
 
 
 async def test_status_and_healthz_show_which_model_is_failing_and_why(settings):

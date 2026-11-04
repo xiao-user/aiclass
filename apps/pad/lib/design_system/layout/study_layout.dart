@@ -4,6 +4,7 @@ import '../app_colors.dart';
 import '../app_design_scope.dart';
 import '../tokens.dart';
 import 'app_scaffold.dart';
+import 'surface_scope.dart';
 
 /// 专注工作区：顶带、带留白的完整面板，可保留拍题的弥散背景。
 class AppStudyLayout extends StatelessWidget {
@@ -38,12 +39,17 @@ class AppStudyLayout extends StatelessWidget {
           background: background,
           body: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.l),
+              padding: const EdgeInsets.only(
+                left: AppSpacing.l,
+                right: AppSpacing.l,
+                top: AppSpacing.s,
+                bottom: AppSpacing.l,
+              ),
               child: Column(
                 children: [
                   ConstrainedBox(
                     constraints: const BoxConstraints(
-                      minHeight: AppScaffold.headerHeight,
+                      minHeight: AppSizes.minTouchTarget,
                     ),
                     child: DefaultTextStyle(
                       style: context.textStyles.titleLarge!.copyWith(
@@ -69,23 +75,28 @@ class AppStudyLayout extends StatelessWidget {
                     ),
                   ),
                   ?bottom,
-                  const SizedBox(height: AppSpacing.l),
+                  const SizedBox(height: AppSpacing.s),
                   Expanded(
                     child: AppLightScope(
                       child: Builder(
                         builder: (context) => DecoratedBox(
                           decoration: ShapeDecoration(
                             color: background == null
-                                ? context.colors.surfaceContainerLowest
-                                : context.colors.surfaceContainerLowest
-                                      .withValues(alpha: 0.6),
+                                ? context.appColors.block
+                                : context.appColors.block.withValues(
+                                    alpha: 0.6,
+                                  ),
                             shape: AppShapes.panel,
                           ),
                           child: ClipRSuperellipse(
                             borderRadius: AppRadii.panel,
-                            child: DefaultTextStyle(
-                              style: context.textStyles.bodyMedium!,
-                              child: body,
+                            // 主面板是"块"，里面的卡片、选项、输入框用嵌入层
+                            child: AppSurfaceScope(
+                              level: AppSurfaceLevel.block,
+                              child: DefaultTextStyle(
+                                style: context.textStyles.bodyMedium!,
+                                child: body,
+                              ),
                             ),
                           ),
                         ),

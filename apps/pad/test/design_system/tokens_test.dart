@@ -207,9 +207,12 @@ void main() {
         expect(builder.reverseTransitionDuration, AppMotion.fast);
       });
 
-      test('Material 派生的 tertiary 已被"总结"紫取代（不是粉色）', () {
+      test('tertiary 映射对应主题 Purple11，容器沿用总结语义', () {
         final colors = theme.extension<AppColors>()!;
-        expect(theme.colorScheme.tertiary, colors.onSummaryContainer);
+        expect(
+          theme.colorScheme.tertiary,
+          AppRadixColors.forBrightness(brightness).purple.step11,
+        );
         expect(theme.colorScheme.tertiaryContainer, colors.summaryContainer);
       });
     });

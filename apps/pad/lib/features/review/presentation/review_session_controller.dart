@@ -13,6 +13,7 @@ class ReviewSessionState {
     required this.queue,
     this.index = 0,
     this.revealed = false,
+    this.explanationShown = false,
     this.promoted = 0,
     this.mastered = 0,
     this.finished = false,
@@ -22,6 +23,7 @@ class ReviewSessionState {
   final List<MistakeEntry> queue;
   final int index;
   final bool revealed;
+  final bool explanationShown;
   final int promoted;
   final int mastered;
   final bool finished;
@@ -31,6 +33,7 @@ class ReviewSessionState {
   ReviewSessionState copyWith({
     int? index,
     bool? revealed,
+    bool? explanationShown,
     int? promoted,
     int? mastered,
     bool? finished,
@@ -38,6 +41,7 @@ class ReviewSessionState {
     queue: queue,
     index: index ?? this.index,
     revealed: revealed ?? this.revealed,
+    explanationShown: explanationShown ?? this.explanationShown,
     promoted: promoted ?? this.promoted,
     mastered: mastered ?? this.mastered,
     finished: finished ?? this.finished,
@@ -80,10 +84,21 @@ class ReviewSessionController extends AsyncNotifier<ReviewSessionState> {
     if (s != null) state = AsyncData(s.copyWith(revealed: true));
   }
 
+  void recordExplanationHelp(String problemId) {
+    final s = state.value;
+    if (s == null || s.current?.problem.id != problemId || s.explanationShown) {
+      return;
+    }
+    state = AsyncData(s.copyWith(explanationShown: true));
+  }
+
   Future<void> answer(ReviewOutcome outcome) async {
     final s = state.value;
     final entry = s?.current;
     if (s == null || entry == null || !s.revealed || _busy) return;
+    if (s.explanationShown && outcome == ReviewOutcome.independent) {
+      outcome = ReviewOutcome.withHelp;
+    }
     _busy = true;
     final learning = ref.read(learningServiceProvider.future);
     final mistakes = ref.read(mistakeRepositoryProvider);
@@ -124,6 +139,7 @@ class ReviewSessionController extends AsyncNotifier<ReviewSessionState> {
       final next = s.copyWith(
         index: s.index + 1,
         revealed: false,
+        explanationShown: false,
         promoted: s.promoted + (result.promoted ? 1 : 0),
         mastered: s.mastered + (result.mastered ? 1 : 0),
         finished: s.index + 1 >= s.queue.length,

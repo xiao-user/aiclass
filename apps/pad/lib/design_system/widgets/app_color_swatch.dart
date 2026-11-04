@@ -39,7 +39,9 @@ class AppColorSwatch extends StatelessWidget {
               color: color,
               shape: BoxShape.circle,
               border: Border.all(
-                color: selected ? context.colors.primary : Colors.transparent,
+                color: selected
+                    ? context.colors.primary
+                    : AppPalette.transparent,
                 width: AppSpacing.xs,
                 strokeAlign: BorderSide.strokeAlignOutside,
               ),

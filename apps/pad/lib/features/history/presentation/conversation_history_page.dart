@@ -277,8 +277,11 @@ class _HistoryMaterial extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (entry.kind == ConversationKind.tutor)
+        if (entry.kind == ConversationKind.tutor) ...[
           ProblemView(problem: session.problem, showImage: true),
+          const SizedBox(height: AppSpacing.m),
+          ProblemExplainButton(problem: session.problem),
+        ],
         if (selection != null) ...[
           Text(
             context.l10n.historySource,

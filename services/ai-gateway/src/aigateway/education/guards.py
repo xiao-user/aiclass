@@ -74,15 +74,29 @@ class AnswerLeakGuard:
         public = _numbers_in(ctx.public_text)
         numbers = _numbers_in(sentence) - public
         compact = _compact(sentence)
+        asserted = set()
+        for match in re.finditer(
+            rf"(?:答案|结果|最终值)\s*(?:就是|是|为|[:：=])\s*\$?\s*({_NUMBER.pattern})",
+            normalize_math(sentence),
+        ):
+            asserted.update(_numbers_in(match[1]))
         for answer in ctx.protected:
             for value in answer.values:
                 value_numbers = _numbers_in(value)
                 is_plain_number = _NUMBER.fullmatch(normalize_math(value).strip()) is not None
                 if is_plain_number:
-                    hit = bool(value_numbers & numbers)
+                    hit = bool(value_numbers & (numbers | asserted))
                 else:
                     target = _compact(value)
                     hit = len(target) >= 2 and target in compact
+                    if re.fullmatch(r"[a-f]", target):
+                        hit = bool(
+                            re.search(
+                                rf"(?:答案(?:是|为|就是|[:：])|(?:所以|因此|应该|应当)?选(?:择)?)"
+                                rf"\$?{target}(?![a-z])",
+                                compact,
+                            )
+                        )
                 if hit:
                     log.info("answer leak blocked: %s in %r", answer.label, sentence)
                     return GuardResult(

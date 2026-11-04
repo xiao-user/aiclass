@@ -1,9 +1,15 @@
 import '../core/error/app_exception.dart';
 import '../shared/domain/enums.dart';
+import '../shared/domain/student_profile.dart';
 import 'generated/app_localizations.dart';
 
 /// 枚举、异常到界面文案的映射，集中在这里，页面代码不写 switch。
 extension L10nLabels on AppLocalizations {
+  String studentAvatarLabel(StudentAvatar avatar) => switch (avatar) {
+    StudentAvatar.boyBlue || StudentAvatar.boySand => studentAvatarBoyBlue,
+    StudentAvatar.girlSage || StudentAvatar.girlLilac => studentAvatarGirlSage,
+  };
+
   String subjectLabel(Subject subject) => switch (subject) {
     Subject.math => subjectMath,
     Subject.chinese => subjectChinese,

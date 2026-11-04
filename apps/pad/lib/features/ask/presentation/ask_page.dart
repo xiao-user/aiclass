@@ -36,6 +36,7 @@ class AskPage extends ConsumerStatefulWidget {
     this.sessionId,
     this.preview,
     this.onClose,
+    this.panelTitle,
     this.onReselect,
     this.onNextStep,
     this.onResponseShown,
@@ -48,6 +49,9 @@ class AskPage extends ConsumerStatefulWidget {
   final String? sessionId;
   final Widget? preview;
   final VoidCallback? onClose;
+
+  /// 嵌入业务页面时的面板标题；为空时沿用圈选答疑标题与控件顺序。
+  final String? panelTitle;
   final VoidCallback? onReselect;
   final ValueChanged<NextStepBlock>? onNextStep;
 
@@ -171,7 +175,7 @@ class _AskPageState extends ConsumerState<AskPage> {
     );
 
     if (start == null) {
-      return AppContentScaffold(
+      return AppScaffold(
         title: Text(l10n.askTitle),
         leading: back,
         body: _Intro(input: _input, focus: _focus, onAsk: _ask),
@@ -227,7 +231,11 @@ class _AskPageState extends ConsumerState<AskPage> {
           responding: vm.responding,
           onStop: ref.read(provider.notifier).stop,
           showHint: false,
-          quickReplies: completed
+          // 业务内嵌面板在键盘打开时优先留给输入；快捷回复在收起键盘后恢复。
+          quickReplies:
+              completed ||
+                  (widget.panelTitle != null &&
+                      MediaQuery.viewInsetsOf(context).bottom > 0)
               ? const []
               : [
                   TutorQuickReply(
@@ -292,16 +300,24 @@ class _AskPageState extends ConsumerState<AskPage> {
               padding: const EdgeInsets.all(AppSpacing.m),
               child: Row(
                 children: [
+                  if (widget.panelTitle != null)
+                    AppIconButton(
+                      tooltip: l10n.commonClose,
+                      icon: AppIcons.close,
+                      onPressed: _exit,
+                    ),
                   Expanded(child: _dragTitle(context)),
-                  AppButton.text(
-                    label: l10n.circleReselect,
-                    onPressed: widget.onReselect,
-                  ),
-                  AppIconButton(
-                    tooltip: l10n.commonClose,
-                    icon: AppIcons.close,
-                    onPressed: _exit,
-                  ),
+                  if (widget.onReselect != null)
+                    AppButton.text(
+                      label: l10n.circleReselect,
+                      onPressed: widget.onReselect,
+                    ),
+                  if (widget.panelTitle == null)
+                    AppIconButton(
+                      tooltip: l10n.commonClose,
+                      icon: AppIcons.close,
+                      onPressed: _exit,
+                    ),
                 ],
               ),
             ),
@@ -321,7 +337,7 @@ class _AskPageState extends ConsumerState<AskPage> {
         margin: const EdgeInsets.all(AppSpacing.l),
         // 识别出来的字放进底部输入框（对话结束后它是「问新问题」的框）
         onRead: (reading) => readIntoInput(context, _input, reading),
-        child: AppContentScaffold(
+        child: AppScaffold(
           title: Text(l10n.askTitle),
           leading: back,
           actions: [
@@ -428,7 +444,7 @@ class _AskPageState extends ConsumerState<AskPage> {
 
   Widget _dragTitle(BuildContext context) {
     final title = Text(
-      context.l10n.circleAskTitle,
+      widget.panelTitle ?? context.l10n.circleAskTitle,
       style: context.textStyles.titleMedium,
     );
     if (widget.onDragBy == null) return title;

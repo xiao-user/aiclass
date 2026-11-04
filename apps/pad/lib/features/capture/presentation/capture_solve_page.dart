@@ -985,6 +985,11 @@ class _DialoguePane extends ConsumerWidget {
             bottomPadding: bottomPadding,
             header: RecognitionCard(
               recognized: recognized,
+              sessionId: id,
+              explainEnabled:
+                  id != null &&
+                  vm?.session != null &&
+                  !(vm?.responding ?? true),
               saved: saved || autoSaved,
               onEdit: onEdit,
               onSave: onSave,

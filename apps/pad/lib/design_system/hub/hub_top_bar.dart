@@ -12,6 +12,7 @@ class HubTopBar extends StatelessWidget {
   const HubTopBar({
     super.key,
     this.title,
+    this.subtitle,
     this.tabs,
     this.leading,
     this.trailing = const [],
@@ -19,6 +20,7 @@ class HubTopBar extends StatelessWidget {
 
   /// 页面标题。传了 [tabs] 时不显示标题（页签就是标题）。
   final String? title;
+  final String? subtitle;
 
   /// 一排文字页签（`HubTabs`）。
   final Widget? tabs;
@@ -34,7 +36,9 @@ class HubTopBar extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: SizedBox(
-        height: AppSizes.hubTopBarHeight,
+        height: subtitle == null
+            ? AppSizes.hubTopBarHeight
+            : context.scaled(AppSizes.hubTopBarHeight),
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: HubInsets.of(context).horizontal,
@@ -51,13 +55,28 @@ class HubTopBar extends StatelessWidget {
                         alignment: AlignmentDirectional.centerStart,
                         child: tabs,
                       )
-                    : Text(
-                        title!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.textStyles.headlineSmall?.copyWith(
-                          color: HubPalette.onHub,
-                        ),
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            title!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.textStyles.headlineSmall?.copyWith(
+                              color: HubPalette.onHub,
+                            ),
+                          ),
+                          if (subtitle != null)
+                            Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.textStyles.bodyMedium?.copyWith(
+                                color: HubPalette.onHubMuted,
+                              ),
+                            ),
+                        ],
                       ),
               ),
               for (final item in trailing) ...[

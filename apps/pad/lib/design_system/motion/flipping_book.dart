@@ -348,7 +348,7 @@ class _BookPainter extends CustomPainter {
       // 整本书一起淡入；翻页本身从第一帧就开始。
       canvas.saveLayer(
         Offset.zero & size,
-        Paint()..color = Color.fromRGBO(0, 0, 0, fade),
+        Paint()..color = AppPalette.black.withValues(alpha: fade),
       );
     }
     canvas.save();

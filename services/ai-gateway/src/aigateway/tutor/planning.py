@@ -2,9 +2,8 @@
 
 - 同一道题（同年级，题干和选项一字不差）备过课就存起来：别的学生拍到同一题直接用，没有等待也没有成本
 - 正在备课的题再有人要，共用同一次备课，不重复调模型；备课任务不跟着某个会话取消
-- 题库里有标准答案的题：备课时最终答案必须和标准答案一致；备课交出去之后，另起一次**不带标准答案**的
-  独立求解，和标准答案对不上就记入复核队列（`reference_suspect`），不提醒学生，也不拖慢讲题——
-  备课提示逼着模型和标准答案一致，标准答案万一错了，备课自己发现不了
+- 题库标准答案仍须核验：备课与不带标准答案的独立求解并行，宽限期后可先交付 reference 状态，
+  但不能客观判分；一致后才升级 verified，冲突进入复核队列
 - 没有标准答案的题：备课和独立求解同时跑，两个答案对不上就标记"没把握"
 - 对不上、或者备课失败的题，写进人工复核队列
 """
@@ -23,6 +22,7 @@ import unicodedata
 from collections import Counter, OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
@@ -37,6 +37,7 @@ from ..ops import ReviewLog
 from ..protocol.problem import Problem, ProblemOption
 from ..protocol.tutor import TutorContext
 from .answers import parse_student_number
+from .assessment import AnswerAssessment
 from .authoring import (
     PLAN_SKILL,
     SOLVE_SKILL,
@@ -47,14 +48,17 @@ from .authoring import (
     SolveResult,
     find_leaks,
     plan_to_script,
+    variant_problem,
 )
 
 log = logging.getLogger(__name__)
 
 # 改了备课的提示词、脚本结构或校验规则就加一：旧缓存自动失效
+# 11：2026-10-30 显式答案资格；旧 uncertain=false 不迁为已核验
 # 9：2026-10-17 教研分析（答案、误解库、检查点，最终核对由程序生成）
 # 2026-10-18 备课不挂工具：只影响新备课的生成方式，脚本结构没变，旧缓存照常可用，不升版本
-PLAN_VERSION = "9"
+# 10：2026-10-29 同类题的讲解要和 answer 对得上（旧缓存里有自我纠正、答案和讲解相反的同类题，不升会一直展示）
+PLAN_VERSION = "11"
 # 没把握的备课结果只缓存一天：它可能是错的，不该让所有学生长期用着
 UNCERTAIN_TTL_DAYS = 1
 
@@ -63,6 +67,12 @@ UNCERTAIN_TTL_DAYS = 1
 class PreparedPlan:
     plan: LessonPlan
     uncertain: bool = False
+    assessment: AnswerAssessment = dataclass_field(default_factory=AnswerAssessment)
+
+    @property
+    def answer_fingerprint(self) -> str:
+        raw = json.dumps([a.model_dump(mode="json") for a in self.plan.answers], sort_keys=True)
+        return hashlib.sha256(raw.encode()).hexdigest()
 
 
 def _canon(text: str) -> str:
@@ -162,7 +172,9 @@ class PlanCache:
             if data["v"] != PLAN_VERSION:
                 return None
             return data["t"], PreparedPlan(
-                LessonPlan.model_validate(data["plan"]), bool(data["uncertain"])
+                LessonPlan.model_validate(data["plan"]),
+                bool(data["uncertain"]),
+                AnswerAssessment.model_validate(data.get("assessment") or {}),
             )
         except (OSError, ValueError, KeyError) as error:
             log.warning("ignore unreadable plan cache %s: %s", path.name, str(error)[:100])
@@ -176,6 +188,7 @@ class PlanCache:
             "v": PLAN_VERSION,
             "t": created,
             "uncertain": prepared.uncertain,
+            "assessment": prepared.assessment.model_dump(mode="json"),
             "plan": prepared.plan.model_dump(mode="json"),
         }
         try:
@@ -290,6 +303,20 @@ def solutions_disagree(
     return not answers_agree(final, solved.final_value, options)
 
 
+def assess_solution(
+    plan: LessonPlan, solved: SolveResult | BaseException, options=()
+) -> AnswerAssessment:
+    if isinstance(solved, BaseException):
+        return AnswerAssessment(source="solver_failed")
+    values = solved.final_values or ([solved.final_value] if solved.final_value else [])
+    if len(values) != len(plan.answers) or not all(v.strip() for v in values):
+        return AnswerAssessment(source="solver_incomplete")
+    return AnswerAssessment(
+        status="conflict" if solutions_disagree(plan, solved, options) else "verified",
+        source="independent_solver_agreement",
+    )
+
+
 # ---------------------------------------------------------------- 服务
 
 
@@ -316,7 +343,7 @@ class PlanService:
         self._verify_grace_s = verify_grace_s
         self._inflight: dict[str, asyncio.Future[PreparedPlan]] = {}
         self._progress: WeakKeyDictionary[asyncio.Future, ProgressJournal] = WeakKeyDictionary()
-        # 备课已经交出去、还没回来的后台求解：晚到的第二意见（回来后会更新缓存）、题库标准答案的独立核对
+        # 备课已经交出去、还没回来的后台求解：回来后更新缓存，活动会话下一输入前接纳同版答案的核验
         self._late: set[asyncio.Future[Any]] = set()
         # 题库题的标准答案要不要再独立核对一次（多花一次求解的 token，每道题只花一次）
         self._verify_bank = verify_reference
@@ -387,6 +414,17 @@ class PlanService:
         """缓存里现在有什么（不算命中）。评测用来看第二意见回来之后的结果。"""
         return self._cache.peek(plan_key(problem, grade))
 
+    def assessment_for(
+        self, problem: Problem, context: TutorContext, script
+    ) -> AnswerAssessment | None:
+        """只接纳同一版答案的迟到核验；不替换会话中的教学脚本或重判旧作答。"""
+        cached = self._cache.peek(plan_key(problem, context.grade.value, context))
+        if cached is None:
+            return None
+        if script.answer_fingerprint != cached.answer_fingerprint:
+            return None
+        return cached.assessment
+
     async def settle(self) -> None:
         """等所有还没回来的第二意见回来（测试、评测用）。"""
         await asyncio.gather(*self._late, return_exceptions=True)
@@ -419,10 +457,24 @@ class PlanService:
         shown = self.figure_data(problem)
         data = PlanInput(problem, grade, self._catalog, info, figures=shown, context=context)
         options = problem.options
+        reference_solve = (
+            asyncio.ensure_future(
+                self._harness.run(
+                    SOLVE_SKILL,
+                    replace(data, reference=None, feedback=None),
+                    trace=Trace("problem.solve", session_id=session_id),
+                )
+            )
+            if reference is not None and self._verify_bank
+            else None
+        )
         try:
             if reference is not None:
                 plan = await self._plan_checked(data, problem, session_id)
                 uncertain = not matches_reference(plan, reference, options)
+                assessment = AnswerAssessment(
+                    status="conflict" if uncertain else "reference", source="bank_reference"
+                )
                 if uncertain:
                     self._flag(
                         "reference_mismatch",
@@ -432,10 +484,14 @@ class PlanService:
                         reference=reference.value,
                     )
             else:
-                plan, uncertain = await self._plan_with_second_opinion(
+                plan, assessment = await self._plan_with_second_opinion(
                     key, data, problem, session_id
                 )
-        except Exception as error:
+                uncertain = not assessment.eligible
+        except BaseException as error:
+            if reference_solve is not None:
+                reference_solve.cancel()
+                await asyncio.gather(reference_solve, return_exceptions=True)
             self._flag("plan_failed", problem, session_id, error=repr(error)[:200])
             raise
         plan = plan.model_copy(
@@ -447,56 +503,76 @@ class PlanService:
                 ]
             }
         )
-        prepared = PreparedPlan(plan, uncertain)
+        prepared = PreparedPlan(plan, not assessment.eligible, assessment)
         self._cache.put(key, prepared)
         if reference is not None and self._verify_bank:
-            self._check_reference(data, problem, reference, plan, session_id)
+            check = self._check_reference(
+                key, data, problem, reference, plan, session_id, reference_solve
+            )
+            await asyncio.wait((check,), timeout=self._verify_grace_s)
+            prepared = self._cache.peek(key) or prepared
         return prepared
 
     def _check_reference(
         self,
+        key: str,
         data: PlanInput,
         problem: Problem,
         reference: Reference,
         plan: LessonPlan,
         session_id: str,
-    ) -> None:
-        """题库题的标准答案再核对一次：另起一次独立求解，**提示里没有标准答案**（备课的提示要求最终答案
-        和标准答案一致，标准答案错了它发现不了）。不等结果：结果和学生看到的讲题无关，对不上只记入复核队列。"""
+        solve_task: asyncio.Future | None = None,
+    ) -> asyncio.Future:
+        """接管与备课并行的独立核验，宽限期后继续后台运行；不把参考答案当独立依据。"""
         task: asyncio.Future[Any] = asyncio.ensure_future(
             self._verify_reference(
+                key,
                 replace(data, reference=None, feedback=None),
                 problem,
                 reference,
-                final_answer_of(plan, problem.options),
+                plan,
                 session_id,
+                solve_task,
             )
         )
         self._late.add(task)
         task.add_done_callback(self._late.discard)
+        return task
 
     async def _verify_reference(
         self,
+        key: str,
         data: PlanInput,
         problem: Problem,
         reference: Reference,
-        plan_answer: str | None,
+        plan: LessonPlan,
         session_id: str,
+        solve_task: asyncio.Future | None = None,
     ) -> None:
         try:
-            solved = await self._harness.run(
-                SOLVE_SKILL, data, trace=Trace("problem.solve", session_id=session_id)
+            solved = (
+                await solve_task
+                if solve_task is not None
+                else await self._harness.run(
+                    SOLVE_SKILL, data, trace=Trace("problem.solve", session_id=session_id)
+                )
             )
         except Exception as error:
             # 没有第二意见就没有核对：不影响讲题，也不算对不上
             log.info("reference check for %s got no answer: %r", problem.id, error)
             self._reference_checks["no_result"] += 1
             return
-        if not solved.final_value:
+        if not solved.final_value and not solved.final_values:
             self._reference_checks["no_result"] += 1
             return
         self._reference_checks["checked"] += 1
-        if answers_agree(reference.value, solved.final_value, problem.options):
+        assessment = assess_solution(plan, solved, problem.options)
+        if not matches_reference(plan, reference, problem.options):
+            assessment = AnswerAssessment(status="conflict", source="bank_reference_mismatch")
+        self._cache.put(key, PreparedPlan(plan, not assessment.eligible, assessment))
+        if solved.final_value and answers_agree(
+            reference.value, solved.final_value, problem.options
+        ):
             return
         self._reference_checks["suspect"] += 1
         self._flag(
@@ -505,27 +581,47 @@ class PlanService:
             session_id,
             reference=reference.value,
             solve=solved.final_value,
-            plan=plan_answer,
+            plan=final_answer_of(plan, problem.options),
+        )
+
+    async def _replan(self, data: PlanInput, reason: str | None, session_id: str) -> LessonPlan:
+        """备课一次；reason 是上一版被程序挑出的问题，写进提示里让模型改掉。"""
+        if reason is not None:
+            data = replace(
+                data, feedback=f"上一版教研分析有问题：{reason}。请改正后重新输出完整的 JSON。"
+            )
+        return await self._harness.run(
+            PLAN_SKILL, data, trace=Trace("tutor.plan", session_id=session_id)
         )
 
     async def _plan_checked(self, data: PlanInput, problem: Problem, session_id: str) -> LessonPlan:
         """备课；程序按教研分析生成检查点时发现结构问题（例如正确选项不在选项里、小问数对不上），
-        带着具体问题让模型改一次，还不行就不交付并记入复核队列。提问里写出答案的检查点不用（plan_to_script）。"""
-        plan = await self._harness.run(
-            PLAN_SKILL, data, trace=Trace("tutor.plan", session_id=session_id)
-        )
+        带着具体问题让模型改一次，还不行就不交付并记入复核队列。提问里写出答案的检查点不用（plan_to_script）。
+
+        同类题的讲解有毛病（自我纠正、结论和 answer 对不上）也改一次（已经为结构问题改过就不再改）；
+        改完还不行就不出这道同类题，原题的讲题照常：它的答案可能就是错的，学生做对了也会被判错，宁可没有。"""
+        plan = await self._replan(data, None, session_id)
+        retried = False
         try:
             plan_to_script(plan, problem)
         except PlanError as error:
             log.info("plan of %s needs a fix: %s", problem.id, error)
-            plan = await self._harness.run(
-                PLAN_SKILL,
-                replace(
-                    data, feedback=f"上一版教研分析有问题：{error}。请改正后重新输出完整的 JSON。"
-                ),
-                trace=Trace("tutor.plan", session_id=session_id),
-            )
+            plan = await self._replan(data, str(error), session_id)
+            retried = True
             plan_to_script(plan, problem)
+        fix = variant_problem(plan)
+        if fix is not None and not retried:
+            log.info("variant of %s needs a fix: %s", problem.id, fix)
+            again = await self._replan(data, fix, session_id)
+            try:
+                plan_to_script(again, problem)
+            except PlanError:
+                pass  # 改了同类题却弄坏了别处：还用第一版（结构没问题），只是不出同类题
+            else:
+                plan, fix = again, variant_problem(again)
+        if fix is not None:
+            self._flag("variant_dropped", problem, session_id, reason=fix)
+            plan = plan.model_copy(update={"variant": None})
         leaks = find_leaks(plan, problem)
         if leaks:
             self._flag(
@@ -539,7 +635,7 @@ class PlanService:
 
     async def _plan_with_second_opinion(
         self, key: str, data: PlanInput, problem: Problem, session_id: str
-    ) -> tuple[LessonPlan, bool]:
+    ) -> tuple[LessonPlan, AnswerAssessment]:
         """备课，同时独立解一遍题（verify 档）做第二意见，两个答案对不上就标"没把握"。
 
         第二意见比备课更仔细、可能更慢：备课完成后最多再等 verify_grace_s 秒，还没来就先把
@@ -555,6 +651,7 @@ class PlanService:
             plan = await plan_task
         except BaseException:
             solve_task.cancel()
+            await asyncio.gather(solve_task, return_exceptions=True)
             raise
         try:
             solved: SolveResult | BaseException = await asyncio.wait_for(
@@ -565,11 +662,11 @@ class PlanService:
             solve_task.add_done_callback(
                 lambda done: self._late_second_opinion(key, plan, done, problem, session_id)
             )
-            return plan, False
+            return plan, AnswerAssessment(source="solver_pending")
         except Exception as error:
             solved = error
-        uncertain = solutions_disagree(plan, solved, problem.options)
-        if uncertain:
+        assessment = assess_solution(plan, solved, problem.options)
+        if assessment.status == "conflict":
             self._flag(
                 "solutions_disagree",
                 problem,
@@ -577,7 +674,7 @@ class PlanService:
                 plan=final_answer_of(plan, problem.options),
                 solve=getattr(solved, "final_value", None),
             )
-        return plan, uncertain
+        return plan, assessment
 
     def _late_second_opinion(
         self,
@@ -587,13 +684,19 @@ class PlanService:
         problem: Problem,
         session_id: str,
     ) -> None:
-        """第二意见在备课交出去之后才回来：对不上就把缓存里这份标成没把握。"""
+        """迟到结果更新显式资格；失败不会被标为一致，已结束会话和重放不改写。"""
         self._late.discard(done)
-        if done.cancelled() or done.exception() is not None:
-            return
-        solved = done.result()
-        if solutions_disagree(plan, solved, problem.options):
-            self._cache.put(key, PreparedPlan(plan, uncertain=True))
+        if done.cancelled():
+            assessment = AnswerAssessment(source="solver_cancelled")
+            solved = None
+        elif done.exception() is not None:
+            assessment = AnswerAssessment(source="solver_failed")
+            solved = None
+        else:
+            solved = done.result()
+            assessment = assess_solution(plan, solved, problem.options)
+        self._cache.put(key, PreparedPlan(plan, not assessment.eligible, assessment))
+        if assessment.status == "conflict":
             self._flag(
                 "solutions_disagree",
                 problem,

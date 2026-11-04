@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../app_colors.dart';
 import '../app_tone.dart';
 import '../feedback/app_feedback.dart';
+import '../layout/surface_scope.dart';
 import '../motion/draw_check.dart';
 import '../motion/press_depth.dart';
 import '../motion/shake.dart';
@@ -100,11 +101,11 @@ class _AppOptionTileState extends State<AppOptionTile>
     final success = context.tone(AppTone.success);
     final corrective = context.tone(AppTone.corrective);
 
-    final (Color fill, Color border, Color text) = switch (visual) {
+    // 整块不描边（03 第 2.7 节）：状态只靠底色、徽章和图标；[accent] 是状态色，
+    // 用在底边（按压的厚度）和判分后的图标上
+    final (Color fill, Color accent, Color text) = switch (visual) {
       OptionVisual.idle || OptionVisual.dimmed => (
-        widget.tutor
-            ? scheme.surfaceContainerLowest.withValues(alpha: 0.4)
-            : scheme.surfaceContainerLowest,
+        context.nestedFill,
         widget.tutor
             ? scheme.onSurface.withValues(alpha: 0.05)
             : scheme.outlineVariant,
@@ -131,8 +132,8 @@ class _AppOptionTileState extends State<AppOptionTile>
         (visual == OptionVisual.idle || visual == OptionVisual.selected);
     final edgeColor =
         visual == OptionVisual.idle || visual == OptionVisual.dimmed
-        ? border
-        : Color.lerp(fill, border, 0.5)!;
+        ? accent
+        : Color.lerp(fill, accent, 0.5)!;
 
     Widget badge() {
       final Widget inner;
@@ -165,10 +166,14 @@ class _AppOptionTileState extends State<AppOptionTile>
         OptionVisual.correct => success.marker,
         OptionVisual.wrong => corrective.marker,
         OptionVisual.selected => context.tone(AppTone.brand).marker,
+        // 没选的字母徽章：在选项块的底色上再深（浅色）/ 再浅（深色）一点，两种主题都看得见
         _ =>
           widget.tutor
               ? scheme.surfaceContainerLowest
-              : scheme.surfaceContainerHigh,
+              : Color.alphaBlend(
+                  scheme.onSurface.withValues(alpha: 0.08),
+                  fill,
+                ),
       };
       return AnimatedContainer(
         duration: context.motion(AppMotion.fast),
@@ -217,13 +222,7 @@ class _AppOptionTileState extends State<AppOptionTile>
             ? AppSpacing.m
             : AppSpacing.s,
       ),
-      decoration: ShapeDecoration(
-        color: fill,
-        shape: AppShapes.withSide(
-          shape,
-          BorderSide(color: edgeColor, width: AppSizes.borderStrong),
-        ),
-      ),
+      decoration: ShapeDecoration(color: fill, shape: shape),
       child: Row(
         children: [
           badge(),
@@ -252,7 +251,7 @@ class _AppOptionTileState extends State<AppOptionTile>
               visual == OptionVisual.wrong
                   ? AppIcons.corrective
                   : AppIcons.success,
-              color: border,
+              color: accent,
               size: AppIconSizes.m,
             ),
           ],

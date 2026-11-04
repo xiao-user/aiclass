@@ -3,10 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
 import '../hub/hub_block_scope.dart';
-import '../layout/content_scaffold.dart';
+import '../layout/surface_scope.dart';
 import '../tokens.dart';
 
-/// 胶囊形的筛选块 / 选项 / 快捷回复。
+/// 胶囊形的筛选块 / 选项 / 快捷回复。**不描边**：没选中取所在层的下一层底色
+/// （画布上是块层，块里是嵌入层，03 第 2.7 节）。
 ///
 /// - [selected]：选中态，品牌浅底，前面带对勾
 /// - [onPressed] 为空：只是展示（例如放在 `AppMenuButton` 里，点击由菜单处理）
@@ -20,7 +21,6 @@ class AppChip extends StatelessWidget {
     this.selected = false,
     this.onPressed,
     this.compact = false,
-    this.flat = false,
   });
 
   final String label;
@@ -29,7 +29,6 @@ class AppChip extends StatelessWidget {
   final bool selected;
   final VoidCallback? onPressed;
   final bool compact;
-  final bool flat;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +40,7 @@ class AppChip extends StatelessWidget {
               : HubPalette.glassFill
         : selected
         ? scheme.primaryContainer
-        : scheme.surfaceContainerLowest;
+        : context.nestedFill;
     final foreground = onColor
         ? context.hubBlockText
         : selected
@@ -50,16 +49,7 @@ class AppChip extends StatelessWidget {
     final shown = selected ? AppIcons.check : icon;
 
     Widget chip(Color color) => DecoratedBox(
-      decoration: ShapeDecoration(
-        color: color,
-        shape: StadiumBorder(
-          side: onColor || flat || AppSoftSurfaceScope.of(context)
-              ? BorderSide.none
-              : BorderSide(
-                  color: selected ? scheme.primary : scheme.outlineVariant,
-                ),
-        ),
-      ),
+      decoration: ShapeDecoration(color: color, shape: AppShapes.pill),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSizes.chipHeight),
         child: Padding(

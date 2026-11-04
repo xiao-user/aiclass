@@ -390,7 +390,7 @@ class _ProblemList extends StatelessWidget {
         if (remaining > 0) ...[
           const SizedBox(height: AppSpacing.m),
           Align(
-            child: AppButton.outline(
+            child: AppButton.secondary(
               label: l10n.practiceKpLoadMore(
                 remaining < pageSize ? remaining : pageSize,
               ),

@@ -267,10 +267,7 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
                       title: Text(l10n.parentSoundAllowed),
                       subtitle: Text(l10n.parentSoundAllowedDesc),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: AppSpacing.l),
-                      child: AppDivider(),
-                    ),
+                    const SizedBox(height: AppSpacing.l),
                     AppListTile(
                       flush: true,
                       leading: const Icon(AppIcons.pin),

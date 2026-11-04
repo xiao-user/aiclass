@@ -2,6 +2,7 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
+import '../layout/surface_scope.dart';
 import '../tokens.dart';
 
 /// 分段选择的一段。
@@ -13,36 +14,28 @@ class AppSegment<T> {
 }
 
 /// 分段选择（几个互斥的选项排成一排）：字号档位、服务模式等。
-/// 高度 [AppSizes.buttonMedium]，选中的一段是品牌浅底 + 品牌描边。
+/// 高度 [AppSizes.buttonMedium]。整条是一个"轨道"，底色取所在层的下一层（03 第 2.7 节），
+/// 没有外框，也没有段间竖线；选中的一段是品牌浅底并带对勾。
 class AppSegmented<T> extends StatelessWidget {
   const AppSegmented({
     super.key,
     required this.segments,
     required this.selected,
     required this.onChanged,
-    this.quiet = false,
   });
 
   final List<AppSegment<T>> segments;
   final T selected;
   final ValueChanged<T> onChanged;
-  final bool quiet;
 
   /// 弹性系数里给内边距和对勾留的"字数"。
   static const _flexPadding = 4;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.colors;
+    final track = context.nestedFill;
     return DecoratedBox(
-      // 描边画在每一段的上面，否则被各段的底色盖住
-      position: DecorationPosition.foreground,
-      decoration: ShapeDecoration(
-        shape: AppShapes.of(
-          AppRadii.control,
-          side: quiet ? BorderSide.none : BorderSide(color: scheme.outline),
-        ),
-      ),
+      decoration: ShapeDecoration(color: track, shape: AppShapes.control),
       child: ClipRSuperellipse(
         borderRadius: AppRadii.control,
         child: IntrinsicHeight(
@@ -50,12 +43,7 @@ class AppSegmented<T> extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < segments.length; i++) ...[
-                if (i > 0 && !quiet)
-                  ColoredBox(
-                    color: scheme.outline,
-                    child: const SizedBox(width: AppSizes.borderThin),
-                  ),
+              for (var i = 0; i < segments.length; i++)
                 // 窄窗口、字号放大时每一段可以收窄（文字省略），不把整条撑出屏幕
                 Flexible(
                   // 按文字多少分配：放得下时各段是自然宽度，放不下时文字多的段多分一点
@@ -63,10 +51,10 @@ class AppSegmented<T> extends StatelessWidget {
                   child: _Segment(
                     label: segments[i].label,
                     selected: segments[i].value == selected,
+                    track: track,
                     onTap: () => onChanged(segments[i].value),
                   ),
                 ),
-              ],
             ],
           ),
         ),
@@ -79,17 +67,19 @@ class _Segment extends StatelessWidget {
   const _Segment({
     required this.label,
     required this.selected,
+    required this.track,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
+  final Color track;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
-    final fill = selected ? scheme.primaryContainer : scheme.surface;
+    final fill = selected ? scheme.primaryContainer : track;
     final foreground = selected ? scheme.primary : scheme.onSurface;
     return FTappable.static(
       selected: selected,

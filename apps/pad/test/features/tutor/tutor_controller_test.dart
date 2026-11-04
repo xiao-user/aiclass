@@ -18,6 +18,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 由测试手动推送事件的讲题服务。
 class _ScriptedTutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => sendInput(
+    sessionId: sessionId,
+    input: const StudentInput.command(command: TutorCommand.showExplanation),
+  );
+
   /// 最近一次请求的事件流：每次开始讲题或发送输入都换一个新的。
   var events = StreamController<TutorEvent>();
   final sent = <StudentInput>[];

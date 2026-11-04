@@ -5,8 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../app_colors.dart';
 import '../tokens.dart';
 import '../widgets/app_button.dart';
+import 'surface_scope.dart';
 
 /// 页面骨架：顶栏（返回、标题、操作）+ 内容 + 底部栏。页面里不直接用 `Scaffold` / `AppBar`。
+///
+/// 默认的底是画布 `AppColors.canvas`，也是 [AppSurfaceScope] 的起点：
+/// 放在上面的卡片是块层，块里的输入框、筛选块是嵌入层（03 第 2.7 节）。
 ///
 /// - [title]：标题（一行，放不下时省略），左对齐，字号 `titleLarge`
 /// - [leading]：左侧按钮；不传时，页面能返回就自动放一个返回按钮（[automaticallyImplyLeading]）
@@ -52,7 +56,7 @@ class AppScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final backgroundColorValue = backgroundColor ?? scheme.surface;
+    final backgroundColorValue = backgroundColor ?? context.appColors.canvas;
 
     Widget? header;
     if (showHeader) {
@@ -103,12 +107,15 @@ class AppScaffold extends StatelessWidget {
       child: body,
     );
     // 背景出现 / 消失时保持前景在同一位置，照片缩放、滚动等 State 不重建。
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        IgnorePointer(child: background ?? const SizedBox.shrink()),
-        scaffold,
-      ],
+    return AppSurfaceScope(
+      level: AppSurfaceLevel.canvas,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(child: background ?? const SizedBox.shrink()),
+          scaffold,
+        ],
+      ),
     );
   }
 

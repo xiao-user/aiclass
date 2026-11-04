@@ -8,6 +8,7 @@ import '../../../shared/ink/ink_controller.dart';
 import '../../../shared/ink/scratchpad_layer.dart';
 import '../../../shared/widgets/problem_view.dart';
 import '../../mistakes/mistakes.dart';
+import '../../tutor/tutor.dart';
 import '../domain/review_state.dart';
 import 'review_providers.dart';
 import 'review_session_controller.dart';
@@ -44,7 +45,7 @@ class _ReviewSessionPageState extends ConsumerState<ReviewSessionPage> {
     final async = ref.watch(reviewSessionProvider);
     final s = async.value;
 
-    return AppContentScaffold(
+    return AppScaffold(
       title: Text(
         s == null || s.finished
             ? l10n.reviewTitle
@@ -64,6 +65,10 @@ class _ReviewSessionPageState extends ConsumerState<ReviewSessionPage> {
         _ => _ItemView(
           entry: s.current!,
           revealed: s.revealed,
+          explanationShown: s.explanationShown,
+          onExplanationShown: () => ref
+              .read(reviewSessionProvider.notifier)
+              .recordExplanationHelp(s.current!.problem.id),
           scratch: _scratch,
           scratchOpen: _scratchOpen,
           onScratchOpenChanged: (open) => setState(() => _scratchOpen = open),
@@ -79,6 +84,8 @@ class _ItemView extends StatelessWidget {
   const _ItemView({
     required this.entry,
     required this.revealed,
+    required this.explanationShown,
+    required this.onExplanationShown,
     required this.scratch,
     required this.scratchOpen,
     required this.onScratchOpenChanged,
@@ -88,6 +95,8 @@ class _ItemView extends StatelessWidget {
 
   final MistakeEntry entry;
   final bool revealed;
+  final bool explanationShown;
+  final VoidCallback onExplanationShown;
   final InkController scratch;
   final bool scratchOpen;
   final ValueChanged<bool> onScratchOpenChanged;
@@ -100,7 +109,18 @@ class _ItemView extends StatelessWidget {
     final wide = context.windowSize.atLeastExpanded;
 
     final problem = AppCard(
-      child: ProblemView(problem: entry.problem, showImage: true),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ProblemView(problem: entry.problem, showImage: true),
+          const SizedBox(height: AppSpacing.m),
+          ProblemExplainButton(
+            key: ValueKey('explain:${entry.id}'),
+            problem: entry.problem,
+            onShown: onExplanationShown,
+          ),
+        ],
+      ),
     );
 
     final actions = revealed
@@ -122,7 +142,10 @@ class _ItemView extends StatelessWidget {
                 style: context.textStyles.titleMedium,
               ),
               const SizedBox(height: AppSpacing.m),
-              _OutcomeButtons(onAnswer: onAnswer),
+              _OutcomeButtons(
+                onAnswer: onAnswer,
+                independentAllowed: !explanationShown,
+              ),
             ],
           )
         : Column(
@@ -265,9 +288,13 @@ class _DiagnosisCard extends StatelessWidget {
 }
 
 class _OutcomeButtons extends StatelessWidget {
-  const _OutcomeButtons({required this.onAnswer});
+  const _OutcomeButtons({
+    required this.onAnswer,
+    this.independentAllowed = true,
+  });
 
   final ValueChanged<ReviewOutcome> onAnswer;
+  final bool independentAllowed;
 
   @override
   Widget build(BuildContext context) {
@@ -278,7 +305,9 @@ class _OutcomeButtons extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: AppSpacing.s),
         child: AppButton.tonal(
           tone: tone,
-          onPressed: () => onAnswer(outcome),
+          onPressed: outcome == ReviewOutcome.independent && !independentAllowed
+              ? null
+              : () => onAnswer(outcome),
           icon: tone.icon,
           label: label,
         ),

@@ -55,6 +55,16 @@ class Store implements TutorSessionRepository {
 }
 
 class Tutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => sendInput(
+    sessionId: sessionId,
+    input: const StudentInput.command(command: TutorCommand.showExplanation),
+  );
+
   final starts = <Problem>[];
   final events = StreamController<TutorEvent>();
   @override

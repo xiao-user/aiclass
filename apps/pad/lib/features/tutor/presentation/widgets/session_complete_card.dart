@@ -52,17 +52,22 @@ class SessionCompleteCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 里程碑：一道题真的讲完了。徽章入场一次，配一句针对过程的鼓励
+        // 里程碑：一道题真的讲完了。徽章入场一次，配一句针对过程的鼓励；
+        // 没解出来（学生选了"今天先到这里"）不放徽章——它只给真的完成了的
         Row(
           children: [
-            const MilestoneBadge(diameter: AppIconSizes.xl),
-            const SizedBox(width: AppSpacing.s),
+            if (outcome.solved) ...[
+              const MilestoneBadge(diameter: AppIconSizes.xl),
+              const SizedBox(width: AppSpacing.s),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    l10n.tutorCompleteTitle,
+                    outcome.solved
+                        ? l10n.tutorCompleteTitle
+                        : l10n.tutorStoppedTitle,
                     style: context.textStyles.titleLarge,
                   ),
                   const SizedBox(height: AppSpacing.xs),
@@ -100,12 +105,14 @@ class SessionCompleteCard extends StatelessWidget {
                 label: l10n.tutorCompleteIndependent,
                 icon: AppIcons.star,
                 tone: AppTone.success,
+                subtle: true,
               ),
             if (recordedMistake ?? false)
               TagChip(
                 label: l10n.tutorCompleteAddedToReview,
                 icon: AppIcons.review,
                 tone: AppTone.hint,
+                subtle: true,
               ),
           ],
         ),
@@ -117,7 +124,7 @@ class SessionCompleteCard extends StatelessWidget {
             runSpacing: AppSpacing.s,
             children: [
               if (showHome)
-                AppButton.outline(
+                AppButton.secondary(
                   onPressed: onHome,
                   label: homeLabel ?? l10n.tutorBackHome,
                 ),

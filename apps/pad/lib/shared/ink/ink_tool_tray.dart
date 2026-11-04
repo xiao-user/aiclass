@@ -6,14 +6,36 @@ import 'ink_canvas.dart';
 import 'ink_controller.dart';
 import 'ink_models.dart';
 
+/// 作用在当前纸面上的动作，手写提问与草稿纸都由同一个托盘排布。
+class InkTrayAction {
+  const InkTrayAction({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.loading = false,
+    this.loadingLabel,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final bool loading;
+  final String? loadingLabel;
+}
+
 /// 手写工具托盘：草稿纸和「手写提问」共用（docs/product/features/tutor.md「手写工具托盘」）。
 ///
 /// 撤销 / 重做 ｜ 笔、铅笔、橡皮 ｜ 三种笔色、清空，检测到手写笔以后再多一个「只用笔书写」开关。
 /// 外形是设计系统的 [AppToolTray]，这里只把它接到 [InkController] 上。
 class InkToolTray extends StatefulWidget {
-  const InkToolTray({super.key, required this.controller});
+  const InkToolTray({
+    super.key,
+    required this.controller,
+    this.actions = const [],
+  });
 
   final InkController controller;
+  final List<InkTrayAction> actions;
 
   /// 三件工具的图（assets/ink/，4 倍图，逻辑尺寸 = 像素 ÷ 4）。
   static const _art = <InkTool, (ImageProvider, Size)>{
@@ -85,8 +107,11 @@ class _InkToolTrayState extends State<InkToolTray> {
       confirmLabel: l10n.inkClear,
       cancelLabel: l10n.commonCancel,
       destructive: true,
+      barrierColor: context.appColors.scrim,
     );
-    if (ok) controller.clear();
+    if (ok && mounted && identical(widget.controller, controller)) {
+      controller.clear();
+    }
   }
 
   String _toolLabel(InkTool tool) {
@@ -98,6 +123,15 @@ class _InkToolTrayState extends State<InkToolTray> {
     };
   }
 
+  Widget _action(InkTrayAction action) => AppTrayButton(
+    icon: action.icon,
+    loading: action.loading,
+    tooltip: action.loading
+        ? action.loadingLabel ?? action.label
+        : action.label,
+    onPressed: _state.isEmpty || action.loading ? null : action.onPressed,
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -105,66 +139,84 @@ class _InkToolTrayState extends State<InkToolTray> {
     final controller = widget.controller;
     final state = _state;
     final erasing = state.tool == InkTool.eraser;
-    return Semantics(
-      container: true,
-      label: l10n.inkTools,
-      child: AppToolTray(
-        leading: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppTrayButton(
-              icon: AppIcons.undo,
-              tooltip: l10n.inkUndo,
-              onPressed: state.canUndo ? controller.undo : null,
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final gaps = AppSpacing.s * widget.actions.length;
+        const reserve = AppSizes.toolTrayToolWidth + AppSpacing.l * 2;
+        final actionWidth =
+            AppSizes.minTouchTarget * (widget.actions.length + 1) + gaps;
+        return Semantics(
+          container: true,
+          label: l10n.inkTools,
+          child: AppToolTray(
+            pinActions: bounds.maxWidth >= reserve + actionWidth,
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppTrayButton(
+                  icon: AppIcons.undo,
+                  tooltip: l10n.inkUndo,
+                  onPressed: state.canUndo ? controller.undo : null,
+                ),
+                AppTrayButton(
+                  icon: AppIcons.redo,
+                  tooltip: l10n.inkRedo,
+                  onPressed: state.canRedo ? controller.redo : null,
+                ),
+              ],
             ),
-            AppTrayButton(
-              icon: AppIcons.redo,
-              tooltip: l10n.inkRedo,
-              onPressed: state.canRedo ? controller.redo : null,
-            ),
-          ],
-        ),
-        tools: [
-          for (final entry in InkToolTray._art.entries)
-            AppTrayTool(
-              image: entry.value.$1,
-              imageSize: entry.value.$2,
-              label: _toolLabel(entry.key),
-              selected: state.tool == entry.key,
-              onPressed: () => controller.selectTool(entry.key),
-            ),
-        ],
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final color in InkColor.values)
-              AppColorSwatch(
-                color: palette.resolve(color),
-                selected: !erasing && state.color == color,
-                onTap: () => controller.selectColor(color),
-                label: switch (color) {
-                  InkColor.primary => l10n.inkColorDefault,
-                  InkColor.blue => l10n.inkColorBlue,
-                  InkColor.red => l10n.inkColorRed,
-                },
-              ),
-            const SizedBox(width: AppSpacing.s),
-            AppTrayButton(
-              icon: AppIcons.clear,
-              tooltip: l10n.inkClear,
-              onPressed: state.isEmpty ? null : _confirmClear,
-            ),
-            if (state.stylusDetected) ...[
-              const SizedBox(width: AppSpacing.s),
-              AppChip(
-                label: l10n.inkStylusOnly,
-                selected: state.stylusOnly,
-                onPressed: () => controller.setStylusOnly(!state.stylusOnly),
-              ),
+            tools: [
+              for (final entry in InkToolTray._art.entries)
+                AppTrayTool(
+                  image: entry.value.$1,
+                  imageSize: entry.value.$2,
+                  label: _toolLabel(entry.key),
+                  selected: state.tool == entry.key,
+                  onPressed: () => controller.selectTool(entry.key),
+                ),
             ],
-          ],
-        ),
-      ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final color in InkColor.values)
+                  AppColorSwatch(
+                    color: palette.resolve(color),
+                    selected: !erasing && state.color == color,
+                    onTap: () => controller.selectColor(color),
+                    label: switch (color) {
+                      InkColor.primary => l10n.inkColorDefault,
+                      InkColor.blue => l10n.inkColorBlue,
+                      InkColor.red => l10n.inkColorRed,
+                    },
+                  ),
+                if (state.stylusDetected) ...[
+                  const SizedBox(width: AppSpacing.s),
+                  AppChip(
+                    label: l10n.inkStylusOnly,
+                    selected: state.stylusOnly,
+                    onPressed: () =>
+                        controller.setStylusOnly(!state.stylusOnly),
+                  ),
+                ],
+              ],
+            ),
+            actions: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppTrayButton(
+                  icon: AppIcons.clear,
+                  tooltip: l10n.inkClear,
+                  onPressed: state.isEmpty ? null : _confirmClear,
+                ),
+                for (final action in widget.actions) ...[
+                  const SizedBox(width: AppSpacing.s),
+                  _action(action),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

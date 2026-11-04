@@ -66,6 +66,7 @@ final class FlowActive extends PracticeFlow {
     this.hintLoading = false,
     this.hintError,
     this.circleHelpReceived = false,
+    this.explanationHelpReceived = false,
   });
 
   final PracticeSession session;
@@ -94,9 +95,14 @@ final class FlowActive extends PracticeFlow {
   /// 提示没取到（断网了之类）：这一级不算用过，可以再点。
   final AppException? hintError;
   final bool circleHelpReceived;
+  final bool explanationHelpReceived;
 
   /// 这一题用过几级提示（0 没用）。
-  int get hintLevel => hints.isEmpty && circleHelpReceived ? 1 : hints.length;
+  int get hintLevel => explanationHelpReceived
+      ? 4
+      : hints.isEmpty && circleHelpReceived
+      ? 1
+      : hints.length;
 
   PlannedProblem get planned => session.plan.problems[index];
 
@@ -132,6 +138,7 @@ final class FlowActive extends PracticeFlow {
     bool? hintLoading,
     AppException? Function()? hintError,
     bool? circleHelpReceived,
+    bool? explanationHelpReceived,
   }) => FlowActive(
     session: session ?? this.session,
     bodies: bodies,
@@ -145,6 +152,8 @@ final class FlowActive extends PracticeFlow {
     hintLoading: hintLoading ?? this.hintLoading,
     hintError: hintError == null ? this.hintError : hintError(),
     circleHelpReceived: circleHelpReceived ?? this.circleHelpReceived,
+    explanationHelpReceived:
+        explanationHelpReceived ?? this.explanationHelpReceived,
   );
 }
 
@@ -268,6 +277,20 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       return;
     }
     state = s.copyWith(circleHelpReceived: true);
+  }
+
+  /// 完整板书实际到达后才记帮助；打开失败不计，观看本身不写入答题结果。
+  void recordExplanationHelp({required String sessionId, required int index}) {
+    if (!ref.mounted) return;
+    final s = state;
+    if (s is! FlowActive ||
+        s.session.id != sessionId ||
+        s.index != index ||
+        s.phase != QuestionPhase.answering ||
+        s.explanationHelpReceived) {
+      return;
+    }
+    state = s.copyWith(explanationHelpReceived: true);
   }
 
   /// 「给我一个提示」：向网关要这一题的下一级提示（L1 方向 → L2 关键一步）。
@@ -467,6 +490,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     required bool completed,
     bool solved = false,
     bool evidenceEligible = true,
+    bool independenceEligible = false,
     int maxHintLevel = 0,
     int wrongAttempts = 0,
     String? problemId,
@@ -507,6 +531,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
               solved: solved,
               maxHintLevel: maxHintLevel,
               wrongAttempts: wrongAttempts,
+              independenceEligible: independenceEligible,
             )
           : PracticeOutcome.skipped;
       final durationMs = now

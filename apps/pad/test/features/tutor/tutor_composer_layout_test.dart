@@ -20,6 +20,16 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/app_harness.dart';
 
 class _ControlledTutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => sendInput(
+    sessionId: sessionId,
+    input: const StudentInput.command(command: TutorCommand.showExplanation),
+  );
+
   final inputs = <StudentInput>[];
   final cancelled = <String>[];
   final events = StreamController<TutorEvent>.broadcast();
@@ -238,7 +248,10 @@ void main() {
       final attribution = tester.widget<Text>(find.text('内容由AI生成'));
       expect(attribution.style?.fontSize, AppFontSizes.tutorAttribution);
       expect(attribution.style?.height, 1);
-      expect(attribution.style?.color, AppTutorColors.attribution);
+      expect(
+        attribution.style?.color,
+        AppTheme.light().colorScheme.onSurfaceVariant,
+      );
       expect(
         tester.getRect(keyboard).right,
         lessThan(tester.getRect(field).left),

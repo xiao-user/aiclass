@@ -35,18 +35,30 @@ void main() {
     });
   }
 
-  testWidgets('内容按圆角裁切，1 dp 细边框画在内容上面（满铺的内容盖不住圆角和边框）', (tester) async {
+  testWidgets('内容按圆角裁切（满铺的内容盖不住圆角）；不描边，靠底色和阴影与背景分开', (tester) async {
     await pumpDesign(tester, panel);
-    final border = borderOf(tester, find.byType(AppFloatingPanel));
-    final side = (border.shape as RoundedSuperellipseBorder).side;
-    expect(side.color, AppTheme.light().colorScheme.outlineVariant);
-    expect(side.width, AppSizes.borderThin);
     expect(
       find.descendant(
         of: find.byType(AppFloatingPanel),
         matching: find.byType(ClipRSuperellipse),
       ),
       findsWidgets,
+    );
+    // 底和前景都没有描边
+    final base = shapeOf(tester, find.byType(AppFloatingPanel));
+    expect((base.shape as RoundedSuperellipseBorder).side, BorderSide.none);
+    expect(
+      find.descendant(
+        of: find.byType(AppFloatingPanel),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.position == DecorationPosition.foreground &&
+              w.decoration is ShapeDecoration,
+        ),
+      ),
+      findsNothing,
+      reason: '悬浮面板不画描边（03 第 2.7 节）',
     );
   });
 

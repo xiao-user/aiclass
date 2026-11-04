@@ -23,6 +23,16 @@ import '../../support/fake_ink_reader.dart';
 import '../../support/pad_actions.dart';
 
 class _QuietTutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => sendInput(
+    sessionId: sessionId,
+    input: const StudentInput.command(command: TutorCommand.showExplanation),
+  );
+
   final inputs = <StudentInput>[];
   final events = StreamController<TutorEvent>.broadcast();
 
@@ -163,9 +173,7 @@ void main() {
         (260, 100),
       ]);
       expect(
-        tester
-            .widget<AppButton>(find.widgetWithText(AppButton, '识别'))
-            .onPressed,
+        tester.widget<AppTrayButton>(padAction('识别')).onPressed,
         isNotNull,
         reason: '学生在这里点「识别」才会走识别流程',
       );
@@ -229,7 +237,7 @@ void main() {
   testWidgets('草稿纸是空的：「当新题问」不可点', (tester) async {
     final h = await open(tester, size: const Size(1180, 820));
     await openPad(h);
-    expect(tester.widget<AppButton>(padAction('当新题问')).onPressed, isNull);
+    expect(tester.widget<AppTrayButton>(padAction('当新题问')).onPressed, isNull);
     await h.finish();
   });
 

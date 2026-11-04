@@ -55,7 +55,6 @@ void main() {
                 AppChip(label: '后学', onPressed: () {}),
                 const TagChip(label: '学习中', tone: AppTone.brand),
                 AppButton.secondary(label: '副按钮', onPressed: () {}),
-                AppButton.outline(label: '备选', onPressed: () {}),
               ],
             ),
           ),
@@ -75,7 +74,7 @@ void main() {
     }
     expect(textStyleOf(tester, find.text('例子')).color, HubPalette.onHub);
     expect(
-      (borderOf(tester, find.byType(AppCard).first).shape
+      (shapeOf(tester, find.byType(AppCard).first).shape
               as RoundedSuperellipseBorder)
           .side,
       BorderSide.none,
@@ -83,22 +82,49 @@ void main() {
   });
 
   group('AppCard', () {
-    testWidgets('默认：白底、1 dp 细边框、16 圆角', (tester) async {
+    testWidgets('默认：画布上的块层底色、不描边、16 圆角', (tester) async {
       await pumpIn(tester, const AppCard(child: Text('内容')));
-      final theme = AppTheme.light();
       final card = shapeOf(tester, find.byType(AppCard));
-      expect(card.color, theme.colorScheme.surfaceContainerLowest);
+      expect(card.color, AppColors.light.block);
+      final shape = card.shape as RoundedSuperellipseBorder;
+      expect(shape.borderRadius, AppRadii.card);
+      expect(shape.side, BorderSide.none, reason: '块不描边（03 第 2.7 节）');
       expect(
-        (card.shape as RoundedSuperellipseBorder).borderRadius,
-        AppRadii.card,
+        find.descendant(
+          of: find.byType(AppCard),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.position == DecorationPosition.foreground,
+          ),
+        ),
+        findsNothing,
+        reason: '没有前景描边层',
       );
-      // 描边画在内容上面，不会被满铺的内容盖住
-      final border =
-          borderOf(tester, find.byType(AppCard)).shape
-              as RoundedSuperellipseBorder;
-      expect(border.borderRadius, AppRadii.card);
-      expect(border.side.color, theme.colorScheme.outlineVariant);
-      expect(border.side.width, 1);
+    });
+
+    testWidgets('卡片套卡片：底色逐层交替（画布 → 块 → 嵌入 → 块）', (tester) async {
+      await pumpIn(
+        tester,
+        const AppCard(
+          child: AppCard(child: AppCard(child: Text('三层'))),
+        ),
+      );
+      final cards = find.byType(AppCard);
+      expect(shapeOf(tester, cards.at(0)).color, AppColors.light.block);
+      expect(shapeOf(tester, cards.at(1)).color, AppColors.light.inset);
+      expect(shapeOf(tester, cards.at(2)).color, AppColors.light.block);
+    });
+
+    testWidgets('深色：块比画布亮、嵌入比块亮一档（不靠边框）', (tester) async {
+      await pumpIn(
+        tester,
+        const AppCard(child: AppCard(child: Text('x'))),
+        brightness: Brightness.dark,
+      );
+      final cards = find.byType(AppCard);
+      expect(shapeOf(tester, cards.at(0)).color, AppColors.dark.block);
+      expect(shapeOf(tester, cards.at(1)).color, AppColors.dark.inset);
     });
 
     testWidgets('传语气：浅底、无边框，里面的文字和图标默认取该语气的深色', (tester) async {
@@ -114,12 +140,7 @@ void main() {
       );
       final card = shapeOf(tester, find.byType(AppCard));
       expect(card.color, AppColors.light.hintContainer);
-      expect(
-        (borderOf(tester, find.byType(AppCard)).shape
-                as RoundedSuperellipseBorder)
-            .side,
-        BorderSide.none,
-      );
+      expect((card.shape as RoundedSuperellipseBorder).side, BorderSide.none);
       final text = tester.widget<RichText>(
         find.descendant(of: find.text('试一试'), matching: find.byType(RichText)),
       );
@@ -130,14 +151,50 @@ void main() {
       );
     });
 
-    testWidgets('选中：边框变成 2 dp 品牌蓝', (tester) async {
+    for (final brightness in Brightness.values) {
+      testWidgets('传语气 + subtle：用更淡的一档（${brightness.name}），文字仍取该语气的深色', (
+        tester,
+      ) async {
+        final colors = brightness == Brightness.light
+            ? AppColors.light
+            : AppColors.dark;
+        await pumpIn(
+          tester,
+          const AppCard(
+            tone: AppTone.hint,
+            subtle: true,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [Icon(AppIcons.hint), Text('试一试')],
+            ),
+          ),
+          brightness: brightness,
+        );
+        await tester.pumpAndSettle();
+        final card = shapeOf(tester, find.byType(AppCard));
+        expect(card.color, colors.hintSubtle);
+        expect(card.color, isNot(colors.hintContainer));
+        expect((card.shape as RoundedSuperellipseBorder).side, BorderSide.none);
+        expect(
+          IconTheme.of(tester.element(find.byType(Icon))).color,
+          colors.onHintContainer,
+        );
+      });
+    }
+
+    testWidgets('subtle 没有语气时不起作用：仍是所在层的底色', (tester) async {
+      await pumpIn(tester, const AppCard(subtle: true, child: Text('内容')));
+      expect(
+        shapeOf(tester, find.byType(AppCard)).color,
+        AppColors.light.block,
+      );
+    });
+
+    testWidgets('选中：品牌浅底，不描边', (tester) async {
       await pumpIn(tester, const AppCard(selected: true, child: Text('内容')));
-      final side =
-          (borderOf(tester, find.byType(AppCard)).shape
-                  as RoundedSuperellipseBorder)
-              .side;
-      expect(side.color, AppTheme.light().colorScheme.primary);
-      expect(side.width, AppSizes.borderStrong);
+      final card = shapeOf(tester, find.byType(AppCard));
+      expect(card.color, AppTheme.light().colorScheme.primaryContainer);
+      expect((card.shape as RoundedSuperellipseBorder).side, BorderSide.none);
     });
 
     testWidgets('可点击：触发回调', (tester) async {
@@ -153,7 +210,7 @@ void main() {
   });
 
   group('AppCard 里有满铺的内容', () {
-    testWidgets('内容按圆角裁切，边框画在内容上面（草稿纸、图片贴边也不会盖住圆角和边框）', (tester) async {
+    testWidgets('内容按圆角裁切（草稿纸、图片贴边也不会盖住圆角）', (tester) async {
       await pumpIn(
         tester,
         const SizedBox(
@@ -174,8 +231,7 @@ void main() {
         find.descendant(of: card, matching: find.byType(ClipPath)),
         findsWidgets,
       );
-      // 前景描边在内容之后绘制：它的 DecoratedBox 是 position: foreground
-      expect(borderOf(tester, card).shape, isA<RoundedSuperellipseBorder>());
+      expect(shapeOf(tester, card).shape, isA<RoundedSuperellipseBorder>());
     });
   });
 
@@ -200,6 +256,39 @@ void main() {
       expect(
         shapeOf(tester, find.byType(TagChip)).color,
         AppTheme.light().colorScheme.surfaceContainer,
+      );
+    });
+
+    testWidgets('subtle：底色用语气的淡底，文字和图标仍是语气的深色；不传就是普通底色', (tester) async {
+      await pumpIn(
+        tester,
+        const TagChip(
+          label: '概念不清',
+          icon: AppIcons.edit,
+          tone: AppTone.corrective,
+          subtle: true,
+        ),
+      );
+      final chip = shapeOf(tester, find.byType(TagChip));
+      expect(chip.color, AppColors.light.correctiveSubtle);
+      expect(chip.color, isNot(AppColors.light.correctiveContainer));
+      expect(chip.shape, AppShapes.pill);
+      expect(
+        tester.widget<Text>(find.text('概念不清')).style!.color,
+        AppColors.light.onCorrectiveContainer,
+      );
+      expect(
+        tester.widget<Icon>(find.byType(Icon)).color,
+        AppColors.light.onCorrectiveContainer,
+      );
+
+      await pumpIn(
+        tester,
+        const TagChip(label: '概念不清', tone: AppTone.corrective),
+      );
+      expect(
+        shapeOf(tester, find.byType(TagChip)).color,
+        AppColors.light.correctiveContainer,
       );
     });
   });
@@ -231,6 +320,52 @@ void main() {
       final decoration = box.decoration as ShapeDecoration;
       expect(decoration.color, AppColors.light.correctiveContainer);
       expect(decoration.shape, AppShapes.control);
+    });
+
+    testWidgets('subtle：底色用语气的淡底，图标和文字仍是语气的深色；不传就是普通底色', (tester) async {
+      Color fillOf() {
+        final box = tester.widget<DecoratedBox>(
+          find
+              .descendant(
+                of: find.byType(AppCallout),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        return (box.decoration as ShapeDecoration).color!;
+      }
+
+      await pumpIn(
+        tester,
+        const SizedBox(
+          width: 500,
+          child: AppCallout(
+            tone: AppTone.hint,
+            subtle: true,
+            label: '提示 L1',
+            message: '想想单位',
+          ),
+        ),
+      );
+      expect(fillOf(), AppColors.light.hintSubtle);
+      expect(fillOf(), isNot(AppColors.light.hintContainer));
+      expect(
+        tester.widget<Icon>(find.byIcon(AppTone.hint.icon)).color,
+        AppColors.light.onHintContainer,
+      );
+
+      await pumpIn(
+        tester,
+        const SizedBox(
+          width: 500,
+          child: AppCallout(
+            tone: AppTone.hint,
+            label: '提示 L1',
+            message: '想想单位',
+          ),
+        ),
+      );
+      expect(fillOf(), AppColors.light.hintContainer);
     });
 
     testWidgets('可以放自定义内容和自定义图标；操作按钮触发回调', (tester) async {
@@ -323,7 +458,7 @@ void main() {
     Widget bar() => AppActionBar(
       leading: const Text('拖动四个角，把题目框进来'),
       actions: [
-        AppButton.outline(label: '重拍', onPressed: () {}),
+        AppButton.secondary(label: '重拍', onPressed: () {}),
         AppButton.primary(label: '确认', onPressed: () {}),
       ],
     );
@@ -385,13 +520,12 @@ void main() {
   });
 
   group('AppBottomPanel', () {
-    testWidgets('浅灰底 + 顶部细线', (tester) async {
+    testWidgets('块层底色，不画顶线；里面的输入框取嵌入层', (tester) async {
       await pumpIn(
         tester,
         const AppBottomPanel(child: Text('输入区')),
         window: const Size(800, 600),
       );
-      final theme = AppTheme.light();
       final box = tester.widget<DecoratedBox>(
         find
             .descendant(
@@ -401,11 +535,8 @@ void main() {
             .first,
       );
       final decoration = box.decoration as BoxDecoration;
-      expect(decoration.color, theme.colorScheme.surfaceContainerLow);
-      expect(
-        (decoration.border! as Border).top.color,
-        theme.colorScheme.outlineVariant,
-      );
+      expect(decoration.color, AppColors.light.block);
+      expect(decoration.border, isNull, reason: '不画顶线');
     });
   });
 
@@ -474,7 +605,7 @@ void main() {
             as SuperellipseInputBorder;
 
     for (final brightness in Brightness.values) {
-      testWidgets('放在底部输入面板里也看得见：底色和面板不同，并且有边框（${brightness.name}）', (
+      testWidgets('放在底部输入面板里也看得见：底色比面板深（浅）一档，不靠边框（${brightness.name}）', (
         tester,
       ) async {
         await pumpIn(
@@ -484,34 +615,41 @@ void main() {
           window: const Size(800, 600),
           bottom: const AppBottomPanel(child: AppTextField()),
         );
-        final theme = brightness == Brightness.light
-            ? AppTheme.light()
-            : AppTheme.dark();
+        final colors = brightness == Brightness.light
+            ? AppColors.light
+            : AppColors.dark;
         final decoration = decorationOfField(tester);
-        final panel = theme.colorScheme.surfaceContainerLow;
-        // 曾经的问题：输入框填充色和面板同色、又没有边框，完全看不出往哪儿输入
+        // 曾经的问题：输入框填充色和面板同色、又没有边框，完全看不出往哪儿输入。
+        // 现在输入框取"面板这一层的下一层"，永远和面板错开一档，不需要边框
         expect(decoration.filled, isTrue);
-        expect(decoration.fillColor, isNot(panel));
-        expect(decoration.fillColor, theme.colorScheme.surfaceContainerLowest);
+        expect(decoration.fillColor, isNot(colors.block));
+        expect(decoration.fillColor, colors.inset);
         final border = borderIn(decoration);
-        expect(border.borderSide.color, theme.colorScheme.outline);
-        expect(border.borderSide.style, BorderStyle.solid);
-        expect(border.borderSide.width, AppSizes.borderThin);
+        expect(border.borderSide, BorderSide.none);
         expect(border.borderRadius, AppRadii.control);
       });
     }
 
-    testWidgets('聚焦时边框变成 2 dp 品牌蓝；出错时变成红色', (tester) async {
+    testWidgets('不描边；聚焦时有 2 dp 品牌蓝焦点环；出错又聚焦时焦点环变红', (tester) async {
       await pumpIn(tester, const SizedBox(width: 400, child: AppTextField()));
       final decoration = decorationOfField(tester);
       final theme = AppTheme.light();
 
+      expect(borderIn(decoration).borderSide, BorderSide.none);
       final focused = borderIn(decoration, {WidgetState.focused});
       expect(focused.borderSide.color, theme.colorScheme.primary);
       expect(focused.borderSide.width, AppSizes.borderStrong);
 
-      final error = borderIn(decoration, {WidgetState.error});
-      expect(error.borderSide.color, theme.colorScheme.error);
+      expect(
+        borderIn(decoration, {WidgetState.error}).borderSide,
+        BorderSide.none,
+        reason: '出错靠纠正浅底和红字，不画红框',
+      );
+      final errorFocused = borderIn(decoration, {
+        WidgetState.error,
+        WidgetState.focused,
+      });
+      expect(errorFocused.borderSide.color, theme.colorScheme.error);
 
       // 点一下输入框，焦点真的落进去
       await tester.tap(find.byType(AppTextField));
@@ -548,6 +686,11 @@ void main() {
       );
       await tester.pump();
       expect(find.text('不能为空'), findsOneWidget);
+      expect(
+        decorationOfField(tester).fillColor,
+        AppTheme.light().colorScheme.errorContainer,
+        reason: '出错：纠正浅底',
+      );
     });
   });
 

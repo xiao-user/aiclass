@@ -114,12 +114,15 @@ async def test_l4_and_model_failures_use_the_prepared_hint(settings):
 # ---------------------------------------------------------------- 收尾
 
 
-async def finish_first(settings, *, wrong: int = 0, wrapup: dict, data=None, problem=SHIRT):
+async def finish_first(
+    settings, *, wrong: int = 0, wrapup: dict, data=None, problem=SHIRT, diagnosis=None
+):
     app, model, _ = gateway(
         settings,
         plans=[data or plan()],
         solve="160" if problem is SHIRT else "b",
-        decide=[decision("final", move="verify")] + [decision("final")] * wrong,
+        decide=[decision("final", move="verify")]
+        + [decision("final", diagnosis=diagnosis)] * wrong,
         wrapups=[wrapup],
     )
     async with client_for(app) as client:
@@ -175,10 +178,26 @@ async def test_no_error_cause_when_the_student_never_struggled(settings):
     assert completed(solved)["phase"] == "variant"
 
 
-async def test_the_confirmed_misconception_lands_on_one_rule_of_this_chapter(settings):
+async def test_the_confirmed_misconception_lands_on_one_rule_of_this_chapter(settings, monkeypatch):
+    from dataclasses import replace
+
+    from aigateway.tutor import agent as agent_module
+
+    original = agent_module.plan_to_script
+
+    def reviewed(plan, problem):
+        script = original(plan, problem)
+        # 测试专用审定目标；只验证确认之后的细则选择，不证明该数值错答的语义唯一性。
+        return replace(
+            script,
+            steps=[replace(s, diagnosis_targets=("m1",)) if s.final else s for s in script.steps],
+        )
+
+    monkeypatch.setattr(agent_module, "plan_to_script", reviewed)
     app, model, solved = await finish_first(
         settings,
         wrong=3,
+        diagnosis={"misconception": "m1", "status": "confirmed", "support_ids": ["answer:1"]},
         wrapup={
             "message": "你后来想清楚了 128 是谁的八折。",
             "variant": "skip",
@@ -226,7 +245,7 @@ async def test_no_focus_rule_when_the_student_never_struggled(settings):
     assert agent_of(app).wrapup["focus_skill"] is None
 
 
-async def test_an_uncertain_lesson_closes_without_the_model(settings):
+async def test_an_uncertain_lesson_cannot_solve_or_wrap_up(settings):
     # 题库里没有的题（题库题以标准答案为准，不会因为独立求解对不上就“没把握”）
     own = {**ABS, "id": "prb_own", "stem": "（自编练习）四个数里，哪个数离原点最近？（　　）"}
     app, model, _ = gateway(
@@ -235,11 +254,13 @@ async def test_an_uncertain_lesson_closes_without_the_model(settings):
     async with client_for(app) as client:
         opening = await start(client, body(problem=own))
         assert any(
-            "不太有把握" in b["markdown"] for b in blocks(opening) if b["type"] == "feedback"
+            "答案还不能确认" in b["markdown"] for b in blocks(opening) if b["type"] == "feedback"
         )
         solved = await send(client, {"type": "choice", "key": "b"})
     assert not any(WRAPUP_KEY in r.messages[0].content for r in model.requests)
-    assert [b["type"] for b in blocks(solved)][:2] == ["feedback", "summary"]
+    assert blocks(solved)[0]["tone"] == "neutral"
+    assert "outcome" not in completed(solved)
+    assert not agent_of(app).ledger.solved
     agent = agent_of(app)
     assert agent.script.uncertain and agent.outcome().evidence_eligible is False
     assert replace(agent.script, uncertain=False).uncertain is False

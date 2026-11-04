@@ -299,9 +299,14 @@ void main() {
       expect(fillColorOf(tester, find.byType(AppListTile)), isNull);
       final press = await tester.startGesture(tester.getCenter(find.text('行')));
       await tester.pump(AppMotion.normal);
+      // 按下去比所在层的底色深一档（这里行直接放在画布上，03 第 2.7 节）
+      final pressed = fillColorOf(tester, find.byType(AppListTile))!;
+      final base = AppColors.light.canvas;
+      expect(pressed, isNot(base), reason: '按下去要有变化');
       expect(
-        fillColorOf(tester, find.byType(AppListTile)),
-        scheme.surfaceContainer,
+        pressed.computeLuminance(),
+        lessThan(base.computeLuminance()),
+        reason: '浅色下按下去比所在层的底色深',
       );
       await press.up();
       await tester.pumpAndSettle();
@@ -424,42 +429,38 @@ void main() {
         greaterThanOrEqualTo(AppSizes.minTouchTarget),
       );
     });
-
-    testWidgets('分隔线：1 dp 细线，横竖两种', (tester) async {
-      await pumpPage(
-        tester,
-        const Column(
-          children: [
-            SizedBox(width: 300, child: AppDivider()),
-            SizedBox(height: 100, child: AppDivider(vertical: true)),
-          ],
-        ),
-      );
-      final dividers = find.byType(AppDivider);
-      expect(tester.getSize(dividers.at(0)).height, AppSizes.borderThin);
-      expect(tester.getSize(dividers.at(0)).width, 300);
-      expect(tester.getSize(dividers.at(1)).width, AppSizes.borderThin);
-      expect(tester.getSize(dividers.at(1)).height, 100);
-    });
   });
 
   group('AppChip', () {
-    testWidgets('选中：品牌浅底、品牌描边、前面带对勾；没选中：白底、细边', (tester) async {
+    testWidgets('选中：品牌浅底、前面带对勾；没选中：所在层的底色；都不描边', (tester) async {
       Widget chip({required bool selected}) =>
           AppChip(label: '全部', selected: selected, onPressed: () {});
       final scheme = AppTheme.light().colorScheme;
 
       await pumpPage(tester, chip(selected: false));
       var shape = shapeOf(tester, find.byType(AppChip));
-      expect(shape.color, scheme.surfaceContainerLowest);
-      expect((shape.shape as StadiumBorder).side.color, scheme.outlineVariant);
+      expect(shape.color, AppColors.light.block, reason: '画布上的筛选块是块层');
+      expect((shape.shape as StadiumBorder).side, BorderSide.none);
       expect(find.byIcon(AppIcons.check), findsNothing);
 
       await pumpPage(tester, chip(selected: true));
       shape = shapeOf(tester, find.byType(AppChip));
       expect(shape.color, scheme.primaryContainer);
-      expect((shape.shape as StadiumBorder).side.color, scheme.primary);
+      expect((shape.shape as StadiumBorder).side, BorderSide.none);
       expect(find.byIcon(AppIcons.check), findsOneWidget);
+    });
+
+    testWidgets('放在卡片里的筛选块取嵌入层，和卡片错开一档', (tester) async {
+      await pumpPage(
+        tester,
+        AppCard(
+          child: AppChip(label: '全部', onPressed: () {}),
+        ),
+      );
+      expect(
+        shapeOf(tester, find.byType(AppChip)).color,
+        AppColors.light.inset,
+      );
     });
 
     testWidgets('触控区域 48 高，视觉 40 高；点击触发回调', (tester) async {
@@ -550,16 +551,28 @@ void main() {
       expect(picked, 'b');
     });
 
-    testWidgets('每段高度不小于 48，整体有 12 圆角的描边', (tester) async {
+    testWidgets('每段高度不小于 48，整条是 12 圆角的轨道：取所在层的底色，没有外框和竖线', (tester) async {
       await pumpPage(tester, segmented(selected: 'b', onChanged: (_) {}));
       expect(
         tester.getSize(find.byType(AppSegmented<String>)).height,
         greaterThanOrEqualTo(AppSizes.buttonMedium),
       );
-      final border = borderOf(tester, find.byType(AppSegmented<String>));
-      final shape = border.shape as RoundedSuperellipseBorder;
+      final track = shapeOf(tester, find.byType(AppSegmented<String>));
+      final shape = track.shape as RoundedSuperellipseBorder;
       expect(shape.borderRadius, AppRadii.control);
-      expect(shape.side.color, AppTheme.light().colorScheme.outline);
+      expect(shape.side, BorderSide.none);
+      expect(track.color, AppColors.light.block);
+      // 段与段之间没有竖线：整条里不再有 1 dp 宽的色块
+      final thin = find.descendant(
+        of: find.byType(AppSegmented<String>),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is SizedBox &&
+              w.width == AppSizes.borderThin &&
+              w.child == null,
+        ),
+      );
+      expect(thin, findsNothing);
     });
 
     testWidgets('语义：选中的一段被读作"已选中"', (tester) async {

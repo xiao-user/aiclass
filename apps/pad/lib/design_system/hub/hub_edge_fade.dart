@@ -58,8 +58,8 @@ class _FadeShader {
   double _extent = -1;
   Axis? _axis;
 
-  static const _clear = Color(0x00000000);
-  static const _solid = Color(0xFF000000);
+  static const _clear = AppPalette.transparent;
+  static const _solid = AppPalette.black;
 
   /// 沿 [axis] 的一条渐变，覆盖 `Offset.zero & size`。
   Shader of(

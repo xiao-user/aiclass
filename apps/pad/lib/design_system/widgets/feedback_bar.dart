@@ -5,7 +5,7 @@ import '../app_tone.dart';
 import '../motion/spring.dart';
 import '../tokens.dart';
 
-/// 底部反馈条：判分之后从底部弹簧升起，放在内容区下方。
+/// 判分反馈：inline 跟随答案排列，默认样式从底部弹簧升起。
 /// 答对是成功语气，答错是纠正语气（珊瑚橙，不是红）；图标 + 标题 + 文字，不只靠颜色。
 class AppFeedbackBar extends StatelessWidget {
   const AppFeedbackBar({
@@ -16,6 +16,7 @@ class AppFeedbackBar extends StatelessWidget {
     this.body,
     this.actions = const [],
     this.maxWidth = AppSizes.practiceStageWidth,
+    this.inline = false,
   });
 
   final AppTone tone;
@@ -29,10 +30,61 @@ class AppFeedbackBar extends StatelessWidget {
   final List<Widget> actions;
   final double maxWidth;
 
+  /// 跟随答案内容排列，不额外占固定底栏或包一层结果面板。
+  final bool inline;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.tone(tone);
     final spring = AppSprings.snappy;
+
+    if (inline) {
+      return Semantics(
+        liveRegion: true,
+        container: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: AppIconSizes.m, color: colors.marker),
+                const SizedBox(width: AppSpacing.s),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: context.textStyles.titleMedium),
+                      if (body != null) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        DefaultTextStyle.merge(
+                          style: context.textStyles.bodyMedium?.copyWith(
+                            color: context.colors.onSurfaceVariant,
+                          ),
+                          child: body!,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.m),
+              Wrap(
+                spacing: AppSpacing.m,
+                runSpacing: AppSpacing.s,
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: actions,
+              ),
+            ],
+          ],
+        ),
+      );
+    }
 
     final header = Row(
       crossAxisAlignment: CrossAxisAlignment.start,

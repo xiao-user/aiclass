@@ -51,7 +51,7 @@ class ChoiceAnswerArea extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final option in problem.options) ...[
+        for (final (index, option) in problem.options.indexed) ...[
           AppOptionTile(
             roomy: true,
             letter: option.key.toUpperCase(),
@@ -61,7 +61,8 @@ class ChoiceAnswerArea extends StatelessWidget {
             semanticsLabel:
                 '${option.key.toUpperCase()}，${option.text.replaceAll(r'$', '')}',
           ),
-          const SizedBox(height: AppSpacing.m),
+          if (index < problem.options.length - 1)
+            const SizedBox(height: AppSpacing.s),
         ],
       ],
     );
@@ -108,18 +109,27 @@ class TextAnswerArea extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppTextField(
-          controller: controller,
-          focusNode: focusNode,
-          enabled: !locked,
-          hint: l10n.practiceAnswerHint,
-          keyboardType: const TextInputType.numberWithOptions(
-            decimal: true,
-            signed: true,
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSizes.practiceAnswerWidth,
+            ),
+            child: AppTextField(
+              compact: true,
+              controller: controller,
+              focusNode: focusNode,
+              enabled: !locked,
+              hint: l10n.practiceAnswerHint,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+                signed: true,
+              ),
+              textInputAction: TextInputAction.done,
+              onChanged: onChanged,
+              onSubmitted: (_) => onSubmit(),
+            ),
           ),
-          textInputAction: TextInputAction.done,
-          onChanged: onChanged,
-          onSubmitted: (_) => onSubmit(),
         ),
         const SizedBox(height: AppSpacing.s),
         Wrap(

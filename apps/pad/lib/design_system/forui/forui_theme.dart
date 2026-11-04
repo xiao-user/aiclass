@@ -85,7 +85,12 @@ abstract final class AppForuiTheme {
         typography: typography,
         style: style,
       ),
-      dividerStyles: AppForuiOverlays.dividers(scheme: scheme),
+      popoverMenuStyle: AppForuiOverlays.popoverMenu(
+        scheme: scheme,
+        colors: foruiColors,
+        typography: typography,
+        style: style,
+      ),
       modalSheetStyle: AppForuiOverlays.modalSheet(),
       toasterStyle: AppForuiOverlays.toaster(
         colors: foruiColors,
@@ -117,7 +122,8 @@ abstract final class AppForuiTheme {
       destructiveForeground: scheme.onError,
       error: scheme.error,
       errorForeground: scheme.onError,
-      card: scheme.surfaceContainerLowest,
+      // 弹层、菜单的底就是"块"这一层（03 第 2.7 节）
+      card: colors.block,
       border: scheme.outlineVariant,
       // 禁用态：文字 38%，与 Material 一致
       disabledOpacity: 0.38,

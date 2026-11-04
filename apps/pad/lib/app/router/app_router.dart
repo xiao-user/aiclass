@@ -28,13 +28,16 @@ import '../../features/review/presentation/review_session_page.dart';
 import '../../features/settings/presentation/bank_browser_page.dart';
 import '../../features/settings/presentation/me_hub_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
+import '../../features/tutor/presentation/explain_page.dart';
 import '../../features/tutor/presentation/tutor_session_page.dart';
+import '../../features/tutor/presentation/widgets/problem_explain_button.dart';
 import '../../shared/circle/circle_source.dart';
 import '../../shared/data/profile_repository.dart';
 import '../../shared/domain/enums.dart';
 import '../../shared/ink/ink_models.dart';
 import '../shell/hub_shell.dart';
 import 'app_routes.dart';
+import 'root_modal_observer.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
@@ -80,6 +83,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       );
 
   final router = GoRouter(
+    observers: [RootModalObserver(ref.read(rootModalProvider.notifier))],
     navigatorKey: _rootNavigatorKey,
     initialLocation: AppRoutes.home,
     refreshListenable: refresh,
@@ -162,6 +166,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     'tutor/:sessionId',
                     (state) => TutorSessionPage(
                       sessionId: state.pathParameters['sessionId']!,
+                    ),
+                  ),
+                  fullScreen(
+                    'explain/:sessionId',
+                    (state) => ExplainPage(
+                      sessionId: state.pathParameters['sessionId']!,
+                      problem:
+                          (state.extra as ProblemExplanationRequest?)?.problem,
+                      direct:
+                          (state.extra as ProblemExplanationRequest?)?.direct ??
+                          false,
+                      onShown:
+                          (state.extra as ProblemExplanationRequest?)?.onShown,
                     ),
                   ),
                 ],

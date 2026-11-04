@@ -39,8 +39,11 @@ from ..harness.skill import Skill
 from ..protocol.base import FeedbackTone
 from ..protocol.problem import Problem
 from ..protocol.tutor import BlockCompleted, ConversationMessage, TutorContext, TutorEvent
+from . import stuck
 from .answers import ChoiceAnswer, ExpressionAnswer, NumberAnswer, TextAnswer
+from .assessment import AnswerAssessment, assess_calculation
 from .authoring import PlannedStep, checkpoint, repeats_final
+from .diagnosis import DiagnosisUpdate
 from .ledger import Ledger
 from .prompts import (
     conversation_text,
@@ -62,7 +65,7 @@ MAX_QUESTIONS = 8  # 一个会话最多现出几个新小问题
 DECISION_TIMEOUT_S = 20.0  # 决策就绪之前最多等这么久
 MESSAGE_STALL_S = 10.0  # 就绪之后讲解两个片段之间最多隔这么久，超过就当作说完了
 TAIL_GRACE_S = 1.5  # 这一问摆出来之后，最多再等这么久读完 reason（只供记账）
-MOVES = ("diagnose", "socratic", "explain", "prerequisite", "verify")
+MOVES = ("diagnose", "socratic", "explain", "prerequisite", "verify", "check_in")
 
 # ---------------------------------------------------------------- 输出结构
 
@@ -80,21 +83,13 @@ class Reading(BaseModel):
     )
 
 
-class DiagnosisUpdate(BaseModel):
-    misconception: str | None = Field(
-        default=None, description="误解库的编号；库里没有写 new，并在 note 里一句话写清"
-    )
-    status: Literal["suspected", "confirmed", "ruled_out", "repaired"]
-    note: str = Field(default="", max_length=120)
-
-
 class TurnDecision(BaseModel):
     """一回合的决定。字段的顺序就是模型写的顺序，也是程序读的顺序：先读学生的话、更新诊断，
     再定下一问（程序先判底线），学生看的话在中间，只供记账的依据在最后。"""
 
     read: Reading | None = Field(default=None, description="只有本轮“需要你读学生的话”时才写")
     diagnosis: DiagnosisUpdate | None = None
-    move: Literal["diagnose", "socratic", "explain", "prerequisite", "verify"]
+    move: Literal["diagnose", "socratic", "explain", "prerequisite", "verify", "check_in"]
     resource_id: str | None = Field(
         default=None, description="用一个已有检查点；此时 question 写 null"
     )
@@ -126,11 +121,13 @@ class TurnInput:
     script: TutorScript
     ledger: Ledger
     evidence: tuple[Evidence, ...]
-    diagnosis: dict | None
+    diagnosis: tuple[dict, ...]
     context: TutorContext
     conversation: tuple[ConversationMessage, ...]
     remaining_questions: int
     observation: Observation
+    pending_evidence_id: str = ""
+    diagnosis_feedback: tuple[dict, ...] = ()
 
 
 INSTRUCTIONS = """\
@@ -144,17 +141,30 @@ INSTRUCTIONS = """\
    不要再出一个换了说法的原题（答案就是原题答案的那种），那只会让他把同一件事答两遍。
    对错只有答题模块能判：你不判断他的结论，message 里不复述他的答案、不说对不对，只请他在下面的答题区提交。
 5. 回应他说的话：问概念就答（不给答案），说不懂就换一种讲法，说无关的话就温和地拉回题目。
+6. 卡住了要换路子，别越退越简单。“帮助与卡点”一行会写他连续答错了几次：连续答错 3 次起，说明现在的做法没有帮到他——
+   不要再退一步问更简单的题，也不要把同一件事换个说法再问；选 check_in 停下来：message 里承认这题不好做、说清他接下来可以选
+   “再试试 / 看完整讲解 / 今天先到这里”（不写问句，问句和选项由程序给），resource_id 和 question 都写 null。
+   他选了“再试试”以后，用一个具体的帮助带他：讲清一个概念，或一个不同于原题的小例子。
+7. 新问题额度是 0 时不能再出新问题，只能用已有的检查点，或者 check_in。
+8. 诊断是模型假设。模型参考下的对错不等于客观事实；参考 unverified 时不要断言学生错。
+   只有检查点标明教研审定的诊断目标、判断有核验依据，才可提出 confirmed / ruled_out / repaired。
+   其他情况用 suspected。repaired 还要求当前已 confirmed，之后在同一目标上无帮助答对；算术做对不能修复无关概念。
 每一轮按顺序写这些字段：
 - read：只有本轮写着“需要你读学生的话：是”时才写，否则写 null。kind 判断他这句话是在回答当前这一问（answer）、提问（question）还是别的（other）；
   回答时给 verdict（correct / partial / incorrect，没把握写 unsure）、命中误解库的哪一条（misconception），再写一句给他的 feedback：
   对在哪或错在哪，不给正确答案，不安排下一步。
 - diagnosis：你现在对他的误解的判断。misconception 写误解库的编号（库里没有就写 new，在 note 里一句话写清），status 写
-  suspected（怀疑）/ confirmed（证据确认）/ ruled_out（排除）/ repaired（已经纠正过来）。没有线索写 null。
+  suspected（怀疑）/ confirmed（证据确认）/ ruled_out（排除）/ repaired（已经纠正过来）。support_ids 和 contradict_ids 只填作答记录里的 ID；
+  每次更新明确填 support_ids（支持本次状态变更的作答 ID），不得省略，不得与 contradict_ids 重叠；有未解决反证不能给强结论。
+  历史反证不会因省略或改成 suspected 而清除。纠正/排除后重新确认，须有晚于历史反证及 reconsider_after_turn 的新审定错答。
+  已有假设更新填 hypothesis_id；新假设留空。多个 new 表示不同实例，不按文案合并。没有线索写 null。
 - move：diagnose（用区分性问题验证假设）/ socratic（顺着他的思路追问一个关键推理）/ explain（针对一个具体困惑或已确认的误解讲清楚，再让他试）/
-  prerequisite（退一步确认一个前置概念）/ verify（请他交原题最终答案）。
-- 下一问：resource_id（用一个已有检查点；verify 就选原题最终核对）或 question（一个新的小问题），二选一，另一个写 null。
-  优先用合适的已有检查点，不重复他已经答对的；已有的问不出你要验证的东西时才出新的小问题（完整的 PlannedStep：hints 写两句简短的
-  提示，是字符串数组，从浅到深；answer.value 必填，选择题填正确选项的 key）。
+  prerequisite（退一步确认一个前置概念）/ verify（请他交原题最终答案）/ check_in（停下来问他想怎样，见第 6 条）。
+- 下一问：resource_id（用一个已有检查点；verify 就选原题最终核对）或 question（一个新的小问题），二选一，另一个写 null；
+  move=check_in 时两个都写 null。
+  优先用合适的已有检查点，不重复他已经答对的。新问题目前仅支持全文为四则运算的小题（如“计算 2+3 的值”），其他用已有检查点。
+  新问题写完整的 PlannedStep：hints 写两句简短的
+  提示，是字符串数组，从浅到深；answer.value 必填，选择题填正确选项的 key。
 - message：给学生的话，一到三句，直接说内容。他已经看到了本轮已经显示的反馈，不要再说一遍对错。不写问句（问题只在下一问里），
   不说出待答的答案，不夸他没做过的推导，不宣称“已掌握”“加入错题本”。可以留空。
 - reason：一句内部依据，30 字以内，写在最后。"""
@@ -185,7 +195,10 @@ def _status(ledger: Ledger, step: ScriptStep) -> str:
     return current + "问过，还没答对"
 
 
-def _checkpoint_line(ledger: Ledger, step: ScriptStep) -> str:
+def _checkpoint_line(
+    ledger: Ledger, step: ScriptStep, assessment: AnswerAssessment | None = None
+) -> str:
+    reference = assessment or step.assessment
     choices = "；".join(f"{c.key}. {c.text}" for c in step.awaiting.choices)
     mistakes = "、".join(
         f"{_mistake_answer(m.match)}（{m.misconception}）" for m in step.mistakes if m.misconception
@@ -194,6 +207,8 @@ def _checkpoint_line(ledger: Ledger, step: ScriptStep) -> str:
         f"- {step.id} [{step.phase.value}，{step.awaiting.kind.value}] 问：{text_of(step.ask)}"
         + (f"（选项：{choices}）" if choices else "")
         + f"｜答案：{_answer_label(step)}"
+        + f"｜本问参考：{reference.status}/{reference.source}"
+        + f"｜教研审定诊断目标：{list(step.diagnosis_targets)}"
         + (f"｜常见错答：{mistakes}" if mistakes else "")
         + f"｜{_status(ledger, step)}"
     )
@@ -220,8 +235,12 @@ def _evidence_line(evidence: Evidence, problem: Problem, script: TutorScript) ->
     where = "整道题（练习里的作答）" if evidence.resource_id == "original" else evidence.resource_id
     return (
         f"- {evidence.id}｜{where}｜学生：{shown}｜判定：{evidence.verdict}"
-        + (f"｜命中误解：{evidence.misconception}" if evidence.misconception else "")
-        + ("｜当时已经得到过帮助" if evidence.assisted else "")
+        + f"｜判断来源：{evidence.source}"
+        + f"｜参考：{evidence.reference_assessment.status}/{evidence.reference_assessment.source}"
+        + f"｜可作客观证据：{evidence.objective}"
+        + f"｜问题：{evidence.question}"
+        + (f"｜命中误解（仅线索）：{evidence.misconception}" if evidence.misconception else "")
+        + ("｜当时已经得到过帮助" if evidence.assisted else "｜当时未记录帮助")
         + ("" if evidence.submitted else "｜（练习里的草稿，没有提交）")
     )
 
@@ -244,16 +263,45 @@ def _messages(data: TurnInput) -> list[ChatMessage]:
         or "（没有）"
     )
     steps = [*script.steps]
-    checkpoints = "\n".join(_checkpoint_line(ledger, s) for s in steps)
-    evidence = (
-        "\n".join(_evidence_line(e, problem, script) for e in data.evidence[-12:]) or "（还没有）"
+    checkpoints = "\n".join(
+        _checkpoint_line(ledger, s, script.assessment if s.final else s.assessment) for s in steps
     )
-    diagnosis = data.diagnosis
+    # 当前输入优先，其次活跃假设引用，最后近期记录；不突破已保存证据的 24 条上限。
+    references = {
+        i
+        for d in data.diagnosis
+        for i in (
+            *d.get("support_ids", []),
+            *d.get("contradict_ids", []),
+            *d.get("confirmation_ids", []),
+            *d.get("counterevidence_ids", []),
+        )
+    }
+    selected = {e.id for e in data.evidence[-1:]}
+    for item in reversed(data.evidence):
+        if len(selected) >= 24:
+            break
+        if item.id in references:
+            selected.add(item.id)
+    for item in reversed(data.evidence[-12:]):
+        if len(selected) >= 24:
+            break
+        selected.add(item.id)
+    evidence = (
+        "\n".join(_evidence_line(e, problem, script) for e in data.evidence if e.id in selected)
+        or "（还没有）"
+    )
+    unavailable = sorted(references - selected)
     diagnosed = (
-        f"{diagnosis.get('misconception') or '（未定）'}，{diagnosis.get('status')}"
-        + (f"：{diagnosis.get('note')}" if diagnosis.get("note") else "")
-        if diagnosis
-        else "（还没有）"
+        "；".join(
+            f"{d.get('misconception') or '（未定）'}，{d.get('status')}：{d.get('note', '')}"
+            + f"（实例 {d.get('hypothesis_id', 'legacy')}）"
+            + f"（模型假设；依据 {d.get('support_ids', [])}；反证 {d.get('contradict_ids', [])}；"
+            + f"历史反证/纠正依据 {d.get('counterevidence_ids', [])}；"
+            + f"重验须晚于回合 {d.get('reconsider_after_turn', 0)}）"
+            for d in data.diagnosis
+        )
+        or "（还没有）"
     )
     observation = data.observation
     return [
@@ -263,17 +311,27 @@ def _messages(data: TurnInput) -> list[ChatMessage]:
             + figure
             + "\n\n内部资料（不给学生看）："
             + f"\n原题最终答案：{summary.final_answer or '（见检查点）'}"
+            + f"\n答案资格：{script.assessment.status}；依据：{script.assessment.source}。未核验/冲突只讨论思路，不断言答案正确。"
             + f"\n方法：{summary.title}：{'；'.join(summary.points)}"
             + f"\n误解库：\n{misconceptions}"
             + f"\n检查点（可以任意顺序使用；phase=answer 的是原题最终核对）：\n{checkpoints}\n"
             + student_content("作答记录（判定来自答题模块或你之前的阅读；判定不是根因）", evidence)
             + f"\n你之前的诊断：{diagnosed}\n"
+            + f"诊断引用但已不可用的证据：{unavailable}；缺失不能算验证通过。\n"
+            + f"近期诊断准入反馈：{list(data.diagnosis_feedback)}\n"
+            + f"帮助与卡点：连续答错 {ledger.consecutive_wrong} 次；这道题累计答错 {ledger.wrong_attempts} 次，"
+            + f"用过 {ledger.hints_used} 次帮助；已经停下来问过他 {ledger.check_ins} 次\n"
             + teaching_background(data.context)
             + "\n"
             + conversation_text(data.conversation[-6:])
             + f"\n本轮发生了什么：{observation.text}"
             + f"\n本轮已经显示：{observation.shown or '（还没有）'}"
             + f"\n需要你读学生的话：{'是' if observation.read else '否'}"
+            + (
+                f"；若 read 判为作答，本轮记录 ID 为 {data.pending_evidence_id}（尚未判定，只可先提出疑似）"
+                if data.pending_evidence_id
+                else ""
+            )
             + f"\n当前这一问：{ledger.current or '（还没有）'}；"
             + f"还可以新出的小问题：{data.remaining_questions} 个"
         )
@@ -328,6 +386,7 @@ class TurnStream:
         self.held: list[str] = []  # 就绪之前收到的讲解
         self.resource: ScriptStep | None = None
         self.new_question = False
+        self.checking_in = False  # 这一轮是“卡住了”的询问：下一问是程序摆的三选一，不在课里
         self.previous_id = agent.ledger.current
         self.sentences: SentenceFilter | None = None
         self.text_id: str | None = None
@@ -336,6 +395,7 @@ class TurnStream:
         # 读出的判定已经记账、发了反馈块：降级路线要接着它走，不能再说“还不能确认”；重新决定时也不再读一遍
         self.read_verdict: str | None = None
         self.read_shown = ""
+        self.pending_diagnosis: DiagnosisUpdate | None = None
 
     def input(self) -> TurnInput:
         agent = self.agent
@@ -344,11 +404,18 @@ class TurnStream:
             agent.script,
             agent.ledger.model_copy(deep=True),
             tuple(agent.evidence),
-            agent.diagnosis[-1] if agent.diagnosis else None,
+            tuple(agent.current_diagnosis()),
             agent.public_context,
             tuple(agent.conversation),
             MAX_QUESTIONS - agent.generated,
             self.observation,
+            pending_evidence_id=agent._evidence_id(agent.current_step)
+            if self.observation.read and agent.current_step
+            else "",
+            diagnosis_feedback=tuple(
+                {"reason": a["reason"], "status": a["proposal"].get("status")}
+                for a in agent.diagnosis_admissions[-3:]
+            ),
         )
 
     async def events(self) -> AsyncIterator[TutorEvent]:
@@ -449,7 +516,7 @@ class TurnStream:
             update = DiagnosisUpdate.model_validate(value)
         except ValidationError:
             return
-        self.agent.note_diagnosis(update)
+        self.pending_diagnosis = update
 
     # ------------------------------------------------------------ 就绪：程序底线
 
@@ -474,6 +541,8 @@ class TurnStream:
             )
         if fields["move"] not in MOVES:
             raise Fallback("decision has no valid move", "move 要从给出的几种里选一个。")
+        if fields["move"] == "check_in":
+            return self._ready_check_in()
         if question is None and resource_id is None:
             if not final:
                 return False
@@ -508,6 +577,15 @@ class TurnStream:
         self.trace.event("step", "decision_ready")
         return True
 
+    def _ready_check_in(self) -> bool:
+        """Agent 选了停下来问他：要有依据（连续答错、距上次询问又答错），否则告诉它原因、让它重新决定。"""
+        if not stuck.allowed(self.agent.ledger):
+            raise Fallback("check-in without grounds", stuck.TOO_SOON)
+        self.resource = self.agent.checkin_step()
+        self.checking_in = True
+        self.trace.event("step", "decision_ready")
+        return True
+
     def _new_resource(self, question: Any) -> ScriptStep:
         agent = self.agent
         if agent.generated >= MAX_QUESTIONS:
@@ -538,6 +616,12 @@ class TurnStream:
             raise Fallback(
                 "new question failed output guards",
                 "新问题的文字里写出了原题的最终答案（或不该出现的内容）。",
+            )
+        assessment = assess_calculation(planned.question, planned.answer)
+        if not assessment.eligible:
+            raise Fallback(
+                f"new question answer {assessment.status}: {assessment.source}",
+                "新问题的题意与答案不能独立核验。请使用已有检查点，或出一道完整题意就是四则运算的小题。",
             )
         return resource
 
@@ -581,18 +665,29 @@ class TurnStream:
             return []
         assert self.sentences is not None and self.resource is not None
         out = self._say("", final="message" in self.fields)
+        if self.checking_in and not self.sentences.text:
+            out += self._say(
+                stuck.BACKSTOP_MESSAGE, final=True
+            )  # 模型没写（或被守卫去掉了）：用固定的一句
         text = self.sentences.text
         if self.text_id is not None:
             out += self.reply.close_text(self.text_id, text)
         agent = self.agent
-        # 帮助记账看实际送达的内容，不看模型自己写的方法标签：讲解句子真的送达、或确实换到了另一个
-        # 更小的问题，才算给了 L1 帮助
-        move = self.fields.get("move")
-        if (move == "explain" and bool(text)) or (
-            move == "prerequisite" and self.resource.id != self.previous_id
-        ):
-            agent.ledger.assisted()
-        out += self.reply.blocks_of(self.resource.ask)
+        # 讲解由 Reply 标注、execute 下发前持久化；没有讲解而退到前置问题也保守记帮助。
+        if self.checking_in:
+            agent.ledger.begin_check_in()
+        order = [s.id for s in agent.script.steps]
+        stepped_back = (
+            self.previous_id in order
+            and self.resource.id in order
+            and order.index(self.resource.id) < order.index(self.previous_id)
+        )
+        # 实际新增小题/退回前置才是帮助依据；不能靠 move 自报，且同一讲解不重复计数。
+        explained = self.text_id is not None and self.text_id in agent.pending_help
+        out += self.reply.blocks_of(
+            self.resource.ask,
+            assistance=1 if (self.new_question or stepped_back) and not explained else 0,
+        )
         self.trace.event("step", "asks_sent")
         self.phase = _Phase.TAIL
         return out
@@ -600,6 +695,10 @@ class TurnStream:
     def _complete(self) -> list[TutorEvent]:
         assert self.resource is not None
         agent = self.agent
+        if self.pending_diagnosis is not None:
+            agent.note_diagnosis(self.pending_diagnosis)
+        elif self.fields.get("diagnosis") is not None:
+            agent.record_diagnosis_admission(self.fields["diagnosis"], "invalid_schema")
         if self.new_question:
             agent.generated += 1
         agent.record_decision("model", str(self.fields.get("reason") or ""), self.partial())

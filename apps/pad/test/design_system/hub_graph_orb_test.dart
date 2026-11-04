@@ -83,7 +83,7 @@ void main() {
     expect(channel(83, 83, 0), lessThan(110));
     // 内部不透明，顶部亮缘和下段浅蓝均高于上中段钴蓝。
     expect(channel(100, 52, 2), greaterThan(235));
-    expect(channel(100, 52, 0), lessThan(35));
+    expect(channel(100, 52, 2), greaterThan(channel(100, 52, 0) * 2.5));
     expect(channel(100, 35, 0), greaterThan(channel(100, 52, 0)));
     expect(channel(100, 152, 0), greaterThan(channel(100, 52, 0)));
     // 离边缘足够远的蓝面从上到下单调变浅，不出现白到蓝的亮帽。
@@ -114,15 +114,15 @@ void main() {
     expect(frames[3], isNot(orderedEquals(frames[2])));
   });
 
-  testWidgets('六种状态实际像素可区分，选中仍保留青色与绿色差异', (tester) async {
+  testWidgets('六种状态实际像素可区分，选中仍保留 Mint 与 Green 差异', (tester) async {
     final frames = <Uint8List>[];
     for (final hue in [
       null,
       HubHue.blue,
-      HubHue.cyan,
-      HubHue.emerald,
+      HubHue.mint,
+      HubHue.green,
       HubHue.amber,
-      HubHue.coral,
+      HubHue.red,
     ]) {
       await render(tester, hue: hue);
       await tester.pump(const Duration(milliseconds: 1100));
@@ -133,24 +133,27 @@ void main() {
         expect(frames[i], isNot(orderedEquals(frames[j])));
       }
     }
-    await render(tester, hue: HubHue.cyan, selected: true);
+    await render(tester, hue: HubHue.mint, selected: true);
     await tester.pump(const Duration(milliseconds: 1100));
-    final cyan = await pixels(tester);
-    await render(tester, hue: HubHue.emerald, selected: true);
+    final mint = await pixels(tester);
+    await render(tester, hue: HubHue.green, selected: true);
     await tester.pump(const Duration(milliseconds: 1100));
     final green = await pixels(tester);
-    expect(cyan, isNot(orderedEquals(green)));
-    // 独立观察星形上方的徽章材质色：青色蓝通道高于绿，翡翠色绿通道高于蓝。
+    expect(mint, isNot(orderedEquals(green)));
+    // 独立观察星形上方材质：Mint 比 Green 含更多蓝，避免固定旧青色色值。
     const center = (22 * 80 + 40) * 4;
-    expect(cyan[center + 2], greaterThan(cyan[center + 1]));
+    expect(
+      mint[center + 2] / mint[center + 1],
+      greaterThan(green[center + 2] / green[center + 1]),
+    );
     expect(green[center + 1], greaterThan(green[center + 2]));
   });
 
   testWidgets('选中的流光演 3 圈就停（不再排帧），停下后是静态的选中画面；取消后回到原图', (tester) async {
-    await render(tester, hue: HubHue.coral);
+    await render(tester, hue: HubHue.red);
     await tester.pump(const Duration(milliseconds: 1100));
     final start = await pixels(tester);
-    await render(tester, hue: HubHue.coral, selected: true);
+    await render(tester, hue: HubHue.red, selected: true);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final mid = await pixels(tester);
@@ -166,16 +169,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(tester.binding.hasScheduledFrame, isFalse);
     final settled = await pixels(tester);
-    await render(
-      tester,
-      hue: HubHue.coral,
-      selected: true,
-      tickerEnabled: false,
-    );
+    await render(tester, hue: HubHue.red, selected: true, tickerEnabled: false);
     await tester.pump();
     expect(settled, orderedEquals(await pixels(tester)));
     expect(settled, isNot(orderedEquals(start)));
-    await render(tester, hue: HubHue.coral);
+    await render(tester, hue: HubHue.red);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final reversing = await pixels(tester);

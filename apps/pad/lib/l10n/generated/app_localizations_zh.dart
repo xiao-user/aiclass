@@ -643,6 +643,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tutorCompleteTitle => '这道题讲完啦！';
 
   @override
+  String get tutorStoppedTitle => '今天先到这里';
+
+  @override
   String get tutorCompleteResize => '拖动调整讲题结束面板高度';
 
   @override
@@ -683,10 +686,95 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tutorCompleteEncourageUnsolved => '这道题先到这里也没关系。过几天再来试试，会比今天顺。';
 
   @override
+  String get explainEntry => '看板书讲解';
+
+  @override
+  String get explainTitle => '板书讲解';
+
+  @override
+  String get explainAnalysis => '思路分析';
+
+  @override
+  String get explainSkipAnalysis => '跳过分析';
+
+  @override
+  String get explainStandardSpeed => '标准语速';
+
+  @override
+  String get explainOptions => '讲解选项';
+
+  @override
+  String get explainProblem => '题目';
+
+  @override
+  String get explainPreparing => '正在备课板书…';
+
+  @override
+  String get explainThinkingNext => '正在想下一步…';
+
+  @override
+  String get explainInterrupted => '后面的没能收到';
+
+  @override
+  String get explainUnavailable => '这道题的完整讲解暂时没准备好。';
+
+  @override
+  String get explainPause => '暂停';
+
+  @override
+  String get explainResume => '继续讲解';
+
+  @override
+  String get explainPaused => '已暂停';
+
+  @override
+  String get explainViewProblem => '查看原题';
+
+  @override
+  String get explainHelpLine => '解释这一行';
+
+  @override
+  String get explainHelpQuestion => '请结合原题，解释这一行的含义，以及这一步为什么成立。';
+
+  @override
+  String get explainReplaySegment => '重讲这一段';
+
+  @override
+  String get explainReturnToCurrent => '回到当前讲解';
+
+  @override
+  String get explainPrevious => '上一步';
+
+  @override
+  String get explainNext => '下一步';
+
+  @override
+  String get explainSpeedTooltip => '播放速度';
+
+  @override
+  String explainSpeedValue(String speed) {
+    return '$speed×';
+  }
+
+  @override
+  String explainProgress(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String get explainReplay => '再看一遍';
+
+  @override
+  String get explainFinished => '看完了';
+
+  @override
+  String get explainSpeaking => '正在讲';
+
+  @override
   String get askTitle => '问 AI';
 
   @override
-  String get askHomePill => '问个问题';
+  String get askHomePill => '问一问';
 
   @override
   String get askIntro => '问概念、公式、方法，或者哪类题总错；具体的题拍下来讲。';
@@ -951,10 +1039,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get reviewExplanation =>
-      '每道错题会在「快要忘记」的时候再出现：1 天、2 天、4 天、7 天、15 天、30 天。自己做对就进入下一轮，30 天后还能做对，才算真正掌握。';
-
-  @override
   String reviewProgress(int current, int total) {
     return '第 $current / $total 题';
   }
@@ -1206,7 +1290,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardingProfileTitle => '先认识一下你';
 
   @override
-  String get onboardingNickname => '昵称';
+  String get onboardingNickname => '姓名';
+
+  @override
+  String get studentClassName => '班级';
+
+  @override
+  String get studentClassHint => '例如：3班';
+
+  @override
+  String get studentClassUnset => '班级未设置';
+
+  @override
+  String get studentAvatarTitle => '选择头像';
+
+  @override
+  String get studentAvatarBoyBlue => '男生头像';
+
+  @override
+  String get studentAvatarGirlSage => '女生头像';
 
   @override
   String get onboardingGrade => '年级';
@@ -1243,9 +1345,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsWarmFilter => '暖色护眼';
-
-  @override
-  String get settingsWarmFilterDesc => '在整个界面上叠加暖色调，晚上看更舒服';
 
   @override
   String get settingsTextSize => '字号';
@@ -1288,9 +1387,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsHaptics => '触感';
-
-  @override
-  String get settingsHapticsDesc => '按键和答题时轻轻振一下（静音时段也保留）';
 
   @override
   String get settingsSaveImages => '把题目图片保存到错题本';

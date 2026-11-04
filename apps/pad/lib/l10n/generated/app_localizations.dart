@@ -1294,6 +1294,12 @@ abstract class AppLocalizations {
   /// **'这道题讲完啦！'**
   String get tutorCompleteTitle;
 
+  /// No description provided for @tutorStoppedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天先到这里'**
+  String get tutorStoppedTitle;
+
   /// No description provided for @tutorCompleteResize.
   ///
   /// In zh, this message translates to:
@@ -1366,6 +1372,168 @@ abstract class AppLocalizations {
   /// **'这道题先到这里也没关系。过几天再来试试，会比今天顺。'**
   String get tutorCompleteEncourageUnsolved;
 
+  /// No description provided for @explainEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'看板书讲解'**
+  String get explainEntry;
+
+  /// No description provided for @explainTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'板书讲解'**
+  String get explainTitle;
+
+  /// No description provided for @explainAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'思路分析'**
+  String get explainAnalysis;
+
+  /// No description provided for @explainSkipAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过分析'**
+  String get explainSkipAnalysis;
+
+  /// No description provided for @explainStandardSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准语速'**
+  String get explainStandardSpeed;
+
+  /// No description provided for @explainOptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲解选项'**
+  String get explainOptions;
+
+  /// No description provided for @explainProblem.
+  ///
+  /// In zh, this message translates to:
+  /// **'题目'**
+  String get explainProblem;
+
+  /// No description provided for @explainPreparing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在备课板书…'**
+  String get explainPreparing;
+
+  /// No description provided for @explainThinkingNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在想下一步…'**
+  String get explainThinkingNext;
+
+  /// No description provided for @explainInterrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'后面的没能收到'**
+  String get explainInterrupted;
+
+  /// No description provided for @explainUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题的完整讲解暂时没准备好。'**
+  String get explainUnavailable;
+
+  /// No description provided for @explainPause.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停'**
+  String get explainPause;
+
+  /// No description provided for @explainResume.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续讲解'**
+  String get explainResume;
+
+  /// No description provided for @explainPaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停'**
+  String get explainPaused;
+
+  /// No description provided for @explainViewProblem.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看原题'**
+  String get explainViewProblem;
+
+  /// No description provided for @explainHelpLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'解释这一行'**
+  String get explainHelpLine;
+
+  /// No description provided for @explainHelpQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'请结合原题，解释这一行的含义，以及这一步为什么成立。'**
+  String get explainHelpQuestion;
+
+  /// No description provided for @explainReplaySegment.
+  ///
+  /// In zh, this message translates to:
+  /// **'重讲这一段'**
+  String get explainReplaySegment;
+
+  /// No description provided for @explainReturnToCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到当前讲解'**
+  String get explainReturnToCurrent;
+
+  /// No description provided for @explainPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一步'**
+  String get explainPrevious;
+
+  /// No description provided for @explainNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一步'**
+  String get explainNext;
+
+  /// No description provided for @explainSpeedTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放速度'**
+  String get explainSpeedTooltip;
+
+  /// No description provided for @explainSpeedValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{speed}×'**
+  String explainSpeedValue(String speed);
+
+  /// No description provided for @explainProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'{current} / {total}'**
+  String explainProgress(int current, int total);
+
+  /// No description provided for @explainReplay.
+  ///
+  /// In zh, this message translates to:
+  /// **'再看一遍'**
+  String get explainReplay;
+
+  /// No description provided for @explainFinished.
+  ///
+  /// In zh, this message translates to:
+  /// **'看完了'**
+  String get explainFinished;
+
+  /// No description provided for @explainSpeaking.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在讲'**
+  String get explainSpeaking;
+
   /// No description provided for @askTitle.
   ///
   /// In zh, this message translates to:
@@ -1375,7 +1543,7 @@ abstract class AppLocalizations {
   /// No description provided for @askHomePill.
   ///
   /// In zh, this message translates to:
-  /// **'问个问题'**
+  /// **'问一问'**
   String get askHomePill;
 
   /// No description provided for @askIntro.
@@ -1858,12 +2026,6 @@ abstract class AppLocalizations {
   /// **'已掌握 {mastered} / {total} 道'**
   String reviewMasteredShare(int mastered, int total);
 
-  /// No description provided for @reviewExplanation.
-  ///
-  /// In zh, this message translates to:
-  /// **'每道错题会在「快要忘记」的时候再出现：1 天、2 天、4 天、7 天、15 天、30 天。自己做对就进入下一轮，30 天后还能做对，才算真正掌握。'**
-  String get reviewExplanation;
-
   /// No description provided for @reviewProgress.
   ///
   /// In zh, this message translates to:
@@ -2305,8 +2467,44 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingNickname.
   ///
   /// In zh, this message translates to:
-  /// **'昵称'**
+  /// **'姓名'**
   String get onboardingNickname;
+
+  /// No description provided for @studentClassName.
+  ///
+  /// In zh, this message translates to:
+  /// **'班级'**
+  String get studentClassName;
+
+  /// No description provided for @studentClassHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如：3班'**
+  String get studentClassHint;
+
+  /// No description provided for @studentClassUnset.
+  ///
+  /// In zh, this message translates to:
+  /// **'班级未设置'**
+  String get studentClassUnset;
+
+  /// No description provided for @studentAvatarTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择头像'**
+  String get studentAvatarTitle;
+
+  /// No description provided for @studentAvatarBoyBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'男生头像'**
+  String get studentAvatarBoyBlue;
+
+  /// No description provided for @studentAvatarGirlSage.
+  ///
+  /// In zh, this message translates to:
+  /// **'女生头像'**
+  String get studentAvatarGirlSage;
 
   /// No description provided for @onboardingGrade.
   ///
@@ -2379,12 +2577,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'暖色护眼'**
   String get settingsWarmFilter;
-
-  /// No description provided for @settingsWarmFilterDesc.
-  ///
-  /// In zh, this message translates to:
-  /// **'在整个界面上叠加暖色调，晚上看更舒服'**
-  String get settingsWarmFilterDesc;
 
   /// No description provided for @settingsTextSize.
   ///
@@ -2469,12 +2661,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'触感'**
   String get settingsHaptics;
-
-  /// No description provided for @settingsHapticsDesc.
-  ///
-  /// In zh, this message translates to:
-  /// **'按键和答题时轻轻振一下（静音时段也保留）'**
-  String get settingsHapticsDesc;
 
   /// No description provided for @settingsSaveImages.
   ///

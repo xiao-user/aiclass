@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..protocol.base import ErrorCause, FeedbackTone, TutorPhase
@@ -18,6 +18,7 @@ from ..protocol.blocks import TUTOR_BLOCK
 from ..protocol.problem import Problem
 from ..protocol.tutor import AwaitingInput, StudentInput
 from .answers import AnswerSpec, ChoiceAnswer, ExpressionAnswer, NumberAnswer, TextAnswer
+from .assessment import AnswerAssessment, assess_literal
 
 RawBlock = dict[str, Any]
 
@@ -103,6 +104,9 @@ class ScriptStep:
     rephrase: list[RawBlock] = field(default_factory=list)
     # 第 i 项是第 i+1 级提示
     hints: list[str] = field(default_factory=list)
+    assessment: AnswerAssessment = field(default_factory=AnswerAssessment)
+    # 仅服务端审定脚本可配置，不开放给 PlannedStep / 模型生成。
+    diagnosis_targets: tuple[str, ...] = ()
 
     @property
     def final(self) -> bool:
@@ -124,7 +128,7 @@ class ScriptStep:
 
     @staticmethod
     def from_json(json: dict[str, Any]) -> ScriptStep:
-        return ScriptStep(
+        step = ScriptStep(
             id=str(json["id"]),
             phase=TutorPhase(json["phase"]),
             ask=_blocks(json.get("ask")),
@@ -135,7 +139,23 @@ class ScriptStep:
             on_wrong=_blocks(json.get("onWrong")),
             rephrase=_blocks(json.get("rephrase")),
             hints=[str(h) for h in json.get("hints") or []],
+            assessment=AnswerAssessment.model_validate(json.get("answerAssessment") or {}),
+            diagnosis_targets=tuple(str(k) for k in json.get("diagnosisTargets") or []),
         )
+        # 旧检查点也重新做可机械完成的核验；原题最终依据仍由 TutorScript 持有。
+        if not step.final:
+            value = ""
+            match step.accept:
+                case NumberAnswer(value=n):
+                    value = str(n)
+                case ExpressionAnswer(expression=expr):
+                    value = expr
+                case ChoiceAnswer(keys=keys) if len(keys) == 1:
+                    value = next((c.text for c in step.awaiting.choices if c.key in keys), "")
+            local = assess_literal(text_of(step.ask), value)
+            if local.status != "unverified" or "answerAssessment" not in json:
+                step = replace(step, assessment=local)
+        return step
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -149,6 +169,8 @@ class ScriptStep:
             "onWrong": self.on_wrong,
             "rephrase": self.rephrase,
             "hints": self.hints,
+            "answerAssessment": self.assessment.model_dump(mode="json"),
+            "diagnosisTargets": list(self.diagnosis_targets),
         }
 
 
@@ -222,11 +244,18 @@ class TutorScript:
     misconceptions: list[Misconception] = field(default_factory=list)
     # 带图的题：解题要用到的图中事实（备课时看着图写的），之后每一轮 Agent 都看得到
     figure_facts: str = ""
-    # 备课时两次求解不一致或和题库答案对不上（ai-gateway.md 5.6）
+    # 兼容旧字段；新备课在未核验/冲突/仅参考时均为真，证据资格以 assessment 为准。
     uncertain: bool = False
     can_solve: bool = True
     knowledge_point_ids: list[str] = field(default_factory=list)
     intro: list[RawBlock] = field(default_factory=list)
+    answer_fingerprint: str | None = None
+    assessment: AnswerAssessment = field(default_factory=AnswerAssessment)
+    variant_assessment: AnswerAssessment = field(default_factory=AnswerAssessment)
+
+    @property
+    def answers_trusted(self) -> bool:
+        return self.assessment.eligible and not self.uncertain
 
     @property
     def finals(self) -> list[ScriptStep]:
@@ -235,7 +264,7 @@ class TutorScript:
 
     @property
     def teaching(self) -> list[ScriptStep]:
-        return [s for s in self.steps if not s.final]
+        return [s for s in self.steps if not s.final and s.assessment.status != "conflict"]
 
     def step(self, step_id: str) -> ScriptStep | None:
         if self.variant is not None and step_id == self.variant.step.id:
@@ -256,6 +285,9 @@ class TutorScript:
             figure_facts=str(json.get("figureFacts") or ""),
             can_solve=bool(json.get("canSolve", True)),
             uncertain=bool(json.get("uncertain", False)),
+            answer_fingerprint=json.get("answerFingerprint"),
+            assessment=AnswerAssessment.model_validate(json.get("answerAssessment") or {}),
+            variant_assessment=AnswerAssessment.model_validate(json.get("variantAssessment") or {}),
             knowledge_point_ids=list(json.get("knowledgePointIds") or []),
         )
 
@@ -268,6 +300,9 @@ class TutorScript:
             "figureFacts": self.figure_facts,
             "canSolve": self.can_solve,
             "uncertain": self.uncertain,
+            "answerFingerprint": self.answer_fingerprint,
+            "answerAssessment": self.assessment.model_dump(mode="json"),
+            "variantAssessment": self.variant_assessment.model_dump(mode="json"),
             "knowledgePointIds": self.knowledge_point_ids,
         }
         if self.variant is not None:

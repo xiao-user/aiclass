@@ -1,3 +1,9 @@
+**2026-11-04 AI 输出的分类块用更浅的底（`subtle`）**：讲解（讲题对话里的提问 / 提示 / 反馈 / 方法总结 / 变式题 / 下一步、练习里的提示卡、板书讲解的分组卡）和诊断（错题详情的错因 / 状态标签、讲题结束卡的标签）里，按类型着色的块底色比以前淡一档：语气新增 `AppToneColors.subtle`，取自色彩变量里新增的 `AppColors.brandSubtle / confidentSubtle / successSubtle / hintSubtle / correctiveSubtle / summarySubtle`（Radix 2 阶；原来的 `container` 是 3 阶）；底色上的文字和图标仍用 `onContainer`（12 阶）。`AppCard`、`AppCallout`、`TagChip` 用 `subtle: true` 选用淡底，`AppBoardCard` 一律用淡底。`neutral` 的底本来就是三层底色里的 `inset`、没有更淡的一档，`danger` 是不可恢复操作，两者保持原样；其余用到语气底色的地方（选项块的对错底色、横幅、提示条、别处的标签）不变。见第 2.1 节「淡底」。
+
+**2026-11-04 用块和间距分层，不用线；少用次要说明**：功能区（所有 `AppScaffold` 页面）不再用描边、分隔线、下划线、描边按钮区分层级，层级只靠间距、块和逐层交替的底色（第 2.7 节）。底色分三层——画布 `canvas`、块 `block`、嵌入 `inset`（Radix 灰阶，`AppColors` 新增，浅深各一套）；`AppSurfaceScope` 记着"当前在哪一层"，块里再套块时自动取下一层，所以卡片、输入框、筛选块、分段、选项块在任何底上都比周围深（或浅）一档，不再靠边框"看出来"。**删除**：`AppButton.outline`、`AppDivider`、`AppCard.flat`、`AppChip.flat`、`AppSegmented.quiet`、`AppSoftSurfaceScope`（并入 `AppSurfaceScope`）、`AppContentScaffold`（并入 `AppScaffold`：默认底就是画布，所有功能区页面直接用 `AppScaffold`）。`AppCard`、`AppChip`、`AppSegmented`、`AppTextField`、`AppOptionTile`、`ChoiceTile`、`PinPad`、`AppBottomPanel`、`AppFloatingPanel`、`AppToast` 去掉描边 / 顶线。保留的线只有三类（都不是"用线分层级"）：焦点环和选中指示环（可达性）、内容本身的线（表格线、函数图、取景框、板书圈划）、按钮和选项块的"底边"（按压下沉的厚度）。同时加入原则 **Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.**：标题说清了的，不再配副标题和一行解释（第 4 节列出可以留的几类）。`design_rules_test` 新增"页面不画线"和"页面不用 AppDivider / 描边按钮"两条检查。下面更早的条目里提到描边、`flat`、`quiet`、`AppSoftSurfaceScope` 的地方，以本条为准。
+
+**2026-10-28 学生身份组件**：AppAvatar 支持插画图片并按显示尺寸解码、圆形裁切，保留首字兜底。AppAvatarChoice 复用头像显示，选中用品牌轮廓，触控至少 48 dp，读屏包含头像名称与选中态。HubTopBar.subtitle 支持姓名下方的年级班级；顶带高度随两行文字缩放，特大字号不裁切。
+
 **2026-10-28 性能与环境动画**：新增 `design_system/perf/`（`PerfTier` 三档、`FrameBudgetMonitor` 按最近 90 帧的卡顿比例自动升降档、`PerfScope` 把档位和时钟交给整棵树）和 `design_system/motion/ambient_clock.dart`（`AmbientClock`：定时器驱动的低帧率环境时钟，只在有订阅者时运行，隐藏页、"减少动态效果"、30 秒无触摸都停）。装饰性的持续动画（星空）一律走它，不自己 `repeat()`；选中反馈（球的流光、连线的光带）是有限圈数。枢纽页和图谱里不再使用离屏层（见 `design_rules_test` 的性能规则）。规则与预算见 [tech/performance.md](../tech/performance.md)。
 
 **2026-10-27 书列性能与手感**：轮廓点数降到约 1/7（密采样后再简化到 `AppBookMetrics.contourSimplify`），翻页 / 聚焦时每帧的几何开销约 1/11（JIT 探针的相对值，不是设备帧率）；点击聚焦的书一到位就能进入，不再有 1.5 s 的死时间；按压改弹簧、翻页有选中反馈、方向键与读屏提示补全、封面可带一行"待复习"小字。详见 [科目书列交互规格](../design/mistake-bookshelf.md)。
@@ -36,9 +42,9 @@
 
 **2026-10-26 矮屏章节网格**：`AppSizes.hubChapterMinWidth` 为 160 dp，仅用于章节书目网格，使补齐系统顶部安全区后可增加列数；通用马赛克块宽、间距与高度令牌保持。
 
-**2026-10-26 轻量功能区与书本**：新增 AppContentScaffold / AppSoftSurfaceScope，用主题浅灰画布与白色表面统一详情、复习、独立提问页；卡片、筛选和常态输入框在作用域内无描边，焦点指示保留。AppBookCard 翻封面版本已删除。AppBookShelf 提供原生分页书列与无障碍导航，AppBookCover 提供统一封面、纸页和书脊；轻微空间变换只由滚动位置驱动，点击不等待动画。封面使用独立 AppBookColor 语义配色与 AppBookMetrics 形态令牌。所有 HubBlock / AppCard / HubSummaryRow 显式使用不透明命中区域，HubSummaryPanel 支持默认整卡入口且内部操作优先。
+**2026-10-26 轻量功能区与书本**：新增 AppContentScaffold，用浅灰画布与白色表面统一详情、复习、独立提问页（2026-11-04 起它并入了 `AppScaffold`：这是所有功能区页面的默认样子，见第 2.7 节）。AppBookCard 翻封面版本已删除。AppBookShelf 提供原生分页书列与无障碍导航，AppBookCover 提供统一封面、纸页和书脊；轻微空间变换只由滚动位置驱动，点击不等待动画。封面使用独立 AppBookColor 语义配色与 AppBookMetrics 形态令牌。所有 HubBlock / AppCard / HubSummaryRow 显式使用不透明命中区域，HubSummaryPanel 支持默认整卡入口且内部操作优先。
 
-**2026-10-26 陈列式卡片**：`AppCard` 增加无描边 `flat` 及语义 `backgroundColor`，复用按压、形状与触控，供错题白色题卡和科目卡使用。`AppChip.flat` 允许筛选使用无描边白底；`AppSegmented` 增加 `quiet` 无描边浅底分段，既有默认外观保持。错题网格宽度/高度与首页快捷卡高度使用 AppSizes 令牌。
+**2026-10-26 陈列式卡片**：`AppCard` 增加语义 `backgroundColor`，复用按压、形状与触控，供错题白色题卡和科目卡使用。错题网格宽度/高度与首页快捷卡高度使用 AppSizes 令牌。（`flat` / `quiet` 开关已在 2026-11-04 删除：不描边是所有卡片、筛选块、分段的默认。）
 
 **2026-10-14 带练工作区**：独立带练页复用 `AppStudyLayout`，通过 `backgroundColor` 使用主题蓝纯色，练习页默认蓝灰与拍题弥散背景保持。两层四边边距均为 16 dp，白色主面板内 4:5 分栏，左侧整栏冷灰纸面。新增 `AppStudyHeaderButton` 复用按钮样式解析，白字 / 白图标与半透明白胶囊，至少 48 dp 触控；步骤条支持仅工作区使用白色已完成 / 当前 / 未到配色。右侧组件只提供布局 padding 参数，不改变交互与协议。
 
@@ -74,7 +80,7 @@
 |---|---|---|
 | **专注** | 界面不抢戏，注意力留给题目 | 白底 + 冷灰中性色；只有一种"响亮"的颜色（品牌蓝）指向下一步；一个页面只有一个主按钮；没有装饰性循环动画 |
 | **平等** | 不幼稚、不说教，像靠谱的学长学姐 | 没有卡通形象和夸张配色；圆角适中（12～24），不做气泡般的圆；文案见 02 第 6 节 |
-| **清爽** | 晚上看不累，不刺眼 | 白色功能面板、冷灰题目底与细边框；深色模式降低饱和；暖色护眼叠加层仅由护眼设置控制，不再预先染黄页面 |
+| **清爽** | 晚上看不累，不刺眼 | 画布 / 块 / 嵌入三层底色加留白，不画线（第 2.7 节）；深色模式降低饱和；暖色护眼叠加层仅由护眼设置控制，不再预先染黄页面 |
 | **有成就感** | 成就感来自"我真的会了"，不是积分 | 掌握度可视化；只有真实成就才出现庆祝，且克制；不做积分、排行榜、连续打卡、老虎机式奖励（见第 5 节） |
 
 > **2026-10-03 起体验方向调整为"明快、有回应"**（[05-experience-design.md](05-experience-design.md)）：参照多邻国的**手感**——有分量的按钮、即时反馈、弹簧动画、好听的音效和触感——但不照搬它的路径图和游戏化经济。上表的四个关键词仍然成立，落地方式变了：
@@ -83,7 +89,7 @@
 > - **平等** → 允许更饱和的色彩、更有分量的造型（按钮和选项块有底边）、更活泼的文案，仍然不说教、不奶声奶气；默认不加卡通角色
 > - **清爽**、**有成就感** → 不变。红线不变：没有经验值、连续打卡、排行榜、生命值；庆祝只在真实成就时刻出现
 >
-> **2026-10-09 起一级页分两层**（[06-hub-style.md](06-hub-style.md)）：底部的坞里的五个页面是**枢纽页**（深色沉浸、功能块、不滚动，用 `Hub*` 组件，第 3.7 节）；从功能块点进去的是**功能区**，仍然是本文规定的普通样式（白底、细边框、可滚动）。上面的令牌、组件、规则对功能区原样适用；枢纽页只多出第 3.7 节的这一层。
+> **2026-10-09 起一级页分两层**（[06-hub-style.md](06-hub-style.md)）：底部的坞里的五个页面是**枢纽页**（深色沉浸、功能块、不滚动，用 `Hub*` 组件，第 3.7 节）；从功能块点进去的是**功能区**，仍然是本文规定的普通样式（画布 + 块、不描边、可滚动）。上面的令牌、组件、规则对功能区原样适用；枢纽页只多出第 3.7 节的这一层。
 
 ## 2. 令牌
 
@@ -93,24 +99,26 @@
 
 三层，页面只能用后两层：
 
-1. `AppPalette`：原始品牌色值，只有设计系统内部引用
+1. `AppPalette` / `AppRadixColors`：原始品牌色值与浅深色阶，只有设计系统内部引用
 2. `ColorScheme`（Material 角色，只用来给颜色起名，是令牌的来源）：结构性颜色，用 `context.colors`
    - 底与文字：`surface*`、`onSurface`、`onSurfaceVariant`
    - 主色：`primary`、`onPrimary`、`primaryContainer`
-   - 线条：`outline`、`outlineVariant`
-3. `AppColors`（`context.appColors`）：**学习语义色**，以及纸张、笔迹、气泡等专用色
+   - 线条：`outline`、`outlineVariant`——**只给焦点环和内容本身的线用（表格线、函数图、取景框），不拿来分隔层级**（第 2.7 节）
+3. `AppColors`（`context.appColors`）：**学习语义色**，纸张、笔迹、气泡等专用色，以及**三层底色 `canvas` / `block` / `inset`**（第 2.7 节）；组件按所在层自己取，页面不直接用
 
 **语气（`AppTone`）**：组件不接收原始颜色，只接收语气。每个语气对应一组"底色 / 底色上的文字 / 强调色"，浅色和深色各一套，对比度由测试保证。
 
 | 语气 | 什么时候用 | 颜色来源 |
 |---|---|---|
-| `neutral` | 普通信息、标签、AI 内容之外的安静卡片 | `surfaceContainer` |
+| `neutral` | 普通信息、标签、AI 内容之外的安静卡片 | `AppColors.inset` |
 | `brand` | 提问、选中、主操作 | `primaryContainer`；实心时用 `brandFill` |
 | `success` | 做对了、独立完成、已掌握 | `AppColors.success*` |
 | `hint` | 提示、提醒、网络状态、"该复习了" | `AppColors.hint*`（明黄） |
 | `corrective` | "还差一点"、错因、"做错了" | `AppColors.corrective*`（红色纠正） |
 | `summary` | 方法总结、要点 | `AppColors.summary*`（紫） |
 | `danger` | 删除、清空等**不可恢复**的操作 | `ColorScheme.error*` |
+
+**淡底（`subtle`）**：每个语气有两档底色——`container`（Radix 3 阶：标签、横幅、选项块的对错）和 `subtle`（Radix 2 阶，更淡）。**AI 输出里按类型分的块**用 `subtle`：讲解里的提问 / 提示 / 反馈 / 方法总结 / 变式题 / 下一步，练习里的提示卡，板书分组卡（`AppBoardCard`），诊断里的错因和状态标签，讲题结束卡的标签。整块只是淡淡地染一层，类型靠图标、标题和深色文字说清，不靠浓的底色抢注意力；所以**类型必须同时有图标或文字**，不能只靠底色。底色上的文字和图标用 `onContainer`，对比度只会更高。`neutral`（本来就是 `inset`）和 `danger` 没有淡底，`subtle` 就等于 `container`。
 
 规则：
 
@@ -121,23 +129,42 @@
 - 相机 / 框题是深色专属界面，颜色取自 `AppCameraColors`
 - 对比度：正文和标签文字 ≥ 4.5:1，图标和描边 ≥ 3:1，深浅两套主题都要满足（测试覆盖每一组配色）。按用户明确的视觉要求，品牌浅底、描边、文字按钮以及浅底图标按钮使用主题天蓝；浅色主题下该按钮前景作为明确的例外记录，不通过另造深蓝替换。正文、输入框、状态与其他语气不受影响。
 
-**浅色主题的关键色值**（深色主题对应值见 `app_colors.dart`）：
+**当前关键颜色来源**（2026-11-03，以 Radix 映射为准，以下历史记录不覆盖本节）：
 
-| 令牌 | 色值 | 说明 |
+| 角色 | 浅色 / 深色来源 | 用途 |
 |---|---|---|
-| `brand` / `brandFill` | `#1CB0F6` | 多邻国 Macaw 天蓝；主按钮底色，白字 `#FFFFFF`，底边 `#1899D6` |
-| `primary`（统一品牌色） | `#1CB0F6` | 全局开关、选择、链接、焦点与品牌图标，forui 同步；选择浅底 `#DDF4FF`，正文独立使用可读蓝 |
-| `surface` / `paper` | `#FFFFFF` | 白色页面和纸张；题目底保留用户指定的 `#F6F7F9` |
-| 中性色 | `#4B4B4B` / `#707070` / `#E5E5E5` | 正文、次要文字、浅描边；次要文字从参考灰略微调深以保持可读 |
-| `success`（鲜亮标记） | `#58CC02` | 浅底 `#D7FFB8`，正文 / 描边 `#3D7500`，鲜亮徽章字 `#274A00` |
-| `hint`（鲜亮标记） | `#FFC800` | 浅底 `#FFF3C2`，正文 / 描边 `#6C5100`；黄色用于提示语义，不用于纸张和中性色 |
-| `corrective`（鲜亮标记） | `#FF4B4B` | 浅底 `#FFDFE0`，正文 / 描边 `#B92D35`，鲜亮徽章字 `#4C0911` |
-| `summary`（鲜亮标记） | `#CE82FF` | 浅底 `#F2DFFF`，字 `#74369C` |
-| `scratchPaper` | `#FFFFFF`，84% 不透明度 | 半透明纸张，笔迹与网格不随透明度衰减 |
+| 品牌 / 主按钮 | 自定义 Blue9 `#1CB0F6` | 保留当前主色；白字视觉例外继续保留 |
+| 页面 / 卡片 / 正文 | Gray1 / Gray2–5 / Gray12 | 每个主题使用对应色阶；纸面允许纯白 |
+| 画布 `canvas` | Gray3 / Gray1 | 功能区页面的底（`AppScaffold` 默认）。见 2.7 |
+| 块 `block` | 纸白 / Gray3 | 直接放在画布上的卡片、列表组、面板、底部栏、弹窗 |
+| 嵌入 `inset` | Gray3 / Gray4 | 块里面的输入框、筛选块、分段、选项块、统计小块；`AppTone.neutral` 的底也取它 |
+| 成功 / 已掌握 | 自定义 Green9 `#58CC02` / Green3 / Green12 | 标记 / 容器 / 容器上的文字 |
+| 有把握 | Mint11 / Mint3 / Mint12 | Mint11 用作可配白字的实色标记，浅深主题共用该标记 |
+| 提示 / 待复习 | Amber9 / Amber3 / Amber12 | 标记 / 容器 / 容器上的文字 |
+| 纠正 / 错题 | Red9 / Red3 / Red12 | 标记 / 容器 / 容器上的文字 |
+| 总结 | Purple9 / Purple3 / Purple12 | 标记 / 容器 / 容器上的文字 |
+| 辅助暖色 | Orange9 | 护眼叠加、书本和辅助入口 |
 
 **2026-10-13 全局迁移**：根据用户指定的多邻国视觉，采用明亮天蓝、鲜绿、红、黄、紫与中性灰。参考 Mobbin 的[天蓝按钮小结页](https://mobbin.com/screens/332ade08-19cd-4e37-8885-6b6493f71fa6)、[红色判分反馈](https://mobbin.com/screens/81b520ac-e864-4e64-bc18-f16caca3b124)；原始色值核对官网运行时色表（[官方主题资源](https://d35aaqx5ub95lt.cloudfront.net/js/4779-9b5aed3c.js)）。
 
 鲜亮填充与可读强调色分开：`AppColors` 保存鲜亮标记，`AppToneColors.marker/onMarker` 用于徽章、反馈图标；`accent/onContainer` 用于描边和文字；`brandFill/onBrandFill/brandEdge` 用于蓝色实心按钮（白字）；品牌徽章的字与按钮前景独立。正文保持 ≥ 4.5:1、常规功能图标与描边保持 ≥ 3:1；实色按钮白字、浅色按钮主题蓝以及选项鲜亮状态描边按用户要求作为明确例外，不压暗参考颜色。深色主题与五个枢纽页统一蓝灰底，枢纽块用同色系深版本保证白字，主行动胶囊改为明亮天蓝与白字。
+
+#### 2.1.1 Radix 原始色板（2026-11-02）
+
+统一色板入口为 `AppRadixColors`（`tokens/radix_colors.dart`），仅包含 **gray、red、purple、blue、green、orange、amber、mint** 八个色系。每个色系都保留浅色 / 深色主题各 12 阶实色，以及相应的 Alpha 透明色板。其他 Radix 色系不进入生成产物和 Flutter 运行时。
+
+- Gray、Red、Purple、Orange、Amber、Mint 六个标准色系直接取自固定版本 `@radix-ui/colors@3.0.0`，保留官方原值，不做近似或再次调色。
+- Blue 用现有主色 **`#1CB0F6`** 调用 Radix 官网 `generateRadixColors` 原算法分别生成 light / dark；两套 `blue9` 均保留该主色。生成时以官方工具默认的浅底 `#FFFFFF`、深底 `#111111` 为参照；Gray 使用中性 Gray。Alpha 色板是相对这些背景的透明色，换底后不保证合成结果与实色相同。
+- **自定义 Green（2026-11-03）**：使用用户提供的 Lime 色板，保持现有 `green` 语义接口；light / dark 的 12 阶实色及 Alpha 均原样采用，两个主题的 Green9 为 **`#58CC02`**。来源保存在 `tools/colors/overrides/green.css`，含完整 sRGB、P3 / OKLCH 与 contrast / surface / indicator / track 元数据；生成器只提取 sRGB 供现有 Flutter 色彩链路使用，不把 sRGB 标记为 P3。成功反馈、已掌握、图谱、绿色书封统一继承该色系；Mint 保持原值。CSS 的白色 contrast 元数据保留，语义文字前景继续按现有对比度规则选取。
+- 阶段用途：1–2 页面 / 微底色，3–5 组件底色及交互状态，6–8 边界，9–10 实心强调及悬停，11–12 文字。刻度是语义角色，非等距亮度；特别是 Mint、Amber 的 9 阶非常亮，不能一律套白字。实心前景另行做对比度验证。
+- 设计系统内部按 `AppRadixColors.forBrightness(brightness).blue.step9` 取色，透明版为 `.blueAlpha.step3`。页面仍通过 `AppTone` / `AppColors` / `ColorScheme` 获取语义颜色，禁止直接挑原始色板。
+- **全页面接入（2026-11-02）**：原始色板已映射到 `AppTheme` / `AppColors` / `AppTone`，不再调用 `ColorScheme.fromSeed` 派生额外颜色。forui 和互动网页继续从同一主题翻译。`AppRadixLight` / `AppRadixDark` 提供可用于 const 构造与枚举的命名原始令牌；页面仍不直接引用。
+- 品牌和学习中用 Blue，做对 / 已掌握用 Green，提示 / 待复习用 Amber，纠正 / 错题 / 危险用 Red，总结用 Purple，有把握用 Mint，辅助入口 / 护眼暖色用 Orange，页面 / 边线 / 文字用 Gray。`KpStatus.solid` 使用独立的 `AppTone.confident`，列表和图谱保持同一语义色系；未学习使用中性灰。
+- 普通页面浅色背景取 Gray1，卡片 / 纸张可保留纯白；深色背景取 dark Gray1，容器取 dark Gray2–5。语义容器取对应主题 3 阶，文字取 12 阶；正文笔迹蓝取 Blue12（浅色）/ dark Blue11（深色），不以鲜亮 Blue9 替代正文色。危险按钮的前景使用其主题语义前景，品牌按钮仍保留用户指定的白字搭配。
+- 五个首页仍固定深色范围；所有色块、图谱节点及边线 / 星空、科目书本和手写弥散背景均从这八组色阶取值。加载动画及识题等待背景按下述固定材质例外。材质的渐变、透明度和明暗插值保留，但不再独立写 HEX / HSL 色值。
+- **加载材质保留原配色（2026-11-03，用户指定）**：`ThinkingPalette` 的青绿封面 `#AEF3F5 / #6CF7C3 / #B0FFD7` 与冷色弥散 `#B3F8F5 / #DEF1FE / #EEE9FC` 恢复为迁移前的固定材质色，不随 Radix Green / Mint 改动。翻页书、书页光效、旋转页片及其他复用此材质的等待视觉统一继承；深色背景保留原 11% 色雾强度。普通转圈加载保留原品牌蓝，按钮内的加载保留按钮前景色。固定材质集中在设计系统令牌中，页面不得复制。
+- 仅保留必要的黑 / 白 / 全透明原语、遮罩透明度，以及识别导出固定高对比纸面。相机不随主题变色；示例照片模拟真实纸墨、用户指定的背景图片与插画素材保留原本像素颜色，不作为 UI 色板重新上色。
+- 维护工具在 `tools/colors/`：`npm ci && npm run generate` 生成 JSON、Flutter 常量和浅深色色板预览，`npm run check` 检查仅八个色系、主题和刻度完整、官方色值一致、品牌种子未漂移及生成文件未过期。npm 依赖只用于开发时生成，不给 Flutter 增加运行时依赖。官网生成算法需读取完整参考库，发布的色板则严格筛成八组。
 
 ### 2.2 字号
 
@@ -179,7 +206,7 @@
 
 **形状：超椭圆（2026-10-10 起）**：上面的圆角半径画出来是苹果那种**连续曲率的圆角**（超椭圆，Flutter 的 `RoundedSuperellipseBorder` / `ClipRSuperellipse`），不是普通的圆弧圆角——曲线从直边到弧顶是渐变的，大块的面看上去更柔和。令牌的数值不变（12、16、24、28），只是画法变了。
 
-- 形状只经 `tokens/shapes.dart` 的 `AppShapes` 取：`AppShapes.button` / `control` / `card` / `panel` / `hubBlock` / `image` / `sheet`（按上表令牌），自己带半径的用 `AppShapes.of(radius, side: …)`（带描边也走这里，描边放进形状）。**画底**用 `ShapeDecoration(color: …, shape: AppShapes.card)`；**裁内容**用 `ClipRSuperellipse(borderRadius: AppRadii.card, child: …)`（胶囊形的裁剪用 `ClipPath.shape(shape: AppShapes.pill, …)`）。`BoxDecoration` 画不了超椭圆（它只有圆弧圆角），所以页面和组件里的圆角面一律用 `ShapeDecoration`；输入框的边框用 `SuperellipseInputBorder`（`design_system/forui/`，`AppTextField` 已经接好）
+- 形状只经 `tokens/shapes.dart` 的 `AppShapes` 取：`AppShapes.button` / `control` / `card` / `panel` / `hubBlock` / `image` / `sheet`（按上表令牌），自己带半径的用 `AppShapes.of(radius)`（`side:` 只给焦点环和选中指示环用，第 2.7 节）。**画底**用 `ShapeDecoration(color: …, shape: AppShapes.card)`；**裁内容**用 `ClipRSuperellipse(borderRadius: AppRadii.card, child: …)`（胶囊形的裁剪用 `ClipPath.shape(shape: AppShapes.pill, …)`）。`BoxDecoration` 画不了超椭圆（它只有圆弧圆角），所以页面和组件里的圆角面一律用 `ShapeDecoration`；输入框的边框用 `SuperellipseInputBorder`（`design_system/forui/`，`AppTextField` 已经接好）
 - 胶囊（`AppShapes.pill`，也就是 `StadiumBorder`，两端本来就是连续的半圆）和正圆（`CircleBorder`）保持原样
 - 页面和设计系统里不再出现 `ClipRRect` / `RoundedRectangleBorder` / 带 `borderRadius` 的 `BoxDecoration`；`design_rules_test` 对 `lib/` 下所有文件检查（页面和设计系统一视同仁）。**例外**只有 `lib/design_system/forui/`：forui 的样式表（按钮、卡片、输入框……）只收 `BoxDecoration` 和 `BorderRadius`，forui 自己画的浮层（菜单 `FPopoverMenu`、`FTooltip`）和主题里的 `FBorderRadius` 也不接受自定义形状，保持普通圆角（我们没有用到菜单和提示气泡的地方，后面用到再换自己画的）；焦点框的圆角（`FFocusedOutlineStyle`）同理
 - 单一圆角半径是用在四个角上的；对话气泡"尾巴角"（`xs`）这种四角不同的，用 `AppShapes.of` 传 `BorderRadius.only(...)`（`AppRadii.studentBubble`），一样是超椭圆
@@ -208,11 +235,11 @@
 | `buttonLarge` / `Medium` / `Small` | 56 / 48 / 40 | 按钮高度；小按钮的触控区域仍补足到 48 |
 | 图标 `AppIconSizes` | 16 / 20 / 24 / 32 / 48 / 64 / 96 | 标签和徽标内 / 小按钮、提示块、筛选块 / 默认（大按钮、图标按钮） / 卡片首图标、弹窗图标 / 统计块图标底、空状态图标 / 主操作卡、弹窗图标底 / 欢迎页、里程碑徽章、空状态图标底 |
 | 内容最大宽度 | 1200 / 960 / 720 | 仪表盘类 / 报告类 / 表单与设置 |
-| `pressDepth` | 4 | 实心 / 浅底 / 描边按钮、选项块底部那条"底边"的厚度 |
+| `pressDepth` | 4 | 实心 / 浅底按钮、选项块底部那条"底边"的厚度 |
 | 掌握度环 | 136 / 96 / 56 / 36 | 结果页顶部 / 知识点页 / 卡片和列表行 / 详情里的前置行 |
 | `optionBadge`、`feedbackIcon`、`recentDot` | 32、40、12 | 选项块的字母徽章、反馈条的图标圆、最近几次对错的小点 |
 
-练习的专注页通过 `AppStudyLayout` 形成深色外壳、带内边距的顶带和完整浅色面板，面板用 `AppLightScope` 同步 Material/forui 的浅色主题。横屏面板内左题目、右作答（约 4:5），外壳与内容区统一四边 16 dp、左右栏间隔 16 dp；检查与反馈横跨整个面板底部，草稿按钮固定内容区左下角；答题页外层用单色柔和蓝灰，顶带当前题白 60%、未做题白 30%，底部动作区域同样离左右和底边 16；窄窗顺排。短题字号 22、长题 18，选项文字 18；短题纸面最小高 248（随字号缩放）；`AppOptionTile.roomy` 用 80 最小高度、40 字母徽章与 24 连续圆角，本体与厚度层共用同一个无描边的形状（普通选项为 12），保留字母并将选中/对错标识放在末尾。`AppFeedbackBar` 按实际可用宽度与字号决定横排或换行，不只看设备窗口断点；一组结果的动作固定在底部，成绩与每题状态、学情解释分别成组。
+练习的专注页通过 `AppStudyLayout` 形成深色外壳、带内边距的顶带和完整浅色面板，面板用 `AppLightScope` 同步 Material/forui 的浅色主题。横屏面板内左题目、右作答（约 4:5），外壳与内容区统一四边 16 dp、左右栏间隔 16 dp；检查与反馈直接排在答案下方，草稿按钮固定内容区左下角；答题页外层用单色柔和蓝灰，顶带当前题白 60%、未做题白 30%，操作使用 48 dp 系统按钮、不额外包底部面板；窄窗顺排。短题字号 22、长题 18，选项文字 18；短题纸面最小高 248（随字号缩放）；`AppOptionTile.roomy` 用 80 最小高度、40 字母徽章与 24 连续圆角，本体与厚度层共用同一个无描边的形状（普通选项为 12），保留字母并将选中/对错标识放在末尾。`AppFeedbackBar.inline` 跟随答案滚动并按实际可用宽度与字号让操作换行，不只看设备窗口断点；一组结果的动作固定在底部，成绩与每题状态、学情解释分别成组。
 | `optionTileMinWidth` | 150 | 一排等宽的选项块里每块的最小宽度（讲题输入区的短选项） |
 | `primaryActionMaxWidth` | 360 | 页面里只有一个主按钮、居中摆放时的最大宽度（引导的欢迎页、完成页） |
 | `graphPanelWidth` | 380 | 知识图谱横屏时右边详情面板的宽度 |
@@ -283,16 +310,41 @@
 - 动效的零件在 `design_system/motion/`：`PressDepth`（按压下沉）、`Shake`、`PopIn`、`StaggerIn`、`CountUp`、`DrawCheck`、`ConfettiBurst`、`FlippingBook` / `RotatingPages` / `BookGlow`（等 AI 的整页加载动画）、`AiSparkle` / `Shimmer` / `GraphemeRevealText`（AI 的"正在做什么"一行：星光、扫光、逐字显示，第 3.3 节）、`AmbientClock`（装饰性持续动画的低帧率时钟，由 `PerfScope` 提供，档位见 [tech/performance.md](../tech/performance.md)）；全部读取"减少动态效果"（弹簧和回弹降级为直接到位，彩纸、抖动取消）。`PopIn` 和 `StaggerIn` 有 `play` 参数：只在第一次构建时看它，`false` 就直接显示、不做动画（恢复会话、往回滚动时已有的内容不该重播）
 - 页面过渡：Android 及其他平台用统一的"淡入 + 轻微上移"，250 ms；iOS 保留系统的滑动返回手势（学生习惯右滑返回，不能拿掉）
 
-### 2.7 层级（阴影）
+### 2.7 层级：用块和间距，不用线
 
-不用重阴影。层级靠"底色明暗 + 1 dp 细边框"表达：
+**层级靠"块"和"间距"，不靠线。** 一个页面里，东西和东西的分开，按这个顺序想：
 
-| 层级 | 做法 |
-|---|---|
-| 页面 | `surface` |
-| 卡片 | `surfaceContainerLowest` + `outlineVariant` 细边框，无阴影 |
-| 悬浮（弹窗、菜单、提示条、悬浮按钮） | 弹窗和面板用 `AppColors.scrim` 遮罩（只压暗，不做模糊：背景的光影不抢注意力）；菜单、提示条、悬浮按钮用 2～3 的轻阴影 |
-| 草稿纸弹层 | 半透明的纸色底（`scratchPaper`）+ 1 dp 细边框 + 轻阴影，**不加遮罩**：学生要一边写一边看见下面的题（`AppFloatingPanel`） |
+1. **间距**：同一组的东西挨着（`AppSpacing.s`～`m`），不同的组之间留大一档的空（`l`～`xl`）。能靠留白分开的，就不再加别的
+2. **块**：需要"装起来"的一组内容放进一个底色不同的块（`AppCard`、列表组、面板、底部栏、弹窗）。块**不描边**，也不用重阴影
+3. **逐层交替的底色**：块里再套块（输入框、筛选块、分段、选项、统计小块）时，底色走到下一层，所以它们在任何底上都比周围深（或浅）一档，不需要边框"看出来"。以前输入框因为"无边框的浅灰填充放在同样浅灰的底上完全看不见"才加了边框；现在是组件按所在层自己取色，这个问题不会再出现
+
+底色三层，都来自 Radix 灰阶（`AppColors.canvas` / `block` / `inset`，深浅各一套）：
+
+| 层 | 令牌 | 浅色 | 深色 | 用在 |
+|---|---|---|---|---|
+| 画布 | `canvas` | Gray3 | Gray1 | 功能区页面的底（`AppScaffold` 默认） |
+| 块 | `block` | 纸白 | Gray3 | 直接放在画布上的卡片、列表组、面板、底部栏、弹窗 |
+| 嵌入 | `inset` | Gray3 | Gray4 | 块里面的输入框、筛选块、分段、选项块、统计小块；`AppTone.neutral` 的底 |
+
+相邻两层的明度比 ≥ 1.1:1（`color_contrast_test` 检查），这是"不用线也分得开"的底线。
+
+画布比纸白深一档，所以 `outline`（内容线、进度里"跳过"的那一段）画在块或纸面上是 3.3:1，直接落在画布上时浅色下是 2.9:1：内容线尽量画进块里，直接落在画布上的作为已知例外（测试守住 2.8 的下限）。品牌蓝焦点环在浅色的块上是 2.1～2.4:1，属于第 2.1 节已经记录的"品牌蓝"例外（2 dp 的粗环 + 聚焦时的底色变化一起承担可见度），深色下仍 ≥ 3:1。
+
+**`AppSurfaceScope`** 记着"当前在哪一层"：`AppScaffold` 从画布开始；`AppCard`、`AppDialogPanel`、`AppSheet`、`AppBottomPanel`、`AppFloatingPanel`、学习工作区的主面板和 `AppTutorResponseDock` 进入下一层（画布 → 块 → 嵌入 → 块，交替下去）。`AppCard`、`AppChip`、`AppTextField`、`AppSegmented`、`AppOptionTile`、`ChoiceTile` 按所在层自己取底色，页面不传颜色，也不判断"我在哪个底上"。
+
+规则：
+
+- 页面和组件里不画描边、分隔线、下划线、描边按钮：`BorderSide`、`Border.all`、`AppDivider`、`AppButton.outline` 已删除或被 `design_rules_test` 拦下
+- 选中靠底色（品牌浅底）+ 对勾；出错靠纠正浅底 + 文字 + 图标；按下靠底色变深一档，都不靠描边
+- 一组列表行放进一个卡片，行与行之间不画线，只靠行高（最小 56）和行内间距；组与组之间留 `AppSpacing.l`
+- **例外**只有三类，都不是"用线分层级"：
+  1. **焦点环和选中指示环**（可达性）：输入框聚焦的 2 dp 品牌环；头像、笔色、里程碑徽章选中的圈
+  2. **内容本身的线**：数据表格线、函数图的坐标和曲线、取景框和框题四边形、页面区域框、板书的圈划和下划线（`AppBoardLine`）、讲题纸张的书脊接缝
+  3. **按钮和选项块的"底边"**：按压下沉的厚度（`pressDepth`），是实体感，不是分隔
+
+**悬浮层**（弹窗、菜单、提示条、悬浮按钮）不描边：弹窗和面板用 `AppColors.scrim` 遮罩（只压暗，不做模糊：背景的光影不抢注意力）；菜单、提示条、悬浮按钮用 2～3 的轻阴影。**草稿纸弹层**用半透明的纸色底（`scratchPaper`）+ 轻阴影，**不加遮罩**：学生要一边写一边看见下面的题（`AppFloatingPanel`）。
+
+**枢纽页**（深色，`Hub*` 组件）本来就不描边，靠渐变、底色深浅和光晕分层（06 第 3.2 节），不使用这三层底色。
 
 ## 3. 组件目录
 
@@ -305,8 +357,7 @@
 | 写法 | 外观 | 用在 |
 |---|---|---|
 | `AppButton.primary` | 品牌蓝实心；`onColor: true` 为彩色底上的白底蓝字，复用同一形状、尺寸及按压层次 | 这一屏最重要的一个动作 |
-| `AppButton.secondary` | 浅蓝底 | 次要但常用的动作（继续、开始复习、揭开答案） |
-| `AppButton.outline` | 描边 | 与主按钮并列的备选（重拍、只保存） |
+| `AppButton.secondary` | 浅蓝底 | 次要但常用的动作（继续、开始复习、揭开答案），也是与主按钮并列的备选（重拍、只保存）。**没有描边按钮**：并列的备选用 `secondary`，更轻的用 `text` |
 | `AppButton.text` | 纯文字 | 取消、查看全部、折叠等轻量操作 |
 | `AppButton.danger` | 红色实心 | 不可恢复的确认（删除、清空） |
 | `AppButton.tonal(tone: …)` | 语气浅底深字 | 需要语义色的选择，如复习自评三个按钮、提示按钮 |
@@ -316,8 +367,8 @@
 - 文字太长时换行，按钮随行数变高（文字上下各留 4 dp）；一行放得下的按钮高度不变。没有宽度上限的地方（横向滚动里）仍排成一行。原理：forui 把按钮内容放进一个不给约束的 `Row`，`AppButton` 用 `FButton.builder` 的 `Flexible` 包住内容，才让文字拿到宽度上限（升级 forui 时 `app_button_test` 的"长内容"一组会盯着这件事）
 - 一屏只有一个 `primary`；互相排斥的两个动作，主按钮放右侧（`AppActionBar` 在窄窗时让按钮撑满一行、平分宽度，主按钮仍在右侧）
 - 破坏性动作**不**做主按钮，除非是在确认弹窗里
-- 品牌浅底（含草稿纸入口）、描边和文字按钮的文字与图标统一用 `brandFill`（浅色 #1CB0F6、深色 #49C0F8），不使用 `primary` 或 `onPrimaryContainer` 的深蓝；实心按钮统一白字；语气浅底按钮也使用主题蓝。
-- 实心（`primary`、`danger`）、浅底（`secondary`、`tonal`）和描边按钮有一条 4 dp 的"底边"；蓝色实心用独立 `brandEdge`，描边用中性灰底边与白色本体、2 dp 浅灰描边，按下时本体下沉盖住它、松手弹簧回弹（`PressDepth`）；按钮因此比标称高度多 4 dp，禁用时是平的。实心主按钮点一下有一声轻响和一下轻触（`FeedbackEvent.press`）
+- 品牌浅底（含草稿纸入口）和文字按钮的文字与图标统一用 `brandFill`（浅深色均为 #1CB0F6），不使用 `primary` 或 `onPrimaryContainer` 的深蓝；品牌及普通实心按钮保留指定白字，危险实心按钮使用 `onError`；语气浅底按钮也使用主题蓝。
+- 实心（`primary`、`danger`）和浅底（`secondary`、`tonal`）按钮有一条 4 dp 的"底边"；蓝色实心用独立 `brandEdge`，按下时本体下沉盖住它、松手弹簧回弹（`PressDepth`）；按钮因此比标称高度多 4 dp，禁用时是平的。底边是按压的厚度，不是描边。实心主按钮点一下有一声轻响和一下轻触（`FeedbackEvent.press`）
 
 **`AppIconButton`**：所有图标按钮。`tooltip` 必填（读屏软件用）。样式：`standard`、`tonal`、`filled`、`overlay`（深色取景界面上）。尺寸：`regular` 48、`large` 56（图标都是 24，大的只是触控区域和视觉分量更大）。
 
@@ -325,8 +376,8 @@
 
 | 组件 | 用在 |
 |---|---|
-| `AppChip` | 筛选块、选项、快捷回复。胶囊形，视觉高 40、触控区域 48；`compact` 使用 14 dp 标签与 8 dp 横向内边距（默认 16 dp 标签与 12 dp 内边距）；`selected` 是品牌浅底 + 品牌描边 + 前面的对勾；没传 `onPressed` 时只是展示（放进 `AppMenuButton` 当按钮外观） |
-| `AppSegmented` | 几个互斥选项排成一排（字号档位、服务模式）。每段高 48，选中的一段品牌浅底并带对勾 |
+| `AppChip` | 筛选块、选项、快捷回复。胶囊形，视觉高 40、触控区域 48；`compact` 使用 14 dp 标签与 8 dp 横向内边距（默认 16 dp 标签与 12 dp 内边距）；`selected` 是品牌浅底 + 前面的对勾，没选中的取所在层的底色（2.7），都不描边；没传 `onPressed` 时只是展示（放进 `AppMenuButton` 当按钮外观） |
+| `AppSegmented` | 几个互斥选项排成一排（字号档位、服务模式）。整条是一个嵌入层底色的轨道，没有外框和段间竖线；每段高 48，选中的一段品牌浅底并带对勾 |
 | `AppSelect<T>` | 通用单选下拉：传 `label`、`value`、`items`（`AppSelectItem<T>`）、`onChanged`；显示当前值与 Central 下拉箭头，弹出菜单用对勾标记当前项，支持可空值、禁用、键盘与读屏。默认触发器复用 `AppChip`，可用 `triggerBuilder` 复用所在界面的现有控件；图谱直接复用 `HubPill.graphFilter`，不另定颜色、圆角、尺寸或固定宽度。最小触控高 48，文字随字号缩放；图谱年级和地图 / 列表共用 |
 | `AppFab` | 悬浮操作按钮：`.extended`（图标 + 文字，高 56）、`.large`（80 见方）、`.small`（附属操作，如"回到最新"，48 见方）：品牌蓝实心，悬浮时带轻阴影。`.quiet`（图标 + 文字，高 56）：浅品牌底 + 品牌色字 + 轻阴影，**不抢主按钮**，用在"随时可以点开、但不是这一屏要做的事"的悬浮入口（草稿纸）；不放声音和触感 |
 | `AppColorSwatch` | 圆形色块选择（草稿纸的笔色），选中的变大并带品牌色描边；触控 48，要给读屏用的文字标签 |
@@ -334,15 +385,17 @@
 
 ### 3.2 弹窗、面板、提示条
 
+**2026-10-28 手写工具与清空确认**：`AppToolTray.actions` 可固定清空和识别等动作，宽度不足时由共用 `InkToolTray` 降级为整条滚动；手写提问不再保留独立识别底栏。`showAppDialog` / `showAppConfirm` 可显式传入 `barrierColor` 使用标准全窗口颜色遮罩，手写清空统一使用 `AppColors.scrim`，避免背景滤镜与原生手写视图的合成差异；普通弹窗路径保留。根导航器的 `RootModalObserver` 在弹窗期间隐藏全局圈选入口，关闭后恢复，避免其浮在遮罩上。
+
 | 组件 | 用在 |
 |---|---|
 | `showAppConfirm` | 确认 / 取消一件事，取消和点遮罩都返回 `false`。`destructive: true` 用于不可恢复的操作：确认是红色实心，取消是文字按钮（在左），确认按钮的文字就是动作（"删除""清空"） |
 | `showAppDialog` + `AppDialog` | 表单、PIN、日志等自定义内容；或需要自己安排按钮的选择。例如结束讲题时「继续讲」是主按钮、「结束讲题」是文字按钮 |
 | `showAppSheet` | 底部面板（练习里的「我不会」、完整解析、窄窗的知识点详情、放大的题目配图）。草稿纸不再用它（2026-10-10 起是悬浮按钮 + `AppFloatingPanel` 弹层） |
-| `AppFloatingPanel` | 悬浮面板：盖在页面内容上面的一大块半透明面板（草稿纸弹层）。超椭圆圆角（`panel`）、半透明的纸色底（`AppColors.scratchPaper`）、1 dp 细边框、轻阴影，内容按圆角裁切；**不带遮罩**，也不管自己摆在哪、多大——由调用方（`ScratchpadLayer`）按内容区的边距定位 |
+| `AppFloatingPanel` | 悬浮面板：盖在页面内容上面的一大块半透明面板（草稿纸弹层）。超椭圆圆角（`panel`）、半透明的纸色底（`AppColors.scratchPaper`）、轻阴影，不描边，内容按圆角裁切；**不带遮罩**，也不管自己摆在哪、多大——由调用方（`ScratchpadLayer`）按内容区的边距定位 |
 | `showAppToast` | 操作结果提示，1～2 行；可带一个操作（如"撤销"）。按语气着色，带图标；同一时间只显示一条。提示条的宿主在导航器之上，页面跳转不会让它消失；页面即将跳转、之后 `context` 不能用时，先取 `AppToaster.of(context)`，再用 `showAppToastOn` |
-| `AppCallout` | 页面内的提示块（提示、反馈、方法总结等）和横幅 `AppCallout.banner`（离线、网络出错、还在吗） |
-| `AppMenuButton` | 弹出菜单（筛选、修改错因）：`items` 传 `AppMenuItem(value, label, icon)`，`child` 是被点的东西（通常是 `AppChip`），触控区域补足到 48 |
+| `AppCallout` | 页面内的提示块（提示、反馈、方法总结等）和横幅 `AppCallout.banner`（离线、网络出错、还在吗）。`subtle: true` 用语气的淡底（AI 输出里按类型分的块用它，2.1）；横幅和枢纽版没有这个选项 |
+| `AppMenuButton` | 弹出菜单（筛选、修改错因）：`items` 传 `AppMenuItem(value, label, icon)`，`child` 是被点的东西（通常是 `AppChip`），触控区域补足到 48。菜单面板是"块"层底色 + 轻阴影，**不描边**，项之间不画分隔线，按压 / 聚焦靠浅底（`AppForuiOverlays.popoverMenu`，`AppSelect` 的菜单一样） |
 
 - 弹窗进入：淡入 + 轻微放大（96% → 100%），`normal` + `enter`；退出淡出 `fast` + `exit`
 - 草稿纸弹层（`ScratchpadLayer`）：从左下角的悬浮按钮位置展开（缩放 + 淡入，`normal` + `enter`），收起 `fast` + `exit`；"减少动态效果"时直接出现、直接消失。展开时下面的内容不能点（`IgnorePointer`）、读屏不读（`ExcludeSemantics`）
@@ -355,16 +408,17 @@
 | 组件 | 说明 |
 |---|---|
 | `AppBookShelf` / `AppBookObject` / `AppBookCover` | 横向实体书目录、实体绘制与静态封面，几何由 AppBookGeometry 独立计算；统一书本令牌，选中大小/短阴影，整本命中、轻弹性与减少动态效果。`AppShelfBook.note` 是封面题数下的一行小字（始终占位）；`AppBookShelf.initialIndex` 第一次在中央的那本，`focusHint` 是读屏给没在中央的书的提示；翻到新一本触发 `FeedbackEvent.select`，按压是 `AppSprings.snappy` 弹簧（`AppBookGeometry.pressAmount`）；书在动时 Scrollable 收不到子级触摸，书列在外面再接一次点按（`_tapThroughMotion`），所以聚焦的书一到位（离中央 < `AppBookMetrics.enterReach` 页）就能点进去 |
-| `AppCard` | 通用卡片。`tone` 决定底色（默认白底细边框）；`selected` 表示选中；可点击时按下变色。内容按圆角裁切，描边画在内容上面（草稿纸、图片贴边也不会盖住圆角和边框） |
-| `ChoiceTile` | 大块单选项（年级、教材、选一张图）：和选项块一样有 4 dp 底边、按下去会下沉，点一下有一声"嗒"（`select`）；选中是品牌描边 + 淡底 + 对勾 |
-| `AppOptionTile` | 选择题的选项块（练习用）：字母徽章 + 内容，整块可点，有底边和按压下沉。厚度层与本体共用轮廓；选中、答对、答错的底边与描边都由浅底和鲜亮状态色各半混合，完全同色；鲜亮徽章上的字母、对错图标统一白色。状态 `OptionVisual`：未选 / 选中（品牌描边 + 淡底）/ 判分后对的（成功色 + 对勾描出来，弹一下）/ 选错的（红色纠正 + 纠正图标，抖一下）/ 其余退后。必须传 `semanticsLabel`（读屏读"B，选项内容"）；点一下有"嗒"的一声 |
-| `TagChip` | 小标签，按 `tone` 着色 |
+| `AppCard` | 通用卡片，就是一个"块"。`tone` 决定底色（默认取所在层的下一层，2.7）；`selected` 表示选中（品牌浅底，不描边）；可点击时按下变深一档。内容按圆角裁切（草稿纸、图片贴边也不会盖住圆角）。**不描边**，卡片与卡片之间靠间距（`AppSpacing.l`）分开。带 `tone` 时 `subtle: true` 用语气的淡底（2.1） |
+| `AppBoardCard` / `AppBoardLine` | **板书讲解页的板（2026-10-30，[explain.md](features/explain.md)）**。`AppBoardCard(tone, title, children)`：一张板书卡，`AppCard(tone:)` 的浅底 + 小标题 + 一行行内容；语气表示这张卡是什么：已知 `neutral`、方法 `summary`、解题 `brand`、结论 `success`，底色一律用淡底（`subtle`，2.1）；读屏是一个分组，标签是标题。`AppBoardLine(content, formula, highlighted, spoken, underlined, circled, activeLabel)`：一行文字（可夹 `$…$`）或公式（`MathLine`，比文字行大一档、常规字重）。**正在讲的行 `highlighted` 是马克笔底色**：提示语气的黄（`AppToneColors.marker`，不新增令牌；不用绿，绿表示答对）压在卡片底色上，浅色 55%、深色 35%（深色下浅色字压在黄底上，再浓对比度不够；`app_board_test` 对四种卡片 × 深浅两套检查文字对比度 ≥ 4.5）；讲过的 `spoken` 退成 14% 的一层痕迹；`underlined` 在行下面画一条 2 dp 品牌色线，`circled` 给整行描 2 dp 品牌色边（两样可以同时有）。底色变化渐变（`AppMotion.normal`），新出现的行淡入并上移 8 dp；"减少动态效果"时直接出现。读屏标签是这一行的内容，正在讲的行多念 `activeLabel`（调用方传，设计系统里不带文案）。页面用 `ValueKey` / `GlobalKey` 给行定位（自动滚到正在讲的行） **2026-11-02 并排讲解**：`AppBoardCard(plain: true)` 改为连续纸面分组，`AppBoardLine(quiet: true)` 使用既有 `bodyLarge`（18 dp）正文、`titleMedium`（18 dp）分组标题与 `titleLarge`（22 dp）常规字重公式；当前行不改变字号，用 8% 品牌色浅底与短线，讲过的行恢复纸面。两个开关默认 false，原样式兼容。**2026-11-03 参考图纸面**：`manuscript: true` 为该讲解页启用打包的 `LessonHandwriting`（霞鹜文楷轻便版）、18 dp 正文、22 dp 公式与紧凑行距；当前行用透明黄色笔尖资源指示，取消整行底色 / 蓝边，字号不变化。`AppLessonSheet` 组合用户原始桌面背景、顶部工具栏与连续圆角白纸；`AppLessonSeam` 负责双页分界，`AppLessonPill` 负责语速胶囊；横屏左原题 / 右解析为 45 / 55。`AppReadingScope` 只为阅读页切换苹方及现有回退字体，Material / forui 主题同步，复用全局字号和颜色令牌。 |
+| `MathLine` | 一行公式（板书里一行一个等式）：整条公式当一个整体排，放不下就整体缩小（`FittedBox`），不换行也不滚动。`MathText` 对超过 14 个字符的公式会在等号、运算符处断成几段各自排，段与段之间的空隙不对（`x=96÷0.8=120` 变成"x =96÷0.8 =120"）；超过 48 个字符的才交给 `MathText` 换行，免得缩得太小；解析失败退回显示源码 |
+| `ChoiceTile` | 大块单选项（年级、教材、选一张图）：和选项块一样有 4 dp 底边、按下去会下沉，点一下有一声"嗒"（`select`）；没选中取所在层的底色，选中是品牌浅底 + 对勾，不描边 |
+| `AppOptionTile` | 选择题的选项块（练习用）：字母徽章 + 内容，整块可点，有底边和按压下沉。厚度层（底边）与本体共用轮廓、比本体深一档；**整块不描边，状态只靠底色、徽章和图标**；鲜亮徽章上的字母、对错图标统一白色。状态 `OptionVisual`：未选（所在层的底色）/ 选中（品牌浅底）/ 判分后对的（成功浅底 + 对勾描出来，弹一下）/ 选错的（红色纠正浅底 + 纠正图标，抖一下）/ 其余退后。必须传 `semanticsLabel`（读屏读"B，选项内容"）；点一下有"嗒"的一声 |
+| `TagChip` | 小标签，按 `tone` 着色；`subtle: true` 用语气的淡底（诊断里的错因 / 状态标签、讲题结束卡的标签，2.1） |
 | `AiBadge` | AI 内容标识，独立内容卡片保留；带练对话改用底部常驻 `AppTutorAttribution` |
 | `SectionHeader` | 分区标题，可带右侧操作 |
 | `StatTile` | 统计块：图标 + 数字 + 说明，可 `highlight` |
-| `AppTextField` | 输入框（单行、多行、带标签 / 提示 / 说明 / 错误文字 / 后缀）。白底（`surfaceContainerLowest`）+ 1 dp `outline` 边框（与描边按钮同色），聚焦时 2 dp 品牌蓝，出错时红色边框。`compact` 使用 48 dp 最小高度与 8 dp 上下内边距（默认 56 dp 与 12 dp）。**输入框必须一眼看出来**——曾经是无边框的浅灰填充，放在同样浅灰的底部输入区里完全看不见 |
-| `AppListTile` / `AppSwitchTile` / `AppCheckboxTile` | 列表行（左图标、标题、说明、右侧内容，最小高 56，可点）、带开关的行（整行可点，可选 `leading` 图标）、带复选框的行（同意条款）。一组行放在 `AppCard(padding: 纵向 xs)` 里，行之间用 `AppDivider` 分隔；行放在已经有内边距的卡片里时传 `flush: true`，文字和卡片里其他内容对齐 |
-| `AppDivider` | 1 dp 细线（颜色 `outlineVariant`，自己不带外边距），横竖两种 |
+| `AppTextField` | 输入框（单行、多行、带标签 / 提示 / 说明 / 错误文字 / 后缀）。**填充式，不描边**：底色取所在层的下一层（放在块里是嵌入层，直接放在画布上是块层，2.7），所以永远比周围深（或浅）一档；聚焦时 2 dp 品牌蓝焦点环（可达性例外），出错时纠正浅底 + 红色提示文字。`compact` 使用 48 dp 最小高度与 8 dp 上下内边距（默认 56 dp 与 12 dp）。**输入框必须一眼看出来**——靠的是底色与周围错开一档，不靠边框 |
+| `AppListTile` / `AppSwitchTile` / `AppCheckboxTile` | 列表行（左图标、标题、右侧内容，最小高 56，可点；`subtitle` 只放真实数据或后果说明，见第 4 节）、带开关的行（整行可点，可选 `leading` 图标）、带复选框的行（同意条款）。一组行放进一个 `AppCard`，**行与行之间不画线**，靠行高和行内间距分开，组与组之间留 `AppSpacing.l`；行放在已经有内边距的卡片里时传 `flush: true`，文字和卡片里其他内容对齐 |
 | `StepNumber` | 步骤序号：28 见方的品牌浅底圆点，里面是数字 |
 | `AppAvatar` | 学生头像：昵称首字，品牌蓝浅底 |
 | `LoadingView` / `EmptyView` / `ErrorView` | 页面状态。空状态：语气色圆底图标 + 一句说明 + 一个行动按钮；错误状态用 `hint` 语气 |
@@ -372,20 +426,25 @@
 | `BookGlow` | **讲题过程页的主视觉（2026-10-19）**：同一本 `FlippingBook`（翻页、入场、暂停都不变），书后面一圈很淡的环境光，书前面是书页开口的一线亮边、从书脊升起的光雾和 6 颗慢慢升起的光点。**没有大星光**——用户反馈星光出现在书页上方太突兀、不融合，要求完全去掉；光从书里出来才是一个整体（拍题识别页仍是"书 / 扇形"，讲题过程页是"书 + 光"，两者是同一本书的前后文）。光在 0.15 秒后开始、1.7 秒升满，之后用 3.7 秒和 5.3 秒两个正弦叠在一起慢慢呼吸，不和 1.8 秒的翻页节奏打同一拍；没有第二段形态切换，也没有假进度。默认宽 `AppSizes.loadingBook`（208），讲题过程页用 `AppSizes.preparingBook`（190，compact 148），高是宽 × `BookGlow.aspect`（1.22：书 0.9 + 上方升起的光 0.32）。`playing` 与 `TickerMode` 都能暂停 / 恢复；初次暂停和"减少动态效果"都是一张完整的静止画（书一页翻到半空、光完整、光点停在半空）。纯 Dart，自绘，没有美术资源。调用示例见 [加载动画组件](../tech/loading-components.md) |
 | `RotatingPages` / `ThinkingVisual.pages` | **构思题目的独立循环动画（2026-10-13，按用户校正的圆柱旋转运动）**：页片沿圆柱环排列，绕固定的竖直中轴从右向左旋转，尺寸与轴心不做展开 / 收拢；用真实三维坐标投影得到页片的透视、宽度与高度，并按深度从后向前绘制。只显示朝向观察者的半周，页片经过左右边缘时用五次平滑曲线逐渐消失，背面完全透明，再从另一侧逐渐出现。16 张页片均匀错开，1.6 秒节拍内推进两个页片间隔（2026-10-14 调整速度与方向），画面连续循环；不是左右同步扇动。没有厚度、阴影或字迹。每张页片与 `FlippingBook` 封面共用 `ThinkingCoverMaterial`：上青下薄荷绿，右下浅绿弥散。`CustomPainter` + 单个 `Ticker`，纯 Dart。首次淡入使用 `AppMotion.slow`；`TickerMode` 关闭时暂停，恢复时不跳帧；减少动态效果时固定为圆柱页片的静止透视画面。默认宽 `AppSizes.loadingPages`（280）、高为宽 × `RotatingPages.aspect`（0.6）。`ThinkingView(message, visual: ThinkingVisual.pages)` 复用原有说明文字、空间自适应与读屏；默认仍为翻页书，`deep` 只作用于翻页书。**通用组件（2026-10-14）**：只绘制透明底的动画，可单独放在卡片、弹窗或页面中；`size` 控制宽度，`semanticsLabel` 为独立使用时的读屏文字，`playing` 控制暂停 / 恢复并保留旋转相位。暂停初始状态也有可见的静止画面。旧名字 `FanningPages` 作为兼容别名保留。仅用于确实需要等待的地方 |
 | `ThinkingBackground` | 识题等待背景：浅色为冷白底，上方和右侧青蓝弥散、左侧淡紫，底部渐淡至白；深色为相同布局的低亮度色雾。静态自绘 + `RepaintBoundary`，不跟着书页每帧重画，不挡点击。拍题讲题页经 `AppScaffold.background` 持续铺满整页（包括顶栏），识别完成或失败时保留，只有右侧内容改变 |
+| `HandwritingBackground` | 手写提问专用背景：顶部粉紫与淡紫交融，左侧粉橙色雾，向下淡入浅灰；深色主题降低色雾亮度并回到主题底色。颜色集中在 `HandwritingPalette`；静态渐变自绘，无模糊或循环动画，以 `RepaintBoundary` 隔离笔迹重绘，不接收手势或读屏。通过 `AppScaffold.background` 铺满整页；标题栏下用 `AppShapes.panel` / `AppRadii.panel`（与草稿纸、带练主面板相同的 24 dp 连续曲率超椭圆）绘底和裁切，以 `AppColors.scratchPaper` 承载半透明纸面；托盘在纸面内悬浮定位，距底边 24 dp，加上页面边距与系统安全区；导出的识别图仍保持白底 |
 | `AiSparkle` / `Shimmer` / `GraphemeRevealText` / `AiStatusLine` | **AI 的"正在做什么"一行（2026-10-16）**，替掉转圈的 `AppSpinner`（`AppSpinner` 仍用于按钮里、不知道要等多久的普通加载）。**`AiSparkle(size, playing, semanticsLabel)`**：自绘的星光（`CustomPainter` + 一个 `Ticker`，纯 Dart）——一颗四角星居中，两颗小星错开着一闪一闪，主星轻轻呼吸、左右摇一点点；一轮 `AppMotion.shimmer`（1.9 秒），主星品牌蓝渐变到青色，小星用同色的淡一点；透明底，`size` 是画面宽高（默认 `AppIconSizes.s`，用在"正在做什么"的一行；过程页的大号主视觉在 2026-10-19 换成了 `BookGlow`）；`playing: false` 或"减少动态效果"时是静止的一颗亮星；`TickerMode` 关闭时暂停。**`Shimmer(child, active)`**：一道光扫过 `child`（文字）——底色是弱化的文字色（`onSurfaceVariant`），亮的一道是 `onSurface`，宽约文字的 40%，从左扫到右，一轮 `AppMotion.shimmer`，每轮之间有一小段停顿；`active: false` 或"减少动态效果"时只显示底色的文字；`child` 里文字自己的颜色不起作用（光和底色决定颜色）。**`GraphemeRevealText(span / text, animateInitial)`**：新出现的字逐个显现——每个字不透明度 0→1、高斯模糊 6→0（`MaskFilter`），时长 `AppMotion.reveal`，曲线 `AppMotion.revealCurve`，相邻两个字晚 `AppMotion.revealStagger`，一批新字最长 `AppMotion.revealSpan`（字多就压紧间隔）。**"新"的判断**：和上一次画的相比，前面一样的部分不动，后面的才算新——流式追加时只有尾巴在动，整句换掉（思考行换了下一步）就整句重播；`animateInitial` 决定第一次构建时已有的字算不算新（流式到达的块是 true，恢复出来的内容是 false）。公式（`WidgetSpan`）整体淡入，不逐字。只改颜色和模糊，不改字形和排版，所以新字到达以外不会引起重新排版；"减少动态效果"时直接显示全部。`MathText(reveal: true)` 把排好的文字（含公式）交给它。**`AiStatusLine(label, running, style, doneIcon)`**：一行 = 左边星光（做完是 ✓，没有正常做完的（失败、转后台）用 `doneIcon` 换一个图标），右边文字（进行中扫光，换一句逐字显示）；讲题页的思考行、对话区的状态行、全屏过程页的每一步共用 |
 | `BusyOverlay` | 盖住内容区的"处理中"遮罩（识别题目、处理图片），挡住下面的点击；底色取当前主题的页面底色 |
 | `PinPad` | 数字 PIN 盘 |
+
+### 2026-11-03 学习工作区与作答控件
+
+学习工作区 `AppStudyLayout` 共用 48 dp 最小顶带、顶部 8 dp、底部 16 dp 外留白及 8 dp 面板前间距，水平仍为 16 dp；允许标题随大字号自然增高。练习动作使用 medium 系统按钮，在答案后流式排列。`AppFeedbackBar.inline` 提供无外层面板的结果说明与操作，语义、图标和读屏播报保留；其他固定反馈条用法保持。标准 `AppTextField` 采用所在层的填充底色（2.7），不描边，聚焦、错误、禁用状态沿用主题；填空答案使用 compact 规格与 480 dp 最大宽度，数学符号键仍是共用 AppChip。
 
 ### 3.4 布局
 
 | 组件 | 说明 |
 |---|---|
-| `AppScaffold` | 页面骨架：顶栏（返回、标题、操作）+ 内容 + 底部栏。页面能返回时自动出现返回按钮（48 触控）；顶栏最小高 64，标题左对齐、`titleLarge`；`bottom` 放在顶栏下面（复习进度条），`bottomBar` 放页面底部（`AppActionBar`）；`showHeader: false` 没有顶栏（首页、全屏相机）；`backgroundColor` 传取景界面的深色时顶栏文字自动取浅色；`background` 可传设计系统背景组件铺满整页，图层不挡点击，顶栏对比色仍按主题 / `backgroundColor` 判断 |
+| `AppScaffold` | 页面骨架：顶栏（返回、标题、操作）+ 内容 + 底部栏。**默认底是画布 `canvas`，也是 `AppSurfaceScope` 的起点**（2.7；原来的 `AppContentScaffold` 已并入，不再单独存在）。页面能返回时自动出现返回按钮（48 触控）；顶栏最小高 64，标题左对齐、`titleLarge`；`bottom` 放在顶栏下面（复习进度条），`bottomBar` 放页面底部（`AppActionBar`）；`showHeader: false` 没有顶栏（首页、全屏相机）；`backgroundColor` 传取景界面的深色时顶栏文字自动取浅色；`background` 可传设计系统背景组件铺满整页，图层不挡点击，顶栏对比色仍按主题 / `backgroundColor` 判断 |
 | `AppStudyLayout` | 专注工作区：四周内边距、顶带与完整浅色内容面板；练习使用深色外壳，拍题通过 background 保留弥散背景与白色半透明面板；bottom 可放窄窗题号条；交互由页面持有 |
 | `HubDock` | 主导航：所有窗口尺寸都是底部的坞（第 3.7 节），也可以左右滑动切换（`HubPager`）。2026-10-09 起取代了左侧的 `AppNavRail` 和 compact 的 `AppNavBar`（已删除） |
 | `PageBody` | 限制最大宽度并居中，按窗口分级给页边距 |
 | `AppActionBar` | 页面底部操作栏（放在 `AppScaffold.bottomBar`）：左侧可放说明文字，右侧放按钮；窄窗时按钮撑满 |
-| `AppBottomPanel` | 页面底部的固定面板（讲题输入区、讲题结束卡）：底色 + 顶部细线 + 安全区 |
+| `AppBottomPanel` | 页面底部的固定面板（讲题输入区、讲题结束卡）：块层底色 + 安全区，**不画顶线**（和上面的内容靠底色差分开） |
 
 ### 3.5 进度与激励
 
@@ -398,7 +457,7 @@
 | `MasteryRing` | 掌握度环：从旧值弹簧式填充到新值，中间的百分比同步滚动（`CountUp`）；`value` 为 null 表示还没有作答（空环）；`child` 可以换掉中间的内容（结果页的"3/4"、图谱节点的状态图标） |
 | `SegmentedProgress` | 一组练习的分段进度：每题一格，做完变色（独立答对绿、带帮助明黄、答错红色纠正、跳过灰），格子填满时弹簧式冲进去 |
 | `AppQuestionTabs` | 题号条（拍题讲题页的顶栏）：每道题一个胶囊（`QuestionTab`：题号 `label`、选中时的完整名字 `selectedLabel`、`done`、读屏文字 `semanticsLabel`）。选中的展开写完整名字（"第 3 题"，品牌浅底 + 品牌色字），其余只写题号（中性底）；讲完的带 ✓（成功色）；放不下时横向滚动，选中的自动滚到看得见；点一下 `onSelected(index)`。追加题号不移动滚动位置。**切换没有声音**（读题、浏览是安静的）；每个胶囊视觉高 40、触控 48；读屏读"第 3 题，已讲完"并标出选中；开了"减少动态效果"时展开 / 滚动不做动画 |
-| `AppFeedbackBar` | 判分后从底部弹簧升起的反馈条：图标 + 标题 + 正文 + 按钮；答对成功语气、答错纠正语气 |
+| `AppFeedbackBar` | 判分结果：图标 + 标题 + 正文 + 按钮；`inline` 无外层面板、跟随内容排列，默认固定反馈条保留弹簧进入；答对成功语气、答错纠正语气 |
 | `ConfettiBurst` | 彩纸：约 30 片（深色主题 15 片），带重力，1.4 s 落尽；**只用在一组做完且大体做对、或知识点真正掌握的时刻**（0 分也放彩纸是敷衍） |
 
 ### 3.6 声音与触感
@@ -442,6 +501,8 @@
 
 ## 4. 页面搭建规则
 
+- **用块和间距分层，不用线**（2.7）：东西和东西的分开，先靠间距，再靠块（不同底色的面）；不画描边、分隔线、下划线，不用描边按钮。一组列表行放进一个卡片，行与行之间只靠行高和间距。选中靠底色加对勾，不靠描边
+- **少用次要标签和说明**（Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.）：标题已经说清的，就不再配副标题、一行解释或"这是什么"的提示；让位置、分组、图标、状态和真实数据自己说话。开关行的标题就是开关的名字，不用一句话重述"打开会怎样"；两三个词能拼成的信息（"数学 · 3 天前"）只在它是真实数据且有用时才放。**可以留的次要文字只有四类**：①真实数据（数量、日期、进度、"由家长设置"这类状态）；②操作后果看不出来、又不可恢复或涉及隐私的说明（"清除后无法恢复""关闭后只保存识别出的文字"）；③合规要求的文字（"AI 生成"标识、监护人同意）；④空状态和出错时的解释。新增 `subtitle` / `…Desc` 文案之前先问一句：去掉它，学生会卡住或做错吗？不会，就不加
 - **一屏一个主按钮**。如果有两个都很重要的动作，一个用 `primary`，另一个用 `secondary`
 - 按钮位置：全屏流程的页面，操作放在底部 `AppActionBar`，右侧为前进；返回和关闭在左上角，都是 `AppIconButton`
 - 图标：全部用 `AppIcons`（线性图标，见 8.4）；状态靠颜色加勾选标记表达，不靠"实心 / 线性"切换
@@ -512,8 +573,8 @@
 
 | 测试 | 检查什么 |
 |---|---|
-| `design_rules_test.dart` | 页面代码不引入 Material / Cupertino / forui（只有 `app/app.dart` 例外）、没有原生按钮和弹窗、没有原始颜色 / 曲线 / 字号 / 圆角 / 间距数字、不直接用播放器和触感（只有 `shared/feedback/audioplayers_sound_player.dart` 例外）；页面和设计系统里的圆角面一律是超椭圆（没有 `ClipRRect`、`RoundedRectangleBorder`、`BoxDecoration` 配 `borderRadius`；只有 `forui/` 目录和 `tokens/shapes.dart` 例外） |
-| `color_contrast_test.dart` | 每一组语气配色在浅色和深色下都满足对比度要求；三种笔迹颜色在最不利的底下（半透明的纸 `scratchPaper` 盖在最暗 / 最亮的内容上）仍 ≥ 3:1 |
+| `design_rules_test.dart` | 页面代码不引入 Material / Cupertino / forui（只有 `app/app.dart` 例外）、没有原生按钮和弹窗、没有原始颜色 / 曲线 / 字号 / 圆角 / 间距数字、不直接用播放器和触感（只有 `shared/feedback/audioplayers_sound_player.dart` 例外）；页面和设计系统里的圆角面一律是超椭圆（没有 `ClipRRect`、`RoundedRectangleBorder`、`BoxDecoration` 配 `borderRadius`；只有 `forui/` 目录和 `tokens/shapes.dart` 例外）；**页面不画线**（`features/`、`shared/`、`app/` 里没有 `BorderSide`、`Border.all`、`AppDivider`、`AppButton.outline`，内容本身的线登记在测试里并写明理由，2.7）；`AppButton.outline`、`AppDivider` 不再存在 |
+| `color_contrast_test.dart` | 每一组语气配色在浅色和深色下都满足对比度要求；每个语气的淡底 `subtle` 上的文字也 ≥ 4.5:1，淡底取自 Radix 2 阶；画布 / 块 / 嵌入相邻两层的明度比 ≥ 1.1:1（没有线，层要靠底色分得开）；三种笔迹颜色在最不利的底下（半透明的纸 `scratchPaper` 盖在最暗 / 最亮的内容上）仍 ≥ 3:1 |
 | `tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长在 02 规定范围、触控尺寸达标、字号表、页面过渡 |
 | `forui_theme_test.dart` | forui 主题是令牌的忠实翻译：颜色、字号、圆角、尺寸档、按压反馈；浅色 / 深色切换、`AppDarkScope`、提示条宿主在导航器之上 |
 | `app_button_test.dart`、`app_dialog_test.dart`、`components_test.dart`、`milestone_test.dart`、`layout_components_test.dart`、`app_floating_panel_test.dart` | 组件渲染结果：尺寸、颜色、圆角、禁用、加载、返回值、按压缩放、减少动态效果、语气配色、激励组件、页面骨架与导航；悬浮面板的半透明底、边框、裁切；`AppFab.quiet` 的浅底、尺寸、不出声 |
@@ -563,12 +624,12 @@ tokens/ + AppColors + AppTheme（Material ThemeData）
 这些都有测试守着，升级时留意它们有没有变：
 
 - `FTappable` 的默认样式取自 `FThemeData.tappableStyle`，不是 `FStyle.tappableStyle`，两处都要设（否则按压缩放是 forui 默认的 97%，大块元素还会少缩）
-- `FDivider` 默认上下 / 左右各留 16 的外边距，颜色用 `secondary`：主题里重新配（`AppForuiOverlays.dividers`）
+- `FDivider` 默认上下 / 左右各留 16 的外边距，颜色用 `secondary`：主题里重新配（`AppForuiOverlays.dividers`）。我们不在页面里用分隔线（2.7），这份样式只为了补齐 `FThemeData`，forui 自己画的组件（菜单）里可能用到
 - `FItem` 的内容布局不接受"最小高度"约束（会触发布局断言），所以 `AppListTile` 自己画，只借用 `FTappable`
 - 提示条里的内容拿到的高度约束是松的上限：根部要 `IntrinsicHeight`；提示条条目被移除后里面的状态已经释放，不能再碰，所以按宿主记"当前这一条"，消失时清掉
 - 按压缩放、动画开关读平台的无障碍设置，不读 `MediaQuery.disableAnimations`；测试里用 `tester.platformDispatcher.accessibilityFeaturesTestValue`
 - `FThemeData` 没有 `copyWith`：样式要在构造时传进去
-- 描边画在内容下面会被满铺的内容盖住：卡片、分段控件的描边画在前景，卡片内容再按圆角裁切
+- 焦点环、选中指示环画在内容下面会被满铺的内容盖住：画在前景（`foregroundDecoration`），内容再按圆角裁切
 
 ### 8.4 图标
 
@@ -628,7 +689,7 @@ tokens/ + AppColors + AppTheme（Material ThemeData）
 
 AppFloatingPanel 可用 backgroundColor 覆盖纸面；圈选答疑使用不透明 surface 保证正文可读性，草稿纸默认仍为半透明 scratchPaper。
 
-圈选问 AI（2026-10-22）：浮层沿用 AppFloatingPanel 的纸面、细边界与轻投影。选区旁 AiStatusLine 胶囊通过 AppMotion.slow（400ms）与 AppSprings.gentle 轻微回弹变形为面板，几何回弹不提前触发完成；正文保持最终尺寸布局，400ms 进入完成前不接收点击；标题栏移除装饰横杠，仍可独立拖动；面板默认高度 720dp，并按安全区与键盘缩减。识别题目进入 DialogueView.header，与讲解共享滚动区；状态收住沿用同一个输入框，布局变化不触发自动追底。等待时选区多边形内绘制淡扫光，图片与笔迹数据不变；减少动态效果时直接切换且无扫光。尺寸通过 AppSizes.circle* 令牌配置。
+圈选问 AI（2026-10-22）：浮层沿用 AppFloatingPanel 的纸面与轻投影。选区旁 AiStatusLine 胶囊通过 AppMotion.slow（400ms）与 AppSprings.gentle 轻微回弹变形为面板，几何回弹不提前触发完成；正文保持最终尺寸布局，400ms 进入完成前不接收点击；标题栏移除装饰横杠，仍可独立拖动；面板默认高度 720dp，并按安全区与键盘缩减。识别题目进入 DialogueView.header，与讲解共享滚动区；状态收住沿用同一个输入框，布局变化不触发自动追底。等待时选区多边形内绘制淡扫光，图片与笔迹数据不变；减少动态效果时直接切换且无扫光。尺寸通过 AppSizes.circle* 令牌配置。
 
 AppTutorResponseDock 在窗口根 Stack 上悬浮，四周 AppSpacing.l 留白，AppShapes.panel 四角连续圆角；沿用白底、轻投影与现有光晕。只做从底部滑动/淡入退出，不再用 SizeTransition 改变主工作区高度。最大高度按可用窗口比例限制，不以缩小原页面获得空间。安全区和键盘处理沿用，拖动与长选项滚动互不干扰。
 

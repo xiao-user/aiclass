@@ -589,8 +589,9 @@ void main() {
       await tester.pumpAndSettle();
       final scheme = AppTheme.dark().colorScheme;
       final color = shapeOf(tester, find.byType(AppSheetSurface)).color;
-      expect(color, scheme.surfaceContainerHigh);
+      expect(color, AppColors.dark.block, reason: '面板底色是"块"那一层');
       expect(color, isNot(scheme.surface));
+      expect(color, isNot(AppColors.dark.canvas));
     });
 
     testWidgets('不指定 isScrollControlled 时最高占屏幕的 9/16', (tester) async {

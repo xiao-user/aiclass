@@ -220,13 +220,10 @@ class _SkillRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: DecoratedBox(
+                // 学过的是实心点，没学的淡一档（不画空心圈：层级和状态都不用线，03 第 2.7 节）
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: started ? accent : AppColors.transparent,
-                  border: Border.all(
-                    color: accent,
-                    width: AppSizes.borderStrong,
-                  ),
+                  color: started ? accent : accent.withValues(alpha: 0.35),
                 ),
                 child: const SizedBox.square(dimension: AppSizes.recentDot),
               ),

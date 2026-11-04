@@ -85,15 +85,13 @@ abstract final class AppShapes {
   /// 标签、筛选块、进度条：完全的胶囊形。
   static const StadiumBorder pill = StadiumBorder();
 
-  /// 自己带半径的超椭圆（四角不同的气泡、按图标尺寸定半径的方块……），可选描边。
+  /// 自己带半径的超椭圆（四角不同的气泡、按图标尺寸定半径的方块……）。
+  /// [side] 只给焦点环、选中指示环和内容本身的线（板书圈划、整页框）用，不拿来分隔层级
+  /// （03 第 2.7 节）。
   static RoundedSuperellipseBorder of(
     BorderRadiusGeometry radius, {
     BorderSide side = BorderSide.none,
   }) => RoundedSuperellipseBorder(borderRadius: radius, side: side);
-
-  /// 同一个形状加上描边（保留半径；不是描边形状的原样返回）。
-  static ShapeBorder withSide(ShapeBorder shape, BorderSide side) =>
-      shape is OutlinedBorder ? shape.copyWith(side: side) : shape;
 
   /// [shape] 的圆角半径；胶囊和圆没有固定半径，取 [fallback]（给"按形状裁内容"、焦点框用）。
   static BorderRadiusGeometry radiusOf(

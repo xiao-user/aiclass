@@ -21,6 +21,16 @@ import '../../support/fake_ink_reader.dart';
 import '../../support/pad_actions.dart';
 
 class _QuietTutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => sendInput(
+    sessionId: sessionId,
+    input: const StudentInput.command(command: TutorCommand.showExplanation),
+  );
+
   final inputs = <StudentInput>[];
   final events = StreamController<TutorEvent>.broadcast();
 

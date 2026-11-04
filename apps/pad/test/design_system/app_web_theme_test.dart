@@ -13,9 +13,13 @@ void main() {
     expect(html, isNot(contains('{{LIGHT_')));
     expect(html, isNot(contains('{{DARK_')));
     expect(html, contains('--button: #1cb0f6;'));
-    expect(html, contains('--button: #49c0f8;'));
+    expect(RegExp('--button: #1cb0f6;').allMatches(html), hasLength(2));
     expect(html, contains('--button-ink: #ffffff;'));
-    expect(html, contains('--ink: #f1f7fb;'));
+    final darkInk =
+        (AppTheme.dark().colorScheme.onSurface.toARGB32() & 0xFFFFFF)
+            .toRadixString(16)
+            .padLeft(6, '0');
+    expect(html, contains('--ink: #$darkInk;'));
     expect(html, contains('{{CONTENT}}'), reason: '主题映射不改 AI 内容插槽');
   });
 }

@@ -14,6 +14,7 @@ import '../../../shared/data/parent_pin_service.dart';
 import '../../../shared/data/profile_repository.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/student_profile.dart';
+import '../../../shared/widgets/student_avatar.dart';
 
 /// 引导进度草稿：中途退出后回来停在同一步。
 final _draftStoreProvider = Provider<SettingsStore<Map<String, dynamic>>>(
@@ -38,6 +39,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   static const _stepCount = 4;
 
   final _nickname = TextEditingController();
+  final _className = TextEditingController();
+  StudentAvatar _avatar = StudentAvatar.boyBlue;
   final _padKey = GlobalKey<PinPadState>();
   final _startedAt = DateTime.now();
 
@@ -58,6 +61,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   @override
   void dispose() {
     _nickname.dispose();
+    _className.dispose();
     super.dispose();
   }
 
@@ -68,6 +72,12 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     setState(() {
       _step = (draft['step'] as int?) ?? 0;
       _nickname.text = (draft['nickname'] as String?) ?? '';
+      _className.text = (draft['className'] as String?) ?? '';
+      _avatar =
+          StudentAvatar.values
+              .where((a) => a.name == draft['avatar'])
+              .firstOrNull ??
+          StudentAvatar.boyBlue;
       _grade = Grade.values.where((g) => g.name == draft['grade']).firstOrNull;
       _textbook = TextbookEdition.values
           .where((t) => t.name == draft['textbook'])
@@ -80,6 +90,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   Future<void> _saveDraft() => ref.read(_draftStoreProvider).save({
     'step': _step,
     'nickname': _nickname.text,
+    'className': _className.text,
+    'avatar': _avatar.name,
     'grade': _grade?.name,
     'textbook': _textbook?.name,
   });
@@ -138,6 +150,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       grade: _grade ?? Grade.grade7,
       textbook: _textbook ?? TextbookEdition.pep,
       createdAt: now,
+      className: _className.text.trim(),
+      avatar: _avatar,
     );
     ref.read(analyticsProvider).track('onboarding_complete', {
       'grade': profile.grade.name,
@@ -324,6 +338,20 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             label: l10n.onboardingNickname,
             hint: l10n.defaultNickname,
           ),
+        ),
+        const SizedBox(height: AppSpacing.l),
+        AppTextField(
+          controller: _className,
+          maxLength: 12,
+          label: l10n.studentClassName,
+          hint: l10n.studentClassHint,
+        ),
+        const SizedBox(height: AppSpacing.l),
+        Text(l10n.studentAvatarTitle, style: context.textStyles.titleMedium),
+        const SizedBox(height: AppSpacing.s),
+        StudentAvatarPicker(
+          selected: _avatar,
+          onChanged: (avatar) => setState(() => _avatar = avatar),
         ),
         const SizedBox(height: AppSpacing.l),
         StaggerIn(

@@ -25,6 +25,7 @@ void main() {
     completedAt: completedAt,
     outcome: SessionOutcome(
       solved: true,
+      independenceEligible: true,
       hintsUsed: maxHint,
       maxHintLevel: maxHint,
       wrongAttempts: 0,

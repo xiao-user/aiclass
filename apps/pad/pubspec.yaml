@@ -77,6 +77,9 @@ flutter:
     - family: CentralIcons
       fonts:
         - asset: assets/icons/central_icons.ttf
+    - family: LessonHandwriting
+      fonts:
+        - asset: assets/fonts/LXGWWenKaiLite-Regular.ttf
     - family: MaoKenTangYuan
       fonts:
         - asset: assets/fonts/mao_ken_tang_yuan_beta.ttf
@@ -87,6 +90,7 @@ flutter:
     - assets/art/home/
     - assets/art/mistakes/
     - assets/art/me/
+    - assets/art/student/
     - assets/ink/
     - assets/navigation/
     - assets/data/

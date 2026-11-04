@@ -27,10 +27,24 @@ void main() {
         expect(c.primary, scheme.primary);
         expect(c.primaryForeground, scheme.onPrimary);
         expect(c.border, scheme.outlineVariant);
-        expect(c.card, scheme.surfaceContainerLowest);
+        expect(c.card, colors.block, reason: '弹层、菜单的底就是"块"这一层');
         expect(c.muted, scheme.surfaceContainerHigh);
         expect(c.mutedForeground, scheme.onSurfaceVariant);
         expect(c.barrier, colors.scrim, reason: '遮罩颜色来自 AppColors');
+      });
+
+      test('弹出菜单：底是"块"，轻阴影，不描边', () {
+        final menu = forui.popoverMenuStyle;
+        final outer = menu.decoration as ShapeDecoration;
+        final group = menu.itemGroupStyle.decoration as ShapeDecoration;
+        for (final decoration in [outer, group]) {
+          expect(decoration.color, colors.block);
+          expect(
+            (decoration.shape as RoundedSuperellipseBorder).side,
+            BorderSide.none,
+          );
+        }
+        expect(outer.shadows, isNotEmpty);
       });
 
       test('红色只给不可恢复的操作：destructive 和 error 是 ColorScheme 的 error', () {

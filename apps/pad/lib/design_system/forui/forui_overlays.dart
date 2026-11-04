@@ -5,6 +5,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app_colors.dart';
 import '../tokens.dart';
 import 'superellipse_input_border.dart';
 
@@ -12,11 +13,11 @@ import 'superellipse_input_border.dart';
 ///
 /// 规范见 docs/product/03-design-system.md 第 3.2 节、第 2.6 节。
 abstract final class AppForuiOverlays {
-  /// 弹窗、面板、菜单的底色：浅色是白，深色比页面亮一档（越高越亮）。
+  /// 弹窗、面板、菜单的底色：就是"块"这一层（03 第 2.7 节），不描边；
+  /// 里面的输入框、卡片取嵌入层（弹窗和面板自己带 `AppSurfaceScope`）。
   static Color surface(ColorScheme scheme) =>
-      scheme.brightness == Brightness.dark
-      ? scheme.surfaceContainerHigh
-      : scheme.surfaceContainerLowest;
+      (scheme.brightness == Brightness.dark ? AppColors.dark : AppColors.light)
+          .block;
 
   /// 悬浮层的阴影（层级 02 第 2.7 节：不用重阴影，elevation 2～3）。
   static List<BoxShadow> shadow(ColorScheme scheme) => [
@@ -31,7 +32,7 @@ abstract final class AppForuiOverlays {
   static ImageFilter scrim(BuildContext context, double animation) =>
       ColorFilter.mode(
         Color.lerp(
-          const Color(0x00000000),
+          AppPalette.transparent,
           context.theme.colors.barrier,
           animation,
         )!,
@@ -98,25 +99,40 @@ abstract final class AppForuiOverlays {
     );
   }
 
-  /// 分隔线：1 dp 细线，颜色是 `outlineVariant`，自己不带外边距（forui 默认上下 / 左右各留 16）。
-  static FDividerStyles dividers({required ColorScheme scheme}) {
-    final style = FDividerStyle(
-      color: scheme.outlineVariant,
-      padding: EdgeInsets.zero,
-      width: AppSizes.borderThin,
-    );
-    return FDividerStyles(
-      FVariants<
-        FDividerAxisVariantConstraint,
-        FDividerAxisVariant,
-        FDividerStyle,
-        FDividerStyleDelta
-      >.all(style),
+  /// 弹出菜单（筛选、下拉）：底色就是"块"，轻阴影，**不描边**（forui 默认画一圈边框）；
+  /// 项之间不画分隔线（`FItemGroup` 默认就没有），聚焦 / 按压时换浅底。
+  static FPopoverMenuStyle popoverMenu({
+    required ColorScheme scheme,
+    required FColors colors,
+    required FTypography typography,
+    required FStyle style,
+  }) {
+    final fill = surface(scheme);
+    return FPopoverMenuStyle.inherit(
+      colors: colors,
+      style: style,
+      typography: typography,
+      hapticFeedback: const FHapticFeedback(),
+      touch: true,
+    ).copyWith(
+      decoration: DecorationDelta.value(
+        ShapeDecoration(
+          color: fill,
+          shape: AppShapes.card,
+          shadows: shadow(scheme),
+        ),
+      ),
+      itemGroupStyle: FItemGroupStyleDelta.delta(
+        decoration: DecorationDelta.value(
+          ShapeDecoration(color: fill, shape: AppShapes.card),
+        ),
+      ),
     );
   }
 
-  /// 输入框：白底 + 和描边按钮同色的 1 dp 细边框，聚焦时 2 dp 品牌蓝。
-  /// （曾经是无边框的浅灰填充，放在同样浅灰的底部输入区里完全看不见。）
+  /// 输入框：填充式，**不描边**；聚焦时 2 dp 品牌蓝焦点环（可达性例外）。
+  /// 这里的底色只是缺省值：`AppTextField` 按所在层（画布 / 块 / 嵌入，03 第 2.7 节）
+  /// 自己取底色再覆盖它，所以输入框永远比周围深（或浅）一档，不需要边框。
   static FTextFieldSizeStyles textFields({
     required ColorScheme scheme,
     required TextStyle bodyLarge,
@@ -131,12 +147,11 @@ abstract final class AppForuiOverlays {
       touch: true,
     );
 
-    SuperellipseInputBorder border(
-      Color color, [
-      double width = AppSizes.borderThin,
-    ]) => SuperellipseInputBorder(
+    SuperellipseInputBorder border([Color? ring]) => SuperellipseInputBorder(
       borderRadius: AppRadii.control,
-      borderSide: BorderSide(color: color, width: width),
+      borderSide: ring == null
+          ? BorderSide.none
+          : BorderSide(color: ring, width: AppSizes.borderStrong),
     );
 
     FTextFieldStyle tweak(FTextFieldStyle base, double minHeight) {
@@ -154,6 +169,7 @@ abstract final class AppForuiOverlays {
                 [FTextFieldVariantConstraint.disabled]: colors.disable(
                   scheme.surfaceContainerLowest,
                 ),
+                [FTextFieldVariantConstraint.error]: scheme.errorContainer,
               },
             ),
         border:
@@ -163,23 +179,15 @@ abstract final class AppForuiOverlays {
               InputBorder,
               Delta
             >(
-              border(scheme.outline),
+              border(),
               variants: {
-                [FTextFieldVariantConstraint.focused]: border(
-                  scheme.primary,
-                  AppSizes.borderStrong,
-                ),
-                [FTextFieldVariantConstraint.disabled]: border(
-                  colors.disable(scheme.outline),
-                ),
-                [FTextFieldVariantConstraint.error]: border(scheme.error),
+                [FTextFieldVariantConstraint.focused]: border(scheme.primary),
                 [
                   FTextFieldVariantConstraint.error.and(
                     FTextFieldVariantConstraint.focused,
                   ),
                 ]: border(
                   scheme.error,
-                  AppSizes.borderStrong,
                 ),
               },
             ),

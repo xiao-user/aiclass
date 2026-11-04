@@ -5,7 +5,8 @@
 - 填空 / 解答题（答案是一个数）：AI 等的是数字，答错有反馈、答对能走完
 - 带配图的题：配图交给模型（备课、独立求解）；客户端没带图时也以题库的为准
 
-模型用脚本假模型：备课结果直接按题库的标准答案拼出来；最终核对由程序生成（选择题就是题目的选项）。
+模型用脚本假模型：备课和核验输出都按题库答案注入，只验证协议/状态，不证明题库数学正确。
+最终核对由程序生成（选择题就是题目的选项）。
 没有轻档模型：讲题走降级路线，流程确定。
 用的是仓库里真实的题库文件，不拷贝题目内容；题库文件不在（比如只拉了代码）就跳过。
 """
@@ -85,10 +86,15 @@ def plan_for(entry: BankEntry) -> dict:
 
 def app_for(settings, entry: BankEntry):
     reasoning = ScriptedModel(
-        {"教研分析": [json.dumps(plan_for(entry), ensure_ascii=False)], "独立解出": []},
+        {
+            "教研分析": [json.dumps(plan_for(entry), ensure_ascii=False)],
+            "独立解出": [
+                json.dumps({"final_answer": "fixture", "final_value": entry.reference.value})
+            ],
+        },
         name="test:reasoning",
     )
-    config = settings.model_copy(update={"bank_dir": BANK_DIR})
+    config = settings.model_copy(update={"bank_dir": BANK_DIR, "plan_verify_bank": True})
     app = create_app(config, router=ModelRouter({Tier.reasoning: [reasoning]}))
     return app, reasoning
 

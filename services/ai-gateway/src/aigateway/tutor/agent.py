@@ -9,7 +9,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
 from dataclasses import asdict, dataclass, replace
@@ -36,6 +35,8 @@ from ..protocol.tutor import (
     STUDENT_INPUT,
     AwaitingInput,
     BlockCompleted,
+    BlockDelta,
+    BlockStarted,
     ChoiceInput,
     CommandInput,
     ConversationMessage,
@@ -50,15 +51,16 @@ from ..protocol.tutor import (
     TutorContext,
     TutorEvent,
 )
-from . import hints, wrapup
+from . import diagnosis, explain, hints, stuck, wrapup
 from .answers import ChoiceAnswer, TextAnswer
+from .assessment import AnswerAssessment
 from .authoring import FINAL_ON_CORRECT, plan_to_script
 from .check import check_finals, check_text
 from .events import activity_status
 from .hint_policy import HintPolicy
-from .ledger import Ledger, Verdict, judge
+from .ledger import HelpExposure, HelpHistory, Ledger, Verdict, judge
 from .planning import PlanService
-from .reply import Reply
+from .reply import Reply, awaiting_for, checkin_for, phase_for
 from .script import (
     FAILED_MESSAGE,
     OFFLINE_MESSAGE,
@@ -82,12 +84,14 @@ from .turn import (
 log = logging.getLogger(__name__)
 
 TUTOR_AGENT = AgentDefinition(
-    "tutor", "2", skills=("tutor.decide", "tutor.hint", "tutor.wrapup", "tutor.judge")
+    "tutor",
+    "2",
+    skills=("tutor.decide", "tutor.hint", "tutor.wrapup", "tutor.judge", "explain.script"),
 )
 
 PLAN_TIMEOUT_S = 90.0
 RETRY_WITHIN_S = 12.0  # 被底线拒掉的提议，这么久以内才让 Agent 重新决定一次（学生多等 3～6 秒）
-UNCERTAIN_NOTICE = "这道题我不太有把握，讲完以后建议再问问老师。"
+UNCERTAIN_NOTICE = "这道题的答案还不能确认，可以先讨论思路；最终结果建议请老师核对。"
 REFUSAL = "我不会直接告诉你答案——自己做出来的，才真正记得住。"
 MAX_EVIDENCE = 24
 MAX_DIAGNOSIS = 16
@@ -107,6 +111,9 @@ class Evidence(BaseModel):
     misconception: str | None = None
     assisted: bool = False  # 作答之前已经得到过帮助
     submitted: bool = True  # 练习里没提交的草稿为 False
+    reference_assessment: AnswerAssessment = AnswerAssessment()
+    objective: bool = False
+    turn: int = 0
 
 
 @dataclass
@@ -143,6 +150,8 @@ class Turn:
     def of(cls, run: RunContext) -> Turn:
         payload = run.payload
         if "sessionId" in payload:  # StartSessionRequest：开场
+            if payload.get("mode") == "explain":
+                return cls(run, input=CommandInput(command=TutorCommand.show_explanation))
             return cls(run)
         return cls(run, input=STUDENT_INPUT.validate_python(payload))
 
@@ -176,12 +185,19 @@ class TutorAgent:
         # 备课任务由 PlanService 持有、可能被几个任务共用：任务结束时不取消它
         self.plan_task: asyncio.Future | None = None
         self.ledger = Ledger()
+        self.help_history = HelpHistory()
+        self.pending_help: dict[str, HelpExposure] = {}
         self.evidence: list[Evidence] = []
         self.diagnosis: list[dict] = []
+        self.diagnosis_admissions: list[dict] = []
         self.decisions: list[dict] = []
         self.hints: list[dict] = []
         self.wrapup: dict | None = None
         self.conversation: list[ConversationMessage] = []
+        # 板书讲解（explain.py）：模型正常写完的整块板存下来，再点直接重放
+        self.explanation: list[dict] = []
+        self.explained = False
+        self.reply_at: datetime | None = None
         self.input_count = 0
         self.generated = 0
         self.calls = 0
@@ -254,12 +270,17 @@ class TutorAgent:
             "planned": self.planned,
             "script": self.script.to_json(),
             "ledger": self.ledger.model_dump(mode="json"),
+            "help_history": self.help_history.model_dump(mode="json"),
             "evidence": [e.model_dump(mode="json") for e in self.evidence],
             "diagnosis": self.diagnosis,
+            "diagnosis_admissions": self.diagnosis_admissions,
             "decisions": self.decisions,
             "hints": self.hints,
             "wrapup": self.wrapup,
             "conversation": [m.to_wire() for m in self.conversation],
+            "explanation": self.explanation,
+            "explained": self.explained,
+            "reply_at": self.reply_at.isoformat() if self.reply_at else None,
             "input_count": self.input_count,
             "generated": self.generated,
             "calls": self.calls,
@@ -272,14 +293,30 @@ class TutorAgent:
         self.planned = checkpoint["planned"]
         self.script = TutorScript.from_json(checkpoint["script"])
         self.ledger = Ledger.model_validate(checkpoint["ledger"])
+        # 旧检查点无法证明被取消的帮助没有送达。保留既有次数，但不能声称独立。
+        self.help_history = HelpHistory.model_validate(
+            checkpoint.get("help_history")
+            or {
+                "known": False,
+                "baseline_hints": self.ledger.hints_used,
+                "baseline_variant_hints": self.ledger.variant.hints_used,
+            }
+        )
+        self.help_history.reconcile(self.ledger)
         self.evidence = [Evidence.model_validate(e) for e in checkpoint["evidence"]]
-        self.diagnosis = list(checkpoint["diagnosis"])
+        self.diagnosis = diagnosis.migrate(list(checkpoint["diagnosis"]))
+        self.diagnosis_admissions = list(checkpoint.get("diagnosis_admissions", []))
         self.decisions = list(checkpoint["decisions"])
         self.hints = list(checkpoint["hints"])
         self.wrapup = checkpoint["wrapup"]
         self.conversation = [
             ConversationMessage.model_validate(m) for m in checkpoint["conversation"]
         ]
+        self.explanation = list(checkpoint.get("explanation", []))
+        self.explained = bool(checkpoint.get("explained", False))
+        self.reply_at = (
+            datetime.fromisoformat(checkpoint["reply_at"]) if checkpoint.get("reply_at") else None
+        )
         self.input_count = checkpoint["input_count"]
         self.generated = checkpoint["generated"]
         self.calls = checkpoint["calls"]
@@ -288,23 +325,64 @@ class TutorAgent:
         """提交前核对：这一轮的结果和账本一致（领域规则，不是模型说了算）。"""
         turn = TurnCompleted.model_validate(result)
         ledger = Ledger.model_validate(checkpoint["ledger"])
+        HelpHistory.model_validate(checkpoint.get("help_history") or {"known": False}).reconcile(
+            ledger
+        )
         script = checkpoint["script"]
-        if completed != ledger.completed or completed != (turn.phase == TutorPhase.completed):
+        lesson = TutorScript.from_json(script)
+        policy = HintPolicy(TutorContext.model_validate(checkpoint["context"]).hint_strictness)
+        reply_at = (
+            datetime.fromisoformat(checkpoint["reply_at"])
+            if checkpoint.get("reply_at")
+            else self.now()
+        )
+        if (
+            completed != ledger.completed
+            or turn.phase != phase_for(ledger, lesson)
+            or turn.awaiting != awaiting_for(ledger, lesson, policy)
+            or turn.hint != ledger.hint_state(policy, reply_at)
+            or turn.progress != ledger.progress(lesson)
+        ):
             return False
         outcome = turn.outcome
         if outcome is None:
-            # 结束会话的那一轮总带结果；结束之后再收到的输入只回一句"讲完了"，没有新的结果
+            # 状态校验允许无结果；首次完成的结果要求由 verify_transition 核对执行起点。
             return True
         if not completed or outcome.solved != ledger.solved:
             return False
         if outcome.final_answer != script["summary"]["finalAnswer"]:
             return False
-        if outcome.evidence_eligible != (ledger.solved and not script["uncertain"]):
+        expected_diagnosis = (
+            diagnosis.description(
+                lesson,
+                checkpoint["diagnosis"],
+                [Evidence.model_validate(e) for e in checkpoint["evidence"]],
+            )
+            if ledger.verified_wrong_attempts > 0 or ledger.max_hint_level >= 3
+            else None
+        )
+        if outcome.diagnosis != expected_diagnosis:
+            return False
+        if outcome.evidence_eligible != ledger.counts_as_evidence(not lesson.answers_trusted):
+            return False
+        if (outcome.answer_status, outcome.answer_source) != (
+            lesson.assessment.status,
+            lesson.assessment.source,
+        ):
+            return False
+        known = (checkpoint.get("help_history") or {}).get("known", False)
+        if outcome.independence_eligible != (
+            known
+            and outcome.evidence_eligible
+            and ledger.solved
+            and ledger.hints_used == 0
+            and ledger.wrong_attempts == 0
+        ):
             return False
         if (outcome.hints_used, outcome.max_hint_level, outcome.wrong_attempts) != (
             ledger.hints_used,
             ledger.max_hint_level,
-            ledger.wrong_attempts,
+            ledger.verified_wrong_attempts,
         ):
             return False
         variant = outcome.variant_outcome
@@ -316,10 +394,28 @@ class TutorAgent:
             and ledger.variant.entered
             and variant.problem.to_wire() == planned["problem"]
             and variant.correct == ledger.variant.answer_correct
-            and variant.evidence_eligible == (not script["uncertain"])
+            and variant.evidence_eligible == lesson.variant_assessment.eligible
+            and variant.answer_status == lesson.variant_assessment.status
+            and variant.independence_eligible
+            == (
+                known
+                and variant.evidence_eligible
+                and variant.correct is True
+                and ledger.variant.hints_used == 0
+                and ledger.variant.attempts == 0
+            )
             and (variant.hints_used, variant.max_hint_level, variant.wrong_attempts)
             == (ledger.variant.hints_used, ledger.variant.hint_level, ledger.variant.attempts)
         )
+
+    def verify_transition(self, before: dict, result: dict, after: dict, completed: bool) -> bool:
+        """只在首次完成时要求结算；执行起点由 Runner 提供，不采用 Reserve 的中间状态。"""
+        was_completed = Ledger.model_validate(before["ledger"]).completed
+        if was_completed and not completed:
+            return False
+        if completed and not was_completed and TurnCompleted.model_validate(result).outcome is None:
+            return False
+        return self.verify(result, after, completed)
 
     # ------------------------------------------------------------ 状态的视图
 
@@ -336,23 +432,19 @@ class TutorAgent:
 
     @property
     def phase(self) -> TutorPhase:
-        if self.ledger.completed:
-            return TutorPhase.completed
-        if self.ledger.in_variant:
-            return TutorPhase.variant
-        step = self.current_step
-        return step.phase if step is not None else TutorPhase.understand
+        return phase_for(self.ledger, self.script)
 
     @property
     def awaiting(self) -> AwaitingInput:
-        if self.ledger.completed:
-            return AwaitingInput()
-        step = self.current_step
-        return step.awaiting if step is not None else AwaitingInput()
+        return awaiting_for(self.ledger, self.script, self.policy)
 
     @property
     def hint_state(self) -> HintState:
         return self.ledger.hint_state(self.policy, self.now())
+
+    def checkin_step(self) -> ScriptStep:
+        """“卡住了”的询问（stuck.py）：阶段沿用现在这一问的；完整讲解进不进选项，看连续答错数和家长设的严格度。"""
+        return checkin_for(self.ledger, self.script, self.policy)
 
     def next_final(self) -> ScriptStep:
         finals = self.script.finals
@@ -363,10 +455,12 @@ class TutorAgent:
         step = self.script.step(step_id)
         if step is None or self.ledger.in_variant or self.ledger.completed:
             return None
-        if step.phase == TutorPhase.variant:
+        if step.phase == TutorPhase.variant or step.assessment.status == "conflict":
             return None
         if step.final and self.ledger.passed(step.id):
             return self.next_final()
+        if self.ledger.passed(step.id):
+            return None
         return step
 
     def add_step(self, step: ScriptStep) -> None:
@@ -383,6 +477,8 @@ class TutorAgent:
                 protected.append(ProtectedAnswer("final", numbers))
             for step in self.script.finals:
                 values = step.accept.protected_values()
+                if isinstance(step.accept, ChoiceAnswer):
+                    values = (*values, *step.accept.keys)
                 if values:
                     protected.append(ProtectedAnswer(f"step:{step.id}", values))
         for step in self.script.teaching:
@@ -404,32 +500,22 @@ class TutorAgent:
         numbers = final_numbers(self.script, self.problem)
         return [ProtectedAnswer("final", numbers)] if numbers else []
 
+    def current_diagnosis(self) -> list[dict]:
+        """每个假设的最新状态。保留历史，但排除/重新怀疑必须覆盖旧确认。"""
+        return diagnosis.current(self.diagnosis, self.evidence)
+
     def misconception_found(self) -> str | None:
-        """这次讲题里有证据的误解：Agent 确认过的优先，其次是错答命中次数最多的那条。"""
-        for note in reversed(self.diagnosis):
+        """已确认的当前诊断；错答命中只是线索，不能自动升级为确认。"""
+        for note in reversed(self.current_diagnosis()):
             if note["status"] in ("confirmed", "repaired") and note.get("misconception"):
                 return note["misconception"]
-        hits = Counter(
-            e.misconception for e in self.evidence if e.misconception and e.verdict != "correct"
-        )
-        return hits.most_common(1)[0][0] if hits else None
+        return None
 
     def diagnosis_text(self, *, confirmed_only: bool = True) -> str | None:
         """诊断的一句话描述（给结果和收尾）。只有怀疑、没有证据时，confirmed_only 为真就是 None。"""
-        key = self.misconception_found()
-        if key == "new":
-            note = next(
-                (
-                    n
-                    for n in reversed(self.diagnosis)
-                    if n.get("misconception") == "new" and n["note"]
-                ),
-                None,
-            )
-            return note["note"] if note else None
-        found = self.script.misconception(key)
-        if found is not None:
-            return found.description
+        confirmed = diagnosis.description(self.script, self.diagnosis, self.evidence)
+        if confirmed is not None:
+            return confirmed
         if not confirmed_only and self.diagnosis:
             last = self.diagnosis[-1]
             described = self.script.misconception(last.get("misconception"))
@@ -447,12 +533,32 @@ class TutorAgent:
         return self.script.summary.suggested_error_cause
 
     def outcome(self) -> SessionOutcome:
-        return self.ledger.outcome(
+        outcome = self.ledger.outcome(
             self.script,
             self.problem,
             error_cause=self.error_cause(),
             diagnosis=self.diagnosis_text(),
             focus_skill=(self.wrapup or {}).get("focus_skill"),
+        )
+        return outcome.model_copy(
+            update={
+                "independence_eligible": self.help_history.known
+                and outcome.evidence_eligible
+                and self.ledger.solved
+                and self.ledger.hints_used == 0
+                and self.ledger.wrong_attempts == 0,
+                "variant_outcome": outcome.variant_outcome.model_copy(
+                    update={
+                        "independence_eligible": self.help_history.known
+                        and outcome.variant_outcome.evidence_eligible
+                        and outcome.variant_outcome.correct is True
+                        and self.ledger.variant.hints_used == 0
+                        and self.ledger.variant.attempts == 0
+                    }
+                )
+                if outcome.variant_outcome
+                else None,
+            }
         )
 
     # ------------------------------------------------------------ Agent 回合里用到的记账
@@ -466,6 +572,13 @@ class TutorAgent:
         misconception: str | None,
     ) -> None:
         record = self.ledger.record(step.id)
+        assessment = (
+            self.script.variant_assessment
+            if self.ledger.in_variant
+            else self.script.assessment
+            if step.final
+            else step.assessment
+        )
         self.evidence = [
             *self.evidence,
             Evidence(
@@ -475,8 +588,18 @@ class TutorAgent:
                 input=answer.to_wire(),
                 verdict=verdict,
                 source=source,
+                reference_assessment=assessment.model_copy(deep=True),
+                objective=source in ("program", "check")
+                and assessment.eligible
+                and not self.script.uncertain
+                and verdict != "unsure",
+                turn=self.ledger.turn_counter,
                 misconception=misconception if self.script.misconception(misconception) else None,
-                assisted=record.hint_level > 0,
+                assisted=record.hint_level > 0
+                or any(
+                    e.step_id == step.id and e.variant == self.ledger.in_variant
+                    for e in self.help_history.blocks.values()
+                ),
             ),
         ][-MAX_EVIDENCE:]
 
@@ -490,22 +613,36 @@ class TutorAgent:
         """Agent 读出了学生这句话是对这一问的作答：记账，发反馈块（语气由判定决定）。"""
         assert turn.input is not None and reading.verdict is not None
         self.record_evidence(step, turn.input, reading.verdict, "agent", reading.misconception)
-        self.ledger.answered(step, reading.verdict)
+        self.ledger.answered(step, reading.verdict, objective=False)
         block = reading_feedback(reading, step, self.protected_answers(), self.problem.stem)
         return reply.block(block)
 
     def note_diagnosis(self, update: DiagnosisUpdate) -> None:
-        key = update.misconception
-        if key is not None and key != "new" and self.script.misconception(key) is None:
-            key = None
-        if key is None and not update.note:
-            return
-        note = {"misconception": key, "status": update.status, "note": update.note[:120]}
-        if self.diagnosis and {k: self.diagnosis[-1].get(k) for k in note} == note:
-            return
-        self.diagnosis = [*self.diagnosis, {**note, "turn": self.ledger.turn_counter}][
-            -MAX_DIAGNOSIS:
-        ]
+        note, reason = diagnosis.admit(
+            update,
+            evidence=self.evidence,
+            script=self.script,
+            history=self.diagnosis,
+            turn=self.ledger.turn_counter,
+        )
+        self.record_diagnosis_admission(
+            update.model_dump(mode="json"), reason, accepted=note is not None
+        )
+        if note is not None:
+            self.diagnosis = [*self.diagnosis, note][-MAX_DIAGNOSIS:]
+
+    def record_diagnosis_admission(
+        self, proposal: Any, reason: str, *, accepted: bool = False
+    ) -> None:
+        self.diagnosis_admissions = [
+            *self.diagnosis_admissions,
+            {
+                "proposal": proposal if isinstance(proposal, dict) else {"raw": proposal},
+                "reason": reason,
+                "accepted": accepted,
+                "turn": self.ledger.turn_counter,
+            },
+        ][-MAX_DECISION_RECORDS:]
 
     def record_decision(self, source: str, reason: str, proposal: dict | None) -> None:
         self.decisions = [
@@ -546,16 +683,31 @@ class TutorAgent:
 
     async def execute(self, run: RunContext):
         before = self.snapshot()
+        self.pending_help = {}
         turn = Turn.of(run)
         async with aclosing(self._turn(turn)) as source:
             async for event in source:
                 payload = {"event": event.event, **event.to_wire()}
-                if isinstance(event, TurnStarted):
+                exposure_id = (
+                    event.block_id
+                    if isinstance(event, BlockStarted | BlockDelta)
+                    else event.block.id
+                    if isinstance(event, BlockCompleted)
+                    else None
+                )
+                exposure = self.pending_help.get(exposure_id)
+                newly_exposed = exposure is not None and exposure_id not in self.help_history.blocks
+                if newly_exposed:
+                    self.help_history.blocks[exposure_id] = exposure
+                    self.help_history.reconcile(self.ledger)
+                if isinstance(event, TurnStarted) or newly_exposed:
                     # 被打断的回复用过的轮次号、块号不再复用
                     for name in ("turn_counter", "block_counter"):
                         before["ledger"][name] = max(
                             before["ledger"][name], getattr(self.ledger, name)
                         )
+                    # 只保留编号和暴露事实；判分、下一问、诊断仍随失败回滚。
+                    before["help_history"] = self.help_history.model_dump(mode="json")
                     yield Reserve(before)
                 if isinstance(event, TurnCompleted):
                     yield Finish(payload, self.snapshot(), self.ledger.completed)
@@ -563,11 +715,23 @@ class TutorAgent:
                     yield Emit(payload, durable=isinstance(event, TurnStarted | BlockCompleted))
 
     async def _turn(self, turn: Turn) -> AsyncIterator[TutorEvent]:
+        if self.planned and not self.ledger.completed:
+            assessment = self.deps.plans.assessment_for(self.problem, self.context, self.script)
+            if assessment is not None:
+                # 迟到核验只影响之后的判断，不重写已交付结果。
+                self.script = replace(
+                    self.script, assessment=assessment, uncertain=not assessment.eligible
+                )
         if turn.input is None:
             async for event in self._open(turn):
                 yield event
             return
         answer = turn.input
+        if isinstance(answer, CommandInput) and answer.command == TutorCommand.show_explanation:
+            async with aclosing(self._explain(turn)) as events:
+                async for event in events:
+                    yield event
+            return
         if self.ledger.completed:
             # 讲完之后再收到输入：阶段仍是"已完成"，没有新的结果
             turn.record = answer
@@ -602,6 +766,14 @@ class TutorAgent:
             async for event in self._open(turn):
                 yield event
             return
+        if self.ledger.checkin:
+            offered = {choice.key for choice in self.awaiting.choices}
+            if isinstance(answer, ChoiceInput) and answer.key in offered:
+                async with aclosing(self._checked_in(turn, answer)) as events:
+                    async for event in events:
+                        yield event
+                return
+            self.ledger.resume()  # 没选询问的选项而是继续做：当作“我再试试”，这个输入照常处理
         match answer:
             case HintRequestInput():
                 stream = self._hint(turn)
@@ -699,7 +871,10 @@ class TutorAgent:
                 raise TimeoutError("lesson preparation timed out")
             prepared = self.plan_task.result()
             script = replace(
-                plan_to_script(prepared.plan, self.problem), uncertain=prepared.uncertain
+                plan_to_script(prepared.plan, self.problem),
+                uncertain=not prepared.assessment.eligible,
+                assessment=prepared.assessment,
+                answer_fingerprint=prepared.answer_fingerprint,
             )
         except Exception as error:
             log.warning("plan failed for %s: %r", self.id, error)
@@ -712,6 +887,7 @@ class TutorAgent:
             return
         attempt = self.context.initial_attempt
         hints_used = max(self.context.practice_hints_used, attempt.hints_used if attempt else 0)
+        self.help_history.baseline_hints = max(self.help_history.baseline_hints, hints_used)
         if attempt is None:
             self.ledger.entry(incorrect=False, hints=hints_used)
             return
@@ -725,7 +901,7 @@ class TutorAgent:
         verdict: Verdict = "unsure"
         mistake: ScriptMistake | None = None
         finals = self.script.finals
-        if len(finals) == 1 and not self.script.uncertain:
+        if len(finals) == 1 and self.script.answers_trusted:
             judged = judge(finals[0], entry)
             if judged is not None:
                 verdict = judged
@@ -740,11 +916,15 @@ class TutorAgent:
                 misconception=mistake.misconception if mistake else None,
                 assisted=hints_used > 0,
                 submitted=attempt.reported_correct is not None,
+                reference_assessment=self.script.assessment.model_copy(deep=True),
+                objective=self.script.answers_trusted and verdict != "unsure",
+                turn=0,
             )
         )
         self.ledger.entry(
             incorrect=verdict == "incorrect" and attempt.reported_correct is not None,
             hints=hints_used,
+            objective=self.script.answers_trusted,
         )
 
     # ------------------------------------------------------------ 作答
@@ -754,6 +934,10 @@ class TutorAgent:
         assert step is not None
         turn.record = answer
         reply = Reply(self, "正在看你的回答…")
+        if not step.final and step.assessment.status == "conflict":
+            async for event in self._judged(turn, reply, step, answer, "unsure", "program"):
+                yield event
+            return
         verdict = judge(step, answer)
         if verdict is not None:
             async for event in self._judged(turn, reply, step, answer, verdict, "program"):
@@ -769,7 +953,7 @@ class TutorAgent:
         for final, result, _ in typed:
             if final.id != step.id and result != "unsure":
                 self.record_evidence(final, answer, result, "check", None)
-                self.ledger.answered(final, result)
+                self.ledger.answered(final, result, objective=self.evidence[-1].objective)
                 notes.append(f"这段话同时答对了原题最终核对 {final.id}。")
         mine = next(((r, fb) for f, r, fb in typed if f.id == step.id), None)
         if mine is not None and mine[0] != "unsure":
@@ -825,12 +1009,24 @@ class TutorAgent:
         notes: list[str] | None = None,
     ) -> AsyncIterator[TutorEvent]:
         """答题模块判出了对错：记账，立刻给反馈；解出原题就收尾，否则交给 Agent 定下一步。"""
+        if step.final and not self.script.answers_trusted:
+            verdict, checked = "unsure", UNCERTAIN_NOTICE
+        elif not step.final and step.assessment.status == "conflict":
+            verdict, checked = "unsure", "这道小问的参考有冲突，先保留你的作答，换一种方式继续。"
         mistake = step.mistake_for(answer) if verdict == "incorrect" else None
         self.record_evidence(
             step, answer, verdict, source, mistake.misconception if mistake else None
         )
-        self.ledger.answered(step, verdict)
-        prelude = self._verdict_blocks(step, verdict, mistake, checked)
+        self.ledger.answered(step, verdict, objective=self.evidence[-1].objective)
+        if not step.final and not step.assessment.eligible and verdict != "unsure":
+            checked = (
+                "按当前参考，这一步可以继续；参考答案尚待核验。"
+                if verdict == "correct"
+                else ("你的作答与当前参考不同；参考答案尚待核验，先保留你的想法继续核对。")
+            )
+            prelude = [feedback_block(checked)]
+        else:
+            prelude = self._verdict_blocks(step, verdict, mistake, checked)
         if verdict == "correct" and step.final and self.ledger.finals_passed(self.script):
             async for event in self._solved(turn, reply, prelude):
                 yield event
@@ -840,7 +1036,8 @@ class TutorAgent:
             text=(
                 f"学生在 {step.id} 这一问作答："
                 + student_content("作答", _input_text(answer))
-                + f"答题模块判定：{verdict}"
+                + f"答题模块判定：{verdict}；参考资格：{self.evidence[-1].reference_assessment.status}；"
+                + f"可作客观证据：{self.evidence[-1].objective}"
                 + (
                     f"，命中误解 {mistake.misconception}"
                     if mistake and mistake.misconception
@@ -860,6 +1057,12 @@ class TutorAgent:
         self, step: ScriptStep, verdict: Verdict, mistake: ScriptMistake | None, checked: str
     ) -> list[dict]:
         """答题模块判定之后立刻给学生的反馈块：语气按判定（客户端据此放对 / 错的声音），文字用备课写好的。"""
+        if verdict == "unsure":
+            return [
+                feedback_block(
+                    checked or "这一步还不能确认，先保留你的想法。时机合适时可以请老师核对。"
+                )
+            ]
         if verdict == "correct":
             return step.on_correct or [feedback_block("对了！", FeedbackTone.positive)]
         if mistake is not None:
@@ -874,7 +1077,9 @@ class TutorAgent:
         self, turn: Turn, step: ScriptStep, text: str
     ) -> list[tuple[ScriptStep, Verdict, str]]:
         """一段话里写出的原题答案交给答题模块核对：当前这一问（如果是最终核对）和话里看得到核验值的
-        其他最终核对（check.py 守底线）。备课没把握时和答题区一样照常判，结果本来就不计客观证据。"""
+        其他最终核对（check.py 守底线）。未核验或冲突时不作客观判分。"""
+        if not self.script.answers_trusted:
+            return []
         pending = [f for f in self.script.finals if not self.ledger.passed(f.id)]
         if not pending:
             return []
@@ -954,6 +1159,16 @@ class TutorAgent:
         step = variant.step
         turn.record = answer
         reply = Reply(self, "正在检查你的这一步…")
+        if not self.script.variant_assessment.eligible:
+            # 原题的独立求解不证明新题正确；保留活动，不把学生判错或困在无效重试里。
+            self.ledger.skip_variant()
+            for event in reply.block(
+                feedback_block("这道同类题的答案还不能确认，这次先不判分，之后请老师核对。")
+            ):
+                yield event
+            for event in self.finish_turn(turn, reply, outcome=self.outcome()):
+                yield event
+            return
         verdict = judge(step, answer)
         checked = ""
         if (
@@ -1090,6 +1305,30 @@ class TutorAgent:
         async for event in self._decide(turn, reply, observation, []):
             yield event
 
+    async def _explain(self, turn: Turn) -> AsyncIterator[TutorEvent]:
+        """直接看完整板书，不代替学生作答；未完成会话的帮助暴露由 Reply 记录。"""
+        if not self.planned:
+            async for event in self._ensure_lesson(turn):
+                yield event
+        if turn.cancelled:
+            return
+        reply = Reply(self, "正在备课板书…")
+        blocked = explain.gate(self)
+        if blocked is not None:
+            for event in reply.block(feedback_block(blocked)):
+                yield event
+        elif self.explained:
+            for event in explain.replay(self, reply):
+                yield event
+        else:
+            async with aclosing(explain.generate(self, turn, reply)) as events:
+                async for event in events:
+                    yield event
+        if turn.cancelled:
+            return
+        for event in reply.complete():
+            yield event
+
     # ------------------------------------------------------------ Agent 决策与降级
 
     async def _decide(
@@ -1099,6 +1338,12 @@ class TutorAgent:
         模型不可用、预算用尽、超时，或者重新决定也不行，走降级路线。"""
         for event in reply.blocks_of(prelude):
             yield event
+        if stuck.forced(self.ledger):
+            # 连续答错到了上限：不管 Agent 怎么想，现在就停下来问他（不调模型）
+            self.record_decision("program", "连续答错到了上限，停下来问他", None)
+            async for event in self._check_in(turn, reply):
+                yield event
+            return
         reason = "教学模型不可用或决策次数已达上限"
         proposal: dict | None = None
         asked = observation  # 给模型看的这一轮（重新决定时带上被拒的原因）
@@ -1147,6 +1392,73 @@ class TutorAgent:
             return
         self.record_decision("fallback", reason, proposal)
         async for event in self._fallback(turn, reply, observation):
+            yield event
+
+    # ------------------------------------------------------------ 卡住了怎么办
+
+    async def _check_in(self, turn: Turn, reply: Reply) -> AsyncIterator[TutorEvent]:
+        """程序兜底的询问：固定的一句话 + 三选一，没有模型参与。"""
+        step = self.checkin_step()
+        self.ledger.begin_check_in()
+        blocks = [{"type": "text", "markdown": stuck.BACKSTOP_MESSAGE}, *step.ask]
+        for event in reply.blocks_of(blocks):
+            yield event
+        for event in self.finish_turn(turn, reply):
+            yield event
+
+    async def _checked_in(self, turn: Turn, answer: ChoiceInput) -> AsyncIterator[TutorEvent]:
+        """学生回答了询问：再试试交回 Agent 接着带；看完整讲解、今天先到这里由程序直接办。"""
+        self.ledger.resume()
+        turn.record = TextInput(text=stuck.LABELS[answer.key])
+        if answer.key == stuck.STOP:
+            stream = self._stop(turn)
+        elif answer.key == stuck.EXPLAIN:
+            stream = self._full_solution(turn)
+        else:
+            observation = Observation(
+                kind="command",
+                text=f"{stuck.RETRY_NOTE}（当前这一问：{self.ledger.current}）",
+                step_id=self.ledger.current,
+            )
+            stream = self._decide(turn, Reply(self, "好的…"), observation, [])
+        async with aclosing(stream) as events:
+            async for event in events:
+                yield event
+
+    async def _full_solution(self, turn: Turn) -> AsyncIterator[TutorEvent]:
+        """“看这道题的完整讲解”：直接给原题最终核对的第 4 级提示，然后回到最终核对，答案仍要他自己写出来。"""
+        reply = Reply(self, "正在准备讲解…")
+        final = self.next_final()
+        self.ledger.show(final.id, self.now())
+        self.ledger.grant_full_solution(final.id)
+        text = await hints.hint_text(self, turn, final, HintPolicy.MAX_LEVEL)
+        if turn.cancelled:
+            return
+        blocks = [
+            feedback_block(stuck.EXPLAIN_NOTE),
+            {"type": "hint", "level": HintPolicy.MAX_LEVEL, "markdown": text},
+            *final.ask,
+        ]
+        for event in reply.blocks_of(blocks):
+            yield event
+        for event in self.finish_turn(turn, reply):
+            yield event
+
+    async def _stop(self, turn: Turn) -> AsyncIterator[TutorEvent]:
+        """“今天先到这里”：没解出来也能结束。给答案和方法卡，不出变式；结果里 solved=false，答错过的算证据。"""
+        reply = Reply(self, "好的…")
+        summary = self.script.summary
+        blocks = [feedback_block(stuck.STOP_NOTE)]
+        if summary.final_answer:
+            blocks.append({"type": "text", "markdown": f"这道题的答案：{summary.final_answer}"})
+        blocks += [
+            *summary.extra,
+            {"type": "summary", "title": summary.title, "points": summary.points},
+        ]
+        self.ledger.finish()
+        for event in reply.blocks_of(blocks):
+            yield event
+        for event in self.finish_turn(turn, reply, outcome=self.outcome()):
             yield event
 
     async def _fallback(
@@ -1211,7 +1523,7 @@ class TutorAgent:
 
 
 def final_numbers(script: TutorScript, problem: Problem) -> tuple[str, ...]:
-    """原题最终答案里要保护的数（题干里本来就有的数除外）。
+    """原题最终答案里要保护的数。公开条件数字由守卫豁免，但显式答案断言不豁免。
 
     有核验值（现场备课的数值 / 式子答案）就只保护它们和式子里的数：答案那句话常带着算式
     （"(-3)^2-(-(-3))=9-3=6"），指数、中间结果都不是答案。没有核验值（选择题、题库脚本）就从答案那句话里取数；
@@ -1223,13 +1535,13 @@ def final_numbers(script: TutorScript, problem: Problem) -> tuple[str, ...]:
         if len(finals) == 1 and isinstance(finals[0].accept, ChoiceAnswer):
             keys = finals[0].accept.keys
             source = " ".join(c.text for c in finals[0].awaiting.choices if c.key.lower() in keys)
-        return tuple(n for n in _NUMBER.findall(source) if n not in problem.stem)
+        return tuple(_NUMBER.findall(source))
     candidates: list[str] = []
     for value in summary.final_values:
         candidates.append(value)
         if _PLAIN_NUMBER.fullmatch(normalize_math(value).strip()) is None:
             candidates.extend(_NUMBER.findall(normalize_math(value)))
-    return tuple(dict.fromkeys(n for n in candidates if n not in problem.stem))
+    return tuple(dict.fromkeys(candidates))
 
 
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")

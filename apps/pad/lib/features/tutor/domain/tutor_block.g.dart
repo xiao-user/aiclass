@@ -207,6 +207,24 @@ const _$NextStepActionEnumMap = {
   NextStepAction.unknown: 'unknown',
 };
 
+BeatBlock _$BeatBlockFromJson(Map<String, dynamic> json) => BeatBlock(
+  id: json['id'] as String,
+  say: json['say'] as String,
+  acts:
+      (json['acts'] as List<dynamic>?)
+          ?.map((e) => BoardAct.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <BoardAct>[],
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$BeatBlockToJson(BeatBlock instance) => <String, dynamic>{
+  'id': instance.id,
+  'say': instance.say,
+  'acts': instance.acts.map((e) => e.toJson()).toList(),
+  'type': instance.$type,
+};
+
 UnsupportedBlock _$UnsupportedBlockFromJson(Map<String, dynamic> json) =>
     UnsupportedBlock(
       id: json['id'] as String? ?? '',
@@ -215,6 +233,41 @@ UnsupportedBlock _$UnsupportedBlockFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$UnsupportedBlockToJson(UnsupportedBlock instance) =>
     <String, dynamic>{'id': instance.id, 'type': instance.$type};
+
+_BoardAct _$BoardActFromJson(Map<String, dynamic> json) => _BoardAct(
+  act:
+      $enumDecodeNullable(
+        _$BoardActKindEnumMap,
+        json['do'],
+        unknownValue: BoardActKind.unknown,
+      ) ??
+      BoardActKind.unknown,
+  at: (json['at'] as num?)?.toInt() ?? 0,
+  card: json['card'] as String?,
+  kind: json['kind'] as String?,
+  title: json['title'] as String?,
+  line: json['line'] as String?,
+  content: json['content'] as String?,
+);
+
+Map<String, dynamic> _$BoardActToJson(_BoardAct instance) => <String, dynamic>{
+  'do': _$BoardActKindEnumMap[instance.act]!,
+  'at': instance.at,
+  'card': ?instance.card,
+  'kind': ?instance.kind,
+  'title': ?instance.title,
+  'line': ?instance.line,
+  'content': ?instance.content,
+};
+
+const _$BoardActKindEnumMap = {
+  BoardActKind.card: 'card',
+  BoardActKind.write: 'write',
+  BoardActKind.highlight: 'highlight',
+  BoardActKind.underline: 'underline',
+  BoardActKind.circle: 'circle',
+  BoardActKind.unknown: 'unknown',
+};
 
 _PlotSeries _$PlotSeriesFromJson(Map<String, dynamic> json) => _PlotSeries(
   expression: json['expression'] as String,

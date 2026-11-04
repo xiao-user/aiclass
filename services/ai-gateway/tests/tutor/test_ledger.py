@@ -1,5 +1,6 @@
 """账本：程序守的规则（判定、记账、提示解锁、是否解出、变式、进度、结果）。"""
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -7,9 +8,10 @@ import pytest
 from aigateway.protocol.base import HintStrictness
 from aigateway.protocol.problem import Problem
 from aigateway.protocol.tutor import ChoiceInput, CommandInput, NumberInput, TextInput
+from aigateway.tutor.assessment import AnswerAssessment
 from aigateway.tutor.authoring import LessonPlan, plan_to_script
 from aigateway.tutor.hint_policy import HintPolicy
-from aigateway.tutor.ledger import Ledger, judge
+from aigateway.tutor.ledger import HelpExposure, HelpHistory, Ledger, judge
 
 from ..tutor_kit import SHIRT, SHIRT_PLAN, plan
 
@@ -18,7 +20,12 @@ STANDARD = HintPolicy(HintStrictness.standard)
 
 
 def script(data=SHIRT_PLAN, problem=SHIRT):
-    return plan_to_script(LessonPlan.model_validate(data), Problem.model_validate(problem))
+    # 账本只验证事实投影；数学依据由独立验收覆盖，不能从结构合法性推出。
+    return replace(
+        plan_to_script(LessonPlan.model_validate(data), Problem.model_validate(problem)),
+        assessment=AnswerAssessment(status="verified", source="test_fixture"),
+        variant_assessment=AnswerAssessment(status="verified", source="test_fixture"),
+    )
 
 
 def test_program_judges_what_it_can_and_leaves_the_rest():
@@ -90,11 +97,13 @@ def test_the_full_solution_needs_two_attempts_in_standard_mode():
     assert ledger.max_hint_level == 4
 
 
-def test_assisted_counts_one_l1_help():
+def test_help_reprojection_is_idempotent_and_does_not_spend_requested_hint_level():
     ledger = Ledger()
     ledger.show("p1", T0)
-    ledger.assisted()
-    assert (ledger.hints_used, ledger.max_hint_level, ledger.record("p1").hint_level) == (1, 1, 1)
+    history = HelpHistory(blocks={"b1": HelpExposure(step_id="p1", level=1)})
+    history.reconcile(ledger)
+    history.reconcile(ledger)
+    assert (ledger.hints_used, ledger.max_hint_level, ledger.record("p1").hint_level) == (1, 1, 0)
 
 
 def test_variant_is_independent_practice():
@@ -149,7 +158,7 @@ def test_outcome_reports_help_and_cause_only_when_the_student_struggled():
     assert clean.solved and clean.evidence_eligible
     assert clean.suggested_error_cause is None and clean.diagnosis is None
     assert clean.variant_outcome is None  # 没进过变式
-    ledger.wrong_attempts = 1
+    ledger.wrong_attempts = ledger.verified_wrong_attempts = 1
     struggled = ledger.outcome(lesson, problem, error_cause="method", diagnosis="把八折用错了")
     assert struggled.suggested_error_cause == "method" and struggled.diagnosis == "把八折用错了"
 

@@ -36,6 +36,7 @@ class PracticeHintStack extends StatelessWidget {
               index: 0,
               child: AppCallout(
                 tone: AppTone.hint,
+                subtle: true,
                 label: l10n.practiceHintLabel(hint.level),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

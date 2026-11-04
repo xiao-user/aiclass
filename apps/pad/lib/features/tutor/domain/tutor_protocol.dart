@@ -108,6 +108,11 @@ abstract class SessionOutcome with _$SessionOutcome {
     /// 客户端随错题存下，用来推一组针对这个误解的练习。
     String? focusSkill,
     @Default(true) bool evidenceEligible,
+
+    /// 帮助记录完整且无帮助时才为真。旧协议缺字段时不能推断独立完成。
+    @Default(false) bool independenceEligible,
+    @Default('unverified') String answerStatus,
+    @Default('legacy_or_missing') String answerSource,
     VariantOutcome? variantOutcome,
   }) = _SessionOutcome;
 
@@ -118,7 +123,11 @@ abstract class SessionOutcome with _$SessionOutcome {
 
   /// 独立完成：做出来了，零提示、零错误尝试。
   bool get independent =>
-      evidenceEligible && solved && maxHintLevel == 0 && wrongAttempts == 0;
+      evidenceEligible &&
+      independenceEligible &&
+      solved &&
+      maxHintLevel == 0 &&
+      wrongAttempts == 0;
 }
 
 @freezed
@@ -132,6 +141,8 @@ abstract class VariantOutcome with _$VariantOutcome {
     String? finalAnswer,
     @Default(<String>[]) List<String> methodPoints,
     @Default(true) bool evidenceEligible,
+    @Default(false) bool independenceEligible,
+    @Default('unverified') String answerStatus,
   }) = _VariantOutcome;
 
   factory VariantOutcome.fromJson(Map<String, dynamic> json) =>
@@ -183,7 +194,15 @@ sealed class StudentInput with _$StudentInput {
 }
 
 @JsonEnum(fieldRename: FieldRename.snake)
-enum TutorCommand { dontUnderstand, rephrase, iSolvedIt, skipVariant }
+enum TutorCommand {
+  dontUnderstand,
+  rephrase,
+  iSolvedIt,
+  skipVariant,
+
+  /// 主动查看当前题的完整板书讲解，不要求先完成一对一（ai-protocol.md 4.13）。
+  showExplanation,
+}
 
 /// Public execution metadata only; never model reasoning, prompts or tool data.
 @freezed

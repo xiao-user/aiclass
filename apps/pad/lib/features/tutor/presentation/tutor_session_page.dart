@@ -185,6 +185,8 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
       );
       final card = ProblemCard(
         problem: session.problem,
+        sessionId: widget.sessionId,
+        explainEnabled: !vm.responding && !session.abandoned,
         collapsed: problemCollapsed,
         maxHeight: limit < context.scaled(AppSizes.buttonLarge) + AppSpacing.xl
             ? null
@@ -245,7 +247,12 @@ class _TutorSessionPageState extends ConsumerState<TutorSessionPage> {
                       children: [
                         Expanded(
                           flex: 4,
-                          child: ProblemPanel(problem: session.problem),
+                          child: ProblemPanel(
+                            problem: session.problem,
+                            sessionId: widget.sessionId,
+                            explainEnabled:
+                                !vm.responding && !session.abandoned,
+                          ),
                         ),
                         const SizedBox(width: AppSpacing.l),
                         Expanded(

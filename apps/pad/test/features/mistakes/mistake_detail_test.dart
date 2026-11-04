@@ -10,6 +10,7 @@ import 'package:aiclass_pad/shared/ink/ink_models.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../design_system/design_harness.dart' show shapeOf;
 import '../../support/app_harness.dart';
 
 /// 错题详情里的"讲题时发现的误解"（mistakes.md「讲题时发现的误解」）。
@@ -80,6 +81,30 @@ void main() {
     double top(Finder f) => tester.getTopLeft(f).dy;
     expect(top(find.text(label)), greaterThan(top(find.text('概念不清'))));
     expect(top(find.text(label)), lessThan(top(find.text('掌握进度'))));
+    await h.finish();
+  });
+
+  testWidgets('错因标签和复习状态标签用语气的淡底，知识点标签保持中性', (tester) async {
+    final h = await open(tester, entryWith(diagnosis: diagnosis));
+    final chips = find.byType(TagChip);
+    final tones = <AppTone>{};
+    for (var i = 0; i < chips.evaluate().length; i++) {
+      final chip = tester.widget<TagChip>(chips.at(i));
+      if (chip.tone == AppTone.neutral) continue;
+      final tone = tester.element(chips.at(i)).tone(chip.tone);
+      expect(chip.subtle, isTrue, reason: chip.label);
+      expect(
+        shapeOf(tester, chips.at(i)).color,
+        tone.subtle,
+        reason: chip.label,
+      );
+      tones.add(chip.tone);
+    }
+    expect(
+      tones,
+      containsAll([AppTone.corrective, AppTone.hint]),
+      reason: '错因（纠正）和到期状态（提示）两个标签都要检查到',
+    );
     await h.finish();
   });
 

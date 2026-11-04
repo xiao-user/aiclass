@@ -34,6 +34,20 @@ class ArtSlot {
 
 /// 全部插图位。**新增一个就在这里登记，再补进文档第 7 节的表。**
 abstract final class ArtSlots {
+  static const studentBoy = ArtSlot(
+    'student/boy',
+    '用户提供的男生头像原图',
+    width: 176,
+    height: 176,
+    ready: true,
+  );
+  static const studentGirl = ArtSlot(
+    'student/girl',
+    '用户提供的女生头像原图',
+    width: 176,
+    height: 176,
+    ready: true,
+  );
   static const homeNextStep = ArtSlot(
     'home/next-step',
     '摊开的练习册 + 铅笔，3D 质感，蓝紫色调',
@@ -132,8 +146,24 @@ abstract final class ArtSlots {
     height: 1080,
     ready: true,
   );
+  static const backdropExplainDesk = ArtSlot(
+    'backdrop/explain-desk',
+    '用户提供的暖色桌面背景原图，板书讲解页全屏背景',
+    width: 1672,
+    height: 941,
+    ready: true,
+  );
+  static const explainPencil = ArtSlot(
+    'explain-pencil',
+    '板书讲解页指示当前书写行的黄色笔尖，透明底',
+    width: 1263,
+    height: 1246,
+    ready: true,
+  );
 
   static const List<ArtSlot> all = [
+    studentBoy,
+    studentGirl,
     homeNextStep,
     homeCapture,
     homeReview,
@@ -150,6 +180,8 @@ abstract final class ArtSlots {
     meSettings,
     meParent,
     backdropHub,
+    backdropExplainDesk,
+    explainPencil,
   ];
 }
 

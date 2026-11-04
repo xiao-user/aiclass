@@ -22,6 +22,16 @@ import 'package:flutter_test/flutter_test.dart';
 import '../learning/kp_graph_test.dart' show smallGraph;
 
 class _Tutor implements TutorRepository {
+  @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => sendInput(
+    sessionId: sessionId,
+    input: const StudentInput.command(command: TutorCommand.showExplanation),
+  );
+
   final events = StreamController<TutorEvent>.broadcast();
   TutorContext? startedContext;
   TutorContext? restoredContext;
@@ -82,6 +92,7 @@ void main() {
   );
   const originalOutcome = SessionOutcome(
     solved: true,
+    independenceEligible: true,
     hintsUsed: 0,
     maxHintLevel: 0,
     wrongAttempts: 0,

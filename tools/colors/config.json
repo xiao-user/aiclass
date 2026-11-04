@@ -1,0 +1,23 @@
+{
+  "families": [
+    "gray",
+    "red",
+    "purple",
+    "blue",
+    "green",
+    "orange",
+    "amber",
+    "mint"
+  ],
+  "blueSeed": "#1CB0F6",
+  "graySeed": "#8D8D8D",
+  "backgrounds": {
+    "light": "#FFFFFF",
+    "dark": "#111111"
+  },
+  "greenOverride": {
+    "source": "overrides/green.css",
+    "cssFamily": "lime",
+    "seed": "#58CC02"
+  }
+}

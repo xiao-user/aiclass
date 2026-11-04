@@ -16,6 +16,9 @@ enum AppTone {
   /// 做对了、独立完成、已掌握。
   success,
 
+  /// 有把握，尚未达到已掌握；使用 Mint。
+  confident,
+
   /// 提示、提醒、网络状态、"该复习了"。
   hint,
 
@@ -34,6 +37,7 @@ extension AppToneIcon on AppTone {
   IconData get icon => switch (this) {
     AppTone.neutral || AppTone.brand => AppIcons.info,
     AppTone.success => AppIcons.success,
+    AppTone.confident => AppIcons.verified,
     AppTone.hint => AppIcons.hint,
     AppTone.corrective => AppIcons.corrective,
     AppTone.summary => AppIcons.bookmark,
@@ -46,6 +50,7 @@ extension AppToneIcon on AppTone {
 class AppToneColors {
   const AppToneColors({
     required this.container,
+    required this.subtle,
     required this.onContainer,
     required this.accent,
     this.solid,
@@ -58,7 +63,12 @@ class AppToneColors {
   /// 底色（浅）。
   final Color container;
 
-  /// 底色上的文字和图标（深）。
+  /// 淡底（更浅，Radix 2 阶；container 是 3 阶）：AI 输出里按类型分的块用
+  /// （`AppCard` / `AppCallout` / `TagChip` 的 `subtle: true`，见 03 第 2.1 节「淡底」）。
+  /// 中性语气的底已经是三层底色里的嵌入层、danger 是不可恢复操作，两者没有更淡的一档，等于 [container]。
+  final Color subtle;
+
+  /// 底色（[container] 或 [subtle]）上的文字和图标（深）。
   final Color onContainer;
 
   /// 强调色：进度、徽章、描边。与 [container] 的对比度 ≥ 3:1。
@@ -82,7 +92,8 @@ class AppToneColors {
   ) {
     return switch (tone) {
       AppTone.neutral => AppToneColors(
-        container: scheme.surfaceContainer,
+        container: colors.inset,
+        subtle: colors.inset,
         onContainer: scheme.onSurface,
         accent: scheme.onSurfaceVariant,
         marker: scheme.surfaceContainerHighest,
@@ -90,6 +101,7 @@ class AppToneColors {
       ),
       AppTone.brand => AppToneColors(
         container: scheme.primaryContainer,
+        subtle: colors.brandSubtle,
         onContainer: scheme.onPrimaryContainer,
         accent: colors.brandFill,
         solid: colors.brandFill,
@@ -100,13 +112,23 @@ class AppToneColors {
       ),
       AppTone.success => AppToneColors(
         container: colors.successContainer,
+        subtle: colors.successSubtle,
         onContainer: colors.onSuccessContainer,
         accent: colors.onSuccessContainer,
         marker: colors.success,
         onMarker: AppPalette.onSuccessMarker,
       ),
+      AppTone.confident => AppToneColors(
+        container: colors.confidentContainer,
+        subtle: colors.confidentSubtle,
+        onContainer: colors.onConfidentContainer,
+        accent: colors.onConfidentContainer,
+        marker: colors.confident,
+        onMarker: AppPalette.onConfidentMarker,
+      ),
       AppTone.hint => AppToneColors(
         container: colors.hintContainer,
+        subtle: colors.hintSubtle,
         onContainer: colors.onHintContainer,
         accent: colors.onHintContainer,
         marker: colors.hint,
@@ -114,6 +136,7 @@ class AppToneColors {
       ),
       AppTone.corrective => AppToneColors(
         container: colors.correctiveContainer,
+        subtle: colors.correctiveSubtle,
         onContainer: colors.onCorrectiveContainer,
         accent: colors.onCorrectiveContainer,
         marker: colors.corrective,
@@ -121,6 +144,7 @@ class AppToneColors {
       ),
       AppTone.summary => AppToneColors(
         container: colors.summaryContainer,
+        subtle: colors.summarySubtle,
         onContainer: colors.onSummaryContainer,
         accent: colors.onSummaryContainer,
         marker: colors.summary,
@@ -128,6 +152,7 @@ class AppToneColors {
       ),
       AppTone.danger => AppToneColors(
         container: scheme.errorContainer,
+        subtle: scheme.errorContainer,
         onContainer: scheme.onErrorContainer,
         accent: scheme.error,
         solid: scheme.error,

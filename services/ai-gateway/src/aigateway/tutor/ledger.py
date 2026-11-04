@@ -62,6 +62,40 @@ class VariantRecord(BaseModel):
     answer_correct: bool | None = None
 
 
+class HelpExposure(BaseModel):
+    step_id: str
+    level: int = Field(ge=1, le=4)
+    variant: bool = False
+    # 只有显式提示/完整解法消耗提示阶梯；普通纠错解释只影响独立性。
+    hint_request: bool = False
+    # sent 是“准备交付，可能已看到”，不是物理屏幕的显示确认。
+    delivery: Literal["sent"] = "sent"
+
+
+class HelpHistory(BaseModel):
+    """不可撤回的帮助暴露。与教学状态分开，按块 ID 幂等；发送前保守持久化。"""
+
+    known: bool = True
+    baseline_hints: int = 0
+    baseline_variant_hints: int = 0
+    blocks: dict[str, HelpExposure] = Field(default_factory=dict)
+
+    def reconcile(self, ledger: Ledger) -> None:
+        main = [e for e in self.blocks.values() if not e.variant]
+        variant = [e for e in self.blocks.values() if e.variant]
+        ledger.hints_used = max(ledger.hints_used, self.baseline_hints + len(main))
+        ledger.max_hint_level = max([ledger.max_hint_level, *(e.level for e in main)])
+        ledger.variant.hints_used = max(
+            ledger.variant.hints_used, self.baseline_variant_hints + len(variant)
+        )
+        ledger.variant.hint_level = max([ledger.variant.hint_level, *(e.level for e in variant)])
+        for exposure in self.blocks.values():
+            if not exposure.hint_request:
+                continue
+            rec = ledger.record(exposure.step_id)
+            rec.hint_level = max(rec.hint_level, exposure.level)
+
+
 class Ledger(BaseModel):
     current: str = ""
     stage: Literal["main", "variant", "done"] = "main"
@@ -70,7 +104,15 @@ class Ledger(BaseModel):
     hints_used: int = Field(default=0, ge=0)
     max_hint_level: int = Field(default=0, ge=0, le=4)
     wrong_attempts: int = Field(default=0, ge=0)
+    # 参考已核验的客观错答，与教学解释/模型参考下的尝试分开；旧状态保守按 0。
+    verified_wrong_attempts: int = Field(default=0, ge=0)
     solved: bool = False
+    # 卡住了怎么办（stuck.py）：连续答错几次（任何一次答对清零）、停下来问过几次、上次问的时候累计答错几次、
+    # 现在摆着的是不是那道询问。旧检查点没有这些字段，按 0 / 否读
+    consecutive_wrong: int = Field(default=0, ge=0)
+    check_ins: int = Field(default=0, ge=0)
+    wrong_at_check_in: int = Field(default=0, ge=0)
+    checkin: bool = False
     variant: VariantRecord = Field(default_factory=VariantRecord)
     turn_counter: int = Field(default=0, ge=0)
     block_counter: int = Field(default=0, ge=0)
@@ -125,7 +167,7 @@ class Ledger(BaseModel):
         if rec.shown_at is None:
             rec.shown_at = now
 
-    def answered(self, step: ScriptStep, verdict: Verdict) -> None:
+    def answered(self, step: ScriptStep, verdict: Verdict, *, objective: bool = False) -> None:
         """记一次作答的判定。部分正确按没做对记；没把握不记。"""
         if verdict == "unsure":
             return
@@ -146,10 +188,13 @@ class Ledger(BaseModel):
             return
         if verdict == "correct":
             rec.passed = True
+            self.consecutive_wrong = 0
             return
         rec.attempts += 1
         rec.since_hint += 1
         self.wrong_attempts += 1
+        self.verified_wrong_attempts += int(objective)
+        self.consecutive_wrong += 1
 
     def grant_hint(self, policy: HintPolicy, now: datetime) -> HintState:
         """学生要提示：按规则能给就给下一级并记账；返回给之前的状态（available 为假就是不给）。"""
@@ -168,19 +213,32 @@ class Ledger(BaseModel):
             self.max_hint_level = max(self.max_hint_level, rec.hint_level)
         return state
 
-    def assisted(self) -> None:
-        """这一轮真的给了 L1 级的帮助（讲解送达、或换成了另一个更小的问题）：记一次帮助。"""
-        rec = self.record(self.current)
-        rec.hint_level = max(1, rec.hint_level)
-        self.max_hint_level = max(1, self.max_hint_level)
-        self.hints_used += 1
-
-    def entry(self, *, incorrect: bool, hints: int) -> None:
+    def entry(self, *, incorrect: bool, hints: int, objective: bool = False) -> None:
         """练习入口带来的作答与已用提示。"""
         if incorrect:
+            self.verified_wrong_attempts += int(objective)
             self.wrong_attempts += 1
-        self.hints_used += hints
+            self.consecutive_wrong += 1
+        self.hints_used = max(self.hints_used, hints)
         self.max_hint_level = max(self.max_hint_level, min(hints, 4))
+
+    def begin_check_in(self) -> None:
+        """摆出“卡住了”的询问：记一次，并记下现在累计答错几次（之后要再答错这么多次才会再问）。"""
+        self.checkin = True
+        self.check_ins += 1
+        self.wrong_at_check_in = self.wrong_attempts
+
+    def resume(self) -> None:
+        """学生没有选询问的选项，而是继续做：询问到此为止，现在这一问照旧。"""
+        self.checkin = False
+
+    def grant_full_solution(self, step_id: str) -> None:
+        """学生在询问里选了看完整讲解：直接给这一问的第 4 级提示（解锁条件由询问的选项把关）。"""
+        rec = self.record(step_id)
+        rec.hint_level = 4
+        rec.since_hint = 0
+        self.hints_used += 1
+        self.max_hint_level = 4
 
     def solve(self) -> None:
         self.solved = True
@@ -212,6 +270,11 @@ class Ledger(BaseModel):
     def struggled(self) -> bool:
         return self.wrong_attempts > 0 or self.max_hint_level >= 3
 
+    def counts_as_evidence(self, uncertain: bool) -> bool:
+        """这次讲题能不能当学情的客观证据：备课有把握，并且解出了、或答错过。
+        没解出来又一次都没答错的（比如还没开始就走了）说明不了什么。"""
+        return not uncertain and (self.solved or self.verified_wrong_attempts > 0)
+
     def outcome(
         self,
         script: TutorScript,
@@ -222,20 +285,23 @@ class Ledger(BaseModel):
         focus_skill: str | None = None,
     ) -> SessionOutcome:
         summary = script.summary
+        result_struggled = self.verified_wrong_attempts > 0 or self.max_hint_level >= 3
         return SessionOutcome(
             solved=self.solved,
-            evidence_eligible=self.solved and not script.uncertain,
+            evidence_eligible=self.counts_as_evidence(not script.answers_trusted),
+            answer_status=script.assessment.status,
+            answer_source=script.assessment.source,
             hints_used=self.hints_used,
             max_hint_level=self.max_hint_level,
-            wrong_attempts=self.wrong_attempts,
+            wrong_attempts=self.verified_wrong_attempts,
             variant_correct=self.variant.correct,
             final_answer=summary.final_answer,
             method_points=summary.points,
             knowledge_point_ids=problem.knowledge_point_ids or script.knowledge_point_ids,
             variant_outcome=self._variant_outcome(script),
-            suggested_error_cause=error_cause if self.struggled else None,
-            diagnosis=diagnosis if self.struggled else None,
-            focus_skill=focus_skill if self.struggled else None,
+            suggested_error_cause=error_cause if result_struggled else None,
+            diagnosis=diagnosis if result_struggled else None,
+            focus_skill=focus_skill if result_struggled else None,
         )
 
     def _variant_outcome(self, script: TutorScript) -> VariantOutcome | None:
@@ -266,5 +332,6 @@ class Ledger(BaseModel):
             wrong_attempts=self.variant.attempts,
             final_answer=label,
             method_points=methods or script.summary.points,
-            evidence_eligible=not script.uncertain,
+            evidence_eligible=script.variant_assessment.eligible,
+            answer_status=script.variant_assessment.status,
         )

@@ -1326,7 +1326,7 @@ class _Placeholder extends StatelessWidget {
               ),
               if (onSample != null) ...[
                 const SizedBox(height: AppSpacing.m),
-                AppButton.outline(
+                AppButton.secondary(
                   onPressed: onSample,
                   icon: AppIcons.ai,
                   label: l10n.captureUseSample,

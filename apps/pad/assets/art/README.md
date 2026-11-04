@@ -27,3 +27,18 @@
 | `backdrop/hub.png` | 用户附件 9a59e815-99d2-4af0-baf0-9a3f3b5742c0 原图，逐字节复制，保留原色 | 2026-10-26 |
 
 五个枢纽页共用这一张背景，固定在翻页容器外；等比 cover 裁切，无染色和压暗遮罩。
+
+## 学生头像（2026-10-29）
+
+当前仅使用用户提供的两张原始 PNG，逐字节复制，保留透明通道；供首页、我的、首次引导和修改档案共用。之前生成的四款已由这两张替换，旧头像选择按男生 / 女生映射。
+
+| 文件 | 来源 / 作者 | 日期 |
+|---|---|---|
+| `student/boy.png` | 用户附件 eb12b6cc-48d4-4f28-9b2f-dd0a25e4a5c6，男生 | 2026-10-29 |
+| `student/girl.png` | 用户附件 5bc18447-06c1-4a4d-b47c-abb776b3a517，女生 | 2026-10-29 |
+
+### 2026-11-03 板书参考图资源
+
+- `backdrop/explain-desk.png`：2026-11-04 替换为用户附件 `693bfebf-07db-458f-9113-fbbb4fb60dbf` 的暖色桌面背景（1672×941），原文件逐字节复制，原蓝色桌面图已从应用资源中替换移除。用于讲解页全屏背景，SHA-256：`e5fc8ea2f6c4f42d1fe74b855dcf8c01c995ec641d9e82c83d267814ff3f389d`。
+- `explain-pencil.png`：从用户参考图的书写笔尖提取方向生成的透明栅格素材，生成与参考来源见 `artifacts/board-reference-20261103/asset-provenance.md`；不是背景替代图。
+- 解析正文采用随 App 打包的 LXGW WenKai Lite v1.530 原版常规字重，字体在 `assets/fonts/LXGWWenKaiLite-Regular.ttf`，OFL 许可证同目录保留。不改变全局字体。

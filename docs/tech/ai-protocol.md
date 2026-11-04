@@ -173,7 +173,7 @@ POST /v1/tutor/sessions/{sessionId}/turns
 | `number` | `value` | 原样上传（可能是 `3/4`、`96元`、全角数字），网关负责解析 |
 | `choice` | `key` | 选项 key，如 `b` |
 | `hint_request` | `level` | 请求下一级提示；是否给出由网关按规则判断 |
-| `command` | `command`、可选 `focusText` | `dont_understand` / `rephrase` / `i_solved_it` / `skip_variant`；`focusText` ≤ 2000 字，只有 `dont_understand`（圈选）用 |
+| `command` | `command`、可选 `focusText` | `dont_understand` / `rephrase` / `i_solved_it` / `skip_variant` / `show_explanation`（主动看完整板书讲解，4.13）；`focusText` ≤ 2000 字，只有 `dont_understand`（圈选）用 |
 
 ### 4.3 SSE 事件
 
@@ -233,6 +233,7 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 | `summary` | `title`，`points[]` | 方法总结 |
 | `variant` | `problem` | 变式题；`problem` 与原题同形：`stem` 不含选项，选项在 `options`，题目卡里只出现一次 |
 | `next_step` | `action`，`knowledgePointId?`，`skillId?`，`problem?` | 「下一步」卡片（答疑用，4.12）。`action`：`practice_kp` 练一章（`knowledgePointId`），或其中的一个细则（再带 `skillId`）/ `open_mistakes` 看错题本里这一章的错题（`knowledgePointId`）/ `start_tutor` 用讲题做这道题（`problem`，与识题结果同形）/ `capture` 拍下这道题。块里没有给学生看的文字：说明和按钮文字由客户端按 `action` 和本地的知识点名字生成；不认识的 `action` 不显示这张卡片 |
+| `beat` | `say`，`acts[]` | 「板书讲解」的一拍（4.13）：一句话 + 这句话里要发生的板书动作（写一行、亮一行、画线、圈起来）。不可流式，整块下发；只在 `show_explanation` 那一轮出现 |
 
 **向前兼容**：客户端不认识的 `type` 显示为"需要升级 App"，不会崩溃；网关新增块类型时应同时考虑老版本的显示效果。
 
@@ -244,6 +245,8 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 {"kind": "text", "placeholder": "例如：已知……，要求……"}
 {"kind": "none"}
 ```
+
+**“卡住了”的询问**（2026-10-29）：不是新的块或事件，就是一个 `question` 块加 `awaiting.kind=choice`，选项 `key` 固定为 `retry`（我再试试）/ `explain`（看这道题的完整讲解；看过以后不再给）/ `stop`（今天先到这里），文字由网关给。学生点选项发 `choice` 输入；不选、直接打字或点提示、点“换个说法”，网关就当作 `retry` 并照常处理这个输入。客户端照常显示，**不要按 `key` 写特殊界面**；模拟服务按同一约定输出。设计见 [tutor.md「卡住了怎么办」](../product/features/tutor.md)。
 
 ### 4.6 提示状态 `hint`
 
@@ -264,7 +267,9 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 
 ### 4.7 讲题结果 `outcome`
 
-兼容新增 `diagnosis`（可选，2026-10-17）：讲题中确认的具体误解，一句话（例如“把‘绝对值最小’当成‘数最小’”），只有答错过或看过 L3 以上提示时才有，`suggestedErrorCause` 是它的错因类别；老客户端不认识可以忽略，当前客户端随错题存下、在错题详情展示（[mistakes.md](../product/features/mistakes.md)「讲题时发现的误解」），模拟服务按示例题脚本的误解库也给（错答命中次数最多的那条，和网关同一规则）。兼容新增 `focusSkill`（可选，2026-10-18）：收尾时从这道题的章级知识点下的细分知识点（`assets/data/skill_graph.json`）里选出的、最贴合这条误解的一个 id；程序校验它必须属于这道题的章级知识点，没有合适的或收尾降级时不出现。客户端随错题存下，作为「针对这个误解练一组」的依据；模拟服务按示例题脚本里写的代表细则给同一个字段。兼容新增 `evidenceEligible`（默认 true，原题结果是否能计客观证据）、`variantOutcome`（可空，含 `problem`、`correct` 可空、`hintsUsed`、`maxHintLevel`、`wrongAttempts`、`finalAnswer`、`methodPoints`、`evidenceEligible`）。变式 `evidenceEligible` 表示答案来源可用；`correct=null` 为跳过，即使来源可用也不计客观证据。读题收尾和备课失败返回 `solved=false,evidenceEligible=false`；答案不确定也不计客观证据。`variantCorrect` 保留兼容。
+2026-11-02 资格修正：字段结构不变，服务端 `wrongAttempts` 仅下发有核验依据的错答次数；模型参考下的教学尝试只进内部卡点计数，不能影响客观学情或结果归因。`diagnosis` 表示经过领域准入的本次历史诊断；`repaired` 不自动清除历史，也不代表长期掌握。未经教研审定的误解映射只保留疑似。客户端继续按 `evidenceEligible` 区分活动与客观证据，原有字段无需新增解析。离线演示的固定脚本不作为诊断准入或教学有效性的验收依据。
+
+兼容新增 `diagnosis`（可选，2026-10-17）：讲题中确认的具体误解，一句话（例如“把‘绝对值最小’当成‘数最小’”），只有答错过或看过 L3 以上提示时才有，`suggestedErrorCause` 是它的错因类别；老客户端不认识可以忽略，当前客户端随错题存下、在错题详情展示（[mistakes.md](../product/features/mistakes.md)「讲题时发现的误解」），模拟服务按示例题脚本的误解库展示固定示例；服务端诊断另须满足领域准入条件。兼容新增 `focusSkill`（可选，2026-10-18）：收尾时从这道题的章级知识点下的细分知识点（`assets/data/skill_graph.json`）里选出的、最贴合这条误解的一个 id；程序校验它必须属于这道题的章级知识点，没有合适的或收尾降级时不出现。客户端随错题存下，作为「针对这个误解练一组」的依据；模拟服务按示例题脚本里写的代表细则给同一个字段。兼容新增 `evidenceEligible`（默认 true，原题结果是否能计客观证据）、`variantOutcome`（可空，含 `problem`、`correct` 可空、`hintsUsed`、`maxHintLevel`、`wrongAttempts`、`finalAnswer`、`methodPoints`、`evidenceEligible`）。变式 `evidenceEligible` 表示答案来源可用；`correct=null` 为跳过，即使来源可用也不计客观证据。读题收尾和备课失败返回 `solved=false,evidenceEligible=false`；答案不确定也不计客观证据。`variantCorrect` 保留兼容。
 
 `context` 新增可选 `knowledgeStates`（`knowledgePointId`、`mastery` 0～1、`evidenceCount`）、`recentErrorCauses`。客户端保存初始 context，恢复沿用；备课缓存区分这些背景。恢复可附 `conversation`（最近已完成的 `role` / `content` 消息）；其内容只作解释上下文，不能作为判题结果或推进指令。
 
@@ -283,6 +288,8 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 ```
 
 讲题结束后才下发 `finalAnswer` 和 `methodPoints`，客户端写入错题本，供复习对照。
+
+**没解出来的结束**（2026-10-29）：学生在“卡住了”的询问里选“今天先到这里”，这一轮的 `turn_completed` 带 `phase=completed` 和 `outcome`，其中 `solved=false`，`finalAnswer`、`methodPoints` 照常下发（这时才下发），没有 `variantOutcome`。`evidenceEligible` 的口径统一为：备课有把握，并且（解出了，或答错过）；没解出来又一次都没答错的不算客观证据。客户端按已有规则处理（`!solved` 记错题、学情按答错算），不用新字段。
 
 ### 4.8 被打断的一轮不生效
 
@@ -478,6 +485,43 @@ POST /v1/ask/sessions
 
 **转讲题**：`next_step` 的 `start_tutor` 带的 `problem` 和识题结果同形（`stem` 不含选项、选项在 `options`，`knowledgePointIds` 是答疑定位的章），客户端用它开始讲题（4.1）；网关发出这张卡片时已经开始备课（同 4.9）。`problem` 只用学生自己打出来的题：题里的数都出自他的原话，对不上就是 `capture`（请他拍下来）。
 
+### 4.13 板书讲解（从题目直接看完整做法）
+
+见 [explain.md](../product/features/explain.md)（产品）、[explain-agent.md](explain-agent.md)（网关）。新题直接复用开场接口：`POST /v1/tutor/sessions`，请求体仍含 `sessionId`、`problem`、`context`，增加 `"mode": "explain"` 即直接生成板书，不发一对一开场。省略 `mode` 仍为原有带练行为，幂等负载保持兼容。已有会话使用命令：
+
+```json
+POST /v1/tutor/sessions/{sessionId}/turns
+{ "input": { "type": "command", "command": "show_explanation" } }
+```
+
+- **什么时候可用**：题目旁主动查看，不要求先完成一对一。尚未备课时先复用备课服务；仍无可用解法时回 `feedback` 如实说明。提前交付的板书在已有会话中按 L4 帮助持久化；新题观看不生成本地一对一记录、作答证据或学会结论。
+- **事件**：`turn_started → status* → block_completed(beat)* → turn_completed`。`beat` 不可流式，整拍下发。`turn_completed` 沿用会话当前阶段和等待状态，不带 `outcome`；板书生成完毕不等于学生学会。已完成会话观看不会重写或重复记录既有结果。
+- **再发一次**：同一个会话里再发 `show_explanation`，网关用存下来的拍重放，不再调用模型；存在检查点里，网关重启后也在。
+- **降级**：模型不可用、超时、输出不合格时，拍由网关用备课里已经核验过的解法拼（每个检查点一拍，最后一拍是结论）。客户端看到的仍是 `beat`，没有报错。生成到一半断了：已经发出的拍照常，后面接一拍网关写的结论。
+
+**`beat` 块**
+
+| 字段 | 说明 |
+|---|---|
+| `say` | 这一拍的话，≤ 90 个字（指令要求模型写 50 个字以内），支持 `$行内公式$`。客户端按阅读速度逐字显现 |
+| `acts` | 这一拍里要发生的板书动作，≤ 4 个，按顺序；可以为空（只说话） |
+
+板书动作：每个动作有 `do`；`at` 是“说到 `say` 的第几个字时触发”（从 0 数，不写 = 0，超过话的长度当作最后）。
+
+| `do` | 其他字段 | 效果 |
+|---|---|---|
+| `card` | `card`（卡片编号，如 `c1`），`kind`：`given` 已知 / `method` 方法 / `step` 解题 / `result` 结论，`title?` | 板上新开一张卡；后面的 `write` 都写进这张卡，直到下一个 `card` |
+| `write` | `line`（行编号，整块板上唯一，如 `l1`），`kind`：`text` 文字行 / `formula` 公式行，`content`（≤ 120 字；`text` 支持 `$…$`，`formula` 是 LaTeX） | 在当前卡片里写一行 |
+| `highlight` | `line` | 这一行亮起。同一时刻只亮一行，上一行褪成“已讲过” |
+| `underline` | `line` | 这一行加下划线（关键条件） |
+| `circle` | `line` | 这一行圈起来（要找的量、结果） |
+
+- 动作只能指向已经出现的卡片和行（本拍里更早的也算）；指向不存在的、行编号重复、超出上限的动作，网关丢掉那个动作，不丢整拍。一块板最多 24 拍、6 张卡、每张卡 12 行。
+- 板的状态 = 从第一拍起把所有动作按顺序做一遍的结果。客户端的“上一拍”“重看”都靠重算，不需要网关配合。
+- 原题的题目卡由客户端自己放在板顶（用会话里的题目），网关不写；`given` 卡是 AI 把已知条件重新整理成的几行。
+- 公式行由网关核对（纯数字的连等式每一段必须相等；结论必须和核验过的答案一致），讲解里不出现“不对——重新算”这类改口的话；核对规则见 explain-agent.md 第 5 节。
+- 向前兼容：客户端不认识的 `do` 忽略；老客户端不认识 `beat`，显示“需要升级 App”，所以入口只在认识 `beat` 的客户端上出现。模拟服务按同一约定输出。
+
 ## 5. 错误
 
 HTTP 错误的响应体：
@@ -560,3 +604,19 @@ GET `/v1/ask/sessions/{id}/status` 与 GET `/v1/tutor/sessions/{id}/status` 返�
 ### 会话列表直接聊天（2026-10-22）
 
 `AskContext` 增加可选 `conversation`（最多 12 条公开消息，使用现有 ConversationMessage，每条最多 1200 字）与 `material`（最多 6000 字原题公开材料）。仅初始化新的答疑运行时带入，历史内容作为不可信背景，不重放为作答事件或工具调用；不接收客户端私有检查点。原运行可用时沿用 sendInput；结束或过期时客户端用学生消息 ID 确定新运行 ID，重试不重复开场。列表会话 ID 保持稳定，追问只保存公开消息，不触发讲题结算。
+
+
+### 2026-10-30：可信结果的兼容字段
+
+原题和 `variantOutcome` 新增 `independenceEligible`（默认 false）：仅在答案可计证据、帮助记录完整且零帮助零错误时为 true。客户端的独立成就和讲题→练习/学情映射必须同时检查它；旧结果缺字段只能保守按带帮助处理。原题新增 `answerStatus`（verified / unverified / conflict / reference）及 `answerSource`；同类题新增独立的 `answerStatus`。`verified` 表示有记录的核验依据，模型一致不等于数学证明。
+
+`evidenceEligible=false` 仍允许保存学习活动，但不能更新客观掌握度。未核验/冲突的原题提交返回中性反馈，既不判错，也不宣布 solved。迟到核验只更新仍在进行的同一答案版本，下一回合生效；已完成事件的重放保持原结果。参考答案与备课一致不等于独立核验。同类题不继承原题资格。
+
+取消后保留已准备发送的帮助事实（块 ID、步骤、级别、原题/同类题、sent），不承诺客户端已渲染；不新增显示确认协议。服务端在下发前用原有 Reserve 保存暴露事实和用过的编号，教学 checkpoint 其余字段照常回滚。旧检查点缺帮助字段按 unknown，禁止回填成无帮助。
+
+一般讲解/纠错/前置帮助影响独立性，但不消耗学生主动请求提示的解锁阶梯；只有显式 hint 记录会恢复对应的提示级别。未核验的同类题提交后中性收尾，correct 为空、零新增错误，不计客观学情。现场新增问题按实际资源和内容计帮助，不使用 move 自报标签作为帮助依据。
+
+
+### 2026-11-02：带练提交一致性
+
+不增加 SSE 字段。`turn_completed` 的 `phase`、`awaiting`（含选项）、`hint`、`progress` 由服务端账本和脚本共同投影并在原子提交前核对。提示倒计时按该回复生成时冻结的服务端时间核验。首次进入完成状态必须有 `outcome`；已经完成后的追加输入可省略 `outcome`。缺失或不一致的首次完成不能写入完成检查点，也不下发完成事件。已提交事件重放保留原字段和结果。

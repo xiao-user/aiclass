@@ -62,7 +62,7 @@ class NextStepBlock extends ConsumerWidget {
       case QuotaStep(:final limit):
         return HubHeroBlock(
           art: const HubIllustration(asset: HubAssets.practice),
-          hue: HubHue.emerald,
+          hue: HubHue.green,
           caption: l10n.homeNextStepTitle,
           title: l10n.practiceQuotaTitle(limit),
           body: l10n.hubQuotaBody,
@@ -189,7 +189,7 @@ class ChaptersBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return HubBlock(
-      hue: HubHue.cyan,
+      hue: HubHue.mint,
       icon: AppIcons.knowledge,
       title: l10n.practiceChaptersBlockTitle,
       onTap: onOpen,

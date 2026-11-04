@@ -71,6 +71,7 @@ void main() {
         hint: HintState(),
         outcome: SessionOutcome(
           solved: true,
+          independenceEligible: true,
           hintsUsed: 0,
           maxHintLevel: 0,
           wrongAttempts: 0,

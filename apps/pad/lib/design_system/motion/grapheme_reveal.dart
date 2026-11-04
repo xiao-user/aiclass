@@ -258,7 +258,7 @@ class _GraphemeRevealTextState extends State<GraphemeRevealText>
         continue;
       }
       final resolved = inherited.merge(leaf.style);
-      final color = resolved.color ?? const Color(0xFF000000);
+      final color = resolved.color ?? AppPalette.black;
       var plain = StringBuffer();
       void flush() {
         if (plain.isEmpty) return;

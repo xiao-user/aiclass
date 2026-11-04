@@ -39,7 +39,7 @@ List<String> _shapeViolations(String path, String code) {
   if (path.startsWith(_foruiAdapters)) return const [];
   const hint =
       '圆角面一律是超椭圆：画底用 ShapeDecoration(shape: AppShapes.card …)，裁内容用 '
-      'ClipRSuperellipse(borderRadius: AppRadii.card …)，描边放进形状 AppShapes.of(radius, side: …)；'
+      'ClipRSuperellipse(borderRadius: AppRadii.card …)，不描边（03 第 2.7 节）；'
       '胶囊 AppShapes.pill 和圆 CircleBorder 不受限';
   final found = <String>[];
   for (final m in RegExp(
@@ -117,7 +117,50 @@ List<String> _perfViolations(String path, String code) {
   return found;
 }
 
+/// 内容本身的线——不是"用线分层级"，所以可以画（03 第 2.7 节的例外 2）：
+/// 取景界面的快门圆环、整页识别里每道题的框、四边形编辑的拖动手柄、函数图的坐标框、
+/// 题目里数据表的表格线。别的地方要分层级，用间距和块。
+const _contentLines = {
+  'lib/features/capture/presentation/camera_capture_page.dart',
+  'lib/features/capture/presentation/widgets/page_regions_view.dart',
+  'lib/features/capture/presentation/widgets/quad_editor.dart',
+  'lib/features/tutor/presentation/widgets/function_plot_view.dart',
+  'lib/shared/widgets/problem_table_view.dart',
+};
+
+/// 不描边的组件（03 第 2.7 节）：这些设计系统组件的文件里不能再出现描边 / 分隔线。
+/// 焦点环和选中指示环在别的文件里（输入框的焦点环在 AppTextField 的样式里、头像 / 笔色 / 徽章的选中圈）。
+const _borderlessComponents = [
+  'lib/design_system/widgets/app_card.dart',
+  'lib/design_system/widgets/app_chip.dart',
+  'lib/design_system/widgets/app_segmented.dart',
+  'lib/design_system/widgets/app_list.dart',
+  'lib/design_system/widgets/choice_tile.dart',
+  'lib/design_system/widgets/option_tile.dart',
+  'lib/design_system/widgets/pin_pad.dart',
+  'lib/design_system/widgets/app_floating_panel.dart',
+  'lib/design_system/widgets/app_toast.dart',
+  'lib/design_system/widgets/tutor_composer.dart',
+  'lib/design_system/layout/action_bar.dart',
+  'lib/design_system/layout/study_layout.dart',
+];
+
+const _lineHint =
+    '层级用块和间距，不用线（03 第 2.7 节）：相邻的东西靠间距分开，需要"装起来"的放进 AppCard；'
+    '选中靠底色加对勾，出错靠纠正浅底加文字。内容本身的线（表格线、函数图、取景框）登记在 _contentLines 里并写明理由';
+
+final _lineRe = RegExp(
+  r'\bBorderSide\(|\bBorder\.all\(|\bBorder\(|\bTableBorder\b|\bAppDivider\b|\bFDivider\b|'
+  r'\b(?:Vertical)?Divider\(|\bTextDecoration\.underline\b',
+);
+
 final _rules = <_Rule>[
+  _Rule('页面里画了线（描边 / 分隔线 / 下划线）', _lineRe, _lineHint, allowed: _contentLines),
+  _Rule(
+    '描边按钮',
+    RegExp(r'\bAppButton\.outline\b|\bAppButtonKind\.outlined\b'),
+    '设计系统没有描边按钮：并列的备选用 AppButton.secondary，更轻的用 AppButton.text（03 第 3.1 节）',
+  ),
   _Rule(
     '引入了 Material / Cupertino / forui',
     RegExp(
@@ -347,6 +390,34 @@ void main() {
     }
   });
 
+  test('不描边的设计系统组件里没有线（描边 / 分隔线 / 带描边的形状）', () {
+    final found = <String>[];
+    final existing = _sources().map(_relative).toSet();
+    for (final path in _borderlessComponents) {
+      expect(existing, contains(path), reason: '清单里的 $path 不存在');
+      final code = _stripComments(File(path).readAsStringSync());
+      for (final m in RegExp(
+        '${_lineRe.pattern}|\\bAppShapes\\.withSide\\(|\\bside\\s*:',
+      ).allMatches(code)) {
+        found.add('$path:${_lineOf(code, m.start)}  ${m.group(0)}');
+      }
+    }
+    expect(
+      found,
+      isEmpty,
+      reason:
+          '\n${found.join('\n')}\n\n$_lineHint\n'
+          '焦点环、选中指示环、内容本身的线不在这些文件里；确实要例外，先想是不是该补令牌或组件。',
+    );
+  });
+
+  test('设计系统里没有 AppDivider 和描边按钮了', () {
+    final all = _sources().map((f) => f.readAsStringSync()).join('\n');
+    expect(all, isNot(contains('class AppDivider')));
+    expect(all, isNot(contains('AppButtonKind { filled, tonal, outlined')));
+    expect(all, isNot(contains('AppButton.outline(')));
+  });
+
   test('性能守卫管的目录都真实存在', () {
     for (final scope in _perfScopes) {
       expect(Directory(scope).existsSync(), isTrue, reason: scope);
@@ -492,6 +563,20 @@ void main() {
       '圆弧圆角的形状': 'RoundedRectangleBorder(borderRadius: AppRadii.card)',
       '圆弧圆角的底': 'BoxDecoration(color: c, borderRadius: AppRadii.control)',
       '圆弧圆角的底（多行）': 'BoxDecoration(\n  color: c,\n  border: Border.all(color: d),\n  borderRadius: AppRadii.control,\n)',
+      '描边 BorderSide':
+          'ShapeDecoration(shape: AppShapes.of(r, side: BorderSide(color: c)))',
+      '描边 Border.all':
+          'BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c))',
+      '单边线 Border(top)':
+          'BoxDecoration(border: Border(top: BorderSide(color: c)))',
+      '表格线 TableBorder': 'Table(border: TableBorder.all(color: c))',
+      '分隔线 AppDivider': 'const AppDivider()',
+      '分隔线 FDivider': 'FDivider(axis: Axis.horizontal)',
+      '分隔线 Divider': 'Divider(height: 1)',
+      '竖分隔线 VerticalDivider': 'const VerticalDivider()',
+      '下划线': 'TextStyle(decoration: TextDecoration.underline)',
+      '描边按钮 outline': "AppButton.outline(label: 'x', onPressed: () {})",
+      '描边按钮 kind': 'AppButton(kind: AppButtonKind.outlined, label: "x")',
     };
     for (final entry in bad.entries) {
       test(entry.key, () {
@@ -529,8 +614,9 @@ void main() {
       '带 App 前缀的名字不会误报': 'AppFilledButtonStyle, IconButtonTheme',
       '超椭圆的裁剪': 'ClipRSuperellipse(borderRadius: AppRadii.card, child: a)',
       '形状的底': 'ShapeDecoration(color: c, shape: AppShapes.card)',
-      '带描边的超椭圆':
-          'ShapeDecoration(shape: AppShapes.of(AppRadii.control, side: s))',
+      '没有描边的超椭圆': 'ShapeDecoration(shape: AppShapes.of(AppRadii.control))',
+      '无描边的形状参数': 'StadiumBorder(side: BorderSide.none)',
+      '名字里带 Border 的形状不算线': 'CircleBorder(), SuperellipseInputBorder(a: b)',
       '圆形的 BoxDecoration': 'BoxDecoration(color: c, shape: BoxShape.circle)',
       '只有渐变的 BoxDecoration': 'BoxDecoration(gradient: g)',
     };
@@ -543,6 +629,28 @@ void main() {
         );
       });
     }
+
+    test('内容本身的线登记在 _contentLines 里，而且只豁免"线"这一条', () {
+      for (final path in _contentLines) {
+        expect(
+          findViolations(path, 'BorderSide(color: c); TableBorder.all()'),
+          isEmpty,
+          reason: path,
+        );
+        expect(
+          findViolations(path, "AppButton.outline(label: 'x')"),
+          isNotEmpty,
+          reason: '$path 里的描边按钮不在豁免内',
+        );
+      }
+    });
+
+    test('页面里画线的报告说明了该怎么办', () {
+      final v = findViolations(page, '\n\nconst AppDivider()');
+      expect(v.single, contains('$page:3'));
+      expect(v.single, contains('间距'));
+      expect(v.single, contains('AppCard'));
+    });
 
     test('注释里提到的名字不算', () {
       const source = '''

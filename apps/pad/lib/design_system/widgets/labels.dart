@@ -7,17 +7,22 @@ import '../hub/hub_block_scope.dart';
 import '../tokens.dart';
 
 /// 小标签：知识点、错因、状态等。按 [tone] 着色，默认中性灰。
+///
+/// [subtle] 为 true 时底色用语气的淡底（Radix 2 阶，03 第 2.1 节「淡底」）：
+/// 诊断里的错因 / 状态标签、讲题结束卡的标签用它；图标和文字不变。
 class TagChip extends StatelessWidget {
   const TagChip({
     super.key,
     required this.label,
     this.icon,
     this.tone = AppTone.neutral,
+    this.subtle = false,
   });
 
   final String label;
   final IconData? icon;
   final AppTone tone;
+  final bool subtle;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +37,11 @@ class TagChip extends StatelessWidget {
       variant: FBadgeVariant.secondary,
       style: FBadgeStyleDelta.delta(
         decoration: DecorationDelta.shapeDelta(
-          color: onColor ? HubPalette.glassFill : colors.container,
+          color: onColor
+              ? HubPalette.glassFill
+              : subtle
+              ? colors.subtle
+              : colors.container,
           shape: AppShapes.pill,
         ),
       ),

@@ -47,7 +47,6 @@ class MistakeBookPage extends ConsumerWidget {
       title: Text(
         subject == null ? l10n.mistakesHubAll : l10n.subjectLabel(subject!),
       ),
-      backgroundColor: context.colors.surfaceContainerLow,
       body: body,
     );
   }
@@ -131,7 +130,6 @@ class _MistakeListState extends ConsumerState<_MistakeList> {
                     ),
                     child: Align(
                       child: AppSegmented<bool>(
-                        quiet: true,
                         segments: [
                           AppSegment(value: false, label: l10n.mistakesHubAll),
                           AppSegment(
@@ -250,7 +248,6 @@ class _DueBanner extends StatelessWidget {
         AppSpacing.s,
       ),
       child: AppCard(
-        flat: true,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.l,
           vertical: AppSpacing.m,
@@ -313,7 +310,6 @@ class _FilterBar extends ConsumerWidget {
             value: subject,
             triggerBuilder: (context, label, onTap) => AppTouchHeight(
               child: AppChip(
-                flat: true,
                 label: label,
                 onPressed: onTap,
                 trailing: const Icon(AppIcons.expandMore, size: AppIconSizes.s),
@@ -340,7 +336,6 @@ class _FilterBar extends ConsumerWidget {
             (MistakeStatusFilter.mastered, l10n.mistakesFilterMastered),
           ])
             AppChip(
-              flat: true,
               label: l10n.mistakesFilterWithCount(label, countOf(status)),
               selected: filter.status == status,
               onPressed: () =>
@@ -356,7 +351,6 @@ class _FilterBar extends ConsumerWidget {
                 AppMenuItem(value: cause, label: l10n.errorCauseLabel(cause)),
             ],
             child: AppChip(
-              flat: true,
               icon: AppIcons.thinking,
               label: filter.cause == null
                   ? l10n.mistakesFilterCause
@@ -378,7 +372,6 @@ class _FilterBar extends ConsumerWidget {
                   AppMenuItem(value: id, label: catalog?.nameOf(id) ?? id),
               ],
               child: AppChip(
-                flat: true,
                 icon: AppIcons.knowledge,
                 label: filter.knowledgePointId == null
                     ? l10n.mistakesFilterKnowledge
@@ -415,7 +408,6 @@ class MistakeListTile extends ConsumerWidget {
     final catalog = ref.watch(knowledgeCatalogProvider).value;
     final now = ref.watch(clockProvider).now();
     return AppCard(
-      flat: true,
       onTap: onTap,
       selected: selected,
       child: Column(
@@ -437,12 +429,14 @@ class MistakeListTile extends ConsumerWidget {
                 TagChip(
                   label: l10n.errorCauseLabel(entry.errorCause!),
                   tone: AppTone.corrective,
+                  subtle: true,
                 ),
               if (entry.status == MistakeStatus.mastered)
                 TagChip(
                   label: l10n.mistakesStatusMastered,
                   icon: AppIcons.check,
                   tone: AppTone.success,
+                  subtle: true,
                 )
               else
                 TagChip(
@@ -451,6 +445,7 @@ class MistakeListTile extends ConsumerWidget {
                       : l10n.dueLabel(entry.review.dueAt, now),
                   icon: AppIcons.review,
                   tone: entry.isDue(now) ? AppTone.hint : AppTone.neutral,
+                  subtle: true,
                 ),
             ],
           ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'tokens/palette.dart';
+import 'tokens/radix_colors.dart';
 
 /// Material ColorScheme 之外的语义颜色：学习反馈（对、提示、还差一点、总结）、
 /// 纸张与笔迹、对话气泡、AI 标识、遮罩。
@@ -18,6 +19,9 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.brandFill,
     required this.onBrandFill,
     required this.brandEdge,
+    required this.confident,
+    required this.confidentContainer,
+    required this.onConfidentContainer,
     required this.success,
     required this.successContainer,
     required this.onSuccessContainer,
@@ -30,6 +34,12 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.summary,
     required this.summaryContainer,
     required this.onSummaryContainer,
+    required this.brandSubtle,
+    required this.confidentSubtle,
+    required this.successSubtle,
+    required this.hintSubtle,
+    required this.correctiveSubtle,
+    required this.summarySubtle,
     required this.paper,
     required this.paperLine,
     required this.scratchPaper,
@@ -40,15 +50,23 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.onStudentBubble,
     required this.aiBadge,
     required this.scrim,
+    required this.canvas,
+    required this.block,
+    required this.inset,
   });
 
   /// 全透明（给原生控件设置背景用），不是一个"颜色决定"。
-  static const Color transparent = Color(0x00000000);
+  static const Color transparent = AppPalette.transparent;
 
-  /// 品牌鲜亮填充与其文字、底边；可读描边蓝由 ColorScheme.primary 提供。
+  /// 品牌鲜亮填充与其文字、底边；正文蓝由 onPrimaryContainer 提供。
   final Color brandFill;
   final Color onBrandFill;
   final Color brandEdge;
+
+  /// 有把握：与知识图谱共用 Mint 色系。
+  final Color confident;
+  final Color confidentContainer;
+  final Color onConfidentContainer;
 
   /// 做对了、独立完成、已掌握。
   final Color success;
@@ -70,6 +88,18 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color summaryContainer;
   final Color onSummaryContainer;
 
+  /// 淡底（Radix 2 阶，比各语气的 `*Container`（3 阶）再淡一档）：AI 输出里按类型分的块用——
+  /// 讲解里的提问 / 提示 / 反馈 / 方法总结、练习提示卡、板书分组卡、诊断里的错因和状态标签
+  /// （03 第 2.1 节「淡底」）。页面不直接取，给 `AppCard` / `AppCallout` / `TagChip`
+  /// 传 `subtle: true`，由 `AppToneColors.subtle` 解析；底色上的文字仍用各语气的 `on*Container`。
+  /// 品牌语气没有自己的 container 变量（用 ColorScheme.primaryContainer，蓝 3 阶），淡底在这里补。
+  final Color brandSubtle;
+  final Color confidentSubtle;
+  final Color successSubtle;
+  final Color hintSubtle;
+  final Color correctiveSubtle;
+  final Color summarySubtle;
+
   final Color paper;
   final Color paperLine;
 
@@ -88,60 +118,98 @@ class AppColors extends ThemeExtension<AppColors> {
   /// 弹窗、护眼提醒后面的遮罩。
   final Color scrim;
 
-  static const light = AppColors(
+  /// 三层底色（03 第 2.7 节）：层级靠块和间距，不靠线。
+  /// 页面不直接用，`AppCard` / `AppChip` / `AppTextField` 等按 `AppSurfaceScope`
+  /// 记着的"当前在哪一层"自己取（画布 → 块 → 嵌入 → 块……交替）。
+  /// 相邻两层的明度比 ≥ 1.1:1，由 test/design_system/color_contrast_test.dart 保证。
+  ///
+  /// 画布：功能区页面的底。
+  final Color canvas;
+
+  /// 块：直接放在画布上的卡片、列表组、面板、底部栏、弹窗。
+  final Color block;
+
+  /// 嵌入：块里面的输入框、筛选块、分段、选项块、统计小块；中性语气的底。
+  final Color inset;
+
+  static final light = AppColors(
     brandFill: AppPalette.brand,
     onBrandFill: AppPalette.onBrand,
-    brandEdge: AppPalette.brandEdge,
-    success: AppPalette.success,
-    successContainer: Color(0xFFD7FFB8),
-    onSuccessContainer: Color(0xFF3D7500),
-    hint: AppPalette.hint,
-    hintContainer: Color(0xFFFFF3C2),
-    onHintContainer: Color(0xFF6C5100),
-    corrective: AppPalette.corrective,
-    correctiveContainer: Color(0xFFFFDFE0),
-    onCorrectiveContainer: Color(0xFFB92D35),
-    summary: AppPalette.summary,
-    summaryContainer: Color(0xFFF2DFFF),
-    onSummaryContainer: Color(0xFF74369C),
-    paper: Color(0xFFFFFFFF),
-    paperLine: Color(0xFFE5E5E5),
-    scratchPaper: Color(0xD6FFFFFF),
-    inkBlack: Color(0xFF4B4B4B),
-    inkBlue: Color(0xFF0070A0),
-    inkRed: Color(0xFFB92D35),
-    studentBubble: Color(0xFFDDF4FF),
-    onStudentBubble: Color(0xFF005B85),
-    aiBadge: Color(0xFF707070),
-    scrim: Color(0x73000000),
+    brandEdge: AppRadixLight.blue10,
+    confident: AppPalette.confident,
+    confidentContainer: AppRadixLight.mint3,
+    onConfidentContainer: AppRadixLight.mint12,
+    success: AppRadixLight.green9,
+    successContainer: AppRadixLight.green3,
+    onSuccessContainer: AppRadixLight.green12,
+    hint: AppRadixLight.amber9,
+    hintContainer: AppRadixLight.amber3,
+    onHintContainer: AppRadixLight.amber12,
+    corrective: AppRadixLight.red9,
+    correctiveContainer: AppRadixLight.red3,
+    onCorrectiveContainer: AppRadixLight.red12,
+    summary: AppRadixLight.purple9,
+    summaryContainer: AppRadixLight.purple3,
+    onSummaryContainer: AppRadixLight.purple12,
+    brandSubtle: AppRadixLight.blue2,
+    confidentSubtle: AppRadixLight.mint2,
+    successSubtle: AppRadixLight.green2,
+    hintSubtle: AppRadixLight.amber2,
+    correctiveSubtle: AppRadixLight.red2,
+    summarySubtle: AppRadixLight.purple2,
+    paper: AppPalette.paperWhite,
+    paperLine: AppRadixLight.gray6,
+    scratchPaper: AppPalette.paperWhite.withValues(alpha: 0.92),
+    inkBlack: AppRadixLight.gray12,
+    inkBlue: AppRadixLight.blue12,
+    inkRed: AppRadixLight.red11,
+    studentBubble: AppRadixLight.blue3,
+    onStudentBubble: AppRadixLight.blue12,
+    aiBadge: AppRadixLight.gray11,
+    scrim: AppPalette.black.withValues(alpha: 0.45),
+    canvas: AppRadixLight.gray3,
+    block: AppPalette.paperWhite,
+    inset: AppRadixLight.gray3,
   );
 
-  static const dark = AppColors(
-    brandFill: AppPalette.brandOnDark,
+  static final dark = AppColors(
+    brandFill: AppPalette.brand,
     onBrandFill: AppPalette.onBrand,
-    brandEdge: AppPalette.brandEdge,
-    success: Color(0xFF89E219),
-    successContainer: Color(0xFF24371A),
-    onSuccessContainer: Color(0xFFD7FFB8),
-    hint: Color(0xFFFFC700),
-    hintContainer: Color(0xFF3B3115),
-    onHintContainer: Color(0xFFFFE79A),
-    corrective: Color(0xFFFF6767),
-    correctiveContainer: Color(0xFF45232A),
-    onCorrectiveContainer: Color(0xFFFFDFE0),
-    summary: Color(0xFFD6A2FF),
-    summaryContainer: Color(0xFF352448),
-    onSummaryContainer: Color(0xFFF2DFFF),
-    paper: Color(0xFF202F36),
-    paperLine: Color(0xFF37464F),
-    scratchPaper: Color(0xD6202F36),
-    inkBlack: Color(0xFFF1F7FB),
-    inkBlue: Color(0xFF49C0F8),
-    inkRed: Color(0xFFFF9A9A),
-    studentBubble: Color(0xFF163A4A),
-    onStudentBubble: Color(0xFFDDF4FF),
-    aiBadge: Color(0xFFDCE6EC),
-    scrim: Color(0x99000000),
+    brandEdge: AppRadixDark.blue10,
+    confident: AppPalette.confident,
+    confidentContainer: AppRadixDark.mint3,
+    onConfidentContainer: AppRadixDark.mint12,
+    success: AppRadixDark.green9,
+    successContainer: AppRadixDark.green3,
+    onSuccessContainer: AppRadixDark.green12,
+    hint: AppRadixDark.amber9,
+    hintContainer: AppRadixDark.amber3,
+    onHintContainer: AppRadixDark.amber12,
+    corrective: AppRadixDark.red9,
+    correctiveContainer: AppRadixDark.red3,
+    onCorrectiveContainer: AppRadixDark.red12,
+    summary: AppRadixDark.purple9,
+    summaryContainer: AppRadixDark.purple3,
+    onSummaryContainer: AppRadixDark.purple12,
+    brandSubtle: AppRadixDark.blue2,
+    confidentSubtle: AppRadixDark.mint2,
+    successSubtle: AppRadixDark.green2,
+    hintSubtle: AppRadixDark.amber2,
+    correctiveSubtle: AppRadixDark.red2,
+    summarySubtle: AppRadixDark.purple2,
+    paper: AppRadixDark.gray2,
+    paperLine: AppRadixDark.gray6,
+    scratchPaper: AppRadixDark.gray2.withValues(alpha: 0.92),
+    inkBlack: AppRadixDark.gray12,
+    inkBlue: AppRadixDark.blue11,
+    inkRed: AppRadixDark.red11,
+    studentBubble: AppRadixDark.blue3,
+    onStudentBubble: AppRadixDark.blue12,
+    aiBadge: AppRadixDark.gray11,
+    scrim: AppPalette.black.withValues(alpha: 0.6),
+    canvas: AppRadixDark.gray1,
+    block: AppRadixDark.gray3,
+    inset: AppRadixDark.gray4,
   );
 
   @override
@@ -149,6 +217,9 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? brandFill,
     Color? onBrandFill,
     Color? brandEdge,
+    Color? confident,
+    Color? confidentContainer,
+    Color? onConfidentContainer,
     Color? success,
     Color? successContainer,
     Color? onSuccessContainer,
@@ -161,6 +232,12 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? summary,
     Color? summaryContainer,
     Color? onSummaryContainer,
+    Color? brandSubtle,
+    Color? confidentSubtle,
+    Color? successSubtle,
+    Color? hintSubtle,
+    Color? correctiveSubtle,
+    Color? summarySubtle,
     Color? paper,
     Color? paperLine,
     Color? scratchPaper,
@@ -171,11 +248,17 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? onStudentBubble,
     Color? aiBadge,
     Color? scrim,
+    Color? canvas,
+    Color? block,
+    Color? inset,
   }) {
     return AppColors(
       brandFill: brandFill ?? this.brandFill,
       onBrandFill: onBrandFill ?? this.onBrandFill,
       brandEdge: brandEdge ?? this.brandEdge,
+      confident: confident ?? this.confident,
+      confidentContainer: confidentContainer ?? this.confidentContainer,
+      onConfidentContainer: onConfidentContainer ?? this.onConfidentContainer,
       success: success ?? this.success,
       successContainer: successContainer ?? this.successContainer,
       onSuccessContainer: onSuccessContainer ?? this.onSuccessContainer,
@@ -189,6 +272,12 @@ class AppColors extends ThemeExtension<AppColors> {
       summary: summary ?? this.summary,
       summaryContainer: summaryContainer ?? this.summaryContainer,
       onSummaryContainer: onSummaryContainer ?? this.onSummaryContainer,
+      brandSubtle: brandSubtle ?? this.brandSubtle,
+      confidentSubtle: confidentSubtle ?? this.confidentSubtle,
+      successSubtle: successSubtle ?? this.successSubtle,
+      hintSubtle: hintSubtle ?? this.hintSubtle,
+      correctiveSubtle: correctiveSubtle ?? this.correctiveSubtle,
+      summarySubtle: summarySubtle ?? this.summarySubtle,
       paper: paper ?? this.paper,
       paperLine: paperLine ?? this.paperLine,
       scratchPaper: scratchPaper ?? this.scratchPaper,
@@ -199,6 +288,9 @@ class AppColors extends ThemeExtension<AppColors> {
       onStudentBubble: onStudentBubble ?? this.onStudentBubble,
       aiBadge: aiBadge ?? this.aiBadge,
       scrim: scrim ?? this.scrim,
+      canvas: canvas ?? this.canvas,
+      block: block ?? this.block,
+      inset: inset ?? this.inset,
     );
   }
 
@@ -210,6 +302,12 @@ class AppColors extends ThemeExtension<AppColors> {
       brandFill: mix(brandFill, other.brandFill),
       onBrandFill: mix(onBrandFill, other.onBrandFill),
       brandEdge: mix(brandEdge, other.brandEdge),
+      confident: mix(confident, other.confident),
+      confidentContainer: mix(confidentContainer, other.confidentContainer),
+      onConfidentContainer: mix(
+        onConfidentContainer,
+        other.onConfidentContainer,
+      ),
       success: mix(success, other.success),
       successContainer: mix(successContainer, other.successContainer),
       onSuccessContainer: mix(onSuccessContainer, other.onSuccessContainer),
@@ -225,6 +323,12 @@ class AppColors extends ThemeExtension<AppColors> {
       summary: mix(summary, other.summary),
       summaryContainer: mix(summaryContainer, other.summaryContainer),
       onSummaryContainer: mix(onSummaryContainer, other.onSummaryContainer),
+      brandSubtle: mix(brandSubtle, other.brandSubtle),
+      confidentSubtle: mix(confidentSubtle, other.confidentSubtle),
+      successSubtle: mix(successSubtle, other.successSubtle),
+      hintSubtle: mix(hintSubtle, other.hintSubtle),
+      correctiveSubtle: mix(correctiveSubtle, other.correctiveSubtle),
+      summarySubtle: mix(summarySubtle, other.summarySubtle),
       paper: mix(paper, other.paper),
       paperLine: mix(paperLine, other.paperLine),
       scratchPaper: mix(scratchPaper, other.scratchPaper),
@@ -235,6 +339,9 @@ class AppColors extends ThemeExtension<AppColors> {
       onStudentBubble: mix(onStudentBubble, other.onStudentBubble),
       aiBadge: mix(aiBadge, other.aiBadge),
       scrim: mix(scrim, other.scrim),
+      canvas: mix(canvas, other.canvas),
+      block: mix(block, other.block),
+      inset: mix(inset, other.inset),
     );
   }
 }

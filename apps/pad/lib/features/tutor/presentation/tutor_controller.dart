@@ -487,6 +487,7 @@ class TutorController extends Notifier<TutorViewState> {
                   solved: outcome.solved,
                   maxHintLevel: outcome.maxHintLevel,
                   wrongAttempts: outcome.wrongAttempts,
+                  independenceEligible: outcome.independenceEligible,
                 ),
           // 拍题来的题没有难度标注，按中等算
           difficulty: 2,
@@ -513,6 +514,7 @@ class TutorController extends Notifier<TutorViewState> {
                     solved: variant.correct!,
                     maxHintLevel: variant.maxHintLevel,
                     wrongAttempts: variant.wrongAttempts,
+                    independenceEligible: variant.independenceEligible,
                   )
                 : PracticeOutcome.skipped,
             difficulty: 2,

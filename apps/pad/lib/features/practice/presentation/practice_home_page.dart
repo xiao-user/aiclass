@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../core/analytics/analytics.dart';
 import '../../../core/utils/clock.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/profile_repository.dart';
+import '../../../shared/data/settings_providers.dart';
+import '../../../shared/demo/demo_content.dart';
 import '../../../shared/domain/enums.dart';
 import '../../review/review.dart';
+import '../../tutor/tutor.dart';
 import '../data/practice_providers.dart';
 import '../domain/practice_models.dart';
 import 'next_step.dart';
@@ -114,12 +118,61 @@ class _RecommendStage extends ConsumerWidget {
     final recommendations = ref.watch(recommendationsProvider);
     final controller = ref.read(recommendationsProvider.notifier);
 
+    final showTry = !ref.watch(preferencesProvider.select((p) => p.demoTried));
+    final questionCards = [
+      for (final (label, icon, hue, route, action) in [
+        (
+          l10n.homeHandwrite,
+          AppIcons.handwrite,
+          HubHue.mint,
+          AppRoutes.handwrite,
+          'handwrite',
+        ),
+        (l10n.askHomePill, AppIcons.help, HubHue.blue, AppRoutes.ask, 'ask'),
+      ])
+        HubBlock(
+          hue: hue,
+          icon: icon,
+          title: label,
+          onTap: () {
+            ref.read(analyticsProvider).track('practice_action', {
+              'action': action,
+            });
+            context.push(route);
+          },
+        ),
+      if (showTry)
+        HubBlock(
+          hue: HubHue.purple,
+          icon: AppIcons.ai,
+          title: l10n.homeTryTitle,
+          onTap: () => _startDemo(context, ref),
+        ),
+    ];
+
+    Widget stage({Widget? hero, List<Widget> blocks = const []}) {
+      final cards = [...blocks, ...questionCards];
+      if (cards.length > HubMosaic.maxBlocks) {
+        return HubGrid(children: [?hero, ...cards]);
+      }
+      return HubMosaic(
+        arrangement: HubMosaicArrangement.centered,
+        hero: hero,
+        blocks: cards,
+        minBlockHeight: AppSizes.hubCellMinHeight,
+      );
+    }
+
     return recommendations.when(
-      loading: () => const LoadingView(),
-      error: (error, _) => ErrorView(
-        message: l10n.errorMessage(error),
-        retryLabel: l10n.commonRetry,
-        onRetry: () => ref.invalidate(recommendationsProvider),
+      loading: () => stage(blocks: [const LoadingView()]),
+      error: (error, _) => stage(
+        blocks: [
+          ErrorView(
+            message: l10n.errorMessage(error),
+            retryLabel: l10n.commonRetry,
+            onRetry: () => ref.invalidate(recommendationsProvider),
+          ),
+        ],
       ),
       data: (sets) {
         final step = ref.watch(nextStepProvider);
@@ -161,14 +214,14 @@ class _RecommendStage extends ConsumerWidget {
               : HubPill(action: true, label: l10n.practiceRerollLimit);
         }
 
-        return HubMosaic(
+        return stage(
           hero: step == null ? null : NextStepBlock(step: step, extra: extra),
           blocks: [
             // 有没做完的一组时，"为你精选"退到小块里
             if (step is ResumeStep && main != null)
-              PlanBlock(plan: main, hue: HubHue.indigo),
+              PlanBlock(plan: main, hue: HubHue.blue),
             if (challenge != null)
-              PlanBlock(plan: challenge, hue: HubHue.violet),
+              PlanBlock(plan: challenge, hue: HubHue.purple),
             if (dueCount > 0)
               ReviewBlock(
                 count: dueCount,
@@ -177,7 +230,7 @@ class _RecommendStage extends ConsumerWidget {
             ChaptersBlock(onOpen: onOpenChapters),
             if (step == null && challenge == null)
               HubBlock(
-                hue: HubHue.indigo,
+                hue: HubHue.blue,
                 icon: AppIcons.practice,
                 title: l10n.practiceEmptyTitle,
                 subtitle: l10n.practiceEmptyMessage,
@@ -188,4 +241,13 @@ class _RecommendStage extends ConsumerWidget {
       },
     );
   }
+}
+
+Future<void> _startDemo(BuildContext context, WidgetRef ref) async {
+  ref.read(analyticsProvider).track('practice_action', {'action': 'try_demo'});
+  final repository = ref.read(tutorSessionRepositoryProvider);
+  final demo = await ref.read(demoContentProvider.future);
+  if (!context.mounted) return;
+  final session = await repository.create(demo.problems.first.problem);
+  if (context.mounted) await context.push(AppRoutes.tutor(session.id));
 }

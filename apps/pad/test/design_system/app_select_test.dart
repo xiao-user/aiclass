@@ -51,6 +51,33 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('打开的菜单不描边：面板和菜单项里都没有带边框的形状', (tester) async {
+    await pumpDesign(
+      tester,
+      AppSelect<int>(
+        label: '显示方式',
+        value: 0,
+        items: const [
+          AppSelectItem(value: 0, label: '地图'),
+          AppSelectItem(value: 1, label: '列表'),
+        ],
+        onChanged: (_) {},
+      ),
+    );
+    await tester.tap(find.text('地图'));
+    await tester.pumpAndSettle();
+    expect(find.text('列表'), findsOneWidget);
+    final sided = tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .where((box) {
+          final d = box.decoration;
+          if (d is! ShapeDecoration) return false;
+          final shape = d.shape;
+          return shape is OutlinedBorder && shape.side != BorderSide.none;
+        });
+    expect(sided, isEmpty, reason: '菜单不画描边（03 第 2.7 节）');
+  });
+
   testWidgets('键盘打开、Escape 关闭而不改变值', (tester) async {
     var changes = 0;
     await pumpDesign(

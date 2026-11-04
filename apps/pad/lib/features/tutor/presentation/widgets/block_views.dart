@@ -40,6 +40,7 @@ class TutorBlockView extends StatelessWidget {
       final StepsBlock b => _StepsView(block: b),
       QuestionBlock(:final markdown) => AppCallout(
         tone: AppTone.brand,
+        subtle: true,
         icon: AppIcons.help,
         child: MathText(
           markdown,
@@ -52,6 +53,7 @@ class TutorBlockView extends StatelessWidget {
       ),
       HintBlock(:final level, :final markdown) => AppCallout(
         tone: AppTone.hint,
+        subtle: true,
         label: context.l10n.tutorHintLevel(level),
         child: MathText(
           markdown,
@@ -70,11 +72,14 @@ class TutorBlockView extends StatelessWidget {
       final SummaryBlock b => _SummaryView(block: b),
       VariantBlock(:final problem) => AppCallout(
         tone: AppTone.brand,
+        subtle: true,
         icon: AppIcons.practice,
         label: context.l10n.tutorVariantTitle,
         child: ProblemView(problem: problem),
       ),
       final NextStepBlock b => _NextStepView(block: b),
+      // 板书的一拍只由板书讲解页收，不进讲题的对话
+      BeatBlock() => const SizedBox.shrink(),
       UnsupportedBlock() => Text(
         context.l10n.tutorUnsupportedBlock,
         style: context.textStyles.bodyMedium?.copyWith(
@@ -93,6 +98,7 @@ class TutorBlockView extends StatelessWidget {
     };
     return AppCallout(
       tone: appTone,
+      subtle: true,
       child: MathText(
         markdown,
         style: context.textStyles.bodyLarge?.copyWith(
@@ -152,6 +158,7 @@ class _SummaryView extends StatelessWidget {
     final foreground = context.tone(AppTone.summary).onContainer;
     return AppCard(
       tone: AppTone.summary,
+      subtle: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -230,6 +237,7 @@ class _NextStepView extends ConsumerWidget {
     final actions = TutorBlockActions.maybeOf(context);
     return AppCallout(
       tone: AppTone.brand,
+      subtle: true,
       icon: icon,
       label: l10n.askNextStepLabel,
       message: message,

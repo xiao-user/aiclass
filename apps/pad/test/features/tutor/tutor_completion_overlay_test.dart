@@ -19,6 +19,7 @@ Future<AppHarness> openCompletedTutor(
   Size size = const Size(1180, 820),
   bool fromPractice = false,
   bool extraLarge = false,
+  bool solved = true,
 }) async {
   final h = AppHarness(tester);
   await h.start(size: size);
@@ -55,12 +56,12 @@ Future<AppHarness> openCompletedTutor(
         ),
       ],
       phase: TutorPhase.completed,
-      outcome: const SessionOutcome(
-        solved: true,
+      outcome: SessionOutcome(
+        solved: solved,
         hintsUsed: 2,
         maxHintLevel: 1,
-        wrongAttempts: 1,
-        variantCorrect: true,
+        wrongAttempts: solved ? 1 : 5,
+        variantCorrect: solved ? true : null,
       ),
     );
     await repository.save(completed);
@@ -72,6 +73,21 @@ Future<AppHarness> openCompletedTutor(
 }
 
 void main() {
+  testWidgets('结束面板：解出来的有里程碑徽章，"今天先到这里"的没有，也不写"讲完啦"', (tester) async {
+    final done = await openCompletedTutor(tester);
+    expect(find.byType(MilestoneBadge), findsOneWidget);
+    expect(find.text('这道题讲完啦！'), findsOneWidget);
+    await done.finish();
+
+    final stopped = await openCompletedTutor(tester, solved: false);
+    expect(find.byType(MilestoneBadge), findsNothing);
+    expect(find.text('今天先到这里'), findsOneWidget);
+    expect(find.text('这道题讲完啦！'), findsNothing);
+    expect(find.text('这道题先到这里也没关系。过几天再来试试，会比今天顺。'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await stopped.finish();
+  });
+
   for (final size in [
     const Size(1180, 820),
     const Size(834, 1194),

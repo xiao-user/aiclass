@@ -2,12 +2,16 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_colors.dart';
+import '../layout/surface_scope.dart';
 import '../tokens.dart';
 
-/// 列表里的一行：左图标、标题、说明、右侧内容，可点击；最小高度 [AppSizes.buttonLarge]。
+/// 列表里的一行：左图标、标题、右侧内容，可点击；最小高度 [AppSizes.buttonLarge]。
 ///
-/// 一组行放在 `AppCard(padding: EdgeInsets.symmetric(vertical: AppSpacing.xs), child: Column(…))` 里，
-/// 行与行之间用 [AppDivider] 分隔。
+/// 一组行放在一个 `AppCard(padding: EdgeInsets.symmetric(vertical: AppSpacing.xs), child: Column(…))` 里，
+/// **行与行之间不画线**，靠行高（最小 56）和行内间距分开；组与组之间留 [AppSpacing.l]（03 第 2.7 节）。
+///
+/// [subtitle] 只放真实数据（数量、日期、状态）或不可恢复 / 涉及隐私的后果说明；
+/// 标题已经说清的，不要再配一行解释（03 第 4 节）。
 ///
 /// 行放在已经有内边距的卡片里时用 [flush]：行自己不留左右边距，文字和卡片里其他内容对齐。
 /// 没传 [onTap] 的行只是展示，不响应点击。
@@ -92,6 +96,10 @@ class AppListTile extends StatelessWidget {
 
     ShapeDecoration fill(Color? color) =>
         ShapeDecoration(color: color, shape: AppShapes.control);
+    // 按下时比所在层的底色深一档（卡片里是块层，嵌入层里是嵌入层）
+    final pressedFill = context.theme.colors.hover(
+      context.surfaceLevel.fill(context.appColors),
+    );
 
     if (onTap == null) {
       return DecoratedBox(
@@ -107,7 +115,7 @@ class AppListTile extends StatelessWidget {
           selected
               ? scheme.primaryContainer
               : variants.contains(FTappableVariant.pressed)
-              ? scheme.surfaceContainer
+              ? pressedFill
               : null,
         ),
         child: child,
@@ -188,15 +196,4 @@ class AppCheckboxTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 行与行之间的细分隔线（也用于侧边栏与内容之间的竖线）。
-class AppDivider extends StatelessWidget {
-  const AppDivider({super.key, this.vertical = false});
-
-  final bool vertical;
-
-  @override
-  Widget build(BuildContext context) =>
-      FDivider(axis: vertical ? Axis.vertical : Axis.horizontal);
 }

@@ -84,13 +84,11 @@ void main() {
       expect(decoration.shadows, isNotEmpty);
     });
 
-    testWidgets('深色主题：底色比页面亮一档，和别的悬浮层一样', (tester) async {
+    testWidgets('深色主题：底色是"块"那一层，比画布亮一档，和别的悬浮层一样', (tester) async {
       await pumpDesign(tester, tray(), brightness: Brightness.dark);
       final decoration = shapeOf(tester, find.byType(AppToolTray));
-      expect(
-        decoration.color,
-        AppTheme.dark().colorScheme.surfaceContainerHigh,
-      );
+      expect(decoration.color, AppColors.dark.block);
+      expect(decoration.color, isNot(AppColors.dark.canvas));
     });
 
     testWidgets('只占内容那么宽，不撑满；三组从左到右：撤销重做、工具、笔色', (tester) async {

@@ -308,3 +308,48 @@ def test_checkpoint_views_are_copies(tmp_path):
     first["notes"].append("改了")
     assert store.load("a", "t", DEFINITION) == {"notes": ["x"], "counter": 0}
     assert deepcopy(first) is not first
+
+
+async def test_optional_transition_verifier_gets_run_start_before_reserve_and_skips_replay(
+    tmp_path, monkeypatch
+):
+    manager, live, agent, _ = make(tmp_path, [])
+    observed = []
+
+    async def execute(run):
+        agent.counter += 1
+        yield Reserve(agent.snapshot())
+        agent.counter += 1
+        yield Finish({"counter": agent.counter}, agent.snapshot())
+
+    def verify_transition(before, result, after, completed):
+        observed.append(deepcopy((before, result, after, completed)))
+        return before["counter"] == 0 and result["counter"] == after["counter"] == 2
+
+    monkeypatch.setattr(agent, "execute", execute)
+    monkeypatch.setattr(agent, "verify_transition", verify_transition, raising=False)
+    first = await collect(manager, live, "transition", {})
+    replay = await collect(manager, live, "transition", {})
+    assert first[-1].payload == replay[-1].payload == {"counter": 2}
+    assert len(observed) == 1 and observed[0][0] == {"notes": [], "counter": 0}
+
+
+async def test_failed_transition_keeps_the_reserved_rollback_point(tmp_path, monkeypatch):
+    manager, live, agent, _ = make(tmp_path, [])
+
+    async def execute(run):
+        agent.counter = 1
+        yield Reserve(agent.snapshot())
+        agent.counter = 2
+        yield Finish({"counter": 2}, agent.snapshot())
+
+    def reject(before, result, after, completed):
+        assert before["counter"] == 0 and after["counter"] == 2
+        return False
+
+    monkeypatch.setattr(agent, "execute", execute)
+    monkeypatch.setattr(agent, "verify_transition", reject, raising=False)
+    with pytest.raises(ResultRejected):
+        await collect(manager, live, "transition", {})
+    assert agent.counter == 1
+    assert manager.tasks.load("alice", "t1", DEFINITION)["counter"] == 1

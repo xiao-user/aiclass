@@ -199,3 +199,35 @@ class MathDisplay extends StatelessWidget {
     );
   }
 }
+
+/// 一行公式（板书里一行一个等式）：整条公式当一个整体排，放不下就整体缩小，不换行也不滚动。
+///
+/// [MathText] 对超过 14 个字符的公式会在等号、运算符处断成几段，每段单独排，段与段之间的空隙不对
+/// （`x=96÷0.8=120` 会变成“x =96÷0.8 =120”）；板上的一行公式一般不长，缩一点就放得下，用这个更整齐。
+/// 超过 [wrapAbove] 个字符的才交给 [MathText] 换行，免得缩得太小。
+class MathLine extends StatelessWidget {
+  const MathLine(this.latex, {super.key, this.style});
+
+  /// LaTeX，不带 `$`。
+  final String latex;
+  final TextStyle? style;
+
+  static const wrapAbove = 48;
+
+  @override
+  Widget build(BuildContext context) {
+    if (latex.length > wrapAbove) {
+      return MathText('\$\$$latex\$\$', style: style);
+    }
+    final textStyle = DefaultTextStyle.of(context).style.merge(style);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Math.tex(
+        MathText.compatible(latex),
+        textStyle: textStyle,
+        onErrorFallback: (error) => Text(latex, style: textStyle),
+      ),
+    );
+  }
+}

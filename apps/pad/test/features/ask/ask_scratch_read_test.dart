@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fake_ink_reader.dart';
+import '../../support/pad_actions.dart';
 
 /// 答疑页里的草稿纸识别（docs/product/features/ask.md、tutor.md「草稿纸识别」）：
 /// 对话开始后，识别出来的字放进底部输入框，学生看过再发。
@@ -35,7 +36,7 @@ void main() {
           InkPoint(90, 10, 0.5),
         ]);
     await tester.pump();
-    await tester.tap(find.widgetWithText(AppButton, '识别'));
+    await tester.tap(padAction('识别'));
     await h.settle(10);
 
     expect(reader.requests, hasLength(1));
@@ -69,7 +70,7 @@ void main() {
       InkPoint(90, 10, 0.5),
     ]);
     await tester.pump();
-    await tester.tap(find.widgetWithText(AppButton, '识别'));
+    await tester.tap(padAction('识别'));
     await h.settle(10);
 
     expect(find.text('没认出来，字写大一点、清楚一点再试一次'), findsOneWidget);

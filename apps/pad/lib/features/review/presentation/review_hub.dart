@@ -30,7 +30,7 @@ class ReviewHub extends ConsumerWidget {
 
     return HubMosaic(
       hero: HubHeroBlock(
-        hue: done ? HubHue.emerald : HubHue.amber,
+        hue: done ? HubHue.green : HubHue.amber,
         tag: HubPill(
           icon: done ? AppIcons.done : AppIcons.review,
           label: l10n.practiceReviewCardTitle,
@@ -47,7 +47,7 @@ class ReviewHub extends ConsumerWidget {
       ),
       blocks: [
         HubBlock(
-          hue: HubHue.indigo,
+          hue: HubHue.blue,
           builder: (context, inner) => _Forecast(
             counts: forecast,
             today: now,
@@ -56,20 +56,20 @@ class ReviewHub extends ConsumerWidget {
           ),
         ),
         _StatBlock(
-          hue: HubHue.emerald,
+          hue: HubHue.green,
           icon: AppIcons.trophy,
           label: l10n.reviewMasteredTotal,
           value: mastered,
         ),
         _StatBlock(
-          hue: HubHue.coral,
+          hue: HubHue.red,
           icon: AppIcons.mistakes,
           label: l10n.reviewActiveTotal,
           value: all.length - mastered,
         ),
         if (all.isNotEmpty)
           HubBlock(
-            hue: HubHue.cyan,
+            hue: HubHue.mint,
             builder: (context, inner) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -86,12 +86,6 @@ class ReviewHub extends ConsumerWidget {
               ],
             ),
           ),
-        HubBlock(
-          hue: HubHue.violet,
-          icon: AppIcons.thinking,
-          subtitle: l10n.reviewExplanation,
-          subtitleMaxLines: 5,
-        ),
       ],
     );
   }

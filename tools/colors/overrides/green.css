@@ -1,0 +1,140 @@
+/* User-provided Lime palette, 2026-11-03. Mapped to the existing Green role. */
+:root, .light, .light-theme {
+  --lime-1: #fafef9;
+  --lime-2: #f4fcf1;
+  --lime-3: #dbfed0;
+  --lime-4: #c4fbb1;
+  --lime-5: #aef495;
+  --lime-6: #98e879;
+  --lime-7: #7cd757;
+  --lime-8: #4fc400;
+  --lime-9: #58cc02;
+  --lime-10: #4cc000;
+  --lime-11: #268600;
+  --lime-12: #1e460b;
+
+  --lime-a1: #2bd50006;
+  --lime-a2: #37c9000e;
+  --lime-a3: #3cfa002f;
+  --lime-a4: #3ff2004e;
+  --lime-a5: #3de5016a;
+  --lime-a6: #3bd40086;
+  --lime-a7: #38c300a8;
+  --lime-a8: #4fc400;
+  --lime-a9: #57cc00fd;
+  --lime-a10: #4cc000;
+  --lime-a11: #268600;
+  --lime-a12: #143e00f4;
+
+  --lime-contrast: #fff;
+  --lime-surface: #f1fbeecc;
+  --lime-indicator: #58cc02;
+  --lime-track: #58cc02;
+}
+
+@supports (color: color(display-p3 1 1 1)) {
+  @media (color-gamut: p3) {
+    :root, .light, .light-theme {
+      --lime-1: oklch(99.3% 0.0073 137.6);
+      --lime-2: oklch(98.2% 0.0165 137.6);
+      --lime-3: oklch(96% 0.0703 137.6);
+      --lime-4: oklch(93.2% 0.1119 137.6);
+      --lime-5: oklch(89.8% 0.1424 137.6);
+      --lime-6: oklch(85.3% 0.1645 137.6);
+      --lime-7: oklch(79.5% 0.1859 137.6);
+      --lime-8: oklch(72.3% 0.2289 137.6);
+      --lime-9: oklch(74.8% 0.2289 137.6);
+      --lime-10: oklch(71.2% 0.2289 137.6);
+      --lime-11: oklch(54.2% 0.1929 137.6);
+      --lime-12: oklch(35.1% 0.0968 137.6);
+
+      --lime-a1: color(display-p3 0.349 0.8392 0.0235 / 0.024);
+      --lime-a2: color(display-p3 0.2314 0.7725 0.0039 / 0.051);
+      --lime-a3: color(display-p3 0.3294 0.9569 0.0039 / 0.169);
+      --lime-a4: color(display-p3 0.3255 0.9176 0.0039 / 0.279);
+      --lime-a5: color(display-p3 0.3137 0.8667 0.0039 / 0.377);
+      --lime-a6: color(display-p3 0.298 0.7961 0.0039 / 0.475);
+      --lime-a7: color(display-p3 0.2784 0.7216 0 / 0.593);
+      --lime-a8: color(display-p3 0.2784 0.6863 0 / 0.777);
+      --lime-a9: color(display-p3 0.3059 0.7216 0 / 0.761);
+      --lime-a10: color(display-p3 0.2667 0.6745 0 / 0.781);
+      --lime-a11: color(display-p3 0.1451 0.4392 0 / 0.859);
+      --lime-a12: color(display-p3 0.0824 0.2039 0 / 0.918);
+
+      --lime-contrast: #fff;
+      --lime-surface: color(display-p3 0.9529 0.9843 0.9373 / 0.8);
+      --lime-indicator: oklch(74.8% 0.2289 137.6);
+      --lime-track: oklch(74.8% 0.2289 137.6);
+    }
+  }
+}
+
+.dark, .dark-theme {
+  --lime-1: #0d130b;
+  --lime-2: #131b11;
+  --lime-3: #192c12;
+  --lime-4: #1c3b0e;
+  --lime-5: #234913;
+  --lime-6: #2c5819;
+  --lime-7: #35691f;
+  --lime-8: #3e7c22;
+  --lime-9: #58cc02;
+  --lime-10: #59be24;
+  --lime-11: #63d721;
+  --lime-12: #baf3a6;
+
+  --lime-a1: #00bb0003;
+  --lime-a2: #40f9120b;
+  --lime-a3: #58ff1a1d;
+  --lime-a4: #50ff002d;
+  --lime-a5: #5eff1a3c;
+  --lime-a6: #6bfd2c4d;
+  --lime-a7: #72fd375f;
+  --lime-a8: #75ff3773;
+  --lime-a9: #6bfe00c9;
+  --lime-a10: #73fe2bba;
+  --lime-a11: #73fe24d5;
+  --lime-a12: #c2feadf3;
+
+  --lime-contrast: #fff;
+  --lime-surface: #15251180;
+  --lime-indicator: #58cc02;
+  --lime-track: #58cc02;
+}
+
+@supports (color: color(display-p3 1 1 1)) {
+  @media (color-gamut: p3) {
+    .dark, .dark-theme {
+      --lime-1: oklch(17.8% 0.0188 137.6);
+      --lime-2: oklch(21% 0.0222 137.6);
+      --lime-3: oklch(26.9% 0.0522 137.6);
+      --lime-4: oklch(31.8% 0.0802 137.6);
+      --lime-5: oklch(36.5% 0.0931 137.6);
+      --lime-6: oklch(41.4% 0.1046 137.6);
+      --lime-7: oklch(46.8% 0.1191 137.6);
+      --lime-8: oklch(52.6% 0.1384 137.6);
+      --lime-9: oklch(74.8% 0.2289 137.6);
+      --lime-10: oklch(71.2% 0.2045 137.6);
+      --lime-11: oklch(78% 0.2289 137.6);
+      --lime-12: oklch(90.6% 0.1167 137.6);
+
+      --lime-a1: color(display-p3 0 0.9412 0 / 0.009);
+      --lime-a2: color(display-p3 0.4353 0.9804 0.1608 / 0.043);
+      --lime-a3: color(display-p3 0.4824 0.9961 0.2078 / 0.114);
+      --lime-a4: color(display-p3 0.498 0.9961 0.1608 / 0.173);
+      --lime-a5: color(display-p3 0.5255 1 0.2392 / 0.232);
+      --lime-a6: color(display-p3 0.5725 1 0.2941 / 0.295);
+      --lime-a7: color(display-p3 0.5922 1 0.3373 / 0.366);
+      --lime-a8: color(display-p3 0.6039 1 0.3412 / 0.446);
+      --lime-a9: color(display-p3 0.5882 1 0.2902 / 0.774);
+      --lime-a10: color(display-p3 0.6078 1 0.3333 / 0.719);
+      --lime-a11: color(display-p3 0.6078 1 0.3294 / 0.82);
+      --lime-a12: color(display-p3 0.8196 1 0.7176 / 0.942);
+
+      --lime-contrast: #fff;
+      --lime-surface: color(display-p3 0.0941 0.1412 0.0706 / 0.5);
+      --lime-indicator: oklch(74.8% 0.2289 137.6);
+      --lime-track: oklch(74.8% 0.2289 137.6);
+    }
+  }
+}

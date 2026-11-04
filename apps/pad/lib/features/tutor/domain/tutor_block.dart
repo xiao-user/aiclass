@@ -95,6 +95,14 @@ sealed class TutorBlock with _$TutorBlock {
     Problem? problem,
   }) = NextStepBlock;
 
+  /// 板书讲解的一拍（ai-protocol.md 4.13）：一句话和这句话里要发生的板书动作。
+  /// 只在 `show_explanation` 那一轮出现，由板书讲解页收，不进讲题的对话。
+  const factory TutorBlock.beat({
+    required String id,
+    required String say,
+    @Default(<BoardAct>[]) List<BoardAct> acts,
+  }) = BeatBlock;
+
   const factory TutorBlock.unsupported({@Default('') String id}) =
       UnsupportedBlock;
 
@@ -106,6 +114,35 @@ sealed class TutorBlock with _$TutorBlock {
 }
 
 enum FeedbackTone { positive, neutral, corrective }
+
+/// 板书上的一个动作（ai-protocol.md 4.13）。[at] 是说到话里第几个字（按 Unicode 码点数）时触发。
+/// 不认识的动作（新版网关加的）解析成 [BoardActKind.unknown]，板上忽略它。
+@freezed
+abstract class BoardAct with _$BoardAct {
+  const factory BoardAct({
+    @JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown)
+    @Default(BoardActKind.unknown)
+    BoardActKind act,
+    @Default(0) int at,
+
+    /// card：卡片编号。
+    String? card,
+
+    /// card：given / method / step / result；write：text / formula。
+    String? kind,
+    String? title,
+
+    /// write：新行的编号；highlight / underline / circle：要标的行。
+    String? line,
+    String? content,
+  }) = _BoardAct;
+
+  factory BoardAct.fromJson(Map<String, dynamic> json) =>
+      _$BoardActFromJson(json);
+}
+
+@JsonEnum(fieldRename: FieldRename.snake)
+enum BoardActKind { card, write, highlight, underline, circle, unknown }
 
 /// 「下一步」卡片的动作。不认识的动作（新版网关加的）解析成 [unknown]，不显示卡片。
 @JsonEnum(fieldRename: FieldRename.snake)

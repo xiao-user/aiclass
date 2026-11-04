@@ -102,16 +102,12 @@ void main() {
       }
     });
 
-    testWidgets('品牌浅底、描边与文字按钮：文字和图标使用主题蓝', (tester) async {
+    testWidgets('品牌浅底与文字按钮：文字和图标使用主题蓝', (tester) async {
       for (final brightness in Brightness.values) {
         final colors = brightness == Brightness.light
             ? AppColors.light
             : AppColors.dark;
-        for (final kind in [
-          AppButtonKind.tonal,
-          AppButtonKind.outlined,
-          AppButtonKind.text,
-        ]) {
+        for (final kind in [AppButtonKind.tonal, AppButtonKind.text]) {
           await tester.pumpWidget(
             designApp(
               AppButton(
@@ -133,11 +129,10 @@ void main() {
       }
     });
 
-    testWidgets('六种写法都能渲染文字和图标', (tester) async {
+    testWidgets('五种写法都能渲染文字和图标', (tester) async {
       const buttons = <Widget>[
         AppButton.primary(label: '主', onPressed: _noop, icon: AppIcons.check),
         AppButton.secondary(label: '次', onPressed: _noop, icon: AppIcons.check),
-        AppButton.outline(label: '描边', onPressed: _noop, icon: AppIcons.check),
         AppButton.text(label: '文字', onPressed: _noop, icon: AppIcons.check),
         AppButton.danger(label: '删除', onPressed: _noop, icon: AppIcons.check),
         AppButton.tonal(
@@ -148,7 +143,7 @@ void main() {
         ),
       ];
       await pumpDesign(tester, const Column(children: buttons));
-      for (final label in ['主', '次', '描边', '文字', '删除', '提示']) {
+      for (final label in ['主', '次', '文字', '删除', '提示']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       expect(find.byIcon(AppIcons.check), findsNWidgets(buttons.length));
@@ -257,7 +252,7 @@ void main() {
     testWidgets('可以放自定义内容（公式、两行文字）', (tester) async {
       await pumpDesign(
         tester,
-        const AppButton.outline(
+        const AppButton.secondary(
           onPressed: _noop,
           child: Column(children: [Text('第一行'), Text('第二行')]),
         ),
@@ -298,7 +293,7 @@ void main() {
     testWidgets('窄容器里长文字换行，按钮不超过容器宽度，没有溢出', (tester) async {
       await pumpDesign(
         tester,
-        const AppButton.outline(label: longLabel, onPressed: _noop),
+        const AppButton.secondary(label: longLabel, onPressed: _noop),
         width: 240,
       );
       expect(tester.takeException(), isNull, reason: '不应该有 RenderFlex 溢出');
@@ -353,7 +348,7 @@ void main() {
     testWidgets('文字很多行时按钮跟着变高，文字不贴边', (tester) async {
       await pumpDesign(
         tester,
-        const AppButton.outline(label: veryLongLabel, onPressed: _noop),
+        const AppButton.secondary(label: veryLongLabel, onPressed: _noop),
         width: 200,
       );
       expect(tester.takeException(), isNull);
@@ -387,7 +382,7 @@ void main() {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              AppButton.outline(label: longLabel, onPressed: _noop),
+              AppButton.secondary(label: longLabel, onPressed: _noop),
               AppButton.text(label: '取消', onPressed: _noop),
             ],
           ),
@@ -425,7 +420,7 @@ void main() {
     testWidgets('字号放大到 130% 时，窄容器里的长文字仍然不溢出', (tester) async {
       await pumpDesign(
         tester,
-        const AppButton.outline(label: longLabel, onPressed: _noop),
+        const AppButton.secondary(label: longLabel, onPressed: _noop),
         width: 200,
         textScaler: const TextScaler.linear(1.3),
       );
@@ -555,7 +550,9 @@ void main() {
       });
     }
 
-    testWidgets('复习自评三个按钮：成功 / 提示 / 纠正三种浅底，做错了不是红色', (tester) async {
+    testWidgets('复习自评三个按钮：Green / Amber / Red 浅底，纠正与危险操作共用 Red 色系', (
+      tester,
+    ) async {
       await pumpDesign(
         tester,
         Column(
@@ -585,32 +582,30 @@ void main() {
         colors.hintContainer,
         colors.correctiveContainer,
       ]);
-      expect(backgrounds, isNot(contains(theme.colorScheme.errorContainer)));
+      expect(colors.correctiveContainer, theme.colorScheme.errorContainer);
     });
 
-    testWidgets('描边按钮白底、2 dp 浅灰描边与底边；文字按钮保持透明', (tester) async {
+    testWidgets('按钮都不描边（只有按压的底边）；文字按钮保持透明', (tester) async {
       await pumpDesign(
         tester,
         const Column(
           children: [
-            AppButton.outline(label: '描边', onPressed: _noop),
+            AppButton.primary(label: '主', onPressed: _noop),
+            AppButton.secondary(label: '次', onPressed: _noop),
             AppButton.text(label: '文字', onPressed: _noop),
           ],
         ),
       );
       final buttons = find.byType(AppButton);
-      final outline = shapeOf(tester, buttons.at(0));
-      expect(
-        outline.color,
-        AppTheme.light().colorScheme.surfaceContainerLowest,
-      );
-      expect(
-        (outline.shape as RoundedSuperellipseBorder).side.width,
-        AppSizes.borderStrong,
-      );
-      final text = shapeOf(tester, buttons.at(1));
-      expect(text.color, isNull);
-      expect((text.shape as RoundedSuperellipseBorder).side, BorderSide.none);
+      for (var i = 0; i < 3; i++) {
+        expect(
+          (shapeOf(tester, buttons.at(i)).shape as RoundedSuperellipseBorder)
+              .side,
+          BorderSide.none,
+          reason: '第 ${i + 1} 个按钮不该有描边',
+        );
+      }
+      expect(shapeOf(tester, buttons.at(2)).color, isNull);
     });
   });
 

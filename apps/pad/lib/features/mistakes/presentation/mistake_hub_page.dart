@@ -65,7 +65,7 @@ class MistakeHubPage extends ConsumerWidget {
         minBlockHeight: AppSizes.hubSummaryMinHeight,
         hero: HubHeroBlock(
           backgroundArt: ArtSlots.mistakesReview,
-          hue: due > 0 ? HubHue.amber : HubHue.emerald,
+          hue: due > 0 ? HubHue.amber : HubHue.green,
           tag: due > 0
               ? HubPill(icon: AppIcons.review, label: l10n.mistakesFilterDue)
               : null,

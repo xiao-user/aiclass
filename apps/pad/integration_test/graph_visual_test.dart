@@ -125,7 +125,7 @@ void main() {
           .widgetList<HubGraphOrb>(orbs)
           .singleWhere((orb) => orb.selected)
           .hue,
-      HubHue.coral,
+      HubHue.red,
     );
     await capture('selected-coral');
     expect(tester.takeException(), isNull);

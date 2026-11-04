@@ -10,10 +10,15 @@ import 'app_button.dart';
 ///
 /// 内容用 [message] 传文字，或用 [child] 传自定义内容（如公式）。
 /// 图标默认取语气的图标：颜色之外再用图形表达含义。
+///
+/// [subtle] 为 true 时底色用语气的淡底（Radix 2 阶，03 第 2.1 节「淡底」）：
+/// AI 输出里按类型分的块（讲解里的提问 / 提示 / 反馈 / 方法总结，练习提示卡）用它；
+/// 类型靠图标和标题说清，不靠浓的底色。横幅和枢纽版没有这个选项。
 class AppCallout extends StatelessWidget {
   const AppCallout({
     super.key,
     this.tone = AppTone.neutral,
+    this.subtle = false,
     this.icon,
     this.label,
     this.message,
@@ -34,6 +39,7 @@ class AppCallout extends StatelessWidget {
     this.onAction,
   }) : banner = true,
        hub = false,
+       subtle = false,
        label = null,
        assert((message != null) != (child != null), 'message 和 child 二选一');
 
@@ -47,10 +53,14 @@ class AppCallout extends StatelessWidget {
   }) : tone = AppTone.brand,
        banner = false,
        hub = true,
+       subtle = false,
        label = null,
        child = null;
 
   final AppTone tone;
+
+  /// 底色用语气的淡底（更浅一档）。
+  final bool subtle;
 
   /// 为空时用语气的默认图标。
   final IconData? icon;
@@ -70,7 +80,11 @@ class AppCallout extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.tone(tone);
     final foreground = hub ? HubPalette.onHub : colors.onContainer;
-    final background = hub ? HubPalette.blockFill : colors.container;
+    final background = hub
+        ? HubPalette.blockFill
+        : subtle
+        ? colors.subtle
+        : colors.container;
     final bodyStyle = banner
         ? context.textStyles.bodyMedium
         : context.textStyles.bodyLarge;

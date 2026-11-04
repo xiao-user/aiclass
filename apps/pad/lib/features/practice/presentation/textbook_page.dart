@@ -209,9 +209,7 @@ class _ChapterCard extends StatelessWidget {
             _KpChips(ids: chapter.kpIds, onTap: onKpTap),
           ],
           for (final section in chapter.sections) ...[
-            const SizedBox(height: AppSpacing.m),
-            const AppDivider(),
-            const SizedBox(height: AppSpacing.m),
+            const SizedBox(height: AppSpacing.l),
             _SectionRow(section: section, onKpTap: onKpTap),
           ],
         ],

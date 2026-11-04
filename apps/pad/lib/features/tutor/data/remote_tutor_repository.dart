@@ -19,6 +19,18 @@ class RemoteTutorRepository implements TutorRepository {
   final Map<String, CancelToken> _inFlight = {};
 
   @override
+  Stream<TutorEvent> explainProblem({
+    required String sessionId,
+    required Problem problem,
+    required TutorContext context,
+  }) => _events(sessionId, '/v1/tutor/sessions', {
+    'sessionId': sessionId,
+    'problem': problem.toJson(),
+    'context': context.toJson(),
+    'mode': 'explain',
+  });
+
+  @override
   Stream<TutorEvent> startSession({
     required String sessionId,
     required Problem problem,

@@ -8,8 +8,9 @@ import '../hub/hub_block_scope.dart';
 import '../motion/press_depth.dart';
 import '../tokens.dart';
 
-/// 按钮外观：实心 / 浅底（tonal）/ 描边 / 纯文字。
-enum AppButtonKind { filled, tonal, outlined, text }
+/// 按钮外观：实心 / 浅底（tonal）/ 纯文字。没有描边按钮（03 第 2.7 节）：
+/// 并列的备选用浅底，更轻的用纯文字。
+enum AppButtonKind { filled, tonal, text }
 
 /// 按钮尺寸：主按钮和并列按钮 56 / 弹窗与工具栏 48 / 紧凑卡片里 40。
 /// 40 高的按钮触控区域仍会补足到 48（见 [AppTouchTarget]）。
@@ -74,16 +75,18 @@ abstract final class AppButtonStyles {
     if (onColor && kind == AppButtonKind.filled) {
       return (AppPalette.paperWhite, colors.brandFill);
     }
-    if (coloredSurface &&
-        (kind == AppButtonKind.tonal || kind == AppButtonKind.outlined)) {
+    if (coloredSurface && kind == AppButtonKind.tonal) {
       return (HubPalette.glassFill, HubPalette.onHub);
     }
     final t = AppToneColors.resolve(tone, scheme, colors);
     return switch (kind) {
-      AppButtonKind.filled => (t.solid ?? t.marker, AppPalette.paperWhite),
+      AppButtonKind.filled => (
+        t.solid ?? t.marker,
+        t.onSolid ?? AppPalette.paperWhite,
+      ),
       AppButtonKind.tonal => (t.container, colors.brandFill),
-      AppButtonKind.outlined || AppButtonKind.text => (
-        kind == AppButtonKind.outlined ? scheme.surfaceContainerLowest : null,
+      AppButtonKind.text => (
+        null,
         switch (tone) {
           // 品牌按钮前景使用主题天蓝，遵循用户指定的视觉。
           AppTone.brand => colors.brandFill,
@@ -94,7 +97,7 @@ abstract final class AppButtonStyles {
     };
   }
 
-  /// 禁用态：文字 38%、底色 12%（与 Material 一致），描边按钮的描边也退到 12%。
+  /// 禁用态：文字 38%、底色 12%（与 Material 一致）。
   static Color disabledForeground(ColorScheme scheme) =>
       scheme.onSurface.withValues(alpha: 0.38);
 
@@ -163,36 +166,18 @@ abstract final class AppButtonStyles {
       onColor: onColor,
       coloredSurface: coloredSurface,
     );
-    final toneColors = AppToneColors.resolve(tone, scheme, colors);
     final fColors = forui.colors;
     final disabledFg = disabledForeground(scheme);
     final disabledBg = disabledBackground(scheme);
 
-    // 按下 / 悬停时的底色：实心和浅底沿用 forui 的"明暗微调"，描边和文字用一层极浅的中性底
+    // 按下 / 悬停时的底色：实心和浅底沿用 forui 的"明暗微调"，文字用一层极浅的中性底
     final Color pressed = switch (kind) {
       AppButtonKind.filled || AppButtonKind.tonal => fColors.hover(background!),
-      AppButtonKind.outlined => scheme.surfaceContainer,
       AppButtonKind.text => foreground.withValues(alpha: 0.08),
     };
 
-    final BorderSide side = kind == AppButtonKind.outlined && !coloredSurface
-        ? BorderSide(
-            color: tone == AppTone.brand || tone == AppTone.neutral
-                ? scheme.outlineVariant
-                : toneColors.accent,
-            width: AppSizes.borderStrong,
-          )
-        : BorderSide.none;
-    final ShapeBorder idleShape = AppShapes.withSide(shape, side);
-    final ShapeBorder disabledShape = AppShapes.withSide(
-      shape,
-      kind == AppButtonKind.outlined
-          ? BorderSide(color: disabledBg)
-          : BorderSide.none,
-    );
-
     final decoration = _Decoration.from(
-      ShapeDecoration(color: background, shape: idleShape, shadows: shadows),
+      ShapeDecoration(color: background, shape: shape, shadows: shadows),
       variants: {
         [FTappableVariant.hovered, FTappableVariant.pressed]:
             DecorationDelta.shapeDelta(color: pressed),
@@ -201,7 +186,7 @@ abstract final class AppButtonStyles {
             AppButtonKind.filled || AppButtonKind.tonal => disabledBg,
             _ => null,
           },
-          shape: disabledShape,
+          shape: shape,
         ),
       },
     );
@@ -298,8 +283,7 @@ void _noop() {}
 /// 统一的按钮。页面里不直接使用 forui 或 Material 的按钮。
 ///
 /// - [AppButton.primary]：这一屏最重要的一个动作（一屏只有一个）
-/// - [AppButton.secondary]：次要但常用的动作
-/// - [AppButton.outline]：与主按钮并列的备选
+/// - [AppButton.secondary]：次要但常用的动作，也是与主按钮并列的备选（没有描边按钮）
 /// - [AppButton.text]：取消、查看全部等轻量操作
 /// - [AppButton.danger]：不可恢复操作的确认（删除、清空）
 /// - [AppButton.tonal]：需要语义色的选择（复习自评、提示按钮）
@@ -359,27 +343,6 @@ class AppButton extends StatelessWidget {
          onPressed: onPressed,
          icon: icon,
          kind: AppButtonKind.tonal,
-         size: size,
-         expand: expand,
-         loading: loading,
-       );
-
-  const AppButton.outline({
-    Key? key,
-    String? label,
-    Widget? child,
-    required VoidCallback? onPressed,
-    IconData? icon,
-    AppButtonSize? size,
-    bool expand = false,
-    bool loading = false,
-  }) : this(
-         key: key,
-         label: label,
-         child: child,
-         onPressed: onPressed,
-         icon: icon,
-         kind: AppButtonKind.outlined,
          size: size,
          expand: expand,
          loading: loading,
@@ -531,7 +494,7 @@ class AppButton extends StatelessWidget {
       onTap: loading ? null : onPressed,
       child: guarded,
     );
-    // 实心、浅底和描边按钮有"底边"，按下时下沉、松手弹回（有分量的按压）
+    // 实心和浅底按钮有"底边"，按下时下沉、松手弹回（有分量的按压）
     final (background, _) = AppButtonStyles.colorsOf(
       scheme: Theme.of(context).colorScheme,
       colors: Theme.of(context).extension<AppColors>()!,
@@ -547,8 +510,6 @@ class AppButton extends StatelessWidget {
             shape: AppShapes.button,
             edgeColor: onColor
                 ? edgeOf(background)
-                : kind == AppButtonKind.outlined
-                ? context.colors.outlineVariant
                 : kind == AppButtonKind.filled
                 ? context.tone(tone).edge ?? edgeOf(background)
                 : edgeOf(background),
@@ -562,7 +523,7 @@ class AppButton extends StatelessWidget {
 }
 
 /// 图标按钮外观：普通 / 浅底 / 实心 / 深色取景界面上的半透明底。
-enum AppIconButtonKind { standard, tonal, filled, overlay }
+enum AppIconButtonKind { standard, tonal, filled, overlay, paper }
 
 /// 图标按钮尺寸：48 / 56（图标都是 24，只是触控区域和视觉分量更大）。
 enum AppIconButtonSize {
@@ -615,6 +576,12 @@ class AppIconButton extends StatelessWidget {
         null,
         scheme.onSurfaceVariant,
         null,
+        disabledFg,
+      ),
+      AppIconButtonKind.paper => (
+        scheme.surface,
+        context.appColors.brandFill,
+        disabledBg,
         disabledFg,
       ),
       AppIconButtonKind.tonal => (

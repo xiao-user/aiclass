@@ -103,6 +103,9 @@ _SessionOutcome _$SessionOutcomeFromJson(Map<String, dynamic> json) =>
       diagnosis: json['diagnosis'] as String?,
       focusSkill: json['focusSkill'] as String?,
       evidenceEligible: json['evidenceEligible'] as bool? ?? true,
+      independenceEligible: json['independenceEligible'] as bool? ?? false,
+      answerStatus: json['answerStatus'] as String? ?? 'unverified',
+      answerSource: json['answerSource'] as String? ?? 'legacy_or_missing',
       variantOutcome: json['variantOutcome'] == null
           ? null
           : VariantOutcome.fromJson(
@@ -124,6 +127,9 @@ Map<String, dynamic> _$SessionOutcomeToJson(_SessionOutcome instance) =>
       'diagnosis': ?instance.diagnosis,
       'focusSkill': ?instance.focusSkill,
       'evidenceEligible': instance.evidenceEligible,
+      'independenceEligible': instance.independenceEligible,
+      'answerStatus': instance.answerStatus,
+      'answerSource': instance.answerSource,
       'variantOutcome': ?instance.variantOutcome?.toJson(),
     };
 
@@ -149,6 +155,8 @@ _VariantOutcome _$VariantOutcomeFromJson(Map<String, dynamic> json) =>
               .toList() ??
           const <String>[],
       evidenceEligible: json['evidenceEligible'] as bool? ?? true,
+      independenceEligible: json['independenceEligible'] as bool? ?? false,
+      answerStatus: json['answerStatus'] as String? ?? 'unverified',
     );
 
 Map<String, dynamic> _$VariantOutcomeToJson(_VariantOutcome instance) =>
@@ -161,6 +169,8 @@ Map<String, dynamic> _$VariantOutcomeToJson(_VariantOutcome instance) =>
       'finalAnswer': ?instance.finalAnswer,
       'methodPoints': instance.methodPoints,
       'evidenceEligible': instance.evidenceEligible,
+      'independenceEligible': instance.independenceEligible,
+      'answerStatus': instance.answerStatus,
     };
 
 _TutorKnowledgeState _$TutorKnowledgeStateFromJson(Map<String, dynamic> json) =>
@@ -236,6 +246,7 @@ const _$TutorCommandEnumMap = {
   TutorCommand.rephrase: 'rephrase',
   TutorCommand.iSolvedIt: 'i_solved_it',
   TutorCommand.skipVariant: 'skip_variant',
+  TutorCommand.showExplanation: 'show_explanation',
 };
 
 _TutorActivity _$TutorActivityFromJson(Map<String, dynamic> json) =>
