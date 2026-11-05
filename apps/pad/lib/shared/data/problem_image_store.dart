@@ -47,6 +47,20 @@ class ProblemImageStore {
   Future<File> resolve(String relativePath) async =>
       File(p.join((await _documentsDirectory()).path, relativePath));
 
+  /// 删除 [save] 存下的一张图（`problems/<id>.jpg`）：错题删除、移除附图时调用，免得留下无主文件。
+  /// 只认这一层的文件：题库配图缓存、绝对路径、上级目录一律不动；文件不在或清不掉都不报错
+  /// （留着的下次「清除学习数据」会整个目录删掉）。
+  Future<void> delete(String relativePath) async {
+    final normalized = p.normalize(relativePath);
+    if (p.isAbsolute(normalized) || p.dirname(normalized) != folder) return;
+    final file = File(p.join((await _documentsDirectory()).path, normalized));
+    try {
+      if (file.existsSync()) await file.delete();
+    } on FileSystemException {
+      // 清不掉就留着
+    }
+  }
+
   /// 清除学习数据时一并删除题目图片，避免留下无主文件。
   Future<void> deleteAll() async {
     final dir = Directory(p.join((await _documentsDirectory()).path, folder));

@@ -30,9 +30,14 @@ class _Tutor extends FakeTutor {
   }
 }
 
-Future<void> _openBoard(AppHarness h, _Tutor tutor, Problem expected) async {
-  await h.tester.ensureVisible(find.text('看板书讲解'));
-  await h.tester.tap(find.text('看板书讲解'));
+Future<void> _openBoard(
+  AppHarness h,
+  _Tutor tutor,
+  Problem expected, {
+  String label = '看板书讲解',
+}) async {
+  await h.tester.ensureVisible(find.text(label));
+  await h.tester.tap(find.text(label));
   await h.settle(24);
   expect(tutor.explanationProblems, [expected]);
   expect(tutor.starts, 0, reason: '直接进入板书，不先开一对一');
@@ -128,7 +133,9 @@ void main() {
     final count = await _localSessions(h);
     h.go(AppRoutes.mistake(entry.id));
     await h.settle(20);
-    await _openBoard(h, tutor, entry.problem);
+    await tester.tap(find.text('查看解析'));
+    await h.settle(12);
+    await _openBoard(h, tutor, entry.problem, label: '开始讲解');
     await _showBoard(h, tutor);
     expect(await _localSessions(h), count);
     expect(await tester.runAsync(() => repository.getById(entry.id)), entry);

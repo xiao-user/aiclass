@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -321,6 +324,35 @@ def answer_json(answer: AnswerSpec) -> dict[str, Any]:
         case TextAnswer(accepted=accepted):
             return {"text": list(accepted)}
     return {"any": True}
+
+
+def checkpoint_fingerprint(step: ScriptStep) -> str:
+    """检查点是哪一问：提问文字、选项、答案键，不含 ID（前面的检查点被拿掉时 ID 会顺延）。
+    备课后的独立核验按它对回脚本：新会话的脚本、进行中会话存在检查点里的脚本，算出来都一样。"""
+    raw = json.dumps([step.question, answer_json(step.accept)], ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+def with_checkpoint_assessments(
+    script: TutorScript, checks: Mapping[str, AnswerAssessment]
+) -> TutorScript:
+    """备课后的独立核验用到进行中的会话：只改仍是 unverified 的备课检查点，原题最终核对、
+    AI 现出的小问题、四则运算已有结论的都不动。已记下的作答证据带着当时的参考资格，不回改。"""
+    if not checks:
+        return script
+    steps: list[ScriptStep] = []
+    changed = False
+    for step in script.steps:
+        found = (
+            None
+            if step.final or step.generated or step.assessment.status != "unverified"
+            else checks.get(checkpoint_fingerprint(step))
+        )
+        if found is not None and found != step.assessment:
+            step = replace(step, assessment=found)
+            changed = True
+        steps.append(step)
+    return replace(script, steps=steps) if changed else script
 
 
 def unavailable_script(message: str) -> TutorScript:

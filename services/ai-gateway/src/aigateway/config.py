@@ -117,6 +117,9 @@ class Settings(BaseSettings):
     # 题库题的标准答案再独立核对一次：备课交出去之后另起一次不带标准答案的求解，对不上记入复核队列
     # （不提醒学生、不拖慢讲题）；每道题多花一次求解的 token（约 1～2 分钱），备课有缓存所以只花一次
     plan_verify_bank: bool = True
+    # 教学检查点（备课的中间步骤）的答案键：备课交出去之后在后台逐个独立作答一次（不给答案键），一致的恢复
+    # 对错反馈、冲突的不再出（ai-gateway.md 5.6）。每份备课多 1～5 次 verify 档调用，备课有缓存所以只花一次
+    plan_verify_steps: bool = True
 
     content_dir: Path = _REPO_ROOT / "apps" / "pad" / "assets" / "data"
     # 题库（导入的题目 JSONL）；evals 里的评测题不在其中

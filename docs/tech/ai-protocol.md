@@ -269,6 +269,8 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 
 2026-11-02 资格修正：字段结构不变，服务端 `wrongAttempts` 仅下发有核验依据的错答次数；模型参考下的教学尝试只进内部卡点计数，不能影响客观学情或结果归因。`diagnosis` 表示经过领域准入的本次历史诊断；`repaired` 不自动清除历史，也不代表长期掌握。未经教研审定的误解映射只保留疑似。客户端继续按 `evidenceEligible` 区分活动与客观证据，原有字段无需新增解析。离线演示的固定脚本不作为诊断准入或教学有效性的验收依据。
 
+2026-11-05 取值补充（字段结构不变）：没有教研审定的确认时，`diagnosis` 取学生在原题最终核对、练习入口或备课后独立核验过的教学检查点上（答案已核验、已提交）的错答命中误解库次数最多的那条误解的描述，次数相同取先出现的，被审定探针排除的不取；它是 AI 依据误解库的判断，不是审定的确认。`suggestedErrorCause` 取它的类别，`focusSkill` 由收尾据它选出。未核验小问上的错答、模型自己读出的判定不参与。模拟服务仍按示例题脚本里的全部错答命中给出。
+
 兼容新增 `diagnosis`（可选，2026-10-17）：讲题中确认的具体误解，一句话（例如“把‘绝对值最小’当成‘数最小’”），只有答错过或看过 L3 以上提示时才有，`suggestedErrorCause` 是它的错因类别；老客户端不认识可以忽略，当前客户端随错题存下、在错题详情展示（[mistakes.md](../product/features/mistakes.md)「讲题时发现的误解」），模拟服务按示例题脚本的误解库展示固定示例；服务端诊断另须满足领域准入条件。兼容新增 `focusSkill`（可选，2026-10-18）：收尾时从这道题的章级知识点下的细分知识点（`assets/data/skill_graph.json`）里选出的、最贴合这条误解的一个 id；程序校验它必须属于这道题的章级知识点，没有合适的或收尾降级时不出现。客户端随错题存下，作为「针对这个误解练一组」的依据；模拟服务按示例题脚本里写的代表细则给同一个字段。兼容新增 `evidenceEligible`（默认 true，原题结果是否能计客观证据）、`variantOutcome`（可空，含 `problem`、`correct` 可空、`hintsUsed`、`maxHintLevel`、`wrongAttempts`、`finalAnswer`、`methodPoints`、`evidenceEligible`）。变式 `evidenceEligible` 表示答案来源可用；`correct=null` 为跳过，即使来源可用也不计客观证据。读题收尾和备课失败返回 `solved=false,evidenceEligible=false`；答案不确定也不计客观证据。`variantCorrect` 保留兼容。
 
 `context` 新增可选 `knowledgeStates`（`knowledgePointId`、`mastery` 0～1、`evidenceCount`）、`recentErrorCauses`。客户端保存初始 context，恢复沿用；备课缓存区分这些背景。恢复可附 `conversation`（最近已完成的 `role` / `content` 消息）；其内容只作解释上下文，不能作为判题结果或推进指令。

@@ -302,6 +302,7 @@ async def generate(agent: TutorAgent, turn: Turn, reply: Reply) -> AsyncIterator
         ExplainInput(agent.problem, agent.script, misconceptions_hit(agent)),
         stream_items=("beats",),
         trace=trace,
+        settle_usage=True,  # 收完拍就关流；剩下的部分后台读完，让这次调用记上用量
     )
     loop = asyncio.get_running_loop()
     started = loop.time()
@@ -333,6 +334,9 @@ async def generate(agent: TutorAgent, turn: Turn, reply: Reply) -> AsyncIterator
             index += 1
             if admission.beat is not None:
                 beat = {"type": "beat", **admission.beat}
+                if not sent:
+                    # 第一拍下发的时刻（explain-agent.md 第 8 节的门槛）
+                    trace.event("step", "first_beat")
                 sent.append(beat)
                 for out in reply.block(beat):
                     yield out

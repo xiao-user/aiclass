@@ -506,3 +506,68 @@ async def test_stream_object_bad_item_is_skill_error_before_array_finishes():
     assert isinstance(caught.value.__cause__, ValueError)
     assert trace.outcome.startswith("error:")
     assert skill_name.get() == "-"
+
+
+# ---------------------------------------------------------------- 提前关流后的用量（2026-11-05）
+
+
+async def test_settle_usage_records_the_call_after_the_caller_stops_reading(tmp_path):
+    """讲题决策读到对象结尾就关流；服务商在最后一个片段里才给用量。打开 settle_usage 时，剩下的
+    部分在后台读完，模型路由照常记账（之前 tutor.decide / ask.turn / explain.script 从没记上）。"""
+    from aigateway.harness import runtime
+    from aigateway.harness.objects import ObjectDone
+
+    model = ScriptedModel(
+        [ScriptedReply(text='{"value": "1", "reason": "r"}', chunk_size=4, usage=Usage(11, 6))]
+    )
+    meter = UsageMeter(tmp_path)
+    harness = Harness(ModelRouter({Tier.reasoning: [model]}, meter=meter), ToolRegistry())
+    trace = Trace("caller.trace")
+    stream = harness.stream_object(SOLVE, "q", trace=trace, settle_usage=True)
+    async for event in stream:
+        if isinstance(event, ObjectDone):
+            break
+    await stream.aclose()
+    await asyncio.wait_for(asyncio.gather(*list(runtime._settling)), timeout=1)
+    item = json.loads(next(tmp_path.glob("*.jsonl")).read_text())
+    assert (item["skill"], item["in"], item["out"]) == (SOLVE.name, 11, 6)
+    assert trace.outcome == "closed"
+    assert skill_name.get() == "-"
+
+
+async def test_without_settle_usage_an_early_close_records_nothing(tmp_path):
+    from aigateway.harness.objects import ObjectDone
+
+    model = ScriptedModel(
+        [ScriptedReply(text='{"value": "1", "reason": "r"}', chunk_size=4, usage=Usage(11, 6))]
+    )
+    harness = Harness(
+        ModelRouter({Tier.reasoning: [model]}, meter=UsageMeter(tmp_path)), ToolRegistry()
+    )
+    stream = harness.stream_object(SOLVE, "q")
+    async for event in stream:
+        if isinstance(event, ObjectDone):
+            break
+    await stream.aclose()
+    await asyncio.sleep(0)
+    assert next(tmp_path.glob("*.jsonl"), None) is None
+
+
+async def test_a_cancelled_stream_is_not_settled_in_the_background():
+    """学生停止、断线（调用被取消）：模型那一头当场断开，不为记账多读。"""
+    from aigateway.harness import runtime
+    from aigateway.harness.objects import FieldStarted, ItemDone
+
+    model = GatedItemModel()
+    stream = harness_with(model).stream_object(
+        SOLVE, "q", stream_items=("questions",), settle_usage=True
+    )
+    assert await asyncio.wait_for(anext(stream), timeout=1) == FieldStarted("questions")
+    assert await asyncio.wait_for(anext(stream), timeout=1) == ItemDone("questions", 0, {"x": 1})
+    reader = asyncio.ensure_future(anext(stream))
+    await asyncio.sleep(0.05)  # 停在闸门前，模型还没写完
+    reader.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await reader
+    await asyncio.wait_for(model.stopped.wait(), timeout=1)
+    assert not model.finished and not runtime._settling

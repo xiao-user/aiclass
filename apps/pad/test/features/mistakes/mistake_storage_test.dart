@@ -22,14 +22,29 @@ void main() {
       review: ReviewState(dueAt: now),
     );
     // 旧版本写下的样子：JSON 里没有 diagnosis 这个键
-    final legacy = entry.toJson()..remove('diagnosis');
+    final legacy = entry.toJson()
+      ..remove('diagnosis')
+      ..remove('explanationNote')
+      ..remove('explanationImagePaths');
     await AppDatabase.mistakes.record(entry.id).put(database.db, legacy);
     final old = await repository.getById(entry.id);
     expect(old, entry);
     expect(old!.diagnosis, isNull);
+    expect(old.explanationNote, isNull);
+    expect(old.explanationImagePaths, isEmpty);
 
     await repository.save(entry.copyWith(diagnosis: '把八折用在了进价上'));
     expect((await repository.getById(entry.id))!.diagnosis, '把八折用在了进价上');
     expect((await repository.getAll()).single.diagnosis, '把八折用在了进价上');
+    await repository.save(
+      entry.copyWith(
+        explanationNote: '先求半径',
+        explanationImagePaths: const ['problems/note.jpg'],
+      ),
+    );
+    final withNote = (await repository.getById(entry.id))!;
+    expect(withNote.explanationNote, '先求半径');
+    expect(withNote.explanationImagePaths, ['problems/note.jpg']);
+    expect(withNote.finalAnswer, entry.finalAnswer);
   });
 }

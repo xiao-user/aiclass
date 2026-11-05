@@ -12,7 +12,8 @@ import json
 import logging
 import math
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -24,7 +25,15 @@ from ..harness.skill import Skill
 from ..harness.tools.mathtools import MathError, equivalent, evaluate
 from ..protocol.base import AwaitingKind, ErrorCause, FeedbackTone, ProblemType, TutorPhase
 from ..protocol.problem import Problem, ProblemOption
-from ..protocol.tutor import AwaitingInput, InputChoice, TutorContext
+from ..protocol.tutor import (
+    AwaitingInput,
+    ChoiceInput,
+    InputChoice,
+    NumberInput,
+    StudentInput,
+    TextInput,
+    TutorContext,
+)
 from .answers import (
     AnswerSpec,
     ChoiceAnswer,
@@ -33,7 +42,7 @@ from .answers import (
     TextAnswer,
     parse_student_number,
 )
-from .assessment import assess_calculation
+from .assessment import AnswerAssessment, assess_calculation
 from .prompts import figure_note, problem_text, subject_name, subject_note
 from .script import (
     Misconception,
@@ -42,7 +51,9 @@ from .script import (
     ScriptSummary,
     ScriptVariant,
     TutorScript,
+    checkpoint_fingerprint,
     feedback_block,
+    text_of,
 )
 from .solution_check import solution_problem
 
@@ -385,6 +396,149 @@ SOLVE_SKILL = Skill[PlanInput, SolveResult](
 )
 
 
+# ---------------------------------------------------------------- 备课后独立核验教学检查点
+
+# 教学检查点的答案键是备课模型写的（备课不挂计算工具）。备课交付以后，另起一次调用把每个检查点独立做一遍，
+# 不给答案键；用判学生作答的同一套规则（answers.py）去和答案键比（docs/tech/ai-gateway.md 5.6）。
+STEP_SOLVER_SOURCE = "independent_step_solver"
+NO_CORRECT_OPTION = "none"
+
+_STEP_FORMS = {
+    "choice": "从选项里选一个，answer 填它的字母（小写）；没有一个选项正确就填 none",
+    "number": "一个数，answer 填数值（可以是分数，不写单位）",
+    "expression": "一个式子或方程，answer 照式子写",
+}
+
+
+@dataclass(frozen=True)
+class StepSolveInput:
+    """独立作答一个教学检查点：题目文字、图中事实和这一问；不给答案键、提示和常见错答，也不发配图。"""
+
+    problem: Problem
+    grade: str
+    question: str  # 提问文字，不含选项
+    kind: Literal["choice", "number", "expression"]
+    choices: tuple[InputChoice, ...] = ()
+    unit: str | None = None
+    figure_facts: str = ""
+
+
+class StepSolution(_ModelOutput):
+    conclusion: str = Field(description="一句话写出这一问的结论")
+    answer: str = Field(
+        description="选择题填你认为正确的选项字母（小写），没有一个选项正确就填 none；"
+        "要一个数的填数值（可以是分数，不写单位）；要式子的填式子或方程"
+    )
+
+
+def _step_messages(data: StepSolveInput) -> list[ChatMessage]:
+    problem = data.problem
+    if data.figure_facts:
+        figure = f"\n图中事实（看着配图写的，你看不到图）：{data.figure_facts}\n"
+    elif problem.figures:
+        figure = "\n这道题配有图，你看不到：只用题目文字里写明的条件，不要编造图中的内容。\n"
+    else:
+        figure = ""
+    choices = "\n".join(f"{c.key}. {c.text}" for c in data.choices)
+    return [
+        ChatMessage.user(
+            f"学科：{subject_name(problem)}（{subject_note(problem)}）\n年级：{data.grade}\n"
+            + student_content("题目", problem_text(problem))
+            + figure
+            + f"\n要你回答的一问：{data.question}"
+            + (f"（单位：{data.unit}）" if data.unit else "")
+            + (f"\n选项：\n{choices}" if choices else "")
+            + f"\n作答形式：{_STEP_FORMS[data.kind]}\n"
+        )
+    ]
+
+
+STEP_SOLVE_SKILL = Skill[StepSolveInput, StepSolution](
+    policies=(LEARNING_RULES,),
+    name="problem.solve_step",
+    tier=Tier.verify,
+    instructions="解一道初中题会经过几个关键的一问。下面给出题目和其中的一问（解题路上的一问）："
+    "独立想清楚，只回答这一问，不回答整道题。可以调用 calc、solve 工具验算。"
+    "这一问本身也可能出得有毛病：按题目条件判断，选项里没有正确的就照实填 none。",
+    build_messages=_step_messages,
+    output=StepSolution,
+    tools=("calc", "solve"),
+    temperature=0.0,
+    # 推理程度高时思考也占这个额度（和 problem.solve 一样留够）
+    max_tokens=8000,
+    max_steps=4,
+    max_repairs=1,
+)
+
+
+def checkable(step: ScriptStep) -> bool:
+    """备课后要独立核验的检查点：备课写的、仍未核验、答案是选择 / 数值 / 式子。
+    文字答案按关键词包含判：独立作答对上关键词不等于意思一致，对不上也不等于冲突，所以不核验。"""
+    return (
+        not step.final
+        and not step.generated
+        and step.assessment.status == "unverified"
+        and isinstance(step.accept, ChoiceAnswer | NumberAnswer | ExpressionAnswer)
+    )
+
+
+def step_solve_input(
+    step: ScriptStep, problem: Problem, grade: str, figure_facts: str = ""
+) -> StepSolveInput:
+    accept = step.accept
+    kind: Literal["choice", "number", "expression"] = (
+        "choice"
+        if isinstance(accept, ChoiceAnswer)
+        else "number"
+        if isinstance(accept, NumberAnswer)
+        else "expression"
+    )
+    return StepSolveInput(
+        problem=problem,
+        grade=grade,
+        question=text_of(step.ask),
+        kind=kind,
+        choices=tuple(step.awaiting.choices) if kind == "choice" else (),
+        unit=step.awaiting.unit,
+        figure_facts=figure_facts,
+    )
+
+
+def step_solution_assessment(step: ScriptStep, answer: str) -> AnswerAssessment | None:
+    """独立作答和这一问的答案键比，用判学生作答的同一套规则（answers.py）：一致 → verified；
+    判得了但不一致 → conflict（选择题答 none 也算）；判不了（空的、不是选项、不是数）→ None，保持未核验。"""
+    text = answer.strip()
+    accept = step.accept
+    student: StudentInput
+    if isinstance(accept, ChoiceAnswer):
+        key = text.strip("$").strip().lower().strip(".．、 ")
+        if key == NO_CORRECT_OPTION:
+            return AnswerAssessment(status="conflict", source=STEP_SOLVER_SOURCE)
+        if key not in {c.key.lower() for c in step.awaiting.choices}:
+            # 写的是选项的内容，不是字母
+            key = next(
+                (c.key.lower() for c in step.awaiting.choices if _bare(c.text) == _bare(text)), ""
+            )
+        if not key:
+            return None
+        student = ChoiceInput(key=key)
+    elif isinstance(accept, NumberAnswer):
+        student = NumberInput(value=text)
+    elif isinstance(accept, ExpressionAnswer):
+        student = TextInput(text=text)
+    else:
+        return None
+    if not text or not accept.can_evaluate(student):
+        return None
+    return AnswerAssessment(
+        status="verified" if accept.matches(student) else "conflict", source=STEP_SOLVER_SOURCE
+    )
+
+
+def _bare(text: str) -> str:
+    return re.sub(r"[\s$]", "", text)
+
+
 # ---------------------------------------------------------------- 教研分析 → 检查点
 
 
@@ -407,8 +561,15 @@ def is_choice_problem(problem: Problem) -> bool:
     return bool(problem.options) or problem.type == ProblemType.choice
 
 
-def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
-    """把教研分析变成讲题用的检查点，同时做程序校验（数值能算、选项存在、最终核对由程序生成）。"""
+def plan_to_script(
+    plan: LessonPlan,
+    problem: Problem,
+    checked: Mapping[str, AnswerAssessment] | None = None,
+) -> TutorScript:
+    """把教研分析变成讲题用的检查点，同时做程序校验（数值能算、选项存在、最终核对由程序生成）。
+
+    checked：备课后独立核验的结果（按 checkpoint_fingerprint）。只替换仍是 unverified 的检查点；
+    核出冲突的和四则运算冲突一样不用。"""
     parts = subquestion_count(problem)
     if parts > 1 and len(plan.answers) != parts:
         raise PlanError(f"这道题有 {parts} 个小问，answers 要恰好 {parts} 项，按小问顺序")
@@ -435,6 +596,10 @@ def plan_to_script(plan: LessonPlan, problem: Problem) -> TutorScript:
             hints=_without_final_answer(planned.hints, protected, problem),
             known=known,
         )
+        if checked and step.assessment.status == "unverified":
+            found = checked.get(checkpoint_fingerprint(step))
+            if found is not None:
+                step = replace(step, assessment=found)
         if step.assessment.status == "conflict" or i in leaks or repeats_final(step, finals):
             # 底线：提问里写出了这一步（或最终）的答案，或者它就是换了说法的原题（答案就是原题答案）。
             # 这一问不用；Agent 还有别的检查点，也能现出小问题，做到这一步就直接请学生交原题答案

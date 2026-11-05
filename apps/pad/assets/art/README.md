@@ -42,3 +42,6 @@
 - `backdrop/explain-desk.png`：2026-11-04 替换为用户附件 `693bfebf-07db-458f-9113-fbbb4fb60dbf` 的暖色桌面背景（1672×941），原文件逐字节复制，原蓝色桌面图已从应用资源中替换移除。用于讲解页全屏背景，SHA-256：`e5fc8ea2f6c4f42d1fe74b855dcf8c01c995ec641d9e82c83d267814ff3f389d`。
 - `explain-pencil.png`：从用户参考图的书写笔尖提取方向生成的透明栅格素材，生成与参考来源见 `artifacts/board-reference-20261103/asset-provenance.md`；不是背景替代图。
 - 解析正文采用随 App 打包的 LXGW WenKai Lite v1.530 原版常规字重，字体在 `assets/fonts/LXGWWenKaiLite-Regular.ttf`，OFL 许可证同目录保留。不改变全局字体。
+
+
+2026-11-04 错题单题详情：`mistakes/detail-*.png` 来自用户授权 Figma 文件 `Xm2tCldSMBiV64OemyXI2f` 的节点 `8328:5813`。教师为原始 PNG；图标和装饰 SVG 在临时工具环境用 resvg 渲染为 3× PNG，未更换图形、描摹路径或引入新的应用依赖。源文件、根尺寸、引用关系与校验记录见 `artifacts/mistake-detail-figma-20261104/`。题面里的动态配图继续使用真实题目数据。

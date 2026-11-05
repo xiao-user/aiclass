@@ -423,6 +423,15 @@ void main() {
             reason: 'background generation and the morph are not visible teaching yet',
           );
           await h.settle(10);
+          // 图片编码和流交付使用真实异步任务；并行回归时不以固定 pump 次数
+          // 代替“回复已经显示”。有界等待这个可观察事件，再核对帮助账本。
+          for (
+            var frame = 0;
+            frame < 80 && find.text(ask.reply).evaluate().isEmpty;
+            frame++
+          ) {
+            await h.settle(1);
+          }
         }
         expect(ask.received?.selection?.contextText, contains(entry.stem));
         expect(

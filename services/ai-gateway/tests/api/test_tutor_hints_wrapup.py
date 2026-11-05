@@ -185,8 +185,8 @@ async def test_the_confirmed_misconception_lands_on_one_rule_of_this_chapter(set
 
     original = agent_module.plan_to_script
 
-    def reviewed(plan, problem):
-        script = original(plan, problem)
+    def reviewed(plan, problem, **options):
+        script = original(plan, problem, **options)
         # 测试专用审定目标；只验证确认之后的细则选择，不证明该数值错答的语义唯一性。
         return replace(
             script,

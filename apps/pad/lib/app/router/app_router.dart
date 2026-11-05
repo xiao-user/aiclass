@@ -246,6 +246,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     ':id',
                     (state) => MistakeDetailPage(
                       mistakeId: state.pathParameters['id']!,
+                      mistakeIds: state.extra is List<String>
+                          ? state.extra as List<String>
+                          : null,
                     ),
                   ),
                 ],

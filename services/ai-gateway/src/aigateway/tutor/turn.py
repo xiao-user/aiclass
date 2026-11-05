@@ -41,7 +41,7 @@ from ..protocol.problem import Problem
 from ..protocol.tutor import BlockCompleted, ConversationMessage, TutorContext, TutorEvent
 from . import stuck
 from .answers import ChoiceAnswer, ExpressionAnswer, NumberAnswer, TextAnswer
-from .assessment import AnswerAssessment, assess_calculation
+from .assessment import AnswerAssessment
 from .authoring import PlannedStep, checkpoint, repeats_final
 from .diagnosis import DiagnosisUpdate
 from .ledger import Ledger
@@ -145,6 +145,7 @@ INSTRUCTIONS = """\
    不要再退一步问更简单的题，也不要把同一件事换个说法再问；选 check_in 停下来：message 里承认这题不好做、说清他接下来可以选
    “再试试 / 看完整讲解 / 今天先到这里”（不写问句，问句和选项由程序给），resource_id 和 question 都写 null。
    他选了“再试试”以后，用一个具体的帮助带他：讲清一个概念，或一个不同于原题的小例子。
+   已经问过他的，要等“距上次询问又答错”到 2 次及以上才能再选 check_in；不到就换别的帮助。
 7. 新问题额度是 0 时不能再出新问题，只能用已有的检查点，或者 check_in。
 8. 诊断是模型假设。模型参考下的对错不等于客观事实；参考 unverified 时不要断言学生错。
    只有检查点标明教研审定的诊断目标、判断有核验依据，才可提出 confirmed / ruled_out / repaired。
@@ -162,7 +163,7 @@ INSTRUCTIONS = """\
   prerequisite（退一步确认一个前置概念）/ verify（请他交原题最终答案）/ check_in（停下来问他想怎样，见第 6 条）。
 - 下一问：resource_id（用一个已有检查点；verify 就选原题最终核对）或 question（一个新的小问题），二选一，另一个写 null；
   move=check_in 时两个都写 null。
-  优先用合适的已有检查点，不重复他已经答对的。新问题目前仅支持全文为四则运算的小题（如“计算 2+3 的值”），其他用已有检查点。
+  优先用合适的已有检查点，不重复他已经答对的。
   新问题写完整的 PlannedStep：hints 写两句简短的
   提示，是字符串数组，从浅到深；answer.value 必填，选择题填正确选项的 key。
 - message：给学生的话，一到三句，直接说内容。他已经看到了本轮已经显示的反馈，不要再说一遍对错。不写问句（问题只在下一问里），
@@ -320,7 +321,13 @@ def _messages(data: TurnInput) -> list[ChatMessage]:
             + f"诊断引用但已不可用的证据：{unavailable}；缺失不能算验证通过。\n"
             + f"近期诊断准入反馈：{list(data.diagnosis_feedback)}\n"
             + f"帮助与卡点：连续答错 {ledger.consecutive_wrong} 次；这道题累计答错 {ledger.wrong_attempts} 次，"
-            + f"用过 {ledger.hints_used} 次帮助；已经停下来问过他 {ledger.check_ins} 次\n"
+            + f"用过 {ledger.hints_used} 次帮助；已经停下来问过他 {ledger.check_ins} 次"
+            + (
+                f"，距上次询问又答错 {ledger.wrong_attempts - ledger.wrong_at_check_in} 次"
+                if ledger.check_ins
+                else ""
+            )
+            + "\n"
             + teaching_background(data.context)
             + "\n"
             + conversation_text(data.conversation[-6:])
@@ -422,7 +429,11 @@ class TurnStream:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + DECISION_TIMEOUT_S
         stream = self.agent.deps.harness.stream_object(
-            DECIDE_SKILL, self.input(), stream_strings=("message",), trace=self.trace
+            DECIDE_SKILL,
+            self.input(),
+            stream_strings=("message",),
+            trace=self.trace,
+            settle_usage=True,  # 读到对象结尾就关流；剩下的只有用量，后台读完记账
         )
         finished = False
         async with aclosing(stream) as source:
@@ -617,12 +628,15 @@ class TurnStream:
                 "new question failed output guards",
                 "新问题的文字里写出了原题的最终答案（或不该出现的内容）。",
             )
-        assessment = assess_calculation(planned.question, planned.answer)
-        if not assessment.eligible:
+        assessment = resource.assessment
+        if assessment.status == "conflict":
+            # 全文是四则运算，精确算出来和答案键不一致：答案键错了，不下发
             raise Fallback(
                 f"new question answer {assessment.status}: {assessment.source}",
-                "新问题的题意与答案不能独立核验。请使用已有检查点，或出一道完整题意就是四则运算的小题。",
+                "新问题的答案键算错了：按题目里的算式精确计算，结果和你给的答案不一致。重算一遍，或者换一道题。",
             )
+        # 核验一致的照常算客观证据；不是纯四则运算的题作为未核验的教学参考下发：判定只记教学尝试，
+        # 不进客观错答、不能支撑诊断确认（2026-11-05：只认四则运算时，合理的诊断小题全被拦下）
         return resource
 
     # ------------------------------------------------------------ 下发

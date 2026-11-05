@@ -54,14 +54,14 @@ INSTRUCTIONS = """\
 原题做对不自动说明某条误解已纠正，repaired 也只代表本次相关验证。
 1. message：两三句话的收尾，直接说内容，不要"好的/恭喜/太棒了"这类开场：
    - 具体说出他这次做成了什么、在哪里绕了一下——只依据作答记录、诊断和对话，没有出错就肯定他的思路清楚，不要编造；
-   - 有确认过的误解，就用他听得懂的话点破它（例如“你刚开始把‘绝对值最小’当成了‘数最小’”）；
+   - 诊断一栏给出了误解（审定确认的，或他在原题上的错答命中的），就用他听得懂的话点破它（例如“你刚开始把‘绝对值最小’当成了‘数最小’”），不说“已确认”；
    - 再点出一条下次能用的做法，可以呼应方法卡要点，但不要照抄。
    不提问（连“下次先问自己：……吗？”这样的设问也不要），不说"已掌握""学会了"，不提错题本、复习计划，不出新题，不透露同类题的答案。
 2. variant：offer（接着做一道同类题，默认）或 skip（今天先到这里）。只有这次明显吃力——答错 3 次以上，或者看过完整讲解——才可以选 skip。
 3. error_cause：答错过或看过 L3 以上的提示时，按作答记录和诊断给一个最可能的错因
    （misread 审题不清 / concept 概念不清 / method 方法不会 / calculation 计算失误 / careless 粗心）；没出过错就不填。
-4. focus_skill：诊断里确认了误解时，从下面的细分知识点候选里选一个最贴近这条误解的规则，原样填它的 id；
-   没有确认的误解、候选都对不上、或者拿不准，就留空。只填候选里的 id，不要自己编。
+4. focus_skill：诊断一栏给出了误解时，从下面的细分知识点候选里选一个最贴近这条误解的规则，原样填它的 id；
+   没有误解、候选都对不上、或者拿不准，就留空。只填候选里的 id，不要自己编。
 reason 写内部依据，不给学生看。"""
 
 
@@ -75,7 +75,7 @@ class WrapUp(BaseModel):
     )
     focus_skill: str = Field(
         default="",
-        description="确认的误解最贴近哪个细分知识点（只能填候选里的 id）；没有或不合适就留空",
+        description="诊断一栏的误解最贴近哪个细分知识点（只能填候选里的 id）；没有或不合适就留空",
     )
     reason: str = Field(default="", max_length=300, description="内部依据，不给学生看")
 
@@ -215,7 +215,7 @@ async def _decide(agent: TutorAgent) -> WrapUp:
         method_points=tuple(script.summary.points),
         attempts=tuple(_attempt(agent, e) for e in agent.evidence if e.submitted),
         detours=_detours(agent),
-        diagnosis=(agent.diagnosis_text() or "（无已确认诊断）")
+        diagnosis=(agent.diagnosis_text() or "（没有可以归因的误解）")
         + "；当前状态："
         + "、".join(f"{d.get('misconception')}={d['status']}" for d in agent.current_diagnosis()),
         wrong_attempts=ledger.wrong_attempts,
@@ -258,7 +258,7 @@ def _detours(agent: TutorAgent) -> tuple[str, ...]:
 
 
 def _focus_options(agent: TutorAgent) -> tuple[FocusOption, ...]:
-    """本题所属知识点下的细分知识点：有确认的误解才给候选，收尾从里面选一个。"""
+    """本题所属知识点下的细分知识点：有归因的误解（diagnosis.attributed）才给候选，收尾从里面选一个。"""
     if not agent.diagnosis_text():
         return ()
     kps = set(agent.problem.knowledge_point_ids) | set(agent.script.knowledge_point_ids)

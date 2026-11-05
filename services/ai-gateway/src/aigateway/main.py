@@ -163,6 +163,7 @@ def build_container(
         verify_grace_s=settings.plan_verify_grace_s,
         figures=figures,
         verify_reference=settings.plan_verify_bank,
+        verify_steps=settings.plan_verify_steps,
     )
     manager = TaskManager(
         settings.data_dir / "harness.sqlite3", retention_days=settings.task_retention_days

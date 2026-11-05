@@ -80,7 +80,8 @@ void main() {
     // 位置：错因标签之后、掌握进度之前
     double top(Finder f) => tester.getTopLeft(f).dy;
     expect(top(find.text(label)), greaterThan(top(find.text('概念不清'))));
-    expect(top(find.text(label)), lessThan(top(find.text('掌握进度'))));
+    expect(find.text('查看解析'), findsOneWidget);
+    expect(find.textContaining('掌握进度'), findsNothing);
     await h.finish();
   });
 
@@ -202,7 +203,11 @@ void main() {
     }
 
     Future<void> reveal(AppHarness h) async {
-      await h.tester.tap(find.text('查看'));
+      await h.tester.tap(find.text('查看解析'));
+      await h.settle(10);
+      await h.tester.tap(find.text('查看答案'));
+      await h.settle(10);
+      await h.tester.tap(find.text('试题解析').first);
       await h.settle(10);
     }
 
@@ -224,7 +229,7 @@ void main() {
       // 位置：答案卡下面
       expect(
         tester.getTopLeft(find.text(title)).dy,
-        greaterThan(tester.getBottomLeft(find.text('答案')).dy),
+        greaterThan(tester.getBottomLeft(find.text('参考答案').last).dy),
       );
       // 笔迹 160×60 → 外框 208×108：比卡片窄，按原来的大小
       expect(

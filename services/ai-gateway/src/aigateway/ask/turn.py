@@ -421,7 +421,11 @@ class AskStream:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + DECISION_TIMEOUT_S
         stream = self.agent.deps.harness.stream_object(
-            ASK_SKILL, self.input(), stream_strings=("message",), trace=self.trace
+            ASK_SKILL,
+            self.input(),
+            stream_strings=("message",),
+            trace=self.trace,
+            settle_usage=True,  # 读完需要的字段就关流；剩下的部分后台读完，让这次调用记上用量
         )
         finished = False
         async with aclosing(stream) as source:

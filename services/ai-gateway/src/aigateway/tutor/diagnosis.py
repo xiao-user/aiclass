@@ -196,12 +196,41 @@ def admit(
     }, "accepted"
 
 
-def description(script: TutorScript, history: list[dict], evidence: list[Evidence]) -> str | None:
-    """有依据的本次历史诊断；不把原题做对或 repaired 翻译成长期掌握。"""
-    for note in reversed(current(history, evidence)):
+def attributed(script: TutorScript, history: list[dict], evidence: list[Evidence]):
+    """这次讲题的结果归到哪条误解（结果的 diagnosis、错因、收尾的细则候选、提交前核对共用）。
+
+    1. 教研审定准入的确认 / 已纠正（最近的那条）；
+    2. 没有时，已提交、可作客观证据的错答（练习入口、原题最终核对、备课后核验过的教学检查点等
+       答案已核验的作答）命中误解库
+       次数最多的那条，一样多取先出现的；被审定探针排除的不取。这是 AI 依据误解库的判断，不是确认：
+       内部诊断状态不变，模型自己读出的判定、未核验小问上的错答都不参与（2026-11-05）。
+    不把原题做对或 repaired 翻译成长期掌握。"""
+    notes = current(history, evidence)
+    for note in reversed(notes):
         if note["status"] not in ("confirmed", "repaired"):
             continue
         found = script.misconception(note.get("misconception"))
         if found is not None:
-            return found.description
-    return None
+            return found
+    excluded = {note.get("misconception") for note in notes if note["status"] == "ruled_out"}
+    hits: dict[str, int] = {}  # 按第一次出现的顺序
+    for item in evidence:
+        key = item.misconception
+        if (
+            key
+            and item.submitted
+            and item.objective
+            and item.verdict == "incorrect"
+            and key not in excluded
+            and script.misconception(key) is not None
+        ):
+            hits[key] = hits.get(key, 0) + 1
+    if not hits:
+        return None
+    most = max(hits.values())
+    return script.misconception(next(key for key, count in hits.items() if count == most))
+
+
+def description(script: TutorScript, history: list[dict], evidence: list[Evidence]) -> str | None:
+    found = attributed(script, history, evidence)
+    return found.description if found is not None else None

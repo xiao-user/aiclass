@@ -14,6 +14,8 @@ void main() {
       'lib/design_system/tokens/palette.dart',
       // User-requested original loading artwork pigment (book, pages, glow, mist).
       'lib/design_system/tokens/thinking_palette.dart',
+      // User-supplied Figma detail screen; scoped artwork palette, not a theme.
+      'lib/design_system/tokens/mistake_detail_palette.dart',
       // A simulated photograph: desk, paper, printed text and shadows.
       'lib/features/capture/data/sample_photo_factory.dart',
     };

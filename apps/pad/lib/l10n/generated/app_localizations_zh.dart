@@ -2632,4 +2632,106 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get solvePageImageUnavailable => '整页图没能加载，可以先从题号选题';
+
+  @override
+  String get mistakesInfo => '错题信息';
+
+  @override
+  String get mistakesEdit => '编辑';
+
+  @override
+  String get mistakesViewAnalysis => '查看解析';
+
+  @override
+  String get mistakesCloseAnalysis => '关闭解析';
+
+  @override
+  String get mistakesTransfer => '举一反三';
+
+  @override
+  String get mistakesReferenceAnswer => '参考答案';
+
+  @override
+  String get mistakesResources => '学习资源';
+
+  @override
+  String get mistakesTextAnalysis => '文字解析';
+
+  @override
+  String get mistakesQuestionAnalysis => '试题解析';
+
+  @override
+  String get mistakesViewAnswer => '查看答案';
+
+  @override
+  String get mistakesStartExplanation => '开始讲解';
+
+  @override
+  String get mistakesLessonTitle => '不明白这道题的“解题思路”';
+
+  @override
+  String get mistakesAddImage => '新增图片';
+
+  @override
+  String get mistakesSource => '来源';
+
+  @override
+  String get mistakesChapter => '章节';
+
+  @override
+  String get mistakesKnowledge => '知识点';
+
+  @override
+  String get mistakesCause => '错因';
+
+  @override
+  String get mistakesUnmastered => '未掌握';
+
+  @override
+  String get mistakesPrevious => '上一题';
+
+  @override
+  String get mistakesNext => '下一题';
+
+  @override
+  String get mistakesPersonalNote => '我的补充';
+
+  @override
+  String get mistakesEditNote => '补充解析';
+
+  @override
+  String get mistakesNoteHint => '记下自己的理解或解题方法';
+
+  @override
+  String get mistakesNoMethod => '暂时没有文字解析';
+
+  @override
+  String get mistakesNoKnowledge => '未分类';
+
+  @override
+  String get mistakesSourceTutor => '一对一讲题';
+
+  @override
+  String get mistakesSourceManual => '手动收藏';
+
+  @override
+  String get mistakesSourcePractice => '练习';
+
+  @override
+  String get mistakesSourceGrading => '整页批改';
+
+  @override
+  String get mistakesLessonSubtitle => '快来看看 AI 讲解吧';
+
+  @override
+  String get mistakesNextReview => '下次复习';
+
+  @override
+  String get mistakesRemoveImage => '移除图片';
+
+  @override
+  String get mistakesRemoveImageTitle => '移除这张图片？';
+
+  @override
+  String get mistakesRemoveImageMessage => '图片会从这道错题里删除，无法恢复。';
 }

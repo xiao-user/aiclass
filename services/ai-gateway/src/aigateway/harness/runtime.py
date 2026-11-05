@@ -7,12 +7,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
 from collections.abc import AsyncIterator, Collection
-from contextlib import aclosing
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
@@ -42,6 +42,11 @@ In = TypeVar("In")
 Out = TypeVar("Out", bound=BaseModel)
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+
+# stream_object(settle_usage=True) 关流以后，在后台读完剩下的流最多等多久（拿到用量）
+SETTLE_USAGE_S = 15.0
+# 还在后台读的流：留着引用，免得任务被垃圾回收；测试可以等它们读完
+_settling: set[asyncio.Task] = set()
 
 
 class SkillError(Exception):
@@ -131,6 +136,7 @@ class Harness:
         stream_strings: Collection[str] = (),
         stream_items: Collection[str] = (),
         trace: Trace | None = None,
+        settle_usage: bool = False,
     ) -> AsyncIterator[ObjectEvent]:
         """结构化输出的流式读取：每个字段一写完就交出（`FieldDone`），`stream_strings` 里的文字字段
         还逐段交出（`FieldDelta`），不等整个对象写完。提示、预算、活动、追踪和 `run()` 一样。
@@ -138,7 +144,12 @@ class Harness:
 
         不带工具，也不做修复重试：输出不合格就抛错（`SkillError`）或只交出读到的那些字段，
         由调用方决定怎么办——学生正在等，重写一遍的代价比降级大。对象合不合格（字段缺不缺、
-        各字段之间对不对）也由调用方按 `skill.output` 自己校验。"""
+        各字段之间对不对）也由调用方按 `skill.output` 自己校验。
+
+        调用方读完需要的字段就关掉这个流时，默认模型那一头当场断开。服务商在最后一个片段里才给用量，
+        所以这样的调用记不上用量。`settle_usage` 为真时改成在后台把剩下的部分读完（最多
+        `SETTLE_USAGE_S` 秒），模型路由照常记下用量和首字时间；只适合关流时剩得不多的调用（讲题决策、
+        答疑、板书）。被取消、出错仍当场断开。"""
         if scope := current_execution():
             scope.skill(skill.name)
             scope.charge(model_calls=1, output_tokens=skill.max_tokens)
@@ -153,37 +164,42 @@ class Harness:
         )
         parser = ObjectStreamParser(stream_strings, stream_items)
         closed = False
+        upstream = model.stream(request)
+        settling = False
         try:
             with activity(skill.name, "model"), trace.span("model", model.name) as span:
                 try:
-                    async with aclosing(model.stream(request)) as stream:
-                        while True:
-                            token = skill_name.set(skill.name)
+                    while True:
+                        token = skill_name.set(skill.name)
+                        try:
+                            chunk = await anext(upstream)
+                        except StopAsyncIteration:
+                            break
+                        finally:
+                            skill_name.reset(token)
+                        if isinstance(chunk, TextDelta):
                             try:
-                                chunk = await anext(stream)
-                            except StopAsyncIteration:
-                                break
-                            finally:
-                                skill_name.reset(token)
-                            if isinstance(chunk, TextDelta):
-                                try:
-                                    events = parser.feed(chunk.text)
-                                except ValueError as error:
-                                    raise SkillError(
-                                        f"{skill.name}: invalid output ({error})"
-                                    ) from error
-                                for event in events:
-                                    yield event
-                            elif isinstance(chunk, Usage):
-                                record_usage(span, chunk)
+                                events = parser.feed(chunk.text)
+                            except ValueError as error:
+                                raise SkillError(
+                                    f"{skill.name}: invalid output ({error})"
+                                ) from error
+                            for event in events:
+                                yield event
+                        elif isinstance(chunk, Usage):
+                            record_usage(span, chunk)
                 except GeneratorExit:
                     # 调用方不要后面的字段了（例如只差一个记账用的字段，等得太久）：不是失败，
-                    # 只是不再读下去；模型那一头随 aclosing 一起断开
+                    # 只是不再读下去；模型那一头当场断开，或者（settle_usage）在后台读完再断开
                     closed = True
+                    settling = settle_usage and _settle_in_background(upstream, skill.name)
             trace.finish("closed" if closed else "ok")
         except BaseException as error:
             trace.finish(f"error: {error!r}")
             raise
+        finally:
+            if not settling:
+                await upstream.aclose()
 
     # ------------------------------------------------------------ 内部
 
@@ -225,6 +241,31 @@ class Harness:
                     record_usage(span, chunk)
             span.attrs["model"] = model.name
         return "".join(parts), calls
+
+
+def _settle_in_background(upstream: Any, skill: str) -> bool:
+    """调用方不再读了：把模型的流交给后台任务读完，再断开。返回是否已经交出去。"""
+    try:
+        task = asyncio.get_running_loop().create_task(_settle(upstream, skill))
+    except RuntimeError:
+        return False
+    _settling.add(task)
+    task.add_done_callback(_settling.discard)
+    return True
+
+
+async def _settle(upstream: Any, skill: str) -> None:
+    """读完剩下的片段（只为让模型路由在流正常结束时记下用量）；读不完就断开，和不读一样不记。"""
+    token = skill_name.set(skill)
+    try:
+        async with asyncio.timeout(SETTLE_USAGE_S):
+            async for _ in upstream:
+                pass
+    except Exception as error:
+        log.debug("usage of %s not settled: %r", skill, error)
+    finally:
+        skill_name.reset(token)
+        await upstream.aclose()
 
 
 def _structured_messages(skill: Skill, data: object) -> list[ChatMessage]:

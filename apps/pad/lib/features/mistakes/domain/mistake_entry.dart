@@ -32,6 +32,9 @@ abstract class MistakeEntry with _$MistakeEntry {
     /// 讲题结束后才有的最终答案与方法要点，复习时用来对照。
     String? finalAnswer,
     @Default(<String>[]) List<String> methodPoints,
+    /// 学生自己的解析补充，不覆盖参考答案、原方法或 AI 诊断。
+    String? explanationNote,
+    @Default(<String>[]) List<String> explanationImagePaths,
     required DateTime createdAt,
     DateTime? masteredAt,
     required ReviewState review,

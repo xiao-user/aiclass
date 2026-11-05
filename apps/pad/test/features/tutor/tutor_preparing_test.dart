@@ -187,6 +187,33 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('现行网关的技能名有自己的一句，不落到通用说法', (tester) async {
+      await pump(
+        tester,
+        view(
+          activities: const [
+            TutorActivity(
+              id: 'b1',
+              skill: 'problem.solve',
+              operation: 'model',
+              state: 'completed',
+            ),
+            TutorActivity(
+              id: 'b2',
+              skill: 'explain.script',
+              operation: 'model',
+              state: 'running',
+            ),
+          ],
+        ),
+      );
+      final lines = tester
+          .widgetList<AiStatusLine>(find.byType(AiStatusLine))
+          .toList();
+      expect(lines.map((line) => line.label), ['独立核对题目', '生成讲解']);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('每一条活动一行：做完的打 ✓，正在做的是星光，失败和转后台的写清楚', (tester) async {
       await pump(
         tester,

@@ -79,6 +79,10 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
       !_path.startsWith('/me/') &&
       // 板书页有当前行求助；播放时不把全局圈选按钮压在解析纸面上。
       !_path.startsWith('/home/explain/') &&
+      // 单题详情已有解析面板，保持其关闭与翻题热区无遮挡。
+      !(_path.startsWith('${AppRoutes.mistakes}/') &&
+          _path != AppRoutes.mistakeList &&
+          _path != AppRoutes.mistakeSubjects) &&
       _path != AppRoutes.onboarding &&
       _path != AppRoutes.capture;
 

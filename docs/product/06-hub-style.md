@@ -486,3 +486,30 @@ Gradient stops: 0 / 0.28 / 1. Card text and icons use white. Information pills u
 **2026-10-26 关联流光更新**：选中放大 1.28 倍；节点描边匀速环流、小型实体三角箭头；只沿真实前置路径从根传向选中点，分支并行、汇合后继续，抵达后循环。动画层与静态地图分离，无粒子，无关边保持安静。
 
 **2026-10-28 性能批次**：低配安卓平板是最差基准机（华为 BZT3-AL00）。图谱页的结构性隐患逐项处理：持续排帧（星空 vsync 常开 → 低帧率 + 空闲停）、每球两次模糊遮罩和六个逐帧新建的渐变（→ 去模糊、渐变随颜色缓存）、285 个节点全建（→ 视口裁剪 + 语义缩放）、连线每次重画逐边重算（→ 路径随布局算一次）、章级图连线没有 `RepaintBoundary`、`HubEdgeFade` 常驻两层整块遮罩、面板的大半径模糊投影与淡入、被盖住的图谱页随学情更新整页重建。毫秒与帧率没有设备数据，需要之后在真机上量，办法见 [tech/performance.md](../tech/performance.md) 第 5 节。
+
+
+### 错题详情原始素材（2026-11-04）
+
+| 素材名 | 来源与用途 | 像素尺寸 |
+|---|---|---|
+| `mistakes/detail-imgContentFrame` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 251 × 252 |
+| `mistakes/detail-imgEllipse368` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 109 × 490 |
+| `mistakes/detail-imgEllipse369` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 109 × 490 |
+| `mistakes/detail-imgEllipse983` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 1486 × 746 |
+| `mistakes/detail-imgEllipse984` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 2282 × 744 |
+| `mistakes/detail-imgEllipse985` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 1492 × 746 |
+| `mistakes/detail-imgEllipse986` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 1626 × 746 |
+| `mistakes/detail-imgGroup` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 107 × 81 |
+| `mistakes/detail-imgIconArrowTriangleRight` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 36 × 36 |
+| `mistakes/detail-imgIconCamera1` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 48 × 48 |
+| `mistakes/detail-imgIconChevronLeftMedium` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 72 × 72 |
+| `mistakes/detail-imgIconChevronLeftMedium1` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 72 × 72 |
+| `mistakes/detail-imgIconCrossMedium` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 72 × 72 |
+| `mistakes/detail-imgIconEye` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 72 × 72 |
+| `mistakes/detail-imgIconWriting` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 48 × 48 |
+| `mistakes/detail-imgLine273` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 2142 × 3 |
+| `mistakes/detail-imgLine4` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 624 × 3 |
+| `mistakes/detail-imgStar8` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 151 × 151 |
+| `mistakes/detail-imgStar9` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 67 × 67 |
+| `mistakes/detail-imgSubtract` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 354 × 562 |
+| `mistakes/detail-teacher` | Figma 8328:5813 原始素材（SVG 为 3× 栅格导出） | 1155 × 1362 |

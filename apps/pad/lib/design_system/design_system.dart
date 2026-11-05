@@ -69,6 +69,7 @@ export 'widgets/app_floating_panel.dart';
 export 'widgets/app_lesson_sheet.dart';
 export 'widgets/app_list.dart';
 export 'widgets/app_menu.dart';
+export 'widgets/app_mistake_workspace.dart';
 export 'widgets/app_progress.dart';
 export 'widgets/app_segmented.dart';
 export 'widgets/app_select.dart';

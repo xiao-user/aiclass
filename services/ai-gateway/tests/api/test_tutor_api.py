@@ -9,6 +9,7 @@ from aigateway.harness.models import ModelRouter
 from aigateway.main import create_app
 from aigateway.ops.context import client_label
 from aigateway.protocol.tutor import HintRequestInput, NumberInput
+from aigateway.tutor.agent import UNVERIFIED_MATCH, UNVERIFIED_MISMATCH
 
 from ..tutor_kit import DISCOUNT, body
 from .helpers import blocks, client_for, completed, parse_sse
@@ -267,6 +268,7 @@ async def test_two_sessions_run_side_by_side(offline_app):
             turn(client, "b", {"type": "choice", "key": "a"}),
         )
     assert blocks(a)[0]["tone"] == blocks(b)[0]["tone"] == "neutral"
-    assert "可以继续" in blocks(a)[0]["markdown"]
-    assert "与当前参考不同" in blocks(b)[0]["markdown"]
+    # 示例题的教学小问没有逐题核验：反馈不断言对错（2026-11-05 起换成学生看得懂的说法）
+    assert blocks(a)[0]["markdown"] == UNVERIFIED_MATCH
+    assert blocks(b)[0]["markdown"] == UNVERIFIED_MISMATCH
     assert NumberInput(value="1").type == "number"

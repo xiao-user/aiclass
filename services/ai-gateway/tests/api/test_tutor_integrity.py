@@ -10,6 +10,7 @@ import pytest
 from aigateway.harness.agent import Finish
 from aigateway.ops.context import client_label
 from aigateway.protocol.tutor import HintRequestInput
+from aigateway.tutor.agent import UNVERIFIED_MATCH, UNVERIFIED_MISMATCH
 from aigateway.tutor.ledger import Ledger
 from aigateway.tutor.reply import Reply
 
@@ -56,7 +57,9 @@ async def test_unreviewed_probe_cannot_confirm_or_exclude_diagnosis(settings):
     assert [n["status"] for n in agent.diagnosis] == ["suspected"]
     assert agent.diagnosis_admissions[-1]["reason"] == "reviewed_probe_required"
     assert completed(done)["outcome"]["solved"]
-    assert "diagnosis" not in completed(done)["outcome"]
+    # 模型的 ruled_out 没被接纳；结果按练习入口的客观错答（102.4 命中 m1）归因，不是确认
+    assert completed(done)["outcome"]["diagnosis"] == "把八折用在了售价上，用 128×0.8 去算标价"
+    assert agent.current_diagnosis()[0]["status"] == "suspected"
 
 
 async def test_rejected_diagnosis_never_enters_state_or_retry_context(settings):
@@ -151,6 +154,141 @@ async def test_new_question_requires_independent_arithmetic(settings, value, acc
     assert agent.ledger.current == ("adaptive-1" if accepted else "p1")
     if not accepted:
         assert "conflict" in agent.decisions[0]["reason"]
+
+
+# 2026-11-03～04 网关存档里，被“新问题只认四则运算”拦下的 7 个真实提议
+# （docs/reviews/2026-11-05-agent-harness-official/）。前 5 个答案键是对的；后 2 个跟着那道题备课里
+# 错误的答案键一起错了。放行后都只是未核验的教学参考：判定不进客观错答，反馈不断言对错。
+ARCHIVED_PROPOSALS = [
+    {
+        "phase": "solve",
+        "question": "当 $a=2$，$b=3$ 时，$3a+b$ 的值是多少？",
+        "answer": {"kind": "number", "value": "9"},
+        "hints": ["把 $a=2$ 代进去：$3a$ 就是 $3\\times2$", "$3a+b=3\\times2+3$，算出来"],
+        "mistakes": [{"answer": "18", "feedback": "中间是加号，不是乘。"}],
+        "on_correct": "对，$3a+b=9$。",
+    },
+    {
+        "phase": "solve",
+        "question": "在数轴上，表示 -2 的点到原点隔了几个单位长度？（填一个数）",
+        "answer": {"kind": "number", "value": "2"},
+        "hints": ["在数轴上找到 -2 的位置，再找到 0 的位置。", "一段一段数。"],
+        "mistakes": [{"answer": "-2", "feedback": "距离是走了多远，不会是负数，再数一数。"}],
+        "on_correct": "对，距离数出来是多少就是多少，跟正负号没关系。",
+    },
+    {
+        "phase": "strategy",
+        "question": "想一想：小明从家出发沿直线走了 $5$ 米，别管他往哪个方向走，“他走了多远”这个数和方向有关系吗？",
+        "answer": {
+            "kind": "choice",
+            "value": "a",
+            "choices": [
+                {"key": "a", "text": "没关系，只看走了几米"},
+                {"key": "b", "text": "有关系，方向变了距离就变"},
+                {"key": "c", "text": "有关系，距离要带正负号"},
+            ],
+        },
+        "hints": ["用生活里“走了多远”来想。", "往东走 5 米和往西走 5 米，路程是不是一样？"],
+        "on_correct": "对，“走了多远”就是一个不带正负号的数。",
+    },
+    {
+        "phase": "solve",
+        "question": "在数轴上，表示 $-2$ 的点到原点（0 那个点）隔了几个单位长度？",
+        "answer": {"kind": "number", "unit": "个单位长度", "value": 2},
+        "hints": ["从 0 出发往左走了 2 格的地方。", "隔几格就是从 0 数到那个点要迈几步。"],
+        "on_correct": "对，这就是绝对值在数轴上数的东西：离开原点几格。",
+    },
+    {
+        "phase": "solve",
+        "question": "如果一个两位数的十位数字是 2，那么十位上这个数字本身表示的数值是多少？",
+        "answer": {
+            "kind": "choice",
+            "value": "a",
+            "choices": [
+                {"key": "a", "text": "2"},
+                {"key": "b", "text": "20"},
+                {"key": "c", "text": "200"},
+            ],
+        },
+        "hints": ["十位数字就是写在十位上的那个数字本身。", "数字本身和它的贡献是两回事。"],
+        "on_correct": "对，十位数字本身还是 2；而它让整个数多了 20。",
+    },
+    {
+        "phase": "strategy",
+        "question": "如果十位上的数字是 2，这个数字表示的实际数值是多少？",
+        "answer": {
+            "kind": "choice",
+            "value": "c",
+            "choices": [
+                {"key": "a", "text": "2"},
+                {"key": "b", "text": "20"},
+                {"key": "c", "text": "看 2 具体是几"},
+            ],
+        },
+        "hints": ["十位上的数字 2 表示的就是 2。", "它不是 20。"],
+        "on_correct": "对。",
+    },
+    {
+        "phase": "strategy",
+        "question": "如果十位上的数字是 2，这个数字本身是多少？它对整个数 23 的贡献是多少？",
+        "answer": {
+            "kind": "choice",
+            "value": "c",
+            "choices": [
+                {"key": "a", "text": "本身是 2，贡献也是 2"},
+                {"key": "b", "text": "本身是 2，贡献是 20"},
+                {"key": "c", "text": "本身是 2，贡献是 2（贡献取决于它是十位还是个位）"},
+            ],
+        },
+        "hints": ["数字本身只看它写的是什么。", "十位上的数字要乘以 10 才是它对整个数的贡献。"],
+        "on_correct": "对。",
+    },
+]
+
+
+@pytest.mark.parametrize("question", ARCHIVED_PROPOSALS, ids=[f"archived-{i}" for i in range(7)])
+async def test_archived_teaching_questions_are_admitted_as_unverified_references(
+    settings, question
+):
+    app, _, _ = gateway(
+        settings,
+        plans=[plan(variant=None)],
+        solve="160",
+        decide=[decision(question=question), decision("p1")],
+    )
+    async with client_for(app) as client:
+        events = await start(client, body(problem=PROBLEM))
+    agent = agent_of(app)
+    assert [d["source"] for d in agent.decisions] == ["model"]
+    assert agent.generated == 1 and agent.ledger.current == "adaptive-1"
+    assert agent.script.step("adaptive-1").assessment.status == "unverified"
+    assert blocks(events)[-1]["markdown"] == question["question"]
+
+
+async def test_answers_to_an_unverified_new_question_never_assert_or_count_objectively(settings):
+    app, _, _ = gateway(
+        settings,
+        plans=[plan(variant=None)],
+        solve="160",
+        decide=[
+            decision(question=ARCHIVED_PROPOSALS[1]),
+            decision("adaptive-1"),
+            decision("p1"),
+        ],
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=PROBLEM))
+        wrong = await send(client, {"type": "number", "value": "-2"})
+        right = await send(client, {"type": "number", "value": "2"})
+    assert blocks(wrong)[0]["tone"] == blocks(right)[0]["tone"] == "neutral"  # 不响对错的声音
+    assert blocks(wrong)[0]["markdown"] == UNVERIFIED_MISMATCH
+    assert blocks(right)[0]["markdown"] == UNVERIFIED_MATCH
+    agent = agent_of(app)
+    assert [(e.verdict, e.objective) for e in agent.evidence] == [
+        ("incorrect", False),
+        ("correct", False),
+    ]
+    assert agent.ledger.wrong_attempts == 1 and agent.ledger.verified_wrong_attempts == 0
 
 
 async def test_missing_solver_never_turns_wrong_reference_into_a_grade(settings):

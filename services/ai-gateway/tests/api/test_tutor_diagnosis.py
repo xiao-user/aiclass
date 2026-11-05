@@ -68,7 +68,7 @@ async def test_unverified_checkpoint_is_teaching_reference_not_objective_outcome
         turns.append(await send(client, {"type": "choice", "key": "stop"}))
     item = agent_of(app).evidence[-1]
     assert item.reference_assessment.status == "unverified" and not item.objective
-    assert "参考答案尚待核验" in blocks(turns[1])[0]["markdown"]
+    assert blocks(turns[1])[0]["markdown"] == agent_module.UNVERIFIED_MISMATCH
     assert blocks(turns[1])[0]["tone"] == "neutral"
     result = completed(turns[-1])["outcome"]
     assert result["wrongAttempts"] == 0 and not result["evidenceEligible"]
@@ -112,8 +112,8 @@ async def test_reviewed_probe_has_a_complete_positive_path_and_final_does_not_ch
 ):
     original = agent_module.plan_to_script
 
-    def reviewed(plan, problem):
-        script = original(plan, problem)
+    def reviewed(plan, problem, **options):
+        script = original(plan, problem, **options)
         return replace(
             script,
             steps=[
@@ -250,8 +250,8 @@ async def test_runner_rejection_rolls_back_an_admitted_diagnosis_and_its_grade(
 async def test_old_wrong_answer_cannot_reconfirm_after_reviewed_repair(settings, monkeypatch):
     original = agent_module.plan_to_script
 
-    def reviewed(plan, problem):
-        script = original(plan, problem)
+    def reviewed(plan, problem, **options):
+        script = original(plan, problem, **options)
         return replace(
             script,
             steps=[

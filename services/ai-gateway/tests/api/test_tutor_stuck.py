@@ -133,6 +133,23 @@ async def test_the_agent_sees_how_stuck_the_student_is(settings):
     )
 
 
+async def test_after_a_check_in_the_agent_sees_wrong_answers_since_then(settings):
+    """再次询问要“距上次询问又答错 ≥ 2”：这个数要写给 Agent，否则它照“连续答错 3 次起”去选、再被拒
+    （2026-11-05 存档里 3 次 check-in without grounds）。"""
+    app, model, _ = gateway_for(
+        settings,
+        [decision("p2")] * 5
+        + [decision("p2", move="explain", message="先看一个别的例子：$|-3|=3$。"), decision("p2")],
+    )
+    async with client_for(app) as client:
+        await stuck_student(client, 5)
+        await send(client, {"type": "choice", "key": "retry"})
+        await send(client, WRONG)
+    request = decide_requests(model)[-1]
+    assert "已经停下来问过他 1 次，距上次询问又答错 1 次" in str(request.messages[1].content)
+    assert "距上次询问又答错”到 2 次及以上才能再选 check_in" in str(request.messages[0].content)
+
+
 # ---------------------------------------------------------------- 三个选项各去哪
 
 

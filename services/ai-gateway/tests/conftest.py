@@ -29,6 +29,9 @@ def settings(tmp_path) -> Settings:
         _env_file=None,
         data_dir=tmp_path / "data",
         ocr_engine="fake",
+        # 备课后核验检查点会多调模型：脚本假模型的回复是按次数排好的，默认关掉，要测时单独打开
+        # （tests/tutor/test_step_checks.py）
+        plan_verify_steps=False,
     )
 
 

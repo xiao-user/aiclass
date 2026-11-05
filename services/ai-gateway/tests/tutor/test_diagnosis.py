@@ -439,3 +439,34 @@ def test_first_reviewed_confirmation_can_use_turn_zero_evidence():
         update(), evidence=[evidence(turn=0)], script=reviewed_script(), history=[], turn=1
     )
     assert reason == "accepted" and accepted["status"] == "confirmed"
+
+
+def test_result_attribution_uses_objective_wrong_answers_when_nothing_is_confirmed():
+    """2026-11-05：没有审定确认时，结果归到原题客观错答命中最多的误解；模型读出的判定、未核验小问上的
+    错答、练习草稿都不参与；一样多取先出现的。内部诊断状态不受影响。"""
+    script = plan_to_script(
+        LessonPlan.model_validate(addition_plan()), Problem.model_validate(SHIRT)
+    )
+    model_read = evidence("r1", source="agent", objective=False)
+    unverified = evidence(
+        "u1", objective=False, reference_assessment={"status": "unverified", "source": "x"}
+    )
+    draft = evidence("d1", submitted=False)
+    assert description(script, [], [model_read, unverified, draft]) is None
+    first_m2 = evidence("e1", misconception="m2")
+    then_m1 = evidence("e2", misconception="m1")
+    # 一样多取先出现的
+    assert description(script, [], [first_m2, then_m1]) == "以为八折是便宜了 80%"
+    again_m1 = evidence("e3", misconception="m1")
+    assert description(script, [], [first_m2, then_m1, again_m1]) == "把加法当成减法"
+    suspected, reason = admit(
+        update("suspected", misconception="m2", support_ids=["e1"]),
+        evidence=[first_m2],
+        script=script,
+        history=[],
+        turn=1,
+    )
+    assert reason == "accepted"
+    # 模型怀疑别的误解不改变结果归因；归因也不会把内部状态变成确认
+    assert description(script, [suspected], [then_m1, again_m1]) == "把加法当成减法"
+    assert current([suspected], [first_m2])[0]["status"] == "suspected"

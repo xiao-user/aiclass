@@ -70,6 +70,7 @@ from .script import (
     feedback_block,
     text_of,
     unavailable_script,
+    with_checkpoint_assessments,
 )
 from .turn import (
     MAX_DECISIONS,
@@ -92,6 +93,10 @@ TUTOR_AGENT = AgentDefinition(
 PLAN_TIMEOUT_S = 90.0
 RETRY_WITHIN_S = 12.0  # 被底线拒掉的提议，这么久以内才让 Agent 重新决定一次（学生多等 3～6 秒）
 UNCERTAIN_NOTICE = "这道题的答案还不能确认，可以先讨论思路；最终结果建议请老师核对。"
+# 未核验小问（模型写的答案键）的反馈：不断言对错，也不对学生说“参考答案尚待核验”这类内部状态。
+# 不给“对了 / 还差一点”：2026-11-05 抽检 115 个备课中间步骤，3 个答案键明显错（docs/product/features/tutor.md）
+UNVERIFIED_MATCH = "和预想的答案一致。"
+UNVERIFIED_MISMATCH = "和预想的答案不一样，我们再一起看看这一步。"
 REFUSAL = "我不会直接告诉你答案——自己做出来的，才真正记得住。"
 MAX_EVIDENCE = 24
 MAX_DIAGNOSIS = 16
@@ -504,18 +509,12 @@ class TutorAgent:
         """每个假设的最新状态。保留历史，但排除/重新怀疑必须覆盖旧确认。"""
         return diagnosis.current(self.diagnosis, self.evidence)
 
-    def misconception_found(self) -> str | None:
-        """已确认的当前诊断；错答命中只是线索，不能自动升级为确认。"""
-        for note in reversed(self.current_diagnosis()):
-            if note["status"] in ("confirmed", "repaired") and note.get("misconception"):
-                return note["misconception"]
-        return None
-
     def diagnosis_text(self, *, confirmed_only: bool = True) -> str | None:
-        """诊断的一句话描述（给结果和收尾）。只有怀疑、没有证据时，confirmed_only 为真就是 None。"""
-        confirmed = diagnosis.description(self.script, self.diagnosis, self.evidence)
-        if confirmed is not None:
-            return confirmed
+        """结果和收尾用的诊断描述：审定的确认，或客观错答（原题、练习入口、核验过的检查点）命中误解库最多的那条（diagnosis.attributed）。
+        都没有时，confirmed_only 为真就是 None。"""
+        found = diagnosis.description(self.script, self.diagnosis, self.evidence)
+        if found is not None:
+            return found
         if not confirmed_only and self.diagnosis:
             last = self.diagnosis[-1]
             described = self.script.misconception(last.get("misconception"))
@@ -524,8 +523,8 @@ class TutorAgent:
         return None
 
     def error_cause(self) -> ErrorCause | None:
-        key = self.misconception_found()
-        found = self.script.misconception(key)
+        """结果里的错因：先取归因的误解的类别（和 diagnosis 是同一条），再取收尾的建议，最后用备课的。"""
+        found = diagnosis.attributed(self.script, self.diagnosis, self.evidence)
         if found is not None and found.cause is not None:
             return found.cause
         if self.wrapup and self.wrapup.get("error_cause"):
@@ -722,6 +721,11 @@ class TutorAgent:
                 self.script = replace(
                     self.script, assessment=assessment, uncertain=not assessment.eligible
                 )
+            # 教学检查点的备课后核验同理：从这一回合起生效，已记下的作答证据不回改
+            self.script = with_checkpoint_assessments(
+                self.script,
+                self.deps.plans.checkpoint_assessments_for(self.problem, self.context, self.script),
+            )
         if turn.input is None:
             async for event in self._open(turn):
                 yield event
@@ -871,7 +875,7 @@ class TutorAgent:
                 raise TimeoutError("lesson preparation timed out")
             prepared = self.plan_task.result()
             script = replace(
-                plan_to_script(prepared.plan, self.problem),
+                plan_to_script(prepared.plan, self.problem, checked=prepared.checks),
                 uncertain=not prepared.assessment.eligible,
                 assessment=prepared.assessment,
                 answer_fingerprint=prepared.answer_fingerprint,
@@ -1019,11 +1023,7 @@ class TutorAgent:
         )
         self.ledger.answered(step, verdict, objective=self.evidence[-1].objective)
         if not step.final and not step.assessment.eligible and verdict != "unsure":
-            checked = (
-                "按当前参考，这一步可以继续；参考答案尚待核验。"
-                if verdict == "correct"
-                else ("你的作答与当前参考不同；参考答案尚待核验，先保留你的想法继续核对。")
-            )
+            checked = UNVERIFIED_MATCH if verdict == "correct" else UNVERIFIED_MISMATCH
             prelude = [feedback_block(checked)]
         else:
             prelude = self._verdict_blocks(step, verdict, mistake, checked)

@@ -20,13 +20,19 @@ extension TutorLabels on AppLocalizations {
     if (item.operation == 'prepare' && item.skill == 'tutor.local') {
       return tutorActivityLocal;
     }
+    // 现行网关的技能名：problem.solve、tutor.hint、tutor.wrapup、explain.script（2026-11-05 补上）；
+    // tutor.solve、tutor.review_question、tutor.respond、tutor.explain 是旧网关的，留着兼容
     return switch (item.skill) {
       'tutor.plan' => tutorActivityPrepare,
-      'tutor.solve' => tutorActivitySolve,
+      'problem.solve' || 'tutor.solve' => tutorActivitySolve,
       'tutor.judge' => tutorActivityJudge,
       'tutor.decide' => tutorActivityDecide,
       'tutor.review_question' => tutorActivityReview,
-      'tutor.respond' || 'tutor.explain' => tutorActivityRespond,
+      'tutor.hint' ||
+      'tutor.wrapup' ||
+      'explain.script' ||
+      'tutor.respond' ||
+      'tutor.explain' => tutorActivityRespond,
       'ask.turn' => askActivityThink,
       _ => tutorActivityGeneric,
     };

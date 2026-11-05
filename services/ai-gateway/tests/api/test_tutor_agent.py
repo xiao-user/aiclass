@@ -8,6 +8,7 @@ from aigateway.harness.models import ModelRouter, ScriptedModel, ScriptedReply, 
 from aigateway.main import create_app
 from aigateway.ops.context import client_label
 from aigateway.protocol.tutor import ChoiceInput
+from aigateway.tutor.agent import UNVERIFIED_MATCH
 
 from ..tutor_kit import (
     ABS,
@@ -369,8 +370,10 @@ async def test_correct_final_does_not_confirm_an_unreviewed_diagnosis(settings):
     shown = [b["type"] for b in blocks(solved)]
     assert shown[:2] == ["feedback", "text"] and "summary" in shown and "variant" in shown
     outcome = completed(done)["outcome"]
-    assert "diagnosis" not in outcome
+    # 确认没被接纳（内部仍是怀疑）；结果按练习入口选 a 的客观错答归因到 m1（2026-11-05）
+    assert outcome["diagnosis"] == "把“绝对值最小”当成“数最小”"
     assert agent_of(app).diagnosis_admissions[-1]["reason"] == "reviewed_probe_required"
+    assert all(n["status"] == "suspected" for n in agent_of(app).current_diagnosis())
     assert outcome["suggestedErrorCause"] == "concept"
 
 
@@ -636,7 +639,7 @@ async def test_without_a_light_model_the_fallback_route_still_teaches(settings):
         assert blocks(opening)[-1]["markdown"] == "打八折是按标价的多少来卖？"
         right = await send(client, {"type": "choice", "key": "a"})
         assert blocks(right)[0]["tone"] == "neutral"
-        assert "参考答案尚待核验" in blocks(right)[0]["markdown"]
+        assert blocks(right)[0]["markdown"] == UNVERIFIED_MATCH
         assert "系数" in blocks(right)[-1]["markdown"]  # 下一个没做过的检查点
         said = await send(client, {"type": "text", "text": "我觉得是零点八"})
         assert "用选项、数字来回答" in blocks(said)[0]["markdown"]

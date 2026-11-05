@@ -27,12 +27,14 @@ class ProblemExplainButton extends StatefulWidget {
     this.sessionId,
     this.enabled = true,
     this.onShown,
+    this.builder,
   });
 
   final Problem problem;
   final String? sessionId;
   final bool enabled;
   final VoidCallback? onShown;
+  final Widget Function(BuildContext, VoidCallback?)? builder;
 
   @override
   State<ProblemExplainButton> createState() => _ProblemExplainButtonState();
@@ -72,10 +74,15 @@ class _ProblemExplainButtonState extends State<ProblemExplainButton> {
   }
 
   @override
-  Widget build(BuildContext context) => AppButton.secondary(
-    onPressed: widget.enabled && !_opening ? _open : null,
-    size: AppButtonSize.small,
-    icon: AppIcons.play,
-    label: context.l10n.explainEntry,
-  );
+  Widget build(BuildContext context) =>
+      widget.builder?.call(
+        context,
+        widget.enabled && !_opening ? _open : null,
+      ) ??
+      AppButton.secondary(
+        onPressed: widget.enabled && !_opening ? _open : null,
+        size: AppButtonSize.small,
+        icon: AppIcons.play,
+        label: context.l10n.explainEntry,
+      );
 }

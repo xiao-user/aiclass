@@ -40,7 +40,9 @@ class MistakeBookPage extends ConsumerWidget {
         entries: entries,
         all: scoped,
         subject: subject,
-        onTap: (entry) => context.push(AppRoutes.mistake(entry.id)),
+        onTap: (entry, order) {
+          context.push(AppRoutes.mistake(entry.id), extra: order);
+        },
       );
     }
     return AppScaffold(
@@ -61,7 +63,7 @@ class _MistakeList extends ConsumerStatefulWidget {
   });
   final List<MistakeEntry> entries, all;
   final Subject? subject;
-  final ValueChanged<MistakeEntry> onTap;
+  final void Function(MistakeEntry, List<String>) onTap;
   @override
   ConsumerState<_MistakeList> createState() => _MistakeListState();
 }
@@ -214,7 +216,10 @@ class _MistakeListState extends ConsumerState<_MistakeList> {
                               order < AppStagger.maxSteps,
                           child: MistakeListTile(
                             entry: entry,
-                            onTap: () => widget.onTap(entry),
+                            onTap: () => widget.onTap(entry, [
+                              for (final group in groups.values)
+                                for (final item in group) item.id,
+                            ]),
                           ),
                         );
                       }, childCount: group.value.length),

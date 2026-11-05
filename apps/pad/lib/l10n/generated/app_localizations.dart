@@ -4820,6 +4820,210 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'整页图没能加载，可以先从题号选题'**
   String get solvePageImageUnavailable;
+
+  /// No description provided for @mistakesInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'错题信息'**
+  String get mistakesInfo;
+
+  /// No description provided for @mistakesEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑'**
+  String get mistakesEdit;
+
+  /// No description provided for @mistakesViewAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看解析'**
+  String get mistakesViewAnalysis;
+
+  /// No description provided for @mistakesCloseAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭解析'**
+  String get mistakesCloseAnalysis;
+
+  /// No description provided for @mistakesTransfer.
+  ///
+  /// In zh, this message translates to:
+  /// **'举一反三'**
+  String get mistakesTransfer;
+
+  /// No description provided for @mistakesReferenceAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'参考答案'**
+  String get mistakesReferenceAnswer;
+
+  /// No description provided for @mistakesResources.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习资源'**
+  String get mistakesResources;
+
+  /// No description provided for @mistakesTextAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'文字解析'**
+  String get mistakesTextAnalysis;
+
+  /// No description provided for @mistakesQuestionAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'试题解析'**
+  String get mistakesQuestionAnalysis;
+
+  /// No description provided for @mistakesViewAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看答案'**
+  String get mistakesViewAnswer;
+
+  /// No description provided for @mistakesStartExplanation.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始讲解'**
+  String get mistakesStartExplanation;
+
+  /// No description provided for @mistakesLessonTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'不明白这道题的“解题思路”'**
+  String get mistakesLessonTitle;
+
+  /// No description provided for @mistakesAddImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增图片'**
+  String get mistakesAddImage;
+
+  /// No description provided for @mistakesSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源'**
+  String get mistakesSource;
+
+  /// No description provided for @mistakesChapter.
+  ///
+  /// In zh, this message translates to:
+  /// **'章节'**
+  String get mistakesChapter;
+
+  /// No description provided for @mistakesKnowledge.
+  ///
+  /// In zh, this message translates to:
+  /// **'知识点'**
+  String get mistakesKnowledge;
+
+  /// No description provided for @mistakesCause.
+  ///
+  /// In zh, this message translates to:
+  /// **'错因'**
+  String get mistakesCause;
+
+  /// No description provided for @mistakesUnmastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'未掌握'**
+  String get mistakesUnmastered;
+
+  /// No description provided for @mistakesPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一题'**
+  String get mistakesPrevious;
+
+  /// No description provided for @mistakesNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一题'**
+  String get mistakesNext;
+
+  /// No description provided for @mistakesPersonalNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的补充'**
+  String get mistakesPersonalNote;
+
+  /// No description provided for @mistakesEditNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'补充解析'**
+  String get mistakesEditNote;
+
+  /// No description provided for @mistakesNoteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'记下自己的理解或解题方法'**
+  String get mistakesNoteHint;
+
+  /// No description provided for @mistakesNoMethod.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时没有文字解析'**
+  String get mistakesNoMethod;
+
+  /// No description provided for @mistakesNoKnowledge.
+  ///
+  /// In zh, this message translates to:
+  /// **'未分类'**
+  String get mistakesNoKnowledge;
+
+  /// No description provided for @mistakesSourceTutor.
+  ///
+  /// In zh, this message translates to:
+  /// **'一对一讲题'**
+  String get mistakesSourceTutor;
+
+  /// No description provided for @mistakesSourceManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动收藏'**
+  String get mistakesSourceManual;
+
+  /// No description provided for @mistakesSourcePractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'练习'**
+  String get mistakesSourcePractice;
+
+  /// No description provided for @mistakesSourceGrading.
+  ///
+  /// In zh, this message translates to:
+  /// **'整页批改'**
+  String get mistakesSourceGrading;
+
+  /// No description provided for @mistakesLessonSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'快来看看 AI 讲解吧'**
+  String get mistakesLessonSubtitle;
+
+  /// No description provided for @mistakesNextReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'下次复习'**
+  String get mistakesNextReview;
+
+  /// No description provided for @mistakesRemoveImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除图片'**
+  String get mistakesRemoveImage;
+
+  /// No description provided for @mistakesRemoveImageTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除这张图片？'**
+  String get mistakesRemoveImageTitle;
+
+  /// No description provided for @mistakesRemoveImageMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片会从这道错题里删除，无法恢复。'**
+  String get mistakesRemoveImageMessage;
 }
 
 class _AppLocalizationsDelegate

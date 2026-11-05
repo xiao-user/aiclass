@@ -21,7 +21,8 @@ mixin _$MistakeEntry {
  String? get diagnosis;/// 这条误解落在哪个细分知识点上（[SessionOutcome.focusSkill]）：讲题后 7 天内、还没掌握时，
 /// 「为你推荐」会多一组专门练它的题（docs/product/features/practice.md「针对上次的误解」）。
  String? get focusSkill;/// 讲题结束后才有的最终答案与方法要点，复习时用来对照。
- String? get finalAnswer; List<String> get methodPoints; DateTime get createdAt; DateTime? get masteredAt; ReviewState get review;
+ String? get finalAnswer; List<String> get methodPoints;/// 学生自己的解析补充，不覆盖参考答案、原方法或 AI 诊断。
+ String? get explanationNote; List<String> get explanationImagePaths; DateTime get createdAt; DateTime? get masteredAt; ReviewState get review;
 /// Create a copy of MistakeEntry
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -35,20 +36,20 @@ $MistakeEntryCopyWith<MistakeEntry> get copyWith => _$MistakeEntryCopyWithImpl<M
 @override
 bool operator ==(Object other) {
   final _this = this as MistakeEntry;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MistakeEntry&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.problem, _this.problem) || other.problem == _this.problem)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.errorCause, _this.errorCause) || other.errorCause == _this.errorCause)&&(identical(other.diagnosis, _this.diagnosis) || other.diagnosis == _this.diagnosis)&&(identical(other.focusSkill, _this.focusSkill) || other.focusSkill == _this.focusSkill)&&(identical(other.finalAnswer, _this.finalAnswer) || other.finalAnswer == _this.finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _this.methodPoints)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.masteredAt, _this.masteredAt) || other.masteredAt == _this.masteredAt)&&(identical(other.review, _this.review) || other.review == _this.review));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MistakeEntry&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.problem, _this.problem) || other.problem == _this.problem)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.errorCause, _this.errorCause) || other.errorCause == _this.errorCause)&&(identical(other.diagnosis, _this.diagnosis) || other.diagnosis == _this.diagnosis)&&(identical(other.focusSkill, _this.focusSkill) || other.focusSkill == _this.focusSkill)&&(identical(other.finalAnswer, _this.finalAnswer) || other.finalAnswer == _this.finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _this.methodPoints)&&(identical(other.explanationNote, _this.explanationNote) || other.explanationNote == _this.explanationNote)&&const DeepCollectionEquality().equals(other.explanationImagePaths, _this.explanationImagePaths)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.masteredAt, _this.masteredAt) || other.masteredAt == _this.masteredAt)&&(identical(other.review, _this.review) || other.review == _this.review));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as MistakeEntry;
-  return Object.hash(runtimeType,_this.id,_this.problem,_this.source,_this.sessionId,const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.errorCause,_this.diagnosis,_this.focusSkill,_this.finalAnswer,const DeepCollectionEquality().hash(_this.methodPoints),_this.createdAt,_this.masteredAt,_this.review);
+  return Object.hash(runtimeType,_this.id,_this.problem,_this.source,_this.sessionId,const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.errorCause,_this.diagnosis,_this.focusSkill,_this.finalAnswer,const DeepCollectionEquality().hash(_this.methodPoints),_this.explanationNote,const DeepCollectionEquality().hash(_this.explanationImagePaths),_this.createdAt,_this.masteredAt,_this.review);
 }
 
 @override
 String toString() {
   final _this = this as MistakeEntry;
-  return 'MistakeEntry(id: ${_this.id}, problem: ${_this.problem}, source: ${_this.source}, sessionId: ${_this.sessionId}, knowledgePointIds: ${_this.knowledgePointIds}, errorCause: ${_this.errorCause}, diagnosis: ${_this.diagnosis}, focusSkill: ${_this.focusSkill}, finalAnswer: ${_this.finalAnswer}, methodPoints: ${_this.methodPoints}, createdAt: ${_this.createdAt}, masteredAt: ${_this.masteredAt}, review: ${_this.review})';
+  return 'MistakeEntry(id: ${_this.id}, problem: ${_this.problem}, source: ${_this.source}, sessionId: ${_this.sessionId}, knowledgePointIds: ${_this.knowledgePointIds}, errorCause: ${_this.errorCause}, diagnosis: ${_this.diagnosis}, focusSkill: ${_this.focusSkill}, finalAnswer: ${_this.finalAnswer}, methodPoints: ${_this.methodPoints}, explanationNote: ${_this.explanationNote}, explanationImagePaths: ${_this.explanationImagePaths}, createdAt: ${_this.createdAt}, masteredAt: ${_this.masteredAt}, review: ${_this.review})';
 }
 
 
@@ -59,7 +60,7 @@ abstract mixin class $MistakeEntryCopyWith<$Res>  {
   factory $MistakeEntryCopyWith(MistakeEntry value, $Res Function(MistakeEntry) _then) = _$MistakeEntryCopyWithImpl;
 @useResult
 $Res call({
- String id, Problem problem, MistakeSource source, String? sessionId, List<String> knowledgePointIds, ErrorCause? errorCause, String? diagnosis, String? focusSkill, String? finalAnswer, List<String> methodPoints, DateTime createdAt, DateTime? masteredAt, ReviewState review
+ String id, Problem problem, MistakeSource source, String? sessionId, List<String> knowledgePointIds, ErrorCause? errorCause, String? diagnosis, String? focusSkill, String? finalAnswer, List<String> methodPoints, String? explanationNote, List<String> explanationImagePaths, DateTime createdAt, DateTime? masteredAt, ReviewState review
 });
 
 
@@ -76,7 +77,7 @@ class _$MistakeEntryCopyWithImpl<$Res>
 
 /// Create a copy of MistakeEntry
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? problem = null,Object? source = null,Object? sessionId = freezed,Object? knowledgePointIds = null,Object? errorCause = freezed,Object? diagnosis = freezed,Object? focusSkill = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? createdAt = null,Object? masteredAt = freezed,Object? review = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? problem = null,Object? source = null,Object? sessionId = freezed,Object? knowledgePointIds = null,Object? errorCause = freezed,Object? diagnosis = freezed,Object? focusSkill = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? explanationNote = freezed,Object? explanationImagePaths = null,Object? createdAt = null,Object? masteredAt = freezed,Object? review = null,}) {
   return _then(MistakeEntry(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
@@ -88,6 +89,8 @@ as ErrorCause?,diagnosis: freezed == diagnosis ? _self.diagnosis : diagnosis // 
 as String?,focusSkill: freezed == focusSkill ? _self.focusSkill : focusSkill // ignore: cast_nullable_to_non_nullable
 as String?,finalAnswer: freezed == finalAnswer ? _self.finalAnswer : finalAnswer // ignore: cast_nullable_to_non_nullable
 as String?,methodPoints: null == methodPoints ? _self.methodPoints : methodPoints // ignore: cast_nullable_to_non_nullable
+as List<String>,explanationNote: freezed == explanationNote ? _self.explanationNote : explanationNote // ignore: cast_nullable_to_non_nullable
+as String?,explanationImagePaths: null == explanationImagePaths ? _self.explanationImagePaths : explanationImagePaths // ignore: cast_nullable_to_non_nullable
 as List<String>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,masteredAt: freezed == masteredAt ? _self.masteredAt : masteredAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,review: null == review ? _self.review : review // ignore: cast_nullable_to_non_nullable
@@ -194,10 +197,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  Problem problem,  MistakeSource source,  String? sessionId,  List<String> knowledgePointIds,  ErrorCause? errorCause,  String? diagnosis,  String? focusSkill,  String? finalAnswer,  List<String> methodPoints,  DateTime createdAt,  DateTime? masteredAt,  ReviewState review)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  Problem problem,  MistakeSource source,  String? sessionId,  List<String> knowledgePointIds,  ErrorCause? errorCause,  String? diagnosis,  String? focusSkill,  String? finalAnswer,  List<String> methodPoints,  String? explanationNote,  List<String> explanationImagePaths,  DateTime createdAt,  DateTime? masteredAt,  ReviewState review)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _MistakeEntry() when $default != null:
-return $default(_that.id,_that.problem,_that.source,_that.sessionId,_that.knowledgePointIds,_that.errorCause,_that.diagnosis,_that.focusSkill,_that.finalAnswer,_that.methodPoints,_that.createdAt,_that.masteredAt,_that.review);case _:
+return $default(_that.id,_that.problem,_that.source,_that.sessionId,_that.knowledgePointIds,_that.errorCause,_that.diagnosis,_that.focusSkill,_that.finalAnswer,_that.methodPoints,_that.explanationNote,_that.explanationImagePaths,_that.createdAt,_that.masteredAt,_that.review);case _:
   return orElse();
 
 }
@@ -215,10 +218,10 @@ return $default(_that.id,_that.problem,_that.source,_that.sessionId,_that.knowle
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  Problem problem,  MistakeSource source,  String? sessionId,  List<String> knowledgePointIds,  ErrorCause? errorCause,  String? diagnosis,  String? focusSkill,  String? finalAnswer,  List<String> methodPoints,  DateTime createdAt,  DateTime? masteredAt,  ReviewState review)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  Problem problem,  MistakeSource source,  String? sessionId,  List<String> knowledgePointIds,  ErrorCause? errorCause,  String? diagnosis,  String? focusSkill,  String? finalAnswer,  List<String> methodPoints,  String? explanationNote,  List<String> explanationImagePaths,  DateTime createdAt,  DateTime? masteredAt,  ReviewState review)  $default,) {final _that = this;
 switch (_that) {
 case _MistakeEntry():
-return $default(_that.id,_that.problem,_that.source,_that.sessionId,_that.knowledgePointIds,_that.errorCause,_that.diagnosis,_that.focusSkill,_that.finalAnswer,_that.methodPoints,_that.createdAt,_that.masteredAt,_that.review);case _:
+return $default(_that.id,_that.problem,_that.source,_that.sessionId,_that.knowledgePointIds,_that.errorCause,_that.diagnosis,_that.focusSkill,_that.finalAnswer,_that.methodPoints,_that.explanationNote,_that.explanationImagePaths,_that.createdAt,_that.masteredAt,_that.review);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -235,10 +238,10 @@ return $default(_that.id,_that.problem,_that.source,_that.sessionId,_that.knowle
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  Problem problem,  MistakeSource source,  String? sessionId,  List<String> knowledgePointIds,  ErrorCause? errorCause,  String? diagnosis,  String? focusSkill,  String? finalAnswer,  List<String> methodPoints,  DateTime createdAt,  DateTime? masteredAt,  ReviewState review)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  Problem problem,  MistakeSource source,  String? sessionId,  List<String> knowledgePointIds,  ErrorCause? errorCause,  String? diagnosis,  String? focusSkill,  String? finalAnswer,  List<String> methodPoints,  String? explanationNote,  List<String> explanationImagePaths,  DateTime createdAt,  DateTime? masteredAt,  ReviewState review)?  $default,) {final _that = this;
 switch (_that) {
 case _MistakeEntry() when $default != null:
-return $default(_that.id,_that.problem,_that.source,_that.sessionId,_that.knowledgePointIds,_that.errorCause,_that.diagnosis,_that.focusSkill,_that.finalAnswer,_that.methodPoints,_that.createdAt,_that.masteredAt,_that.review);case _:
+return $default(_that.id,_that.problem,_that.source,_that.sessionId,_that.knowledgePointIds,_that.errorCause,_that.diagnosis,_that.focusSkill,_that.finalAnswer,_that.methodPoints,_that.explanationNote,_that.explanationImagePaths,_that.createdAt,_that.masteredAt,_that.review);case _:
   return null;
 
 }
@@ -250,7 +253,7 @@ return $default(_that.id,_that.problem,_that.source,_that.sessionId,_that.knowle
 @JsonSerializable()
 
 class _MistakeEntry extends MistakeEntry {
-  const _MistakeEntry({required this.id, required this.problem, required this.source, this.sessionId,  List<String> knowledgePointIds = const <String>[], this.errorCause, this.diagnosis, this.focusSkill, this.finalAnswer,  List<String> methodPoints = const <String>[], required this.createdAt, this.masteredAt, required this.review}): _knowledgePointIds = knowledgePointIds,_methodPoints = methodPoints,super._();
+  const _MistakeEntry({required this.id, required this.problem, required this.source, this.sessionId,  List<String> knowledgePointIds = const <String>[], this.errorCause, this.diagnosis, this.focusSkill, this.finalAnswer,  List<String> methodPoints = const <String>[], this.explanationNote,  List<String> explanationImagePaths = const <String>[], required this.createdAt, this.masteredAt, required this.review}): _knowledgePointIds = knowledgePointIds,_methodPoints = methodPoints,_explanationImagePaths = explanationImagePaths,super._();
   factory _MistakeEntry.fromJson(Map<String, dynamic> json) => _$MistakeEntryFromJson(json);
 
 @override final  String id;
@@ -280,6 +283,15 @@ class _MistakeEntry extends MistakeEntry {
   return EqualUnmodifiableListView(_methodPoints);
 }
 
+/// 学生自己的解析补充，不覆盖参考答案、原方法或 AI 诊断。
+@override final  String? explanationNote;
+ final  List<String> _explanationImagePaths;
+@override@JsonKey() List<String> get explanationImagePaths {
+  if (_explanationImagePaths is EqualUnmodifiableListView) return _explanationImagePaths;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_explanationImagePaths);
+}
+
 @override final  DateTime createdAt;
 @override final  DateTime? masteredAt;
 @override final  ReviewState review;
@@ -297,18 +309,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MistakeEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&(identical(other.source, source) || other.source == source)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.errorCause, errorCause) || other.errorCause == errorCause)&&(identical(other.diagnosis, diagnosis) || other.diagnosis == diagnosis)&&(identical(other.focusSkill, focusSkill) || other.focusSkill == focusSkill)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _methodPoints)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.masteredAt, masteredAt) || other.masteredAt == masteredAt)&&(identical(other.review, review) || other.review == review));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MistakeEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.problem, problem) || other.problem == problem)&&(identical(other.source, source) || other.source == source)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.errorCause, errorCause) || other.errorCause == errorCause)&&(identical(other.diagnosis, diagnosis) || other.diagnosis == diagnosis)&&(identical(other.focusSkill, focusSkill) || other.focusSkill == focusSkill)&&(identical(other.finalAnswer, finalAnswer) || other.finalAnswer == finalAnswer)&&const DeepCollectionEquality().equals(other.methodPoints, _methodPoints)&&(identical(other.explanationNote, explanationNote) || other.explanationNote == explanationNote)&&const DeepCollectionEquality().equals(other.explanationImagePaths, _explanationImagePaths)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.masteredAt, masteredAt) || other.masteredAt == masteredAt)&&(identical(other.review, review) || other.review == review));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,problem,source,sessionId,const DeepCollectionEquality().hash(_knowledgePointIds),errorCause,diagnosis,focusSkill,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),createdAt,masteredAt,review);
+    return Object.hash(runtimeType,id,problem,source,sessionId,const DeepCollectionEquality().hash(_knowledgePointIds),errorCause,diagnosis,focusSkill,finalAnswer,const DeepCollectionEquality().hash(_methodPoints),explanationNote,const DeepCollectionEquality().hash(_explanationImagePaths),createdAt,masteredAt,review);
 }
 
 @override
 String toString() {
-    return 'MistakeEntry(id: $id, problem: $problem, source: $source, sessionId: $sessionId, knowledgePointIds: $knowledgePointIds, errorCause: $errorCause, diagnosis: $diagnosis, focusSkill: $focusSkill, finalAnswer: $finalAnswer, methodPoints: $methodPoints, createdAt: $createdAt, masteredAt: $masteredAt, review: $review)';
+    return 'MistakeEntry(id: $id, problem: $problem, source: $source, sessionId: $sessionId, knowledgePointIds: $knowledgePointIds, errorCause: $errorCause, diagnosis: $diagnosis, focusSkill: $focusSkill, finalAnswer: $finalAnswer, methodPoints: $methodPoints, explanationNote: $explanationNote, explanationImagePaths: $explanationImagePaths, createdAt: $createdAt, masteredAt: $masteredAt, review: $review)';
 }
 
 
@@ -319,7 +331,7 @@ abstract mixin class _$MistakeEntryCopyWith<$Res> implements $MistakeEntryCopyWi
   factory _$MistakeEntryCopyWith(_MistakeEntry value, $Res Function(_MistakeEntry) _then) = __$MistakeEntryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, Problem problem, MistakeSource source, String? sessionId, List<String> knowledgePointIds, ErrorCause? errorCause, String? diagnosis, String? focusSkill, String? finalAnswer, List<String> methodPoints, DateTime createdAt, DateTime? masteredAt, ReviewState review
+ String id, Problem problem, MistakeSource source, String? sessionId, List<String> knowledgePointIds, ErrorCause? errorCause, String? diagnosis, String? focusSkill, String? finalAnswer, List<String> methodPoints, String? explanationNote, List<String> explanationImagePaths, DateTime createdAt, DateTime? masteredAt, ReviewState review
 });
 
 
@@ -336,7 +348,7 @@ class __$MistakeEntryCopyWithImpl<$Res>
 
 /// Create a copy of MistakeEntry
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? problem = null,Object? source = null,Object? sessionId = freezed,Object? knowledgePointIds = null,Object? errorCause = freezed,Object? diagnosis = freezed,Object? focusSkill = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? createdAt = null,Object? masteredAt = freezed,Object? review = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? problem = null,Object? source = null,Object? sessionId = freezed,Object? knowledgePointIds = null,Object? errorCause = freezed,Object? diagnosis = freezed,Object? focusSkill = freezed,Object? finalAnswer = freezed,Object? methodPoints = null,Object? explanationNote = freezed,Object? explanationImagePaths = null,Object? createdAt = null,Object? masteredAt = freezed,Object? review = null,}) {
   return _then(_MistakeEntry(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
@@ -348,6 +360,8 @@ as ErrorCause?,diagnosis: freezed == diagnosis ? _self.diagnosis : diagnosis // 
 as String?,focusSkill: freezed == focusSkill ? _self.focusSkill : focusSkill // ignore: cast_nullable_to_non_nullable
 as String?,finalAnswer: freezed == finalAnswer ? _self.finalAnswer : finalAnswer // ignore: cast_nullable_to_non_nullable
 as String?,methodPoints: null == methodPoints ? _self._methodPoints : methodPoints // ignore: cast_nullable_to_non_nullable
+as List<String>,explanationNote: freezed == explanationNote ? _self.explanationNote : explanationNote // ignore: cast_nullable_to_non_nullable
+as String?,explanationImagePaths: null == explanationImagePaths ? _self._explanationImagePaths : explanationImagePaths // ignore: cast_nullable_to_non_nullable
 as List<String>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,masteredAt: freezed == masteredAt ? _self.masteredAt : masteredAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,review: null == review ? _self.review : review // ignore: cast_nullable_to_non_nullable

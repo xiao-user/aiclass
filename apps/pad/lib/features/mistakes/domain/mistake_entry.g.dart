@@ -26,6 +26,12 @@ _MistakeEntry _$MistakeEntryFromJson(Map<String, dynamic> json) =>
               ?.map((e) => e as String)
               .toList() ??
           const <String>[],
+      explanationNote: json['explanationNote'] as String?,
+      explanationImagePaths:
+          (json['explanationImagePaths'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
       createdAt: DateTime.parse(json['createdAt'] as String),
       masteredAt: json['masteredAt'] == null
           ? null
@@ -45,6 +51,8 @@ Map<String, dynamic> _$MistakeEntryToJson(_MistakeEntry instance) =>
       'focusSkill': ?instance.focusSkill,
       'finalAnswer': ?instance.finalAnswer,
       'methodPoints': instance.methodPoints,
+      'explanationNote': ?instance.explanationNote,
+      'explanationImagePaths': instance.explanationImagePaths,
       'createdAt': instance.createdAt.toIso8601String(),
       'masteredAt': ?instance.masteredAt?.toIso8601String(),
       'review': instance.review.toJson(),
