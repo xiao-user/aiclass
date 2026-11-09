@@ -130,17 +130,14 @@ void main() {
     await h.finish();
   });
 
-  testWidgets('学生作答后的反馈：对是答对的声音，要纠正的是轻的那一声，中性的不响', (tester) async {
+  testWidgets('作答被判出对错：对是答对的声音，错是轻的那一声；老师的话和旧的反馈卡片都不响', (tester) async {
     final (h, tutor) = await open(tester);
     h.feedback.player.played.clear();
 
+    // 2026-11-05 起对 / 错的声音跟着对错标记（verdict 块）响，不再跟着反馈卡片
     pushBlock(
       tutor,
-      const TutorBlock.feedback(
-        id: 'f1',
-        tone: FeedbackTone.corrective,
-        markdown: '再算一遍。',
-      ),
+      const TutorBlock.verdict(id: 'v1', verdict: AnswerVerdict.incorrect),
     );
     await h.settle(10);
     expect(h.feedback.player.sounds, [AppSound.wrong]);
@@ -148,10 +145,15 @@ void main() {
     h.feedback.advance(const Duration(seconds: 2));
     pushBlock(
       tutor,
+      const TutorBlock.text(id: 't2b', markdown: '再算一遍：八折是按标价算的。'),
+      turn: 't2',
+    );
+    pushBlock(
+      tutor,
       const TutorBlock.feedback(
         id: 'f2',
-        tone: FeedbackTone.neutral,
-        markdown: '继续。',
+        tone: FeedbackTone.positive,
+        markdown: '旧会话里的卡片。',
       ),
       turn: 't2',
     );
@@ -161,11 +163,7 @@ void main() {
     h.feedback.advance(const Duration(seconds: 2));
     pushBlock(
       tutor,
-      const TutorBlock.feedback(
-        id: 'f3',
-        tone: FeedbackTone.positive,
-        markdown: '对了。',
-      ),
+      const TutorBlock.verdict(id: 'v3', verdict: AnswerVerdict.correct),
       turn: 't3',
     );
     await h.settle(10);

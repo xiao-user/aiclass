@@ -157,11 +157,6 @@ final _lineRe = RegExp(
 final _rules = <_Rule>[
   _Rule('页面里画了线（描边 / 分隔线 / 下划线）', _lineRe, _lineHint, allowed: _contentLines),
   _Rule(
-    '描边按钮',
-    RegExp(r'\bAppButton\.outline\b|\bAppButtonKind\.outlined\b'),
-    '设计系统没有描边按钮：并列的备选用 AppButton.secondary，更轻的用 AppButton.text（03 第 3.1 节）',
-  ),
-  _Rule(
     '引入了 Material / Cupertino / forui',
     RegExp(
       r'''import\s+['"]package:(?:material_ui|cupertino_ui|forui|forui_lucide)/'''
@@ -411,11 +406,9 @@ void main() {
     );
   });
 
-  test('设计系统里没有 AppDivider 和描边按钮了', () {
+  test('设计系统里没有 AppDivider', () {
     final all = _sources().map((f) => f.readAsStringSync()).join('\n');
     expect(all, isNot(contains('class AppDivider')));
-    expect(all, isNot(contains('AppButtonKind { filled, tonal, outlined')));
-    expect(all, isNot(contains('AppButton.outline(')));
   });
 
   test('性能守卫管的目录都真实存在', () {
@@ -575,8 +568,6 @@ void main() {
       '分隔线 Divider': 'Divider(height: 1)',
       '竖分隔线 VerticalDivider': 'const VerticalDivider()',
       '下划线': 'TextStyle(decoration: TextDecoration.underline)',
-      '描边按钮 outline': "AppButton.outline(label: 'x', onPressed: () {})",
-      '描边按钮 kind': 'AppButton(kind: AppButtonKind.outlined, label: "x")',
     };
     for (final entry in bad.entries) {
       test(entry.key, () {
@@ -592,6 +583,8 @@ void main() {
       '只引入 widgets 和 services': "import 'package:flutter/widgets.dart';\nimport 'package:flutter/services.dart';",
       '引入设计系统': "import '../../design_system/design_system.dart';",
       'AppButton': "AppButton.primary(label: 'x', onPressed: () {})",
+      '描边按钮 outline': "AppButton.outline(label: 'x', onPressed: () {})",
+      '描边按钮 kind': 'AppButton(kind: AppButtonKind.outlined, label: "x")',
       'AppIconButton': "AppIconButton(icon: a, tooltip: 't', onPressed: null)",
       '语气': 'context.tone(AppTone.hint).onContainer',
       'Colors.transparent 不算颜色决定': 'color: Colors.transparent',
@@ -638,9 +631,9 @@ void main() {
           reason: path,
         );
         expect(
-          findViolations(path, "AppButton.outline(label: 'x')"),
+          findViolations(path, 'TextButton()'),
           isNotEmpty,
-          reason: '$path 里的描边按钮不在豁免内',
+          reason: '$path 里的原生按钮不在豁免内',
         );
       }
     });

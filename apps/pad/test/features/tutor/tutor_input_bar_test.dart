@@ -90,10 +90,7 @@ void main() {
       final send = find.byWidgetPredicate(
         (w) => w is AppTutorComposerButton && w.primary,
       );
-      expect(
-        tester.getSize(send).height,
-        greaterThanOrEqualTo(AppSizes.buttonLarge),
-      );
+      expect(tester.getSize(send).height, AppSizes.buttonMedium);
       expect(tester.widget<AppTextField>(field).compact, isTrue);
       await tester.enterText(find.byType(EditableText), '我知道进价');
       await tester.tap(send);

@@ -43,6 +43,41 @@ Future<void> settle(WidgetTester tester) =>
 
 void main() {
   group('AppBoardLine', () {
+    testWidgets('板书基准不随标题缩小改变，错题正文与板书统一为 18，公式保留 22', (tester) async {
+      double? questionSize;
+      await pumpDesign(
+        tester,
+        Builder(
+          builder: (context) {
+            questionSize = AppMistakeStyle.question(context)?.fontSize;
+            return const Column(
+              children: [
+                AppBoardLine(
+                  content: '原题与讲解采用正常阅读字号',
+                  quiet: true,
+                  manuscript: true,
+                ),
+                AppBoardLine(
+                  content: '2+3=5',
+                  formula: true,
+                  quiet: true,
+                  manuscript: true,
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      await settle(tester);
+      expect(questionSize, AppFontSizes.readingBody);
+      final text = tester.widget<MathText>(find.byType(MathText).first);
+      expect(text.style?.fontSize, AppFontSizes.readingBody);
+      expect(
+        tester.widget<MathLine>(find.byType(MathLine)).style?.fontSize,
+        AppFontSizes.readingFormula,
+      );
+    });
+
     testWidgets('文字行用 MathText，公式行用 MathLine', (tester) async {
       await pumpDesign(
         tester,

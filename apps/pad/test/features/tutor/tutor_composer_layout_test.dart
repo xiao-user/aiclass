@@ -264,9 +264,15 @@ void main() {
         tester.view.viewInsets = const FakeViewPadding(bottom: 350);
         await h.settle(6);
         expect(tester.takeException(), isNull, reason: '手动输入时保留题目与输入空间');
+        expect(
+          find.byKey(const ValueKey('circle-ask-entry')),
+          findsNothing,
+          reason: '键盘打开时圈选入口不能挡住发送按钮',
+        );
         expect(panel, findsNothing, reason: '软键盘展开时临时收起选项，awaiting 保持');
         tester.view.resetViewInsets();
         await h.settle(6);
+        expect(find.byKey(const ValueKey('circle-ask-entry')), findsOneWidget);
         expect(panel, findsOneWidget, reason: '收起键盘后恢复同一轮互动选项');
       }
       final handle = find.bySemanticsLabel('拖动调整答题面板高度');
@@ -376,6 +382,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: '大字号窄窗弹出键盘后仍可输入');
       }
       await tester.enterText(find.byType(EditableText), '3/4');
+      await h.settle(4);
       await tester.tap(send);
       await h.settle(6);
       expect(tutor.inputs.last, const StudentInput.number(value: '3/4'));

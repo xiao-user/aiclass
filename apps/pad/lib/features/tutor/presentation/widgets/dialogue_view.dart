@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
+import '../../domain/tutor_block.dart';
 import '../../domain/tutor_protocol.dart';
 import '../../domain/tutor_session.dart';
 import 'block_views.dart';
@@ -108,6 +109,16 @@ class _DialogueViewState extends State<DialogueView> {
     return false;
   }
 
+  /// 学生这次作答的对错：紧跟着的老师那一轮里的 [VerdictBlock]（程序判出、能断言才有；
+  /// 没核验的不发，这里就没有标记）。
+  AnswerVerdict? _verdictAfter(int at) {
+    if (at + 1 >= widget.turns.length) return null;
+    final next = widget.turns[at + 1];
+    if (next.role != TurnRole.tutor) return null;
+    final verdict = next.blocks.whereType<VerdictBlock>().firstOrNull?.verdict;
+    return verdict == AnswerVerdict.unknown ? null : verdict;
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = widget.statusText;
@@ -191,7 +202,14 @@ class _DialogueViewState extends State<DialogueView> {
                         play: animate,
                         from: 0.85,
                         spring: AppSprings.snappy,
-                        child: _StudentBubble(turn: turn),
+                        child: _StudentBubble(
+                          turn: turn,
+                          verdict: _verdictAfter(at),
+                          // 判定是刚到的才弹出来；恢复会话、往回翻看时直接显示
+                          playVerdict:
+                              at + 1 < widget.turns.length &&
+                              _arriving.contains(widget.turns[at + 1].id),
+                        ),
                       )
                     : StaggerIn(
                         index: 0,
@@ -284,37 +302,82 @@ class _TutorReplyState extends State<_TutorReply> {
 }
 
 class _StudentBubble extends StatelessWidget {
-  const _StudentBubble({required this.turn});
+  const _StudentBubble({
+    required this.turn,
+    this.verdict,
+    this.playVerdict = false,
+  });
 
   final TutorTurn turn;
+
+  /// 这次作答的对错（程序判出、能断言才有），画在气泡左边，像老师在作业边上打的勾。
+  final AnswerVerdict? verdict;
+  final bool playVerdict;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final bubble = ConstrainedBox(
+      constraints: const BoxConstraints(
+        maxWidth: AppSizes.studentBubbleMaxWidth,
+      ),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: colors.studentBubble,
+          shape: AppShapes.of(AppRadii.studentBubble),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.l,
+            vertical: AppSpacing.m,
+          ),
+          child: MathText(
+            turn.displayText ?? '',
+            style: context.textStyles.bodyLarge?.copyWith(
+              color: colors.onStudentBubble,
+            ),
+          ),
+        ),
+      ),
+    );
+    final verdict = this.verdict;
     return Align(
       alignment: Alignment.centerRight,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: AppSizes.studentBubbleMaxWidth,
-        ),
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: colors.studentBubble,
-            shape: AppShapes.of(AppRadii.studentBubble),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.l,
-              vertical: AppSpacing.m,
+      child: verdict == null
+          ? bubble
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PopIn(
+                  play: playVerdict,
+                  spring: AppSprings.snappy,
+                  child: _VerdictMark(verdict: verdict),
+                ),
+                const SizedBox(width: AppSpacing.s),
+                Flexible(child: bubble),
+              ],
             ),
-            child: MathText(
-              turn.displayText ?? '',
-              style: context.textStyles.bodyLarge?.copyWith(
-                color: colors.onStudentBubble,
-              ),
-            ),
-          ),
-        ),
+    );
+  }
+}
+
+/// 对错标记：和练习里的「答对了 / 还差一点」同一套图标和语气（答错是珊瑚橙，不是红色）。
+class _VerdictMark extends StatelessWidget {
+  const _VerdictMark({required this.verdict});
+
+  final AnswerVerdict verdict;
+
+  @override
+  Widget build(BuildContext context) {
+    final correct = verdict == AnswerVerdict.correct;
+    final tone = context.tone(correct ? AppTone.success : AppTone.corrective);
+    final l10n = context.l10n;
+    return Semantics(
+      label: correct ? l10n.practiceCorrectTitle : l10n.practiceWrongTitle,
+      child: Icon(
+        correct ? AppIcons.success : AppIcons.corrective,
+        size: AppIconSizes.m,
+        color: tone.marker,
       ),
     );
   }

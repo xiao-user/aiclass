@@ -28,7 +28,7 @@ from ..harness.models.base import Tier
 from ..harness.progress import RunActivity, publish
 from ..harness.tools.mathtools import normalize_math
 from ..ops.learning_identity import task_owner
-from ..protocol.base import ErrorCause, FeedbackTone, HintLockReason, TutorCommand, TutorPhase
+from ..protocol.base import ErrorCause, HintLockReason, TutorCommand, TutorPhase
 from ..protocol.blocks import block_text
 from ..protocol.problem import Problem
 from ..protocol.tutor import (
@@ -60,7 +60,7 @@ from .events import activity_status
 from .hint_policy import HintPolicy
 from .ledger import HelpExposure, HelpHistory, Ledger, Verdict, judge
 from .planning import PlanService
-from .reply import Reply, awaiting_for, checkin_for, phase_for
+from .reply import Reply, awaiting_for, checkin_for, may_help, phase_for
 from .script import (
     FAILED_MESSAGE,
     OFFLINE_MESSAGE,
@@ -68,8 +68,10 @@ from .script import (
     ScriptStep,
     TutorScript,
     feedback_block,
+    text_block,
     text_of,
     unavailable_script,
+    verdict_block,
     with_checkpoint_assessments,
 )
 from .turn import (
@@ -79,7 +81,6 @@ from .turn import (
     Observation,
     Reading,
     TurnStream,
-    reading_feedback,
 )
 
 log = logging.getLogger(__name__)
@@ -93,10 +94,8 @@ TUTOR_AGENT = AgentDefinition(
 PLAN_TIMEOUT_S = 90.0
 RETRY_WITHIN_S = 12.0  # 被底线拒掉的提议，这么久以内才让 Agent 重新决定一次（学生多等 3～6 秒）
 UNCERTAIN_NOTICE = "这道题的答案还不能确认，可以先讨论思路；最终结果建议请老师核对。"
-# 未核验小问（模型写的答案键）的反馈：不断言对错，也不对学生说“参考答案尚待核验”这类内部状态。
-# 不给“对了 / 还差一点”：2026-11-05 抽检 115 个备课中间步骤，3 个答案键明显错（docs/product/features/tutor.md）
-UNVERIFIED_MATCH = "和预想的答案一致。"
-UNVERIFIED_MISMATCH = "和预想的答案不一样，我们再一起看看这一步。"
+# 未核验小问（模型写的答案键）、冲突小问的作答：程序不发对错标记、不写固定的话，由 Agent 的 ack 接住他的思路
+# （2026-11-05 抽检 115 个备课中间步骤，3 个答案键明显错；docs/tech/learning-agent-runtime.md 第 10 节）
 REFUSAL = "我不会直接告诉你答案——自己做出来的，才真正记得住。"
 MAX_EVIDENCE = 24
 MAX_DIAGNOSIS = 16
@@ -546,6 +545,7 @@ class TutorAgent:
                 and self.ledger.solved
                 and self.ledger.hints_used == 0
                 and self.ledger.wrong_attempts == 0,
+                "recap": self.recap(),
                 "variant_outcome": outcome.variant_outcome.model_copy(
                     update={
                         "independence_eligible": self.help_history.known
@@ -559,6 +559,15 @@ class TutorAgent:
                 else None,
             }
         )
+
+    def recap(self) -> str | None:
+        """讲完面板上那段收尾的话（解出原题那一轮方法卡前面的文字块），随结果进错题本（ai-protocol.md 4.7）。
+        只有解出原题、收尾是模型写的、检查后还有内容时才有；降级时备课的方法卡不是这段话。"""
+        found = self.wrapup or {}
+        message = str(found.get("message") or "").strip()
+        if not self.ledger.solved or found.get("source") != "model" or not message:
+            return None
+        return message
 
     # ------------------------------------------------------------ Agent 回合里用到的记账
 
@@ -606,15 +615,12 @@ class TutorAgent:
         base = f"answer:{self.input_count + 1}"
         return base if all(e.id != base for e in self.evidence) else f"{base}:{step.id}"
 
-    def apply_reading(
-        self, reply: Reply, turn: Turn, step: ScriptStep, reading: Reading
-    ) -> list[TutorEvent]:
-        """Agent 读出了学生这句话是对这一问的作答：记账，发反馈块（语气由判定决定）。"""
+    def apply_reading(self, turn: Turn, step: ScriptStep, reading: Reading) -> None:
+        """Agent 读出了学生这句话是对这一问的作答：只记账。它不是程序判的，不发对错标记；
+        给学生的回应在同一次决定的 ack 里（turn.py）。"""
         assert turn.input is not None and reading.verdict is not None
         self.record_evidence(step, turn.input, reading.verdict, "agent", reading.misconception)
         self.ledger.answered(step, reading.verdict, objective=False)
-        block = reading_feedback(reading, step, self.protected_answers(), self.problem.stem)
-        return reply.block(block)
 
     def note_diagnosis(self, update: DiagnosisUpdate) -> None:
         note, reason = diagnosis.admit(
@@ -741,7 +747,7 @@ class TutorAgent:
             turn.record = answer
             reply = Reply(self, "正在思考…")
             for event in reply.block(
-                feedback_block("这道题已经讲完啦。可以回到首页，再拍一道题试试。")
+                text_block("这道题已经讲完啦。可以回到首页，再拍一道题试试。")
             ):
                 yield event
             for event in self.finish_turn(turn, reply):
@@ -754,7 +760,7 @@ class TutorAgent:
         ):
             reply = Reply(self, "正在思考…")
             for event in reply.block(
-                feedback_block("我们把注意力放回题目上吧。说说你对这一步的想法？")
+                text_block("我们把注意力放回题目上吧。说说你对这一步的想法？")
             ):
                 yield event
             for event in self.finish_turn(turn, reply):
@@ -807,16 +813,14 @@ class TutorAgent:
         reply = Reply(self, "正在看题…")
         if not self.script.can_solve or not self.script.finals:
             # 课没备好：如实说明并结束，不用通用读题冒充教学，也不计解题证据
-            for event in reply.blocks_of(
-                self.script.summary.extra or [feedback_block(FAILED_MESSAGE)]
-            ):
+            for event in reply.blocks_of(self.script.summary.extra or [text_block(FAILED_MESSAGE)]):
                 yield event
             self.ledger.finish()
             for event in self.finish_turn(turn, reply, outcome=self.outcome()):
                 yield event
             return
         self._seed_entry()
-        prelude = [feedback_block(UNCERTAIN_NOTICE)] if self.script.uncertain else []
+        prelude = [text_block(UNCERTAIN_NOTICE)] if self.script.uncertain else []
         observation = Observation(kind="start", text=self._start_text())
         async for event in self._decide(turn, reply, observation, prelude):
             yield event
@@ -967,8 +971,8 @@ class TutorAgent:
                 yield event
             return
         if self.ledger.finals_passed(self.script):
-            prelude = [feedback_block(FINAL_ON_CORRECT, FeedbackTone.positive)]
-            async for event in self._solved(turn, reply, prelude):
+            # 话里写出的原题答案经答题模块核对全对：和在答题区答对一样，标对勾、收尾
+            async for event in self._solved(turn, reply, [verdict_block("correct")]):
                 yield event
             return
         # 程序判不了、答题模块也没确认答案的一段话：交给 Agent 读（原题最终核对只认答题模块，Agent 只负责回应）
@@ -1012,25 +1016,34 @@ class TutorAgent:
         checked: str = "",
         notes: list[str] | None = None,
     ) -> AsyncIterator[TutorEvent]:
-        """答题模块判出了对错：记账，立刻给反馈；解出原题就收尾，否则交给 Agent 定下一步。"""
+        """答题模块判出了对错：记账；判定能断言就立刻发对错标记（verdict 块，客户端画在这次作答上、放声音）。
+        解出原题就收尾；否则交给 Agent：它的 ack 回应这次作答（备课写好的反馈给它当素材），再定下一步。
+        程序不再写“对了 / 还差一点 / 和预想的答案……”这类固定的反馈卡片（learning-agent-runtime.md 第 10 节）。"""
+        note, conflict = "", False
         if step.final and not self.script.answers_trusted:
-            verdict, checked = "unsure", UNCERTAIN_NOTICE
+            verdict, note = "unsure", UNCERTAIN_NOTICE
         elif not step.final and step.assessment.status == "conflict":
-            verdict, checked = "unsure", "这道小问的参考有冲突，先保留你的作答，换一种方式继续。"
+            verdict, conflict = "unsure", True
         mistake = step.mistake_for(answer) if verdict == "incorrect" else None
         self.record_evidence(
             step, answer, verdict, source, mistake.misconception if mistake else None
         )
         self.ledger.answered(step, verdict, objective=self.evidence[-1].objective)
-        if not step.final and not step.assessment.eligible and verdict != "unsure":
-            checked = UNVERIFIED_MATCH if verdict == "correct" else UNVERIFIED_MISMATCH
-            prelude = [feedback_block(checked)]
-        else:
-            prelude = self._verdict_blocks(step, verdict, mistake, checked)
+        # 能断言：原题最终核对要原题答案可信，教学检查点要答案键核验过；没核验、冲突的不标对错
+        asserted = verdict != "unsure" and (
+            self.script.answers_trusted if step.final else step.assessment.eligible
+        )
+        prelude = [verdict_block(verdict)] if asserted else []
+        if note:
+            # 原题答案还不能确认：这是程序的事实，如实说一句，不交给模型转述
+            prelude.append(text_block(note))
+        reference = self._reference_feedback(step, verdict, mistake, checked)
         if verdict == "correct" and step.final and self.ledger.finals_passed(self.script):
-            async for event in self._solved(turn, reply, prelude):
+            async for event in self._solved(turn, reply, prelude, fallback=reference):
                 yield event
             return
+        for event in reply.start():  # 判出来了就开始这一轮，不等 AI
+            yield event
         observation = Observation(
             kind="answered",
             text=(
@@ -1044,34 +1057,35 @@ class TutorAgent:
                     else ""
                 )
                 + "。"
+                + ("这一问的参考答案有冲突，不判对错。" if conflict else "")
                 + "".join(notes or ())
             ),
-            shown=text_of(prelude),
+            shown=note,
             step_id=step.id,
             verdict=verdict,
+            asserted=asserted,
+            # 没核验的答案键可能是错的：它的反馈不给 Agent，也不补发
+            feedback=reference if asserted else "",
+            fallback=reference if asserted else "",
+            acked=bool(note),
         )
         async for event in self._decide(turn, reply, observation, prelude):
             yield event
 
-    def _verdict_blocks(
+    def _reference_feedback(
         self, step: ScriptStep, verdict: Verdict, mistake: ScriptMistake | None, checked: str
-    ) -> list[dict]:
-        """答题模块判定之后立刻给学生的反馈块：语气按判定（客户端据此放对 / 错的声音），文字用备课写好的。"""
+    ) -> str:
+        """备课写好的、针对这次作答的话：给 Agent 当素材；判定能断言而 Agent 没写出回应时，程序把它作为
+        老师的话补上（turn.py 的 _fallback_response）。不能判的没有。"""
         if verdict == "unsure":
-            return [
-                feedback_block(
-                    checked or "这一步还不能确认，先保留你的想法。时机合适时可以请老师核对。"
-                )
-            ]
+            return ""
         if verdict == "correct":
-            return step.on_correct or [feedback_block("对了！", FeedbackTone.positive)]
-        if mistake is not None:
-            return [feedback_block(mistake.feedback, FeedbackTone.corrective)]
+            return text_of(step.on_correct) or FINAL_ON_CORRECT
+        if mistake is not None and mistake.feedback:
+            return mistake.feedback
         if checked:
-            return [feedback_block(checked, FeedbackTone.corrective)]
-        if step.on_wrong:
-            return step.on_wrong
-        return [feedback_block("还差一点，再检查一下这一步。", FeedbackTone.corrective)]
+            return checked
+        return text_of(step.on_wrong) or "还差一点，再检查一下这一步。"
 
     async def _check_finals(
         self, turn: Turn, step: ScriptStep, text: str
@@ -1114,9 +1128,10 @@ class TutorAgent:
         )
 
     async def _solved(
-        self, turn: Turn, reply: Reply, prelude: list[dict]
+        self, turn: Turn, reply: Reply, prelude: list[dict], *, fallback: str = FINAL_ON_CORRECT
     ) -> AsyncIterator[TutorEvent]:
-        """原题解出：反馈 → 收尾的话 → 方法卡 → 变式（或今天先到这里）。"""
+        """原题解出：对错标记 → 收尾的话 → 方法卡 → 变式（或今天先到这里）。
+        收尾的话没写出来（模型不可用）时，用备课写好的那句（fallback）代替。"""
         self.ledger.solve()
         for event in reply.blocks_of(prelude):
             yield event
@@ -1125,8 +1140,8 @@ class TutorAgent:
             return
         summary = self.script.summary
         blocks: list[dict] = []
-        if close.message:
-            blocks.append({"type": "text", "markdown": close.message})
+        if close.message or fallback:
+            blocks.append(text_block(close.message or fallback))
         blocks += [
             *summary.extra,
             {"type": "summary", "title": summary.title, "points": summary.points},
@@ -1142,7 +1157,7 @@ class TutorAgent:
             return
         if variant is not None:
             # 收尾判断这次太吃力：和学生点「跳过」一样，变式存进错题本之后再练，不记客观证据
-            blocks.append(feedback_block(wrapup.SKIP_NOTICE))
+            blocks.append(text_block(wrapup.SKIP_NOTICE))
             self.ledger.variant.entered = True
             self.ledger.skip_variant()
         else:
@@ -1163,7 +1178,7 @@ class TutorAgent:
             # 原题的独立求解不证明新题正确；保留活动，不把学生判错或困在无效重试里。
             self.ledger.skip_variant()
             for event in reply.block(
-                feedback_block("这道同类题的答案还不能确认，这次先不判分，之后请老师核对。")
+                text_block("这道同类题的答案还不能确认，这次先不判分，之后请老师核对。")
             ):
                 yield event
             for event in self.finish_turn(turn, reply, outcome=self.outcome()):
@@ -1184,7 +1199,7 @@ class TutorAgent:
                 "number": "这道同类题请输入一个数，比如 96 或 3/4。",
                 "choice": "点下面的一个选项来回答就可以。",
             }.get(step.awaiting.kind.value, "可以再说具体一点吗？")
-            for event in reply.block(feedback_block(hint)):
+            for event in reply.block(text_block(hint)):
                 yield event
             for event in self.finish_turn(turn, reply):
                 yield event
@@ -1192,15 +1207,25 @@ class TutorAgent:
         mistake = step.mistake_for(answer) if verdict == "incorrect" else None
         self.record_evidence(step, answer, verdict, "program", None)
         self.ledger.answered(step, verdict)
-        blocks = self._verdict_blocks(step, verdict, mistake, checked)
+        # 同类题的答案核验过才走到这里：对错能断言，标在作答上；程序写的那句话是老师的话，不是卡片
+        for event in reply.block(verdict_block(verdict)):
+            yield event
         if verdict == "correct":
-            blocks = [*blocks, feedback_block("同类题也做对了！", FeedbackTone.positive)]
-        elif self.ledger.completed:
-            blocks = [
-                *blocks,
-                *variant.solution,
-                feedback_block("没关系，先看看这道同类题的讲解，之后再独立试一次。"),
-            ]
+            praise = text_of(step.on_correct)
+            blocks = [*([text_block(praise)] if praise else []), text_block("同类题也做对了！")]
+        else:
+            said = self._reference_feedback(step, verdict, mistake, checked)
+            # 纠错的话可能教会答案：和原来的纠错反馈一样按帮助记账
+            for event in reply.block(text_block(said), assistance=1 if may_help(said) else 0):
+                yield event
+            blocks = (
+                [
+                    *variant.solution,
+                    text_block("没关系，先看看这道同类题的讲解，之后再独立试一次。"),
+                ]
+                if self.ledger.completed
+                else []
+            )
         for event in reply.blocks_of(blocks):
             yield event
         outcome = self.outcome() if self.ledger.completed else None
@@ -1219,14 +1244,14 @@ class TutorAgent:
         blocks: list[dict] = []
         if not state.available:
             message = self._locked_message(state)
-            blocks.append(feedback_block(f"{REFUSAL}{message}" if refusal else message))
+            blocks.append(text_block(f"{REFUSAL}{message}" if refusal else message))
         else:
             level = self.ledger.record(step.id).hint_level
             text = await hints.hint_text(self, turn, step, level)
             if turn.cancelled:
                 return
             if refusal:
-                blocks.append(feedback_block(f"{REFUSAL}先给你一个提示："))
+                blocks.append(text_block(f"{REFUSAL}先给你一个提示："))
             blocks.append({"type": "hint", "level": level, "markdown": text})
         for event in reply.blocks_of(blocks):
             yield event
@@ -1248,18 +1273,11 @@ class TutorAgent:
         turn.record = turn.input
         reply = Reply(self, "好的…")
         if self.ledger.in_variant:
-            blocks = [
-                feedback_block("太好了！把你的答案填在下面，我来检查。", FeedbackTone.positive)
-            ]
+            blocks = [text_block("太好了！把你的答案填在下面，我来检查。")]
         else:
             final = self.next_final()
             self.ledger.show(final.id, self.now())
-            blocks = [
-                feedback_block(
-                    "太好了！直接把你的最终答案告诉我，我来帮你检查。", FeedbackTone.positive
-                ),
-                *final.ask,
-            ]
+            blocks = [text_block("太好了！直接把你的最终答案告诉我，我来帮你检查。"), *final.ask]
         for event in reply.blocks_of(blocks):
             yield event
         for event in self.finish_turn(turn, reply):
@@ -1272,7 +1290,7 @@ class TutorAgent:
             for event in self.finish_turn(turn, reply):
                 yield event
             return
-        for event in reply.block(feedback_block("好的，今天先到这里。这道同类题之后再练。")):
+        for event in reply.block(text_block("好的，今天先到这里。这道同类题之后再练。")):
             yield event
         self.ledger.skip_variant()
         for event in self.finish_turn(turn, reply, outcome=self.outcome()):
@@ -1284,7 +1302,7 @@ class TutorAgent:
         reply = Reply(self, "换个说法…")
         if self.ledger.in_variant:
             for event in reply.block(
-                feedback_block("这道同类题要你自己独立完成。卡住了可以点「给我提示」。")
+                text_block("这道同类题要你自己独立完成。卡住了可以点「给我提示」。")
             ):
                 yield event
             for event in self.finish_turn(turn, reply):
@@ -1315,6 +1333,7 @@ class TutorAgent:
         reply = Reply(self, "正在备课板书…")
         blocked = explain.gate(self)
         if blocked is not None:
+            # 板书页把 feedback 块当提示条显示（explain_controller.dart），不进讲题对话的这条不改
             for event in reply.block(feedback_block(blocked)):
                 yield event
         elif self.explained:
@@ -1334,12 +1353,21 @@ class TutorAgent:
     async def _decide(
         self, turn: Turn, reply: Reply, observation: Observation, prelude: list[dict]
     ) -> AsyncIterator[TutorEvent]:
-        """把这一轮交给 Agent。它的提议没过底线、学生还什么都没看到时，告诉它哪里不行、让它重新决定一次；
+        """把这一轮交给 Agent。它的提议没过底线、学生还没看到它的讲解时，告诉它哪里不行、让它重新决定一次
+        （已经说出的回应 ack 不算：重新决定时告诉它说过什么，不再重复）；
         模型不可用、预算用尽、超时，或者重新决定也不行，走降级路线。"""
         for event in reply.blocks_of(prelude):
             yield event
+        stream: TurnStream | None = None
         if stuck.forced(self.ledger):
-            # 连续答错到了上限：不管 Agent 怎么想，现在就停下来问他（不调模型）
+            # 连续答错到了上限：不管 Agent 怎么想，现在就停下来问他（不调模型）。这次作答没有 Agent 来回应：
+            # 判定能断言就先补上备课写好的那句（纠错的话按帮助记账），和以前的纠错反馈一样
+            if observation.fallback and not observation.acked:
+                helped = observation.verdict != "correct" and may_help(observation.fallback)
+                for event in reply.block(
+                    text_block(observation.fallback), assistance=1 if helped else 0
+                ):
+                    yield event
             self.record_decision("program", "连续答错到了上限，停下来问他", None)
             async for event in self._check_in(turn, reply):
                 yield event
@@ -1368,7 +1396,7 @@ class TutorAgent:
                 reason = str(error)[:400] or type(error).__name__
             proposal = stream.partial()
             if stream.read_verdict is not None and stream.read_verdict != "unsure":
-                # Agent 已经读出了判定（记了账、发了反馈块），只是后面的决定没过底线：按这次作答的判定走
+                # Agent 已经读出了判定（记了账），只是后面的决定没过底线：按这次作答的判定走
                 observation = replace(
                     observation, kind="answered", read=False, verdict=stream.read_verdict
                 )
@@ -1384,14 +1412,22 @@ class TutorAgent:
             asked = replace(
                 asked,
                 text=asked.text
-                + f"\n你刚才的决定没被采用：{retry}这一轮重新决定（学生还没看到你的话）。",
+                + f"\n你刚才的决定没被采用：{retry}这一轮重新决定（学生还没看到你的讲解）。",
                 read=asked.read and stream.read_verdict is None,
-                shown="；".join(x for x in (asked.shown, stream.read_shown) if x),
+                shown="；".join(x for x in (asked.shown, stream.ack_shown) if x),
+                acked=asked.acked or stream.acked,
+                # 上一次读出了判定却没写回应：重新决定的这一次也没写的话，补的就是那一句
+                fallback=asked.fallback or stream.fallback_response(),
             )
         if turn.cancelled:
             return
         self.record_decision("fallback", reason, proposal)
-        async for event in self._fallback(turn, reply, observation):
+        # 降级时回应作答：ack 没说出来，就补上备课写好的话（判定能断言时），或读出判定的那一句
+        if stream is not None:
+            respond = stream.fallback_response()
+        else:
+            respond = "" if observation.acked else observation.fallback
+        async for event in self._fallback(turn, reply, observation, respond=respond):
             yield event
 
     # ------------------------------------------------------------ 卡住了怎么办
@@ -1435,7 +1471,7 @@ class TutorAgent:
         if turn.cancelled:
             return
         blocks = [
-            feedback_block(stuck.EXPLAIN_NOTE),
+            text_block(stuck.EXPLAIN_NOTE),
             {"type": "hint", "level": HintPolicy.MAX_LEVEL, "markdown": text},
             *final.ask,
         ]
@@ -1448,7 +1484,7 @@ class TutorAgent:
         """“今天先到这里”：没解出来也能结束。给答案和方法卡，不出变式；结果里 solved=false，答错过的算证据。"""
         reply = Reply(self, "好的…")
         summary = self.script.summary
-        blocks = [feedback_block(stuck.STOP_NOTE)]
+        blocks = [text_block(stuck.STOP_NOTE)]
         if summary.final_answer:
             blocks.append({"type": "text", "markdown": f"这道题的答案：{summary.final_answer}"})
         blocks += [
@@ -1462,15 +1498,21 @@ class TutorAgent:
             yield event
 
     async def _fallback(
-        self, turn: Turn, reply: Reply, observation: Observation
+        self, turn: Turn, reply: Reply, observation: Observation, *, respond: str = ""
     ) -> AsyncIterator[TutorEvent]:
         """降级路线：没有 Agent 也是完整的一轮。答对了问下一个没做过的检查点（或最终核对），
-        答错了留在这一问（反馈已经发了），读不了的话请他用选项或数字回答。"""
+        答错了留在这一问（对错标记已经发了），读不了的话请他用选项或数字回答。
+        respond：ack 没说出来时补的回应（备课写好的话，_decide 定），作为老师的话放在最前面。"""
         current = self.current_step
+        if respond:
+            # 纠错的话可能教会答案：没答对时按帮助记账（和讲解的句子同一条规则）
+            helped = observation.verdict != "correct" and may_help(respond)
+            for event in reply.block(text_block(respond), assistance=1 if helped else 0):
+                yield event
         blocks: list[dict] = []
         if observation.kind == "said":
             blocks.append(
-                feedback_block(
+                text_block(
                     "还不能确认这一步，可以再说说你的想法，或者用选项、数字来回答。"
                     if observation.read
                     else "最终答案请在下面的答题区提交，我来核对。"
@@ -1478,7 +1520,7 @@ class TutorAgent:
             )
         elif observation.kind == "command" and current is not None:
             blocks += current.rephrase or [
-                feedback_block(
+                text_block(
                     f"换个角度想：{current.hints[0]}"
                     if current.hints
                     else "我们再读一遍题目，找找关键条件。"
@@ -1487,7 +1529,10 @@ class TutorAgent:
         elif observation.kind == "answered" and observation.verdict != "correct" and current:
             record = self.ledger.record(current.id)
             if record.attempts >= 2 and record.hint_level == 0:
-                blocks.append(feedback_block("卡住了也没关系，可以点下面的「给我提示」。"))
+                blocks.append(text_block("卡住了也没关系，可以点下面的「给我提示」。"))
+            elif not respond and not observation.acked:
+                # 没核验的一问没对上、模型又不在：不能说对错，但也别一句话都没有就留在这一问
+                blocks.append(text_block("我们再一起看看这一步。"))
         step = self._fallback_step(observation)
         if observation.kind == "start" or step.id != self.ledger.current:
             self.ledger.show(step.id, self.now())

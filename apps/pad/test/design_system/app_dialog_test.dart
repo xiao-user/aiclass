@@ -46,6 +46,11 @@ final _toast = find.byWidgetPredicate(
   (w) => w.runtimeType.toString() == '_AppToast',
 );
 
+final _surface = find.byKey(const ValueKey('app-dialog-surface'));
+
+ShapeDecoration _surfaceOf(WidgetTester tester) =>
+    tester.widget<DecoratedBox>(_surface).decoration as ShapeDecoration;
+
 void main() {
   group('showAppConfirm', () {
     testWidgets('确认返回 true，取消返回 false', (tester) async {
@@ -94,7 +99,7 @@ void main() {
       expect(find.text('要保存吗'), findsNothing);
     });
 
-    testWidgets('危险确认：确认是红色实心，取消是文字按钮，且取消在左', (tester) async {
+    testWidgets('危险确认：确认保留红色实心，取消为描边按钮且在左', (tester) async {
       bool? result;
       await pumpHost(tester, (context) async {
         result = await showAppConfirm(
@@ -114,9 +119,8 @@ void main() {
         theme.colorScheme.error,
       );
       expect(
-        shapeOf(tester, find.widgetWithText(AppButton, '取消')).color,
-        isNull,
-        reason: '取消是没有底色的文字按钮',
+        tester.widget<AppButton>(find.widgetWithText(AppButton, '取消')).kind,
+        AppButtonKind.outlined,
       );
       expect(
         tester.getTopLeft(find.text('取消')).dx,
@@ -184,7 +188,6 @@ void main() {
               ),
               AppButton.primary(
                 label: '继续讲',
-                size: AppButtonSize.medium,
                 onPressed: () => Navigator.pop(context, 'keep'),
               ),
             ],
@@ -228,7 +231,7 @@ void main() {
       expect(find.text('必须选择'), findsOneWidget);
     });
 
-    testWidgets('外观：24 圆角、最宽 480，宽版 640；遮罩取自 AppColors.scrim', (tester) async {
+    testWidgets('外观：可伸缩异形主体、宽版 640；遮罩取自 AppColors.scrim', (tester) async {
       await pumpHost(tester, (context) async {
         await showAppDialog<void>(
           context: context,
@@ -245,12 +248,9 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      final panel = shapeOf(tester, find.byType(AppDialogPanel));
-      expect(panel.shape, AppShapes.panel);
-      expect(
-        tester.getSize(shapeBox(find.byType(AppDialogPanel))).width,
-        AppSizes.dialogWide,
-      );
+      final panel = _surfaceOf(tester);
+      expect(panel.shape, isA<AppDialogShape>());
+      expect(tester.getSize(_surface).width, AppSizes.dialogWide);
       expect(barrierFilters(tester), _dimmedBy(AppColors.light.scrim));
     });
 
@@ -266,10 +266,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(
-        tester.getSize(shapeBox(find.byType(AppDialogPanel))).width,
-        AppSizes.dialogNarrow,
-      );
+      expect(tester.getSize(_surface).width, AppSizes.dialogNarrow);
     });
 
     testWidgets('进入时从 96% 放大到 100%', (tester) async {
@@ -302,7 +299,7 @@ void main() {
       expect(_scaleOf(tester), 1);
     });
 
-    testWidgets('带图标时标题居中，按钮靠右；内容很高时可以滚动而不溢出', (tester) async {
+    testWidgets('标题居中，单个操作撑满主体；内容很高时可以滚动而不溢出', (tester) async {
       tester.view.physicalSize = const Size(1200, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -329,8 +326,8 @@ void main() {
       expect(title, closeTo(panel, 1));
       expect(
         tester.getCenter(find.text('关闭')).dx,
-        greaterThan(panel),
-        reason: '按钮靠右',
+        closeTo(panel, 1),
+        reason: '单个操作沿主体居中并撑满',
       );
     });
 
@@ -368,10 +365,7 @@ void main() {
       expect(find.text('看看远处 20 秒'), findsOneWidget);
       expect(find.text('继续学习'), findsOneWidget);
       expect(find.byIcon(AppIcons.show), findsOneWidget);
-      expect(
-        shapeOf(tester, find.byType(AppDialogPanel)).shape,
-        AppShapes.panel,
-      );
+      expect(_surfaceOf(tester).shape, isA<AppDialogShape>());
       expect(_scaleOf(tester), 1, reason: '入场动画播完后是 100%');
     });
 

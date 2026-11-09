@@ -157,7 +157,6 @@ class _EditStemDialogState extends State<_EditStemDialog> {
           label: l10n.commonCancel,
         ),
         AppButton.primary(
-          size: AppButtonSize.medium,
           onPressed: () => Navigator.pop(context, _controller.text.trim()),
           label: l10n.commonSave,
         ),

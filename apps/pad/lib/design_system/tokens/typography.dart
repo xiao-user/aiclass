@@ -1,20 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 
-/// 字号表。阅读距离比手机远，整体比 Material 默认大一档；正文行高放宽，公式混排时不挤。
+/// 以板书正文为阅读基准；普通标题通过小幅字号差和字重区分，数值展示独立。
 /// 各角色的用途见 docs/product/03-design-system.md 第 2.2 节。
 ///
 /// 页面里只用 `context.textStyles.<角色>`，不写 `fontSize`。
 abstract final class AppFontSizes {
-  static const double displaySmall = 34;
+  static const double readingBody = 18;
+  static const double readingFormula = readingBody + 4;
+  static const double displayLarge = 32;
+  static const double displayMedium = 30;
+  static const double displaySmall = 28;
 
   /// 掌握度概览中的核心百分比数字。
   static const double masteryValue = 72;
-  static const double headlineMedium = 30;
-  static const double headlineSmall = 26;
-  static const double titleLarge = 22;
-  static const double titleMedium = 18;
+  static const double headlineLarge = 24;
+  static const double headlineMedium = 24;
+  static const double headlineSmall = 22;
+  static const double titleLarge = 20;
+  static const double titleMedium = readingBody;
   static const double titleSmall = 16;
-  static const double bodyLarge = 18;
+  static const double bodyLarge = readingBody;
   static const double bodyMedium = 16;
   static const double bodySmall = 14;
   static const double labelLarge = 16;
@@ -23,7 +28,7 @@ abstract final class AppFontSizes {
   /// 只用于徽标（如"AI 生成"），功能性文字不小于 [labelMedium]。
   static const double labelSmall = 13;
 
-  static const double tutorOption = 20;
+  static const double tutorOption = readingBody;
   static const double tutorAttribution = 12;
 }
 
@@ -45,29 +50,50 @@ abstract final class AppTypography {
   static TextTheme textTheme(TextTheme base, ColorScheme scheme) {
     return base
         .copyWith(
+          displayLarge: base.displayLarge?.copyWith(
+            fontSize: AppFontSizes.displayLarge,
+            fontWeight: FontWeight.w700,
+            height: 1.2,
+          ),
+          displayMedium: base.displayMedium?.copyWith(
+            fontSize: AppFontSizes.displayMedium,
+            fontWeight: FontWeight.w700,
+            height: 1.2,
+          ),
           displaySmall: base.displaySmall?.copyWith(
             fontSize: AppFontSizes.displaySmall,
             fontWeight: FontWeight.w700,
+            height: 1.2,
+          ),
+          headlineLarge: base.headlineLarge?.copyWith(
+            fontSize: AppFontSizes.headlineLarge,
+            fontWeight: FontWeight.w600,
+            height: 1.4,
           ),
           headlineMedium: base.headlineMedium?.copyWith(
             fontSize: AppFontSizes.headlineMedium,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
+            height: 1.4,
           ),
           headlineSmall: base.headlineSmall?.copyWith(
             fontSize: AppFontSizes.headlineSmall,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
+            height: 1.4,
           ),
           titleLarge: base.titleLarge?.copyWith(
             fontSize: AppFontSizes.titleLarge,
             fontWeight: FontWeight.w600,
+            height: 1.4,
           ),
           titleMedium: base.titleMedium?.copyWith(
             fontSize: AppFontSizes.titleMedium,
             fontWeight: FontWeight.w600,
+            height: 1.5,
           ),
           titleSmall: base.titleSmall?.copyWith(
             fontSize: AppFontSizes.titleSmall,
             fontWeight: FontWeight.w600,
+            height: 1.5,
           ),
           bodyLarge: base.bodyLarge?.copyWith(
             fontSize: AppFontSizes.bodyLarge,

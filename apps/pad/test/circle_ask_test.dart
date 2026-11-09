@@ -203,7 +203,8 @@ void main() {
       const StudentInput.number(value: '200'),
     ]) {
       controller.send(input, displayText: '原会话完成');
-      await h.settle(45);
+      // 解出原题那一轮多了一句收尾的话（模拟服务按真实节奏逐字吐，约多 0.6 秒）
+      await h.settle(60);
     }
     final completed = h.container
         .read(tutorControllerProvider(session.id))

@@ -159,9 +159,11 @@ async def test_real_problem_plays_through_by_its_structure(settings, entry):
         wrong = await turn(client, wrong_input)
         wrong_awaiting = kind
 
-        # 答错：有针对性的反馈（"再想想"那种珊瑚橙），不揭晓答案，还在等同样的输入
-        feedback = [b for b in blocks(wrong) if b["type"] == "feedback"]
-        assert feedback and feedback[0]["tone"] == "corrective"
+        # 答错：对错标在作答上（珊瑚橙），再有一段针对性的话（老师的话），不揭晓答案，还在等同样的输入
+        shown = blocks(wrong)
+        assert shown and shown[0]["type"] == "verdict" and shown[0]["verdict"] == "incorrect"
+        assert any(b["type"] == "text" for b in shown[1:])
+        assert all(b["type"] != "feedback" for b in shown)
         assert completed(wrong)["awaiting"]["kind"] == wrong_awaiting
         assert completed(wrong).get("outcome") is None
 

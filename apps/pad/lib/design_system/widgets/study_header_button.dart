@@ -14,12 +14,14 @@ class AppStudyHeaderButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.iconOnly = false,
+    this.size = AppButtonSize.medium,
   }) : assert(!iconOnly || icon != null);
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool iconOnly;
+  final AppButtonSize size;
 
   @override
   Widget build(BuildContext context) {
@@ -33,9 +35,9 @@ class AppStudyHeaderButton extends StatelessWidget {
       textStyle: context.textStyles.labelLarge!,
       kind: AppButtonKind.tonal,
       tone: AppTone.brand,
-      constraints: const BoxConstraints(
-        minWidth: AppSizes.minTouchTarget,
-        minHeight: AppSizes.minTouchTarget,
+      constraints: BoxConstraints(
+        minWidth: size.height,
+        minHeight: size.height,
       ),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m),
       iconSize: AppIconSizes.m,
@@ -56,7 +58,7 @@ class AppStudyHeaderButton extends StatelessWidget {
             child: Text(label),
           );
     return AppTouchTarget(
-      visualHeight: AppSizes.minTouchTarget,
+      visualHeight: size.height,
       onTap: onPressed,
       child: iconOnly
           ? FTooltip(tipBuilder: (context, _) => Text(label), child: button)

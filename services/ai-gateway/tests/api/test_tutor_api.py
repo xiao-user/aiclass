@@ -9,7 +9,6 @@ from aigateway.harness.models import ModelRouter
 from aigateway.main import create_app
 from aigateway.ops.context import client_label
 from aigateway.protocol.tutor import HintRequestInput, NumberInput
-from aigateway.tutor.agent import UNVERIFIED_MATCH, UNVERIFIED_MISMATCH
 
 from ..tutor_kit import DISCOUNT, body
 from .helpers import blocks, client_for, completed, parse_sse
@@ -51,15 +50,15 @@ async def test_bank_problem_streams_protocol_events(offline_app):
     assert done["progress"] == {"done": 0, "total": 4}
 
 
-async def test_unverified_references_get_neutral_feedback_before_continuing(offline_app):
+async def test_unverified_references_get_no_verdict_mark_before_continuing(offline_app):
     async with client_for(offline_app) as client:
         await client.post("/v1/tutor/sessions", json=start_body())
         wrong = await turn(client, "s1", {"type": "choice", "key": "a"})
-        feedback = blocks(wrong)[0]
-        assert feedback["type"] == "feedback" and feedback["tone"] == "neutral"
+        # 答案键没核验：不标对错（不响），也不发反馈卡片；降级路线只用老师的话请他再看看
+        assert [b["type"] for b in blocks(wrong)] == ["text"]
         assert completed(wrong)["awaiting"]["kind"] == "choice"  # 还在这一问
         right = await turn(client, "s1", {"type": "choice", "key": "b"})
-        assert blocks(right)[0]["tone"] == "neutral"
+        assert all(b["type"] not in ("verdict", "feedback") for b in blocks(right))
         assert completed(right)["progress"] == {"done": 1, "total": 4}
         # 没有模型：降级路线问下一个没做过的检查点
         assert completed(right)["awaiting"]["kind"] == "number"
@@ -75,7 +74,14 @@ async def test_a_whole_lesson_to_the_variant_and_its_outcome(offline_app):
         assert "最终答案" in blocks(solved_it)[0]["markdown"]
         final = await turn(client, "s1", {"type": "number", "value": "120元"})
         kinds = [b["type"] for b in blocks(final)]
-        assert kinds[0] == "feedback" and "summary" in kinds and "variant" in kinds
+        # 原题答案可信：对勾标在作答上；没有模型写收尾，用备课写好的那句话（老师的话）
+        assert blocks(final)[0] == {
+            "type": "verdict",
+            "id": blocks(final)[0]["id"],
+            "verdict": "correct",
+        }
+        assert kinds[1] == "text" and "summary" in kinds and "variant" in kinds
+        assert "feedback" not in kinds
         assert completed(final)["phase"] == "variant"
         assert completed(final)["progress"] == {"done": 4, "total": 4}
         done = await turn(client, "s1", {"type": "number", "value": "200"})
@@ -95,7 +101,8 @@ async def test_a_variant_answered_wrong_twice_shows_its_solution_and_ends(offlin
         await turn(client, "s1", {"type": "command", "command": "i_solved_it"})
         await turn(client, "s1", {"type": "number", "value": "120"})
         first = await turn(client, "s1", {"type": "number", "value": "1"})
-        assert blocks(first)[0]["tone"] == "corrective" and "outcome" not in completed(first)
+        assert blocks(first)[0]["verdict"] == "incorrect" and "outcome" not in completed(first)
+        assert blocks(first)[1]["type"] == "text"  # 纠错的话是老师的话，不是卡片
         second = await turn(client, "s1", {"type": "number", "value": "2"})
         assert any(b["type"] == "steps" for b in blocks(second))
         outcome = completed(second)["outcome"]
@@ -134,13 +141,9 @@ async def test_the_same_event_is_replayed_and_a_different_input_conflicts(offlin
         first = await turn(client, "s1", {"type": "choice", "key": "b"}, "e1")
         again = await turn(client, "s1", {"type": "choice", "key": "b"}, "e1")
         # 重放的是可重放的事件（turn_started、block_completed、turn_completed），内容一样
+        # （答案键没核验：不标对错，降级路线只摆出下一问）
         assert blocks(again) == blocks(first) and completed(again) == completed(first)
-        assert [n for n, _ in again] == [
-            "turn_started",
-            "block_completed",
-            "block_completed",
-            "turn_completed",
-        ]
+        assert [n for n, _ in again] == ["turn_started", "block_completed", "turn_completed"]
         conflict = await turn(client, "s1", {"type": "choice", "key": "a"}, "e1")
         assert conflict[0][1]["code"] == "event_conflict"
 
@@ -267,8 +270,7 @@ async def test_two_sessions_run_side_by_side(offline_app):
             turn(client, "a", {"type": "choice", "key": "b"}),
             turn(client, "b", {"type": "choice", "key": "a"}),
         )
-    assert blocks(a)[0]["tone"] == blocks(b)[0]["tone"] == "neutral"
-    # 示例题的教学小问没有逐题核验：反馈不断言对错（2026-11-05 起换成学生看得懂的说法）
-    assert blocks(a)[0]["markdown"] == UNVERIFIED_MATCH
-    assert blocks(b)[0]["markdown"] == UNVERIFIED_MISMATCH
+    # 示例题的教学小问没有逐题核验：不标对错；对上答案键的往下走，没对上的留在这一问
+    assert all(x["type"] not in ("verdict", "feedback") for x in [*blocks(a), *blocks(b)])
+    assert completed(a)["progress"]["done"] == 1 and completed(b)["progress"]["done"] == 0
     assert NumberInput(value="1").type == "number"

@@ -242,6 +242,91 @@ void main() {
     });
   });
 
+  group('讲完时的点评（outcome.recap）', () {
+    final now = DateTime(2026, 11, 5);
+    final session = TutorSession(
+      id: 's1',
+      problem: const Problem(id: 'p1', stem: '5 的相反数的倒数是'),
+      startedAt: now,
+    );
+    SessionOutcome solved({String? recap, bool eligible = true}) =>
+        SessionOutcome(
+          solved: true,
+          hintsUsed: 1,
+          maxHintLevel: 1,
+          wrongAttempts: 1,
+          finalAnswer: 'C',
+          recap: recap,
+          evidenceEligible: eligible,
+        );
+    MistakeEntry saved({String? recap}) => MistakeEntry(
+      id: 'tutor:s1',
+      problem: session.problem,
+      source: MistakeSource.tutor,
+      sessionId: 's1',
+      tutorRecap: recap,
+      finalAnswer: 'C',
+      createdAt: now,
+      review: ReviewState(dueAt: now),
+    );
+
+    test('讲题入本时带上这段话；空白算没有', () {
+      expect(
+        MistakeRules.fromSession(
+          session,
+          solved(recap: ' 你把这句话拆成了两步，最后选对了 C。 '),
+          now: now,
+        ).tutorRecap,
+        '你把这句话拆成了两步，最后选对了 C。',
+      );
+      expect(
+        MistakeRules.fromSession(
+          session,
+          solved(recap: '  '),
+          now: now,
+        ).tutorRecap,
+        isNull,
+      );
+    });
+
+    test('补齐时换成最近这次的，这次没有就保留原来的；不算数的结果不写', () {
+      final redone = MistakeRules.enrich(
+        saved(recap: '上次讲完的话'),
+        solved(recap: '这次讲完的话'),
+      );
+      expect(redone.tutorRecap, '这次讲完的话');
+      expect(MistakeRules.enrich(redone, solved()).tutorRecap, '这次讲完的话');
+      expect(
+        MistakeRules.enrich(redone, solved(recap: ' ')).tutorRecap,
+        '这次讲完的话',
+      );
+      expect(
+        MistakeRules.enrich(
+          redone,
+          solved(recap: '答案没核验过的这次', eligible: false),
+        ).tutorRecap,
+        '这次讲完的话',
+      );
+      expect(
+        MistakeRules.enrich(saved(), solved(recap: '第一次有')).tutorRecap,
+        '第一次有',
+      );
+    });
+
+    test('变式单独入本的那一条不带（这段话说的是原题）', () {
+      final entry = MistakeRules.fromVariant(
+        session,
+        const VariantOutcome(
+          problem: Problem(id: 'v', stem: '同类题'),
+          correct: false,
+          finalAnswer: '1/4',
+        ),
+        now: now,
+      );
+      expect(entry.tutorRecap, isNull);
+    });
+  });
+
   test('没有答案的收藏不进入普通复习，补齐后可复习', () {
     final now = DateTime(2026, 10, 13);
     final entry = MistakeEntry(

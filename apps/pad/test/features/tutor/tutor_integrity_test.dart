@@ -397,6 +397,7 @@ void main() {
       'knowledgePointIds': ['C'],
       'suggestedErrorCause': 'concept',
       'diagnosis': '把“加”当成了“乘”',
+      'recap': '你一开始把加法当成了乘法，后来改对了，结果是 5。',
     });
     final session = await sessions.create(original);
     await open(session);
@@ -406,6 +407,8 @@ void main() {
     expect(entry.id, 'tutor:${session.id}');
     expect(entry.diagnosis, '把“加”当成了“乘”');
     expect(entry.errorCause, ErrorCause.concept);
+    // 讲完时的点评（收尾的话）也随错题存下
+    expect(entry.tutorRecap, '你一开始把加法当成了乘法，后来改对了，结果是 5。');
     expect((await sessions.get(session.id))!.outcome!.diagnosis, isNotNull);
   });
 
@@ -418,7 +421,9 @@ void main() {
     });
     expect(old.evidenceEligible, isTrue);
     expect(old.diagnosis, isNull);
+    expect(old.recap, isNull);
     final result = originalOutcome.copyWith(
+      recap: '最后选对了 C。',
       evidenceEligible: false,
       variantOutcome: const VariantOutcome(
         problem: variant,

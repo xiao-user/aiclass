@@ -43,10 +43,21 @@ class HintBlock(Wire):
 
 
 class FeedbackBlock(Wire):
+    """对作答的反馈卡片。讲题 2026-11-05 起不再发（改成 VerdictBlock + 老师的话），留给答疑和旧会话。"""
+
     type: Literal["feedback"] = "feedback"
     id: str
     tone: FeedbackTone
     markdown: str
+
+
+class VerdictBlock(Wire):
+    """程序判出、能断言的对错（ai-protocol.md 4.4）：客户端画在学生这次作答上、放对 / 错的声音，
+    不进对话。没核验、冲突、Agent 读出的判定都不发。"""
+
+    type: Literal["verdict"] = "verdict"
+    id: str
+    verdict: Literal["correct", "incorrect"]
 
 
 class PlotSeries(Wire):
@@ -136,6 +147,7 @@ TutorBlock = Annotated[
     | QuestionBlock
     | HintBlock
     | FeedbackBlock
+    | VerdictBlock
     | FunctionPlotBlock
     | InteractiveBlock
     | SummaryBlock

@@ -200,6 +200,50 @@ void main() {
     await h.finish();
   });
 
+  testWidgets('讲完时的点评：揭开答案以后才出现在错题信息里，带 AI 生成标识；切题后重新遮住', (tester) async {
+    final h = await _open(tester);
+    const recap = '你先想清楚了直径等于边长，再算出半径，最后选对了 C。';
+    await tester.runAsync(() async {
+      final repository = h.container.read(mistakeRepositoryProvider);
+      await repository.save(_entry('first').copyWith(tutorRecap: recap));
+      await repository.save(_entry('second').copyWith(tutorRecap: '第二题讲完时的点评'));
+    });
+    await h.settle(10);
+    final badgesBefore = find.byType(AiBadge).evaluate().length;
+    // 这段话里有答案：没揭开之前和误解卡不一样，不显示
+    expect(find.text('讲完时的点评'), findsNothing);
+    expect(find.text(recap), findsNothing);
+    await tester.tap(find.text('查看解析'));
+    await h.settle(10);
+    expect(find.text('讲完时的点评'), findsNothing, reason: '答案还遮着');
+    await tester.tap(find.text('查看答案'));
+    await h.settle(10);
+    final card = find
+        .ancestor(of: find.text('讲完时的点评'), matching: find.byType(AppCard))
+        .first;
+    expect(
+      find.descendant(of: card, matching: find.text(recap)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.byType(AiBadge)),
+      findsOneWidget,
+    );
+    expect(find.byType(AiBadge).evaluate().length, badgesBefore + 1);
+    await _proof(tester, 'recap-revealed');
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is AppMistakeIconButton && w.label == '下一题',
+      ),
+    );
+    await h.settle(20);
+    expect(h.location, AppRoutes.mistake('second'));
+    expect(find.text('讲完时的点评'), findsNothing);
+    expect(find.text('第二题讲完时的点评'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await h.finish();
+  });
+
   testWidgets('编辑解析只保存个人补充，保留原答案和诊断', (tester) async {
     final h = await _open(tester);
     await tester.tap(find.text('查看解析'));
@@ -298,7 +342,8 @@ void main() {
     await tester.tap(find.text('重做一遍'));
     await h.settle(20);
     final sessions = (await tester.runAsync(
-      () => h.container.read(tutorSessionRepositoryProvider).watchRecent().first,
+      () =>
+          h.container.read(tutorSessionRepositoryProvider).watchRecent().first,
     ))!;
     expect(sessions.single.mistakeId, 'first');
     expect(h.location, AppRoutes.tutor(sessions.single.id));
@@ -322,9 +367,8 @@ void main() {
       await tester.tap(find.text('新增图片'));
       await h.settle(20);
     }
-    Future<MistakeEntry> latest() async => (await tester.runAsync<MistakeEntry?>(
-      () => repository.getById('first'),
-    ))!;
+    Future<MistakeEntry> latest() async => (await tester
+        .runAsync<MistakeEntry?>(() => repository.getById('first')))!;
     await tester.ensureVisible(find.text('移除图片').last);
     await h.settle(5);
     await _proof(tester, 'analysis-images');

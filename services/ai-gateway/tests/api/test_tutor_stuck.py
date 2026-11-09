@@ -36,8 +36,9 @@ async def test_five_wrong_answers_in_a_row_stop_the_lesson_to_ask_without_the_mo
         events = await stuck_student(client, 5)
     assert len(decide_requests(model)) == 5
     shown = blocks(events)
-    assert [b["type"] for b in shown] == ["feedback", "text", "question"]
-    assert shown[1]["markdown"] == stuck.BACKSTOP_MESSAGE
+    # p2 的答案键没核验：不标对错；程序兜底的询问只有固定的一句话和三选一
+    assert [b["type"] for b in shown] == ["text", "question"]
+    assert shown[0]["markdown"] == stuck.BACKSTOP_MESSAGE
     done = completed(events)
     assert done["awaiting"]["kind"] == "choice"
     assert [c["key"] for c in done["awaiting"]["choices"]] == ["retry", "explain", "stop"]
@@ -95,8 +96,8 @@ async def test_the_agent_can_stop_and_ask_after_two_wrong_answers_in_a_row(setti
     async with client_for(app) as client:
         events = await stuck_student(client, 2)
     shown = blocks(events)
-    assert [b["type"] for b in shown] == ["feedback", "text", "question"]
-    assert shown[1]["markdown"] == "这一步确实绕。你可以再试试，也可以先看讲解。"
+    assert [b["type"] for b in shown] == ["text", "question"]
+    assert shown[0]["markdown"] == "这一步确实绕。你可以再试试，也可以先看讲解。"
     assert completed(events)["awaiting"]["kind"] == "choice"
     ledger = agent_of(app).ledger
     assert (ledger.checkin, ledger.wrong_at_check_in) == (True, 2)
@@ -119,7 +120,7 @@ async def test_a_check_in_with_no_message_still_says_a_kind_word(settings):
     )
     async with client_for(app) as client:
         events = await stuck_student(client, 2)
-    assert blocks(events)[1]["markdown"] == stuck.BACKSTOP_MESSAGE
+    assert blocks(events)[0]["markdown"] == stuck.BACKSTOP_MESSAGE  # 没核验的一问：前面没有对错标记
 
 
 async def test_the_agent_sees_how_stuck_the_student_is(settings):
@@ -177,7 +178,7 @@ async def test_explain_gives_the_full_solution_then_waits_for_his_own_answer(set
         solved = await send(client, {"type": "choice", "key": "b"})
     assert len(decide_requests(model)) == 5  # 看讲解不调模型
     shown = blocks(events)
-    assert [b["type"] for b in shown] == ["feedback", "hint", "question"]
+    assert [b["type"] for b in shown] == ["text", "hint", "question"]
     assert shown[1]["level"] == 4 and shown[1]["markdown"] == ABS_PLAN["final_hints"][-1]
     done = completed(events)
     assert done["awaiting"]["kind"] == "choice" and done["hint"]["usedLevel"] == 4
@@ -202,7 +203,7 @@ async def test_stop_after_unverified_attempts_records_activity_without_objective
         events = await send(client, {"type": "choice", "key": "stop"})
     assert len(decide_requests(model)) == 5
     shown = blocks(events)
-    assert [b["type"] for b in shown] == ["feedback", "text", "summary"]
+    assert [b["type"] for b in shown] == ["text", "text", "summary"]
     assert shown[0]["markdown"] == stuck.STOP_NOTE
     assert ABS_PLAN["final_answer"] in shown[1]["markdown"]  # 这时才下发答案
     done = completed(events)
@@ -211,6 +212,7 @@ async def test_stop_after_unverified_attempts_records_activity_without_objective
     assert outcome["solved"] is False and outcome["evidenceEligible"] is False
     assert outcome["wrongAttempts"] == 0 and outcome["finalAnswer"] == ABS_PLAN["final_answer"]
     assert "variantOutcome" not in outcome
+    assert "recap" not in outcome  # 没解出就没有收尾的话（这时的文字块是答案，不是点评）
     assert agent_of(app).ledger.completed
     assert agent_of(app).ledger.wrong_attempts == 5
 

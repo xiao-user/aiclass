@@ -148,7 +148,7 @@ void main() {
       final fab = fabRect(tester);
       expect(fab.left, margin.left);
       expect(fab.bottom, size.height - margin.bottom);
-      expect(fab.height, AppSizes.buttonLarge);
+      expect(fab.height, AppSizes.buttonMedium);
       expect(find.byType(AppFloatingPanel), findsNothing);
       expect(find.byType(InkSurface), findsNothing, reason: '收起时不挂载画布');
     });

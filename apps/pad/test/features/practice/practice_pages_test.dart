@@ -14,6 +14,7 @@ import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_repositories.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
 import 'package:aiclass_pad/features/tutor/tutor.dart';
+import 'package:aiclass_pad/shared/circle/circle_source.dart';
 import 'package:aiclass_pad/shared/data/settings_providers.dart';
 import 'package:aiclass_pad/shared/domain/app_preferences.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
@@ -683,7 +684,7 @@ void main() {
       await h.settle(10);
     }
 
-    testWidgets('横屏：检查和我不会紧跟答案，草稿按钮固定左下角，不再有独立底栏', (tester) async {
+    testWidgets('横屏：检查固定在右栏底部，答案独立滚动，草稿按钮固定左下角', (tester) async {
       final h = await startSession(tester);
       final layer = layerRect(tester);
       final fab = tester.getRect(find.byType(AppFab));
@@ -696,7 +697,15 @@ void main() {
       final help = tester.getRect(find.widgetWithText(AppButton, '我不会'));
       final answer = tester.getRect(find.byType(AppOptionTile).last);
       expect(check.top, greaterThanOrEqualTo(answer.bottom));
-      expect(check.top - answer.bottom, lessThanOrEqualTo(AppSpacing.l));
+      final footer = tester.getRect(
+        find.byKey(const ValueKey('practice-check-panel')),
+      );
+      expect(footer.bottom, layer.bottom - wideMargin.bottom);
+      expect(check.right, lessThanOrEqualTo(footer.right));
+      expect(
+        footer.left,
+        greaterThan(tester.getRect(find.byType(ProblemView)).right),
+      );
       expect(check.center.dy, help.center.dy);
       expect(check.width, lessThan(AppSizes.practiceCheckWidth));
       expect(
@@ -708,6 +717,50 @@ void main() {
       final close = tester.getRect(find.byType(AppIconButton).first);
       expect(close.height, AppSizes.minTouchTarget);
       expect(layer.top - close.bottom, AppSpacing.s);
+      await h.finish();
+    });
+
+    testWidgets('窄窗检查模块与草稿按钮互不遮挡', (tester) async {
+      final h = await startSession(tester, size: const Size(390, 844));
+      final footer = tester.getRect(
+        find.byKey(const ValueKey('practice-check-panel')),
+      );
+      final fab = tester.getRect(find.byType(AppFab));
+      expect(fab.bottom, lessThanOrEqualTo(footer.top));
+      await tester.tap(find.text('我不会'));
+      await h.settle(10);
+      expect(find.text('给我一个提示'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await h.finish();
+    });
+
+    testWidgets('横屏高度不足时答案可滚动，检查区位置不随滚动移动', (tester) async {
+      final h = await startSession(tester, size: const Size(1180, 520));
+      final check = find.byKey(const ValueKey('practice-check-panel'));
+      final before = tester.getRect(check);
+      final flow = h.container.read(practiceFlowProvider) as FlowActive;
+      final answerScroll = find.byKey(
+        ValueKey('practice-answer-${flow.index}-${flow.problem.id}'),
+      );
+      await tester.drag(answerScroll, const Offset(0, -500));
+      await h.settle(10);
+      expect(tester.getRect(check), before);
+      final lastOption = find.byType(AppOptionTile).last;
+      expect(tester.getRect(lastOption).bottom, lessThan(before.top));
+      await tester.tap(lastOption);
+      await h.settle(4);
+      expect(
+        (h.container.read(practiceFlowProvider) as FlowActive).canSubmit,
+        isTrue,
+      );
+      await tester.tap(find.text('检查'));
+      await h.settle(20);
+      expect(find.byType(AppFeedbackBar), findsOneWidget);
+      expect(
+        tester.widget<AppFeedbackBar>(find.byType(AppFeedbackBar)).inline,
+        isFalse,
+      );
+      expect(tester.takeException(), isNull);
       await h.finish();
     });
 
@@ -741,7 +794,7 @@ void main() {
       await h.finish();
     });
 
-    testWidgets('草稿收起后可检查，判分反馈继续留在答案流中', (tester) async {
+    testWidgets('草稿收起后可检查，判分反馈从底部推出并独立于答案滚动', (tester) async {
       final h = await startSession(tester);
       await answerCurrent(h, check: false);
       await toggle(h);
@@ -755,8 +808,18 @@ void main() {
       expect(find.text('答对了'), findsOneWidget);
       expect(
         tester.widget<AppFeedbackBar>(find.byType(AppFeedbackBar)).inline,
-        isTrue,
+        isFalse,
       );
+      final feedback = tester.getRect(find.byType(AppFeedbackBar));
+      final study = tester.getRect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CircleSource &&
+              widget.content.id.startsWith('practice:'),
+        ),
+      );
+      expect(feedback.bottom, closeTo(study.bottom, 1));
+      expect(find.byKey(const ValueKey('practice-check-panel')), findsNothing);
       expect(find.byType(AppBottomPanel), findsNothing);
       await h.finish();
     });

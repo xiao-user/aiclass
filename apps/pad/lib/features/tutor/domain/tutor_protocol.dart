@@ -100,13 +100,17 @@ abstract class SessionOutcome with _$SessionOutcome {
     @Default(<String>[]) List<String> knowledgePointIds,
     ErrorCause? suggestedErrorCause,
 
-    /// 讲题中确认的具体误解，一句学生听得懂的话（AI 生成）；只有答错过或看过 L3 以上提示时才有，
+    /// 讲题中按答错推断的具体误解（不是审定的确认），一句学生听得懂的话（AI 生成）；只有答错过或看过 L3 以上提示时才有，
     /// [suggestedErrorCause] 是它的错因类别（ai-protocol.md 4.7）。
     String? diagnosis,
 
     /// 这条误解落在哪个细分知识点上（收尾时从这道题的章级知识点里选、网关已校验）；
     /// 客户端随错题存下，用来推一组针对这个误解的练习。
     String? focusSkill,
+
+    /// 讲完时学生看到的那段收尾的话（AI 生成，两三句）：只有解出原题、收尾不是降级时才有；
+    /// 常写着原题答案，客户端随错题存下、揭开答案后才显示（ai-protocol.md 4.7）。
+    String? recap,
     @Default(true) bool evidenceEligible,
 
     /// 帮助记录完整且无帮助时才为真。旧协议缺字段时不能推断独立完成。

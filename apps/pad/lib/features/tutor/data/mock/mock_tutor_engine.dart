@@ -84,6 +84,10 @@ class MockTutorEngine {
   int _turnCounter = 0;
   int _blockCounter = 0;
 
+  /// 不算帮助的老师的话（[_say]）：建块前按 Map 对象记，建块后按块 id 记，记帮助时跳过。
+  final _quiet = Expando<bool>();
+  final _quietIds = <String>{};
+
   int _attemptsInStep = 0;
   int _attemptsSinceHint = 0;
   int _hintLevel = 0;
@@ -99,6 +103,9 @@ class MockTutorEngine {
   bool? _variantAnswerCorrect;
   int _variantHintsUsed = 0;
   bool _mainSolved = false;
+
+  /// 解出原题时拼的那句收尾的话（方法卡前的文字块 + 结果的 recap，同一句）。
+  String? _recap;
   bool _adaptiveTeaching = false;
   bool _helpKnown = true;
   final _sentHelp =
@@ -207,7 +214,7 @@ class MockTutorEngine {
       // 结束之后再收到输入：阶段保持"已完成"，没有新的结果（与网关一致）。
       return _plan(
         status: '正在思考…',
-        blocks: [_feedback(FeedbackTone.neutral, '这道题已经讲完啦。可以回到首页，再拍一道题试试。')],
+        blocks: [_say('这道题已经讲完啦。可以回到首页，再拍一道题试试。')],
         phase: TutorPhase.completed,
       );
     }
@@ -258,6 +265,7 @@ class MockTutorEngine {
           ? 4
           : block is FeedbackBlock && block.tone == FeedbackTone.corrective ||
                 block is TextBlock &&
+                    !_quietIds.contains(block.id) &&
                     plan.turnId != '$sessionId-t1' &&
                     !_mainSolved &&
                     !_completed
@@ -323,9 +331,7 @@ class MockTutorEngine {
     if (_inVariant && script.variantAnswerStatus != 'verified') {
       _variantCorrect = null;
       _variantAnswerCorrect = null;
-      return _complete([
-        _feedback(FeedbackTone.neutral, '这道同类题的答案还不能确认，这次先不判分，之后请老师核对。'),
-      ]);
+      return _complete([_say('这道同类题的答案还不能确认，这次先不判分，之后请老师核对。')]);
     }
     if (script.canSolve &&
         !_inVariant &&
@@ -333,9 +339,7 @@ class MockTutorEngine {
         script.answerStatus != 'verified') {
       return _plan(
         status: '正在核对…',
-        blocks: [
-          _feedback(FeedbackTone.neutral, '这道题的答案还不能确认，可以先讨论思路；最终结果建议请老师核对。'),
-        ],
+        blocks: [_say('这道题的答案还不能确认，可以先讨论思路；最终结果建议请老师核对。')],
       );
     }
     if (step.accept is! AnyAnswer && step.accept is! TextAnswer) {
@@ -354,8 +358,7 @@ class MockTutorEngine {
         return _plan(
           status: '正在看你的回答…',
           blocks: [
-            _feedback(
-              FeedbackTone.neutral,
+            _say(
               judgment.feedback.isEmpty
                   ? '还不能确认这一步，请再说说你的想法。'
                   : judgment.feedback,
@@ -363,13 +366,16 @@ class MockTutorEngine {
           ],
         );
       }
-      if (judgment.verdict == OpenAnswerVerdict.correct) return _onCorrect();
+      // 读出来的判定（相当于网关里 Agent 读学生的话）：不标对错，只回应
+      if (judgment.verdict == OpenAnswerVerdict.correct) {
+        return _onCorrect(asserted: false);
+      }
     }
     if (!step.accept.canEvaluate(input)) {
       return _plan(
         status: '正在看你的回答…',
         blocks: [
-          _feedback(FeedbackTone.neutral, switch (step.awaiting.kind) {
+          _say(switch (step.awaiting.kind) {
             AwaitingKind.number => '我没太看懂。这一步只需要输入一个数，比如 96 或 3/4。',
             AwaitingKind.choice => '点下面的一个选项来回答就可以。',
             _ => '可以再说具体一点吗？',
@@ -390,15 +396,17 @@ class MockTutorEngine {
 
     final targeted = _mistakeFor(step, input);
     _noteMisconception(targeted);
+    // 和网关一样：程序判出的错标在作答上（读出来的判定不标），针对这个错法的话是老师的话
     final blocks = <Object>[
+      if (judgment == null) _verdict(AnswerVerdict.incorrect),
       if (judgment != null && judgment.feedback.isNotEmpty)
-        _feedback(FeedbackTone.corrective, judgment.feedback)
+        _correction(judgment.feedback)
       else if (targeted != null)
-        _feedback(FeedbackTone.corrective, targeted.feedback)
+        _correction(targeted.feedback)
       else if (step.onWrong.isNotEmpty)
-        ...step.onWrong
+        ..._spoken(step.onWrong, corrective: true)
       else
-        _feedback(FeedbackTone.corrective, '还差一点，再检查一下这一步。'),
+        _correction('还差一点，再检查一下这一步。'),
     ];
 
     if (_inVariant && _variantAttempts >= 2) {
@@ -407,12 +415,12 @@ class MockTutorEngine {
       return _complete([
         ...blocks,
         ...script.variant!.solution,
-        _feedback(FeedbackTone.neutral, '没关系，先看看这道同类题的讲解，之后再独立试一次。'),
+        _say('没关系，先看看这道同类题的讲解，之后再独立试一次。'),
       ]);
     }
     if (!_inVariant && _stuck) return _askCheckIn(blocks);
     if (_attemptsInStep >= 2 && _hintLevel == 0) {
-      blocks.add(_feedback(FeedbackTone.neutral, '卡住了也没关系，可以点下面的「给我提示」。'));
+      blocks.add(_say('卡住了也没关系，可以点下面的「给我提示」。'));
     }
     return _plan(status: '正在检查你的这一步…', blocks: blocks);
   }
@@ -463,10 +471,7 @@ class MockTutorEngine {
       case _stop:
         final summary = script.summary;
         return _complete([
-          _feedback(
-            FeedbackTone.neutral,
-            '好的，今天先到这里。这道题的答案和方法放在下面，过几天再回来看，会比今天顺。',
-          ),
+          _say('好的，今天先到这里。这道题的答案和方法放在下面，过几天再回来看，会比今天顺。'),
           if (summary.finalAnswer != null)
             {'type': 'text', 'markdown': '这道题的答案：${summary.finalAnswer}'},
           ...summary.extra,
@@ -485,7 +490,7 @@ class MockTutorEngine {
         return _plan(
           status: '正在准备讲解…',
           blocks: [
-            _feedback(FeedbackTone.neutral, '好的，这道题的完整讲解放在下面。看完以后，请你把答案自己写出来：'),
+            _say('好的，这道题的完整讲解放在下面。看完以后，请你把答案自己写出来：'),
             {
               'type': 'hint',
               'level': HintPolicy.maxLevel,
@@ -501,22 +506,22 @@ class MockTutorEngine {
     }
   }
 
-  TurnPlan _onCorrect() {
+  /// [asserted]：程序判出来的（标对勾、放声音）；读出来的判定（开放回答）不标，只回应。
+  TurnPlan _onCorrect({bool asserted = true}) {
     final step = _step;
+    // 和网关一样：对勾标在作答上，回应答对的话是老师的话，不算帮助
     final blocks = <Object>[
+      if (asserted) _verdict(AnswerVerdict.correct),
       if (step.onCorrect.isNotEmpty)
-        ...step.onCorrect
-      else
-        _feedback(FeedbackTone.positive, '对了！'),
+        ..._spoken(step.onCorrect, corrective: false)
+      else if (!_inVariant)
+        _say('对了！'),
     ];
 
     if (_inVariant) {
       _variantCorrect = _variantHintLevel < 3;
       _variantAnswerCorrect = true;
-      return _complete([
-        ...blocks,
-        _feedback(FeedbackTone.positive, '同类题也做对了！'),
-      ]);
+      return _complete([...blocks, _say('同类题也做对了！')]);
     }
     _consecutiveWrong = 0;
     if (!_passed.contains(step.id)) _passed = [..._passed, step.id];
@@ -527,7 +532,12 @@ class MockTutorEngine {
     }
 
     _mainSolved = script.canSolve && step.phase == TutorPhase.answer;
+    // 和网关一样：收尾的话在方法卡前面，同一句随结果进错题本（ai-protocol.md 4.7 recap）
+    _recap = _mainSolved ? _closingWords() : null;
     blocks
+      ..addAll([
+        if (_recap case final recap?) {'type': 'text', 'markdown': recap},
+      ])
       ..addAll(script.summary.extra)
       ..add({
         'type': 'summary',
@@ -552,10 +562,7 @@ class MockTutorEngine {
   TurnPlan _onHintRequest() {
     final state = _hintState();
     if (!state.available) {
-      return _plan(
-        status: '正在思考…',
-        blocks: [_feedback(FeedbackTone.neutral, _lockedMessage(state))],
-      );
+      return _plan(status: '正在思考…', blocks: [_say(_lockedMessage(state))]);
     }
     _hintLevel = state.nextLevel;
     _attemptsSinceHint = 0;
@@ -585,18 +592,13 @@ class MockTutorEngine {
     if (!state.available) {
       return _plan(
         status: '正在思考…',
-        blocks: [
-          _feedback(FeedbackTone.neutral, '$refusal${_lockedMessage(state)}'),
-        ],
+        blocks: [_say('$refusal${_lockedMessage(state)}')],
       );
     }
     final hintPlan = _onHintRequest();
     return _plan(
       status: hintPlan.status,
-      blocks: [
-        _feedback(FeedbackTone.neutral, '$refusal先给你一个提示：'),
-        ...hintPlan.blocks,
-      ],
+      blocks: [_say('$refusal先给你一个提示：'), ...hintPlan.blocks],
       turnId: hintPlan.turnId,
     );
   }
@@ -613,8 +615,7 @@ class MockTutorEngine {
             : _plan(
                 status: '换个说法…',
                 blocks: [
-                  _feedback(
-                    FeedbackTone.neutral,
+                  _say(
                     _step.hints.isEmpty
                         ? '我们再读一遍题目，找找关键条件。'
                         : '换个角度想：${_step.hints.first}',
@@ -628,17 +629,12 @@ class MockTutorEngine {
         }
         return _plan(
           status: '好的…',
-          blocks: [
-            _feedback(FeedbackTone.positive, '太好了！直接把你的最终答案告诉我，我来帮你检查。'),
-            ..._step.ask,
-          ],
+          blocks: [_say('太好了！直接把你的最终答案告诉我，我来帮你检查。'), ..._step.ask],
         );
       case TutorCommand.skipVariant:
         if (!_inVariant) return _plan(status: '好的…', blocks: const []);
         _variantCorrect = null;
-        return _complete([
-          _feedback(FeedbackTone.neutral, '好的，今天先到这里。这道同类题之后再练。'),
-        ]);
+        return _complete([_say('好的，今天先到这里。这道同类题之后再练。')]);
       case TutorCommand.showExplanation:
         return _onShowExplanation();
     }
@@ -765,6 +761,7 @@ class MockTutorEngine {
     final variantAnswerCorrect = _variantAnswerCorrect;
     final variantHintsUsed = _variantHintsUsed;
     final mainSolved = _mainSolved;
+    final recap = _recap;
     final passed = _passed;
     final misconceptionHits = _misconceptionHits;
     final consecutiveWrong = _consecutiveWrong;
@@ -789,6 +786,7 @@ class MockTutorEngine {
       _variantAnswerCorrect = variantAnswerCorrect;
       _variantHintsUsed = variantHintsUsed;
       _mainSolved = mainSolved;
+      _recap = recap;
       _passed = passed;
       _misconceptionHits = misconceptionHits;
       _consecutiveWrong = consecutiveWrong;
@@ -888,8 +886,25 @@ class MockTutorEngine {
         diagnosis: found?.description,
         // 网关收尾时从这道题的章级知识点里选；模拟服务按脚本里写好的代表细则给
         focusSkill: found == null ? null : script.focusSkill,
+        recap: _mainSolved ? _recap : null,
       ),
     );
+  }
+
+  /// 收尾的话：网关由模型按这次真实的作答写；模拟服务不调用模型，按固定模板拼一句——
+  /// 做成了什么、在哪里绕了一下（命中的误解）、下次能用的一个做法（方法卡第一条）。
+  String _closingWords() {
+    final found = _foundMisconception();
+    final struggled = _wrongAttempts > 0 || _maxHintLevel >= 3;
+    final opening = found != null
+        ? '这次你做出来了，中间一度${found.description}。'
+        : struggled
+        ? '这次你做出来了，中间绕了一下。'
+        : '这次你思路清楚，顺利做出来了。';
+    final point = script.summary.points.firstOrNull?.replaceAll('**', '');
+    return point == null || point.trim().isEmpty
+        ? opening
+        : '$opening下次记住：$point';
   }
 
   VariantOutcome? _variantOutcome() {
@@ -949,10 +964,10 @@ class MockTutorEngine {
         for (final block in blocks)
           switch (block) {
             final TutorBlock b => b,
-            final Map<String, dynamic> json => TutorBlock.fromJson({
-              ...json,
-              'id': '$id-b${_blockCounter++}',
-            }),
+            final Map<String, dynamic> json => _built(
+              json,
+              '$id-b${_blockCounter++}',
+            ),
             _ => throw ArgumentError.value(block, 'block'),
           },
       ],
@@ -970,11 +985,51 @@ class MockTutorEngine {
     );
   }
 
+  /// 反馈卡片：讲题对话里不再用（和网关一样，2026-11-05），只留给板书页的提示。
   Map<String, dynamic> _feedback(FeedbackTone tone, String markdown) => {
     'type': 'feedback',
     'tone': tone.name,
     'markdown': markdown,
   };
+
+  /// 程序写的一句固定话，或回应答对的话：老师的话（不画成卡片），和网关一样不算帮助
+  /// （原来是中性 / 答对的反馈卡片，也不算）。按 Map 对象记下，建块时换成块 id。
+  Map<String, dynamic> _say(String markdown) {
+    final json = <String, dynamic>{'type': 'text', 'markdown': markdown};
+    _quiet[json] = true;
+    return json;
+  }
+
+  /// 纠错的话（针对这个错法的那句）：老师的话，和网关一样按帮助记账（原来的纠错反馈卡片也算）。
+  Map<String, dynamic> _correction(String markdown) => {
+    'type': 'text',
+    'markdown': markdown,
+  };
+
+  /// 程序判出的对错：画在学生这次作答上、放声音，不进对话。示例脚本是写好的，算能断言。
+  Map<String, dynamic> _verdict(AnswerVerdict verdict) => {
+    'type': 'verdict',
+    'verdict': verdict.name,
+  };
+
+  /// 脚本里写好的话（on_correct / on_wrong 存成反馈块）作为老师的话说出来。
+  List<Map<String, dynamic>> _spoken(
+    List<Map<String, dynamic>> blocks, {
+    required bool corrective,
+  }) => [
+    for (final block in blocks)
+      if (block['type'] == 'feedback')
+        corrective
+            ? _correction('${block['markdown']}')
+            : _say('${block['markdown']}')
+      else
+        block,
+  ];
+
+  TutorBlock _built(Map<String, dynamic> json, String id) {
+    if (_quiet[json] == true) _quietIds.add(id);
+    return TutorBlock.fromJson({...json, 'id': id});
+  }
 
   static bool _asksForAnswer(String text) =>
       text.contains('答案') &&

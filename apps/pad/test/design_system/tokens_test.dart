@@ -184,6 +184,39 @@ void main() {
         expect(t.labelSmall!.fontSize, greaterThanOrEqualTo(13));
       });
 
+      test('全部 15 个文字角色显式取令牌，常用标题贴近板书正文', () {
+        final t = theme.textTheme;
+        final roles = {
+          t.displayLarge!: AppFontSizes.displayLarge,
+          t.displayMedium!: AppFontSizes.displayMedium,
+          t.displaySmall!: AppFontSizes.displaySmall,
+          t.headlineLarge!: AppFontSizes.headlineLarge,
+          t.headlineMedium!: AppFontSizes.headlineMedium,
+          t.headlineSmall!: AppFontSizes.headlineSmall,
+          t.titleLarge!: AppFontSizes.titleLarge,
+          t.titleMedium!: AppFontSizes.titleMedium,
+          t.titleSmall!: AppFontSizes.titleSmall,
+          t.bodyLarge!: AppFontSizes.bodyLarge,
+          t.bodyMedium!: AppFontSizes.bodyMedium,
+          t.bodySmall!: AppFontSizes.bodySmall,
+          t.labelLarge!: AppFontSizes.labelLarge,
+          t.labelMedium!: AppFontSizes.labelMedium,
+          t.labelSmall!: AppFontSizes.labelSmall,
+        };
+        for (final entry in roles.entries) {
+          expect(entry.key.fontSize, entry.value);
+        }
+        expect(AppFontSizes.readingBody, 18);
+        expect(AppFontSizes.readingFormula, 22);
+        expect(t.bodyLarge!.fontSize, AppFontSizes.readingBody);
+        expect(t.titleMedium!.fontSize, t.bodyLarge!.fontSize);
+        expect(
+          t.headlineSmall!.fontSize! / t.bodyLarge!.fontSize!,
+          lessThan(1.25),
+        );
+        expect(t.headlineMedium!.fontSize, lessThanOrEqualTo(24));
+      });
+
       test('中文正文行高不小于 1.5', () {
         final t = theme.textTheme;
         for (final style in [t.bodyLarge, t.bodyMedium, t.bodySmall]) {

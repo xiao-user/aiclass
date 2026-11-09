@@ -34,6 +34,13 @@ class ArtSlot {
 
 /// 全部插图位。**新增一个就在这里登记，再补进文档第 7 节的表。**
 abstract final class ArtSlots {
+  static const dialogCompanion = ArtSlot(
+    'dialog-companion',
+    '与现有学生头像同风格的白蓝学习助手，透明半身、双手搭在弹窗边缘',
+    width: 1312,
+    height: 1199,
+    ready: true,
+  );
   static const studentBoy = ArtSlot(
     'student/boy',
     '用户提供的男生头像原图',
@@ -312,6 +319,7 @@ abstract final class ArtSlots {
   ];
 
   static const List<ArtSlot> all = [
+    dialogCompanion,
     ...mistakeDetailAssets,
     studentBoy,
     studentGirl,

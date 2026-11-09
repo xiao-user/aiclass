@@ -193,12 +193,14 @@ def decision(
     question: dict | None = None,
     message: str = "",
     read: dict | None = None,
+    ack: str = "",
     diagnosis: dict | None = None,
     reason: str = "依据作答",
 ) -> str:
     return json.dumps(
         {
             "read": read,
+            "ack": ack,
             "diagnosis": diagnosis,
             "move": move,
             "resource_id": None if question else resource,

@@ -68,8 +68,8 @@ async def test_unverified_checkpoint_is_teaching_reference_not_objective_outcome
         turns.append(await send(client, {"type": "choice", "key": "stop"}))
     item = agent_of(app).evidence[-1]
     assert item.reference_assessment.status == "unverified" and not item.objective
-    assert blocks(turns[1])[0]["markdown"] == agent_module.UNVERIFIED_MISMATCH
-    assert blocks(turns[1])[0]["tone"] == "neutral"
+    # 答案键没核验：不标对错、不补固定的话（Agent 这里什么也没说，只重问这一问）
+    assert [b["type"] for b in blocks(turns[1])] == ["question"]
     result = completed(turns[-1])["outcome"]
     assert result["wrongAttempts"] == 0 and not result["evidenceEligible"]
     assert agent_of(app).ledger.wrong_attempts == 2
@@ -164,7 +164,7 @@ async def test_reviewed_probe_has_a_complete_positive_path_and_final_does_not_ch
 
 
 async def test_legacy_conflict_already_on_screen_is_uncertain_even_for_text(settings):
-    app, _, _ = gateway(
+    app, model, _ = gateway(
         settings,
         plans=[addition_plan()],
         solve="160",
@@ -190,7 +190,9 @@ async def test_legacy_conflict_already_on_screen_is_uncertain_even_for_text(sett
         events = await send(client, {"type": "text", "text": "我算出五"})
     agent = agent_of(app)
     assert agent.evidence[-1].verdict == "unsure" and agent.ledger.wrong_attempts == 0
-    assert "参考有冲突" in blocks(events)[0]["markdown"]
+    # 不判对错：不标记，也不把“参考有冲突”说给学生；告诉 Agent，由它接住学生的话
+    assert all(b["type"] not in ("verdict", "feedback") for b in blocks(events))
+    assert "这一问的参考答案有冲突，不判对错。" in str(model.requests[-1].messages[1].content)
 
 
 async def test_malformed_diagnosis_is_audited_without_breaking_the_teaching_turn(settings):

@@ -89,7 +89,9 @@ class AppCallout extends StatelessWidget {
         ? context.textStyles.bodyMedium
         : context.textStyles.bodyLarge;
     // 图标放在第一行文字的正中：用文字的行高作为图标所在格子的高度
-    final lineHeight = (bodyStyle?.fontSize ?? 16) * (bodyStyle?.height ?? 1.5);
+    final lineHeight =
+        (bodyStyle?.fontSize ?? AppFontSizes.bodyLarge) *
+        (bodyStyle?.height ?? 1.5);
 
     final content = Row(
       // 没有按钮时，图标贴着第一行文字；带按钮时整行垂直居中

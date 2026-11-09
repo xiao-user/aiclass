@@ -1,6 +1,7 @@
-import 'dart:ui' show SemanticsAction;
+import 'dart:ui' show PointerDeviceKind, SemanticsAction;
 
 import 'package:aiclass_pad/design_system/design_system.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -9,6 +10,95 @@ import 'design_harness.dart';
 
 void main() {
   group('AppButton 种类和尺寸', () {
+    testWidgets('所有外观默认 M，SML 尺寸和加载态宽度稳定且不会重复执行', (tester) async {
+      for (final kind in AppButtonKind.values) {
+        await pumpDesign(
+          tester,
+          AppButton(label: '默认', kind: kind, onPressed: _noop),
+        );
+        expect(
+          tester.getSize(find.byType(FButton)).height,
+          AppSizes.buttonMedium,
+        );
+        for (final size in AppButtonSize.values) {
+          var calls = 0;
+          await pumpDesign(
+            tester,
+            AppButton(
+              label: '继续',
+              kind: kind,
+              size: size,
+              onPressed: () => calls++,
+            ),
+          );
+          final bounds = tester.getSize(find.byType(FButton));
+          expect(bounds.height, size.height);
+          await pumpDesign(
+            tester,
+            AppButton(
+              label: '继续',
+              kind: kind,
+              size: size,
+              loading: true,
+              onPressed: () => calls++,
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(tester.getSize(find.byType(FButton)), bounds);
+          await tester.tap(find.byType(FButton), warnIfMissed: false);
+          await tester.pump();
+          expect(calls, 0);
+        }
+      }
+    });
+
+    testWidgets('描边按钮随深浅主题取色，按下保留轮廓，禁用变淡', (tester) async {
+      for (final brightness in Brightness.values) {
+        await pumpDesign(
+          tester,
+          const AppButton.outline(label: '重拍', onPressed: _noop),
+          brightness: brightness,
+        );
+        await tester.pumpAndSettle();
+        final component = find.byType(AppButton);
+        final scheme = tester.element(component).colors;
+        final colors = tester.element(component).appColors;
+        final idle = shapeOf(tester, component);
+        final shape = idle.shape as RoundedSuperellipseBorder;
+        expect(shape.borderRadius, AppRadii.button);
+        expect(shape.side.color, scheme.outlineVariant);
+        expect(shape.side.width, AppSizes.borderStrong);
+        expect(idle.color, scheme.surfaceContainerLowest);
+        expect(textStyleOf(tester, find.text('重拍')).color, colors.brandFill);
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('重拍')),
+        );
+        await tester.pumpAndSettle();
+        final pressed = shapeOf(tester, component);
+        expect(pressed.color, scheme.surfaceContainer);
+        expect((pressed.shape as RoundedSuperellipseBorder).side, shape.side);
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(shapeOf(tester, component).color, idle.color);
+        await pumpDesign(
+          tester,
+          const AppButton.outline(label: '重拍', onPressed: null),
+          brightness: brightness,
+        );
+        await tester.pumpAndSettle();
+        final disabled = shapeOf(tester, component);
+        expect(
+          (disabled.shape as RoundedSuperellipseBorder).side.color,
+          AppButtonStyles.disabledBackground(scheme),
+        );
+        expect(
+          textStyleOf(tester, find.text('重拍')).color,
+          AppButtonStyles.disabledForeground(scheme),
+        );
+        expect(find.byKey(PressDepth.edgeKey), findsNothing);
+      }
+    });
+
     testWidgets('按住按钮只下沉，文字横纵尺寸与横向位置不变', (tester) async {
       for (final kind in AppButtonKind.values) {
         await pumpDesign(
@@ -47,7 +137,6 @@ void main() {
             label: '开始',
             icon: AppIcons.practice,
             onColor: true,
-            size: AppButtonSize.medium,
             onPressed: () => taps++,
           ),
           brightness: brightness,
@@ -150,9 +239,7 @@ void main() {
       expect(find.byType(FButton), findsNWidgets(buttons.length));
     });
 
-    testWidgets('高度：大 56、中 48、小的触控区域补足到 48；文字按钮默认 48；实心和浅底多一条底边', (
-      tester,
-    ) async {
+    testWidgets('默认 M 48、显式 L 56、S 40 补足触控 48；实心和浅底多一条底边', (tester) async {
       Future<(double, double)> heightsOf(Widget button) async {
         await pumpDesign(tester, button);
         return (
@@ -163,17 +250,17 @@ void main() {
 
       expect(
         await heightsOf(const AppButton.primary(label: '主', onPressed: _noop)),
-        (AppSizes.buttonLarge, AppSizes.buttonLarge + AppSizes.pressDepth),
+        (AppSizes.buttonMedium, AppSizes.buttonMedium + AppSizes.pressDepth),
       );
       expect(
         await heightsOf(
           const AppButton.primary(
             label: '主',
             onPressed: _noop,
-            size: AppButtonSize.medium,
+            size: AppButtonSize.large,
           ),
         ),
-        (AppSizes.buttonMedium, AppSizes.buttonMedium + AppSizes.pressDepth),
+        (AppSizes.buttonLarge, AppSizes.buttonLarge + AppSizes.pressDepth),
       );
       expect(
         await heightsOf(
@@ -261,9 +348,7 @@ void main() {
       expect(find.text('第二行'), findsOneWidget);
     });
 
-    testWidgets('文字按钮的字不比主按钮小得离谱：主按钮用 titleMedium，其余用 labelLarge', (
-      tester,
-    ) async {
+    testWidgets('相同尺寸按钮的文字角色一致，默认都用 M 的 labelLarge', (tester) async {
       await pumpDesign(
         tester,
         const Column(
@@ -276,7 +361,7 @@ void main() {
       final theme = AppTheme.light();
       expect(
         textStyleOf(tester, find.text('主')).fontSize,
-        theme.textTheme.titleMedium!.fontSize,
+        theme.textTheme.labelLarge!.fontSize,
       );
       expect(
         textStyleOf(tester, find.text('文字')).fontSize,
@@ -368,7 +453,10 @@ void main() {
         tester,
         const AppButton.primary(label: '开始讲题', onPressed: _noop),
       );
-      expect(tester.getSize(find.byType(FButton)).height, AppSizes.buttonLarge);
+      expect(
+        tester.getSize(find.byType(FButton)).height,
+        AppSizes.buttonMedium,
+      );
       expect(
         tester.getSize(find.text('开始讲题')).height,
         lessThan(AppSizes.buttonLarge),
@@ -433,6 +521,28 @@ void main() {
   });
 
   group('AppButton 状态', () {
+    testWidgets('悬停可见反馈，键盘聚焦后 Enter 仅执行一次', (tester) async {
+      var calls = 0;
+      await pumpDesign(
+        tester,
+        AppButton.primary(label: '继续', onPressed: () => calls++),
+      );
+      final component = find.byType(AppButton);
+      final idle = shapeOf(tester, component).color;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(799, 599));
+      await mouse.moveTo(tester.getCenter(component));
+      await tester.pumpAndSettle();
+      expect(shapeOf(tester, component).color, isNot(idle));
+      await mouse.removePointer();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+    });
+
     testWidgets('禁用：点了没反应，并且外观和启用时不同', (tester) async {
       for (final kind in AppButtonKind.values) {
         var taps = 0;
@@ -585,7 +695,7 @@ void main() {
       expect(colors.correctiveContainer, theme.colorScheme.errorContainer);
     });
 
-    testWidgets('按钮都不描边（只有按压的底边）；文字按钮保持透明', (tester) async {
+    testWidgets('实心和浅底按钮保持无外围描边与按压底边；文字按钮保持透明', (tester) async {
       await pumpDesign(
         tester,
         const Column(
@@ -610,7 +720,30 @@ void main() {
   });
 
   group('AppIconButton', () {
-    testWidgets('尺寸：48 / 56；图标 24', (tester) async {
+    testWidgets('图标 SML 本体共用令牌，S 的外圈可点且触控至少 48', (tester) async {
+      for (final size in AppButtonSize.values) {
+        var calls = 0;
+        await pumpDesign(
+          tester,
+          AppIconButton(
+            icon: AppIcons.check,
+            tooltip: '选择',
+            size: size,
+            onPressed: () => calls++,
+          ),
+        );
+        final component = find.byType(AppIconButton);
+        final bounds = tester.getRect(component);
+        expect(tester.getSize(find.byType(FButton)), Size.square(size.height));
+        expect(bounds.width, greaterThanOrEqualTo(AppSizes.minTouchTarget));
+        expect(bounds.height, greaterThanOrEqualTo(AppSizes.minTouchTarget));
+        await tester.tapAt(Offset(bounds.center.dx, bounds.top + 2));
+        await tester.pumpAndSettle();
+        expect(calls, 1);
+      }
+    });
+
+    testWidgets('与文字按钮共用 M 48 / L 56，图标随尺寸变化', (tester) async {
       await pumpDesign(
         tester,
         const Row(
@@ -627,7 +760,7 @@ void main() {
               icon: AppIcons.close,
               tooltip: '关闭',
               onPressed: _noop,
-              size: AppIconButtonSize.large,
+              size: AppButtonSize.large,
             ),
           ],
         ),

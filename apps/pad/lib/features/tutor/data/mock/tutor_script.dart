@@ -98,10 +98,10 @@ class TutorScript {
           ScriptStep(
             id: 'unavailable',
             phase: TutorPhase.understand,
+            // 程序写的固定话是老师的话，不画成卡片（和网关的 unavailable_script 一样，2026-11-05）
             ask: [
               {
-                'type': 'feedback',
-                'tone': 'neutral',
+                'type': 'text',
                 'markdown': '这道题的针对性讲解暂时无法准备，请稍后重试；也可以先记下你卡住的地方。',
               },
             ],

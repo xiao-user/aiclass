@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from aigateway.harness.models import ScriptedReply
 from aigateway.ops.context import client_label
+from aigateway.tutor.wrapup import SKIP_NOTICE
 
 from ..tutor_kit import ABS, ABS_PLAN, HINT_KEY, SHIRT, WRAPUP_KEY, body, decision, gateway, plan
 from .helpers import blocks, client_for, completed, parse_sse
@@ -145,7 +146,7 @@ async def test_the_closing_words_come_before_the_method_card_and_say_no_more(set
         },
     )
     shown = blocks(solved)
-    assert [b["type"] for b in shown] == ["feedback", "text", "summary", "variant", "question"]
+    assert [b["type"] for b in shown] == ["verdict", "text", "summary", "variant", "question"]
     assert shown[1]["markdown"] == "你一开始把八折用在了售价上，后来想清楚了 128 是谁的八折。"
     record = agent_of(app).wrapup
     assert record["source"] == "model" and record["error_cause"] == "method"
@@ -176,6 +177,53 @@ async def test_no_error_cause_when_the_student_never_struggled(settings):
     )
     assert agent_of(app).wrapup["error_cause"] is None
     assert completed(solved)["phase"] == "variant"
+
+
+async def test_the_closing_words_the_student_saw_go_into_the_outcome(settings):
+    """收尾的话随结果下发（recap），进错题本：就是检查过后学生在方法卡前面看到的那一句。"""
+    _, _, solved = await finish_first(
+        settings,
+        wrong=3,
+        wrapup={
+            "message": "你一开始把八折用在了售价上，后来想清楚了 128 是谁的八折。下次先问自己：这个价是谁打的折？",
+            "variant": "skip",
+            "error_cause": "method",
+        },
+    )
+    shown = blocks(solved)
+    outcome = completed(solved)["outcome"]
+    assert outcome["recap"] == "你一开始把八折用在了售价上，后来想清楚了 128 是谁的八折。"
+    # 方法卡前面第一段老师的话就是它；后面那句"今天先到这里"是程序写的固定话（2026-11-05 起也是
+    # 老师的话、不是卡片），不进结果
+    texts = [b["markdown"] for b in shown if b["type"] == "text"]
+    assert texts == [outcome["recap"], SKIP_NOTICE]
+    assert "recap" not in outcome["variantOutcome"]  # 这段话说的是原题
+
+
+async def test_no_recap_when_the_closing_falls_back(settings):
+    """收尾降级时方法卡是备课写好的，没有这段话，结果里也不带。"""
+    app, _, solved = await finish_first(
+        settings,
+        data=plan(variant=None),
+        wrapup=ScriptedReply(fail=RuntimeError("boom")),
+    )
+    assert agent_of(app).wrapup["source"] == "fallback"
+    outcome = completed(solved)["outcome"]
+    assert outcome["solved"] is True and "recap" not in outcome
+
+
+async def test_no_recap_when_nothing_is_left_after_the_check(settings):
+    """收尾的话整句被检查拿掉（只剩提问）时，结果里不带空串。对话里对勾标在作答上，补的是备课写好的那句
+    （老师的话，2026-11-05 起不再是反馈卡片）——它不是收尾的话，也不进结果。"""
+    _, _, solved = await finish_first(
+        settings,
+        data=plan(variant=None),
+        wrapup={"message": "下次先问自己：这个价是谁打的折？", "variant": "offer"},
+    )
+    shown = blocks(solved)
+    assert [b["type"] for b in shown] == ["verdict", "text", "summary"]
+    assert "下次先问自己" not in shown[1]["markdown"]
+    assert "recap" not in completed(solved)["outcome"]
 
 
 async def test_the_confirmed_misconception_lands_on_one_rule_of_this_chapter(settings, monkeypatch):
@@ -254,11 +302,13 @@ async def test_an_uncertain_lesson_cannot_solve_or_wrap_up(settings):
     async with client_for(app) as client:
         opening = await start(client, body(problem=own))
         assert any(
-            "答案还不能确认" in b["markdown"] for b in blocks(opening) if b["type"] == "feedback"
+            "答案还不能确认" in b["markdown"] for b in blocks(opening) if b["type"] == "text"
         )
         solved = await send(client, {"type": "choice", "key": "b"})
     assert not any(WRAPUP_KEY in r.messages[0].content for r in model.requests)
-    assert blocks(solved)[0]["tone"] == "neutral"
+    # 原题答案不可信：不标对错，如实说一句（老师的话）
+    assert all(b["type"] not in ("verdict", "feedback") for b in blocks(solved))
+    assert "答案还不能确认" in blocks(solved)[0]["markdown"]
     assert "outcome" not in completed(solved)
     assert not agent_of(app).ledger.solved
     agent = agent_of(app)

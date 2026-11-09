@@ -6,6 +6,7 @@ import '../forui/forui_overlays.dart';
 import '../layout/surface_scope.dart';
 import '../tokens.dart';
 import 'app_button.dart';
+import 'app_dialog_frame.dart';
 
 /// 路由弹窗把自己的进入 / 退出动画传给里面的 [AppDialogPanel]。
 class _DialogRouteScope extends InheritedWidget {
@@ -39,6 +40,8 @@ class AppDialogPanel extends StatelessWidget {
     this.actions = const [],
     this.maxWidth = AppSizes.dialogNarrow,
     this.animation,
+    this.header,
+    this.illustration,
   });
 
   final String title;
@@ -47,7 +50,7 @@ class AppDialogPanel extends StatelessWidget {
   final String? message;
   final Widget? content;
 
-  /// 弹窗顶部的语气图标（居中，标题也随之居中）。
+  /// 顶部装饰槽内的语气图标，标题独立居中。
   final IconData? icon;
   final AppTone tone;
 
@@ -57,6 +60,8 @@ class AppDialogPanel extends StatelessWidget {
 
   /// 进入 / 退出动画。路由弹窗由 [AppDialog] 传入；为空时独立播一次入场动画。
   final Animation<double>? animation;
+  final Widget? header;
+  final Widget? illustration;
 
   @override
   Widget build(BuildContext context) {
@@ -67,36 +72,14 @@ class AppDialogPanel extends StatelessWidget {
 
   Widget _panel(BuildContext context, Animation<double> animation) {
     final theme = Theme.of(context);
-    final toneColors = context.tone(tone);
-    final centered = icon != null;
-
-    final body = Column(
+    final readings = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: centered
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (icon != null) ...[
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: toneColors.container,
-              shape: BoxShape.circle,
-            ),
-            child: SizedBox.square(
-              dimension: AppIconSizes.xxl,
-              child: Icon(
-                icon,
-                size: AppIconSizes.l,
-                color: toneColors.onContainer,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.l),
-        ],
         Text(
           title,
           style: theme.textTheme.titleLarge,
-          textAlign: centered ? TextAlign.center : TextAlign.start,
+          textAlign: TextAlign.center,
         ),
         if (message != null) ...[
           const SizedBox(height: AppSpacing.m),
@@ -105,24 +88,12 @@ class AppDialogPanel extends StatelessWidget {
             style: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
-            textAlign: centered ? TextAlign.center : TextAlign.start,
+            textAlign: TextAlign.center,
           ),
         ],
         if (content != null) ...[
           const SizedBox(height: AppSpacing.l),
-          Flexible(child: content!),
-        ],
-        if (actions.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xl),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              spacing: AppSpacing.m,
-              runSpacing: AppSpacing.s,
-              children: actions,
-            ),
-          ),
+          content!,
         ],
       ],
     );
@@ -131,9 +102,68 @@ class AppDialogPanel extends StatelessWidget {
       animation: animation,
       semanticsLabel: title,
       constraints: BoxConstraints(maxWidth: maxWidth),
-      builder: (context, style) => AppSurfaceScope(
-        level: AppSurfaceLevel.block,
-        child: Padding(padding: AppInsets.dialog, child: body),
+      builder: (context, style) => AppDialogFrame(
+        illustration: illustration,
+        header:
+            header ??
+            (icon == null
+                ? null
+                : Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: context.tone(tone).container,
+                        shape: AppShapes.control,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.l,
+                          vertical: AppSpacing.s,
+                        ),
+                        child: Icon(
+                          icon,
+                          size: AppIconSizes.m,
+                          color: context.tone(tone).onContainer,
+                        ),
+                      ),
+                    ),
+                  )),
+        child: AppSurfaceScope(
+          level: AppSurfaceLevel.block,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final buttons = AppDialogActions(children: actions);
+              if (constraints.maxHeight <
+                  context.scaled(AppSizes.buttonMedium + AppSpacing.xl) *
+                      (actions.length + 1)) {
+                return SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      readings,
+                      if (actions.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xl),
+                        buttons,
+                      ],
+                    ],
+                  ),
+                );
+              }
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(child: SingleChildScrollView(child: readings)),
+                  if (actions.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xl),
+                    buttons,
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -185,6 +215,8 @@ class AppDialog extends StatelessWidget {
     this.tone = AppTone.brand,
     this.actions = const [],
     this.maxWidth = AppSizes.dialogNarrow,
+    this.header,
+    this.illustration,
   });
 
   final String title;
@@ -194,6 +226,8 @@ class AppDialog extends StatelessWidget {
   final AppTone tone;
   final List<Widget> actions;
   final double maxWidth;
+  final Widget? header;
+  final Widget? illustration;
 
   @override
   Widget build(BuildContext context) {
@@ -205,6 +239,8 @@ class AppDialog extends StatelessWidget {
       tone: tone,
       actions: actions,
       maxWidth: maxWidth,
+      header: header,
+      illustration: illustration,
     );
   }
 }
@@ -248,7 +284,7 @@ Future<T?> showAppDialog<T>({
 
 /// 确认 / 取消一件事。点遮罩或取消都返回 false。
 ///
-/// [destructive] 用于不可恢复的操作：确认按钮是红色实心，取消是文字按钮。
+/// [destructive] 用于不可恢复的操作：确认按钮是红色实心，取消使用现有描边按钮。
 /// 需要自己安排按钮（例如"继续 / 结束"这种没有明确取消含义的选择）时，
 /// 改用 [showAppDialog] + [AppDialog]。
 Future<bool> showAppConfirm({
@@ -270,20 +306,18 @@ Future<bool> showAppConfirm({
       icon: icon,
       tone: destructive ? AppTone.danger : AppTone.brand,
       actions: [
-        AppButton.text(
+        AppButton.outline(
           label: cancelLabel,
           onPressed: () => Navigator.pop(context, false),
         ),
         if (destructive)
           AppButton.danger(
             label: confirmLabel,
-            size: AppButtonSize.medium,
             onPressed: () => Navigator.pop(context, true),
           )
         else
           AppButton.primary(
             label: confirmLabel,
-            size: AppButtonSize.medium,
             onPressed: () => Navigator.pop(context, true),
           ),
       ],

@@ -347,6 +347,7 @@
   "mistakesDraftSemantics": "手写草稿，共 {count} 笔",
   "@mistakesDraftSemantics": {"placeholders": {"count": {"type": "int"}}},
   "mistakesDiagnosisLabel": "讲题时发现的误解",
+  "mistakesRecapLabel": "讲完时的点评",
   "mistakesPracticeMisconception": "针对这个误解练一组",
   "mistakesReveal": "查看",
   "mistakesRevealHint": "答案和方法先遮住，自己想一想再看",

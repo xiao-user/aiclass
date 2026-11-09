@@ -10,7 +10,6 @@ import pytest
 from aigateway.harness.agent import Finish
 from aigateway.ops.context import client_label
 from aigateway.protocol.tutor import HintRequestInput
-from aigateway.tutor.agent import UNVERIFIED_MATCH, UNVERIFIED_MISMATCH
 from aigateway.tutor.ledger import Ledger
 from aigateway.tutor.reply import Reply
 
@@ -280,9 +279,9 @@ async def test_answers_to_an_unverified_new_question_never_assert_or_count_objec
         await start(client, body(problem=PROBLEM))
         wrong = await send(client, {"type": "number", "value": "-2"})
         right = await send(client, {"type": "number", "value": "2"})
-    assert blocks(wrong)[0]["tone"] == blocks(right)[0]["tone"] == "neutral"  # 不响对错的声音
-    assert blocks(wrong)[0]["markdown"] == UNVERIFIED_MISMATCH
-    assert blocks(right)[0]["markdown"] == UNVERIFIED_MATCH
+    # 不标对错（不响对错的声音），也没有程序写的固定话：Agent 这里没写回应，只摆出下一问
+    for events in (wrong, right):
+        assert [b["type"] for b in blocks(events)] == ["question"]
     agent = agent_of(app)
     assert [(e.verdict, e.objective) for e in agent.evidence] == [
         ("incorrect", False),
@@ -312,7 +311,8 @@ async def test_missing_solver_never_turns_wrong_reference_into_a_grade(settings)
     assert agent.evidence[-1].verdict == "unsure"
     assert not agent.ledger.solved and agent.ledger.wrong_attempts == 0
     assert not agent.outcome().evidence_eligible
-    assert blocks(events)[0]["tone"] == "neutral"
+    assert all(b["type"] not in ("verdict", "feedback") for b in blocks(events))
+    assert "答案还不能确认" in blocks(events)[0]["markdown"]
     assert "outcome" not in completed(events)
 
 
@@ -448,13 +448,15 @@ async def test_variant_does_not_inherit_original_answer_trust(settings):
     assert not outcome["variantOutcome"]["evidenceEligible"]
     assert outcome["variantOutcome"]["wrongAttempts"] == 0
     assert "correct" not in outcome["variantOutcome"]
-    assert blocks(events)[0]["tone"] == "neutral"
+    assert all(b["type"] not in ("verdict", "feedback") for b in blocks(events))
+    assert "还不能确认" in blocks(events)[0]["markdown"]
 
 
 async def test_cancelled_corrective_feedback_is_help_without_unlocking_hint_ladder(settings):
     from aigateway.protocol.tutor import ChoiceInput
 
-    # 独立可核验的小问保留原有“帮助已可能送达”的取消边界。
+    # 独立可核验的小问保留原有“帮助已可能送达”的取消边界。2026-11-05 起纠错的话不再是反馈卡片：
+    # Agent 没写回应时补上的备课反馈是一段老师的话（文字块），同样按帮助记账。
     lesson = plan(variant=None)
     lesson["steps"][0].update(
         question="计算 2+3 的值。",
@@ -473,7 +475,11 @@ async def test_cancelled_corrective_feedback_is_help_without_unlocking_hint_ladd
     try:
         async with aclosing(service.send("s1", ChoiceInput(key="b"), "wrong")) as source:
             async for event in source:
-                if event.event == "block_completed" and event.block.type == "feedback":
+                if (
+                    event.event == "block_completed"
+                    and event.block.type == "text"
+                    and event.block.markdown == "加法表示把两部分合在一起。"
+                ):
                     await service.cancel("s1")
         agent = agent_of(app)
         assert agent.ledger.wrong_attempts == 0 and agent.evidence == []

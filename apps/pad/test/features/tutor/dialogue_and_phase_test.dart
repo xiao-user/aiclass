@@ -313,4 +313,80 @@ void main() {
       expect(alphaOf(tester, '对，继续算'), 1);
     });
   });
+
+  group('对错标记（2026-11-05：对话里只有老师一个声音）', () {
+    TutorTurn student(String id, String text) =>
+        TutorTurn(id: id, role: TurnRole.student, displayText: text);
+
+    TutorTurn tutor(String id, String text, {AnswerVerdict? verdict}) =>
+        TutorTurn(
+          id: id,
+          role: TurnRole.tutor,
+          blocks: [
+            if (verdict != null)
+              TutorBlock.verdict(id: 'v-$id', verdict: verdict),
+            TutorBlock.text(id: 'b-$id', markdown: text),
+          ],
+        );
+
+    Widget dialogue(List<TutorTurn> turns) =>
+        SizedBox(height: 700, child: DialogueView(turns: turns));
+
+    Finder icon(IconData data) =>
+        find.byWidgetPredicate((w) => w is Icon && w.icon == data);
+
+    testWidgets('判出对错的作答旁画标记，读屏念"答对了 / 还差一点"；老师的话里不出现', (tester) async {
+      await pump(
+        tester,
+        dialogue([
+          student('s1', '64'),
+          tutor('t1', '八折是按标价算的。', verdict: AnswerVerdict.incorrect),
+          student('s2', '160'),
+          tutor('t2', '对，标价就是 160 元。', verdict: AnswerVerdict.correct),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(icon(AppIcons.corrective), findsOneWidget);
+      expect(icon(AppIcons.success), findsOneWidget);
+      // 读屏能念出来（标记和学生那一条可能合成一个节点，所以按包含查）
+      final semantics = tester.ensureSemantics();
+      expect(find.bySemanticsLabel(RegExp('还差一点')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('答对了')), findsOneWidget);
+      semantics.dispose();
+      // 标记挨着学生那一条（同一行），不在老师的回复里另占一块
+      final mark = tester.getCenter(icon(AppIcons.success));
+      final bubble = tester.getCenter(find.text('160'));
+      expect((mark.dy - bubble.dy).abs(), lessThan(4));
+      expect(mark.dx, lessThan(bubble.dx));
+    });
+
+    testWidgets('没判出对错（没核验、读出来的）：不画标记', (tester) async {
+      await pump(
+        tester,
+        dialogue([student('s1', '我选 a'), tutor('t1', '说说你是怎么想的。')]),
+      );
+      await tester.pumpAndSettle();
+      expect(icon(AppIcons.success), findsNothing);
+      expect(icon(AppIcons.corrective), findsNothing);
+    });
+
+    testWidgets('恢复会话：已有的标记直接显示，不再弹一次', (tester) async {
+      await pump(
+        tester,
+        dialogue([
+          student('s1', '160'),
+          tutor('t1', '对。', verdict: AnswerVerdict.correct),
+        ]),
+      );
+      await tester.pump();
+      final opacities = find.ancestor(
+        of: icon(AppIcons.success),
+        matching: find.byType(Opacity),
+      );
+      expect(
+        tester.widgetList<Opacity>(opacities).every((o) => o.opacity == 1),
+        isTrue,
+      );
+    });
+  });
 }

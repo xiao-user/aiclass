@@ -105,7 +105,7 @@ class _CropPageState extends ConsumerState<CropPage> {
                 Text(l10n.cropHint, style: context.textStyles.bodyMedium),
           ),
           actions: [
-            AppButton.secondary(
+            AppButton.outline(
               onPressed: state.busy ? null : () => context.pop(),
               label: l10n.cropRetake,
             ),

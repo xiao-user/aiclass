@@ -412,7 +412,7 @@ class _MistakeAnalysisPanelState extends State<_MistakeAnalysisPanel> {
         for (final point in entry.methodPoints)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.l),
-            child: MathText(point, style: AppMistakeStyle.body(context)),
+            child: MathText(point, style: AppMistakeStyle.reading(context)),
           ),
         if (entry.explanationNote?.trim().isNotEmpty == true) ...[
           Text(
@@ -422,7 +422,7 @@ class _MistakeAnalysisPanelState extends State<_MistakeAnalysisPanel> {
           const SizedBox(height: AppSpacing.s),
           MathText(
             entry.explanationNote!,
-            style: AppMistakeStyle.body(context),
+            style: AppMistakeStyle.reading(context),
           ),
         ],
         for (final path in entry.explanationImagePaths)

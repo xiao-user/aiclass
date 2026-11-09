@@ -964,6 +964,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mistakesDiagnosisLabel => '讲题时发现的误解';
 
   @override
+  String get mistakesRecapLabel => '讲完时的点评';
+
+  @override
   String get mistakesPracticeMisconception => '针对这个误解练一组';
 
   @override

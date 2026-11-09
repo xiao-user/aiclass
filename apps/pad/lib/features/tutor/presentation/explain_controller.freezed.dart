@@ -223,7 +223,7 @@ return $default(_that.beats,_that.streaming,_that.complete,_that.statusText,_tha
 
 class _ExplainViewState implements ExplainViewState {
   const _ExplainViewState({ List<BeatBlock> beats = const <BeatBlock>[], this.streaming = true, this.complete = false, this.statusText, this.notice, this.error}): _beats = beats;
-
+  
 
 /// 到现在收到的拍，一拍一拍追加；页面按自己的节奏播，生成快慢不影响匀速。
  final  List<BeatBlock> _beats;

@@ -28,7 +28,7 @@ import 'widgets/answer_area.dart';
 import 'widgets/hint_cards.dart';
 import 'widgets/result_view.dart';
 
-/// 一组练习（全屏）：分段进度条 + 题目 + 作答区；检查与反馈跟随答案排列，做完是小结。
+/// 一组练习（全屏）：题目、作答、固定检查区与底部判分反馈，做完是小结。
 class PracticeSessionPage extends ConsumerStatefulWidget {
   const PracticeSessionPage({super.key});
 
@@ -660,39 +660,28 @@ class _ActiveView extends StatelessWidget {
           );
 
     final check = flow.check;
-    final Widget actions;
-    if (feedback && check != null) {
-      actions = _FeedbackBar(
-        flow: flow,
-        check: check,
-        onNext: onNext,
-        onAskAi: onAskAi,
-        onSolution: onSolution,
-        onFixFoundation: onFixFoundation,
-      );
-    } else {
-      actions = Wrap(
+    final actions = AppCard(
+      key: const ValueKey('practice-check-panel'),
+      child: Wrap(
         spacing: AppSpacing.m,
         runSpacing: AppSpacing.s,
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           AppButton.text(
-            size: AppButtonSize.medium,
             label: l10n.practiceNotSure,
             icon: AppIcons.help,
             onPressed: locked ? null : onHelp,
           ),
           AppButton.primary(
-            size: AppButtonSize.medium,
             label: l10n.practiceCheck,
             icon: AppIcons.check,
             loading: flow.phase == QuestionPhase.checking,
             onPressed: flow.canSubmit ? onCheck : null,
           ),
         ],
-      );
-    }
+      ),
+    );
 
     // 内容区的页边距：草稿纸的悬浮按钮和弹层也按它摆，弹层正好盖住题卡 + 作答区
     const margin = EdgeInsets.all(AppSpacing.l);
@@ -723,8 +712,6 @@ class _ActiveView extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.m),
             answer,
-            const SizedBox(height: AppSpacing.l),
-            actions,
           ],
         ),
       ),
@@ -756,25 +743,44 @@ class _ActiveView extends StatelessWidget {
               const SizedBox(width: AppSpacing.l),
               Expanded(
                 flex: 5,
-                child: SingleChildScrollView(
-                  key: ValueKey('practice-answer-${flow.index}-${problem.id}'),
-                  padding: const EdgeInsets.only(bottom: AppSizes.fabClearance),
-                  child: answerColumn,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        key: ValueKey(
+                          'practice-answer-${flow.index}-${problem.id}',
+                        ),
+                        child: answerColumn,
+                      ),
+                    ),
+                    if (!feedback) ...[
+                      const SizedBox(height: AppSpacing.l),
+                      actions,
+                    ],
+                  ],
                 ),
               ),
             ],
           )
-        : SingleChildScrollView(
-            key: ValueKey('practice-content-${flow.index}-${problem.id}'),
-            padding: const EdgeInsets.only(bottom: AppSizes.fabClearance),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                questionPane,
-                const SizedBox(height: AppSpacing.l),
-                answerColumn,
-              ],
-            ),
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  key: ValueKey('practice-content-${flow.index}-${problem.id}'),
+                  padding: const EdgeInsets.only(bottom: AppSizes.fabClearance),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      questionPane,
+                      const SizedBox(height: AppSpacing.l),
+                      answerColumn,
+                    ],
+                  ),
+                ),
+              ),
+            ],
           );
 
     return CircleSource(
@@ -784,13 +790,47 @@ class _ActiveView extends StatelessWidget {
         text:
             '${problem.stem}\n${problem.options.map((o) => '${o.key}. ${o.text}').join('\n')}',
       ),
-      child: ScratchpadLayer(
-        controller: scratch,
-        open: scratchOpen,
-        onOpenChanged: onScratchOpenChanged,
-        margin: margin,
-        onRead: isChoice || locked ? null : onScratchRead,
-        child: Padding(padding: margin, child: content),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Expanded(
+              child: ScratchpadLayer(
+                controller: scratch,
+                open: scratchOpen,
+                onOpenChanged: onScratchOpenChanged,
+                margin: margin,
+                onRead: isChoice || locked ? null : onScratchRead,
+                child: Padding(padding: margin, child: content),
+              ),
+            ),
+            if (!wide && !feedback)
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: AppSpacing.l,
+                  right: AppSpacing.l,
+                  bottom: AppSpacing.l,
+                ),
+                child: actions,
+              ),
+            if (feedback && check != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: constraints.maxHeight * 0.5,
+                ),
+                child: SingleChildScrollView(
+                  child: _FeedbackBar(
+                    key: ValueKey('feedback:${flow.index}:${problem.id}'),
+                    flow: flow,
+                    check: check,
+                    onNext: onNext,
+                    onAskAi: onAskAi,
+                    onSolution: onSolution,
+                    onFixFoundation: onFixFoundation,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -798,6 +838,7 @@ class _ActiveView extends StatelessWidget {
 
 class _FeedbackBar extends StatelessWidget {
   const _FeedbackBar({
+    super.key,
     required this.flow,
     required this.check,
     required this.onNext,
@@ -819,7 +860,6 @@ class _FeedbackBar extends StatelessWidget {
     final compact = context.windowSize.isCompact;
     final last = flow.session.isComplete;
     final next = AppButton.primary(
-      size: AppButtonSize.medium,
       label: last ? l10n.practiceSeeSummary : l10n.practiceContinue,
       onPressed: onNext,
       icon: AppIcons.arrowForward,
@@ -827,7 +867,6 @@ class _FeedbackBar extends StatelessWidget {
 
     if (check.correct) {
       return AppFeedbackBar(
-        inline: true,
         maxWidth: double.infinity,
         tone: AppTone.success,
         icon: AppIcons.success,
@@ -843,7 +882,6 @@ class _FeedbackBar extends StatelessWidget {
 
     final added = flow.session.answers.lastOrNull?.addedToMistakes ?? false;
     return AppFeedbackBar(
-      inline: true,
       maxWidth: double.infinity,
       tone: AppTone.corrective,
       icon: AppIcons.corrective,
@@ -879,7 +917,6 @@ class _FeedbackBar extends StatelessWidget {
           ],
           if (compact && check.solution != null && !flow.struggling)
             AppButton.text(
-              size: AppButtonSize.medium,
               label: l10n.practiceViewSolution,
               onPressed: onSolution,
             ),
@@ -887,20 +924,17 @@ class _FeedbackBar extends StatelessWidget {
       ),
       actions: [
         if (flow.struggling)
-          AppButton.secondary(
-            size: AppButtonSize.medium,
+          AppButton.outline(
             label: l10n.practiceStruggleAction,
             onPressed: onFixFoundation,
           )
         else ...[
           if (!compact && check.solution != null)
             AppButton.text(
-              size: AppButtonSize.medium,
               label: l10n.practiceViewSolution,
               onPressed: onSolution,
             ),
           AppButton.secondary(
-            size: AppButtonSize.medium,
             label: compact ? l10n.practiceAskAiCompact : l10n.practiceAskAi,
             icon: AppIcons.ai,
             onPressed: onAskAi,

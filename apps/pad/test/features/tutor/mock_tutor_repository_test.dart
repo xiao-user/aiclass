@@ -161,9 +161,11 @@ void main() {
         )
         .toList();
     expect(blocksOf(events).whereType<QuestionBlock>(), isEmpty);
+    // 程序写的固定话是老师的话，不画成卡片（和网关一样）
+    expect(blocksOf(events).whereType<FeedbackBlock>(), isEmpty);
     expect(
-      blocksOf(events).whereType<FeedbackBlock>().single.markdown,
-      contains('暂时无法准备'),
+      blocksOf(events).whereType<TextBlock>().map((b) => b.markdown),
+      contains(contains('暂时无法准备')),
     );
     expect(events.whereType<TurnCompleted>().single.outcome, isNull);
   });
@@ -232,8 +234,8 @@ void main() {
 
     final events = await send(choiceB).toList();
     // 按第一步判为答对，并接着问第二步；而不是把 B 当成第二步的回答
-    final feedback = blocksOf(events).whereType<FeedbackBlock>().first;
-    expect(feedback.tone, FeedbackTone.positive);
+    final verdict = blocksOf(events).whereType<VerdictBlock>().first;
+    expect(verdict.verdict, AnswerVerdict.correct);
     expect(blocksOf(events).whereType<QuestionBlock>(), isNotEmpty);
     expect(events.whereType<TurnCompleted>().single.phase, TutorPhase.strategy);
   });

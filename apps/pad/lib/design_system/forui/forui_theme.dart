@@ -154,15 +154,15 @@ abstract final class AppForuiTheme {
       xs: text(AppFontSizes.bodySmall, 1.5),
       sm: text(AppFontSizes.bodyMedium, 1.5),
       md: text(AppFontSizes.bodyLarge, 1.6),
-      lg: text(20, 1.5),
+      lg: text(AppFontSizes.titleLarge, 1.5),
       xl: text(AppFontSizes.titleLarge, 1.4),
       xl2: text(AppFontSizes.headlineSmall, 1.3),
       xl3: text(AppFontSizes.headlineMedium, 1.3),
       xl4: text(AppFontSizes.displaySmall, 1.2),
-      xl5: text(40, 1.2),
-      xl6: text(48, 1.1),
-      xl7: text(56, 1.1),
-      xl8: text(64, 1),
+      xl5: text(AppFontSizes.displayMedium, 1.2),
+      xl6: text(AppFontSizes.displayLarge, 1.2),
+      xl7: text(AppFontSizes.displayLarge, 1.2),
+      xl8: text(AppFontSizes.displayLarge, 1.2),
     );
     return FTypography(display: typeface, body: typeface);
   }

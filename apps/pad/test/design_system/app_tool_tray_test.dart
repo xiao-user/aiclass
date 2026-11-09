@@ -190,7 +190,7 @@ void main() {
   });
 
   group('圆形图标按钮', () {
-    testWidgets('触控 48 见方，里面是 40 的圆；点击回调，不能用时不回调、读屏读作不可用', (tester) async {
+    testWidgets('默认 M 为 48 见方；点击回调，不能用时不回调、读屏读作不可用', (tester) async {
       final handle = tester.ensureSemantics();
       var undos = 0;
       await pumpDesign(tester, tray(onUndo: () => undos++));
@@ -205,10 +205,7 @@ void main() {
               (w.decoration as ShapeDecoration).shape is CircleBorder,
         ),
       );
-      expect(
-        tester.getSize(circle),
-        const Size.square(AppSizes.toolTrayButton),
-      );
+      expect(tester.getSize(circle), const Size.square(AppSizes.buttonMedium));
 
       await tester.tap(undo);
       await settleTaps(tester);

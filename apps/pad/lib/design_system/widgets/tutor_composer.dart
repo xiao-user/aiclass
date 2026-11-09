@@ -5,7 +5,7 @@ import '../app_colors.dart';
 import '../feedback/app_feedback.dart';
 import '../layout/surface_scope.dart';
 import '../tokens.dart';
-import '../window_size.dart';
+import 'app_button.dart';
 import 'app_chip.dart';
 
 /// The persistent, quiet surface from the tutoring composer reference.
@@ -63,6 +63,7 @@ class AppTutorQuickAction extends StatelessWidget {
     this.icon,
     this.emphasis = false,
     this.helper,
+    this.size = AppButtonSize.medium,
   });
 
   final String label;
@@ -70,6 +71,7 @@ class AppTutorQuickAction extends StatelessWidget {
   final IconData? icon;
   final bool emphasis;
   final String? helper;
+  final AppButtonSize size;
 
   @override
   Widget build(BuildContext context) {
@@ -89,9 +91,7 @@ class AppTutorQuickAction extends StatelessWidget {
         shadows: [_surfaceShadow(context)],
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: AppSizes.tutorQuickActionHeight,
-        ),
+        constraints: BoxConstraints(minHeight: size.height),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.l + AppSpacing.xs,
@@ -152,34 +152,42 @@ class AppTutorComposerButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.primary = false,
+    this.size = AppButtonSize.medium,
   });
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
   final bool primary;
+  final AppButtonSize size;
 
   @override
   Widget build(BuildContext context) => FTooltip(
     tipBuilder: (context, _) => Text(tooltip),
-    child: FTappable.static(
-      semanticsLabel: tooltip,
-      onPress: () {
-        context.feedback.fire(FeedbackEvent.press);
-        onPressed();
-      },
-      builder: (context, variants, _) => AppTutorSurface(
-        blackOverlay: true,
-        child: SizedBox(
-          width: context.windowSize.isCompact
-              ? AppSizes.buttonLarge
-              : AppSizes.tutorComposerActionWidth,
-          height: context.scaled(AppSizes.buttonLarge),
-          child: Icon(
-            icon,
-            size: AppIconSizes.l,
-            color: primary
-                ? context.colors.primary
-                : context.colors.onSurfaceVariant,
+    child: AppTouchTarget(
+      visualHeight: size.height,
+      onTap: onPressed,
+      child: FTappable.static(
+        behavior: HitTestBehavior.opaque,
+        semanticsLabel: tooltip,
+        onPress: () {
+          context.feedback.fire(FeedbackEvent.press);
+          onPressed();
+        },
+        builder: (context, variants, _) => AppTutorSurface(
+          blackOverlay: true,
+          child: Opacity(
+            opacity: variants.contains(FTappableVariant.pressed) ? 0.7 : 1,
+            child: SizedBox(
+              width: size.height,
+              height: size.height,
+              child: Icon(
+                icon,
+                size: size.iconSize,
+                color: primary
+                    ? context.colors.primary
+                    : context.colors.onSurfaceVariant,
+              ),
+            ),
           ),
         ),
       ),

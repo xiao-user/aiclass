@@ -38,7 +38,19 @@ def _blocks(json: Any) -> list[RawBlock]:
 
 
 def feedback_block(markdown: str, tone: FeedbackTone = FeedbackTone.neutral) -> RawBlock:
+    """反馈卡片。讲题 2026-11-05 起不再下发（备课脚本里的 on_correct / on_wrong 仍用这个结构存着，
+    讲题时只取文字当素材）；答疑还在用。"""
     return {"type": "feedback", "tone": tone.value, "markdown": markdown}
+
+
+def text_block(markdown: str) -> RawBlock:
+    """老师说的一段话：对话里的普通文字（程序写的固定话也用它，不画成卡片）。"""
+    return {"type": "text", "markdown": markdown}
+
+
+def verdict_block(verdict: str) -> RawBlock:
+    """程序判出、能断言的对错：客户端画在学生这次作答上、放对 / 错的声音，不进对话（ai-protocol.md 4.4）。"""
+    return {"type": "verdict", "verdict": verdict}
 
 
 def text_of(blocks: list[RawBlock]) -> str:
@@ -359,7 +371,7 @@ def unavailable_script(message: str) -> TutorScript:
     """课没备好（没有模型、备课失败或超时）：没有检查点，开场如实说明后结束，不计解题证据。"""
     return TutorScript(
         steps=[],
-        summary=ScriptSummary(title="本次讲题", points=[], extra=[feedback_block(message)]),
+        summary=ScriptSummary(title="本次讲题", points=[], extra=[text_block(message)]),
         can_solve=False,
     )
 

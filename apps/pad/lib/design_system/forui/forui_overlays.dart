@@ -54,11 +54,7 @@ abstract final class AppForuiOverlays {
     required FTypography typography,
   }) {
     return FDialogStyle(
-      decoration: ShapeDecoration(
-        color: surface(scheme),
-        shape: AppShapes.panel,
-        shadows: shadow(scheme),
-      ),
+      decoration: const BoxDecoration(),
       titleTextStyle: typography.body.xl.copyWith(
         fontWeight: FontWeight.w600,
         color: colors.foreground,

@@ -512,6 +512,7 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
                 !_capturing &&
                 _allowed &&
                 captureAvailable &&
+                MediaQuery.viewInsetsOf(context).bottom == 0 &&
                 !modalVisible)
               Align(
                 alignment: Alignment.centerRight,
@@ -719,7 +720,7 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
                     label: context.l10n.circleReselect,
                     onPressed: _reselect,
                   ),
-                  AppButton.secondary(
+                  AppButton.outline(
                     label: context.l10n.commonRetry,
                     onPressed: () {
                       if (_lasso != null) unawaited(_read(_lasso!));

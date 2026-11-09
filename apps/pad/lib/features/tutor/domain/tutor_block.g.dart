@@ -95,6 +95,29 @@ const _$FeedbackToneEnumMap = {
   FeedbackTone.corrective: 'corrective',
 };
 
+VerdictBlock _$VerdictBlockFromJson(Map<String, dynamic> json) => VerdictBlock(
+  id: json['id'] as String,
+  verdict: $enumDecode(
+    _$AnswerVerdictEnumMap,
+    json['verdict'],
+    unknownValue: AnswerVerdict.unknown,
+  ),
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$VerdictBlockToJson(VerdictBlock instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'verdict': _$AnswerVerdictEnumMap[instance.verdict]!,
+      'type': instance.$type,
+    };
+
+const _$AnswerVerdictEnumMap = {
+  AnswerVerdict.correct: 'correct',
+  AnswerVerdict.incorrect: 'incorrect',
+  AnswerVerdict.unknown: 'unknown',
+};
+
 FunctionPlotBlock _$FunctionPlotBlockFromJson(Map<String, dynamic> json) =>
     FunctionPlotBlock(
       id: json['id'] as String,

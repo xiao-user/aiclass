@@ -7,6 +7,7 @@ import '../app_colors.dart';
 import '../feedback/app_feedback.dart';
 import '../tokens.dart';
 import '../tokens/mistake_detail_palette.dart';
+import 'app_button.dart';
 
 /// Figma 8321:2010 / 8328:5813 的局部视觉，不改变其余功能区的主题。
 abstract final class AppMistakeStyle {
@@ -27,17 +28,15 @@ abstract final class AppMistakeStyle {
   static const lessonHeight = 168.0;
   static const sheetTopShare = 0.2;
   static const sheetMinimumHeight = 180.0;
-  static const titleFontSize = 24.0;
-  static const questionLineHeight = 32 / titleFontSize;
   static const assetRoot = 'assets/art/mistakes/detail-';
 
-  static TextStyle? question(BuildContext context) =>
-      context.textStyles.bodyLarge?.copyWith(
-        fontSize: titleFontSize,
-        height: questionLineHeight,
-        color: ink,
-        fontWeight: FontWeight.w400,
-      );
+  static TextStyle? question(BuildContext context) => reading(context);
+
+  /// 题面、解题步骤和个人解析使用与板书正文相同的阅读角色。
+  static TextStyle? reading(BuildContext context) => context
+      .textStyles
+      .bodyLarge
+      ?.copyWith(height: 1.6, color: ink, fontWeight: FontWeight.w400);
 
   static TextStyle? body(BuildContext context) => context.textStyles.bodyMedium
       ?.copyWith(color: ink, height: 1.5, fontWeight: FontWeight.w400);
@@ -137,6 +136,7 @@ class AppMistakeButton extends StatelessWidget {
     this.navigation = false,
     this.quiet = false,
     this.ghost = false,
+    this.size = AppButtonSize.medium,
   });
   final String label;
   final VoidCallback? onPressed;
@@ -147,10 +147,19 @@ class AppMistakeButton extends StatelessWidget {
   final bool navigation;
   final bool quiet;
   final bool ghost;
+  final AppButtonSize size;
 
   @override
   Widget build(BuildContext context) => FTappable.static(
     semanticsLabel: label,
+    builder: (context, variants, child) => Opacity(
+      opacity: onPressed == null
+          ? 0.5
+          : variants.contains(FTappableVariant.pressed)
+          ? 0.8
+          : 1,
+      child: child,
+    ),
     onPress: onPressed == null
         ? null
         : () {
@@ -180,56 +189,59 @@ class AppMistakeButton extends StatelessWidget {
                 ? AppShapes.of(AppRadii.image)
                 : const StadiumBorder(),
           ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: quiet ? AppSpacing.m : AppSpacing.xl,
-              vertical: AppSpacing.s,
-            ),
-            child: Row(
-              textDirection: iconAsset != null && !lesson
-                  ? TextDirection.rtl
-                  : null,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style:
-                        (quiet
-                                ? AppMistakeStyle.label(context)
-                                : ghost
-                                ? context.textStyles.bodyLarge
-                                : AppMistakeStyle.body(context))
-                            ?.copyWith(
-                              color: onPressed == null || quiet
-                                  ? AppMistakeStyle.secondary
-                                  : primary || lesson
-                                  ? context.appColors.paper
-                                  : quiet || (navigation && !selected)
-                                  ? AppMistakeStyle.ink
-                                  : AppMistakeStyle.blue,
-                            ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: size.height),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: quiet ? AppSpacing.m : size.horizontalPadding,
+                vertical: AppSpacing.s,
+              ),
+              child: Row(
+                textDirection: iconAsset != null && !lesson
+                    ? TextDirection.rtl
+                    : null,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style:
+                          (quiet
+                                  ? AppMistakeStyle.label(context)
+                                  : ghost
+                                  ? context.textStyles.bodyLarge
+                                  : AppMistakeStyle.body(context))
+                              ?.copyWith(
+                                color: onPressed == null || quiet
+                                    ? AppMistakeStyle.secondary
+                                    : primary || lesson
+                                    ? context.appColors.paper
+                                    : quiet || (navigation && !selected)
+                                    ? AppMistakeStyle.ink
+                                    : AppMistakeStyle.blue,
+                              ),
+                    ),
                   ),
-                ),
-                if (iconAsset != null) ...[
-                  const SizedBox(width: AppSpacing.s),
-                  Image.asset(
-                    '${AppMistakeStyle.assetRoot}$iconAsset.png',
-                    width: iconAsset == 'imgIconEye'
-                        ? AppIconSizes.m
-                        : iconAsset == 'imgIconArrowTriangleRight'
-                        ? AppSpacing.m
-                        : AppIconSizes.xs,
-                    height: iconAsset == 'imgIconEye'
-                        ? AppIconSizes.m
-                        : iconAsset == 'imgIconArrowTriangleRight'
-                        ? AppSpacing.m
-                        : AppIconSizes.xs,
-                    excludeFromSemantics: true,
-                  ),
+                  if (iconAsset != null) ...[
+                    const SizedBox(width: AppSpacing.s),
+                    Image.asset(
+                      '${AppMistakeStyle.assetRoot}$iconAsset.png',
+                      width: iconAsset == 'imgIconEye'
+                          ? AppIconSizes.m
+                          : iconAsset == 'imgIconArrowTriangleRight'
+                          ? AppSpacing.m
+                          : AppIconSizes.xs,
+                      height: iconAsset == 'imgIconEye'
+                          ? AppIconSizes.m
+                          : iconAsset == 'imgIconArrowTriangleRight'
+                          ? AppSpacing.m
+                          : AppIconSizes.xs,
+                      excludeFromSemantics: true,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -246,43 +258,52 @@ class AppMistakeIconButton extends StatelessWidget {
     this.next = false,
     this.close = false,
     this.back = false,
+    this.size = AppButtonSize.medium,
   });
   final String label;
   final VoidCallback? onPressed;
   final bool next;
   final bool close;
   final bool back;
+  final AppButtonSize size;
 
   @override
   Widget build(BuildContext context) => FTappable.static(
     semanticsLabel: label,
     onPress: onPressed,
-    child: SizedBox(
-      width: back ? 52 : AppSizes.minTouchTarget,
-      height: AppSizes.minTouchTarget,
-      child: Center(
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: context.appColors.paper.withValues(alpha: close ? 0 : 0.4),
-            shape: const StadiumBorder(),
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: back ? 14 : AppSpacing.xs,
-              vertical: AppSpacing.xs,
+    builder: (context, variants, child) => Opacity(
+      opacity: variants.contains(FTappableVariant.pressed) ? 0.8 : 1,
+      child: child,
+    ),
+    child: AppTouchTarget(
+      visualHeight: size.height,
+      onTap: onPressed,
+      child: SizedBox.square(
+        dimension: size.height,
+        child: Center(
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: context.appColors.paper.withValues(alpha: close ? 0 : 0.4),
+              shape: const StadiumBorder(),
             ),
-            child: RotatedBox(
-              quarterTurns: next ? 2 : 0,
-              child: Image.asset(
-                '${AppMistakeStyle.assetRoot}${close
-                    ? 'imgIconCrossMedium'
-                    : onPressed == null
-                    ? 'imgIconChevronLeftMedium1'
-                    : 'imgIconChevronLeftMedium'}.png',
-                width: AppIconSizes.m,
-                height: AppIconSizes.m,
-                opacity: AlwaysStoppedAnimation(onPressed == null ? 0.3 : 1),
-                excludeFromSemantics: true,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: back ? 14 : AppSpacing.xs,
+                vertical: AppSpacing.xs,
+              ),
+              child: RotatedBox(
+                quarterTurns: next ? 2 : 0,
+                child: Image.asset(
+                  '${AppMistakeStyle.assetRoot}${close
+                      ? 'imgIconCrossMedium'
+                      : onPressed == null
+                      ? 'imgIconChevronLeftMedium1'
+                      : 'imgIconChevronLeftMedium'}.png',
+                  width: AppIconSizes.m,
+                  height: AppIconSizes.m,
+                  opacity: AlwaysStoppedAnimation(onPressed == null ? 0.3 : 1),
+                  excludeFromSemantics: true,
+                ),
               ),
             ),
           ),

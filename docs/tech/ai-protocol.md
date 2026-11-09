@@ -193,7 +193,7 @@ turn_started → [status] → (block_started → block_delta* → block_complete
 | `turn_completed` | `turnId`，`phase`，`awaiting`，`hint`，`progress?`，`outcome?` | 本轮结束；带 `outcome` 表示讲题结束；结束之后再收到输入，只回一句"已经讲完"，`phase` 仍是 `completed`、不带 `outcome`（原结果不变，不重复记录）。`progress` 见下 |
 | `error` | `code`，`message`，`retryable` | 本轮失败 |
 
-一轮带练回复（2026-10-17 起所有会话都是这一种）：学生在答题区作答、程序判出对错时，`turn_started` 和这次作答的反馈块（`feedback`，`tone` 是 positive / corrective，客户端据此放对 / 错的声音）立刻就到，不等 AI（学生把原题答案打在输入框里时，答题模块核对完——约 1～3 秒——就发）；接着是 AI 的话（`text` 块，逐句到达），再是下一问的块（`question`），最后 `turn_completed`。没有判定的一轮（开场、学生打了一段话），`turn_started` 在 AI 选定下一步之后才发（之前只有 `status` 活动事件）。问题的块和选项在 `turn_completed` 之后才可作答，客户端已有这一规则，协议不变。
+一轮带练回复（2026-10-17 起所有会话都是这一种；2026-11-05 晚起对话里只有老师一个声音）：学生在答题区作答、程序判出对错时，`turn_started` 立刻就到，不等 AI（学生把原题答案打在输入框里时，答题模块核对完——约 1～3 秒——就发）；判定能断言时同时到一个 `verdict` 块（4.4），客户端把对错画在学生这次作答上、据此放对 / 错的声音。接着是 AI 对这次作答的回应（一个 `text` 块，约 3 秒，不等它定下一步），再是 AI 引出下一问的话（`text` 块，逐句到达）、下一问的块（`question`），最后 `turn_completed`。AI 没写回应时，判定能断言就用备课写好的反馈作为一个 `text` 块补上。讲题不再发 `feedback` 块（旧会话里存着的照常显示）。没有判定的一轮（开场、学生打了一段话），`turn_started` 在 AI 选定下一步或说出回应之后才发（之前只有 `status` 活动事件）。问题的块和选项在 `turn_completed` 之后才可作答，客户端已有这一规则，协议不变。
 
 `progress`（可选，2026-10-16）是讲题进度，客户端用它画顶栏的进度条：`{"done": 2, "total": 4}`。`total` 是备课写好的步骤数（至少 1），AI 中途新增的小问题不计；`done` 是学生已经做对的备课步骤数，只增不减；原题的最终答案被核验为正确（`phase` 进入 `variant` / `completed` 且 `outcome.solved`）后 `done = total`，不论中间有没有逐步做。`phase` 只描述当前这个问题在做什么，AI 可以跳过、回退阶段，不能用来算进度。旧版网关不带 `progress`，客户端退回按 `phase` 画 6 格；`teachingPolicyVersion=0` 的固定脚本里，现场备课完成时 `total` 会变大一次（开场只有读题一步）。
 
@@ -203,14 +203,17 @@ turn_started → [status] → (block_started → block_delta* → block_complete
 event: turn_started
 data: {"turnId":"t3","phase":"strategy","status":"正在检查你的这一步…"}
 
+event: block_completed
+data: {"turnId":"t3","block":{"type":"verdict","id":"b7","verdict":"incorrect"}}
+
 event: block_started
-data: {"turnId":"t3","blockId":"b7","blockType":"feedback","tone":"corrective"}
+data: {"turnId":"t3","blockId":"b8","blockType":"text"}
 
 event: block_delta
-data: {"turnId":"t3","blockId":"b7","delta":"$80 \\times 0.8 = 64$ 是把八折"}
+data: {"turnId":"t3","blockId":"b8","delta":"$80 \\times 0.8 = 64$ 是把八折"}
 
 event: block_completed
-data: {"turnId":"t3","block":{"type":"feedback","id":"b7","tone":"corrective","markdown":"$80 \\times 0.8 = 64$ 是把八折用在了进价上……"}}
+data: {"turnId":"t3","block":{"type":"text","id":"b8","markdown":"$80 \\times 0.8 = 64$ 是把八折用在了进价上……"}}
 
 event: turn_completed
 data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"},"hint":{"usedLevel":0,"nextLevel":1,"available":true}}
@@ -227,7 +230,8 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 | `steps` | `title?`，`items[]` | 有序步骤 |
 | `question` | `markdown` | AI 向学生提问 |
 | `hint` | `level`（1～4），`markdown` | 提示阶梯中的一级（`teachingPolicyVersion=1` 的会话里，L1～L3 的文字可能由 AI 按学生这一步的作答现写，协议不变） |
-| `feedback` | `tone`（positive / neutral / corrective），`markdown` | 对作答的反馈 |
+| `feedback` | `tone`（positive / neutral / corrective），`markdown` | 对作答的反馈卡片。讲题 2026-11-05 起不再发（改成 `verdict` + 老师的话），答疑、板书页的提示和旧会话里仍有，客户端照常显示 |
+| `verdict` | `verdict`（correct / incorrect） | 程序判出、能断言的对错（教学检查点的答案键核验过；原题最终核对要原题答案可信；同类题按它自己的核验）。不带文字、不进对话：客户端画在学生这次作答上（对勾 / 珊瑚色标记），对 / 错的声音由它触发。没核验、冲突、AI 读出的判定都不发。不可流式，整块下发 |
 | `function_plot` | `series[{expression, label?}]`，`xMin`，`xMax`，`yMin?`，`yMax?`，`points[{x, y, label?}]`，`caption?` | 函数图像；表达式以 `x` 为自变量，乘号必须写 `*` |
 | `interactive` | `html`，`height`，`title?` | 互动内容；只能内嵌，不能引用外部资源或跳转链接；可调用 `AiClass.postMessage(高度)` |
 | `summary` | `title`，`points[]` | 方法总结 |
@@ -271,6 +275,8 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 
 2026-11-05 取值补充（字段结构不变）：没有教研审定的确认时，`diagnosis` 取学生在原题最终核对、练习入口或备课后独立核验过的教学检查点上（答案已核验、已提交）的错答命中误解库次数最多的那条误解的描述，次数相同取先出现的，被审定探针排除的不取；它是 AI 依据误解库的判断，不是审定的确认。`suggestedErrorCause` 取它的类别，`focusSkill` 由收尾据它选出。未核验小问上的错答、模型自己读出的判定不参与。模拟服务仍按示例题脚本里的全部错答命中给出。
 
+兼容新增 `recap`（可选，2026-11-05）：讲完时学生看到的那段收尾的话，即 `tutor.wrapup` 写的、过了检查的两三句，和解出原题那一轮方法卡前面的 `text` 块内容相同。只有解出原题、并且收尾是模型写的才有；没解出（含"今天先到这里"）、收尾降级（模型不可用、出错、讲解没把握）或检查后什么都没剩时不出现；`variantOutcome` 不带。客户端随错题存下（和 `diagnosis` 一样只在 `evidenceEligible` 时写），在错题详情揭开答案以后显示：这段话常写着原题答案（[mistakes.md](../product/features/mistakes.md)「讲完时的点评」）。老客户端不认识可以忽略。模拟服务不调用模型，按固定模板依据作答记录和命中的误解拼一句，同样作为方法卡前的文字块下发，并放进这个字段。
+
 兼容新增 `diagnosis`（可选，2026-10-17）：讲题中确认的具体误解，一句话（例如“把‘绝对值最小’当成‘数最小’”），只有答错过或看过 L3 以上提示时才有，`suggestedErrorCause` 是它的错因类别；老客户端不认识可以忽略，当前客户端随错题存下、在错题详情展示（[mistakes.md](../product/features/mistakes.md)「讲题时发现的误解」），模拟服务按示例题脚本的误解库展示固定示例；服务端诊断另须满足领域准入条件。兼容新增 `focusSkill`（可选，2026-10-18）：收尾时从这道题的章级知识点下的细分知识点（`assets/data/skill_graph.json`）里选出的、最贴合这条误解的一个 id；程序校验它必须属于这道题的章级知识点，没有合适的或收尾降级时不出现。客户端随错题存下，作为「针对这个误解练一组」的依据；模拟服务按示例题脚本里写的代表细则给同一个字段。兼容新增 `evidenceEligible`（默认 true，原题结果是否能计客观证据）、`variantOutcome`（可空，含 `problem`、`correct` 可空、`hintsUsed`、`maxHintLevel`、`wrongAttempts`、`finalAnswer`、`methodPoints`、`evidenceEligible`）。变式 `evidenceEligible` 表示答案来源可用；`correct=null` 为跳过，即使来源可用也不计客观证据。读题收尾和备课失败返回 `solved=false,evidenceEligible=false`；答案不确定也不计客观证据。`variantCorrect` 保留兼容。
 
 `context` 新增可选 `knowledgeStates`（`knowledgePointId`、`mastery` 0～1、`evidenceCount`）、`recentErrorCauses`。客户端保存初始 context，恢复沿用；备课缓存区分这些背景。恢复可附 `conversation`（最近已完成的 `role` / `content` 消息）；其内容只作解释上下文，不能作为判题结果或推进指令。
@@ -285,7 +291,8 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
   "finalAnswer": "标价是 120 元",
   "methodPoints": ["利润率是相对**进价**算的", "打几折是对**标价**打的"],
   "knowledgePointIds": ["m7a-linear-eq-app"],
-  "suggestedErrorCause": "method"
+  "suggestedErrorCause": "method",
+  "recap": "你一开始把利润率算在了标价上，后来想清楚了利润是相对进价算的。下次先看清利润率是对谁算的。"
 }
 ```
 

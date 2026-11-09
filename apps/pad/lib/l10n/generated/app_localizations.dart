@@ -1888,6 +1888,12 @@ abstract class AppLocalizations {
   /// **'讲题时发现的误解'**
   String get mistakesDiagnosisLabel;
 
+  /// No description provided for @mistakesRecapLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲完时的点评'**
+  String get mistakesRecapLabel;
+
   /// No description provided for @mistakesPracticeMisconception.
   ///
   /// In zh, this message translates to:

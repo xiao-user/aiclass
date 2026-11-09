@@ -64,6 +64,7 @@ export 'widgets/app_card.dart';
 export 'widgets/app_chip.dart';
 export 'widgets/app_color_swatch.dart';
 export 'widgets/app_dialog.dart';
+export 'widgets/app_dialog_frame.dart';
 export 'widgets/app_fab.dart';
 export 'widgets/app_floating_panel.dart';
 export 'widgets/app_lesson_sheet.dart';

@@ -189,7 +189,7 @@ class PracticeResultView extends StatelessWidget {
     final actions = <Widget>[
       if (!_quotaReached)
         AppButton.text(label: l10n.practiceResultDone, onPressed: onDone),
-      AppButton.secondary(
+      AppButton.outline(
         label: l10n.practiceResultGraph,
         icon: AppIcons.knowledge,
         onPressed: onGraph,

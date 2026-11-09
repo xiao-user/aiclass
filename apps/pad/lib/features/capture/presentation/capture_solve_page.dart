@@ -1143,7 +1143,6 @@ class _EndedPanel extends StatelessWidget {
           const SizedBox(width: AppSpacing.m),
           AppButton.primary(
             onPressed: onRestart,
-            size: AppButtonSize.medium,
             icon: AppIcons.retry,
             label: l10n.solveRestart,
           ),

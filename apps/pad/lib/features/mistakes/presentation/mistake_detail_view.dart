@@ -688,6 +688,11 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
                 const SizedBox(height: AppSpacing.m),
                 _DiagnosisSection(entry: entry),
               ],
+              // 讲完时的点评常写着原题答案：和参考答案、原稿同一个揭开条件
+              if (_revealed && entry.tutorRecap?.trim().isNotEmpty == true) ...[
+                const SizedBox(height: AppSpacing.m),
+                _RecapSection(recap: entry.tutorRecap!.trim()),
+              ],
               // 还没有答案的题进不了复习队列，已掌握的上面的标签已经写了：都不显示复习时间
               if (entry.canReview) ...[
                 const SizedBox(height: AppSpacing.m),
@@ -743,6 +748,29 @@ class _DiagnosisSection extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 讲完时 AI 写的那段收尾的话（docs/product/features/mistakes.md「讲完时的点评」）：和误解卡同样式，只读。
+class _RecapSection extends StatelessWidget {
+  const _RecapSection({required this.recap});
+  final String recap;
+  @override
+  Widget build(BuildContext context) => AppCard(
+    backgroundColor: AppMistakeStyle.paper,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.l10n.mistakesRecapLabel,
+          style: AppMistakeStyle.label(context),
+        ),
+        const SizedBox(height: AppSpacing.s),
+        MathText(recap, style: AppMistakeStyle.body(context)),
+        const SizedBox(height: AppSpacing.s),
+        AiBadge(label: context.l10n.aiGeneratedLabel),
+      ],
+    ),
+  );
 }
 
 class _MasterySection extends StatelessWidget {

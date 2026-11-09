@@ -104,6 +104,9 @@ class SessionOutcome(Wire):
     # 这条误解落在哪个细分知识点上（skill_graph.json 的 id，收尾时模型从本题所属知识点下的细则里选、程序核对）；
     # 客户端用它推一组针对这个误解的题（ai-protocol.md 4.7）
     focus_skill: str | None = None
+    # 讲完时学生看到的那段收尾的话（tutor.wrapup 写的、过了检查的那两三句）：只有解出原题、收尾不是降级时才有，
+    # 客户端随错题存下、揭开答案后展示（ai-protocol.md 4.7）；变式结果不带
+    recap: str | None = None
     evidence_eligible: bool = True
     independence_eligible: bool = False
     answer_status: Literal["verified", "unverified", "conflict", "reference"] = "unverified"

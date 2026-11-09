@@ -44,12 +44,21 @@ sealed class TutorBlock with _$TutorBlock {
     required String markdown,
   }) = HintBlock;
 
-  /// 对学生作答的反馈。可流式输出。
+  /// 对学生作答的反馈卡片。可流式输出。讲题 2026-11-05 起不再下发（改成 [VerdictBlock] + 老师的话），
+  /// 答疑、板书页的提示和旧会话里仍有，照常显示。
   const factory TutorBlock.feedback({
     required String id,
     required FeedbackTone tone,
     required String markdown,
   }) = FeedbackBlock;
+
+  /// 程序判出、能断言的对错（ai-protocol.md 4.4）：不带文字、不进对话，画在学生这次作答上
+  /// （对话里紧挨在它前面的那条学生消息），对 / 错的声音由它触发。没核验的判定网关不发。
+  const factory TutorBlock.verdict({
+    required String id,
+    @JsonKey(unknownEnumValue: AnswerVerdict.unknown)
+    required AnswerVerdict verdict,
+  }) = VerdictBlock;
 
   /// 函数图像，客户端原生绘制。
   const factory TutorBlock.functionPlot({
@@ -114,6 +123,9 @@ sealed class TutorBlock with _$TutorBlock {
 }
 
 enum FeedbackTone { positive, neutral, corrective }
+
+/// [VerdictBlock] 的判定。新版网关多出来的值解析成 [unknown]，不画标记、不响。
+enum AnswerVerdict { correct, incorrect, unknown }
 
 /// 板书上的一个动作（ai-protocol.md 4.13）。[at] 是说到话里第几个字（按 Unicode 码点数）时触发。
 /// 不认识的动作（新版网关加的）解析成 [BoardActKind.unknown]，板上忽略它。

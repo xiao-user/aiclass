@@ -27,10 +27,11 @@ abstract final class MistakeRules {
             ...entry.knowledgePointIds,
             ...outcome.knowledgePointIds,
           }.toList(),
-          // 学生选的错因优先；讲题时发现的误解换成最近这次确认的，这次没有就保留原来的
+          // 学生选的错因优先；讲题时发现的误解、讲完时的点评换成最近这次的，这次没有就保留原来的
           errorCause: entry.errorCause ?? outcome.suggestedErrorCause,
           diagnosis: _diagnosisOf(outcome) ?? entry.diagnosis,
           focusSkill: _focusSkillOf(outcome) ?? entry.focusSkill,
+          tutorRecap: _recapOf(outcome) ?? entry.tutorRecap,
         );
 
   static bool shouldRecordVariant(VariantOutcome outcome) =>
@@ -72,6 +73,7 @@ abstract final class MistakeRules {
       errorCause: outcome.suggestedErrorCause,
       diagnosis: _diagnosisOf(outcome),
       focusSkill: _focusSkillOf(outcome),
+      tutorRecap: _recapOf(outcome),
       finalAnswer: outcome.finalAnswer,
       methodPoints: outcome.methodPoints,
       createdAt: now,
@@ -89,5 +91,11 @@ abstract final class MistakeRules {
   static String? _focusSkillOf(SessionOutcome outcome) {
     final id = outcome.focusSkill?.trim();
     return id == null || id.isEmpty ? null : id;
+  }
+
+  /// 讲完时的点评（收尾的话），空白算没有。
+  static String? _recapOf(SessionOutcome outcome) {
+    final text = outcome.recap?.trim();
+    return text == null || text.isEmpty ? null : text;
   }
 }

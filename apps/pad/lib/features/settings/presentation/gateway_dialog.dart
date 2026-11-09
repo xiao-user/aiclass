@@ -112,7 +112,7 @@ class _GatewayDialogState extends ConsumerState<GatewayDialog> {
       ),
       actions: [
         AppButton.text(onPressed: _useDefault, label: l10n.devGatewayDefault),
-        AppButton.secondary(
+        AppButton.outline(
           onPressed: _testing ? null : _test,
           loading: _testing,
           label: l10n.devGatewayTest,

@@ -6,10 +6,12 @@
 - 讲解逐句过守卫：内容审核、不写问句、不含任何还没作答的答案
 出题的质量要求写在生成规则里（QUESTION_RULES），没有事后的模型审核。
 
-一回合的节奏：模型按 read → diagnosis → move → resource_id / question → message → reason 的顺序写，
-这里边读边做：读到判定就记账、发反馈块；读到下一问并过了底线，决策就绪——选定这一问；讲解的句子随到随推，
+一回合的节奏：模型按 read → ack → diagnosis → move → resource_id / question → message → reason 的顺序写，
+这里边读边做：读到判定就记账；ack（回应这次作答）一写完就过守卫、作为一段话先发（它不定下一步，不算模型的决定已生效）；
+读到下一问并过了底线，决策就绪——选定这一问；ack 没说出来而判定能断言，就先补上备课写好的反馈；讲解的句子随到随推，
 说完立刻摆出这一问，等 reason 读完（最多再等一小会儿）提交。就绪之前出任何问题都走降级路线（agent.py），
-学生看到的仍是完整的一轮；模型的话已经给学生看到之后不再换路线，尽力把这一轮做完。
+学生看到的仍是完整的一轮；模型的讲解已经给学生看到之后不再换路线，尽力把这一轮做完。
+对错的标记（verdict 块）由程序在作答时发，这里不发（docs/tech/learning-agent-runtime.md 第 10 节）。
 """
 
 from __future__ import annotations
@@ -36,9 +38,8 @@ from ..harness.guards import SentenceFilter, filter_text, run_output_guards
 from ..harness.models.base import ChatMessage, Tier
 from ..harness.objects import FieldDelta, FieldDone, FieldStarted, ObjectDone, ObjectEvent
 from ..harness.skill import Skill
-from ..protocol.base import FeedbackTone
 from ..protocol.problem import Problem
-from ..protocol.tutor import BlockCompleted, ConversationMessage, TutorContext, TutorEvent
+from ..protocol.tutor import ConversationMessage, TutorContext, TutorEvent
 from . import stuck
 from .answers import ChoiceAnswer, ExpressionAnswer, NumberAnswer, TextAnswer
 from .assessment import AnswerAssessment
@@ -52,7 +53,8 @@ from .prompts import (
     subject_note,
     teaching_background,
 )
-from .script import GENERATED_PREFIX, ScriptStep, TutorScript, feedback_block, text_of
+from .reply import may_help
+from .script import GENERATED_PREFIX, ScriptStep, TutorScript, text_block, text_of
 
 if TYPE_CHECKING:
     from .agent import Evidence, Turn, TutorAgent
@@ -78,16 +80,18 @@ class Reading(BaseModel):
         default=None, description="kind=answer 时的判定；没把握写 unsure"
     )
     misconception: str | None = Field(default=None, description="命中的误解编号（m1……）")
-    feedback: str = Field(
-        default="", max_length=200, description="给学生的一句反馈：对在哪或错在哪，不给正确答案"
-    )
 
 
 class TurnDecision(BaseModel):
-    """一回合的决定。字段的顺序就是模型写的顺序，也是程序读的顺序：先读学生的话、更新诊断，
-    再定下一问（程序先判底线），学生看的话在中间，只供记账的依据在最后。"""
+    """一回合的决定。字段的顺序就是模型写的顺序，也是程序读的顺序：先读学生的话、回应他的作答
+    （写完就发给学生，不等下一问），再更新诊断、定下一问（程序先判底线），讲解在后，只供记账的依据在最后。"""
 
     read: Reading | None = Field(default=None, description="只有本轮“需要你读学生的话”时才写")
+    ack: str = Field(
+        default="",
+        max_length=120,
+        description="回应他这一轮的作答，一两句；没有作答、或本轮已经回应过，写空字符串",
+    )
     diagnosis: DiagnosisUpdate | None = None
     move: Literal["diagnose", "socratic", "explain", "prerequisite", "verify", "check_in"]
     resource_id: str | None = Field(
@@ -109,10 +113,18 @@ class Observation:
 
     kind: Literal["start", "answered", "said", "command"]
     text: str  # 给模型看的一句描述（学生写的部分已经包好）
-    shown: str = ""  # 这一轮已经显示给学生的反馈
+    shown: str = ""  # 这一轮已经显示给学生的话（重新决定时：上一次已经说出的回应）
     read: bool = False  # 要模型读学生的话（程序判不了）
     step_id: str = ""  # 学生作答 / 说话时面对的那一问
     verdict: str | None = None  # 程序的判定
+    # 判定能断言（答案键核验过 / 原题答案可信）：对错标记已经显示，Agent 可以说对错
+    asserted: bool = False
+    # 备课写好的、针对这次作答的反馈（命中误解的反馈、答对后的话、文字核对的那句话），给 Agent 当素材；
+    # 只在能断言时给：没核验的答案键可能是错的，它写的反馈会把 Agent 带去断言对错
+    feedback: str = ""
+    # Agent 没写出回应（ack）时程序补的话：能断言时是上面的备课反馈；重新决定时带上一次读出判定的那句
+    fallback: str = ""
+    acked: bool = False  # 这一轮已经回应过作答（重新决定时）：ack 不再写、也不再补
 
 
 @dataclass(frozen=True)
@@ -139,7 +151,7 @@ INSTRUCTIONS = """\
 3. 让他自己想：不替他算，不说出当前这一问和原题的答案；讲解用概念、对比或不同于原题的小例子。
 4. 证据够了就请他交原题答案（move=verify，选原题最终核对那一问）：他已经做出关键一步，或者直接说出了结论（例如“所以选 C”）。
    不要再出一个换了说法的原题（答案就是原题答案的那种），那只会让他把同一件事答两遍。
-   对错只有答题模块能判：你不判断他的结论，message 里不复述他的答案、不说对不对，只请他在下面的答题区提交。
+   原题的对错只有答题模块能判：他在话里说出原题结论时，你不判断，ack 和 message 都不复述他的答案、不说对不对，只请他在下面的答题区提交。
 5. 回应他说的话：问概念就答（不给答案），说不懂就换一种讲法，说无关的话就温和地拉回题目。
 6. 卡住了要换路子，别越退越简单。“帮助与卡点”一行会写他连续答错了几次：连续答错 3 次起，说明现在的做法没有帮到他——
    不要再退一步问更简单的题，也不要把同一件事换个说法再问；选 check_in 停下来：message 里承认这题不好做、说清他接下来可以选
@@ -152,8 +164,12 @@ INSTRUCTIONS = """\
    其他情况用 suspected。repaired 还要求当前已 confirmed，之后在同一目标上无帮助答对；算术做对不能修复无关概念。
 每一轮按顺序写这些字段：
 - read：只有本轮写着“需要你读学生的话：是”时才写，否则写 null。kind 判断他这句话是在回答当前这一问（answer）、提问（question）还是别的（other）；
-  回答时给 verdict（correct / partial / incorrect，没把握写 unsure）、命中误解库的哪一条（misconception），再写一句给他的 feedback：
-  对在哪或错在哪，不给正确答案，不安排下一步。
+  回答时给 verdict（correct / partial / incorrect，没把握写 unsure）和命中误解库的哪一条（misconception）。给他的回应写在 ack 里。
+- ack：回应他这一轮的作答（在答题区作答，或你读出是作答的那句话），一两句，直接说内容；写完就先给他看。
+  “判定能断言：是”时，对错已经用对勾或标记显示给他了：答对就点出对在哪个关键处，不要只说“对了”；答错就针对他的错法说清问题出在哪
+  （“备课写好的反馈”是参考，用自己的话说，不照抄），不说出这一问的正确答案。
+  判定不能断言时（参考没核验、有冲突，或是你自己读出的判定），不用“对 / 错 / 不对 / 还差一点”这类说法，接住他的答案和想法往下带。
+  没有作答（开场、要提示、提问、闲聊），或本轮写着“已经回应过作答”，写空字符串。不写问句，不安排下一步。
 - diagnosis：你现在对他的误解的判断。misconception 写误解库的编号（库里没有就写 new，在 note 里一句话写清），status 写
   suspected（怀疑）/ confirmed（证据确认）/ ruled_out（排除）/ repaired（已经纠正过来）。support_ids 和 contradict_ids 只填作答记录里的 ID；
   每次更新明确填 support_ids（支持本次状态变更的作答 ID），不得省略，不得与 contradict_ids 重叠；有未解决反证不能给强结论。
@@ -166,7 +182,7 @@ INSTRUCTIONS = """\
   优先用合适的已有检查点，不重复他已经答对的。
   新问题写完整的 PlannedStep：hints 写两句简短的
   提示，是字符串数组，从浅到深；answer.value 必填，选择题填正确选项的 key。
-- message：给学生的话，一到三句，直接说内容。他已经看到了本轮已经显示的反馈，不要再说一遍对错。不写问句（问题只在下一问里），
+- message：接在 ack 后面给学生的话，一到三句，直接说内容，引出下一问；作答已经在 ack 里回应过，不要再说一遍对错。不写问句（问题只在下一问里），
   不说出待答的答案，不夸他没做过的推导，不宣称“已掌握”“加入错题本”。可以留空。
 - reason：一句内部依据，30 字以内，写在最后。"""
 
@@ -332,7 +348,17 @@ def _messages(data: TurnInput) -> list[ChatMessage]:
             + "\n"
             + conversation_text(data.conversation[-6:])
             + f"\n本轮发生了什么：{observation.text}"
-            + f"\n本轮已经显示：{observation.shown or '（还没有）'}"
+            + (
+                f"\n判定能断言：{'是（对错标记已经显示给他）' if observation.asserted else '否'}"
+                if observation.kind == "answered"
+                else ""
+            )
+            + (f"\n备课写好的反馈（参考）：{observation.feedback}" if observation.feedback else "")
+            + (
+                f"\n已经回应过作答：{observation.shown}（ack 写空字符串）"
+                if observation.acked
+                else f"\n本轮已经显示：{observation.shown or '（还没有）'}"
+            )
             + f"\n需要你读学生的话：{'是' if observation.read else '否'}"
             + (
                 f"；若 read 判为作答，本轮记录 ID 为 {data.pending_evidence_id}（尚未判定，只可先提出疑似）"
@@ -399,9 +425,13 @@ class TurnStream:
         self.text_id: str | None = None
         # 模型写的话已经给学生看到了（讲解的句子）：之后不能再换成降级路线
         self.committed = False
-        # 读出的判定已经记账、发了反馈块：降级路线要接着它走，不能再说“还不能确认”；重新决定时也不再读一遍
+        # 读出的判定已经记账：降级路线要接着它走，不能再说“还不能确认”；重新决定时也不再读一遍
         self.read_verdict: str | None = None
-        self.read_shown = ""
+        self.read_step: ScriptStep | None = None
+        # 这一轮已经回应过作答（ack 发了，或补上了备课写好的反馈）。它只回应作答、不定下一步，
+        # 所以不算 committed：没过底线照样可以重新决定，重新决定时把说过的话告诉模型（agent.py 的 _decide）
+        self.acked = observation.acked
+        self.ack_shown = ""
         self.pending_diagnosis: DiagnosisUpdate | None = None
 
     def input(self) -> TurnInput:
@@ -453,10 +483,14 @@ class TurnStream:
                     break
                 if self.turn.cancelled:
                     return
+                for out in self._before(event):
+                    yield out
                 for out in self._handle(event):
                     yield out
                 finished = isinstance(event, ObjectDone)
         if self.phase is _Phase.WAITING:  # 对象写完（或提前结束）了还没就绪：现在就绪，或者降级
+            for out in self._fill_in():
+                yield out
             for out in self._begin(final=True):
                 yield out
         if self.turn.cancelled:
@@ -473,11 +507,26 @@ class TurnStream:
             return max(0.1, deadline - loop.time())
         return MESSAGE_STALL_S if self.phase is _Phase.MESSAGE else TAIL_GRACE_S
 
+    def _before(self, event: ObjectEvent) -> list[TutorEvent]:
+        """定下一问的字段到了、作答却还没回应（模型没写 ack）：先补上该补的那句再往下处理。
+        单独先发：后面的底线检查可能抛 Fallback，同一批里的事件就发不出去了。"""
+        if self.acked or self.phase is not _Phase.WAITING:
+            return []
+        match event:
+            case FieldDone(key="move" | "resource_id" | "question" | "message"):
+                return self._fill_in()
+            case FieldStarted(key="message") | FieldDelta(key="message"):
+                return self._fill_in()
+        return []
+
     def _handle(self, event: ObjectEvent) -> list[TutorEvent]:
         out: list[TutorEvent] = []
         match event:
             case FieldDone(key="read", value=value):
                 out += self._read(value)
+            case FieldDone(key="ack", value=value):
+                self.fields["ack"] = value
+                out += self._ack(str(value or ""))
             case FieldDone(key="diagnosis", value=value):
                 self._diagnose(value)
             case FieldStarted(key="message"):
@@ -512,12 +561,52 @@ class TurnStream:
         step = self.agent.script.step(observation.step_id)
         if reading.kind != "answer" or reading.verdict is None or step is None or step.final:
             return []
-        self.read_verdict = reading.verdict
-        events = self.agent.apply_reading(self.reply, self.turn, step, reading)
-        self.read_shown = "".join(
-            str(getattr(e.block, "markdown", "")) for e in events if isinstance(e, BlockCompleted)
-        )
-        return events
+        self.read_verdict, self.read_step = reading.verdict, step
+        # 只记账：Agent 读出的判定不是程序判的，不发对错标记；回应在 ack 里
+        self.agent.apply_reading(self.turn, step, reading)
+        return []
+
+    def _ack(self, text: str) -> list[TutorEvent]:
+        """回应这次作答：过守卫后整段发出。不等决策就绪（回应约 3 秒就到）；讲解已经开始了就不再插进来。
+        没写、或全被守卫去掉：当场补上该补的那句（还没摆出下一问，帮助记在答的这一问上）。"""
+        if self.acked or self.text_id is not None:
+            return []
+        agent = self.agent
+        checked = filter_text(
+            text,
+            (KeywordModeration(), NoQuestionGuard(), AnswerLeakGuard()),
+            # 这一问还没答对，它的答案仍受保护；原题最终答案始终受保护
+            GuardContext(protected=agent.protected_answers(), public_text=agent.problem.stem),
+        ).strip()
+        if not checked:
+            return self._fill_in()
+        self.trace.event("step", "ack")
+        return self._respond(checked)
+
+    def _fill_in(self) -> list[TutorEvent]:
+        """Agent 没回应作答：补上该补的那句（没有就不补）。要在摆出下一问之前补——补的话若是纠错，
+        按帮助记账时记在答的这一问上，不能记到下一问头上（那会让下一问的作答被当成有帮助）。"""
+        fallback = self.fallback_response()
+        return self._respond(fallback) if fallback else []
+
+    def _respond(self, text: str) -> list[TutorEvent]:
+        """回应作答的一段话（ack，或补上的备课反馈）。纠错的解释可能教会答案：没答对时按帮助记账，
+        和讲解的句子同一条规则（reply.may_help）；答对时只是点出对在哪，不算帮助。"""
+        self.acked, self.ack_shown = True, text
+        verdict = self.observation.verdict or self.read_verdict
+        helped = verdict != "correct" and may_help(text)
+        return self.reply.block(text_block(text), assistance=1 if helped else 0)
+
+    def fallback_response(self) -> str:
+        """ack 没写出来（或全被守卫去掉）时补的话：判定能断言才补，用备课写好的；不能断言不补固定的话。
+        Agent 读出了判定的，按它的判定补一句（和原来的读题反馈同一套说法）。降级路线也用它（agent.py）。"""
+        if self.acked:
+            return ""
+        if self.observation.fallback:
+            return self.observation.fallback
+        if self.read_verdict is not None and self.read_step is not None:
+            return reading_fallback(self.read_verdict, self.read_step)
+        return ""
 
     def _diagnose(self, value: Any) -> None:
         self.fields["diagnosis"] = value
@@ -726,6 +815,7 @@ class TurnStream:
         question = fields.get("question")
         return {
             "read": fields.get("read"),
+            "ack": self.ack_shown,
             "diagnosis": fields.get("diagnosis"),
             "move": fields.get("move"),
             "resource_id": fields.get("resource_id"),
@@ -735,22 +825,10 @@ class TurnStream:
         }
 
 
-def reading_feedback(reading: Reading, step: ScriptStep, protected, public_text: str) -> dict:
-    """模型读出判定时，给学生的反馈块：语气由判定决定（对 / 还差一点），文字过守卫。"""
-    tone = {
-        "correct": FeedbackTone.positive,
-        "partial": FeedbackTone.corrective,
-        "incorrect": FeedbackTone.corrective,
-    }.get(reading.verdict or "", FeedbackTone.neutral)
-    text = filter_text(
-        reading.feedback,
-        (KeywordModeration(), NoQuestionGuard(), AnswerLeakGuard()),
-        GuardContext(protected=protected, public_text=public_text),
-    )
-    if not text:
-        text = {
-            "correct": text_of(step.on_correct) or "对了！",
-            "partial": "还差一点，再补充完整。",
-            "incorrect": "还差一点，再检查一下这一步。",
-        }.get(reading.verdict or "", "我还不太确定你的意思，可以再说具体一点吗？")
-    return feedback_block(text, tone)
+def reading_fallback(verdict: str, step: ScriptStep) -> str:
+    """Agent 读出了判定、却没写出回应时补的一句（老师的话，不是对错标记）。没把握的不补。"""
+    return {
+        "correct": text_of(step.on_correct) or "对了！",
+        "partial": "还差一点，再补充完整。",
+        "incorrect": "还差一点，再检查一下这一步。",
+    }.get(verdict, "")

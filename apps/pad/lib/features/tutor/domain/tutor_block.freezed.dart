@@ -40,6 +40,10 @@ TutorBlock _$TutorBlockFromJson(
           return FeedbackBlock.fromJson(
             json
           );
+                case 'verdict':
+          return VerdictBlock.fromJson(
+            json
+          );
                 case 'function_plot':
           return FunctionPlotBlock.fromJson(
             json
@@ -155,7 +159,7 @@ extension TutorBlockPatterns on TutorBlock {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( TextBlock value)?  text,TResult Function( MathBlock value)?  math,TResult Function( StepsBlock value)?  steps,TResult Function( QuestionBlock value)?  question,TResult Function( HintBlock value)?  hint,TResult Function( FeedbackBlock value)?  feedback,TResult Function( FunctionPlotBlock value)?  functionPlot,TResult Function( InteractiveBlock value)?  interactive,TResult Function( SummaryBlock value)?  summary,TResult Function( VariantBlock value)?  variant,TResult Function( NextStepBlock value)?  nextStep,TResult Function( BeatBlock value)?  beat,TResult Function( UnsupportedBlock value)?  unsupported,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( TextBlock value)?  text,TResult Function( MathBlock value)?  math,TResult Function( StepsBlock value)?  steps,TResult Function( QuestionBlock value)?  question,TResult Function( HintBlock value)?  hint,TResult Function( FeedbackBlock value)?  feedback,TResult Function( VerdictBlock value)?  verdict,TResult Function( FunctionPlotBlock value)?  functionPlot,TResult Function( InteractiveBlock value)?  interactive,TResult Function( SummaryBlock value)?  summary,TResult Function( VariantBlock value)?  variant,TResult Function( NextStepBlock value)?  nextStep,TResult Function( BeatBlock value)?  beat,TResult Function( UnsupportedBlock value)?  unsupported,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case TextBlock() when text != null:
@@ -164,7 +168,8 @@ return math(_that);case StepsBlock() when steps != null:
 return steps(_that);case QuestionBlock() when question != null:
 return question(_that);case HintBlock() when hint != null:
 return hint(_that);case FeedbackBlock() when feedback != null:
-return feedback(_that);case FunctionPlotBlock() when functionPlot != null:
+return feedback(_that);case VerdictBlock() when verdict != null:
+return verdict(_that);case FunctionPlotBlock() when functionPlot != null:
 return functionPlot(_that);case InteractiveBlock() when interactive != null:
 return interactive(_that);case SummaryBlock() when summary != null:
 return summary(_that);case VariantBlock() when variant != null:
@@ -189,7 +194,7 @@ return unsupported(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( TextBlock value)  text,required TResult Function( MathBlock value)  math,required TResult Function( StepsBlock value)  steps,required TResult Function( QuestionBlock value)  question,required TResult Function( HintBlock value)  hint,required TResult Function( FeedbackBlock value)  feedback,required TResult Function( FunctionPlotBlock value)  functionPlot,required TResult Function( InteractiveBlock value)  interactive,required TResult Function( SummaryBlock value)  summary,required TResult Function( VariantBlock value)  variant,required TResult Function( NextStepBlock value)  nextStep,required TResult Function( BeatBlock value)  beat,required TResult Function( UnsupportedBlock value)  unsupported,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( TextBlock value)  text,required TResult Function( MathBlock value)  math,required TResult Function( StepsBlock value)  steps,required TResult Function( QuestionBlock value)  question,required TResult Function( HintBlock value)  hint,required TResult Function( FeedbackBlock value)  feedback,required TResult Function( VerdictBlock value)  verdict,required TResult Function( FunctionPlotBlock value)  functionPlot,required TResult Function( InteractiveBlock value)  interactive,required TResult Function( SummaryBlock value)  summary,required TResult Function( VariantBlock value)  variant,required TResult Function( NextStepBlock value)  nextStep,required TResult Function( BeatBlock value)  beat,required TResult Function( UnsupportedBlock value)  unsupported,}){
 final _that = this;
 switch (_that) {
 case TextBlock():
@@ -198,7 +203,8 @@ return math(_that);case StepsBlock():
 return steps(_that);case QuestionBlock():
 return question(_that);case HintBlock():
 return hint(_that);case FeedbackBlock():
-return feedback(_that);case FunctionPlotBlock():
+return feedback(_that);case VerdictBlock():
+return verdict(_that);case FunctionPlotBlock():
 return functionPlot(_that);case InteractiveBlock():
 return interactive(_that);case SummaryBlock():
 return summary(_that);case VariantBlock():
@@ -219,7 +225,7 @@ return unsupported(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( TextBlock value)?  text,TResult? Function( MathBlock value)?  math,TResult? Function( StepsBlock value)?  steps,TResult? Function( QuestionBlock value)?  question,TResult? Function( HintBlock value)?  hint,TResult? Function( FeedbackBlock value)?  feedback,TResult? Function( FunctionPlotBlock value)?  functionPlot,TResult? Function( InteractiveBlock value)?  interactive,TResult? Function( SummaryBlock value)?  summary,TResult? Function( VariantBlock value)?  variant,TResult? Function( NextStepBlock value)?  nextStep,TResult? Function( BeatBlock value)?  beat,TResult? Function( UnsupportedBlock value)?  unsupported,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( TextBlock value)?  text,TResult? Function( MathBlock value)?  math,TResult? Function( StepsBlock value)?  steps,TResult? Function( QuestionBlock value)?  question,TResult? Function( HintBlock value)?  hint,TResult? Function( FeedbackBlock value)?  feedback,TResult? Function( VerdictBlock value)?  verdict,TResult? Function( FunctionPlotBlock value)?  functionPlot,TResult? Function( InteractiveBlock value)?  interactive,TResult? Function( SummaryBlock value)?  summary,TResult? Function( VariantBlock value)?  variant,TResult? Function( NextStepBlock value)?  nextStep,TResult? Function( BeatBlock value)?  beat,TResult? Function( UnsupportedBlock value)?  unsupported,}){
 final _that = this;
 switch (_that) {
 case TextBlock() when text != null:
@@ -228,7 +234,8 @@ return math(_that);case StepsBlock() when steps != null:
 return steps(_that);case QuestionBlock() when question != null:
 return question(_that);case HintBlock() when hint != null:
 return hint(_that);case FeedbackBlock() when feedback != null:
-return feedback(_that);case FunctionPlotBlock() when functionPlot != null:
+return feedback(_that);case VerdictBlock() when verdict != null:
+return verdict(_that);case FunctionPlotBlock() when functionPlot != null:
 return functionPlot(_that);case InteractiveBlock() when interactive != null:
 return interactive(_that);case SummaryBlock() when summary != null:
 return summary(_that);case VariantBlock() when variant != null:
@@ -252,7 +259,7 @@ return unsupported(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String id,  String markdown)?  text,TResult Function( String id,  String latex)?  math,TResult Function( String id,  String? title,  List<String> items)?  steps,TResult Function( String id,  String markdown)?  question,TResult Function( String id,  int level,  String markdown)?  hint,TResult Function( String id,  FeedbackTone tone,  String markdown)?  feedback,TResult Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)?  functionPlot,TResult Function( String id,  String html,  double height,  String? title)?  interactive,TResult Function( String id,  String title,  List<String> points)?  summary,TResult Function( String id,  Problem problem)?  variant,TResult Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)?  nextStep,TResult Function( String id,  String say,  List<BoardAct> acts)?  beat,TResult Function( String id)?  unsupported,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String id,  String markdown)?  text,TResult Function( String id,  String latex)?  math,TResult Function( String id,  String? title,  List<String> items)?  steps,TResult Function( String id,  String markdown)?  question,TResult Function( String id,  int level,  String markdown)?  hint,TResult Function( String id,  FeedbackTone tone,  String markdown)?  feedback,TResult Function( String id, @JsonKey(unknownEnumValue: AnswerVerdict.unknown)  AnswerVerdict verdict)?  verdict,TResult Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)?  functionPlot,TResult Function( String id,  String html,  double height,  String? title)?  interactive,TResult Function( String id,  String title,  List<String> points)?  summary,TResult Function( String id,  Problem problem)?  variant,TResult Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)?  nextStep,TResult Function( String id,  String say,  List<BoardAct> acts)?  beat,TResult Function( String id)?  unsupported,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case TextBlock() when text != null:
 return text(_that.id,_that.markdown);case MathBlock() when math != null:
@@ -260,7 +267,8 @@ return math(_that.id,_that.latex);case StepsBlock() when steps != null:
 return steps(_that.id,_that.title,_that.items);case QuestionBlock() when question != null:
 return question(_that.id,_that.markdown);case HintBlock() when hint != null:
 return hint(_that.id,_that.level,_that.markdown);case FeedbackBlock() when feedback != null:
-return feedback(_that.id,_that.tone,_that.markdown);case FunctionPlotBlock() when functionPlot != null:
+return feedback(_that.id,_that.tone,_that.markdown);case VerdictBlock() when verdict != null:
+return verdict(_that.id,_that.verdict);case FunctionPlotBlock() when functionPlot != null:
 return functionPlot(_that.id,_that.series,_that.xMin,_that.xMax,_that.yMin,_that.yMax,_that.points,_that.caption);case InteractiveBlock() when interactive != null:
 return interactive(_that.id,_that.html,_that.height,_that.title);case SummaryBlock() when summary != null:
 return summary(_that.id,_that.title,_that.points);case VariantBlock() when variant != null:
@@ -285,7 +293,7 @@ return unsupported(_that.id);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String id,  String markdown)  text,required TResult Function( String id,  String latex)  math,required TResult Function( String id,  String? title,  List<String> items)  steps,required TResult Function( String id,  String markdown)  question,required TResult Function( String id,  int level,  String markdown)  hint,required TResult Function( String id,  FeedbackTone tone,  String markdown)  feedback,required TResult Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)  functionPlot,required TResult Function( String id,  String html,  double height,  String? title)  interactive,required TResult Function( String id,  String title,  List<String> points)  summary,required TResult Function( String id,  Problem problem)  variant,required TResult Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)  nextStep,required TResult Function( String id,  String say,  List<BoardAct> acts)  beat,required TResult Function( String id)  unsupported,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String id,  String markdown)  text,required TResult Function( String id,  String latex)  math,required TResult Function( String id,  String? title,  List<String> items)  steps,required TResult Function( String id,  String markdown)  question,required TResult Function( String id,  int level,  String markdown)  hint,required TResult Function( String id,  FeedbackTone tone,  String markdown)  feedback,required TResult Function( String id, @JsonKey(unknownEnumValue: AnswerVerdict.unknown)  AnswerVerdict verdict)  verdict,required TResult Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)  functionPlot,required TResult Function( String id,  String html,  double height,  String? title)  interactive,required TResult Function( String id,  String title,  List<String> points)  summary,required TResult Function( String id,  Problem problem)  variant,required TResult Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)  nextStep,required TResult Function( String id,  String say,  List<BoardAct> acts)  beat,required TResult Function( String id)  unsupported,}) {final _that = this;
 switch (_that) {
 case TextBlock():
 return text(_that.id,_that.markdown);case MathBlock():
@@ -293,7 +301,8 @@ return math(_that.id,_that.latex);case StepsBlock():
 return steps(_that.id,_that.title,_that.items);case QuestionBlock():
 return question(_that.id,_that.markdown);case HintBlock():
 return hint(_that.id,_that.level,_that.markdown);case FeedbackBlock():
-return feedback(_that.id,_that.tone,_that.markdown);case FunctionPlotBlock():
+return feedback(_that.id,_that.tone,_that.markdown);case VerdictBlock():
+return verdict(_that.id,_that.verdict);case FunctionPlotBlock():
 return functionPlot(_that.id,_that.series,_that.xMin,_that.xMax,_that.yMin,_that.yMax,_that.points,_that.caption);case InteractiveBlock():
 return interactive(_that.id,_that.html,_that.height,_that.title);case SummaryBlock():
 return summary(_that.id,_that.title,_that.points);case VariantBlock():
@@ -314,7 +323,7 @@ return unsupported(_that.id);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String id,  String markdown)?  text,TResult? Function( String id,  String latex)?  math,TResult? Function( String id,  String? title,  List<String> items)?  steps,TResult? Function( String id,  String markdown)?  question,TResult? Function( String id,  int level,  String markdown)?  hint,TResult? Function( String id,  FeedbackTone tone,  String markdown)?  feedback,TResult? Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)?  functionPlot,TResult? Function( String id,  String html,  double height,  String? title)?  interactive,TResult? Function( String id,  String title,  List<String> points)?  summary,TResult? Function( String id,  Problem problem)?  variant,TResult? Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)?  nextStep,TResult? Function( String id,  String say,  List<BoardAct> acts)?  beat,TResult? Function( String id)?  unsupported,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String id,  String markdown)?  text,TResult? Function( String id,  String latex)?  math,TResult? Function( String id,  String? title,  List<String> items)?  steps,TResult? Function( String id,  String markdown)?  question,TResult? Function( String id,  int level,  String markdown)?  hint,TResult? Function( String id,  FeedbackTone tone,  String markdown)?  feedback,TResult? Function( String id, @JsonKey(unknownEnumValue: AnswerVerdict.unknown)  AnswerVerdict verdict)?  verdict,TResult? Function( String id,  List<PlotSeries> series,  double xMin,  double xMax,  double? yMin,  double? yMax,  List<PlotPoint> points,  String? caption)?  functionPlot,TResult? Function( String id,  String html,  double height,  String? title)?  interactive,TResult? Function( String id,  String title,  List<String> points)?  summary,TResult? Function( String id,  Problem problem)?  variant,TResult? Function( String id, @JsonKey(unknownEnumValue: NextStepAction.unknown)  NextStepAction action,  String? knowledgePointId,  String? skillId,  Problem? problem)?  nextStep,TResult? Function( String id,  String say,  List<BoardAct> acts)?  beat,TResult? Function( String id)?  unsupported,}) {final _that = this;
 switch (_that) {
 case TextBlock() when text != null:
 return text(_that.id,_that.markdown);case MathBlock() when math != null:
@@ -322,7 +331,8 @@ return math(_that.id,_that.latex);case StepsBlock() when steps != null:
 return steps(_that.id,_that.title,_that.items);case QuestionBlock() when question != null:
 return question(_that.id,_that.markdown);case HintBlock() when hint != null:
 return hint(_that.id,_that.level,_that.markdown);case FeedbackBlock() when feedback != null:
-return feedback(_that.id,_that.tone,_that.markdown);case FunctionPlotBlock() when functionPlot != null:
+return feedback(_that.id,_that.tone,_that.markdown);case VerdictBlock() when verdict != null:
+return verdict(_that.id,_that.verdict);case FunctionPlotBlock() when functionPlot != null:
 return functionPlot(_that.id,_that.series,_that.xMin,_that.xMax,_that.yMin,_that.yMax,_that.points,_that.caption);case InteractiveBlock() when interactive != null:
 return interactive(_that.id,_that.html,_that.height,_that.title);case SummaryBlock() when summary != null:
 return summary(_that.id,_that.title,_that.points);case VariantBlock() when variant != null:
@@ -805,6 +815,83 @@ id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,tone: null == tone ? _self.tone : tone // ignore: cast_nullable_to_non_nullable
 as FeedbackTone,markdown: null == markdown ? _self.markdown : markdown // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class VerdictBlock implements TutorBlock {
+  const VerdictBlock({required this.id, @JsonKey(unknownEnumValue: AnswerVerdict.unknown) required this.verdict,  String? $type}): $type = $type ?? 'verdict';
+  factory VerdictBlock.fromJson(Map<String, dynamic> json) => _$VerdictBlockFromJson(json);
+
+@override final  String id;
+@JsonKey(unknownEnumValue: AnswerVerdict.unknown) final  AnswerVerdict verdict;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of TutorBlock
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$VerdictBlockCopyWith<VerdictBlock> get copyWith => _$VerdictBlockCopyWithImpl<VerdictBlock>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$VerdictBlockToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is VerdictBlock&&(identical(other.id, id) || other.id == id)&&(identical(other.verdict, verdict) || other.verdict == verdict));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,verdict);
+}
+
+@override
+String toString() {
+    return 'TutorBlock.verdict(id: $id, verdict: $verdict)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $VerdictBlockCopyWith<$Res> implements $TutorBlockCopyWith<$Res> {
+  factory $VerdictBlockCopyWith(VerdictBlock value, $Res Function(VerdictBlock) _then) = _$VerdictBlockCopyWithImpl;
+@override @useResult
+$Res call({
+ String id,@JsonKey(unknownEnumValue: AnswerVerdict.unknown) AnswerVerdict verdict
+});
+
+
+
+
+}
+/// @nodoc
+class _$VerdictBlockCopyWithImpl<$Res>
+    implements $VerdictBlockCopyWith<$Res> {
+  _$VerdictBlockCopyWithImpl(this._self, this._then);
+
+  final VerdictBlock _self;
+  final $Res Function(VerdictBlock) _then;
+
+/// Create a copy of TutorBlock
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? verdict = null,}) {
+  return _then(VerdictBlock(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,verdict: null == verdict ? _self.verdict : verdict // ignore: cast_nullable_to_non_nullable
+as AnswerVerdict,
   ));
 }
 

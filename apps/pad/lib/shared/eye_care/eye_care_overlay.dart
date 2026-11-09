@@ -48,7 +48,6 @@ class EyeCareOverlay extends ConsumerWidget {
                 label: l10n.eyeRestSnooze,
               ),
             AppButton.primary(
-              size: AppButtonSize.medium,
               onPressed: remaining > 0 ? null : controller.finishRest,
               label: l10n.eyeRestContinue,
             ),
@@ -64,7 +63,6 @@ class EyeCareOverlay extends ConsumerWidget {
           message: l10n.eyeLimitMessage(minutes),
           actions: [
             AppButton.primary(
-              size: AppButtonSize.medium,
               onPressed: controller.dismissLimit,
               label: l10n.eyeLimitDismiss,
             ),

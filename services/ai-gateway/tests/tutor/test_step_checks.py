@@ -21,7 +21,6 @@ from aigateway.main import create_app
 from aigateway.ops import ReviewLog
 from aigateway.protocol.problem import Problem
 from aigateway.tutor import planning
-from aigateway.tutor.agent import UNVERIFIED_MATCH
 from aigateway.tutor.assessment import AnswerAssessment
 from aigateway.tutor.authoring import (
     STEP_SOLVER_SOURCE,
@@ -468,9 +467,10 @@ async def test_a_late_check_counts_from_the_next_turn_and_never_regrades_earlier
         reasoning.gate.set()
         await app.state.container.tutor.plans.settle()
         late = await send(client, {"type": "number", "value": "0.2"})
-    # 还没核验：中性的说法，不响对错的声音；核验过：恢复对错语气（客户端据此放声音）
-    assert (blocks(early)[0]["markdown"], blocks(early)[0]["tone"]) == (UNVERIFIED_MATCH, "neutral")
-    assert blocks(late)[0]["tone"] == "corrective"
+    # 还没核验：不标对错（不响）；核验过：对错标在作答上（客户端据此放声音），再补上备课写好的话
+    assert all(b["type"] not in ("verdict", "feedback") for b in blocks(early))
+    assert blocks(late)[0]["type"] == "verdict" and blocks(late)[0]["verdict"] == "incorrect"
+    assert blocks(late)[1]["type"] == "text"
     agent = agent_of(app)
     # 先前那次作答保持当时的判断依据，不重判；之后的作答有核验依据，计入对外的答错次数
     assert [
@@ -497,8 +497,9 @@ async def test_a_checkpoint_found_wrong_after_it_was_shown_is_neither_graded_nor
         await app.state.container.tutor.plans.settle()
         answered = await send(client, {"type": "choice", "key": "a"})
         await start(client, body("s2", problem=PROBLEM_JSON))
-    feedback = blocks(answered)[0]
-    assert feedback["tone"] == "neutral" and "参考有冲突" in feedback["markdown"]
+    # 参考有冲突：不判对错，也不把“参考有冲突”这种内部状态说给学生（告诉的是 Agent）
+    assert all(b["type"] not in ("verdict", "feedback") for b in blocks(answered))
+    assert not any("参考有冲突" in b.get("markdown", "") for b in blocks(answered))
     agent = agent_of(app)
     assert [(e.verdict, e.objective) for e in agent.evidence] == [("unsure", False)]
     assert agent.selectable("p1") is None and agent.ledger.current == "p2"

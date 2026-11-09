@@ -98,4 +98,7 @@ abstract final class AppShapes {
     ShapeBorder shape, {
     BorderRadiusGeometry fallback = AppRadii.control,
   }) => shape is RoundedSuperellipseBorder ? shape.borderRadius : fallback;
+
+  static ShapeBorder withSide(ShapeBorder shape, BorderSide side) =>
+      shape is OutlinedBorder ? shape.copyWith(side: side) : shape;
 }

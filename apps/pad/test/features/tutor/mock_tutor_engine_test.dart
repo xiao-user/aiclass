@@ -74,6 +74,10 @@ void main() {
     expect(toVariant.phase, TutorPhase.variant);
     expect(toVariant.blocks.whereType<SummaryBlock>(), hasLength(1));
     expect(toVariant.blocks.whereType<VariantBlock>(), hasLength(1));
+    // 和网关一样：收尾的话是方法卡前面的文字块
+    final summaryAt = toVariant.blocks.indexWhere((b) => b is SummaryBlock);
+    final closing = toVariant.blocks[summaryAt - 1];
+    expect(closing, isA<TextBlock>());
 
     final done = engine.plan(number('200'));
     expect(done.phase, TutorPhase.completed);
@@ -84,6 +88,9 @@ void main() {
     expect(outcome.finalAnswer, isNotEmpty);
     expect(outcome.suggestedErrorCause, isNull, reason: '没有出错就不给错因');
     expect(outcome.diagnosis, isNull, reason: '没有出错就没有诊断');
+    // 讲完时的点评：就是学生在方法卡前面看到的那一句（ai-protocol.md 4.7 recap）
+    expect(outcome.recap, textOf(closing));
+    expect(outcome.recap, startsWith('这次你思路清楚'));
   });
 
   group('诊断（outcome.diagnosis，与网关一样从误解库来）', () {
@@ -119,6 +126,8 @@ void main() {
         ErrorCause.concept,
         reason: '脚本总结里的错因是 method，命中误解时用误解的类别',
       );
+      // 收尾的话点出那条误解（模拟服务按固定模板拼）
+      expect(outcome.recap, contains('把八折用在了进价上'));
     });
 
     test('答错但不是常见错误：不编造诊断，也不给细则', () {
@@ -130,6 +139,7 @@ void main() {
       expect(outcome.diagnosis, isNull);
       expect(outcome.focusSkill, isNull);
       expect(outcome.suggestedErrorCause, ErrorCause.method);
+      expect(outcome.recap, startsWith('这次你做出来了，中间绕了一下。'));
     });
 
     test('命中几条：取次数最多的，一样多取先出现的', () {
@@ -244,12 +254,14 @@ void main() {
         isNot(contains('stop')),
       );
       final fifth = engine.plan(choiceA);
+      // 对错标在作答上 + 针对这个错法的话（老师的话）+ 停下来的那句 + 三选一（和网关一样）
       expect(fifth.blocks.map((b) => b.runtimeType.toString()), [
-        'FeedbackBlock',
+        'VerdictBlock',
+        'TextBlock',
         'TextBlock',
         'QuestionBlock',
       ]);
-      expect(textOf(fifth.blocks[1]), contains('先停一下'));
+      expect(textOf(fifth.blocks[2]), contains('先停一下'));
       expect(fifth.awaiting.kind, AwaitingKind.choice);
       expect(keysOf(fifth), ['retry', 'explain', 'stop']);
       expect(
@@ -330,6 +342,7 @@ void main() {
       expect(outcome.wrongAttempts, 5);
       expect(outcome.finalAnswer, isNotEmpty);
       expect(outcome.variantOutcome, isNull);
+      expect(outcome.recap, isNull, reason: '没解出就没有收尾的话');
     });
 
     test('被打断的一轮不算：连续答错和询问都回到这一轮之前', () {
@@ -385,9 +398,13 @@ void main() {
       ..planStart()
       ..plan(choiceB);
     final plan = engine.plan(number('64'));
-    final feedback = plan.blocks.whereType<FeedbackBlock>().first;
-    expect(feedback.tone, FeedbackTone.corrective);
-    expect(feedback.markdown, contains('八折'));
+    // 错标在作答上（放轻的那一声），针对性的话是老师的话，不是反馈卡片
+    expect(
+      (plan.blocks.first as VerdictBlock).verdict,
+      AnswerVerdict.incorrect,
+    );
+    expect(plan.blocks.whereType<FeedbackBlock>(), isEmpty);
+    expect(plan.blocks.whereType<TextBlock>().first.markdown, contains('八折'));
     expect(plan.awaiting.kind, AwaitingKind.number);
   });
 
@@ -400,7 +417,7 @@ void main() {
     expect(first.hint.available, isFalse);
 
     final locked = engine.plan(hint);
-    expect(locked.blocks.single, isA<FeedbackBlock>());
+    expect(locked.blocks.single, isA<TextBlock>()); // 程序写的固定话：老师的话
 
     engine.plan(choiceA); // 尝试一次（答错）
     final second = engine.plan(hint);
@@ -416,7 +433,7 @@ void main() {
     final engine = engineFor('demo-discount')
       ..planStart()
       ..plan(hint);
-    expect(engine.plan(hint).blocks.single, isA<FeedbackBlock>());
+    expect(engine.plan(hint).blocks.single, isA<TextBlock>());
     clock.advance(const Duration(seconds: 61));
     expect(engine.plan(hint).blocks.single, isA<HintBlock>());
   });

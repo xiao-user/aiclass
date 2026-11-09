@@ -42,7 +42,7 @@ class AppBookCover extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: context.textStyles.displaySmall?.copyWith(
+              style: context.textStyles.headlineSmall?.copyWith(
                 color: color.foreground,
                 fontWeight: FontWeight.w500,
               ),

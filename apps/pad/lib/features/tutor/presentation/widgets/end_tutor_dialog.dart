@@ -19,7 +19,6 @@ Future<bool> confirmEndTutor(BuildContext context) async {
         ),
         AppButton.primary(
           label: l10n.tutorKeepGoing,
-          size: AppButtonSize.medium,
           onPressed: () => Navigator.pop(context, false),
         ),
       ],

@@ -588,7 +588,7 @@ void main() {
   });
 
   group('AppFab', () {
-    testWidgets('extended：图标 + 文字，高 56，品牌蓝；large 80 见方；small 48 见方', (
+    testWidgets('extended 默认 M 48，品牌蓝；large L 56；small S 40 触控补足 48', (
       tester,
     ) async {
       var taps = 0;
@@ -618,7 +618,10 @@ void main() {
           ],
         ),
       );
-      expect(tester.getSize(find.byKey(const Key('extended'))).height, 56);
+      expect(
+        tester.getSize(find.byKey(const Key('extended'))).height,
+        AppSizes.buttonMedium,
+      );
       expect(
         tester.getSize(find.byKey(const Key('large'))),
         const Size.square(AppSizes.fabLarge),
@@ -680,7 +683,7 @@ void main() {
 
     for (final brightness in Brightness.values) {
       testWidgets(
-        'quiet：图标 + 文字，高 56，浅品牌底 + 品牌色字，带阴影，不抢主按钮（${brightness.name}）',
+        'quiet：图标 + 文字，默认 M 48，浅品牌底 + 品牌色字，带阴影，不抢主按钮（${brightness.name}）',
         (tester) async {
           var taps = 0;
           await pumpPage(
@@ -713,7 +716,7 @@ void main() {
             theme.extension<AppColors>()!,
           );
           final quiet = find.byKey(const Key('quiet'));
-          expect(tester.getSize(quiet).height, 56);
+          expect(tester.getSize(quiet).height, AppSizes.buttonMedium);
           final shape = shapeOf(tester, quiet);
           expect(shape.color, tone.container, reason: '浅底，不是实心的品牌蓝');
           expect(

@@ -24,14 +24,20 @@ void main() {
     // 旧版本写下的样子：JSON 里没有 diagnosis 这个键
     final legacy = entry.toJson()
       ..remove('diagnosis')
+      ..remove('tutorRecap')
       ..remove('explanationNote')
       ..remove('explanationImagePaths');
     await AppDatabase.mistakes.record(entry.id).put(database.db, legacy);
     final old = await repository.getById(entry.id);
     expect(old, entry);
     expect(old!.diagnosis, isNull);
+    expect(old.tutorRecap, isNull);
     expect(old.explanationNote, isNull);
     expect(old.explanationImagePaths, isEmpty);
+
+    // 讲完时的点评（2026-11-05）：同样是可空的新字段
+    await repository.save(entry.copyWith(tutorRecap: '最后选对了 C。'));
+    expect((await repository.getById(entry.id))!.tutorRecap, '最后选对了 C。');
 
     await repository.save(entry.copyWith(diagnosis: '把八折用在了进价上'));
     expect((await repository.getById(entry.id))!.diagnosis, '把八折用在了进价上');

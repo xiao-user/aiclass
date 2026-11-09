@@ -21,5 +21,9 @@ void main() {
             .padLeft(6, '0');
     expect(html, contains('--ink: #$darkInk;'));
     expect(html, contains('{{CONTENT}}'), reason: '主题映射不改 AI 内容插槽');
+    expect(html, contains('--body-size: ${AppFontSizes.readingBody}px;'));
+    expect(html, contains('--label-size: ${AppFontSizes.labelLarge}px;'));
+    expect(html, isNot(contains('{{BODY_FONT_SIZE}}')));
+    expect(html, isNot(contains('{{PAGE_TITLE_SIZE}}')));
   });
 }

@@ -15,7 +15,7 @@ abstract final class AppSizes {
   /// 任何可点元素的最小触控区域。
   static const double minTouchTarget = 48;
 
-  /// 按钮高度：主按钮和并列按钮 / 弹窗与工具栏 / 紧凑卡片里（触控区域仍补足到 48）。
+  /// 按钮高度：L / M（默认）/ S；所有外观与图标按钮共用，触控区域至少 48。
   static const double buttonLarge = 56;
   static const double buttonMedium = 48;
   static const double buttonSmall = 40;
@@ -26,8 +26,8 @@ abstract final class AppSizes {
 
   static const double chipHeight = 40;
 
-  /// 侧边栏顶部的大号拍题按钮（侧边栏宽 96，两边各留 8）。
-  static const double fabLarge = 80;
+  /// 悬浮图标按钮的大号尺寸，沿用 L。
+  static const double fabLarge = buttonLarge;
 
   /// 护眼休息的倒计时圆环。
   static const double countdownRing = 120;
@@ -67,8 +67,8 @@ abstract final class AppSizes {
   static const double optionTileMinWidth = 150;
 
   /// Figma 带练输入与作答模块。
-  static const double tutorQuickActionHeight = 40;
-  static const double tutorComposerActionWidth = 72;
+  static const double tutorQuickActionHeight = buttonMedium;
+  static const double tutorComposerActionWidth = buttonMedium;
   static const double tutorOptionHeight = 64;
   static const double tutorOptionDepth = 6;
   static const double tutorGlowCanvasWidth = 1280;
@@ -139,8 +139,8 @@ abstract final class AppSizes {
   /// 每件工具的触控宽度（高是整条浮条）。
   static const double toolTrayToolWidth = 56;
 
-  /// 托盘里圆形图标按钮的视觉直径（触控区域补足到 [minTouchTarget]）。
-  static const double toolTrayButton = 40;
+  /// 托盘里圆形图标按钮的默认 M 直径。
+  static const double toolTrayButton = buttonMedium;
 
   /// 共用弥散背景最大解码宽度，避免大屏上无意义放大解码。
   static const int hubBackdropDecodeMax = 1920;

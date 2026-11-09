@@ -132,11 +132,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
           onPressed: () => Navigator.pop(context),
           label: l10n.commonCancel,
         ),
-        AppButton.primary(
-          size: AppButtonSize.medium,
-          onPressed: _save,
-          label: l10n.commonSave,
-        ),
+        AppButton.primary(onPressed: _save, label: l10n.commonSave),
       ],
     );
   }

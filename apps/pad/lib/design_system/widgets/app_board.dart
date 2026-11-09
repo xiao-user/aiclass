@@ -148,9 +148,10 @@ class AppBoardLine extends StatelessWidget {
       height: manuscript ? 1.9 : null,
     );
     // 公式只比正文稍大，保持常规字重；高亮只改颜色，避免讲到某行时字号跳动。
-    final formulaStyle =
-        (quiet ? context.textStyles.titleLarge : context.textStyles.titleMedium)
-            ?.copyWith(fontWeight: FontWeight.w400);
+    final formulaStyle = context.textStyles.bodyLarge?.copyWith(
+      fontSize: quiet ? AppFontSizes.readingFormula : AppFontSizes.readingBody,
+      fontWeight: FontWeight.w400,
+    );
     final body = formula
         ? MathLine(content, style: formulaStyle)
         : MathText(content, style: style);

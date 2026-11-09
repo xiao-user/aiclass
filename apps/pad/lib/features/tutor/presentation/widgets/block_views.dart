@@ -80,6 +80,8 @@ class TutorBlockView extends StatelessWidget {
       final NextStepBlock b => _NextStepView(block: b),
       // 板书的一拍只由板书讲解页收，不进讲题的对话
       BeatBlock() => const SizedBox.shrink(),
+      // 对错标记画在学生那条作答上（dialogue_view.dart），不在老师的回复里占位置
+      VerdictBlock() => const SizedBox.shrink(),
       UnsupportedBlock() => Text(
         context.l10n.tutorUnsupportedBlock,
         style: context.textStyles.bodyMedium?.copyWith(

@@ -8,11 +8,10 @@ import '../hub/hub_block_scope.dart';
 import '../motion/press_depth.dart';
 import '../tokens.dart';
 
-/// 按钮外观：实心 / 浅底（tonal）/ 纯文字。没有描边按钮（03 第 2.7 节）：
-/// 并列的备选用浅底，更轻的用纯文字。
-enum AppButtonKind { filled, tonal, text }
+/// 按钮外观：实心 / 浅底（tonal）/ 描边 / 纯文字。
+enum AppButtonKind { filled, tonal, outlined, text }
 
-/// 按钮尺寸：主按钮和并列按钮 56 / 弹窗与工具栏 48 / 紧凑卡片里 40。
+/// 按钮尺寸：S 40 / M 48（默认）/ L 56；外观与尺寸独立。
 /// 40 高的按钮触控区域仍会补足到 48（见 [AppTouchTarget]）。
 enum AppButtonSize {
   large(AppSizes.buttonLarge, AppSpacing.xl, AppIconSizes.m),
@@ -75,7 +74,8 @@ abstract final class AppButtonStyles {
     if (onColor && kind == AppButtonKind.filled) {
       return (AppPalette.paperWhite, colors.brandFill);
     }
-    if (coloredSurface && kind == AppButtonKind.tonal) {
+    if (coloredSurface &&
+        (kind == AppButtonKind.tonal || kind == AppButtonKind.outlined)) {
       return (HubPalette.glassFill, HubPalette.onHub);
     }
     final t = AppToneColors.resolve(tone, scheme, colors);
@@ -85,8 +85,8 @@ abstract final class AppButtonStyles {
         t.onSolid ?? AppPalette.paperWhite,
       ),
       AppButtonKind.tonal => (t.container, colors.brandFill),
-      AppButtonKind.text => (
-        null,
+      AppButtonKind.outlined || AppButtonKind.text => (
+        kind == AppButtonKind.outlined ? scheme.surfaceContainerLowest : null,
         switch (tone) {
           // 品牌按钮前景使用主题天蓝，遵循用户指定的视觉。
           AppTone.brand => colors.brandFill,
@@ -167,17 +167,34 @@ abstract final class AppButtonStyles {
       coloredSurface: coloredSurface,
     );
     final fColors = forui.colors;
+    final toneColors = AppToneColors.resolve(tone, scheme, colors);
     final disabledFg = disabledForeground(scheme);
     final disabledBg = disabledBackground(scheme);
 
     // 按下 / 悬停时的底色：实心和浅底沿用 forui 的"明暗微调"，文字用一层极浅的中性底
     final Color pressed = switch (kind) {
       AppButtonKind.filled || AppButtonKind.tonal => fColors.hover(background!),
+      AppButtonKind.outlined => scheme.surfaceContainer,
       AppButtonKind.text => foreground.withValues(alpha: 0.08),
     };
 
+    final side = kind == AppButtonKind.outlined && !coloredSurface
+        ? BorderSide(
+            color: tone == AppTone.brand || tone == AppTone.neutral
+                ? scheme.outlineVariant
+                : toneColors.accent,
+            width: AppSizes.borderStrong,
+          )
+        : BorderSide.none;
+    final idleShape = AppShapes.withSide(shape, side);
+    final disabledShape = AppShapes.withSide(
+      shape,
+      kind == AppButtonKind.outlined && !coloredSurface
+          ? BorderSide(color: disabledBg)
+          : BorderSide.none,
+    );
     final decoration = _Decoration.from(
-      ShapeDecoration(color: background, shape: shape, shadows: shadows),
+      ShapeDecoration(color: background, shape: idleShape, shadows: shadows),
       variants: {
         [FTappableVariant.hovered, FTappableVariant.pressed]:
             DecorationDelta.shapeDelta(color: pressed),
@@ -186,7 +203,7 @@ abstract final class AppButtonStyles {
             AppButtonKind.filled || AppButtonKind.tonal => disabledBg,
             _ => null,
           },
-          shape: shape,
+          shape: disabledShape,
         ),
       },
     );
@@ -271,7 +288,10 @@ class AppTouchTarget extends StatelessWidget {
       onTap: onTap,
       excludeFromSemantics: true,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSizes.minTouchTarget),
+        constraints: const BoxConstraints(
+          minWidth: AppSizes.minTouchTarget,
+          minHeight: AppSizes.minTouchTarget,
+        ),
         child: Center(widthFactor: 1, heightFactor: 1, child: child),
       ),
     );
@@ -283,7 +303,8 @@ void _noop() {}
 /// 统一的按钮。页面里不直接使用 forui 或 Material 的按钮。
 ///
 /// - [AppButton.primary]：这一屏最重要的一个动作（一屏只有一个）
-/// - [AppButton.secondary]：次要但常用的动作，也是与主按钮并列的备选（没有描边按钮）
+/// - [AppButton.secondary]：次要但常用的动作
+/// - [AppButton.outline]：与主按钮并列的备选
 /// - [AppButton.text]：取消、查看全部等轻量操作
 /// - [AppButton.danger]：不可恢复操作的确认（删除、清空）
 /// - [AppButton.tonal]：需要语义色的选择（复习自评、提示按钮）
@@ -299,7 +320,7 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.kind = AppButtonKind.filled,
     this.tone = AppTone.brand,
-    this.size,
+    this.size = AppButtonSize.medium,
     this.expand = false,
     this.loading = false,
     this.onColor = false,
@@ -311,7 +332,7 @@ class AppButton extends StatelessWidget {
     Widget? child,
     required VoidCallback? onPressed,
     IconData? icon,
-    AppButtonSize? size,
+    AppButtonSize size = AppButtonSize.medium,
     bool expand = false,
     bool loading = false,
     bool onColor = false,
@@ -333,7 +354,7 @@ class AppButton extends StatelessWidget {
     Widget? child,
     required VoidCallback? onPressed,
     IconData? icon,
-    AppButtonSize? size,
+    AppButtonSize size = AppButtonSize.medium,
     bool expand = false,
     bool loading = false,
   }) : this(
@@ -348,6 +369,27 @@ class AppButton extends StatelessWidget {
          loading: loading,
        );
 
+  const AppButton.outline({
+    Key? key,
+    String? label,
+    Widget? child,
+    required VoidCallback? onPressed,
+    IconData? icon,
+    AppButtonSize size = AppButtonSize.medium,
+    bool expand = false,
+    bool loading = false,
+  }) : this(
+         key: key,
+         label: label,
+         child: child,
+         onPressed: onPressed,
+         icon: icon,
+         kind: AppButtonKind.outlined,
+         size: size,
+         expand: expand,
+         loading: loading,
+       );
+
   const AppButton.text({
     Key? key,
     String? label,
@@ -355,7 +397,7 @@ class AppButton extends StatelessWidget {
     required VoidCallback? onPressed,
     IconData? icon,
     AppTone tone = AppTone.brand,
-    AppButtonSize? size,
+    AppButtonSize size = AppButtonSize.medium,
     bool expand = false,
     bool loading = false,
   }) : this(
@@ -378,7 +420,7 @@ class AppButton extends StatelessWidget {
     required VoidCallback? onPressed,
     IconData? icon,
     AppButtonKind kind = AppButtonKind.filled,
-    AppButtonSize? size,
+    AppButtonSize size = AppButtonSize.medium,
     bool expand = false,
     bool loading = false,
   }) : this(
@@ -401,7 +443,7 @@ class AppButton extends StatelessWidget {
     required VoidCallback? onPressed,
     required AppTone tone,
     IconData? icon,
-    AppButtonSize? size,
+    AppButtonSize size = AppButtonSize.medium,
     bool expand = false,
     bool loading = false,
   }) : this(
@@ -424,8 +466,8 @@ class AppButton extends StatelessWidget {
   final AppButtonKind kind;
   final AppTone tone;
 
-  /// 默认：文字按钮 48，其余 56。
-  final AppButtonSize? size;
+  /// 所有外观默认 M。
+  final AppButtonSize size;
   final bool expand;
   final bool loading;
 
@@ -434,11 +476,6 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size =
-        this.size ??
-        (kind == AppButtonKind.text
-            ? AppButtonSize.medium
-            : AppButtonSize.large);
     final style = AppButtonStyles.of(
       context,
       kind: kind,
@@ -494,7 +531,7 @@ class AppButton extends StatelessWidget {
       onTap: loading ? null : onPressed,
       child: guarded,
     );
-    // 实心和浅底按钮有"底边"，按下时下沉、松手弹回（有分量的按压）
+    // 实心、浅底和描边按钮有"底边"，按下时下沉、松手弹回（有分量的按压）
     final (background, _) = AppButtonStyles.colorsOf(
       scheme: Theme.of(context).colorScheme,
       colors: Theme.of(context).extension<AppColors>()!,
@@ -506,10 +543,12 @@ class AppButton extends StatelessWidget {
     final chunky = kind != AppButtonKind.text;
     final pressable = chunky && background != null
         ? PressDepth(
-            enabled: onPressed != null,
+            enabled: onPressed != null && !loading,
             shape: AppShapes.button,
             edgeColor: onColor
                 ? edgeOf(background)
+                : kind == AppButtonKind.outlined
+                ? context.colors.outlineVariant
                 : kind == AppButtonKind.filled
                 ? context.tone(tone).edge ?? edgeOf(background)
                 : edgeOf(background),
@@ -525,17 +564,6 @@ class AppButton extends StatelessWidget {
 /// 图标按钮外观：普通 / 浅底 / 实心 / 深色取景界面上的半透明底。
 enum AppIconButtonKind { standard, tonal, filled, overlay, paper }
 
-/// 图标按钮尺寸：48 / 56（图标都是 24，只是触控区域和视觉分量更大）。
-enum AppIconButtonSize {
-  regular(AppSizes.buttonMedium, AppIconSizes.m),
-  large(AppSizes.buttonLarge, AppIconSizes.m);
-
-  const AppIconButtonSize(this.box, this.icon);
-
-  final double box;
-  final double icon;
-}
-
 /// 统一的图标按钮。[tooltip] 必填：读屏软件靠它朗读，长按 / 悬停也会显示。
 class AppIconButton extends StatelessWidget {
   const AppIconButton({
@@ -546,7 +574,7 @@ class AppIconButton extends StatelessWidget {
     this.selectedIcon,
     this.selected = false,
     this.kind = AppIconButtonKind.standard,
-    this.size = AppIconButtonSize.regular,
+    this.size = AppButtonSize.medium,
   });
 
   final IconData icon;
@@ -557,7 +585,7 @@ class AppIconButton extends StatelessWidget {
   final IconData? selectedIcon;
   final bool selected;
   final AppIconButtonKind kind;
-  final AppIconButtonSize size;
+  final AppButtonSize size;
 
   @override
   Widget build(BuildContext context) {
@@ -614,7 +642,7 @@ class AppIconButton extends StatelessWidget {
         : fColors.hover(background);
 
     final iconStyle = _Icon.from(
-      IconThemeData(color: foreground, size: size.icon),
+      IconThemeData(color: foreground, size: size.iconSize),
       variants: {
         [FTappableVariant.disabled]: IconThemeDataDelta.delta(
           color: disabledForeground,
@@ -637,31 +665,38 @@ class AppIconButton extends StatelessWidget {
         iconStyle: iconStyle,
         circularProgressStyle: _Progress.all(
           FCircularProgressStyle(
-            iconStyle: IconThemeData(color: foreground, size: size.icon),
+            iconStyle: IconThemeData(color: foreground, size: size.iconSize),
           ),
         ),
       ),
       iconContentStyle: FButtonIconContentStyle(
         iconStyle: iconStyle,
-        constraints: BoxConstraints.tightFor(width: size.box, height: size.box),
-        padding: EdgeInsets.all((size.box - size.icon) / 2),
+        constraints: BoxConstraints.tightFor(
+          width: size.height,
+          height: size.height,
+        ),
+        padding: EdgeInsets.all((size.height - size.iconSize) / 2),
       ),
       tappableStyle: context.theme.style.tappableStyle,
       focusedOutlineStyle: FFocusedOutlineStyle(
         color: scheme.primary,
-        borderRadius: BorderRadius.circular(size.box),
+        borderRadius: BorderRadius.circular(size.height),
       ),
     );
 
     final shown = selected && selectedIcon != null ? selectedIcon! : icon;
-    return FTooltip(
-      tipBuilder: (context, _) => Text(tooltip),
-      child: FButton.icon(
-        style: style,
-        onPress: onPressed,
-        semanticsLabel: tooltip,
-        semanticsTooltip: tooltip,
-        child: Icon(shown),
+    return AppTouchTarget(
+      visualHeight: size.height,
+      onTap: onPressed,
+      child: FTooltip(
+        tipBuilder: (context, _) => Text(tooltip),
+        child: FButton.icon(
+          style: style,
+          onPress: onPressed,
+          semanticsLabel: tooltip,
+          semanticsTooltip: tooltip,
+          child: Icon(shown),
+        ),
       ),
     );
   }

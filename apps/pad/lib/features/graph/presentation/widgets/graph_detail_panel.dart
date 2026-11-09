@@ -117,7 +117,6 @@ class GraphDetailPanel extends ConsumerWidget {
       children: [
         AppButton.primary(
           onColor: true,
-          size: AppButtonSize.medium,
           expand: true,
           icon: AppIcons.practice,
           label: weak == null
@@ -127,7 +126,6 @@ class GraphDetailPanel extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.s),
         AppButton.primary(
-          size: AppButtonSize.medium,
           expand: true,
           label: l10n.graphPanelOpenChapter,
           onPressed: () => context.push(AppRoutes.practiceKp(point.id)),

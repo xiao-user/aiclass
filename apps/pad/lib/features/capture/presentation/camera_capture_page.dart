@@ -1221,7 +1221,7 @@ class _ShutterBar extends StatelessWidget {
             AppIconButton(
               key: galleryKey,
               kind: AppIconButtonKind.overlay,
-              size: AppIconButtonSize.large,
+              size: AppButtonSize.large,
               tooltip: l10n.captureFromGallery,
               onPressed: onGallery,
               icon: AppIcons.gallery,
@@ -1253,7 +1253,7 @@ class _ShutterBar extends StatelessWidget {
             ),
             AppIconButton(
               kind: AppIconButtonKind.overlay,
-              size: AppIconButtonSize.large,
+              size: AppButtonSize.large,
               tooltip: l10n.captureTorch,
               selected: torchOn,
               onPressed: onTorch,
@@ -1326,7 +1326,7 @@ class _Placeholder extends StatelessWidget {
               ),
               if (onSample != null) ...[
                 const SizedBox(height: AppSpacing.m),
-                AppButton.secondary(
+                AppButton.outline(
                   onPressed: onSample,
                   icon: AppIcons.ai,
                   label: l10n.captureUseSample,

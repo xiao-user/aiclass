@@ -35,6 +35,13 @@ class ProblemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final scrollWhole =
+        maxHeight != null &&
+        maxHeight! <
+            context.scaled(AppSizes.minTouchTarget * 2) +
+                AppInsets.card.vertical +
+                AppSpacing.s * 2 +
+                AppSizes.pressDepth;
     final view = ProblemView(
       problem: problem,
       showImage: !collapsed,
@@ -58,7 +65,7 @@ class ProblemCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.s),
-        if (maxHeight == null)
+        if (maxHeight == null || scrollWhole)
           view
         else
           Flexible(child: SingleChildScrollView(child: view)),
@@ -79,7 +86,7 @@ class ProblemCard extends StatelessWidget {
         ? card
         : ConstrainedBox(
             constraints: BoxConstraints(maxHeight: limit),
-            child: card,
+            child: scrollWhole ? SingleChildScrollView(child: card) : card,
           );
   }
 }

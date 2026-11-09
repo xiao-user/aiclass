@@ -160,12 +160,14 @@ class AppTrayButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.loading = false,
+    this.size = AppButtonSize.medium,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
   final bool loading;
+  final AppButtonSize size;
 
   @override
   Widget build(BuildContext context) {
@@ -178,7 +180,9 @@ class AppTrayButton extends StatelessWidget {
       builder: (context, variants, _) {
         final pressed = variants.contains(FTappableVariant.pressed);
         return SizedBox.square(
-          dimension: AppSizes.minTouchTarget,
+          dimension: size.height < AppSizes.minTouchTarget
+              ? AppSizes.minTouchTarget
+              : size.height,
           child: Center(
             child: DecoratedBox(
               decoration: ShapeDecoration(
@@ -192,7 +196,7 @@ class AppTrayButton extends StatelessWidget {
                 ),
               ),
               child: SizedBox.square(
-                dimension: AppSizes.toolTrayButton,
+                dimension: size.height,
                 child: loading
                     ? Center(
                         child: SizedBox.square(

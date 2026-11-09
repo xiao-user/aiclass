@@ -182,7 +182,6 @@ class SkillDetailPanel extends ConsumerWidget {
         // 主按钮练这个细则（题库按细则打了标：先练标着它的题，不够用这一章的题补）；次按钮是整章
         AppButton.primary(
           onColor: true,
-          size: AppButtonSize.medium,
           expand: true,
           icon: AppIcons.practice,
           label: l10n.graphSkillPractice,
@@ -198,7 +197,6 @@ class SkillDetailPanel extends ConsumerWidget {
           children: [
             Expanded(
               child: AppButton.primary(
-                size: AppButtonSize.medium,
                 expand: true,
                 label: l10n.graphSkillPracticeChapter,
                 onPressed: () => startKpPractice(context, ref, skill.kpId),
@@ -207,7 +205,6 @@ class SkillDetailPanel extends ConsumerWidget {
             const SizedBox(width: AppSpacing.s),
             Expanded(
               child: AppButton.primary(
-                size: AppButtonSize.medium,
                 expand: true,
                 label: l10n.graphPanelOpenChapter,
                 onPressed: () => context.push(AppRoutes.practiceKp(skill.kpId)),

@@ -7,6 +7,16 @@ import 'app_theme.dart';
 abstract final class AppWebTheme {
   static String apply(String template) {
     var html = template;
+    final typography = AppTheme.light().textTheme;
+    for (final entry in {
+      'BODY_FONT_SIZE': typography.bodyLarge!.fontSize!,
+      'LABEL_FONT_SIZE': typography.labelLarge!.fontSize!,
+      'PAGE_TITLE_SIZE': typography.headlineSmall!.fontSize!,
+      'SECTION_TITLE_SIZE': typography.titleLarge!.fontSize!,
+      'CONTENT_TITLE_SIZE': typography.titleMedium!.fontSize!,
+    }.entries) {
+      html = html.replaceAll('{{${entry.key}}}', '${entry.value}px');
+    }
     for (final dark in [false, true]) {
       final theme = dark ? AppTheme.dark() : AppTheme.light();
       final scheme = theme.colorScheme;
