@@ -28,6 +28,14 @@ abstract class Problem with _$Problem {
 
     /// 是否命中题库。命中时网关以题库标准答案为准来讲解。
     @Default(false) bool bankHit,
+
+    /// 练习题池里 AI 出的题是 [ProblemOrigin.ai]（题卡上显示「AI 生成」）；题库题、识别的题是 bank。
+    @JsonKey(unknownEnumValue: ProblemOrigin.bank)
+    @Default(ProblemOrigin.bank)
+    ProblemOrigin origin,
+
+    /// AI 题是 "verified"（网关独立核验过）；题库题没有。客户端暂不显示。
+    String? answerStatus,
   }) = _Problem;
 
   factory Problem.fromJson(Map<String, dynamic> json) =>

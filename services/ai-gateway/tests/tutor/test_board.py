@@ -2,6 +2,7 @@
 
 import pytest
 
+from aigateway.protocol.problem import Problem
 from aigateway.tutor.board import (
     MAX_ACTS,
     MAX_BEATS,
@@ -13,6 +14,7 @@ from aigateway.tutor.board import (
     Verified,
     equality_problem,
 )
+from aigateway.tutor.quotes import ProblemQuotes
 
 SHIRT = Verified(numbers=(160.0,))
 ABS = Verified(letters=frozenset({"b"}))
@@ -357,3 +359,88 @@ def test_an_answer_that_cannot_be_checked_is_not_compared():
 def test_conclusions_written_as_roots_are_not_compared():
     board = Board(verified=SHIRT)
     assert board.admit(beat("所以答案是 $\\sqrt{2}$。", card("c9", "result"))).beat is not None
+
+
+# ---------------------------------------------------------------- 题目上的标注（mark）
+
+DISCOUNT_QUOTES = ProblemQuotes(
+    Problem.model_validate(
+        {
+            "id": "p",
+            "stem": "某商店将进价为 80 元的商品按标价的八折出售，仍可获利 $20\\%$。求该商品的标价是多少元？",
+        }
+    )
+)
+CHOICE_QUOTES = ProblemQuotes(
+    Problem.model_validate(
+        {
+            "id": "q",
+            "type": "choice",
+            "stem": "下列各数中，绝对值最小的数是（　　）",
+            "options": [{"key": "a", "text": "-5"}, {"key": "b", "text": "$\\frac{1}{2}$"}],
+        }
+    )
+)
+
+
+def test_a_mark_on_the_problem_comes_out_in_the_problems_own_words():
+    board = Board(quotes=DISCOUNT_QUOTES)
+    result = board.admit(
+        beat(
+            "进价是 80 元，按八折卖。",
+            {"do": "mark", "at": 2, "quote": "进价为80元"},
+            {"do": "mark", "at": 8, "quote": "八折出售"},
+        )
+    )
+    assert result.beat["acts"] == [
+        {"do": "mark", "at": 2, "quote": "进价为 80 元"},
+        {"do": "mark", "at": 8, "quote": "八折出售"},
+    ]
+    assert result.notes == ()
+
+
+def test_a_mark_in_an_option_keeps_the_option_key():
+    result = Board(quotes=CHOICE_QUOTES).admit(
+        beat("看选项 B。", {"do": "mark", "at": 3, "quote": "\\frac{1}{2}", "option": "B"})
+    )
+    assert result.beat["acts"] == [
+        {"do": "mark", "at": 3, "quote": "$\\frac{1}{2}$", "option": "b"}
+    ]
+
+
+def test_a_mark_that_is_not_in_the_problem_once_is_dropped_but_the_beat_stays():
+    board = Board(quotes=DISCOUNT_QUOTES)
+    result = board.admit(
+        beat(
+            "先看标价。",
+            card(),
+            {"do": "mark", "quote": "标价"},  # 出现了两次
+            {"do": "mark", "quote": "进价为 90 元"},  # 题目里没有
+        )
+    )
+    assert [a["do"] for a in result.beat["acts"]] == ["card"]
+    assert len(result.notes) == 2 and all("exactly once" in note for note in result.notes)
+
+
+def test_a_mark_without_a_problem_or_a_quote_is_dropped():
+    assert (
+        "without a problem"
+        in Board().admit(beat("先看题目。", {"do": "mark", "quote": "标价"})).notes[0]
+    )
+    empty = Board(quotes=DISCOUNT_QUOTES).admit(beat("先看题目。", {"do": "mark"}))
+    assert empty.beat["acts"] == [] and "no quote" in empty.notes[0]
+
+
+def test_a_marked_quote_is_not_checked_as_a_conclusion():
+    # 结论卡里标出题目里的 80，不拿它去和核验过的答案（100）比
+    board = Board(verified=Verified(numbers=(100.0,)), quotes=DISCOUNT_QUOTES)
+    result = board.admit(
+        beat(
+            "所以标价是 100 元。",
+            card("c9", "result"),
+            write("l9", "标价是 100 元", "text"),
+            {"do": "mark", "quote": "进价为 80 元"},
+        )
+    )
+    assert result.beat is not None and board.confirmed
+    assert result.beat["acts"][-1] == {"do": "mark", "at": 0, "quote": "进价为 80 元"}

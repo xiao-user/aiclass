@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from .base import Grade, ProblemType, Subject, Wire
 
 
@@ -30,6 +32,10 @@ class Problem(Wire):
     knowledge_point_ids: list[str] = []
     image_path: str | None = None
     bank_hit: bool = False
+    # 只有练习题池里 AI 出的题带（ai-protocol.md 4.11「AI 补的题」）："ai" 和 "verified"（网关独立核验过）。
+    # 题库题、识别的题都不带，客户端读成题库、没有核验状态
+    origin: Literal["bank", "ai"] | None = None
+    answer_status: Literal["verified", "corroborated", "reference"] | None = None
 
 
 class Region(Wire):

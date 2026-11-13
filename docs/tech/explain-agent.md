@@ -1,5 +1,7 @@
 # 板书讲解：技术设计
 
+> **2026-11-10：三区布局 + 设备端语音 + 题目协同标注。** 新动作 `mark`（题目上的一段原话，网关 `tutor/quotes.py` 核对只出现一次并换成原样写法）；指令改成讲条件时标原话、不再抄 `given` 卡；客户端整句字幕按讲到的位置变色、用系统语音合成念（iOS AVSpeechSynthesizer / 安卓 TextToSpeech，App 内的原生通道 `aiclass/speech`，不加第三方包），语音进度当时钟。产品见 [explain.md](../product/features/explain.md)「页面」「字幕」「语音讲解」「题目协同标注」。
+>
 > **2026-11-04：题目旁直接看板书，一对一完成不再是前置条件。** 复用现有 TutorAgent、PlanService 和 harness：新题用 `POST /v1/tutor/sessions` 的 `mode=explain` 直接运行板书命令，不发一对一开场；已有会话用 `show_explanation`。新题观看不创建本地一对一历史或学习结果；未完成会话的板书暴露进入已有 HelpHistory。产品见 [features/explain.md](../product/features/explain.md)，协议见 [ai-protocol.md](ai-protocol.md) 4.13。
 
 ## 1. 和带练、答疑的差别决定了什么
@@ -25,6 +27,7 @@ protocol/blocks.py     + BoardAct、BeatBlock（beat 块）
 protocol/base.py       + TutorCommand.show_explanation
 tutor/board.py         板的状态机（纯函数，不碰模型）：卡片 / 行 / 动作的校验，一拍能不能收，
                        公式行和话里的数字核对，结论核对
+tutor/quotes.py        题目原话的查找（纯函数）：`mark` 的原话在题干 / 选项里找，只认一处，换成原样写法
 tutor/explain.py       技能 explain.script（输入、输出、指令）、讲解的运行（边读边收）、降级的拍
 tutor/solution_check.py + 两个小函数（有没有自我纠正、结论是不是和核验值冲突），同类题检查共用
 tutor/agent.py         _turn 里分发 show_explanation → _explain；检查点存拍
@@ -56,7 +59,8 @@ show_explanation
 - **输出**（字段顺序就是模型写的顺序）：`beats[]`，每一项 `{say, acts[]}`；动作的写法同协议 4.13。
 - **指令的要点**（写在技能里，不在业务代码里直接调模型）：
   1. 你在黑板前一边讲一边写。**照给你的解法讲，不要另找方法，不要在讲解里重新算；每个数都出自给你的材料**。
-  2. 版面：先一张 `given` 卡，把已知和要求整理成 2～4 行；有方法名 / 关键想法就一张 `method` 卡；每个主要步骤一张 `step` 卡（2～5 行）；最后一张 `result` 卡写结论。
+  2. 版面：题目就在板的左边，**讲到条件、数字、问句时用 `mark` 在题目上标原话**（照抄，能在题目里唯一找到，短的数字带上前后的字；选项里的加 `option`），不再把已知抄成 `given` 卡（要把条件翻译成式子时才写）；有方法名 / 关键想法就一张 `method` 卡；每个主要步骤一张 `step` 卡（2～5 行）；最后一张 `result` 卡写结论。
+  2′. `say` 会被念出来：像说话一样写，公式短一点。
   3. 话和板同步：说到哪一行，那一拍里就写它 / 亮它，`at` 写成话里对应的那个字的位置；一拍只讲一件事，`say` 50 个字以内。
   4. 不改口：讲解里不出现“不对”“重新算”“等等”“请以……为准”；不向学生提问（这里不是练习）。
   5. 学生暴露过的误解：用**一拍**点出常见的错法，不批评，不说“你刚才错了”。
@@ -72,6 +76,7 @@ show_explanation
 | **数字**：公式行的、话里 `$…$` 公式的**纯数字连等式**（`80\times0.8=64=64`）每一段必须相等（小数按位数容忍四舍五入；含字母、单位、`\approx` 的不判）。**不对就丢整拍** | 讲多细、先后顺序、强调哪里 |
 | **结论**：话里或行里的结论句（“所以 / 答案 / 因此 / 故选……”）写的数或选项字母和核验值都对不上 → **丢整拍**。板结束时如果没有一拍带着对得上的结论，**程序补一拍**：话是“所以答案是：{最终答案}。”，`result` 卡一行，圈起来。核验值是空的（文字答案）不判，也不补 | 要不要点出学生的误解、点在哪一拍 |
 | **干净**：话和行里没有自我纠正的话（沿用同类题检查的同一条正则）；话的末尾不留悬着的问句（学生在这里不作答；“为什么？因为……”自问自答的不算）；过内容审核（`KeywordModeration`） | 话怎么说 |
+| **题目标注**（`quotes.py`）：`mark` 的原话按“去空白、NFKC 全半角统一、去掉 `$` 和 `\%` 的反斜杠、`\times` `\div` `\cdot` `^\circ` `\angle` 等写法与符号等同”在题干和各选项里找；**只有一处**匹配才收（带 `option` 只在那个选项里找；原话前面带“B.”这类选项字母时去掉并当作 `option`），匹配不能切断一个数或一个字母词（`8` 不能标到 `80` 里），不能落在表格行里，折叠后不超过 40 个字；落在公式里就扩到整个公式；下发的 `quote` 是题目里的原样子串。不合格只丢这个动作。原话不进话的检查（结论、改口、审核），它本来就是题目 | 标哪几处、在哪个字标 |
 | **降级**：第一拍之前出问题 → 整块用 `fallback_beats`；之后出问题 → 已发出的照常，后面接程序的结论拍 | — |
 
 **拦不住的**：程序只核对**数字和结论**，不核对符号推导（“移项后 $2x=4$”这一行是不是从上一行推出来的）。依据是模型在照着核验过的解法讲，推导的正确性主要靠这个，不靠事后检查；评测抽检数学错误必须是 0（第 8 节）。要核对符号推导，得把 LaTeX 解析成方程再比，v1 不做。
@@ -95,6 +100,17 @@ show_explanation
 
 **实现状态（2026-10-30）**：网关（`protocol/blocks.py` 的 `BeatBlock`、`tutor/board.py`、`tutor/explain.py`、`agent.py` 的 `_explain`）和客户端都做完了。客户端的文件：`domain/explain_board.dart`、`domain/explain_playback.dart`、`presentation/explain_controller.dart`（`NotifierProvider.family`，不销毁：再进来用已收到的拍，位置放在控制器的 `resumeBeat` 上，不进状态）、`presentation/explain_page.dart`（`Ticker` 驱动；板的组件树按“第几拍 × 触发了几个动作”缓存，字幕每个字都在变而板不跟着重建；切走 App 自动暂停；一帧最多推进 100 ms，回来不会一下子跳过好几句）、`design_system/widgets/app_board.dart`（`AppBoardCard` / `AppBoardLine`）和 `MathLine`（`math_text.dart`）；路由 `AppRoutes.explain(sessionId)`；入口由 `ProblemExplainButton` 放在各模块题目旁，结束卡不再放入口。新题通过路由 extra 携带题目，ExplainController 直接请求板书，不创建本地一对一会话；已有会话保留其帮助账本。模拟服务：`MockTutorEngine._onShowExplanation`，脚本里有 `explain`（手写的拍）就照着放（示例题 `demo-discount`），没有就按 `fallback_beats` 的做法拼；网关不读 `explain` 字段。**v1 没做**：「这一行没听懂」、重启 App 后接着看。**一个要留意的点**：`at` 按 Unicode 码点算，客户端用 `runes` 数字数，和网关一致；公式在字幕里没写完时整个先藏起来（`explainCaption`），所以落在公式里面的动作会比字幕“早”一点点触发，不影响看懂。
 
+**2026-11-10 三区 + 语音 + 题目标注（客户端）**
+
+- **布局**：`ExplainPage` 宽窗是 `Row(题目 | 书脊 | 步骤)`，下面是固定的字幕区 `AppLessonDock`（字幕 + 控制）；窄窗 `Column(题目 ≤30% | 步骤 | 字幕区)`。深色跟随系统：去掉 `AppLightScope`，深色时 `AppLessonSheet` 不放桌面图，纸面取 `block`。
+- **题目标注**：`ExplainBoard.problemMarks(beats, beat:, chars:)` 只取当前这一拍、字数已到的 `mark`（讲完一句自然消失）。`ProblemView(marks:)` 在题干段落和选项里按原文找到位置，交给设计系统的 `AppMarkedText`：`RichText` 外面包一个渲染对象，在原文对应的字形框下面画马克笔底（`getBoxesForSelection`），新出现的从左往右划 400 ms、消失的淡出 150 ms，只重画不重排；原文碰到公式就整个公式一起亮；减少动态效果直接到位。题目在窄窗看不全时滚到被标的那一段。
+- **语音**：`core/platform/speech_engine.dart`（`SpeechEngine` 接口；`ChannelSpeechEngine` 走 `aiclass/speech` 方法通道；`SilentSpeechEngine` 是测试和不支持的平台的默认），`shared/speech/speech_providers.dart` 提供，`bootstrap` 换成真的。iOS 在 `AppDelegate.swift`：`AVSpeechSynthesizer`，选已装的质量最好的 zh-CN 语音，`willSpeakRangeOfSpeechString` 报进度，音频会话 ambient + mixWithOthers（和音效一样遵守静音键、不打断别的 App）。安卓 `SpeechChannel.kt`：`TextToSpeech`，`onRangeStart`（API 26+）报进度，清单里声明 `TTS_SERVICE` 查询（安卓 11 起不声明连不上引擎）；纯逻辑在 `SpeechRules`（有单元测试）。
+- **念什么**：`domain/explain_speech.dart`：`SpokenText.of(say)` 把公式换成读法（乘、除以、等于、几分之几、根号、平方、度分、百分之几……），并记下念的文字里每个字对回 `say` 的第几个字（公式里按比例对回）；`resumeFrom(say, chars)` 找这句里最近的逗号 / 句号（暂停后从这里接着念）；`explainVoiceOnEntry(...)` 是进来开不开语音的规则（家长关了不开；安静时段、读屏开着不开；否则看学生记住的选择）。`presentation/explain_narrator.dart`：一次念一拍，把引擎报的进度对回字数交给页面；停、换拍、换语速都先掐掉上一次。
+- **时钟**：`ExplainPlayback.advance(dt, beats, narration:)`。静音时照旧每秒 10 个字乘语速。有语音时：引擎报得出进度，字数就等于念到的字（不按时间走，只进不退）；报不出进度，按每秒 5 个字乘语速估算，但停在句末等它念完；一拍念完（`done`）才开始 0.4 秒的停顿，然后进下一拍、页面开始念下一句。暂停后继续时画面不往回退，语音从最近的标点重念，字数等语音追上来再走。
+- **字幕**：`AppLessonCaption(spoken:, upcoming:)` 一句话分两段着色；切分点 `explainSpokenSplit(say, chars)`（按码点数，落在公式里就整个公式算讲到）。
+- **控制**：上一步 / 下一步按 `card` 分组跳（`ExplainPlayback.previousSection` / `skipSection`），点组标题 / 行跳到开这一组 / 写这一行的那一拍（`ExplainBoard.beatOfCard` / `beatOfLine`），重听这一句是这一拍的开头；语速 0.75 / 1 / 1.25 / 1.5。跳完都接着播。
+- **偏好**：`AppPreferences.explainVoice`（默认 true），学生点喇叭时写入；安静时段、读屏开着时手动打开只管这一次，不写。
+
 ## 8. 测试和评测
 
 **离线（`ScriptedModel`，`make check`）**：
@@ -103,6 +119,7 @@ show_explanation
 - `explain.py`：模型一次写完 → 逐拍收；中间有一拍被丢 → 其余照常；没有对得上的结论 → 程序补一拍；模型不可用 / 超时 / 输出不是 JSON → `fallback_beats`；生成一半断了 → 已发的照常 + 结论拍；未作答也可看板书 → 不生成学习结果、帮助暴露为 L4；新题直接进入 → 无一对一开场，重试与重启仍能重放；再发一次 → 重放且不再调模型（用 `ScriptedModel` 的调用次数断言）；网关重启后重放。
 - 协议：`BeatBlock` 的序列化（驼峰）、未知的 `do` 被忽略。
 - 客户端：`ExplainBoard.reduce`；网关发来的 `beat` 格式的解析（`do`、缺省值、不认识的动作）；`ExplainPlayback`（字数推进、动作在 `at` 触发、倍速、暂停、上一拍 / 下一拍、追不上生成）；`ExplainController`（收拍、去重、出错、重试先掐掉旧流、销毁时掐掉流）；页面的各状态（生成中、播放、暂停、出错、减少动态效果、切后台、特大字号）；入口按钮；模拟服务的拍与网关降级的拍同一种结构（含 24 拍封顶、结论太长、一句话太长、没有完整解法）。
+- 2026-11-10 新增：网关 `tests/tutor/test_quotes.py`（原样 / 去空白 / 全半角 / `$` 与 LaTeX 写法等同 / 扩到整个公式 / 出现两次不算 / 切断数字或字母词不算 / 选项字母 / 表格里不标 / 超长）、`test_board.py` 的 `mark`（原样写法下发、找不到只丢动作、没有题目不收、不参与结论核对）、API 级的标注下发与重放；客户端 `explain_speech_test`（公式读法、念的字对回字幕、讲到哪的切分、从标点接着念、进来开不开语音）、`explain_narrator_test`（开口 / 进度 / 念完 / 停 / 出错 / 没回音的时限）、`speech_engine_test`（方法通道的参数、按编号分发、被顶掉的不收、没有原生实现）、`explain_playback_test` 的语音时钟、`explain_board_test` 的题目标注和跳转、`marked_text_test`（划过去 / 淡出 / 公式整块 / 只重画不重排 / 对比度）、`app_lesson_dock_test`（字幕分段着色、两行下限、块底色、可点的行和标题、深浅色纸面）、页面的语音和标注（念的就是这句、跟着进度走、念完才进下一句、暂停 / 继续从标点、静音记住、安静时段 / 家长 / 读屏 / 没有中文语音 / 中途出错、跳转和换语速重念、切走和离开都停、标注讲完一句就淡出）；安卓 `SpeechRulesTest`（`make test-android`）。iOS 的 `SpeechChannel` 用 `swiftc -typecheck` 对模拟器 SDK 检查过，没在真机念过。
 - 变异检查：每条守卫各一个变异（去掉一条就应该有测试红）。网关 35 个、客户端 108 个，全部被抓住，只剩两个等价变异（字幕里 `$$` 开头多跳一格的那行；页面 `Ticker` 重启时清零上一帧的时间戳，不清最多丢一帧）。
 
 **真实模型小规模抽样（要用户同意，花钱、会把题发给模型）**：从存档的备课里取约 20 道题（选择 / 填空 / 解答各占一部分）各讲一次：

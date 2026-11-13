@@ -56,6 +56,13 @@ _PlannedProblem _$PlannedProblemFromJson(Map<String, dynamic> json) =>
         unknownValue: PlanRole.focus,
       ),
       predicted: (json['predicted'] as num).toDouble(),
+      origin:
+          $enumDecodeNullable(
+            _$ProblemOriginEnumMap,
+            json['origin'],
+            unknownValue: ProblemOrigin.bank,
+          ) ??
+          ProblemOrigin.bank,
     );
 
 Map<String, dynamic> _$PlannedProblemToJson(_PlannedProblem instance) =>
@@ -68,6 +75,7 @@ Map<String, dynamic> _$PlannedProblemToJson(_PlannedProblem instance) =>
       'figures': instance.figures,
       'role': _$PlanRoleEnumMap[instance.role]!,
       'predicted': instance.predicted,
+      'origin': _$ProblemOriginEnumMap[instance.origin]!,
     };
 
 const _$ProblemTypeEnumMap = {
@@ -82,6 +90,11 @@ const _$PlanRoleEnumMap = {
   PlanRole.probe: 'probe',
   PlanRole.review: 'review',
   PlanRole.challenge: 'challenge',
+};
+
+const _$ProblemOriginEnumMap = {
+  ProblemOrigin.bank: 'bank',
+  ProblemOrigin.ai: 'ai',
 };
 
 _PracticeSetPlan _$PracticeSetPlanFromJson(Map<String, dynamic> json) =>
@@ -151,6 +164,14 @@ _CheckResult _$CheckResultFromJson(Map<String, dynamic> json) => _CheckResult(
       (json['kp'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       const <String>[],
   difficulty: (json['difficulty'] as num?)?.toInt() ?? 2,
+  evidence: json['evidence'] as bool? ?? true,
+  origin:
+      $enumDecodeNullable(
+        _$ProblemOriginEnumMap,
+        json['origin'],
+        unknownValue: ProblemOrigin.bank,
+      ) ??
+      ProblemOrigin.bank,
 );
 
 Map<String, dynamic> _$CheckResultToJson(_CheckResult instance) =>
@@ -160,6 +181,8 @@ Map<String, dynamic> _$CheckResultToJson(_CheckResult instance) =>
       'solution': ?instance.solution,
       'kp': instance.kpIds,
       'difficulty': instance.difficulty,
+      'evidence': instance.evidence,
+      'origin': _$ProblemOriginEnumMap[instance.origin]!,
     };
 
 _PracticeHint _$PracticeHintFromJson(Map<String, dynamic> json) =>

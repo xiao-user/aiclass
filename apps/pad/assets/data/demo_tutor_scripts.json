@@ -20,36 +20,38 @@
         "focusSkill": "m7a-linear-eq-app.sales-profit",
         "explain": [
           {
-            "say": "先把已知的找出来：进价 80 元，按标价的八折卖，获利 $20\\%$。",
+            "say": "题目里先找已知：进价是 80 元，按标价的八折出售，还能获利 $20\\%$。",
             "acts": [
-              {"do": "card", "at": 0, "card": "c1", "kind": "given", "title": "已知"},
-              {"do": "write", "at": 9, "line": "l1", "kind": "text", "content": "进价 80 元"},
-              {"do": "write", "at": 17, "line": "l2", "kind": "text", "content": "按标价的八折卖"},
-              {"do": "write", "at": 25, "line": "l3", "kind": "text", "content": "获利 $20\\%$"}
+              {"do": "mark", "at": 8, "quote": "进价为 80 元"},
+              {"do": "mark", "at": 17, "quote": "按标价的八折出售"},
+              {"do": "mark", "at": 28, "quote": "仍可获利 $20\\%$"}
             ]
           },
           {
             "say": "要求的是标价，先设标价是 $x$ 元。",
             "acts": [
-              {"do": "card", "at": 0, "card": "c2", "kind": "method", "title": "设未知数"},
+              {"do": "mark", "at": 0, "quote": "求该商品的标价是多少元"},
+              {"do": "card", "at": 7, "card": "c2", "kind": "method", "title": "设未知数"},
               {"do": "write", "at": 7, "line": "l4", "kind": "text", "content": "设标价是 $x$ 元"},
-              {"do": "circle", "at": 16, "line": "l4"}
+              {"do": "circle", "at": 13, "line": "l4"}
             ]
           },
           {
             "say": "先算售价：进价加上 $20\\%$ 的利润。",
             "acts": [
               {"do": "card", "at": 0, "card": "c3", "kind": "step", "title": "第 1 步：算售价"},
+              {"do": "mark", "at": 5, "quote": "进价为 80 元"},
               {"do": "write", "at": 5, "line": "l5", "kind": "formula", "content": "80\\times(1+20\\%)=96"},
-              {"do": "highlight", "at": 18, "line": "l5"}
+              {"do": "highlight", "at": 17, "line": "l5"}
             ]
           },
           {
             "say": "另一方面，售价也是标价的八折，就是 $0.8x$。",
             "acts": [
               {"do": "card", "at": 0, "card": "c4", "kind": "step", "title": "第 2 步：用标价表示售价"},
-              {"do": "write", "at": 5, "line": "l6", "kind": "formula", "content": "0.8x"},
-              {"do": "highlight", "at": 15, "line": "l6"}
+              {"do": "mark", "at": 9, "quote": "按标价的八折出售"},
+              {"do": "write", "at": 15, "line": "l6", "kind": "formula", "content": "0.8x"},
+              {"do": "highlight", "at": 18, "line": "l6"}
             ]
           },
           {
@@ -73,6 +75,7 @@
             "acts": [
               {"do": "card", "at": 0, "card": "c6", "kind": "result", "title": "结论"},
               {"do": "write", "at": 0, "line": "l9", "kind": "text", "content": "标价是 120 元"},
+              {"do": "mark", "at": 3, "quote": "求该商品的标价是多少元"},
               {"do": "circle", "at": 7, "line": "l9"}
             ]
           }

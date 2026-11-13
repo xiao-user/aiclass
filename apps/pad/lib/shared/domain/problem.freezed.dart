@@ -19,7 +19,9 @@ mixin _$Problem {
  String get id; Subject get subject; Grade? get grade; ProblemType get type;/// 题干：文字 + 行内公式 `$...$`，格式见 rich_text_parser.dart。
  String get stem; List<ProblemOption> get options; List<ProblemFigure> get figures; List<String> get knowledgePointIds;/// 本地保存的题目图片（矫正后），用于错题本和复习时对照原题。
  String? get imagePath;/// 是否命中题库。命中时网关以题库标准答案为准来讲解。
- bool get bankHit;
+ bool get bankHit;/// 练习题池里 AI 出的题是 [ProblemOrigin.ai]（题卡上显示「AI 生成」）；题库题、识别的题是 bank。
+@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin get origin;/// AI 题是 "verified"（网关独立核验过）；题库题没有。客户端暂不显示。
+ String? get answerStatus;
 /// Create a copy of Problem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -33,20 +35,20 @@ $ProblemCopyWith<Problem> get copyWith => _$ProblemCopyWithImpl<Problem>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as Problem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Problem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.subject, _this.subject) || other.subject == _this.subject)&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.stem, _this.stem) || other.stem == _this.stem)&&const DeepCollectionEquality().equals(other.options, _this.options)&&const DeepCollectionEquality().equals(other.figures, _this.figures)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.imagePath, _this.imagePath) || other.imagePath == _this.imagePath)&&(identical(other.bankHit, _this.bankHit) || other.bankHit == _this.bankHit));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Problem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.subject, _this.subject) || other.subject == _this.subject)&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.stem, _this.stem) || other.stem == _this.stem)&&const DeepCollectionEquality().equals(other.options, _this.options)&&const DeepCollectionEquality().equals(other.figures, _this.figures)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _this.knowledgePointIds)&&(identical(other.imagePath, _this.imagePath) || other.imagePath == _this.imagePath)&&(identical(other.bankHit, _this.bankHit) || other.bankHit == _this.bankHit)&&(identical(other.origin, _this.origin) || other.origin == _this.origin)&&(identical(other.answerStatus, _this.answerStatus) || other.answerStatus == _this.answerStatus));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Problem;
-  return Object.hash(runtimeType,_this.id,_this.subject,_this.grade,_this.type,_this.stem,const DeepCollectionEquality().hash(_this.options),const DeepCollectionEquality().hash(_this.figures),const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.imagePath,_this.bankHit);
+  return Object.hash(runtimeType,_this.id,_this.subject,_this.grade,_this.type,_this.stem,const DeepCollectionEquality().hash(_this.options),const DeepCollectionEquality().hash(_this.figures),const DeepCollectionEquality().hash(_this.knowledgePointIds),_this.imagePath,_this.bankHit,_this.origin,_this.answerStatus);
 }
 
 @override
 String toString() {
   final _this = this as Problem;
-  return 'Problem(id: ${_this.id}, subject: ${_this.subject}, grade: ${_this.grade}, type: ${_this.type}, stem: ${_this.stem}, options: ${_this.options}, figures: ${_this.figures}, knowledgePointIds: ${_this.knowledgePointIds}, imagePath: ${_this.imagePath}, bankHit: ${_this.bankHit})';
+  return 'Problem(id: ${_this.id}, subject: ${_this.subject}, grade: ${_this.grade}, type: ${_this.type}, stem: ${_this.stem}, options: ${_this.options}, figures: ${_this.figures}, knowledgePointIds: ${_this.knowledgePointIds}, imagePath: ${_this.imagePath}, bankHit: ${_this.bankHit}, origin: ${_this.origin}, answerStatus: ${_this.answerStatus})';
 }
 
 
@@ -57,7 +59,7 @@ abstract mixin class $ProblemCopyWith<$Res>  {
   factory $ProblemCopyWith(Problem value, $Res Function(Problem) _then) = _$ProblemCopyWithImpl;
 @useResult
 $Res call({
- String id, Subject subject, Grade? grade, ProblemType type, String stem, List<ProblemOption> options, List<ProblemFigure> figures, List<String> knowledgePointIds, String? imagePath, bool bankHit
+ String id, Subject subject, Grade? grade, ProblemType type, String stem, List<ProblemOption> options, List<ProblemFigure> figures, List<String> knowledgePointIds, String? imagePath, bool bankHit,@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin origin, String? answerStatus
 });
 
 
@@ -74,7 +76,7 @@ class _$ProblemCopyWithImpl<$Res>
 
 /// Create a copy of Problem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? subject = null,Object? grade = freezed,Object? type = null,Object? stem = null,Object? options = null,Object? figures = null,Object? knowledgePointIds = null,Object? imagePath = freezed,Object? bankHit = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? subject = null,Object? grade = freezed,Object? type = null,Object? stem = null,Object? options = null,Object? figures = null,Object? knowledgePointIds = null,Object? imagePath = freezed,Object? bankHit = null,Object? origin = null,Object? answerStatus = freezed,}) {
   return _then(Problem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,subject: null == subject ? _self.subject : subject // ignore: cast_nullable_to_non_nullable
@@ -86,7 +88,9 @@ as List<ProblemOption>,figures: null == figures ? _self.figures : figures // ign
 as List<ProblemFigure>,knowledgePointIds: null == knowledgePointIds ? _self.knowledgePointIds : knowledgePointIds // ignore: cast_nullable_to_non_nullable
 as List<String>,imagePath: freezed == imagePath ? _self.imagePath : imagePath // ignore: cast_nullable_to_non_nullable
 as String?,bankHit: null == bankHit ? _self.bankHit : bankHit // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,origin: null == origin ? _self.origin : origin // ignore: cast_nullable_to_non_nullable
+as ProblemOrigin,answerStatus: freezed == answerStatus ? _self.answerStatus : answerStatus // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -171,10 +175,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  Subject subject,  Grade? grade,  ProblemType type,  String stem,  List<ProblemOption> options,  List<ProblemFigure> figures,  List<String> knowledgePointIds,  String? imagePath,  bool bankHit)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  Subject subject,  Grade? grade,  ProblemType type,  String stem,  List<ProblemOption> options,  List<ProblemFigure> figures,  List<String> knowledgePointIds,  String? imagePath,  bool bankHit, @JsonKey(unknownEnumValue: ProblemOrigin.bank)  ProblemOrigin origin,  String? answerStatus)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Problem() when $default != null:
-return $default(_that.id,_that.subject,_that.grade,_that.type,_that.stem,_that.options,_that.figures,_that.knowledgePointIds,_that.imagePath,_that.bankHit);case _:
+return $default(_that.id,_that.subject,_that.grade,_that.type,_that.stem,_that.options,_that.figures,_that.knowledgePointIds,_that.imagePath,_that.bankHit,_that.origin,_that.answerStatus);case _:
   return orElse();
 
 }
@@ -192,10 +196,10 @@ return $default(_that.id,_that.subject,_that.grade,_that.type,_that.stem,_that.o
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  Subject subject,  Grade? grade,  ProblemType type,  String stem,  List<ProblemOption> options,  List<ProblemFigure> figures,  List<String> knowledgePointIds,  String? imagePath,  bool bankHit)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  Subject subject,  Grade? grade,  ProblemType type,  String stem,  List<ProblemOption> options,  List<ProblemFigure> figures,  List<String> knowledgePointIds,  String? imagePath,  bool bankHit, @JsonKey(unknownEnumValue: ProblemOrigin.bank)  ProblemOrigin origin,  String? answerStatus)  $default,) {final _that = this;
 switch (_that) {
 case _Problem():
-return $default(_that.id,_that.subject,_that.grade,_that.type,_that.stem,_that.options,_that.figures,_that.knowledgePointIds,_that.imagePath,_that.bankHit);case _:
+return $default(_that.id,_that.subject,_that.grade,_that.type,_that.stem,_that.options,_that.figures,_that.knowledgePointIds,_that.imagePath,_that.bankHit,_that.origin,_that.answerStatus);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -212,10 +216,10 @@ return $default(_that.id,_that.subject,_that.grade,_that.type,_that.stem,_that.o
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  Subject subject,  Grade? grade,  ProblemType type,  String stem,  List<ProblemOption> options,  List<ProblemFigure> figures,  List<String> knowledgePointIds,  String? imagePath,  bool bankHit)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  Subject subject,  Grade? grade,  ProblemType type,  String stem,  List<ProblemOption> options,  List<ProblemFigure> figures,  List<String> knowledgePointIds,  String? imagePath,  bool bankHit, @JsonKey(unknownEnumValue: ProblemOrigin.bank)  ProblemOrigin origin,  String? answerStatus)?  $default,) {final _that = this;
 switch (_that) {
 case _Problem() when $default != null:
-return $default(_that.id,_that.subject,_that.grade,_that.type,_that.stem,_that.options,_that.figures,_that.knowledgePointIds,_that.imagePath,_that.bankHit);case _:
+return $default(_that.id,_that.subject,_that.grade,_that.type,_that.stem,_that.options,_that.figures,_that.knowledgePointIds,_that.imagePath,_that.bankHit,_that.origin,_that.answerStatus);case _:
   return null;
 
 }
@@ -227,7 +231,7 @@ return $default(_that.id,_that.subject,_that.grade,_that.type,_that.stem,_that.o
 @JsonSerializable()
 
 class _Problem implements Problem {
-  const _Problem({required this.id, this.subject = Subject.math, this.grade, this.type = ProblemType.solve, required this.stem,  List<ProblemOption> options = const <ProblemOption>[],  List<ProblemFigure> figures = const <ProblemFigure>[],  List<String> knowledgePointIds = const <String>[], this.imagePath, this.bankHit = false}): _options = options,_figures = figures,_knowledgePointIds = knowledgePointIds;
+  const _Problem({required this.id, this.subject = Subject.math, this.grade, this.type = ProblemType.solve, required this.stem,  List<ProblemOption> options = const <ProblemOption>[],  List<ProblemFigure> figures = const <ProblemFigure>[],  List<String> knowledgePointIds = const <String>[], this.imagePath, this.bankHit = false, @JsonKey(unknownEnumValue: ProblemOrigin.bank) this.origin = ProblemOrigin.bank, this.answerStatus}): _options = options,_figures = figures,_knowledgePointIds = knowledgePointIds;
   factory _Problem.fromJson(Map<String, dynamic> json) => _$ProblemFromJson(json);
 
 @override final  String id;
@@ -261,6 +265,10 @@ class _Problem implements Problem {
 @override final  String? imagePath;
 /// 是否命中题库。命中时网关以题库标准答案为准来讲解。
 @override@JsonKey() final  bool bankHit;
+/// 练习题池里 AI 出的题是 [ProblemOrigin.ai]（题卡上显示「AI 生成」）；题库题、识别的题是 bank。
+@override@JsonKey(unknownEnumValue: ProblemOrigin.bank) final  ProblemOrigin origin;
+/// AI 题是 "verified"（网关独立核验过）；题库题没有。客户端暂不显示。
+@override final  String? answerStatus;
 
 /// Create a copy of Problem
 /// with the given fields replaced by the non-null parameter values.
@@ -275,18 +283,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Problem&&(identical(other.id, id) || other.id == id)&&(identical(other.subject, subject) || other.subject == subject)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.type, type) || other.type == type)&&(identical(other.stem, stem) || other.stem == stem)&&const DeepCollectionEquality().equals(other.options, _options)&&const DeepCollectionEquality().equals(other.figures, _figures)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.imagePath, imagePath) || other.imagePath == imagePath)&&(identical(other.bankHit, bankHit) || other.bankHit == bankHit));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Problem&&(identical(other.id, id) || other.id == id)&&(identical(other.subject, subject) || other.subject == subject)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.type, type) || other.type == type)&&(identical(other.stem, stem) || other.stem == stem)&&const DeepCollectionEquality().equals(other.options, _options)&&const DeepCollectionEquality().equals(other.figures, _figures)&&const DeepCollectionEquality().equals(other.knowledgePointIds, _knowledgePointIds)&&(identical(other.imagePath, imagePath) || other.imagePath == imagePath)&&(identical(other.bankHit, bankHit) || other.bankHit == bankHit)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.answerStatus, answerStatus) || other.answerStatus == answerStatus));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,subject,grade,type,stem,const DeepCollectionEquality().hash(_options),const DeepCollectionEquality().hash(_figures),const DeepCollectionEquality().hash(_knowledgePointIds),imagePath,bankHit);
+    return Object.hash(runtimeType,id,subject,grade,type,stem,const DeepCollectionEquality().hash(_options),const DeepCollectionEquality().hash(_figures),const DeepCollectionEquality().hash(_knowledgePointIds),imagePath,bankHit,origin,answerStatus);
 }
 
 @override
 String toString() {
-    return 'Problem(id: $id, subject: $subject, grade: $grade, type: $type, stem: $stem, options: $options, figures: $figures, knowledgePointIds: $knowledgePointIds, imagePath: $imagePath, bankHit: $bankHit)';
+    return 'Problem(id: $id, subject: $subject, grade: $grade, type: $type, stem: $stem, options: $options, figures: $figures, knowledgePointIds: $knowledgePointIds, imagePath: $imagePath, bankHit: $bankHit, origin: $origin, answerStatus: $answerStatus)';
 }
 
 
@@ -297,7 +305,7 @@ abstract mixin class _$ProblemCopyWith<$Res> implements $ProblemCopyWith<$Res> {
   factory _$ProblemCopyWith(_Problem value, $Res Function(_Problem) _then) = __$ProblemCopyWithImpl;
 @override @useResult
 $Res call({
- String id, Subject subject, Grade? grade, ProblemType type, String stem, List<ProblemOption> options, List<ProblemFigure> figures, List<String> knowledgePointIds, String? imagePath, bool bankHit
+ String id, Subject subject, Grade? grade, ProblemType type, String stem, List<ProblemOption> options, List<ProblemFigure> figures, List<String> knowledgePointIds, String? imagePath, bool bankHit,@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin origin, String? answerStatus
 });
 
 
@@ -314,7 +322,7 @@ class __$ProblemCopyWithImpl<$Res>
 
 /// Create a copy of Problem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? subject = null,Object? grade = freezed,Object? type = null,Object? stem = null,Object? options = null,Object? figures = null,Object? knowledgePointIds = null,Object? imagePath = freezed,Object? bankHit = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? subject = null,Object? grade = freezed,Object? type = null,Object? stem = null,Object? options = null,Object? figures = null,Object? knowledgePointIds = null,Object? imagePath = freezed,Object? bankHit = null,Object? origin = null,Object? answerStatus = freezed,}) {
   return _then(_Problem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,subject: null == subject ? _self.subject : subject // ignore: cast_nullable_to_non_nullable
@@ -326,7 +334,9 @@ as List<ProblemOption>,figures: null == figures ? _self._figures : figures // ig
 as List<ProblemFigure>,knowledgePointIds: null == knowledgePointIds ? _self._knowledgePointIds : knowledgePointIds // ignore: cast_nullable_to_non_nullable
 as List<String>,imagePath: freezed == imagePath ? _self.imagePath : imagePath // ignore: cast_nullable_to_non_nullable
 as String?,bankHit: null == bankHit ? _self.bankHit : bankHit // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,origin: null == origin ? _self.origin : origin // ignore: cast_nullable_to_non_nullable
+as ProblemOrigin,answerStatus: freezed == answerStatus ? _self.answerStatus : answerStatus // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

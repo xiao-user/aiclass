@@ -4,7 +4,7 @@
 话和公式里的数字对不对，结论是不是核验过的答案。纯函数 + 一个小状态，不碰模型和网络。
 
 处理的原则（用户定的：宁可少一行，也不上错的一行）：
-- 动作不合格（指向不存在的行、编号重复、超上限）：只丢那个动作，这一拍照常；
+- 动作不合格（指向不存在的行、编号重复、超上限、题目上标的原话找不到或不止一处）：只丢那个动作，这一拍照常；
 - 话或行里有毛病（自我纠正、问句、算错的等式、和核验答案冲突的结论、内容审核）：丢整拍。
 """
 
@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..harness.tools.mathtools import MathError, to_expr
+from .quotes import ProblemQuotes
 from .solution_check import conclusion_check, self_correction
 
 MAX_BEATS = 24
@@ -70,6 +71,7 @@ class Board:
 
     verified: Verified = field(default_factory=Verified)
     blocked: Callable[[str], bool] = _never_blocked  # 内容审核：True 表示不能出现
+    quotes: ProblemQuotes | None = None  # 题目的原话：`mark` 在这里找；没有题目就不收 `mark`
     cards: list[str] = field(default_factory=list)
     lines: dict[str, int] = field(default_factory=dict)  # 行编号 → 所在卡片的序号
     lines_in_card: list[int] = field(default_factory=list)
@@ -187,8 +189,28 @@ class _Draft:
                 self.notes.append(f"{do} points at a line that is not on the board: {line!r}")
                 return
             self.acts.append({"do": do, "at": at, "line": line})
+        elif do == "mark":
+            self._mark(raw, at)
         else:
             self.notes.append(f"unknown act {do!r}")
+
+    def _mark(self, raw: dict, at: int) -> None:
+        """题目上的一段原话：只有在题干 / 选项里只出现一次才收，换成题目里的原样写法。
+        原话不进话的检查（结论、改口、审核）：它本来就是题目。"""
+        quote = _text(raw.get("quote"))
+        quotes = self.board.quotes
+        if quotes is None or not quote:
+            self.notes.append("mark has no quote" if quotes else "mark without a problem")
+            return
+        option = raw.get("option")
+        found = quotes.find(quote, option if isinstance(option, str) else None)
+        if found is None:
+            self.notes.append(f"mark quote is not in the problem exactly once: {quote[:24]!r}")
+            return
+        act: dict[str, Any] = {"do": "mark", "at": at, "quote": found.quote}
+        if found.option is not None:
+            act["option"] = found.option
+        self.acts.append(act)
 
     def _card(self, raw: dict, at: int) -> None:
         card = _identifier(raw.get("card"))

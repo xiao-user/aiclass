@@ -6,9 +6,10 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 
 - 改功能前先读对应的 `docs/product/features/<功能>.md`（目标、交互、验收标准都在里面）；**先改文档，再改代码**
 - 架构、目录、分层规则：`docs/tech/architecture.md`
-- 界面样式、组件、激励方式：`docs/product/03-design-system.md`（改任何界面前先读）；一级页（坞里的五个页面）的结构和样式：`docs/product/06-hub-style.md`
+- 界面样式、组件、激励方式：`docs/product/03-design-system.md`（改任何界面前先读）；按钮、弹窗、文字的细则：`docs/product/button-standard.md`、`dialog-standard.md`、`typography-standard.md`；一级页（坞里的五个页面）的结构和样式：`docs/product/06-hub-style.md`
 - AI 网关接口与流式协议：`docs/tech/ai-protocol.md`
 - 性能预算、降档、动画与离屏层规则、守卫测试：`docs/tech/performance.md`（碰枢纽页、图谱、任何持续动画之前读）
+- 以前做错过、不缜密的地方和踩过的坑：`docs/tech/lessons-learned.md`（开工前读一遍，新的教训追加进去）
 
 ## 环境
 
@@ -46,7 +47,7 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
     - **页面不引入 Material / Cupertino / forui**（只引入 `package:flutter/widgets.dart`）：需要的组件设计系统里还没有，就先在 `design_system/widgets/` 补一个 `AppXxx`，写测试，在 03-design-system 第 3 节登记
     - 颜色传语气 `AppTone`，不写 `Colors.xxx` / `Color(0x…)`；动画用 `AppMotion` 的时长和曲线，不写 `Curves.xxx`；字号用 `context.textStyles`，不写 `fontSize`
     - **圆角是超椭圆**（苹果那种连续曲率）：形状只经 `AppShapes`（`tokens/shapes.dart`）取，用 `ShapeDecoration`、裁内容用 `ClipRSuperellipse`，不写 `BoxDecoration(borderRadius:)`、`ClipRRect`、`RoundedRectangleBorder`（胶囊 `StadiumBorder`、正圆 `CircleBorder` 除外；`design_rules_test` 检查）
-    - **用块和间距分层，不用线**：页面里不画描边、分隔线、下划线，不用描边按钮（不写 `BorderSide`、`Border.all`、`AppDivider`、`AppButton.outline`——后两个已删除）。东西和东西的分开，先靠间距，再靠块；块里再套块时底色逐层交替（画布 `canvas` → 块 `block` → 嵌入 `inset`，Radix 灰阶，在 `AppColors` 里；`AppSurfaceScope` 记着当前层，`AppCard` / `AppChip` / `AppTextField` / `AppSegmented` / `AppOptionTile` 自己按层取色，页面不传颜色）。选中靠底色加对勾，出错靠纠正浅底加文字。**例外只有三类**：焦点环和选中指示环（可达性）、内容本身的线（表格线、函数图、取景框、板书圈划）、按钮和选项块按压的"底边"。枢纽页的块、卡片、胶囊、面板同样**不描边**，选中只靠大小或底色（见 03 第 2.7 节）
+    - **用块和间距分层，不用线**：页面里不画描边、分隔线、下划线（不写 `BorderSide`、`Border.all`、`AppDivider`——`AppDivider` 已删除）。东西和东西的分开，先靠间距，再靠块；块里再套块时底色逐层交替（画布 `canvas` → 块 `block` → 嵌入 `inset`，Radix 灰阶，在 `AppColors` 里；`AppSurfaceScope` 记着当前层，`AppCard` / `AppChip` / `AppTextField` / `AppSegmented` / `AppOptionTile` 自己按层取色，页面不传颜色）。选中靠底色加对勾，出错靠纠正浅底加文字。**例外只有四类**：焦点环和选中指示环（可达性）、内容本身的线（表格线、函数图、取景框、板书圈划）、按钮和选项块按压的"底边"、描边按钮 `AppButton.outline`（2026-11-05 恢复，只给和主按钮并列的备选，如重拍、查看图谱、返回首页；描边由设计系统内部画，页面照样不写 `BorderSide`，见 03 第 2.7、3.1 节）。枢纽页的块、卡片、胶囊、面板同样**不描边**，选中只靠大小或底色（见 03 第 2.7 节）
     - **少用次要标签和说明（Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.）**：标题说清了的就不再配副标题、一行解释；让位置、分组、图标、状态和真实数据自己说话。次要文字只留四类：真实数据（数量、日期、状态）、不可恢复或涉及隐私的后果说明、合规必须的文字（AI 生成标识、监护人同意）、空状态和出错的解释。新增 `subtitle` / `…Desc` 之前先问：去掉它学生会卡住吗？不会就不加（见 03 第 4 节）
     - **AI 输出里按类型分的块用淡底**：讲解里的提问 / 提示 / 反馈 / 方法总结 / 变式题 / 下一步、练习提示卡、板书分组卡、错因和状态标签、讲题结束卡的标签，底色比普通语气底色淡一档（Radix 2 阶，`AppColors.*Subtle`，经 `AppToneColors.subtle` 取）。`AppCard` / `AppCallout` / `TagChip` 传 `subtle: true`，新增这类块照做；类型要同时有图标或文字，不能只靠底色。横幅、选项块的对错底色、提示条不用淡底（见 03 第 2.1 节「淡底」）
     - 一屏只有一个主按钮；答错用 `corrective`（珊瑚橙），红色只给不可恢复的操作（角标也不用红）；激励只做掌握度和里程碑，不做积分、排行、连续打卡
@@ -68,3 +69,15 @@ AI 学习机：面向初中生的平板 AI 学习 App。产品核心是"引导�
 - 讲题规则（提示阶梯、答案判定）与客户端 `hint_policy.dart`、`answer_matcher.dart` 保持一致：改一边就改另一边，测试用例同步。客户端 `mock_tutor_engine.dart` 是离线演示，和网关输出同一套事件；讲题怎么走以网关的带练 Agent 为准（教研分析 + 账本 + 一回合决策，见 `docs/tech/learning-agent-runtime.md`）
 - 练习的判分（`practice/judge.py`）和推题策略要和客户端的模拟服务（`MockPracticeRepository`）输出同一套数据；新增练习相关接口先改 `ai-protocol.md` 4.11，再同时改网关、`RemotePracticeRepository`、`MockPracticeRepository`
 - 模型密钥只放本地 `.env`（不提交）；测试用 `ScriptedModel`，不调用真实模型
+
+## 课堂大屏（apps/board）和课堂协议（packages/classroom-protocol）
+
+- 设计见 `docs/classroom/`（README + A～I，进展看 I 第 6 节）；学生端课堂模式见 `docs/product/features/classroom.md`（代码在 `apps/pad/lib/features/classroom/`）
+- 大屏端是 Electron + TypeScript + React（electron-vite）。命令（在 `apps/board` 下）：`npm run check`（格式、lint、类型检查、构建、测试，每次改完都要跑）；`npm run build` 后 `DART=~/development/flutter/bin/dart npx tsx e2e/board.e2e.ts <截图目录>` 跑无界面端到端测试（不在用户屏幕上开窗口）；`npm run dist:mac` 出 macOS 版（2026-11-12 起先只做 Mac，Windows 暂停）
+- **分层**：`src/main/`（主进程；中枢在 `hub/`，是纯 Node，不引 `electron`）、`src/preload/`（只把列好的几个调用挂到 `window.board`）、`src/renderer/`（沙箱，不引 `electron` 和 Node 模块）、`src/shared/`（类型、常量、纯函数）
+- **安全**（Electron 官方安全清单，`test/static-rules.test.ts`、`test/security.test.ts` 检查）：窗口只用 `secureWindowOptions(...)` 建；界面只从 `app://board/` 加载；内容安全策略不放行内联脚本和任何外部来源；IPC 只用 `handleTrusted(...)` 注册，界面发来的命令先过 `parseCommand`；打包后不认开发用的环境变量（`AICLASS_HEADLESS` 等）；打包时翻 Electron 的安全开关（`electron-builder.yml` 的 `electronFuses`）
+- **协议**：改协议走"F 文档 → `spec/classroom-v1.asyncapi.yaml` → `npm run gen`（在 `packages/classroom-protocol/ts` 下）→ 两边测试 → `npm run gen:check`"；协议类型从 `@aiclass/classroom-protocol`（TypeScript）和 `classroom_protocol`（Dart）引入，不自己再写一份
+- **画布**：只有 `src/renderer/src/features/canvas/ExcalidrawHost.tsx` 碰 Excalidraw 的接口，别处用 `CanvasApi`；教学工具（坐标系、函数图……）只算几何、写单元测试；算式解析只用 `src/shared/expression.ts`（和中枢判分共用）
+- **界面**：组件库是 HeroUI 3（Tailwind 4 构建，决定见 `docs/classroom/E-adr.md` ADR-9）。按钮、输入框、弹层、提示条用库的，不自己再写；一屏一个主按钮（库的 `Button` 默认就是主按钮，其余写 `variant="tertiary"`）；外观跟库的默认深色主题，不写色值；尺寸按毫米（库里的 1 个默认像素 = 1 mm，全班可读的字用 `--t-class`，≥ 45 mm，见 D 第 5.4 节）；不改根字号（画布里 Excalidraw 的界面用 rem）。页面不写原生 `<button>` / `<input>`、样式表和 `.tsx` 不写色值（`test/static-rules.test.ts` 的"界面约定"检查，例外名单在测试里）。正式包的 `style-src` 只许 `'self'` 和 `sha256-` 哈希（React Aria 的一条固定样式），不加 `unsafe-inline`；升级 HeroUI / react-aria 后 `test/csp-style-hash.test.ts` 先红，就更新 `src/main/csp.ts` 里的哈希
+- **依赖**写死版本、只装发布满两周的；界面用的依赖放 `devDependencies`（打包时只带主进程运行时 `require` 的几个）
+- 产品底线和平板一样：揭晓前学生端没有答案；不计分、不排行（抢答只显示这一次谁先抢到）；课上学生端 AI 全关

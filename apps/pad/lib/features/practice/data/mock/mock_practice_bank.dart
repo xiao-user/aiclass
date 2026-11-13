@@ -14,6 +14,7 @@ class MockEntry {
     this.options = const [],
     this.skill,
     this.uses = const [],
+    this.origin = ProblemOrigin.bank,
   });
 
   final String id;
@@ -34,6 +35,9 @@ class MockEntry {
 
   /// 解答里用到的细分知识点。
   final List<String> uses;
+
+  /// 题池里 AI 出的题（[mockGeneratedItems]）是 ai。
+  final ProblemOrigin origin;
 }
 
 /// 模拟题库覆盖的知识点和所属年级（只列出有题的）。
@@ -333,6 +337,50 @@ const mockBank = <MockEntry>[
 
 /// 模拟的提示（没有网关时演示、测试用）：按知识点给，每个知识点两级——方向、关键一步。
 /// 都不含答案（测试检查）；真正的提示由网关根据每道题生成。
+/// 模拟题池：网关题池里 AI 出的、核验过的题的样子（ai-protocol.md 4.11「AI 补的题」）。手写的，答案逐题手算核对过；
+/// 都是模拟题库里一道题也没有的细则，所以只在题库这一格不够时出现（和网关一样题库题优先）。
+const mockGeneratedItems = <MockEntry>[
+  MockEntry(
+    id: 'ai-mock00000001',
+    kp: 'm8a-triangle',
+    skill: 'm8a-triangle.polygon-concept',
+    difficulty: 1,
+    type: ProblemType.fill,
+    stem: r'一个 $8$ 边形共有 ____ 条对角线',
+    answer: '20',
+    solution: r'从一个顶点出发可以引 $(8-3)$ 条对角线，$8$ 个顶点共引 $8\times5$ 条；每条对角线都被算了两次，所以共有 $\frac{8\times5}{2}=20$ 条。',
+    origin: ProblemOrigin.ai,
+  ),
+  MockEntry(
+    id: 'ai-mock00000002',
+    kp: 'm8a-triangle',
+    skill: 'm8a-triangle.polygon-concept',
+    difficulty: 1,
+    type: ProblemType.choice,
+    stem: r'从 $7$ 边形的一个顶点出发画出所有的对角线，可以把这个多边形分成（　　）个三角形',
+    options: [r'$4$', r'$5$', r'$6$', r'$7$'],
+    answer: 'b',
+    solution: r'从一个顶点出发可以画 $(7-3)$ 条对角线；这些对角线把多边形分成 $7-2=5$ 个三角形。',
+    origin: ProblemOrigin.ai,
+  ),
+  MockEntry(
+    id: 'ai-mock00000003',
+    kp: 'm8b-pythagorean',
+    skill: 'm8b-pythagorean.right-angle-from-sides',
+    difficulty: 1,
+    type: ProblemType.choice,
+    stem: r'在 $\triangle ABC$ 中，$AB=6$，$BC=8$，$AC=10$，则下列结论正确的是（　　）',
+    options: [
+      r'$\angle A=90^\circ$',
+      r'$\angle B=90^\circ$',
+      r'$\angle C=90^\circ$',
+    ],
+    answer: 'b',
+    solution: r'$AB^2+BC^2=36+64=100=AC^2$，由勾股定理的逆定理，这个三角形是直角三角形；直角是最长边 $AC$ 所对的角，即 $\angle B=90^\circ$。',
+    origin: ProblemOrigin.ai,
+  ),
+];
+
 const mockHints = <String, List<String>>{
   'm7a-rational': [
     r'想想有理数怎么比大小：负数、零、正数之间谁最小？两个负数又该怎么比？',

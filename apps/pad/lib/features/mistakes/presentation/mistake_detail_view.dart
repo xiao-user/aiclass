@@ -626,6 +626,7 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
                   MistakeSource.manual => l10n.mistakesSourceManual,
                   MistakeSource.grading => l10n.mistakesSourceGrading,
                   MistakeSource.practice => l10n.mistakesSourcePractice,
+                  MistakeSource.classroom => l10n.mistakesSourceClassroom,
                 }, style: AppMistakeStyle.body(context)),
               ),
               if (chapters.isNotEmpty) ...[

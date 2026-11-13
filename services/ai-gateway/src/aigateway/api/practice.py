@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
 from ..ops import client_label
 from ..practice import UnknownProblem, WrongAnswerKind
@@ -18,6 +18,7 @@ from ..protocol.practice import (
     ProblemsResponse,
     RecommendRequest,
     RecommendResponse,
+    ReportRequest,
 )
 from .deps import get_container, rate_limit, require_auth
 from .errors import ApiError, rate_limited
@@ -69,6 +70,18 @@ async def check(body: CheckRequest, container: ContainerDep) -> dict:
         raise ApiError(404, "not_found", "problem not found") from None
     except WrongAnswerKind:
         raise ApiError(422, "invalid_input", "answer kind does not fit this problem") from None
+
+
+@router.post("/report", status_code=204)
+async def report(body: ReportRequest, container: ContainerDep) -> Response:
+    """学生觉得这道题有问题（ai-protocol.md 4.11）：记下来；不同的令牌报两次就下架。"""
+    try:
+        result = container.practice.report(body.problem_id, body.reason)
+    except UnknownProblem:
+        raise ApiError(404, "not_found", "problem not found") from None
+    if not result.accepted:
+        raise rate_limited(result.retry_after_s or 60.0, "今天报的题够多了，明天再来")
+    return Response(status_code=204)
 
 
 @router.post("/hint")

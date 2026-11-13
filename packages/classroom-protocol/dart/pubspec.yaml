@@ -1,0 +1,13 @@
+name: classroom_protocol
+description: 课堂协议 classroom/1 的 Dart 模型，由 AsyncAPI 定义生成；学生端课堂模式用。
+version: 0.2.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0
+  yaml: ^3.1.4
+dependencies:
+  crypto: ^3.0.6

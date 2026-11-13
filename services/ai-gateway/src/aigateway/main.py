@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from .api import admin, ask, client, learning, practice, problems, recognitions, tutor
+from .api import admin, ask, classroom, client, learning, practice, problems, recognitions, tutor
 from .api.errors import install_error_handlers
 from .ask.catalog import Catalog
 from .ask.service import AskService
@@ -29,7 +29,17 @@ from .harness.manager import TaskManager
 from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
 from .ops import RateLimiter, ReviewLog, UsageMeter
-from .practice import TAGS_FILE, HintService, PracticeService, load_blocked, load_skill_tags
+from .practice import (
+    POOL_FILE,
+    TAGS_FILE,
+    HintService,
+    PoolLookup,
+    PracticeQuality,
+    PracticeService,
+    load_blocked,
+    load_pool,
+    load_skill_tags,
+)
 from .protocol.tutor import TutorContext
 from .recognition.engines import (
     DocumentEngine,
@@ -102,12 +112,17 @@ def build_container(
             load_bank_dir(settings.bank_dir),
         )
     )
+    pool = load_pool(settings.bank_dir / POOL_FILE)
     practice = PracticeService(
         bank,
         knowledge,
         blocked=load_blocked(settings.data_dir / "practice" / "blocked.json"),
         skill_tags=load_skill_tags(settings.bank_dir / TAGS_FILE),
         daily_cap=settings.practice_daily_problem_cap,
+        pool=pool,
+        quality=PracticeQuality(
+            settings.data_dir / "practice", daily_report_cap=settings.practice_daily_report_cap
+        ),
     )
     hints = HintService(
         practice,
@@ -171,7 +186,8 @@ def build_container(
     tutor_service = TutorService(
         harness=harness,
         manager=manager,
-        bank=bank,
+        # 练习里的 AI 题点「AI 带我做这题」：讲题按题号也要找得到它（只按题号，不参加识题检索）
+        bank=PoolLookup(bank, pool),
         plans=plans,
         settings=settings,
         skills=load_skill_points(settings.content_dir),
@@ -250,6 +266,7 @@ def create_app(
     app.include_router(ask.router)
     app.include_router(problems.router)
     app.include_router(practice.router)
+    app.include_router(classroom.router)
     app.include_router(recognitions.router)
     app.include_router(admin.router)
     app.include_router(client.router)

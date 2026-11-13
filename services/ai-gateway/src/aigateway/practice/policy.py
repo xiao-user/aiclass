@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import math
 import random
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -34,6 +35,7 @@ GRADE_RANK = {"grade7": 0, "grade8": 1, "grade9": 2}
 # 目标预计答对率约 70%：b* = θ − 0.85
 TARGET_LOGIT = 0.85
 CHALLENGE_OFFSET = 0.9
+MAX_PER_FAMILY = 2  # 同一个模板出的 AI 题，一组里最多几道（换了数还是同一种题）
 MIN_EVIDENCED_WEAK = 0.6  # 前置里掌握度低于它、并且有证据的，算"地基不牢"
 SECOND_FOCUS_RATIO = 0.6  # 第二名弱点的优先级至少是第一名的这么多，才一起练
 
@@ -48,6 +50,12 @@ def success_probability(theta: float, difficulty: int, problem_type: str) -> flo
     p = sigmoid(theta - DIFFICULTY_B.get(difficulty, 0.0))
     guess = GUESS.get(problem_type, 0.0)
     return guess + (1 - guess) * p
+
+
+def ideal_difficulty(theta: float, offset: float = 0.0) -> int:
+    """离目标难度 b* = θ − 0.85（+ offset）最近的那一档；一样近取容易的。推题缺口日志用来数"偏离目标难度"的题。"""
+    target = theta - TARGET_LOGIT + offset
+    return min(DIFFICULTY_B, key=lambda d: (abs(DIFFICULTY_B[d] - target), d))
 
 
 # ---------------------------------------------------------------- 数据
@@ -69,6 +77,9 @@ class Item:
     uses: tuple[str, ...] = ()
     # 标签的 core 不在题库给的 kp 里（题库的 kp 标错）：细则练习不用这样的题
     mistagged: bool = False
+    # "ai"：题池里 AI 出的、核验过的题（pool.py）。同一难度档题库的题先用；family 是出它的模板，一组里同一个模板最多两道
+    origin: str = "bank"
+    family: str | None = None
 
 
 @dataclass(frozen=True)
@@ -233,6 +244,21 @@ class Recommender:
                 sets.append(built)
         return sets
 
+    def off_target(self, student: Student, pset: PracticeSet) -> int:
+        """这一组里有几道题不在目标难度那一档（那一档没有没做过的题了，只好拿相邻的）。推题缺口日志用；
+        摸底小测按固定难度出，不算。"""
+        if pset.kind == "diagnostic":
+            return 0
+        view = _View(self.graph, student)
+        return sum(
+            1
+            for p in pset.problems
+            if p.difficulty
+            != ideal_difficulty(
+                view.theta(p.focus_kp), CHALLENGE_OFFSET if p.role == "challenge" else 0.0
+            )
+        )
+
     def _build(
         self,
         view: _View,
@@ -290,25 +316,63 @@ class Recommender:
                 if it.id not in view.student.seen and it.id not in avoid and it.id not in layer
             ]
             rng.shuffle(rows)  # 同样"合适"的题随机排，换一组（换种子）就换一批
-            rows.sort(key=lambda it: abs(DIFFICULTY_B.get(it.difficulty, 0.0) - target))
+            # 同一难度档题库的题排在 AI 题前面：AI 题只在这一档的题库题用完时才出现
+            rows.sort(
+                key=lambda it: (
+                    abs(DIFFICULTY_B.get(it.difficulty, 0.0) - target),
+                    it.origin == "ai",
+                )
+            )
             pool.extend(rows)
             layer.update((it.id, depth) for it in rows)
         chosen: list[Item] = []
         stems: set[str] = set()
         figures = 0
-        for it in pool:
-            if len(chosen) == count:
-                break
-            if it.stem_key in stems:
-                continue
-            if it.figures and figures >= max(1, count // 2):
-                continue
+        # 一组里带图的题最多一半（带图不带图交替）。分层选题（练这个细则）时，前几层是细则自己的题：
+        # 因为这条上限先放下的带图细则题，排在最后一层（整章补满用）前面补上——几何细则的题几乎都带图，
+        # 不能因为交替就拿整章的题顶掉它们（docs/tech/ai-item-generation.md 1.4）
+        last = len(tiers) - 1 if tiers is not None else 0
+        held: list[Item] = []
+        flushed = tiers is None
+        families: Counter[str] = Counter()  # 这一次选题里每个模板已经出了几道 AI 题
+
+        def add(it: Item) -> None:
+            nonlocal figures
             chosen.append(it)
             stems.add(it.stem_key)
             figures += it.figures
+            if it.family is not None:
+                families[it.family] += 1
+
+        def capped(it: Item) -> bool:
+            return it.family is not None and families[it.family] >= MAX_PER_FAMILY
+
+        def flush() -> None:
+            for it in held:
+                if len(chosen) == count:
+                    return
+                if it.stem_key not in stems and not capped(it):
+                    add(it)
+
+        for it in pool:
+            if not flushed and layer[it.id] == last:
+                flushed = True
+                flush()
+            if len(chosen) == count:
+                break
+            if it.stem_key in stems or capped(it):
+                continue
+            if it.figures and figures >= max(1, count // 2):
+                if not flushed:
+                    held.append(it)
+                continue
+            add(it)
+        if not flushed:  # 没有走到最后一层（这一章别的题都做过了）：放下的细则题照样补上
+            flush()
         # 题型搭配：一组里至少想有一道非选择题（分层选题时，换进来的题不能比被换掉的那道层更靠后：
         # 为了搭配题型把细则的题换成整章的题，不值得）
         if count >= 4 and chosen and all(it.type == "choice" for it in chosen):
+            kept = Counter(i.family for i in chosen[:-1] if i.family is not None)
             extra = next(
                 (
                     it
@@ -318,6 +382,7 @@ class Recommender:
                     and it.stem_key not in stems
                     and layer[it.id] <= layer[chosen[-1].id]
                     and abs(DIFFICULTY_B.get(it.difficulty, 0.0) - target) <= 1.0
+                    and (it.family is None or kept[it.family] < MAX_PER_FAMILY)
                 ),
                 None,
             )
@@ -549,6 +614,7 @@ class Recommender:
                         predicted=round(
                             success_probability(view.theta(part.kp), it.difficulty, it.type), 3
                         ),
+                        origin="ai" if it.origin == "ai" else None,
                     )
                 )
             if not added:

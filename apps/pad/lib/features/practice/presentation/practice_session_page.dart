@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../core/analytics/analytics.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/circle/circle_source.dart';
@@ -24,6 +25,7 @@ import '../domain/practice_hint_rules.dart';
 import '../domain/practice_models.dart';
 import '../domain/practice_repository.dart';
 import 'practice_flow_controller.dart';
+import 'practice_labels.dart';
 import 'widgets/answer_area.dart';
 import 'widgets/hint_cards.dart';
 import 'widgets/result_view.dart';
@@ -46,6 +48,9 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
   bool _scratchOpen = false;
   bool _openingTutor = false;
   final _preparedTutorStages = <String>{};
+
+  /// 这一页里报过「这道题有问题」的题：同一道题只报一次。
+  final _reported = <String>{};
 
   @override
   void dispose() {
@@ -226,6 +231,50 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
         ),
       ),
     );
+  }
+
+  /// 「这道题有问题」：选一个理由报给网关（ai-protocol.md 4.11「举报」）。题库题、AI 题都能报。
+  Future<void> _report(String problemId) async {
+    final l10n = context.l10n;
+    final reason = await showAppSheet<ProblemReportReason>(
+      context: context,
+      builder: (sheet) => Padding(
+        padding: AppInsets.dialog,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.practiceReportTitle,
+              style: context.textStyles.titleLarge,
+            ),
+            const SizedBox(height: AppSpacing.m),
+            for (final option in ProblemReportReason.values)
+              AppListTile(
+                title: Text(l10n.practiceReportReasonLabel(option)),
+                onTap: () => Navigator.of(sheet).pop(option),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    final analytics = ref.read(analyticsProvider);
+    try {
+      await ref.read(practiceRepositoryProvider).report(problemId, reason);
+      analytics.track('practice_report', {'reason': reason.wire});
+      if (!mounted) return;
+      setState(() => _reported.add(problemId));
+      showAppToast(
+        context,
+        l10n.practiceReportThanks,
+        tone: AppTone.success,
+        icon: AppIcons.success,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      showAppToast(context, l10n.errorMessage(error));
+    }
   }
 
   Future<void> _showSolution(CheckResult check) {
@@ -433,6 +482,8 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
             onAskAi: () => _askAi(active),
             onSolution: () => _showSolution(active.check!),
             onFixFoundation: () => _fixFoundation(active),
+            onReport: () => _report(active.planned.id),
+            reported: _reported.contains(active.planned.id),
           ),
           FlowDone(:final result) => PracticeResultView(
             result: result,
@@ -535,6 +586,8 @@ class _ActiveView extends StatelessWidget {
     required this.onAskAi,
     required this.onSolution,
     required this.onFixFoundation,
+    required this.onReport,
+    required this.reported,
   });
 
   final FlowActive flow;
@@ -561,6 +614,8 @@ class _ActiveView extends StatelessWidget {
   final VoidCallback onAskAi;
   final VoidCallback onSolution;
   final VoidCallback onFixFoundation;
+  final VoidCallback onReport;
+  final bool reported;
 
   @override
   Widget build(BuildContext context) {
@@ -593,6 +648,8 @@ class _ActiveView extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 TagChip(label: l10n.problemTypeLabel(problem.type)),
+                if (problem.origin == ProblemOrigin.ai)
+                  AiBadge(label: l10n.aiGeneratedLabel),
                 Text(
                   knowledgeName,
                   style: context.textStyles.bodyMedium?.copyWith(
@@ -826,6 +883,8 @@ class _ActiveView extends StatelessWidget {
                     onAskAi: onAskAi,
                     onSolution: onSolution,
                     onFixFoundation: onFixFoundation,
+                    onReport: onReport,
+                    reported: reported,
                   ),
                 ),
               ),
@@ -845,6 +904,8 @@ class _FeedbackBar extends StatelessWidget {
     required this.onAskAi,
     required this.onSolution,
     required this.onFixFoundation,
+    required this.onReport,
+    required this.reported,
   });
 
   final FlowActive flow;
@@ -853,6 +914,10 @@ class _FeedbackBar extends StatelessWidget {
   final VoidCallback onAskAi;
   final VoidCallback onSolution;
   final VoidCallback onFixFoundation;
+
+  /// 「这道题有问题」：学生最容易在看到答案时发现答案键错，所以放在判分以后。
+  final VoidCallback onReport;
+  final bool reported;
 
   @override
   Widget build(BuildContext context) {
@@ -865,16 +930,27 @@ class _FeedbackBar extends StatelessWidget {
       icon: AppIcons.arrowForward,
     );
 
+    final report = AppButton.text(
+      label: reported ? l10n.practiceReportDone : l10n.practiceReportProblem,
+      onPressed: reported ? null : onReport,
+    );
+
     if (check.correct) {
       return AppFeedbackBar(
         maxWidth: double.infinity,
         tone: AppTone.success,
         icon: AppIcons.success,
         title: l10n.practiceCorrectTitle,
-        body: Text(
-          flow.hintLevel > 0
-              ? l10n.practiceCorrectWithHintBody
-              : l10n.practiceCorrectBody,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              flow.hintLevel > 0
+                  ? l10n.practiceCorrectWithHintBody
+                  : l10n.practiceCorrectBody,
+            ),
+            report,
+          ],
         ),
         actions: [next],
       );
@@ -920,6 +996,7 @@ class _FeedbackBar extends StatelessWidget {
               label: l10n.practiceViewSolution,
               onPressed: onSolution,
             ),
+          report,
         ],
       ),
       actions: [

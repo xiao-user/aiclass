@@ -82,6 +82,7 @@ export 'widgets/choice_tile.dart';
 export 'widgets/feedback_bar.dart';
 export 'widgets/handwriting_background.dart';
 export 'widgets/labels.dart';
+export 'widgets/marked_text.dart';
 export 'widgets/mastery_ring.dart';
 export 'widgets/math_text.dart';
 export 'widgets/milestone_badge.dart';

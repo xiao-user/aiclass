@@ -7,7 +7,7 @@ part 'practice_record.freezed.dart';
 part 'practice_record.g.dart';
 
 /// 作答来自哪里。
-enum PracticeSource { recommend, challenge, chapter, diagnostic, tutor, review }
+enum PracticeSource { recommend, challenge, chapter, diagnostic, tutor, review, classroom }
 
 /// 证据来源；原题自评不等同于客观判分。
 enum EvidenceKind { objective, selfAssessment, activityOnly }

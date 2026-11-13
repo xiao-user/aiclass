@@ -695,9 +695,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explainAnalysis => '思路分析';
 
   @override
-  String get explainSkipAnalysis => '跳过分析';
-
-  @override
   String get explainStandardSpeed => '标准语速';
 
   @override
@@ -725,9 +722,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explainResume => '继续讲解';
 
   @override
-  String get explainPaused => '已暂停';
-
-  @override
   String get explainViewProblem => '查看原题';
 
   @override
@@ -737,7 +731,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explainHelpQuestion => '请结合原题，解释这一行的含义，以及这一步为什么成立。';
 
   @override
-  String get explainReplaySegment => '重讲这一段';
+  String get explainReplaySentence => '重听这一句';
+
+  @override
+  String get explainJumpHere => '从这里讲';
+
+  @override
+  String get explainVoiceOn => '打开语音';
+
+  @override
+  String get explainVoiceOff => '静音';
+
+  @override
+  String get explainVoiceParentOff => '家长关闭了声音';
+
+  @override
+  String get explainVoiceUnavailable => '朗读暂时用不了，先看字幕';
 
   @override
   String get explainReturnToCurrent => '回到当前讲解';
@@ -2737,4 +2746,292 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mistakesRemoveImageMessage => '图片会从这道错题里删除，无法恢复。';
+
+  @override
+  String get mistakesSourceClassroom => '课堂';
+
+  @override
+  String get classroomEntry => '上课';
+
+  @override
+  String get classroomTitle => '课堂';
+
+  @override
+  String get classroomScanHint => '对准大屏上的二维码';
+
+  @override
+  String get classroomCameraUnavailable => '相机不能用，请粘贴大屏上的加入链接';
+
+  @override
+  String get classroomPasteHint => '扫不了时，粘贴大屏上的加入链接';
+
+  @override
+  String get classroomPasteAction => '加入';
+
+  @override
+  String get classroomBadLink => '这不是课堂的二维码';
+
+  @override
+  String get classroomConnecting => '正在连大屏…';
+
+  @override
+  String get classroomUnreachable => '连不上大屏：请确认平板和大屏连的是同一个网络';
+
+  @override
+  String get classroomReconnecting => '网断了，正在重连。作答会先存在平板上';
+
+  @override
+  String get classroomRetry => '重新连';
+
+  @override
+  String get classroomSeatTitle => '第一次加入：你的座号是几号？';
+
+  @override
+  String get classroomSeatHint => '座号';
+
+  @override
+  String get classroomSeatAction => '加入';
+
+  @override
+  String get classroomParentTitle => '请家长确认';
+
+  @override
+  String get classroomParentMessage =>
+      '孩子要加入这个班级的课堂：课上的作答会记进孩子自己的学情和错题本，名字只在老师的大屏上。请家长输入家长 PIN 确认。';
+
+  @override
+  String get classroomParentNoPin => '还没有设置家长 PIN：请家长在「我的 → 家长模式」里设置后再加入';
+
+  @override
+  String get classroomParentWrong => 'PIN 不对';
+
+  @override
+  String classroomPending(String seat) {
+    return '等老师确认（$seat 号）';
+  }
+
+  @override
+  String get classroomRejectedToken => '二维码过期了，请重新扫';
+
+  @override
+  String get classroomRejectedEnded => '这节课已经下课';
+
+  @override
+  String get classroomRejectedSeatTaken => '这个座号已经有人在用，请找老师';
+
+  @override
+  String get classroomRejectedSeatUnknown => '名册里没有这个座号，请重新输入';
+
+  @override
+  String get classroomRejectedDeclined => '老师没有确认，请重新输入座号';
+
+  @override
+  String get classroomRejectedVersion => '请先更新 App 再加入';
+
+  @override
+  String get classroomRejectedFull => '班里的人数已满';
+
+  @override
+  String get classroomLocked => '请看大屏';
+
+  @override
+  String get classroomFree => '老师已经放开平板';
+
+  @override
+  String get classroomWaiting => '等老师发题';
+
+  @override
+  String get classroomSubmit => '交卷';
+
+  @override
+  String get classroomResubmit => '改答案';
+
+  @override
+  String get classroomSubmitted => '已交';
+
+  @override
+  String get classroomSubmitting => '正在交…';
+
+  @override
+  String get classroomOfflineSaved => '网断了，作答先存在平板上，连上后自动交';
+
+  @override
+  String get classroomRejectedClosed => '已经收卷，这份没交上';
+
+  @override
+  String get classroomRejectedLocked => '这道题交了就不能改';
+
+  @override
+  String get classroomClosed => '已收卷，等老师揭晓';
+
+  @override
+  String classroomTimeLeft(String time) {
+    return '还剩 $time';
+  }
+
+  @override
+  String get classroomNumberHint => '写数值，如 0.5 或 1/2';
+
+  @override
+  String get classroomExpressionHint => '写式子';
+
+  @override
+  String get classroomTrue => '对';
+
+  @override
+  String get classroomFalse => '错';
+
+  @override
+  String get classroomPhotoAction => '拍照交作业';
+
+  @override
+  String get classroomPhotoUploading => '正在上传照片…';
+
+  @override
+  String get classroomPhotoFailed => '照片没传上去，请再试一次';
+
+  @override
+  String get classroomCorrect => '答对了';
+
+  @override
+  String get classroomWrong => '答错了';
+
+  @override
+  String get classroomNotGraded => '这道题不判分';
+
+  @override
+  String get classroomNotSubmitted => '这道题你没交';
+
+  @override
+  String classroomKey(String label) {
+    return '答案：$label';
+  }
+
+  @override
+  String get classroomActivityOnly => '答案还没核验：这次只记作答，不算进掌握度';
+
+  @override
+  String get classroomAiFix => 'AI 带我订正';
+
+  @override
+  String get classroomAiAfterClass => '已加进错题本，下课后可以让 AI 带你订正';
+
+  @override
+  String get classroomBuzzWait => '准备…';
+
+  @override
+  String get classroomBuzzGo => '抢！';
+
+  @override
+  String get classroomBuzzWon => '你抢到了';
+
+  @override
+  String get classroomBuzzLost => '被抢先了';
+
+  @override
+  String get classroomBuzzNone => '没人抢';
+
+  @override
+  String get classroomBuzzCancelled => '老师取消了抢答';
+
+  @override
+  String get classroomBuzzSkip => '这次你不参加';
+
+  @override
+  String get classroomPicked => '老师点到你了';
+
+  @override
+  String get classroomViewed => '老师正在看你的作答';
+
+  @override
+  String get classroomShared => '你的作答正在大屏上展示（匿名）';
+
+  @override
+  String get classroomSharedNamed => '你的作答正在大屏上展示';
+
+  @override
+  String get classroomHand => '举手';
+
+  @override
+  String get classroomHandDown => '放下手';
+
+  @override
+  String get classroomStuck => '我卡住了';
+
+  @override
+  String get classroomStuckDone => '不卡了';
+
+  @override
+  String get classroomEnded => '下课了';
+
+  @override
+  String classroomPracticeSuggest(String name) {
+    return '老师推荐课后练：$name';
+  }
+
+  @override
+  String get classroomPracticeAction => '去练';
+
+  @override
+  String get classroomBackHome => '回首页';
+
+  @override
+  String classroomItemN(int n) {
+    return '第 $n 题';
+  }
+
+  @override
+  String classroomSetProgress(int done, int total) {
+    return '已交 $done / $total';
+  }
+
+  @override
+  String get classroomScene => '大屏上的内容';
+
+  @override
+  String get classroomRejectedInvalid => '这份作答的格式不对，请改一下再交';
+
+  @override
+  String get classroomLeaveTitle => '退出课堂？';
+
+  @override
+  String get classroomLeaveConfirm => '退出';
+
+  @override
+  String get classroomRescan => '重新扫码';
+
+  @override
+  String get classroomReenterSeat => '重新输入座号';
+
+  @override
+  String get classroomBuzzPressed => '已抢';
+
+  @override
+  String classroomOptionLabel(String letter) {
+    return '选项 $letter';
+  }
+
+  @override
+  String get practiceReportProblem => '这道题有问题';
+
+  @override
+  String get practiceReportDone => '已反馈';
+
+  @override
+  String get practiceReportTitle => '这道题哪里有问题？';
+
+  @override
+  String get practiceReportWrongAnswer => '答案不对';
+
+  @override
+  String get practiceReportUnclear => '看不懂或条件不全';
+
+  @override
+  String get practiceReportDisplay => '显示不对';
+
+  @override
+  String get practiceReportOther => '其他问题';
+
+  @override
+  String get practiceReportThanks => '收到了，我们会检查这道题';
 }

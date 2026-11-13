@@ -65,6 +65,7 @@ const _$PracticeSourceEnumMap = {
   PracticeSource.diagnostic: 'diagnostic',
   PracticeSource.tutor: 'tutor',
   PracticeSource.review: 'review',
+  PracticeSource.classroom: 'classroom',
 };
 
 const _$EvidenceKindEnumMap = {

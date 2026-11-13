@@ -1,0 +1,2040 @@
+{
+  "说明": "课堂协议 classroom/1 的契约样例。scenarios：两端共用的帧序列和期望结果，大屏端中枢、学生端、（M2 的）中转都用它做契约测试；每一帧都必须通过 spec/classroom-v1.asyncapi.yaml 的 schema。negativeFrames：反例，中枢的 schema 校验必须全部拒绝；studentRejects = true 的学生端解析也要拒绝，false 的是学生端不认识的多余字段，解析时丢掉（F 第 5、9 节：不认识的字段忽略）。judgeCases：本地判分与网关 judge.py 的对齐用例，correct 是 2026-11-11 用网关 judge.py 实际跑出来的；正式文件改由网关脚本生成（同 mastery_contract.json），padMockAgrees 标出平板模拟判分现在和网关不一致的用例。",
+  "protocol": 1,
+  "specVersion": "0.3.0-draft",
+  "scenarios": [
+    {
+      "name": "join_first_time_with_seat",
+      "说明": "第一次加入：学生输入座号，老师在私密区确认后绑定；bindingKey 只在这一帧出现，之后用 bindingProof 自动加入",
+      "frames": [
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "join.request",
+            "id": "01JD3Q7Z000000000000000001",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 1,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "joinToken": "Qm9hcmRMZXNzb25Ub2tlbjEyMw",
+              "installId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+              "platform": "android",
+              "appVersion": "0.9.0",
+              "focus": "pinning",
+              "protocols": [
+                1
+              ],
+              "seat": "07"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "join.pending",
+            "id": "01JD3Q7Z000000000000000003",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 1,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "seat": "07"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "join.accepted",
+            "id": "01JD3Q7Z000000000000000004",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 1,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "studentRef": "stu_a7f3k2",
+              "binding": "created",
+              "bindingKey": "bK3x9Qw2Lm7Pz4Xv8Ns1Rt6Yu0Ae5Fg2Hj9Kl3Mn7Pq",
+              "snapshot": {
+                "rev": 0,
+                "lesson": {
+                  "startedAt": "2026-11-11T09:10:00.000Z"
+                },
+                "focus": {
+                  "mode": "locked"
+                },
+                "openItems": [],
+                "items": [],
+                "beingViewed": false,
+                "shared": false
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "hub": {
+          "bound": {
+            "seat": "07",
+            "studentRef": "stu_a7f3k2"
+          }
+        },
+        "student": {
+          "stores": [
+            "bindingKey"
+          ],
+          "rev": 0
+        }
+      }
+    },
+    {
+      "name": "single_choice_happy_path",
+      "说明": "发题 → 显示 → 提交 → 确认 → 收卷 → 揭晓（只发给这个学生自己的结果）→ 锁屏；揭晓时学生端写学情",
+      "frames": [
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "focus.set",
+            "id": "01JD3Q7Z000000000000000005",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 1,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "mode": "answering"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.opened",
+            "id": "01JD3Q7Z000000000000000006",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 2,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "item": {
+                "itemId": "itm_q001",
+                "kind": "choice",
+                "source": "bank",
+                "problem": {
+                  "id": "cmm-718",
+                  "type": "choice",
+                  "stem": "如图，AB 是 ⊙O 的直径，弦 CD ⊥ AB 于点 E，若 CD = 8，则 CE 的长是（　　）",
+                  "options": [
+                    {
+                      "key": "a",
+                      "text": "$2$"
+                    },
+                    {
+                      "key": "b",
+                      "text": "$4$"
+                    },
+                    {
+                      "key": "c",
+                      "text": "$6$"
+                    },
+                    {
+                      "key": "d",
+                      "text": "$8$"
+                    }
+                  ],
+                  "figures": []
+                },
+                "kp": [
+                  "m9a-circle"
+                ],
+                "difficulty": 1,
+                "aiGenerated": false
+              },
+              "allowChange": true,
+              "timer": {
+                "remainingMs": 60000
+              }
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "item.shown",
+            "id": "01JD3Q7Z000000000000000007",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 2,
+            "ack": 2,
+            "sentAt": "2026-11-11T09:12:00.400Z",
+            "body": {
+              "itemId": "itm_q001"
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "answer.submit",
+            "id": "01JD3Q7Z000000000000000002",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 3,
+            "ack": 2,
+            "sentAt": "2026-11-11T09:12:22.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+              "answer": {
+                "kind": "choice",
+                "option": "b"
+              },
+              "elapsedMs": 21500,
+              "createdOffline": false
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "answer.ack",
+            "id": "01JD3Q7Z000000000000000008",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 3,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+              "status": "accepted",
+              "lateAfterClose": false
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.closed",
+            "id": "01JD3Q7Z000000000000000009",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 3,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "closedAt": "2026-11-11T09:13:00.000Z"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.revealed",
+            "id": "01JD3Q7Z000000000000000010",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 4,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "key": {
+                "kind": "choice",
+                "option": "b",
+                "answerLabel": "B. $4$",
+                "keyStatus": "corroborated"
+              },
+              "yours": {
+                "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+                "answer": {
+                  "kind": "choice",
+                  "option": "b"
+                },
+                "correct": true
+              },
+              "evidence": "objective"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "focus.set",
+            "id": "01JD3Q7Z000000000000000011",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 5,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "mode": "locked"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "hub": {
+          "itemState": "revealed",
+          "effectiveSubmissions": 1
+        },
+        "student": {
+          "record": {
+            "id": "classroom:les_7Kq2Lm9Pz4Xw:itm_q001",
+            "problemId": "cmm-718",
+            "kpIds": [
+              "m9a-circle"
+            ],
+            "outcome": "independent",
+            "difficulty": 1,
+            "type": "choice",
+            "source": "classroom",
+            "setId": "les_7Kq2Lm9Pz4Xw",
+            "evidenceKind": "objective",
+            "durationMs": 21500,
+            "hintLevel": 0
+          },
+          "mistakeAdded": false,
+          "lastRev": 5
+        }
+      }
+    },
+    {
+      "name": "duplicate_submit_is_idempotent",
+      "说明": "同一帧重发（id、seq 都不变）只回确认不改状态；新帧带同一个 submissionId 回 duplicate；有效作答始终一份",
+      "frames": [
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "answer.submit",
+            "id": "01JD3Q7Z000000000000000002",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 3,
+            "ack": 2,
+            "sentAt": "2026-11-11T09:12:22.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+              "answer": {
+                "kind": "choice",
+                "option": "b"
+              },
+              "elapsedMs": 21500,
+              "createdOffline": false
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "answer.submit",
+            "id": "01JD3Q7Z000000000000000002",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 3,
+            "ack": 2,
+            "sentAt": "2026-11-11T09:12:22.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+              "answer": {
+                "kind": "choice",
+                "option": "b"
+              },
+              "elapsedMs": 21500,
+              "createdOffline": false
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "answer.ack",
+            "id": "01JD3Q7Z000000000000000012",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 3,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+              "status": "duplicate",
+              "lateAfterClose": false
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "answer.submit",
+            "id": "01JD3Q7Z000000000000000013",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 4,
+            "ack": 2,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+              "answer": {
+                "kind": "choice",
+                "option": "b"
+              },
+              "elapsedMs": 21500,
+              "createdOffline": false
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "answer.ack",
+            "id": "01JD3Q7Z000000000000000014",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 4,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+              "status": "duplicate",
+              "lateAfterClose": false
+            }
+          }
+        }
+      ],
+      "expect": {
+        "hub": {
+          "effectiveSubmissions": 1,
+          "framesApplied": 1
+        }
+      }
+    },
+    {
+      "name": "reconnect_gets_snapshot_and_applies_reveal_once",
+      "说明": "学生断线期间老师收卷并揭晓；重连时 join.accepted 带快照，学生端按快照补做揭晓的效果（记录 ID 固定，重复写入只算一次）",
+      "frames": [
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "join.request",
+            "id": "01JD3Q7Z000000000000000015",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 4,
+            "ack": 2,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "joinToken": "Qm9hcmRMZXNzb25Ub2tlbjEyMw",
+              "installId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+              "platform": "android",
+              "appVersion": "0.9.0",
+              "focus": "pinning",
+              "protocols": [
+                1
+              ],
+              "bindingProof": "pR8s2Tu4Vw6Xy0Za1Bc3De5Fg7Hi9Jk2Lm4No6Pq8Rs"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "join.accepted",
+            "id": "01JD3Q7Z000000000000000016",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 4,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "studentRef": "stu_a7f3k2",
+              "binding": "existing",
+              "snapshot": {
+                "rev": 5,
+                "lesson": {
+                  "startedAt": "2026-11-11T09:10:00.000Z"
+                },
+                "focus": {
+                  "mode": "locked"
+                },
+                "openItems": [],
+                "items": [
+                  {
+                    "itemId": "itm_q001",
+                    "state": "revealed",
+                    "revealed": {
+                      "itemId": "itm_q001",
+                      "key": {
+                        "kind": "choice",
+                        "option": "b",
+                        "answerLabel": "B. $4$",
+                        "keyStatus": "corroborated"
+                      },
+                      "yours": {
+                        "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+                        "answer": {
+                          "kind": "choice",
+                          "option": "b"
+                        },
+                        "correct": true
+                      },
+                      "evidence": "objective"
+                    }
+                  }
+                ],
+                "beingViewed": false,
+                "shared": false
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "student": {
+          "record": {
+            "id": "classroom:les_7Kq2Lm9Pz4Xw:itm_q001",
+            "problemId": "cmm-718",
+            "kpIds": [
+              "m9a-circle"
+            ],
+            "outcome": "independent",
+            "difficulty": 1,
+            "type": "choice",
+            "source": "classroom",
+            "setId": "les_7Kq2Lm9Pz4Xw",
+            "evidenceKind": "objective",
+            "durationMs": 21500,
+            "hintLevel": 0
+          },
+          "recordWrites": 1,
+          "lastRev": 5
+        }
+      }
+    },
+    {
+      "name": "offline_answer_after_close_before_reveal",
+      "说明": "断网时作答、收卷后才补交：先接受，标 lateAfterClose，老师决定算不算；不算时揭晓里 correct 为 null，不计证据",
+      "frames": [
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "answer.submit",
+            "id": "01JD3Q7Z000000000000000017",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 5,
+            "ack": 3,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "7c9e2a4b-1f3d-4b6a-8e2c-0d4f6a8b2c1e",
+              "answer": {
+                "kind": "choice",
+                "option": "c"
+              },
+              "elapsedMs": 40100,
+              "createdOffline": true
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "answer.ack",
+            "id": "01JD3Q7Z000000000000000018",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 5,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "7c9e2a4b-1f3d-4b6a-8e2c-0d4f6a8b2c1e",
+              "status": "accepted",
+              "lateAfterClose": true
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.revealed",
+            "id": "01JD3Q7Z000000000000000019",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 4,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "key": {
+                "kind": "choice",
+                "option": "b",
+                "answerLabel": "B. $4$",
+                "keyStatus": "corroborated"
+              },
+              "yours": {
+                "submissionId": "7c9e2a4b-1f3d-4b6a-8e2c-0d4f6a8b2c1e",
+                "answer": {
+                  "kind": "choice",
+                  "option": "c"
+                },
+                "correct": null
+              },
+              "evidence": "objective"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "student": {
+          "record": null,
+          "mistakeAdded": false
+        }
+      }
+    },
+    {
+      "name": "offline_answer_after_reveal_is_rejected",
+      "说明": "揭晓后才到的作答一律拒收：答案已经发给全班",
+      "frames": [
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "answer.submit",
+            "id": "01JD3Q7Z000000000000000020",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 6,
+            "ack": 5,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "7c9e2a4b-1f3d-4b6a-8e2c-0d4f6a8b2c1e",
+              "answer": {
+                "kind": "choice",
+                "option": "b"
+              },
+              "elapsedMs": 90000,
+              "createdOffline": true
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "answer.ack",
+            "id": "01JD3Q7Z000000000000000021",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 6,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "submissionId": "7c9e2a4b-1f3d-4b6a-8e2c-0d4f6a8b2c1e",
+              "status": "rejected_closed",
+              "lateAfterClose": true
+            }
+          }
+        }
+      ],
+      "expect": {
+        "hub": {
+          "effectiveSubmissions": 0
+        }
+      }
+    },
+    {
+      "name": "rev_gap_requests_snapshot",
+      "说明": "学生端发现 rev 不连续（经中转时丢了一帧）就发 resume，中枢回快照",
+      "frames": [
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "timer.set",
+            "id": "01JD3Q7Z000000000000000022",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 7,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "remainingMs": 30000
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "resume",
+            "id": "01JD3Q7Z000000000000000023",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 7,
+            "ack": 5,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "lastRev": 5
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "snapshot",
+            "id": "01JD3Q7Z000000000000000024",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 7,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "rev": 7,
+              "lesson": {
+                "startedAt": "2026-11-11T09:10:00.000Z"
+              },
+              "focus": {
+                "mode": "answering"
+              },
+              "timer": {
+                "remainingMs": 29500
+              },
+              "openItems": [],
+              "items": [
+                {
+                  "itemId": "itm_q001",
+                  "state": "revealed",
+                  "revealed": {
+                    "itemId": "itm_q001",
+                    "key": {
+                      "kind": "choice",
+                      "option": "b",
+                      "answerLabel": "B. $4$",
+                      "keyStatus": "corroborated"
+                    },
+                    "yours": {
+                      "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+                      "answer": {
+                        "kind": "choice",
+                        "option": "b"
+                      },
+                      "correct": true
+                    },
+                    "evidence": "objective"
+                  }
+                }
+              ],
+              "beingViewed": false,
+              "shared": false
+            }
+          }
+        }
+      ],
+      "expect": {
+        "student": {
+          "lastRev": 7
+        }
+      }
+    },
+    {
+      "name": "reveal_before_close_is_protocol_error",
+      "说明": "反例：没有收卷就揭晓。学生端不执行揭晓的效果，发 resume 要快照；中枢的状态机测试要证明不会发出这种序列",
+      "frames": [
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.opened",
+            "id": "01JD3Q7Z000000000000000025",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 2,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "item": {
+                "itemId": "itm_q001",
+                "kind": "choice",
+                "source": "bank",
+                "problem": {
+                  "id": "cmm-718",
+                  "type": "choice",
+                  "stem": "如图，AB 是 ⊙O 的直径，弦 CD ⊥ AB 于点 E，若 CD = 8，则 CE 的长是（　　）",
+                  "options": [
+                    {
+                      "key": "a",
+                      "text": "$2$"
+                    },
+                    {
+                      "key": "b",
+                      "text": "$4$"
+                    },
+                    {
+                      "key": "c",
+                      "text": "$6$"
+                    },
+                    {
+                      "key": "d",
+                      "text": "$8$"
+                    }
+                  ],
+                  "figures": []
+                },
+                "kp": [
+                  "m9a-circle"
+                ],
+                "difficulty": 1,
+                "aiGenerated": false
+              },
+              "allowChange": true,
+              "timer": {
+                "remainingMs": 60000
+              }
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.revealed",
+            "id": "01JD3Q7Z000000000000000026",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 3,
+            "sentAt": "2026-11-11T09:12:00.000Z",
+            "body": {
+              "itemId": "itm_q001",
+              "key": {
+                "kind": "choice",
+                "option": "b",
+                "answerLabel": "B. $4$",
+                "keyStatus": "corroborated"
+              },
+              "yours": {
+                "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+                "answer": {
+                  "kind": "choice",
+                  "option": "b"
+                },
+                "correct": true
+              },
+              "evidence": "objective"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "student": {
+          "protocolError": "reveal_before_close",
+          "action": "resume",
+          "recordWrites": 0
+        }
+      }
+    },
+    {
+      "name": "buzzer_first_press_wins",
+      "说明": "抢答：中枢发 buzz.opened（1.5 秒后亮起），学生在亮起后按下，是第一个有效按下的，收到 won；不计分，只在本节日志里记一条",
+      "frames": [
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "buzz.opened",
+            "id": "01JD3Q7Z000000000000000030",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 4,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "buzzId": "buz_r1a2",
+              "armInMs": 1500,
+              "eligible": true
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "buzz.press",
+            "id": "01JD3Q7Z000000000000000031",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 6,
+            "ack": 4,
+            "sentAt": "2026-11-11T09:20:01.000Z",
+            "body": {
+              "buzzId": "buz_r1a2"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "buzz.closed",
+            "id": "01JD3Q7Z000000000000000032",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 5,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "buzzId": "buz_r1a2",
+              "result": "won"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "hub": {
+          "winner": "stu_a7f3k2",
+          "scores": null
+        },
+        "student": {
+          "shows": "won"
+        }
+      }
+    },
+    {
+      "name": "buzzer_early_press_is_ignored",
+      "说明": "亮起之前按下（中枢收到的时间早于亮起时刻）无效，中枢不回结果；亮起后再按才算。帧本身看不出早晚，由中枢按自己的时钟判断",
+      "frames": [
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "buzz.opened",
+            "id": "01JD3Q7Z000000000000000033",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 6,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "buzzId": "buz_r2b3",
+              "armInMs": 2000,
+              "eligible": true
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "buzz.press",
+            "id": "01JD3Q7Z000000000000000034",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 7,
+            "ack": 6,
+            "sentAt": "2026-11-11T09:20:01.000Z",
+            "body": {
+              "buzzId": "buz_r2b3"
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "buzz.press",
+            "id": "01JD3Q7Z000000000000000035",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 8,
+            "ack": 6,
+            "sentAt": "2026-11-11T09:20:01.000Z",
+            "body": {
+              "buzzId": "buz_r2b3"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "buzz.closed",
+            "id": "01JD3Q7Z000000000000000036",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 7,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "buzzId": "buz_r2b3",
+              "result": "won"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "hub": {
+          "ignoredPresses": 1,
+          "winner": "stu_a7f3k2"
+        }
+      }
+    },
+    {
+      "name": "practice_set_two_items_with_reconnect",
+      "说明": "随堂练：一组两道题同时开，学生组内自由翻；交了第一题后断线，重连时快照里两道题都在 openItems，已交的带 yours（correct 收卷揭晓前一律 null）",
+      "frames": [
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "focus.set",
+            "id": "01JD3Q7Z000000000000000037",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 7,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "mode": "answering"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.opened",
+            "id": "01JD3Q7Z000000000000000038",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 8,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "item": {
+                "itemId": "itm_s1p1",
+                "kind": "choice",
+                "source": "bank",
+                "problem": {
+                  "id": "cmm-718",
+                  "type": "choice",
+                  "stem": "如图，AB 是 ⊙O 的直径，弦 CD ⊥ AB 于点 E，若 CD = 8，则 CE 的长是（　　）",
+                  "options": [
+                    {
+                      "key": "a",
+                      "text": "$2$"
+                    },
+                    {
+                      "key": "b",
+                      "text": "$4$"
+                    },
+                    {
+                      "key": "c",
+                      "text": "$6$"
+                    },
+                    {
+                      "key": "d",
+                      "text": "$8$"
+                    }
+                  ],
+                  "figures": []
+                },
+                "kp": [
+                  "m9a-circle"
+                ],
+                "difficulty": 1,
+                "aiGenerated": false
+              },
+              "allowChange": true,
+              "setId": "set_k8m2",
+              "position": 1
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.opened",
+            "id": "01JD3Q7Z000000000000000039",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 9,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "item": {
+                "itemId": "itm_s1p2",
+                "kind": "number",
+                "source": "bank",
+                "problem": {
+                  "id": "cmm-2301",
+                  "type": "fill",
+                  "stem": "计算：$\\frac{1}{2} + \\frac{1}{3} = $ ____",
+                  "options": [],
+                  "figures": []
+                },
+                "kp": [
+                  "m7a-rational"
+                ],
+                "difficulty": 1,
+                "aiGenerated": false
+              },
+              "allowChange": true,
+              "setId": "set_k8m2",
+              "position": 2
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "answer.submit",
+            "id": "01JD3Q7Z000000000000000040",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 9,
+            "ack": 9,
+            "sentAt": "2026-11-11T09:20:01.000Z",
+            "body": {
+              "itemId": "itm_s1p1",
+              "submissionId": "5d1c7b2a-9e4f-4a3b-8c2d-1e0f9a8b7c6d",
+              "answer": {
+                "kind": "choice",
+                "option": "b"
+              },
+              "elapsedMs": 30500,
+              "createdOffline": false
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "answer.ack",
+            "id": "01JD3Q7Z000000000000000041",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 9,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "itemId": "itm_s1p1",
+              "submissionId": "5d1c7b2a-9e4f-4a3b-8c2d-1e0f9a8b7c6d",
+              "status": "accepted",
+              "lateAfterClose": false
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "resume",
+            "id": "01JD3Q7Z000000000000000042",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 10,
+            "ack": 9,
+            "sentAt": "2026-11-11T09:20:01.000Z",
+            "body": {
+              "lastRev": 9
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "snapshot",
+            "id": "01JD3Q7Z000000000000000043",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 10,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "rev": 9,
+              "lesson": {
+                "startedAt": "2026-11-11T09:10:00.000Z"
+              },
+              "focus": {
+                "mode": "answering"
+              },
+              "openItems": [
+                {
+                  "opened": {
+                    "item": {
+                      "itemId": "itm_s1p1",
+                      "kind": "choice",
+                      "source": "bank",
+                      "problem": {
+                        "id": "cmm-718",
+                        "type": "choice",
+                        "stem": "如图，AB 是 ⊙O 的直径，弦 CD ⊥ AB 于点 E，若 CD = 8，则 CE 的长是（　　）",
+                        "options": [
+                          {
+                            "key": "a",
+                            "text": "$2$"
+                          },
+                          {
+                            "key": "b",
+                            "text": "$4$"
+                          },
+                          {
+                            "key": "c",
+                            "text": "$6$"
+                          },
+                          {
+                            "key": "d",
+                            "text": "$8$"
+                          }
+                        ],
+                        "figures": []
+                      },
+                      "kp": [
+                        "m9a-circle"
+                      ],
+                      "difficulty": 1,
+                      "aiGenerated": false
+                    },
+                    "allowChange": true,
+                    "setId": "set_k8m2",
+                    "position": 1
+                  },
+                  "yours": {
+                    "submissionId": "5d1c7b2a-9e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                    "answer": {
+                      "kind": "choice",
+                      "option": "b"
+                    },
+                    "correct": null
+                  }
+                },
+                {
+                  "opened": {
+                    "item": {
+                      "itemId": "itm_s1p2",
+                      "kind": "number",
+                      "source": "bank",
+                      "problem": {
+                        "id": "cmm-2301",
+                        "type": "fill",
+                        "stem": "计算：$\\frac{1}{2} + \\frac{1}{3} = $ ____",
+                        "options": [],
+                        "figures": []
+                      },
+                      "kp": [
+                        "m7a-rational"
+                      ],
+                      "difficulty": 1,
+                      "aiGenerated": false
+                    },
+                    "allowChange": true,
+                    "setId": "set_k8m2",
+                    "position": 2
+                  }
+                }
+              ],
+              "items": [
+                {
+                  "itemId": "itm_s1p1",
+                  "state": "open"
+                },
+                {
+                  "itemId": "itm_s1p2",
+                  "state": "open"
+                }
+              ],
+              "beingViewed": false,
+              "shared": false
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "answer.submit",
+            "id": "01JD3Q7Z000000000000000044",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 11,
+            "ack": 9,
+            "sentAt": "2026-11-11T09:20:01.000Z",
+            "body": {
+              "itemId": "itm_s1p2",
+              "submissionId": "8a2b4c6d-1e3f-4a5b-9c7d-0e2f4a6b8c1d",
+              "answer": {
+                "kind": "number",
+                "text": "5/6"
+              },
+              "elapsedMs": 61000,
+              "createdOffline": false
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "answer.ack",
+            "id": "01JD3Q7Z000000000000000045",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 11,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "itemId": "itm_s1p2",
+              "submissionId": "8a2b4c6d-1e3f-4a5b-9c7d-0e2f4a6b8c1d",
+              "status": "accepted",
+              "lateAfterClose": false
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.closed",
+            "id": "01JD3Q7Z000000000000000046",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 10,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "itemId": "itm_s1p1",
+              "closedAt": "2026-11-11T09:24:00.000Z"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.closed",
+            "id": "01JD3Q7Z000000000000000047",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 11,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "itemId": "itm_s1p2",
+              "closedAt": "2026-11-11T09:24:00.000Z"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "hub": {
+          "submissions": 2
+        },
+        "student": {
+          "rev": 11,
+          "openItems": 0
+        }
+      }
+    },
+    {
+      "name": "subjective_photo_answer_not_judged",
+      "说明": "主观题：学生先 POST /upload 传照片拿到地址，再提交 kind = photo 的作答；揭晓时答案键是 none，correct 为 null，只记活动",
+      "frames": [
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.opened",
+            "id": "01JD3Q7Z000000000000000048",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 12,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "item": {
+                "itemId": "itm_open1",
+                "kind": "subjective",
+                "source": "teacher",
+                "problem": {
+                  "id": "live-001",
+                  "type": "solve",
+                  "stem": "写出证明 CE = DE 的过程",
+                  "options": [],
+                  "figures": []
+                },
+                "kp": [],
+                "difficulty": 2,
+                "aiGenerated": false
+              },
+              "allowChange": true
+            }
+          }
+        },
+        {
+          "dir": "student_to_hub",
+          "frame": {
+            "v": 1,
+            "type": "answer.submit",
+            "id": "01JD3Q7Z000000000000000049",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "seq": 12,
+            "ack": 12,
+            "sentAt": "2026-11-11T09:20:01.000Z",
+            "body": {
+              "itemId": "itm_open1",
+              "submissionId": "2c4e6a8b-0d1f-4b3a-9e5c-7a9b1d3f5e7a",
+              "answer": {
+                "kind": "photo",
+                "url": "/files/abababababababababababababababababababababababababababababababab.jpg"
+              },
+              "elapsedMs": 180000,
+              "createdOffline": false
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "answer.ack",
+            "id": "01JD3Q7Z000000000000000050",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "ack": 12,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "itemId": "itm_open1",
+              "submissionId": "2c4e6a8b-0d1f-4b3a-9e5c-7a9b1d3f5e7a",
+              "status": "accepted",
+              "lateAfterClose": false
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.closed",
+            "id": "01JD3Q7Z000000000000000051",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 13,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "itemId": "itm_open1",
+              "closedAt": "2026-11-11T09:30:00.000Z"
+            }
+          }
+        },
+        {
+          "dir": "hub_to_student",
+          "frame": {
+            "v": 1,
+            "type": "item.revealed",
+            "id": "01JD3Q7Z000000000000000052",
+            "lessonId": "les_7Kq2Lm9Pz4Xw",
+            "rev": 14,
+            "sentAt": "2026-11-11T09:20:00.000Z",
+            "body": {
+              "itemId": "itm_open1",
+              "key": {
+                "kind": "none",
+                "answerLabel": "",
+                "keyStatus": "unconfirmed"
+              },
+              "yours": {
+                "submissionId": "2c4e6a8b-0d1f-4b3a-9e5c-7a9b1d3f5e7a",
+                "answer": {
+                  "kind": "photo",
+                  "url": "/files/abababababababababababababababababababababababababababababababab.jpg"
+                },
+                "correct": null
+              },
+              "evidence": "activity_only"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "student": {
+          "record": {
+            "evidenceKind": "activityOnly"
+          },
+          "mistake": false
+        }
+      }
+    }
+  ],
+  "negativeFrames": [
+    {
+      "name": "item_opened_with_answer_in_item",
+      "dir": "hub_to_student",
+      "violates": "additional_property",
+      "studentRejects": false,
+      "说明": "揭晓前题目里塞了答案字段：中枢的 schema 自检必须拒绝；学生端不认识这个字段，解析时丢掉",
+      "frame": {
+        "v": 1,
+        "type": "item.opened",
+        "id": "01JD3Q7Z000000000000000006",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "rev": 2,
+        "sentAt": "2026-11-11T09:12:00.000Z",
+        "body": {
+          "item": {
+            "itemId": "itm_q001",
+            "kind": "choice",
+            "source": "bank",
+            "problem": {
+              "id": "cmm-718",
+              "type": "choice",
+              "stem": "如图，AB 是 ⊙O 的直径，弦 CD ⊥ AB 于点 E，若 CD = 8，则 CE 的长是（　　）",
+              "options": [
+                {
+                  "key": "a",
+                  "text": "$2$"
+                },
+                {
+                  "key": "b",
+                  "text": "$4$"
+                },
+                {
+                  "key": "c",
+                  "text": "$6$"
+                },
+                {
+                  "key": "d",
+                  "text": "$8$"
+                }
+              ],
+              "figures": []
+            },
+            "kp": [
+              "m9a-circle"
+            ],
+            "difficulty": 1,
+            "aiGenerated": false,
+            "answer": "b"
+          },
+          "allowChange": true,
+          "timer": {
+            "remainingMs": 60000
+          }
+        }
+      }
+    },
+    {
+      "name": "item_opened_with_key_in_item",
+      "dir": "hub_to_student",
+      "violates": "additional_property",
+      "studentRejects": false,
+      "说明": "揭晓前题目里塞了答案键",
+      "frame": {
+        "v": 1,
+        "type": "item.opened",
+        "id": "01JD3Q7Z000000000000000006",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "rev": 2,
+        "sentAt": "2026-11-11T09:12:00.000Z",
+        "body": {
+          "item": {
+            "itemId": "itm_q001",
+            "kind": "choice",
+            "source": "bank",
+            "problem": {
+              "id": "cmm-718",
+              "type": "choice",
+              "stem": "如图，AB 是 ⊙O 的直径，弦 CD ⊥ AB 于点 E，若 CD = 8，则 CE 的长是（　　）",
+              "options": [
+                {
+                  "key": "a",
+                  "text": "$2$"
+                },
+                {
+                  "key": "b",
+                  "text": "$4$"
+                },
+                {
+                  "key": "c",
+                  "text": "$6$"
+                },
+                {
+                  "key": "d",
+                  "text": "$8$"
+                }
+              ],
+              "figures": []
+            },
+            "kp": [
+              "m9a-circle"
+            ],
+            "difficulty": 1,
+            "aiGenerated": false,
+            "key": {
+              "kind": "choice",
+              "option": "b",
+              "answerLabel": "B. $4$",
+              "keyStatus": "corroborated"
+            }
+          },
+          "allowChange": true,
+          "timer": {
+            "remainingMs": 60000
+          }
+        }
+      }
+    },
+    {
+      "name": "item_opened_with_answer_in_problem",
+      "dir": "hub_to_student",
+      "violates": "additional_property",
+      "studentRejects": false,
+      "说明": "题目对象里带了 answer（ai-protocol 的完整题目对象有这个字段，发给学生前必须去掉）",
+      "frame": {
+        "v": 1,
+        "type": "item.opened",
+        "id": "01JD3Q7Z000000000000000006",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "rev": 2,
+        "sentAt": "2026-11-11T09:12:00.000Z",
+        "body": {
+          "item": {
+            "itemId": "itm_q001",
+            "kind": "choice",
+            "source": "bank",
+            "problem": {
+              "id": "cmm-718",
+              "type": "choice",
+              "stem": "如图，AB 是 ⊙O 的直径，弦 CD ⊥ AB 于点 E，若 CD = 8，则 CE 的长是（　　）",
+              "options": [
+                {
+                  "key": "a",
+                  "text": "$2$"
+                },
+                {
+                  "key": "b",
+                  "text": "$4$"
+                },
+                {
+                  "key": "c",
+                  "text": "$6$"
+                },
+                {
+                  "key": "d",
+                  "text": "$8$"
+                }
+              ],
+              "figures": [],
+              "answer": "b"
+            },
+            "kp": [
+              "m9a-circle"
+            ],
+            "difficulty": 1,
+            "aiGenerated": false
+          },
+          "allowChange": true,
+          "timer": {
+            "remainingMs": 60000
+          }
+        }
+      }
+    },
+    {
+      "name": "item_opened_with_solution_in_problem",
+      "dir": "hub_to_student",
+      "violates": "additional_property",
+      "studentRejects": false,
+      "说明": "题目对象里带了解析",
+      "frame": {
+        "v": 1,
+        "type": "item.opened",
+        "id": "01JD3Q7Z000000000000000006",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "rev": 2,
+        "sentAt": "2026-11-11T09:12:00.000Z",
+        "body": {
+          "item": {
+            "itemId": "itm_q001",
+            "kind": "choice",
+            "source": "bank",
+            "problem": {
+              "id": "cmm-718",
+              "type": "choice",
+              "stem": "如图，AB 是 ⊙O 的直径，弦 CD ⊥ AB 于点 E，若 CD = 8，则 CE 的长是（　　）",
+              "options": [
+                {
+                  "key": "a",
+                  "text": "$2$"
+                },
+                {
+                  "key": "b",
+                  "text": "$4$"
+                },
+                {
+                  "key": "c",
+                  "text": "$6$"
+                },
+                {
+                  "key": "d",
+                  "text": "$8$"
+                }
+              ],
+              "figures": [],
+              "solution": "由垂径定理，CE = CD / 2 = 4"
+            },
+            "kp": [
+              "m9a-circle"
+            ],
+            "difficulty": 1,
+            "aiGenerated": false
+          },
+          "allowChange": true,
+          "timer": {
+            "remainingMs": 60000
+          }
+        }
+      }
+    },
+    {
+      "name": "hub_event_without_rev",
+      "dir": "hub_to_student",
+      "violates": "missing_required",
+      "studentRejects": true,
+      "说明": "状态事件必须带 rev",
+      "frame": {
+        "v": 1,
+        "type": "item.opened",
+        "id": "01JD3Q7Z000000000000000006",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "sentAt": "2026-11-11T09:12:00.000Z",
+        "body": {
+          "item": {
+            "itemId": "itm_q001",
+            "kind": "choice",
+            "source": "bank",
+            "problem": {
+              "id": "cmm-718",
+              "type": "choice",
+              "stem": "如图，AB 是 ⊙O 的直径，弦 CD ⊥ AB 于点 E，若 CD = 8，则 CE 的长是（　　）",
+              "options": [
+                {
+                  "key": "a",
+                  "text": "$2$"
+                },
+                {
+                  "key": "b",
+                  "text": "$4$"
+                },
+                {
+                  "key": "c",
+                  "text": "$6$"
+                },
+                {
+                  "key": "d",
+                  "text": "$8$"
+                }
+              ],
+              "figures": []
+            },
+            "kp": [
+              "m9a-circle"
+            ],
+            "difficulty": 1,
+            "aiGenerated": false
+          },
+          "allowChange": true,
+          "timer": {
+            "remainingMs": 60000
+          }
+        }
+      }
+    },
+    {
+      "name": "client_frame_without_seq",
+      "dir": "student_to_hub",
+      "violates": "missing_required",
+      "studentRejects": true,
+      "说明": "学生端的帧必须带 seq",
+      "frame": {
+        "v": 1,
+        "type": "answer.submit",
+        "id": "01JD3Q7Z000000000000000002",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "ack": 2,
+        "sentAt": "2026-11-11T09:12:22.000Z",
+        "body": {
+          "itemId": "itm_q001",
+          "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+          "answer": {
+            "kind": "choice",
+            "option": "b"
+          },
+          "elapsedMs": 21500,
+          "createdOffline": false
+        }
+      }
+    },
+    {
+      "name": "reply_with_rev",
+      "dir": "hub_to_student",
+      "violates": "reply_must_not_have_rev",
+      "studentRejects": false,
+      "说明": "直接回复不带 rev；学生端只按状态事件的 rev 判断跳号，回复里多出来的 rev 忽略",
+      "frame": {
+        "v": 1,
+        "type": "answer.ack",
+        "id": "01JD3Q7Z000000000000000008",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "ack": 3,
+        "sentAt": "2026-11-11T09:12:00.000Z",
+        "body": {
+          "itemId": "itm_q001",
+          "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+          "status": "accepted",
+          "lateAfterClose": false
+        },
+        "rev": 4
+      }
+    },
+    {
+      "name": "answer_shape_mismatch",
+      "dir": "student_to_hub",
+      "violates": "union_variant",
+      "studentRejects": true,
+      "说明": "kind = choice 却给了多选的 options",
+      "frame": {
+        "v": 1,
+        "type": "answer.submit",
+        "id": "01JD3Q7Z000000000000000002",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "seq": 3,
+        "ack": 2,
+        "sentAt": "2026-11-11T09:12:22.000Z",
+        "body": {
+          "itemId": "itm_q001",
+          "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-5a6b7c8d9e0f",
+          "answer": {
+            "kind": "choice",
+            "options": [
+              "a",
+              "b"
+            ]
+          },
+          "elapsedMs": 21500,
+          "createdOffline": false
+        }
+      }
+    },
+    {
+      "name": "join_with_seat_and_proof",
+      "dir": "student_to_hub",
+      "violates": "exactly_one_of",
+      "studentRejects": true,
+      "说明": "seat 和 bindingProof 只能带一个",
+      "frame": {
+        "v": 1,
+        "type": "join.request",
+        "id": "01JD3Q7Z000000000000000001",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "seq": 1,
+        "sentAt": "2026-11-11T09:12:00.000Z",
+        "body": {
+          "joinToken": "Qm9hcmRMZXNzb25Ub2tlbjEyMw",
+          "installId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+          "platform": "android",
+          "appVersion": "0.9.0",
+          "focus": "pinning",
+          "protocols": [
+            1
+          ],
+          "seat": "07",
+          "bindingProof": "bP4x9Qw2Lm7Pz4Xv8Ns1Rt6Yu0Ae5Fg2Hj9Kl3Mn7Pq"
+        }
+      }
+    },
+    {
+      "name": "unknown_focus_mode",
+      "dir": "hub_to_student",
+      "violates": "enum",
+      "studentRejects": true,
+      "说明": "枚举值不认识（加枚举值是不兼容改动，要升 v）",
+      "frame": {
+        "v": 1,
+        "type": "focus.set",
+        "id": "01JD3Q7Z000000000000000005",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "rev": 1,
+        "sentAt": "2026-11-11T09:12:00.000Z",
+        "body": {
+          "mode": "sleep"
+        }
+      }
+    },
+    {
+      "name": "unsupported_version",
+      "dir": "hub_to_student",
+      "violates": "const",
+      "studentRejects": true,
+      "说明": "协议大版本不对",
+      "frame": {
+        "v": 2,
+        "type": "focus.set",
+        "id": "01JD3Q7Z000000000000000005",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "rev": 1,
+        "sentAt": "2026-11-11T09:12:00.000Z",
+        "body": {
+          "mode": "answering"
+        }
+      }
+    },
+    {
+      "name": "unknown_buzz_result",
+      "dir": "hub_to_student",
+      "violates": "enum",
+      "studentRejects": true,
+      "说明": "抢答结果只有 won / lost / none / cancelled，不发名次",
+      "frame": {
+        "v": 1,
+        "type": "buzz.closed",
+        "id": "01JD3Q7Z000000000000000032",
+        "lessonId": "les_7Kq2Lm9Pz4Xw",
+        "rev": 5,
+        "sentAt": "2026-11-11T09:20:00.000Z",
+        "body": {
+          "buzzId": "buz_r1a2",
+          "result": "second"
+        }
+      }
+    }
+  ],
+  "judgeCases": [
+    {
+      "kind": "choice",
+      "key": "b",
+      "answer": "b",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "choice",
+      "key": "b",
+      "answer": "B",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "choice",
+      "key": "b",
+      "answer": " b ",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "choice",
+      "key": "b",
+      "answer": "a",
+      "correct": false,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "choice",
+      "key": "b",
+      "answer": "",
+      "correct": false,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "number",
+      "key": "0.5",
+      "answer": "1/2",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "number",
+      "key": "0.5",
+      "answer": "0.5",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "number",
+      "key": "0.5",
+      "answer": "50%",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": false
+    },
+    {
+      "kind": "number",
+      "key": "12",
+      "answer": "12",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "number",
+      "key": "12",
+      "answer": "１２",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": false
+    },
+    {
+      "kind": "number",
+      "key": "60",
+      "answer": "60°",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": false
+    },
+    {
+      "kind": "number",
+      "key": "60",
+      "answer": "60度",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": false
+    },
+    {
+      "kind": "number",
+      "key": "-3",
+      "answer": "−3",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "number",
+      "key": "25000",
+      "answer": "2.5×10^4",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": false
+    },
+    {
+      "kind": "number",
+      "key": "5",
+      "answer": "x=5",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": false
+    },
+    {
+      "kind": "number",
+      "key": "5",
+      "answer": "5.0000001",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "number",
+      "key": "5",
+      "answer": "5.1",
+      "correct": false,
+      "localJudge": "required",
+      "padMockAgrees": true
+    },
+    {
+      "kind": "number",
+      "key": "4\\sqrt{6}",
+      "answer": "4√6",
+      "correct": true,
+      "localJudge": "required",
+      "padMockAgrees": false
+    },
+    {
+      "kind": "expression",
+      "key": "x^2-1",
+      "answer": "(x+1)(x-1)",
+      "correct": true,
+      "localJudge": "online_only",
+      "padMockAgrees": false
+    },
+    {
+      "kind": "expression",
+      "key": "2x+2",
+      "answer": "2(x+1)",
+      "correct": true,
+      "localJudge": "online_only",
+      "padMockAgrees": false
+    },
+    {
+      "kind": "expression",
+      "key": "x^2-1",
+      "answer": "x^2+1",
+      "correct": false,
+      "localJudge": "online_only",
+      "padMockAgrees": true
+    }
+  ]
+}

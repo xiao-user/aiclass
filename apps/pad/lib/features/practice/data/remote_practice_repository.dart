@@ -93,13 +93,33 @@ class RemotePracticeRepository implements PracticeRepository {
   }
 
   @override
-  Future<CheckResult> check(String problemId, PlayerAnswer answer) async {
+  Future<CheckResult> check(
+    String problemId,
+    PlayerAnswer answer, {
+    double? predicted,
+  }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/v1/practice/check',
-        data: {'problemId': problemId, 'answer': answer.toJson()},
+        data: {
+          'problemId': problemId,
+          'answer': answer.toJson(),
+          'predicted': ?predicted,
+        },
       );
       return CheckResult.fromJson(response.data!);
+    } catch (error) {
+      throw AppException.from(error);
+    }
+  }
+
+  @override
+  Future<void> report(String problemId, ProblemReportReason reason) async {
+    try {
+      await _dio.post<void>(
+        '/v1/practice/report',
+        data: {'problemId': problemId, 'reason': reason.wire},
+      );
     } catch (error) {
       throw AppException.from(error);
     }

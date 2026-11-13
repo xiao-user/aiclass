@@ -4,10 +4,12 @@ FLUTTER ?= flutter
 DART ?= dart
 PYTHON ?= python3
 UV ?= uv
+NODE ?= node
+NPM ?= npm
 export PUB_HOSTED_URL ?= https://pub.flutter-io.cn
 export FLUTTER_STORAGE_BASE_URL ?= https://storage.flutter-io.cn
 
-.PHONY: ci-toolchain ci-python-toolchain ci-tooling ci-pad ci-gateway ci-ink ci-generated ci-android ci-ios ci-ios-integration ci-image
+.PHONY: ci-toolchain ci-python-toolchain ci-tooling ci-pad ci-gateway ci-ink ci-generated ci-android ci-ios ci-ios-integration ci-image ci-node-toolchain ci-protocol ci-board
 
 ci-toolchain:
 	@set -o pipefail; $(FLUTTER) --version --machine | $(PYTHON) -c 'import json,sys; actual=json.load(sys.stdin)["frameworkVersion"]; sys.exit(0 if actual == "3.47.5" else "Expected Flutter 3.47.5, got " + actual)'
@@ -57,3 +59,14 @@ ci-image:
 	trap 'docker logs "$$container"; docker rm -f "$$container" >/dev/null' EXIT; \
 	port=$$(docker port "$$container" 8787/tcp | sed 's/.*://'); \
 	$(PYTHON) tools/ci/check_gateway.py "http://127.0.0.1:$$port"
+
+# 课堂大屏（docs/classroom）：协议包两种语言 + 大屏端。Node 跑生成器和大屏端的检查，Dart 跑学生端模型的契约测试。
+ci-node-toolchain:
+	@$(NODE) -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 18) ? 0 : 1)' || { echo "Expected Node >= 22.18, got $$($(NODE) --version)"; exit 1; }
+
+ci-protocol: ci-node-toolchain ci-toolchain
+	cd packages/classroom-protocol/ts && $(NPM) ci && $(NPM) run check
+	cd packages/classroom-protocol/dart && $(DART) pub get --enforce-lockfile && $(DART) analyze --fatal-infos && $(DART) test
+
+ci-board: ci-node-toolchain
+	cd apps/board && ELECTRON_SKIP_BINARY_DOWNLOAD=1 $(NPM) ci && $(NPM) run check

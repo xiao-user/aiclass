@@ -316,7 +316,8 @@ mixin _$PlannedProblem {
 
  String get id;@JsonKey(name: 'kp') List<String> get kpIds;/// 这道题为哪个知识点而选（掌握度主要记在它头上）。
  String get focusKp; int get difficulty; ProblemType get type; bool get figures;@JsonKey(unknownEnumValue: PlanRole.focus) PlanRole get role;/// 预计答对率（含选择题的猜测成分）。
- double get predicted;
+ double get predicted;/// 题池里 AI 出的题是 ai（题库题优先，AI 题只补缺口）。
+@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin get origin;
 /// Create a copy of PlannedProblem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -330,20 +331,20 @@ $PlannedProblemCopyWith<PlannedProblem> get copyWith => _$PlannedProblemCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as PlannedProblem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlannedProblem&&(identical(other.id, _this.id) || other.id == _this.id)&&const DeepCollectionEquality().equals(other.kpIds, _this.kpIds)&&(identical(other.focusKp, _this.focusKp) || other.focusKp == _this.focusKp)&&(identical(other.difficulty, _this.difficulty) || other.difficulty == _this.difficulty)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.figures, _this.figures) || other.figures == _this.figures)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.predicted, _this.predicted) || other.predicted == _this.predicted));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlannedProblem&&(identical(other.id, _this.id) || other.id == _this.id)&&const DeepCollectionEquality().equals(other.kpIds, _this.kpIds)&&(identical(other.focusKp, _this.focusKp) || other.focusKp == _this.focusKp)&&(identical(other.difficulty, _this.difficulty) || other.difficulty == _this.difficulty)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.figures, _this.figures) || other.figures == _this.figures)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.predicted, _this.predicted) || other.predicted == _this.predicted)&&(identical(other.origin, _this.origin) || other.origin == _this.origin));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PlannedProblem;
-  return Object.hash(runtimeType,_this.id,const DeepCollectionEquality().hash(_this.kpIds),_this.focusKp,_this.difficulty,_this.type,_this.figures,_this.role,_this.predicted);
+  return Object.hash(runtimeType,_this.id,const DeepCollectionEquality().hash(_this.kpIds),_this.focusKp,_this.difficulty,_this.type,_this.figures,_this.role,_this.predicted,_this.origin);
 }
 
 @override
 String toString() {
   final _this = this as PlannedProblem;
-  return 'PlannedProblem(id: ${_this.id}, kpIds: ${_this.kpIds}, focusKp: ${_this.focusKp}, difficulty: ${_this.difficulty}, type: ${_this.type}, figures: ${_this.figures}, role: ${_this.role}, predicted: ${_this.predicted})';
+  return 'PlannedProblem(id: ${_this.id}, kpIds: ${_this.kpIds}, focusKp: ${_this.focusKp}, difficulty: ${_this.difficulty}, type: ${_this.type}, figures: ${_this.figures}, role: ${_this.role}, predicted: ${_this.predicted}, origin: ${_this.origin})';
 }
 
 
@@ -354,7 +355,7 @@ abstract mixin class $PlannedProblemCopyWith<$Res>  {
   factory $PlannedProblemCopyWith(PlannedProblem value, $Res Function(PlannedProblem) _then) = _$PlannedProblemCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(name: 'kp') List<String> kpIds, String focusKp, int difficulty, ProblemType type, bool figures,@JsonKey(unknownEnumValue: PlanRole.focus) PlanRole role, double predicted
+ String id,@JsonKey(name: 'kp') List<String> kpIds, String focusKp, int difficulty, ProblemType type, bool figures,@JsonKey(unknownEnumValue: PlanRole.focus) PlanRole role, double predicted,@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin origin
 });
 
 
@@ -371,7 +372,7 @@ class _$PlannedProblemCopyWithImpl<$Res>
 
 /// Create a copy of PlannedProblem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kpIds = null,Object? focusKp = null,Object? difficulty = null,Object? type = null,Object? figures = null,Object? role = null,Object? predicted = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kpIds = null,Object? focusKp = null,Object? difficulty = null,Object? type = null,Object? figures = null,Object? role = null,Object? predicted = null,Object? origin = null,}) {
   return _then(PlannedProblem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,kpIds: null == kpIds ? _self.kpIds : kpIds // ignore: cast_nullable_to_non_nullable
@@ -381,7 +382,8 @@ as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nu
 as ProblemType,figures: null == figures ? _self.figures : figures // ignore: cast_nullable_to_non_nullable
 as bool,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
 as PlanRole,predicted: null == predicted ? _self.predicted : predicted // ignore: cast_nullable_to_non_nullable
-as double,
+as double,origin: null == origin ? _self.origin : origin // ignore: cast_nullable_to_non_nullable
+as ProblemOrigin,
   ));
 }
 
@@ -466,10 +468,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'kp')  List<String> kpIds,  String focusKp,  int difficulty,  ProblemType type,  bool figures, @JsonKey(unknownEnumValue: PlanRole.focus)  PlanRole role,  double predicted)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'kp')  List<String> kpIds,  String focusKp,  int difficulty,  ProblemType type,  bool figures, @JsonKey(unknownEnumValue: PlanRole.focus)  PlanRole role,  double predicted, @JsonKey(unknownEnumValue: ProblemOrigin.bank)  ProblemOrigin origin)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PlannedProblem() when $default != null:
-return $default(_that.id,_that.kpIds,_that.focusKp,_that.difficulty,_that.type,_that.figures,_that.role,_that.predicted);case _:
+return $default(_that.id,_that.kpIds,_that.focusKp,_that.difficulty,_that.type,_that.figures,_that.role,_that.predicted,_that.origin);case _:
   return orElse();
 
 }
@@ -487,10 +489,10 @@ return $default(_that.id,_that.kpIds,_that.focusKp,_that.difficulty,_that.type,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'kp')  List<String> kpIds,  String focusKp,  int difficulty,  ProblemType type,  bool figures, @JsonKey(unknownEnumValue: PlanRole.focus)  PlanRole role,  double predicted)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'kp')  List<String> kpIds,  String focusKp,  int difficulty,  ProblemType type,  bool figures, @JsonKey(unknownEnumValue: PlanRole.focus)  PlanRole role,  double predicted, @JsonKey(unknownEnumValue: ProblemOrigin.bank)  ProblemOrigin origin)  $default,) {final _that = this;
 switch (_that) {
 case _PlannedProblem():
-return $default(_that.id,_that.kpIds,_that.focusKp,_that.difficulty,_that.type,_that.figures,_that.role,_that.predicted);case _:
+return $default(_that.id,_that.kpIds,_that.focusKp,_that.difficulty,_that.type,_that.figures,_that.role,_that.predicted,_that.origin);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -507,10 +509,10 @@ return $default(_that.id,_that.kpIds,_that.focusKp,_that.difficulty,_that.type,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'kp')  List<String> kpIds,  String focusKp,  int difficulty,  ProblemType type,  bool figures, @JsonKey(unknownEnumValue: PlanRole.focus)  PlanRole role,  double predicted)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'kp')  List<String> kpIds,  String focusKp,  int difficulty,  ProblemType type,  bool figures, @JsonKey(unknownEnumValue: PlanRole.focus)  PlanRole role,  double predicted, @JsonKey(unknownEnumValue: ProblemOrigin.bank)  ProblemOrigin origin)?  $default,) {final _that = this;
 switch (_that) {
 case _PlannedProblem() when $default != null:
-return $default(_that.id,_that.kpIds,_that.focusKp,_that.difficulty,_that.type,_that.figures,_that.role,_that.predicted);case _:
+return $default(_that.id,_that.kpIds,_that.focusKp,_that.difficulty,_that.type,_that.figures,_that.role,_that.predicted,_that.origin);case _:
   return null;
 
 }
@@ -522,7 +524,7 @@ return $default(_that.id,_that.kpIds,_that.focusKp,_that.difficulty,_that.type,_
 @JsonSerializable()
 
 class _PlannedProblem implements PlannedProblem {
-  const _PlannedProblem({required this.id, @JsonKey(name: 'kp') required  List<String> kpIds, required this.focusKp, required this.difficulty, required this.type, this.figures = false, @JsonKey(unknownEnumValue: PlanRole.focus) required this.role, required this.predicted}): _kpIds = kpIds;
+  const _PlannedProblem({required this.id, @JsonKey(name: 'kp') required  List<String> kpIds, required this.focusKp, required this.difficulty, required this.type, this.figures = false, @JsonKey(unknownEnumValue: PlanRole.focus) required this.role, required this.predicted, @JsonKey(unknownEnumValue: ProblemOrigin.bank) this.origin = ProblemOrigin.bank}): _kpIds = kpIds;
   factory _PlannedProblem.fromJson(Map<String, dynamic> json) => _$PlannedProblemFromJson(json);
 
 @override final  String id;
@@ -541,6 +543,8 @@ class _PlannedProblem implements PlannedProblem {
 @override@JsonKey(unknownEnumValue: PlanRole.focus) final  PlanRole role;
 /// 预计答对率（含选择题的猜测成分）。
 @override final  double predicted;
+/// 题池里 AI 出的题是 ai（题库题优先，AI 题只补缺口）。
+@override@JsonKey(unknownEnumValue: ProblemOrigin.bank) final  ProblemOrigin origin;
 
 /// Create a copy of PlannedProblem
 /// with the given fields replaced by the non-null parameter values.
@@ -555,18 +559,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlannedProblem&&(identical(other.id, id) || other.id == id)&&const DeepCollectionEquality().equals(other.kpIds, _kpIds)&&(identical(other.focusKp, focusKp) || other.focusKp == focusKp)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty)&&(identical(other.type, type) || other.type == type)&&(identical(other.figures, figures) || other.figures == figures)&&(identical(other.role, role) || other.role == role)&&(identical(other.predicted, predicted) || other.predicted == predicted));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlannedProblem&&(identical(other.id, id) || other.id == id)&&const DeepCollectionEquality().equals(other.kpIds, _kpIds)&&(identical(other.focusKp, focusKp) || other.focusKp == focusKp)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty)&&(identical(other.type, type) || other.type == type)&&(identical(other.figures, figures) || other.figures == figures)&&(identical(other.role, role) || other.role == role)&&(identical(other.predicted, predicted) || other.predicted == predicted)&&(identical(other.origin, origin) || other.origin == origin));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,const DeepCollectionEquality().hash(_kpIds),focusKp,difficulty,type,figures,role,predicted);
+    return Object.hash(runtimeType,id,const DeepCollectionEquality().hash(_kpIds),focusKp,difficulty,type,figures,role,predicted,origin);
 }
 
 @override
 String toString() {
-    return 'PlannedProblem(id: $id, kpIds: $kpIds, focusKp: $focusKp, difficulty: $difficulty, type: $type, figures: $figures, role: $role, predicted: $predicted)';
+    return 'PlannedProblem(id: $id, kpIds: $kpIds, focusKp: $focusKp, difficulty: $difficulty, type: $type, figures: $figures, role: $role, predicted: $predicted, origin: $origin)';
 }
 
 
@@ -577,7 +581,7 @@ abstract mixin class _$PlannedProblemCopyWith<$Res> implements $PlannedProblemCo
   factory _$PlannedProblemCopyWith(_PlannedProblem value, $Res Function(_PlannedProblem) _then) = __$PlannedProblemCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(name: 'kp') List<String> kpIds, String focusKp, int difficulty, ProblemType type, bool figures,@JsonKey(unknownEnumValue: PlanRole.focus) PlanRole role, double predicted
+ String id,@JsonKey(name: 'kp') List<String> kpIds, String focusKp, int difficulty, ProblemType type, bool figures,@JsonKey(unknownEnumValue: PlanRole.focus) PlanRole role, double predicted,@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin origin
 });
 
 
@@ -594,7 +598,7 @@ class __$PlannedProblemCopyWithImpl<$Res>
 
 /// Create a copy of PlannedProblem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kpIds = null,Object? focusKp = null,Object? difficulty = null,Object? type = null,Object? figures = null,Object? role = null,Object? predicted = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kpIds = null,Object? focusKp = null,Object? difficulty = null,Object? type = null,Object? figures = null,Object? role = null,Object? predicted = null,Object? origin = null,}) {
   return _then(_PlannedProblem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,kpIds: null == kpIds ? _self._kpIds : kpIds // ignore: cast_nullable_to_non_nullable
@@ -604,7 +608,8 @@ as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nu
 as ProblemType,figures: null == figures ? _self.figures : figures // ignore: cast_nullable_to_non_nullable
 as bool,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
 as PlanRole,predicted: null == predicted ? _self.predicted : predicted // ignore: cast_nullable_to_non_nullable
-as double,
+as double,origin: null == origin ? _self.origin : origin // ignore: cast_nullable_to_non_nullable
+as ProblemOrigin,
   ));
 }
 
@@ -1194,7 +1199,8 @@ as String,
 mixin _$CheckResult {
 
  bool get correct;/// 可以直接显示的标准答案（选择题是"选项字母. 内容"，其他是带 `$…$` 的式子）。
- String get answerLabel; String? get solution;@JsonKey(name: 'kp') List<String> get kpIds; int get difficulty;
+ String get answerLabel; String? get solution;@JsonKey(name: 'kp') List<String> get kpIds; int get difficulty;/// false：这道题已下架（举报、作答数据异常），这次作答不计学情，只记活动。
+ bool get evidence;@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin get origin;
 /// Create a copy of CheckResult
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1208,20 +1214,20 @@ $CheckResultCopyWith<CheckResult> get copyWith => _$CheckResultCopyWithImpl<Chec
 @override
 bool operator ==(Object other) {
   final _this = this as CheckResult;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CheckResult&&(identical(other.correct, _this.correct) || other.correct == _this.correct)&&(identical(other.answerLabel, _this.answerLabel) || other.answerLabel == _this.answerLabel)&&(identical(other.solution, _this.solution) || other.solution == _this.solution)&&const DeepCollectionEquality().equals(other.kpIds, _this.kpIds)&&(identical(other.difficulty, _this.difficulty) || other.difficulty == _this.difficulty));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CheckResult&&(identical(other.correct, _this.correct) || other.correct == _this.correct)&&(identical(other.answerLabel, _this.answerLabel) || other.answerLabel == _this.answerLabel)&&(identical(other.solution, _this.solution) || other.solution == _this.solution)&&const DeepCollectionEquality().equals(other.kpIds, _this.kpIds)&&(identical(other.difficulty, _this.difficulty) || other.difficulty == _this.difficulty)&&(identical(other.evidence, _this.evidence) || other.evidence == _this.evidence)&&(identical(other.origin, _this.origin) || other.origin == _this.origin));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CheckResult;
-  return Object.hash(runtimeType,_this.correct,_this.answerLabel,_this.solution,const DeepCollectionEquality().hash(_this.kpIds),_this.difficulty);
+  return Object.hash(runtimeType,_this.correct,_this.answerLabel,_this.solution,const DeepCollectionEquality().hash(_this.kpIds),_this.difficulty,_this.evidence,_this.origin);
 }
 
 @override
 String toString() {
   final _this = this as CheckResult;
-  return 'CheckResult(correct: ${_this.correct}, answerLabel: ${_this.answerLabel}, solution: ${_this.solution}, kpIds: ${_this.kpIds}, difficulty: ${_this.difficulty})';
+  return 'CheckResult(correct: ${_this.correct}, answerLabel: ${_this.answerLabel}, solution: ${_this.solution}, kpIds: ${_this.kpIds}, difficulty: ${_this.difficulty}, evidence: ${_this.evidence}, origin: ${_this.origin})';
 }
 
 
@@ -1232,7 +1238,7 @@ abstract mixin class $CheckResultCopyWith<$Res>  {
   factory $CheckResultCopyWith(CheckResult value, $Res Function(CheckResult) _then) = _$CheckResultCopyWithImpl;
 @useResult
 $Res call({
- bool correct, String answerLabel, String? solution,@JsonKey(name: 'kp') List<String> kpIds, int difficulty
+ bool correct, String answerLabel, String? solution,@JsonKey(name: 'kp') List<String> kpIds, int difficulty, bool evidence,@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin origin
 });
 
 
@@ -1249,14 +1255,16 @@ class _$CheckResultCopyWithImpl<$Res>
 
 /// Create a copy of CheckResult
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? correct = null,Object? answerLabel = null,Object? solution = freezed,Object? kpIds = null,Object? difficulty = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? correct = null,Object? answerLabel = null,Object? solution = freezed,Object? kpIds = null,Object? difficulty = null,Object? evidence = null,Object? origin = null,}) {
   return _then(CheckResult(
 correct: null == correct ? _self.correct : correct // ignore: cast_nullable_to_non_nullable
 as bool,answerLabel: null == answerLabel ? _self.answerLabel : answerLabel // ignore: cast_nullable_to_non_nullable
 as String,solution: freezed == solution ? _self.solution : solution // ignore: cast_nullable_to_non_nullable
 as String?,kpIds: null == kpIds ? _self.kpIds : kpIds // ignore: cast_nullable_to_non_nullable
 as List<String>,difficulty: null == difficulty ? _self.difficulty : difficulty // ignore: cast_nullable_to_non_nullable
-as int,
+as int,evidence: null == evidence ? _self.evidence : evidence // ignore: cast_nullable_to_non_nullable
+as bool,origin: null == origin ? _self.origin : origin // ignore: cast_nullable_to_non_nullable
+as ProblemOrigin,
   ));
 }
 
@@ -1341,10 +1349,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool correct,  String answerLabel,  String? solution, @JsonKey(name: 'kp')  List<String> kpIds,  int difficulty)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool correct,  String answerLabel,  String? solution, @JsonKey(name: 'kp')  List<String> kpIds,  int difficulty,  bool evidence, @JsonKey(unknownEnumValue: ProblemOrigin.bank)  ProblemOrigin origin)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CheckResult() when $default != null:
-return $default(_that.correct,_that.answerLabel,_that.solution,_that.kpIds,_that.difficulty);case _:
+return $default(_that.correct,_that.answerLabel,_that.solution,_that.kpIds,_that.difficulty,_that.evidence,_that.origin);case _:
   return orElse();
 
 }
@@ -1362,10 +1370,10 @@ return $default(_that.correct,_that.answerLabel,_that.solution,_that.kpIds,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool correct,  String answerLabel,  String? solution, @JsonKey(name: 'kp')  List<String> kpIds,  int difficulty)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool correct,  String answerLabel,  String? solution, @JsonKey(name: 'kp')  List<String> kpIds,  int difficulty,  bool evidence, @JsonKey(unknownEnumValue: ProblemOrigin.bank)  ProblemOrigin origin)  $default,) {final _that = this;
 switch (_that) {
 case _CheckResult():
-return $default(_that.correct,_that.answerLabel,_that.solution,_that.kpIds,_that.difficulty);case _:
+return $default(_that.correct,_that.answerLabel,_that.solution,_that.kpIds,_that.difficulty,_that.evidence,_that.origin);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1382,10 +1390,10 @@ return $default(_that.correct,_that.answerLabel,_that.solution,_that.kpIds,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool correct,  String answerLabel,  String? solution, @JsonKey(name: 'kp')  List<String> kpIds,  int difficulty)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool correct,  String answerLabel,  String? solution, @JsonKey(name: 'kp')  List<String> kpIds,  int difficulty,  bool evidence, @JsonKey(unknownEnumValue: ProblemOrigin.bank)  ProblemOrigin origin)?  $default,) {final _that = this;
 switch (_that) {
 case _CheckResult() when $default != null:
-return $default(_that.correct,_that.answerLabel,_that.solution,_that.kpIds,_that.difficulty);case _:
+return $default(_that.correct,_that.answerLabel,_that.solution,_that.kpIds,_that.difficulty,_that.evidence,_that.origin);case _:
   return null;
 
 }
@@ -1397,7 +1405,7 @@ return $default(_that.correct,_that.answerLabel,_that.solution,_that.kpIds,_that
 @JsonSerializable()
 
 class _CheckResult implements CheckResult {
-  const _CheckResult({required this.correct, required this.answerLabel, this.solution, @JsonKey(name: 'kp')  List<String> kpIds = const <String>[], this.difficulty = 2}): _kpIds = kpIds;
+  const _CheckResult({required this.correct, required this.answerLabel, this.solution, @JsonKey(name: 'kp')  List<String> kpIds = const <String>[], this.difficulty = 2, this.evidence = true, @JsonKey(unknownEnumValue: ProblemOrigin.bank) this.origin = ProblemOrigin.bank}): _kpIds = kpIds;
   factory _CheckResult.fromJson(Map<String, dynamic> json) => _$CheckResultFromJson(json);
 
 @override final  bool correct;
@@ -1412,6 +1420,9 @@ class _CheckResult implements CheckResult {
 }
 
 @override@JsonKey() final  int difficulty;
+/// false：这道题已下架（举报、作答数据异常），这次作答不计学情，只记活动。
+@override@JsonKey() final  bool evidence;
+@override@JsonKey(unknownEnumValue: ProblemOrigin.bank) final  ProblemOrigin origin;
 
 /// Create a copy of CheckResult
 /// with the given fields replaced by the non-null parameter values.
@@ -1426,18 +1437,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CheckResult&&(identical(other.correct, correct) || other.correct == correct)&&(identical(other.answerLabel, answerLabel) || other.answerLabel == answerLabel)&&(identical(other.solution, solution) || other.solution == solution)&&const DeepCollectionEquality().equals(other.kpIds, _kpIds)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CheckResult&&(identical(other.correct, correct) || other.correct == correct)&&(identical(other.answerLabel, answerLabel) || other.answerLabel == answerLabel)&&(identical(other.solution, solution) || other.solution == solution)&&const DeepCollectionEquality().equals(other.kpIds, _kpIds)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty)&&(identical(other.evidence, evidence) || other.evidence == evidence)&&(identical(other.origin, origin) || other.origin == origin));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,correct,answerLabel,solution,const DeepCollectionEquality().hash(_kpIds),difficulty);
+    return Object.hash(runtimeType,correct,answerLabel,solution,const DeepCollectionEquality().hash(_kpIds),difficulty,evidence,origin);
 }
 
 @override
 String toString() {
-    return 'CheckResult(correct: $correct, answerLabel: $answerLabel, solution: $solution, kpIds: $kpIds, difficulty: $difficulty)';
+    return 'CheckResult(correct: $correct, answerLabel: $answerLabel, solution: $solution, kpIds: $kpIds, difficulty: $difficulty, evidence: $evidence, origin: $origin)';
 }
 
 
@@ -1448,7 +1459,7 @@ abstract mixin class _$CheckResultCopyWith<$Res> implements $CheckResultCopyWith
   factory _$CheckResultCopyWith(_CheckResult value, $Res Function(_CheckResult) _then) = __$CheckResultCopyWithImpl;
 @override @useResult
 $Res call({
- bool correct, String answerLabel, String? solution,@JsonKey(name: 'kp') List<String> kpIds, int difficulty
+ bool correct, String answerLabel, String? solution,@JsonKey(name: 'kp') List<String> kpIds, int difficulty, bool evidence,@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin origin
 });
 
 
@@ -1465,14 +1476,16 @@ class __$CheckResultCopyWithImpl<$Res>
 
 /// Create a copy of CheckResult
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? correct = null,Object? answerLabel = null,Object? solution = freezed,Object? kpIds = null,Object? difficulty = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? correct = null,Object? answerLabel = null,Object? solution = freezed,Object? kpIds = null,Object? difficulty = null,Object? evidence = null,Object? origin = null,}) {
   return _then(_CheckResult(
 correct: null == correct ? _self.correct : correct // ignore: cast_nullable_to_non_nullable
 as bool,answerLabel: null == answerLabel ? _self.answerLabel : answerLabel // ignore: cast_nullable_to_non_nullable
 as String,solution: freezed == solution ? _self.solution : solution // ignore: cast_nullable_to_non_nullable
 as String?,kpIds: null == kpIds ? _self._kpIds : kpIds // ignore: cast_nullable_to_non_nullable
 as List<String>,difficulty: null == difficulty ? _self.difficulty : difficulty // ignore: cast_nullable_to_non_nullable
-as int,
+as int,evidence: null == evidence ? _self.evidence : evidence // ignore: cast_nullable_to_non_nullable
+as bool,origin: null == origin ? _self.origin : origin // ignore: cast_nullable_to_non_nullable
+as ProblemOrigin,
   ));
 }
 

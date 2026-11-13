@@ -67,6 +67,11 @@ abstract class PlannedProblem with _$PlannedProblem {
 
     /// 预计答对率（含选择题的猜测成分）。
     required double predicted,
+
+    /// 题池里 AI 出的题是 ai（题库题优先，AI 题只补缺口）。
+    @JsonKey(unknownEnumValue: ProblemOrigin.bank)
+    @Default(ProblemOrigin.bank)
+    ProblemOrigin origin,
   }) = _PlannedProblem;
 
   factory PlannedProblem.fromJson(Map<String, dynamic> json) =>
@@ -143,10 +148,29 @@ abstract class CheckResult with _$CheckResult {
     String? solution,
     @JsonKey(name: 'kp') @Default(<String>[]) List<String> kpIds,
     @Default(2) int difficulty,
+
+    /// false：这道题已下架（举报、作答数据异常），这次作答不计学情，只记活动。
+    @Default(true) bool evidence,
+    @JsonKey(unknownEnumValue: ProblemOrigin.bank)
+    @Default(ProblemOrigin.bank)
+    ProblemOrigin origin,
   }) = _CheckResult;
 
   factory CheckResult.fromJson(Map<String, dynamic> json) =>
       _$CheckResultFromJson(json);
+}
+
+/// 学生觉得一道题有问题时选的理由（`POST /v1/practice/report`）。
+enum ProblemReportReason {
+  wrongAnswer('wrong_answer'),
+  unclear('unclear'),
+  display('display'),
+  other('other');
+
+  const ProblemReportReason(this.wire);
+
+  /// 发给网关的写法。
+  final String wire;
 }
 
 /// 一条提示（练习里的「给我一个提示」）：只引导，不含答案。

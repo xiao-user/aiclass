@@ -32,6 +32,14 @@ _Problem _$ProblemFromJson(Map<String, dynamic> json) => _Problem(
       const <String>[],
   imagePath: json['imagePath'] as String?,
   bankHit: json['bankHit'] as bool? ?? false,
+  origin:
+      $enumDecodeNullable(
+        _$ProblemOriginEnumMap,
+        json['origin'],
+        unknownValue: ProblemOrigin.bank,
+      ) ??
+      ProblemOrigin.bank,
+  answerStatus: json['answerStatus'] as String?,
 );
 
 Map<String, dynamic> _$ProblemToJson(_Problem instance) => <String, dynamic>{
@@ -45,6 +53,8 @@ Map<String, dynamic> _$ProblemToJson(_Problem instance) => <String, dynamic>{
   'knowledgePointIds': instance.knowledgePointIds,
   'imagePath': ?instance.imagePath,
   'bankHit': instance.bankHit,
+  'origin': _$ProblemOriginEnumMap[instance.origin]!,
+  'answerStatus': ?instance.answerStatus,
 };
 
 const _$SubjectEnumMap = {
@@ -65,6 +75,11 @@ const _$ProblemTypeEnumMap = {
   ProblemType.choice: 'choice',
   ProblemType.fill: 'fill',
   ProblemType.solve: 'solve',
+};
+
+const _$ProblemOriginEnumMap = {
+  ProblemOrigin.bank: 'bank',
+  ProblemOrigin.ai: 'ai',
 };
 
 _ProblemOption _$ProblemOptionFromJson(Map<String, dynamic> json) =>

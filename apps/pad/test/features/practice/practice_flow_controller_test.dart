@@ -60,15 +60,33 @@ class _FlakyRepository implements PracticeRepository {
       if (!hidden.contains(id)) id,
   ]);
 
+  /// 每次判分带来的预计答对率。
+  final checkPredicted = <double?>[];
+
+  /// false：模拟这道题已经下架（网关回 evidence: false）。
+  bool evidence = true;
+
   @override
-  Future<CheckResult> check(String problemId, PlayerAnswer answer) async {
+  Future<CheckResult> check(
+    String problemId,
+    PlayerAnswer answer, {
+    double? predicted,
+  }) async {
     final error = checkError;
     if (error != null) {
       checkError = null;
       throw error;
     }
-    return inner.check(problemId, answer);
+    checkPredicted.add(predicted);
+    final result = await inner.check(problemId, answer, predicted: predicted);
+    return evidence ? result : result.copyWith(evidence: false);
   }
+
+  final reports = <(String, ProblemReportReason)>[];
+
+  @override
+  Future<void> report(String problemId, ProblemReportReason reason) async =>
+      reports.add((problemId, reason));
 
   /// 让提示取不到（断网）。
   Object? hintError;
@@ -152,7 +170,10 @@ void main() {
   /// 用模拟题库里的标准答案作答当前这道题。
   Future<void> answer({required bool correct}) async {
     final s = active();
-    final entry = mockBank.firstWhere((e) => e.id == s.planned.id);
+    final entry = [
+      ...mockBank,
+      ...mockGeneratedItems,
+    ].firstWhere((e) => e.id == s.planned.id);
     final isChoice = entry.type == ProblemType.choice;
     final right = entry.answer;
     final wrong = isChoice ? (right == 'a' ? 'b' : 'a') : '9999';
@@ -295,6 +316,27 @@ void main() {
       final snap = await snapshot();
       expect(snap.hasEvidence(kp), isTrue);
       expect(snap.masteryOf(kp)!, greaterThan(before));
+    });
+
+    test('判分时带上这道题的预计答对率（网关用来校准难度）', () async {
+      final predicted = active().planned.predicted;
+      await answer(correct: true);
+      expect(repository.checkPredicted, [predicted]);
+    });
+
+    test('已下架的题（evidence 为 false）：照常显示对错，只记活动，不进错题本，掌握度不变', () async {
+      final kp = active().planned.kpIds.first;
+      final before = (await snapshot()).estimateOf(kp);
+      repository.evidence = false;
+      await answer(correct: false);
+      expect(active().check!.evidence, isFalse);
+      expect(active().session.answers.single.addedToMistakes, isFalse);
+      expect(await container.read(mistakeRepositoryProvider).getAll(), isEmpty);
+      final records = await AppDatabase.practiceRecords.find(database.db);
+      final record = PracticeRecord.fromJson(records.last.value);
+      expect(record.evidenceKind, EvidenceKind.activityOnly);
+      expect(record.evidenceApplied, isFalse);
+      expect((await snapshot()).estimateOf(kp), before);
     });
 
     test('答对不进错题本', () async {

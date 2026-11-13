@@ -102,6 +102,26 @@ class BoardState {
   }
 }
 
+/// 题目上的一处标注（`mark`，explain.md「题目协同标注」）：题目里的一段原文，和它在哪个选项里
+/// （null 是题干）。原文由网关核对过：在那里只出现一次，是题目里的原样写法。
+@immutable
+class ProblemMark {
+  const ProblemMark(this.quote, {this.option});
+
+  final String quote;
+  final String? option;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProblemMark && other.quote == quote && other.option == option;
+
+  @override
+  int get hashCode => Object.hash(quote, option);
+
+  @override
+  String toString() => 'ProblemMark($quote, option: $option)';
+}
+
 /// 一个动作，加上它真正触发的字数（见 [ExplainBoard.timeline]）。
 @immutable
 class TimedAct {
@@ -193,6 +213,42 @@ abstract final class ExplainBoard {
     return out;
   }
 
+  /// 播到第 [beat] 拍、说到第 [chars] 个字时题目上亮着的标注：只有这一拍里、字数已到的 `mark`
+  /// （讲完一句就淡出，下一句还讲它要再标一次）。同一处标了两次只算一处，按出现的先后排。
+  static List<ProblemMark> problemMarks(
+    List<BeatBlock> beats, {
+    required int beat,
+    required int chars,
+  }) {
+    if (beat < 0 || beat >= beats.length) return const [];
+    final out = <ProblemMark>[];
+    for (final timed in timeline(beats[beat])) {
+      if (timed.at > chars) break;
+      final act = timed.act;
+      final quote = act.quote;
+      if (act.act != BoardActKind.mark || quote == null || quote.isEmpty) {
+        continue;
+      }
+      final mark = ProblemMark(quote, option: act.option);
+      if (!out.contains(mark)) out.add(mark);
+    }
+    return out;
+  }
+
+  /// 开这张卡的那一拍（「点步骤跳转」）；找不到时 -1。
+  static int beatOfCard(List<BeatBlock> beats, String card) => beats.indexWhere(
+    (beat) => beat.acts.any(
+      (act) => act.act == BoardActKind.card && act.card == card,
+    ),
+  );
+
+  /// 写这一行的那一拍；找不到时 -1。
+  static int beatOfLine(List<BeatBlock> beats, String line) => beats.indexWhere(
+    (beat) => beat.acts.any(
+      (act) => act.act == BoardActKind.write && act.line == line,
+    ),
+  );
+
   /// 这一拍说到第 [chars] 个字时，已经触发了几个动作。页面靠它判断板要不要重画。
   static int fired(BeatBlock beat, int chars) {
     var count = 0;
@@ -283,6 +339,8 @@ abstract final class ExplainBoard {
           ],
           focus: id,
         );
+      case BoardActKind.mark:
+      // 题目上的标注不在板上（见 [problemMarks]）
       case BoardActKind.unknown:
         return state;
     }

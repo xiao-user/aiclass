@@ -46,5 +46,9 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- 板书讲解的语音（SpeechChannel）：安卓 11 起要声明，才连得上系统的语音合成引擎 -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
     </queries>
 </manifest>

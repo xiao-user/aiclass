@@ -248,7 +248,11 @@ void main() {
     test('模拟题库里每个有题的细则都能练：标记、顺序、数量对得上', () async {
       for (final skill in {for (final e in mockBank) e.skill!}) {
         final plan = (await practice(skill))!;
-        final chapter = mockBank.where((e) => e.kp == skill.split('.').first);
+        // 这一章的题：题库的题 + 模拟题池里 AI 出的题（题库的题不够一组时补在后面，和网关一样）
+        final chapter = [
+          ...mockBank,
+          ...mockGeneratedItems,
+        ].where((e) => e.kp == skill.split('.').first);
         final byId = {for (final e in chapter) e.id: e};
         final tiers = [
           for (final id in ids(plan))

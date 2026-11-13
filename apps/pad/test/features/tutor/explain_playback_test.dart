@@ -216,14 +216,14 @@ void main() {
       expect(p.previous().paused, isTrue);
     });
 
-    test('倍速轮换：1 → 1.25 → 1.5 → 1', () {
+    test('倍速轮换：1 → 1.25 → 1.5 → 0.75 → 1（语音太快可以放慢）', () {
       var p = const ExplainPlayback();
       final seen = <double>[];
       for (var i = 0; i < 4; i++) {
         p = p.nextSpeed();
         seen.add(p.speed);
       }
-      expect(seen, [1.25, 1.5, 1.0, 1.25]);
+      expect(seen, [1.25, 1.5, 0.75, 1.0]);
     });
 
     test('重看：回到开头，不暂停，倍速不变', () {
@@ -287,6 +287,108 @@ void main() {
 
     test(r'\$ 是普通的美元符号，不开公式', () {
       expect(explainCaption(r'花了 \$5 元', 6), r'花了 \$5');
+    });
+  });
+
+  group('语音当时钟（explain.md「语音讲解」）', () {
+    // 一拍 10 个字
+    final two = [beat(10, id: 'a'), beat(10)];
+
+    test('报得出进度：字数等于念到的字，不按时间走；只进不退', () {
+      const heard = Narration(beat: 0, spoken: 4, tracking: true);
+      var p = const ExplainPlayback().advance(ms(100), two, narration: heard);
+      expect(p.position, 4);
+      // 时间过去很多，语音没报新的进度：字数不动
+      p = p.advance(ms(3000), two, narration: heard);
+      expect(p.position, 4);
+      // 语音报得比画面少（暂停后从标点处重念）：画面不往回退
+      p = p.advance(ms(100), two, narration: heard.copyWith(spoken: 2));
+      expect(p.position, 4);
+      p = p.advance(ms(100), two, narration: heard.copyWith(spoken: 7));
+      expect(p.position, 7);
+    });
+
+    test('报不出进度：按每秒 5 个字估算，走到句末等语音念完，不开始拍间停顿', () {
+      const heard = Narration(beat: 0);
+      var p = const ExplainPlayback().advance(ms(1000), two, narration: heard);
+      expect(p.position, closeTo(explainVoiceCharsPerSecond, 1e-6));
+      p = p.advance(ms(5000), two, narration: heard);
+      expect((p.beat, p.position, p.hold), (0, 10.0, Duration.zero));
+      expect(p.status(two, complete: true), ExplainStatus.playing);
+    });
+
+    test('念完了才停 0.4 秒进下一拍；下一拍还没开口就停在开头', () {
+      const tracking = Narration(beat: 0, spoken: 10, tracking: true);
+      var p = const ExplainPlayback().advance(ms(100), two, narration: tracking);
+      expect(p.position, 10);
+      p = p.advance(ms(1000), two, narration: tracking);
+      expect((p.beat, p.hold), (0, Duration.zero)); // 字幕走完了，语音还在念
+      final done = tracking.copyWith(done: true);
+      p = p.advance(ms(399), two, narration: done);
+      expect((p.beat, p.hold), (0, ms(399)));
+      p = p.advance(ms(500), two, narration: done);
+      // 进了下一拍；语音说的还是上一拍，当作这一拍还没开口：报得出进度的引擎停在开头
+      expect((p.beat, p.position), (1, 0.0));
+    });
+
+    test('语音先念完（比估算快）：直接跳到句末', () {
+      final p = const ExplainPlayback(position: 3).advance(
+        ms(50),
+        two,
+        narration: const Narration(beat: 0, spoken: 5, done: true),
+      );
+      expect(p.position, 10);
+    });
+
+    test('最后一拍念完也要停满 0.4 秒才算播完', () {
+      final p = const ExplainPlayback(beat: 1).advance(
+        ms(1000),
+        two,
+        narration: const Narration(beat: 1, done: true),
+      );
+      expect(p.status(two, complete: true), ExplainStatus.finished);
+    });
+
+    test('倍速同时作用在估算的语速上', () {
+      final p = const ExplainPlayback(speed: 1.5).advance(
+        ms(1000),
+        two,
+        narration: const Narration(beat: 0),
+      );
+      expect(p.position, closeTo(explainVoiceCharsPerSecond * 1.5, 1e-6));
+    });
+
+    test('暂停时语音的进度也不推字幕', () {
+      final p = const ExplainPlayback(paused: true).advance(
+        ms(100),
+        two,
+        narration: const Narration(beat: 0, spoken: 6, tracking: true),
+      );
+      expect(p.position, 0);
+    });
+  });
+
+  group('上一步（按分组跳）', () {
+    BeatBlock opens(String id) => BeatBlock(
+      id: id,
+      say: '一句话',
+      acts: [BoardAct(act: BoardActKind.card, card: id)],
+    );
+    const plain = BeatBlock(id: 'p', say: '一句话');
+    final sections = [plain, opens('c1'), plain, opens('c2'), plain, plain];
+
+    test('在一组中间：回到上一组的开头', () {
+      expect(const ExplainPlayback(beat: 4).previousSection(sections).beat, 1);
+    });
+
+    test('在一组的开头：回到上一组的开头', () {
+      expect(const ExplainPlayback(beat: 3).previousSection(sections).beat, 1);
+    });
+
+    test('在第一组（或第一组之前）：回到最开头，从这句的开头讲', () {
+      const p = ExplainPlayback(beat: 2, position: 2);
+      expect((p.previousSection(sections).beat, p.previousSection(sections).position), (0, 0.0));
+      expect(const ExplainPlayback().previousSection(sections).beat, 0);
     });
   });
 }

@@ -9,6 +9,7 @@ import 'app/demo_seeder.dart';
 import 'core/config/app_config.dart';
 import 'core/logging/app_logger.dart';
 import 'core/network/gateway_endpoint.dart';
+import 'core/platform/speech_engine.dart';
 import 'core/storage/app_database.dart';
 import 'shared/data/profile_repository.dart';
 import 'shared/data/settings_providers.dart';
@@ -77,6 +78,8 @@ Future<void> bootstrap() async {
           ref.onDispose(player.dispose);
           return player;
         }),
+        // 板书讲解的语音：系统的语音合成（测试里不出声）
+        speechEngineProvider.overrideWith((ref) => ChannelSpeechEngine()),
       ],
       // 失败交给界面上的「重试」，不让 Riverpod 在后台静默重试
       retry: (retryCount, error) => null,

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from fastapi import Header, Request
 
-from ..ops import BudgetExceeded, client_label
+from ..ops import BudgetExceeded, client_label, client_role
 from ..ops.learning_identity import bind_learning_key
 from .errors import ApiError, rate_limited
 
@@ -44,10 +44,16 @@ async def require_auth(request: Request, authorization: str | None = Header(defa
     settings = container.settings
     if settings.auth_mode == "dev":
         client_label.set("dev")
+        client_role.set("dev")
         _bind_learning(request)
         return
     token = (authorization or "").removeprefix("Bearer ").strip()
     label = _match_token(token, settings.tokens) if token else None
+    role = "student"
+    if label is None and token:
+        # 课堂大屏的令牌（ai-protocol.md 4.14）：也能调学生的接口（取题），另外能取答案键
+        label = _match_token(token, settings.board_tokens)
+        role = "board"
     if label is None:
         ip = _client_ip(request, trust_proxy=settings.trust_proxy)
         wait = container.limiter.hit(ip, "auth-fail", AUTH_FAILURES_PER_MIN)
@@ -55,7 +61,14 @@ async def require_auth(request: Request, authorization: str | None = Header(defa
             raise rate_limited(wait, "错误次数太多，请稍后再试")
         raise ApiError(401, "unauthorized", "invalid or missing token")
     client_label.set(label)
+    client_role.set(role)
     _bind_learning(request)
+
+
+async def require_board() -> None:
+    """只给课堂大屏的令牌（取答案键，ai-protocol.md 4.14）：学生令牌 403；开发模式不校验。要排在 require_auth 后面。"""
+    if client_role.get() not in ("board", "dev"):
+        raise ApiError(403, "forbidden", "board token required")
 
 
 def _bind_learning(request: Request) -> None:

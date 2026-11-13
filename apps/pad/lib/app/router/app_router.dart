@@ -8,6 +8,7 @@ import '../../features/capture/presentation/camera_capture_page.dart';
 import '../../features/capture/presentation/capture_solve_page.dart';
 import '../../features/capture/presentation/crop_page.dart';
 import '../../features/capture/presentation/handwrite_question_page.dart';
+import '../../features/classroom/presentation/classroom_page.dart';
 import '../../features/diagnosis/presentation/diagnosis_page.dart';
 import '../../features/graph/presentation/graph_page.dart';
 import '../../features/history/presentation/conversation_history_page.dart';
@@ -162,6 +163,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                   fullScreen('diagnosis', (_) => const DiagnosisPage()),
+                  fullScreen('classroom', (_) => const ClassroomPage()),
                   fullScreen(
                     'tutor/:sessionId',
                     (state) => TutorSessionPage(

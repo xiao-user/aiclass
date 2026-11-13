@@ -144,7 +144,27 @@ class AppFeedback implements FeedbackSink {
     // 声音和触感是锦上添花：任何失败都不能影响学习
     action().catchError((Object _) {});
   }
+
+  /// 只留触感、不出声（课堂模式：docs/product/features/classroom.md「声音」）。
+  FeedbackSink get hapticsOnly => _HapticsOnlyFeedback(this);
 }
+
+class _HapticsOnlyFeedback implements FeedbackSink {
+  const _HapticsOnlyFeedback(this._inner);
+
+  final AppFeedback _inner;
+
+  @override
+  void fire(FeedbackEvent event) {
+    final haptic = event.haptic;
+    if (_inner.settings().hapticsEnabled && haptic != null) {
+      _inner._safely(() => _inner.haptics.perform(haptic));
+    }
+  }
+}
+
+/// 把一个反馈出口换成只留触感的（不是 [AppFeedback] 的原样返回，比如测试里的 [NoFeedback]）。
+FeedbackSink hapticsOnlyFeedback(FeedbackSink sink) => sink is AppFeedback ? sink.hapticsOnly : sink;
 
 /// 把 [FeedbackSink] 放进组件树，设计系统里的组件（选项块、按钮）和页面从这里取。
 class AppFeedbackScope extends InheritedWidget {

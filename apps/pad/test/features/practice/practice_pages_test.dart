@@ -37,7 +37,10 @@ Future<void> answerCurrent(
   bool check = true,
 }) async {
   final flow = h.container.read(practiceFlowProvider) as FlowActive;
-  final entry = mockBank.firstWhere((e) => e.id == flow.planned.id);
+  final entry = [
+    ...mockBank,
+    ...mockGeneratedItems,
+  ].firstWhere((e) => e.id == flow.planned.id);
   if (entry.type == ProblemType.choice) {
     final keys = ['a', 'b', 'c', 'd'];
     final pick = correct
@@ -60,7 +63,10 @@ Future<void> answerCurrent(
 /// 当前这一题所在知识点的模拟提示（L1、L2）。
 List<String> hintsOfCurrent(AppHarness h) {
   final flow = h.container.read(practiceFlowProvider) as FlowActive;
-  return mockHints[mockBank.firstWhere((e) => e.id == flow.planned.id).kp]!;
+  return mockHints[[
+    ...mockBank,
+    ...mockGeneratedItems,
+  ].firstWhere((e) => e.id == flow.planned.id).kp]!;
 }
 
 /// 提示取不到（断网）的模拟题库：其余都和模拟服务一样。
@@ -99,8 +105,48 @@ class _OfflineHints implements PracticeRepository {
   Future<List<Problem>> problems(List<String> ids) => inner.problems(ids);
 
   @override
-  Future<CheckResult> check(String problemId, PlayerAnswer answer) =>
-      inner.check(problemId, answer);
+  Future<CheckResult> check(
+    String problemId,
+    PlayerAnswer answer, {
+    double? predicted,
+  }) => inner.check(problemId, answer, predicted: predicted);
+
+  @override
+  Future<void> report(String problemId, ProblemReportReason reason) =>
+      inner.report(problemId, reason);
+}
+
+/// 推荐里只有一道题池里 AI 出的题（填空，答案 20）的模拟网关；记下收到的举报。
+class _AiItemRepository extends MockPracticeRepository {
+  _AiItemRepository() : super(latency: Duration.zero);
+
+  final reports = <(String, ProblemReportReason)>[];
+
+  @override
+  Future<List<PracticeSetPlan>> recommend(RecommendQuery query) async => [
+    const PracticeSetPlan(
+      id: 'set-ai',
+      kind: PracticeSetKind.mixed,
+      focusKp: 'm8a-triangle',
+      predictedSuccess: 0.7,
+      problems: [
+        PlannedProblem(
+          id: 'ai-mock00000001',
+          kpIds: ['m8a-triangle'],
+          focusKp: 'm8a-triangle',
+          difficulty: 1,
+          type: ProblemType.fill,
+          role: PlanRole.focus,
+          predicted: 0.7,
+          origin: ProblemOrigin.ai,
+        ),
+      ],
+    ),
+  ];
+
+  @override
+  Future<void> report(String problemId, ProblemReportReason reason) async =>
+      reports.add((problemId, reason));
 }
 
 class _CompletedTutor implements TutorRepository {
@@ -1106,6 +1152,47 @@ void main() {
       await h.settle(30);
       expect(find.textContaining('第 1 / 1 题'), findsWidgets);
       expect(find.text('检查'), findsOneWidget);
+      await h.finish();
+    });
+  });
+
+  // AI 补的题（practice.md「题不够时由 AI 出题补位」）
+  group('AI 补的题', () {
+    testWidgets('题池里的题带「AI 生成」；判分后可以报「这道题有问题」，报过就是「已反馈」', (tester) async {
+      final repository = _AiItemRepository();
+      final h = await startSession(
+        tester,
+        overrides: [practiceRepositoryProvider.overrideWithValue(repository)],
+      );
+      expect(find.text('AI 生成'), findsOneWidget);
+      expect(find.text('这道题有问题'), findsNothing); // 判分之前没有
+
+      await answerCurrent(h);
+      expect(find.text('答对了'), findsOneWidget);
+      await tester.tap(find.text('这道题有问题'));
+      await h.settle(10);
+      await tester.tap(find.text('答案不对'));
+      await h.settle(10);
+
+      expect(repository.reports, [
+        ('ai-mock00000001', ProblemReportReason.wrongAnswer),
+      ]);
+      expect(find.text('已反馈'), findsOneWidget);
+      expect(find.text('收到了，我们会检查这道题'), findsOneWidget);
+      // 报过的题不能再报：点「已反馈」不再弹出理由
+      await tester.tap(find.text('已反馈'));
+      await h.settle(10);
+      expect(find.text('答案不对'), findsNothing);
+      expect(repository.reports, hasLength(1));
+      await h.finish();
+    });
+
+    testWidgets('题库的题没有「AI 生成」；答错的反馈里同样有「这道题有问题」', (tester) async {
+      final h = await startSession(tester);
+      expect(find.text('AI 生成'), findsNothing);
+      await answerCurrent(h, correct: false);
+      expect(find.text('还差一点'), findsOneWidget);
+      expect(find.text('这道题有问题'), findsOneWidget);
       await h.finish();
     });
   });

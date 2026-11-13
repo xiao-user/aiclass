@@ -291,4 +291,103 @@ void main() {
       expect(json.containsKey('kp'), isFalse);
     });
   });
+
+  // 模拟题池：和网关一样，AI 出的题只在题库这一格不够时出现（ai-protocol.md 4.11「AI 补的题」）
+  group('模拟题池', () {
+    test('题号以 ai- 开头、来源是 AI，答案在选项里；考的细则题库里一道都没有', () {
+      final bankSkills = {for (final e in mockBank) e.skill};
+      for (final e in mockGeneratedItems) {
+        expect(e.id, startsWith('ai-'));
+        expect(e.origin, ProblemOrigin.ai);
+        expect(bankSkills, isNot(contains(e.skill)), reason: e.id);
+        if (e.type == ProblemType.choice) {
+          final keys = [
+            for (var i = 0; i < e.options.length; i++)
+              String.fromCharCode(0x61 + i),
+          ];
+          expect(keys, contains(e.answer), reason: e.id);
+        } else {
+          expect(double.tryParse(e.answer), isNotNull, reason: e.id);
+        }
+      }
+    });
+
+    test('整章练习：题库的题先用完，AI 题才补进来', () async {
+      Future<List<PlannedProblem>> chapter(int size) async =>
+          (await repository.recommend(
+            RecommendQuery(
+              grade: Grade.grade8,
+              kinds: const [PracticeSetKind.chapter],
+              kp: 'm8a-triangle',
+              size: size,
+            ),
+          )).single.problems;
+      final bankCount = mockBank.where((e) => e.kp == 'm8a-triangle').length;
+      // 题库的题够：一道 AI 题都没有
+      expect(
+        (await chapter(bankCount)).map((p) => p.origin),
+        everyElement(ProblemOrigin.bank),
+      );
+      // 不够：题库的题全用上，剩下的位置才是 AI 题
+      final more = await chapter(bankCount + 2);
+      expect(
+        more.where((p) => p.origin == ProblemOrigin.bank),
+        hasLength(bankCount),
+      );
+      expect(more.where((p) => p.origin == ProblemOrigin.ai), hasLength(2));
+    });
+
+    test('练题库里没有的细则：一组里是 AI 出的题，标着这个细则', () async {
+      final sets = await repository.recommend(
+        const RecommendQuery(
+          grade: Grade.grade8,
+          kinds: [PracticeSetKind.chapter],
+          kp: 'm8a-triangle',
+          skill: 'm8a-triangle.polygon-concept',
+        ),
+      );
+      final plan = sets.single;
+      expect(plan.skill, 'm8a-triangle.polygon-concept');
+      expect(plan.skillMatched, 2);
+      expect(plan.problems.take(2).map((p) => p.origin), [
+        ProblemOrigin.ai,
+        ProblemOrigin.ai,
+      ]);
+    });
+
+    test('取题、判分都带来源；题库概况和题目列表里没有 AI 题', () async {
+      final problem = (await repository.problems(['ai-mock00000001'])).single;
+      expect(problem.origin, ProblemOrigin.ai);
+      expect(problem.answerStatus, 'verified');
+      final checked = await repository.check(
+        'ai-mock00000001',
+        const PlayerAnswer(kind: AnswerKind.number, value: '20'),
+        predicted: 0.7,
+      );
+      expect(checked.correct, isTrue);
+      expect(checked.origin, ProblemOrigin.ai);
+      expect(checked.evidence, isTrue);
+      final stat = (await repository.kpStats()).firstWhere(
+        (s) => s.kp == 'm8a-triangle',
+      );
+      expect(stat.total, mockBank.where((e) => e.kp == 'm8a-triangle').length);
+      final listed = await repository.listProblems(kp: 'm8a-triangle');
+      expect(
+        listed.problems.map((p) => p.origin),
+        everyElement(ProblemOrigin.bank),
+      );
+    });
+
+    test('举报：认识的题照收，不认识的报错', () async {
+      await repository.report(
+        'ai-mock00000002',
+        ProblemReportReason.wrongAnswer,
+      );
+      await repository.report('mock-tri-1', ProblemReportReason.display);
+      expect(
+        () => repository.report('nope', ProblemReportReason.other),
+        throwsArgumentError,
+      );
+    });
+  });
 }

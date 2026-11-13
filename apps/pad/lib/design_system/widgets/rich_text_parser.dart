@@ -7,17 +7,29 @@ sealed class RichSegment {
 }
 
 final class TextSegment extends RichSegment {
-  const TextSegment(this.text, {this.bold = false});
+  const TextSegment(this.text, {this.bold = false, this.sourceIndex});
 
   final String text;
   final bool bold;
+
+  /// `parseRichText(withOffsets: true)` 时：[text] 的每个 UTF-16 单元来自原文的第几位（`\$` 记在 `$` 上）。
+  final List<int>? sourceIndex;
 }
 
 final class MathSegment extends RichSegment {
-  const MathSegment(this.latex, {this.display = false});
+  const MathSegment(
+    this.latex, {
+    this.display = false,
+    this.sourceStart = -1,
+    this.sourceEnd = -1,
+  });
 
   final String latex;
   final bool display;
+
+  /// `parseRichText(withOffsets: true)` 时：这个公式在原文里的范围（含两边的 `$`，左闭右开）。
+  final int sourceStart;
+  final int sourceEnd;
 }
 
 /// 流式输出时公式还没收到结束的 `$`。
@@ -25,16 +37,30 @@ final class PendingMathSegment extends RichSegment {
   const PendingMathSegment();
 }
 
-List<RichSegment> parseRichText(String source, {bool streaming = false}) {
+/// [withOffsets] 为 true 时每一段带上它在原文里的位置（题目上的标注要把原文范围换成排版位置，
+/// 见 `AppMarkedText`）；一般的显示不要传，省一份下标。
+List<RichSegment> parseRichText(
+  String source, {
+  bool streaming = false,
+  bool withOffsets = false,
+}) {
   final segments = <RichSegment>[];
   final buffer = StringBuffer();
+  final index = <int>[];
   var bold = false;
   var i = 0;
 
   void flush() {
     if (buffer.isEmpty) return;
-    segments.add(TextSegment(buffer.toString(), bold: bold));
+    segments.add(
+      TextSegment(
+        buffer.toString(),
+        bold: bold,
+        sourceIndex: withOffsets ? List.unmodifiable(index) : null,
+      ),
+    );
     buffer.clear();
+    index.clear();
   }
 
   while (i < source.length) {
@@ -43,6 +69,7 @@ List<RichSegment> parseRichText(String source, {bool streaming = false}) {
 
     if (ch == r'\' && next == r'$') {
       buffer.write(r'$');
+      if (withOffsets) index.add(i + 1);
       i += 2;
       continue;
     }
@@ -57,11 +84,23 @@ List<RichSegment> parseRichText(String source, {bool streaming = false}) {
           segments.add(const PendingMathSegment());
         } else {
           buffer.write(source.substring(i));
+          if (withOffsets) {
+            for (var k = i; k < source.length; k++) {
+              index.add(k);
+            }
+          }
         }
         break;
       }
       flush();
-      segments.add(MathSegment(source.substring(start, end), display: display));
+      segments.add(
+        MathSegment(
+          source.substring(start, end),
+          display: display,
+          sourceStart: withOffsets ? i : -1,
+          sourceEnd: withOffsets ? end + delimiter.length : -1,
+        ),
+      );
       i = end + delimiter.length;
       continue;
     }
@@ -72,6 +111,7 @@ List<RichSegment> parseRichText(String source, {bool streaming = false}) {
       continue;
     }
     buffer.write(ch);
+    if (withOffsets) index.add(i);
     i++;
   }
   flush();

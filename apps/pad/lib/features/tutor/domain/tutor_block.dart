@@ -147,6 +147,12 @@ abstract class BoardAct with _$BoardAct {
     /// write：新行的编号；highlight / underline / circle：要标的行。
     String? line,
     String? content,
+
+    /// mark：题目里的一段原文（网关保证在题干或 [option] 选项里只出现一次，原样写法，含 `$…$`）。
+    String? quote,
+
+    /// mark：原文在哪个选项里（选项的 key）；没有就是题干。
+    String? option,
   }) = _BoardAct;
 
   factory BoardAct.fromJson(Map<String, dynamic> json) =>
@@ -154,7 +160,7 @@ abstract class BoardAct with _$BoardAct {
 }
 
 @JsonEnum(fieldRename: FieldRename.snake)
-enum BoardActKind { card, write, highlight, underline, circle, unknown }
+enum BoardActKind { card, write, highlight, underline, circle, mark, unknown }
 
 /// 「下一步」卡片的动作。不认识的动作（新版网关加的）解析成 [unknown]，不显示卡片。
 @JsonEnum(fieldRename: FieldRename.snake)

@@ -498,4 +498,89 @@ void main() {
       expect(ExplainBoard.fired(block, 8), 3);
     });
   });
+
+  group('题目上的标注（mark，explain.md「题目协同标注」）', () {
+    BoardAct quote(String text, {int at = 0, String? option}) => BoardAct(
+      act: BoardActKind.mark,
+      quote: text,
+      option: option,
+      at: at,
+    );
+    final beats = [
+      BeatBlock(
+        id: 'b1',
+        say: '进价是 80 元，按八折卖。',
+        acts: [
+          quote('进价为 80 元'),
+          quote('按标价的八折出售', at: 8),
+          quote('进价为 80 元', at: 9), // 同一处标两次只算一处
+        ],
+      ),
+      BeatBlock(
+        id: 'b2',
+        say: '先设标价。',
+        acts: [card('c1', title: '设未知数'), write('l1', r'设标价是 $x$ 元', at: 2)],
+      ),
+      BeatBlock(
+        id: 'b3',
+        say: '看选项 B。',
+        acts: [quote(r'$\frac{1}{2}$', option: 'b', at: 3)],
+      ),
+    ];
+
+    test('只亮这一拍里字数已到的，按出现的先后', () {
+      expect(ExplainBoard.problemMarks(beats, beat: 0, chars: 0), [
+        const ProblemMark('进价为 80 元'),
+      ]);
+      expect(ExplainBoard.problemMarks(beats, beat: 0, chars: 20), [
+        const ProblemMark('进价为 80 元'),
+        const ProblemMark('按标价的八折出售'),
+      ]);
+    });
+
+    test('讲完一句就没有了：下一拍不带上一拍的标注', () {
+      expect(ExplainBoard.problemMarks(beats, beat: 1, chars: 5), isEmpty);
+    });
+
+    test('选项里的标注带着选项', () {
+      expect(ExplainBoard.problemMarks(beats, beat: 2, chars: 2), isEmpty);
+      expect(ExplainBoard.problemMarks(beats, beat: 2, chars: 3), [
+        const ProblemMark(r'$\frac{1}{2}$', option: 'b'),
+      ]);
+    });
+
+    test('拍号越界：没有标注', () {
+      expect(ExplainBoard.problemMarks(beats, beat: 9, chars: 0), isEmpty);
+      expect(ExplainBoard.problemMarks(beats, beat: -1, chars: 0), isEmpty);
+    });
+
+    test('标注不在板上：板只看卡片和行', () {
+      final board = ExplainBoard.reduce(beats, beat: 2, chars: 99);
+      expect(board.cards.single.lines.single.id, 'l1');
+      expect(board.focus, 'l1');
+    });
+  });
+
+  group('点步骤跳转', () {
+    final beats = [
+      const BeatBlock(id: 'b1', say: '先看题。'),
+      BeatBlock(
+        id: 'b2',
+        say: '列方程。',
+        acts: [card('c1'), write('l1', '0.8x=96')],
+      ),
+      BeatBlock(id: 'b3', say: '解出来。', acts: [write('l2', 'x=120')]),
+    ];
+
+    test('开这张卡的那一拍、写这一行的那一拍', () {
+      expect(ExplainBoard.beatOfCard(beats, 'c1'), 1);
+      expect(ExplainBoard.beatOfLine(beats, 'l1'), 1);
+      expect(ExplainBoard.beatOfLine(beats, 'l2'), 2);
+    });
+
+    test('找不到：-1', () {
+      expect(ExplainBoard.beatOfCard(beats, 'c9'), -1);
+      expect(ExplainBoard.beatOfLine(beats, 'l9'), -1);
+    });
+  });
 }

@@ -1,0 +1,31 @@
+# 打包配置（electron-builder 26）。2026-11-12 用户决定先不做 Windows：现在只出 macOS（Apple 芯片）版给本机试用。
+# 用法：npm run dist:mac → dist/mac-arm64/AIClass 课堂大屏.app
+appId: com.aiclass.board
+productName: AIClass 课堂大屏
+directories:
+  output: dist
+# 主进程运行时只 require dependencies 里的几个包；界面的依赖（React、Excalidraw、MathJax）已经打进 out/renderer
+files:
+  - out/**
+  - package.json
+asar: true
+# Electron 的安全开关（安全清单，A 的 P22）：不能当 Node 用、不认 NODE_OPTIONS 和调试参数、
+# 只从 app.asar 加载并校验完整性。翻开关会改 Electron 的二进制，所以要重新签名（见 mac.identity）
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  resetAdHocDarwinSignature: true
+mac:
+  target:
+    - target: dir
+      arch: [arm64]
+  category: public.app-category.education
+  # 本机自用：不用开发者证书（也就不会弹钥匙串授权）；打完包由 scripts/sign-mac-adhoc.ts 整体做 ad-hoc 签名
+  identity: null
+  extendInfo:
+    NSLocalNetworkUsageDescription: 学生平板通过局域网连到这台电脑上的课堂。

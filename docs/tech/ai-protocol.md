@@ -34,6 +34,8 @@
 | POST | `/v1/practice/recommend` | 练习：AI 精准推题，返回一组题和理由（4.11） | JSON |
 | POST | `/v1/practice/check` | 练习：判分，作答之后才下发标准答案和解析（4.11） | JSON |
 | POST | `/v1/practice/hint` | 练习：这一题的提示（不依赖讲题会话，不含答案）（4.11） | JSON |
+| POST | `/v1/practice/report` | 练习：学生觉得这道题有问题（4.11「AI 补的题、举报」） | 204 |
+| POST | `/v1/classroom/keys` | 课堂大屏：按题号取标准答案和解析，**只接受大屏令牌**（4.14） | JSON |
 | POST | `/v1/ask/sessions` | 答疑：开始（带第一个问题）（4.12） | SSE：第一轮 AI 回复 |
 | POST | `/v1/ask/sessions/{sessionId}/turns` | 答疑：发送学生输入（4.12） | SSE：这一轮 AI 回复 |
 | POST | `/v1/ask/sessions/{sessionId}/cancel` | 答疑：停止正在生成的回复（4.12） | 204 |
@@ -237,7 +239,7 @@ data: {"turnId":"t3","phase":"strategy","awaiting":{"kind":"number","unit":"元"
 | `summary` | `title`，`points[]` | 方法总结 |
 | `variant` | `problem` | 变式题；`problem` 与原题同形：`stem` 不含选项，选项在 `options`，题目卡里只出现一次 |
 | `next_step` | `action`，`knowledgePointId?`，`skillId?`，`problem?` | 「下一步」卡片（答疑用，4.12）。`action`：`practice_kp` 练一章（`knowledgePointId`），或其中的一个细则（再带 `skillId`）/ `open_mistakes` 看错题本里这一章的错题（`knowledgePointId`）/ `start_tutor` 用讲题做这道题（`problem`，与识题结果同形）/ `capture` 拍下这道题。块里没有给学生看的文字：说明和按钮文字由客户端按 `action` 和本地的知识点名字生成；不认识的 `action` 不显示这张卡片 |
-| `beat` | `say`，`acts[]` | 「板书讲解」的一拍（4.13）：一句话 + 这句话里要发生的板书动作（写一行、亮一行、画线、圈起来）。不可流式，整块下发；只在 `show_explanation` 那一轮出现 |
+| `beat` | `say`，`acts[]` | 「板书讲解」的一拍（4.13）：一句话 + 这句话里要发生的板书动作（写一行、亮一行、画线、圈起来、在题目上标出原话）。不可流式，整块下发；只在 `show_explanation` 那一轮出现 |
 
 **向前兼容**：客户端不认识的 `type` 显示为"需要升级 App"，不会崩溃；网关新增块类型时应同时考虑老版本的显示效果。
 
@@ -423,7 +425,7 @@ POST /v1/practice/recommend
 - `predicted` 是预计答对率（选择题含猜测因子），`predictedSuccess` 是整组平均；目标 65%～80%
 - 策略细节见 [04 第 5 节](../product/04-learning-system.md)：只推当前年级和更低年级的知识点；缺口乘置信度；到期的进复习位；卡点多跳追溯并算杠杆；一组里同一道题只出现一次
 - 没有任何可推的题（题库为空或全部做过）时，`sets` 为空数组
-- **细则（`skill`）**：`kind` 是 `chapter`、给了 `kp`、`skill` 是 `skill_graph.json` 里的细分知识点 id 并且属于这个 `kp`（id 以 `<kp>.` 开头）时，按题库的细分知识点标签（[question-bank.md](question-bank.md)，网关 `content/bank/tags/`）选题：只在这一章的题里选，先选主要考这个细则（`core`）的题，再选解答里用到它（`uses`）的题，不够再用这一章的其他题补满；"`core` 所在章不在题库给的 `kp` 里"的题（210 道，题库的 `kp` 标错）不参与。每题的难度仍按这个学生在这一章的水平选，已经做过（`seen`）的不重复。响应里 `skill` 是这个细则的 id，`skillMatched` 是这一组前面有几题标着它（`core` 和 `uses` 加起来）；**一道也没有时**（不认识的细则、不属于这一章、或者这一章没有题标着它）按整章选题，响应里没有 `skill`（和别的空字段一样不出现，客户端读成 `null`）、`skillMatched` 为 `0`，不是错误。细则的组有一条理由 `{ "code": "skill", "kp": "m9a-circle", "skill": "m9a-circle.perpendicular-diameter", "mastery": 35 }`（`mastery` 是这一章的掌握度，细则没有单独的掌握度），地基不牢时再加一条 `prerequisite`
+- **细则（`skill`）**：`kind` 是 `chapter`、给了 `kp`、`skill` 是 `skill_graph.json` 里的细分知识点 id 并且属于这个 `kp`（id 以 `<kp>.` 开头）时，按题库的细分知识点标签（[question-bank.md](question-bank.md)，网关 `content/bank/tags/`）选题：只在这一章的题里选，先选主要考这个细则（`core`）的题，再选解答里用到它（`uses`）的题，不够再用这一章的其他题补满；"`core` 所在章不在题库给的 `kp` 里"的题（210 道，题库的 `kp` 标错）在练习里按标签归章：`kp` 换成 `core` 所在的章，后面跟 `uses` 所在的其他章（2026-11-12；之前不参与），推题、取题（`knowledgePointIds`）、判分返回的 `kp` 都是归章后的，识题和讲题仍用题库的 `kp`。每题的难度仍按这个学生在这一章的水平选，已经做过（`seen`）的不重复；一组里带图的题最多一半，但这个细则（`core`、`uses`）不带图的题不够时，先用它自己带图的题，再用整章的题。响应里 `skill` 是这个细则的 id，`skillMatched` 是这一组前面有几题标着它（`core` 和 `uses` 加起来）；**一道也没有时**（不认识的细则、不属于这一章、或者这一章没有题标着它）按整章选题，响应里没有 `skill`（和别的空字段一样不出现，客户端读成 `null`）、`skillMatched` 为 `0`，不是错误。细则的组有一条理由 `{ "code": "skill", "kp": "m9a-circle", "skill": "m9a-circle.perpendicular-diameter", "mastery": 35 }`（`mastery` 是这一章的掌握度，细则没有单独的掌握度），地基不牢时再加一条 `prerequisite`
 
 ```
 POST /v1/practice/check
@@ -433,7 +435,7 @@ POST /v1/practice/check
 ```
 
 - 判分：选择题比选项；数值按等价判（分数小数、`4√6`、`5π`、`2.5×10^4` 都认，带单位和度数符号的容错）；式子按 SymPy 判等价
-- `answerLabel`：可以直接显示的标准答案（选择题是"选项字母. 选项内容"，其他是带 `$…$` 的式子）；`kp`、`difficulty` 是客户端更新掌握度要用的
+- `answerLabel`：可以直接显示的标准答案（选择题是"选项字母. 选项内容"，其他是带 `$…$` 的式子）；`kp`、`difficulty` 是客户端更新掌握度要用的。`difficulty`（1～3）是题库导入时按参考解析的长度估的，没有解析的题按 2 算（不知道就按中间，2026-11-12；之前没有解析的都是 1），推题、`GET /v1/practice/kps` 的 `d1`～`d3` 和这里一致
 - 题号不存在返回 `404`；`answer.kind` 和题目不符（给选择题发了数值）返回 `422`
 
 ```
@@ -449,6 +451,26 @@ POST /v1/practice/hint
 - 用 light 档模型（智谱 GLM-5.3-Flash 实测每条 2～5 秒；超过 `PRACTICE_HINT_TIMEOUT_S` 就给通用提示）；同一道题同一级的提示缓存在网关里，重启后重新生成
 - 题号不存在或已被屏蔽返回 `404`；`level` 不是 1 或 2 返回 `422`
 - 提示级别是学情的证据：用了提示再做对，客户端记"带提示答对"（[04 第 4 节](../product/04-learning-system.md)）；L1、L2 都低于"被带着做完"（L3 及以上）那一档
+
+#### AI 补的题、举报（2026-11-12）
+
+题库某一格不够时，网关从题池里补 AI 出的题（设计见 [ai-item-generation.md](ai-item-generation.md)）。题池里的题都是**核验过的**，没核验的不会到客户端；同一难度档题库的题先用。接口不变，只多几个可省的字段（老客户端忽略）：
+
+- **题号**：`ai-` 加 12 位十六进制（按内容算的，同一道题永远同一个号）。推题、取题、判分、提示都和题库题走同一条路径；标准答案和解析照样只在 `check` 之后下发
+- **题目对象**（`POST /v1/practice/problems`）：AI 题多 `"origin": "ai"` 和 `"answerStatus": "verified"`（网关独立核验过）。题库题两个都不带，客户端读成 `bank`、`null`。客户端在题卡上给 `origin: ai` 的题显示「AI 生成」
+- **推题**（`recommend` 的 `problems[]`）：AI 题带 `"origin": "ai"`
+- **判分**：请求可以带 `"predicted": 0.71`（选这道题时的预计答对率，0～1），网关用来校准难度；响应多 `"evidence"`（默认 `true`；`false` 表示这道题已下架，这次作答不计学情，客户端记成只记活动）和 AI 题的 `"origin": "ai"`
+- `GET /v1/practice/kps`、`GET /v1/practice/problems` 只列题库题，不列 AI 题
+
+```
+POST /v1/practice/report
+{ "problemId": "ai-3f9a0c1d2e4b", "reason": "wrong_answer" }   // wrong_answer 答案不对 | unclear 看不懂 / 条件不全 | display 显示不对 | other
+→ 204
+```
+
+- 学生觉得一道题有问题时报（题库题、AI 题都能报）；每个客户端每天最多 20 次（`PRACTICE_DAILY_REPORT_CAP`），超过返回 `429`；题号不存在返回 `404`。网关记令牌标签、题号、理由，不记个人信息
+- **自动下架**：同一道题被两个不同的令牌报过，或者 AI 题有 20 次以上作答、某一个错的选项被选的比例超过一半，网关就把它下架（`DATA_DIR/practice/suspended.json`，重启后仍在）。下架的题不再推荐，`POST /v1/practice/problems` 不再返回；还在进行中的组里遇到，`check` 照常判分，`evidence` 是 `false`。人看过确认没问题，从这个文件里删掉、重启网关就恢复
+- 人工确认答案有问题的题号仍记在 `DATA_DIR/practice/blocked.json`（启动时读，屏蔽的题整个不在练习里，`check` 返回 `404`，和以前一样）
 
 ### 4.12 答疑（问 AI 一个问题）
 
@@ -512,7 +534,7 @@ POST /v1/tutor/sessions/{sessionId}/turns
 
 | 字段 | 说明 |
 |---|---|
-| `say` | 这一拍的话，≤ 90 个字（指令要求模型写 50 个字以内），支持 `$行内公式$`。客户端按阅读速度逐字显现 |
+| `say` | 这一拍的话，≤ 90 个字（指令要求模型写 50 个字以内），支持 `$行内公式$`。客户端整句显示成字幕、讲到哪里变色，并用设备的语音合成念出来（公式由客户端换成读法；2026-11-10，协议不带音频） |
 | `acts` | 这一拍里要发生的板书动作，≤ 4 个，按顺序；可以为空（只说话） |
 
 板书动作：每个动作有 `do`；`at` 是“说到 `say` 的第几个字时触发”（从 0 数，不写 = 0，超过话的长度当作最后）。
@@ -524,12 +546,34 @@ POST /v1/tutor/sessions/{sessionId}/turns
 | `highlight` | `line` | 这一行亮起。同一时刻只亮一行，上一行褪成“已讲过” |
 | `underline` | `line` | 这一行加下划线（关键条件） |
 | `circle` | `line` | 这一行圈起来（要找的量、结果） |
+| `mark`（2026-11-10） | `quote`，`option?` | 题目（不是板）上的一段原话亮起来，这一拍讲完就淡出。`quote` 是题干（没有 `option`）或选项 `option`（选项的 `key`）里的一段原文，网关保证它在那里**只出现一次**，并换成题目里的原样写法（含 `$…$`）；客户端在自己的题目里找到这段原文，在那几个字下面画马克笔底，碰到公式整个公式一起亮 |
 
 - 动作只能指向已经出现的卡片和行（本拍里更早的也算）；指向不存在的、行编号重复、超出上限的动作，网关丢掉那个动作，不丢整拍。一块板最多 24 拍、6 张卡、每张卡 12 行。
+- `mark` 的核对（网关，[explain-agent.md](explain-agent.md) 第 5 节）：模型照抄的原话按"去掉空白、全半角统一、`$` 和 `\times` / `^\circ` 这类写法与 `×` / `°` 等同"在题干和选项里找；只有一处匹配、不切断一个数或一个字母词、不在表格行里、不超过 40 个字才下发，否则丢掉这个动作；匹配落在公式里时扩到整个公式。客户端找不到这段原文（题目不一致）就不显示，不报错。
 - 板的状态 = 从第一拍起把所有动作按顺序做一遍的结果。客户端的“上一拍”“重看”都靠重算，不需要网关配合。
-- 原题的题目卡由客户端自己放在板顶（用会话里的题目），网关不写；`given` 卡是 AI 把已知条件重新整理成的几行。
+- 原题由客户端自己放在板的左边（窄窗在上面，用会话里的题目），网关不写；`given` 卡是 AI 把已知条件重新整理成的几行，2026-11-10 起指令要求讲条件时直接用 `mark` 在题目上标原话，`given` 卡只在要把条件翻译成式子时用。
 - 公式行由网关核对（纯数字的连等式每一段必须相等；结论必须和核验过的答案一致），讲解里不出现“不对——重新算”这类改口的话；核对规则见 explain-agent.md 第 5 节。
-- 向前兼容：客户端不认识的 `do` 忽略；老客户端不认识 `beat`，显示“需要升级 App”，所以入口只在认识 `beat` 的客户端上出现。模拟服务按同一约定输出。
+- 向前兼容：客户端不认识的 `do` 忽略（2026-11-10 之前的客户端收到 `mark` 只是不显示标注）；老客户端不认识 `beat`，显示“需要升级 App”，所以入口只在认识 `beat` 的客户端上出现。模拟服务按同一约定输出。
+
+### 4.14 课堂：大屏取答案键（2026-11-12）
+
+教室大屏（老师端，`apps/board`）课前联网取题：题目用 4.11 的 `GET /v1/practice/kps`、`GET /v1/practice/problems`、`POST /v1/practice/problems`（不含答案），答案键用这个接口取，存在大屏本机，上课时由老师揭晓（设计见 [docs/classroom/F-protocol.md](../classroom/F-protocol.md) 第 7 节）。
+
+```
+POST /v1/classroom/keys            // 只接受大屏令牌（AUTH_BOARD_TOKENS）；学生令牌返回 403
+{ "ids": ["cmm-718", "cmm-2301"] }   // 1～50 个
+→ { "keys": [ { "problemId": "cmm-718", "kind": "choice", "option": "b", "answerLabel": "B. $4$",
+                "solution": "…", "answerStatus": "corroborated" },
+              { "problemId": "cmm-2301", "kind": "number", "text": "12", "answerLabel": "$12$",
+                "answerStatus": "reference" } ],
+    "missing": [] }                  // 题号不存在、被屏蔽、或没有标准答案的
+```
+
+- `kind`：`choice`（带 `option`，小写的选项 key）/ `number` / `expression`（带 `text`，标准答案的原样写法）。`answerLabel` 同 `check` 的 `answerLabel`。`solution` 是数据集的参考解析，可能没有
+- `answerStatus`：`corroborated` = 数据集自己的解析写了同样的结论（选择题"故选 X"、其他题"故答案为 …"按 `check` 的规则判等）；`reference` = 没法印证，要老师确认后才当客观证据（大屏端标"没核验"，见 F 第 7.2 节）。`verified`（网关独立核验过）先不返回，以后接上运行时的核验结果
+- **令牌角色**：`AUTH_BOARD_TOKENS` 里的令牌是大屏令牌（格式同 `AUTH_TOKENS`：`标签:令牌`，逗号分隔），也能调 4.11 的取题接口；`AUTH_TOKENS` 里的学生令牌调这个接口返回 `403 forbidden`。开发模式（`AUTH_MODE=dev`）不校验
+- 每次取用记一条日志（令牌标签、取了几道、几道没有），不记答案本身；和其他接口一样限流
+- 学生端没有对应的实现（这是老师端接口），模拟服务也不用实现
 
 ## 5. 错误
 
@@ -543,6 +587,7 @@ HTTP 错误的响应体：
 |---|---|---|
 | 401 | `unauthorized` | 令牌无效或缺失：重新登录；开发期到设置页检查令牌（"测试连接"）。同一个地址连续试错约 20 次会被限流（429） |
 | 403 | `content_blocked` | "这个问题我帮不了你，我们回到学习上吧" |
+| 403 | `forbidden` | 这个令牌不能调这个接口（学生令牌调大屏的取答案键接口，4.14）；客户端不会遇到 |
 | 409 | `session_ended` | 会话已结束，回到首页 |
 | 422 | `invalid_input` | 提示检查输入 |
 | 429 | `rate_limited` | 请求太频繁，或者今天的用量预算用完了（只拒绝新的识题、讲题，已经开始的讲题不受影响）。按 `Retry-After`（秒）稍后重试 |

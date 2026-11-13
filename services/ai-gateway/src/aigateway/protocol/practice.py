@@ -56,6 +56,7 @@ class PlannedProblem(Wire):
     figures: bool
     role: Role
     predicted: float
+    origin: Literal["bank", "ai"] | None = None  # 只有题池里 AI 出的题带 "ai"
 
 
 class PracticeSet(Wire):
@@ -111,6 +112,8 @@ class Answer(Wire):
 class CheckRequest(Wire):
     problem_id: str = Field(max_length=64)
     answer: Answer
+    # 选这道题时的预计答对率（客户端推荐里就有）：网关用来按作答校准难度，可省
+    predicted: float | None = Field(default=None, ge=0, le=1)
 
 
 class CheckResponse(Wire):
@@ -119,6 +122,19 @@ class CheckResponse(Wire):
     solution: str | None = None
     kp: list[str]
     difficulty: int
+    # False：这道题已下架（举报、作答数据异常），这次作答不计学情；客户端记成只记活动
+    evidence: bool = True
+    origin: Literal["bank", "ai"] | None = None
+
+
+ReportReason = Literal["wrong_answer", "unclear", "display", "other"]
+
+
+class ReportRequest(Wire):
+    """学生觉得这道题有问题（ai-protocol.md 4.11「举报」）。"""
+
+    problem_id: str = Field(max_length=64)
+    reason: ReportReason
 
 
 class HintRequest(Wire):

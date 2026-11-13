@@ -1,0 +1,54 @@
+/* 排版小工具和库里没有的组件（按住揭晓）。按钮、输入框、弹层、提示条、标签、复选框都用组件库 HeroUI 的，不在这里写。 */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.wrap {
+  flex-wrap: wrap;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 主按钮和并列的次要按钮想要一样的最小宽度时 */
+.btn-wide {
+  min-width: calc(var(--mm) * 90);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mm) * 3);
+}
+
+.field-label {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* 弹层（design/components.tsx 的 Sheet）里内容的排版：库的 Modal.Body 默认是次要文字色，这里的内容是主要内容 */
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-l);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+}
+
+.hold {
+  position: relative;
+}
+
+.hold-content {
+  margin-top: var(--gap);
+}

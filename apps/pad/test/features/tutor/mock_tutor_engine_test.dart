@@ -586,11 +586,21 @@ void main() {
           BoardActKind.highlight,
           BoardActKind.underline,
           BoardActKind.circle,
+          BoardActKind.mark,
         ]),
       );
+      // 题目上的标注和网关一样守规矩：原话在题干里只出现一次（模拟服务没有网关核对，手写时守住）
+      final stem = demo.byId('demo-discount')!.problem.stem;
+      for (final beat in beats) {
+        for (final act in beat.acts.where((a) => a.act == BoardActKind.mark)) {
+          final quote = act.quote!;
+          expect(stem.indexOf(quote), greaterThanOrEqualTo(0), reason: quote);
+          expect(stem.indexOf(quote), stem.lastIndexOf(quote), reason: quote);
+        }
+      }
+      // 讲已知条件时标原话，不再抄一张「已知」卡
       final board = ExplainBoard.reduce(beats, beat: 999);
       expect(board.cards.map((c) => c.kind), [
-        BoardCardKind.given,
         BoardCardKind.method,
         BoardCardKind.step,
         BoardCardKind.step,

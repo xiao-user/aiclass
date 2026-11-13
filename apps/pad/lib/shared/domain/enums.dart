@@ -13,6 +13,9 @@ enum AgeGroup { primary, junior, senior }
 
 enum ProblemType { choice, fill, solve }
 
+/// 题从哪来：题库（含识别的题）或练习题池里 AI 出的、网关核验过的题（ai-protocol.md 4.11「AI 补的题」）。
+enum ProblemOrigin { bank, ai }
+
 /// 错因：审题不清、概念不清、方法不会、计算失误、粗心。
 enum ErrorCause { misread, concept, method, calculation, careless }
 

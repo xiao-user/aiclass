@@ -119,18 +119,13 @@ void main() {
     await h.settle(20);
     expect(h.location, AppRoutes.explain(id));
     expect(find.text('思路分析'), findsOneWidget);
-    // 原题是独立的一栏；第一拍在解析区开了「已知」卡。
+    // 原题是独立的一栏；第一拍讲已知条件时，在题目的原话上标出来（不再抄到板上）。
     expect(
       find.byKey(const ValueKey('explain-problem-scroll')),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('explain-board-scroll')),
-        matching: find.text('已知'),
-      ),
-      findsOneWidget,
-    );
+    expect(_markedQuotes(tester), contains('进价为 80 元'));
+    expect(find.byKey(const ValueKey('explain-board-scroll')), findsOneWidget);
     final view = h.container.read(explainControllerProvider(id));
     expect(view.complete, isTrue);
     expect(view.beats.length, greaterThan(3));
@@ -199,7 +194,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('看完了'), findsOneWidget);
-    expect(find.text('再看一遍'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is AppIconButton && w.tooltip == '再看一遍',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('结论'), findsOneWidget);
     final last = tester
         .widgetList<AppBoardLine>(find.byType(AppBoardLine))
@@ -230,14 +230,17 @@ void main() {
     await tester.tap(find.text('看板书讲解'));
     await h.settle(20);
     expect(h.location, AppRoutes.explain(id));
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('explain-board-scroll')),
-        matching: find.text('已知'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('explain-stacked')), findsOneWidget);
+    expect(_markedQuotes(tester), contains('进价为 80 元'));
     expect(tester.takeException(), isNull);
     await h.finish();
   });
 }
+
+/// 题目上正亮着的原话（板书讲解的题目协同标注）。
+List<String> _markedQuotes(WidgetTester tester) => [
+  for (final text in tester.widgetList<AppMarkedText>(
+    find.byType(AppMarkedText),
+  ))
+    for (final mark in text.marks) text.source.substring(mark.start, mark.end),
+];

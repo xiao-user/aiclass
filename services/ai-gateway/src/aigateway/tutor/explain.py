@@ -29,6 +29,7 @@ from ..protocol.tutor import TutorEvent
 from .answers import ChoiceAnswer, ExpressionAnswer, NumberAnswer, TextAnswer, parse_student_number
 from .board import MAX_BEATS, MAX_SAY, Board, Verified
 from .prompts import figure_note, problem_text, subject_name, subject_note
+from .quotes import ProblemQuotes
 from .script import ScriptStep, TutorScript, text_of
 
 if TYPE_CHECKING:
@@ -46,9 +47,9 @@ GATE_NO_LESSON = "这道题的完整讲解暂时没准备好。"
 
 
 class ActDraft(BaseModel):
-    do: Literal["card", "write", "highlight", "underline", "circle"] = Field(
+    do: Literal["card", "write", "highlight", "underline", "circle", "mark"] = Field(
         description="card 新开一张卡；write 在当前卡里写一行；highlight 亮起一行；"
-        "underline 给一行加下划线；circle 把一行圈起来"
+        "underline 给一行加下划线；circle 把一行圈起来；mark 在左边的题目上标出一段原话"
     )
     at: int = Field(
         default=0,
@@ -72,6 +73,13 @@ class ActDraft(BaseModel):
         default=None,
         description="do=write：这一行的内容。formula 行写 LaTeX，不带 $；text 行是一句话，"
         "里面的公式写成 $...$。一行不超过 100 个字",
+    )
+    quote: str | None = Field(
+        default=None,
+        description="do=mark：一字不差地照抄题目里的一段原话（2～20 个字），要能在题目里唯一找到",
+    )
+    option: str | None = Field(
+        default=None, description="do=mark：原话在某个选项里时，写这个选项的字母"
     )
 
 
@@ -104,20 +112,27 @@ INSTRUCTIONS = """\
 怎么写：
 1. 材料里的解法是核验过的，照它讲：不要另找方法，不要在讲解里重新算，每个数都出自材料。
    不写“不对”“算错了”“重新算”“等等”“请以……为准”这类改口的话，也不向学生提问（他在这里只看，不作答）。
-2. 版面：先一张 given 卡，把已知和要求整理成 2～4 行（关键条件可以 underline）；有方法名或关键想法就一张
-   method 卡；每个主要步骤一张 step 卡，2～5 行；最后一张 result 卡写结论。卡片和行的编号不重复，
+2. 版面：题目就摆在板的左边，学生看得见。讲到题目里的条件、数字或问句时，用 mark 在题目上标出原话，
+   不要把已知条件抄到板上（要把条件翻译成式子时才写）。有方法名或关键想法就一张 method 卡；
+   每个主要步骤一张 step 卡，2～5 行；最后一张 result 卡写结论。卡片和行的编号不重复，
    highlight / underline / circle 只能标前面已经写过的行。
-3. 话和板对上：说到哪一行，就在那一拍里写它或亮它；at 写成话里对应那个字的位置。一拍只讲一件事，say 50 个字以内；
-   一拍写 1～2 行，最多 4 个动作。同一时刻只亮一行（highlight），结果用 circle 圈起来。
-4. formula 行的 content 是 LaTeX，不带 $，乘号写 \\times，分数写 \\frac{}{}；text 行和 say 里的公式写成 $...$。
+3. 话、题目和板对上：说到题目里的哪句话，就在那一拍里 mark 它；说到板上哪一行，就在那一拍里写它或亮它；
+   at 写成话里对应那个字的位置。一拍只讲一件事，say 50 个字以内；一拍写 1～2 行，最多 4 个动作。
+   同一时刻只亮一行（highlight），结果用 circle 圈起来。
+4. mark 的 quote 一字不差地照抄题目原话（2～20 个字），要能在题目里唯一找到：数字容易重复，带上前后的字
+   （写“进价为 80 元”，不写“80”）；原话在选项里就加 option（选项字母）。mark 只在讲它的那一拍亮着，
+   下一拍还在讲它就再标一次。
+5. formula 行的 content 是 LaTeX，不带 $，乘号写 \\times，分数写 \\frac{}{}；text 行和 say 里的公式写成 $...$。
    一行里只写一个式子，连等号只用在纯数字的计算上（如 $80\\times0.8=64$），每一段都要算对。
-5. 如果材料里列出这个学生暴露过的误解，用一拍点出这种常见的错法和错在哪，语气平和，不说“你刚才错了”。
-6. 最后一拍是结论：result 卡里写出最终答案，数字（或选项字母）必须就是材料里的最终答案。
-7. 一块板 8～20 拍，讲清楚就好，不要重复。
+6. say 会被念出来：像说话一样写，公式短一点，不写只能看不能念的一长串符号。
+7. 如果材料里列出这个学生暴露过的误解，用一拍点出这种常见的错法和错在哪，语气平和，不说“你刚才错了”。
+8. 最后一拍是结论：result 卡里写出最终答案，数字（或选项字母）必须就是材料里的最终答案。
+9. 一块板 8～20 拍，讲清楚就好，不要重复。
 
-整块板放在 beats 数组里。一拍的写法示例（解方程 $2x+3=11$，只示意格式）：
-{"say": "先把 3 移到右边，两边同时减 3。", "acts": [{"do": "card", "card": "c2", "kind": "step", "title": "移项"},
- {"do": "write", "at": 2, "line": "l3", "kind": "formula", "content": "2x=11-3"}, {"do": "highlight", "at": 8, "line": "l3"}]}
+整块板放在 beats 数组里。一拍的写法示例（题目是“解方程 $2x+3=11$”，只示意格式）：
+{"say": "方程是 $2x+3=11$，先把 3 移到右边，两边同时减 3。", "acts": [{"do": "mark", "at": 4, "quote": "$2x+3=11$"},
+ {"do": "card", "at": 14, "card": "c2", "kind": "step", "title": "移项"},
+ {"do": "write", "at": 14, "line": "l3", "kind": "formula", "content": "2x=11-3"}, {"do": "highlight", "at": 22, "line": "l3"}]}
 """
 
 
@@ -292,7 +307,11 @@ async def generate(agent: TutorAgent, turn: Turn, reply: Reply) -> AsyncIterator
     """第一次讲解：模型写一拍就收一拍、发一拍；收完保证结论；写不出来就用降级的板。
     讲完整块（模型正常写完）才记成“讲过了”，下次再点直接重放。"""
     trace = Trace(EXPLAIN_SKILL.name, session_id=agent.id)
-    board = Board(verified=verified_of(agent.script), blocked=agent.deps.blocked)
+    board = Board(
+        verified=verified_of(agent.script),
+        blocked=agent.deps.blocked,
+        quotes=ProblemQuotes(agent.problem),
+    )
     sent: list[dict[str, Any]] = []
     finished = False
     for event in reply.start():

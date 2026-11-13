@@ -1513,7 +1513,9 @@ mixin _$BoardAct {
 @JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) BoardActKind get act; int get at;/// card：卡片编号。
  String? get card;/// card：given / method / step / result；write：text / formula。
  String? get kind; String? get title;/// write：新行的编号；highlight / underline / circle：要标的行。
- String? get line; String? get content;
+ String? get line; String? get content;/// mark：题目里的一段原文（网关保证在题干或 [option] 选项里只出现一次，原样写法，含 `$…$`）。
+ String? get quote;/// mark：原文在哪个选项里（选项的 key）；没有就是题干。
+ String? get option;
 /// Create a copy of BoardAct
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1527,20 +1529,20 @@ $BoardActCopyWith<BoardAct> get copyWith => _$BoardActCopyWithImpl<BoardAct>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as BoardAct;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BoardAct&&(identical(other.act, _this.act) || other.act == _this.act)&&(identical(other.at, _this.at) || other.at == _this.at)&&(identical(other.card, _this.card) || other.card == _this.card)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.line, _this.line) || other.line == _this.line)&&(identical(other.content, _this.content) || other.content == _this.content));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BoardAct&&(identical(other.act, _this.act) || other.act == _this.act)&&(identical(other.at, _this.at) || other.at == _this.at)&&(identical(other.card, _this.card) || other.card == _this.card)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.line, _this.line) || other.line == _this.line)&&(identical(other.content, _this.content) || other.content == _this.content)&&(identical(other.quote, _this.quote) || other.quote == _this.quote)&&(identical(other.option, _this.option) || other.option == _this.option));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as BoardAct;
-  return Object.hash(runtimeType,_this.act,_this.at,_this.card,_this.kind,_this.title,_this.line,_this.content);
+  return Object.hash(runtimeType,_this.act,_this.at,_this.card,_this.kind,_this.title,_this.line,_this.content,_this.quote,_this.option);
 }
 
 @override
 String toString() {
   final _this = this as BoardAct;
-  return 'BoardAct(act: ${_this.act}, at: ${_this.at}, card: ${_this.card}, kind: ${_this.kind}, title: ${_this.title}, line: ${_this.line}, content: ${_this.content})';
+  return 'BoardAct(act: ${_this.act}, at: ${_this.at}, card: ${_this.card}, kind: ${_this.kind}, title: ${_this.title}, line: ${_this.line}, content: ${_this.content}, quote: ${_this.quote}, option: ${_this.option})';
 }
 
 
@@ -1551,7 +1553,7 @@ abstract mixin class $BoardActCopyWith<$Res>  {
   factory $BoardActCopyWith(BoardAct value, $Res Function(BoardAct) _then) = _$BoardActCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) BoardActKind act, int at, String? card, String? kind, String? title, String? line, String? content
+@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) BoardActKind act, int at, String? card, String? kind, String? title, String? line, String? content, String? quote, String? option
 });
 
 
@@ -1568,7 +1570,7 @@ class _$BoardActCopyWithImpl<$Res>
 
 /// Create a copy of BoardAct
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? act = null,Object? at = null,Object? card = freezed,Object? kind = freezed,Object? title = freezed,Object? line = freezed,Object? content = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? act = null,Object? at = null,Object? card = freezed,Object? kind = freezed,Object? title = freezed,Object? line = freezed,Object? content = freezed,Object? quote = freezed,Object? option = freezed,}) {
   return _then(BoardAct(
 act: null == act ? _self.act : act // ignore: cast_nullable_to_non_nullable
 as BoardActKind,at: null == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
@@ -1577,6 +1579,8 @@ as String?,kind: freezed == kind ? _self.kind : kind // ignore: cast_nullable_to
 as String?,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,line: freezed == line ? _self.line : line // ignore: cast_nullable_to_non_nullable
 as String?,content: freezed == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as String?,quote: freezed == quote ? _self.quote : quote // ignore: cast_nullable_to_non_nullable
+as String?,option: freezed == option ? _self.option : option // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -1662,10 +1666,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown)  BoardActKind act,  int at,  String? card,  String? kind,  String? title,  String? line,  String? content)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown)  BoardActKind act,  int at,  String? card,  String? kind,  String? title,  String? line,  String? content,  String? quote,  String? option)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BoardAct() when $default != null:
-return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,_that.content);case _:
+return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,_that.content,_that.quote,_that.option);case _:
   return orElse();
 
 }
@@ -1683,10 +1687,10 @@ return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown)  BoardActKind act,  int at,  String? card,  String? kind,  String? title,  String? line,  String? content)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown)  BoardActKind act,  int at,  String? card,  String? kind,  String? title,  String? line,  String? content,  String? quote,  String? option)  $default,) {final _that = this;
 switch (_that) {
 case _BoardAct():
-return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,_that.content);case _:
+return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,_that.content,_that.quote,_that.option);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1703,10 +1707,10 @@ return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown)  BoardActKind act,  int at,  String? card,  String? kind,  String? title,  String? line,  String? content)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown)  BoardActKind act,  int at,  String? card,  String? kind,  String? title,  String? line,  String? content,  String? quote,  String? option)?  $default,) {final _that = this;
 switch (_that) {
 case _BoardAct() when $default != null:
-return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,_that.content);case _:
+return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,_that.content,_that.quote,_that.option);case _:
   return null;
 
 }
@@ -1718,7 +1722,7 @@ return $default(_that.act,_that.at,_that.card,_that.kind,_that.title,_that.line,
 @JsonSerializable()
 
 class _BoardAct implements BoardAct {
-  const _BoardAct({@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) this.act = BoardActKind.unknown, this.at = 0, this.card, this.kind, this.title, this.line, this.content});
+  const _BoardAct({@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) this.act = BoardActKind.unknown, this.at = 0, this.card, this.kind, this.title, this.line, this.content, this.quote, this.option});
   factory _BoardAct.fromJson(Map<String, dynamic> json) => _$BoardActFromJson(json);
 
 @override@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) final  BoardActKind act;
@@ -1731,6 +1735,10 @@ class _BoardAct implements BoardAct {
 /// write：新行的编号；highlight / underline / circle：要标的行。
 @override final  String? line;
 @override final  String? content;
+/// mark：题目里的一段原文（网关保证在题干或 [option] 选项里只出现一次，原样写法，含 `$…$`）。
+@override final  String? quote;
+/// mark：原文在哪个选项里（选项的 key）；没有就是题干。
+@override final  String? option;
 
 /// Create a copy of BoardAct
 /// with the given fields replaced by the non-null parameter values.
@@ -1745,18 +1753,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BoardAct&&(identical(other.act, act) || other.act == act)&&(identical(other.at, at) || other.at == at)&&(identical(other.card, card) || other.card == card)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.title, title) || other.title == title)&&(identical(other.line, line) || other.line == line)&&(identical(other.content, content) || other.content == content));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BoardAct&&(identical(other.act, act) || other.act == act)&&(identical(other.at, at) || other.at == at)&&(identical(other.card, card) || other.card == card)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.title, title) || other.title == title)&&(identical(other.line, line) || other.line == line)&&(identical(other.content, content) || other.content == content)&&(identical(other.quote, quote) || other.quote == quote)&&(identical(other.option, option) || other.option == option));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,act,at,card,kind,title,line,content);
+    return Object.hash(runtimeType,act,at,card,kind,title,line,content,quote,option);
 }
 
 @override
 String toString() {
-    return 'BoardAct(act: $act, at: $at, card: $card, kind: $kind, title: $title, line: $line, content: $content)';
+    return 'BoardAct(act: $act, at: $at, card: $card, kind: $kind, title: $title, line: $line, content: $content, quote: $quote, option: $option)';
 }
 
 
@@ -1767,7 +1775,7 @@ abstract mixin class _$BoardActCopyWith<$Res> implements $BoardActCopyWith<$Res>
   factory _$BoardActCopyWith(_BoardAct value, $Res Function(_BoardAct) _then) = __$BoardActCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) BoardActKind act, int at, String? card, String? kind, String? title, String? line, String? content
+@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) BoardActKind act, int at, String? card, String? kind, String? title, String? line, String? content, String? quote, String? option
 });
 
 
@@ -1784,7 +1792,7 @@ class __$BoardActCopyWithImpl<$Res>
 
 /// Create a copy of BoardAct
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? act = null,Object? at = null,Object? card = freezed,Object? kind = freezed,Object? title = freezed,Object? line = freezed,Object? content = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? act = null,Object? at = null,Object? card = freezed,Object? kind = freezed,Object? title = freezed,Object? line = freezed,Object? content = freezed,Object? quote = freezed,Object? option = freezed,}) {
   return _then(_BoardAct(
 act: null == act ? _self.act : act // ignore: cast_nullable_to_non_nullable
 as BoardActKind,at: null == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
@@ -1793,6 +1801,8 @@ as String?,kind: freezed == kind ? _self.kind : kind // ignore: cast_nullable_to
 as String?,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,line: freezed == line ? _self.line : line // ignore: cast_nullable_to_non_nullable
 as String?,content: freezed == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as String?,quote: freezed == quote ? _self.quote : quote // ignore: cast_nullable_to_non_nullable
+as String?,option: freezed == option ? _self.option : option // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

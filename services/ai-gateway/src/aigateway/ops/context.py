@@ -10,5 +10,8 @@ from contextvars import ContextVar
 
 client_label: ContextVar[str] = ContextVar("client_label", default="-")
 
+# 令牌的角色：student（AUTH_TOKENS）、board（AUTH_BOARD_TOKENS，课堂大屏）、dev（开发模式不校验）
+client_role: ContextVar[str] = ContextVar("client_role", default="-")
+
 # 只存技能名；和调用方标签一样，后台任务继承创建时的上下文。
 skill_name: ContextVar[str] = ContextVar("skill_name", default="-")

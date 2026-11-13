@@ -262,6 +262,37 @@ async def test_a_mark_that_points_at_nothing_loses_only_the_mark(settings):
     assert second["say"] == "再看这一行。" and [a["do"] for a in second["acts"]] == ["write"]
 
 
+async def test_marks_on_the_problem_come_out_in_its_own_words_or_not_at_all(settings):
+    marked = {
+        "say": "题目要找绝对值最小的数，先看选项 B。",
+        "acts": [
+            {"do": "mark", "at": 3, "quote": "绝对值最小的数"},
+            {"do": "mark", "at": 14, "quote": "B. $\\frac{1}{2}$"},
+            {"do": "mark", "at": 14, "quote": "绝对值最大的数"},  # 题目里没有：只丢这个
+        ],
+    }
+    app, _, _ = lesson_gateway(settings, [{"beats": [marked, STEP, CONCLUSION]}], wrong=0)
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS))
+        events = await send(client, SHOW)
+        replayed = await send(client, SHOW)
+    first = beats_of(events)[0]
+    assert first["acts"] == [
+        {"do": "mark", "at": 3, "quote": "绝对值最小的数"},
+        {"do": "mark", "at": 14, "quote": "$\\frac{1}{2}$", "option": "b"},
+    ]
+    assert beats_of(replayed)[0]["acts"] == first["acts"]  # 存下来的拍原样重放
+
+
+async def test_the_model_is_told_to_mark_the_problem_instead_of_copying_it(settings):
+    app, model, _ = lesson_gateway(settings, [GOOD], wrong=0)
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS))
+        await send(client, SHOW)
+    system = explain_requests(model)[0].messages[0].content
+    assert "mark" in system and "不要把已知条件抄到板上" in system
+
+
 async def test_a_beat_that_corrects_itself_never_reaches_the_student(settings):
     muddled = {"say": "选 C？不对——重新算，应该是 B。", "acts": []}
     app, _, _ = lesson_gateway(settings, [{"beats": [GIVEN, muddled, CONCLUSION]}])

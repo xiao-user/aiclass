@@ -324,18 +324,17 @@ void main() {
     expect(find.byKey(const ValueKey('explain-stacked')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _proof(tester, 'reference-portrait');
-    // 同一原生场景重复切换语速，验证弹层关闭后的语义树与播放位置。
+    // 同一原生场景重复切换语速（字幕区的菜单），验证菜单关闭后的播放位置与暂停状态。
     await tester.tap(find.text('标准语速'));
     await tester.pumpAndSettle();
-    expect(find.byType(AppDialog), findsOneWidget);
     await _proof(tester, 'speed-picker');
-    await tester.tap(find.text('1.25×'));
+    await tester.tap(find.text('1.25×').last);
     await tester.pumpAndSettle();
     expect(playback.tooltip('继续讲解'), findsOneWidget);
     expect(playback.progress('2 / 2'), findsOneWidget);
     await tester.tap(find.text('1.25×'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1.5×'));
+    await tester.tap(find.text('1.5×').last);
     await tester.pumpAndSettle();
     expect(find.text('1.5×'), findsOneWidget);
     expect(playback.tooltip('继续讲解'), findsOneWidget);
@@ -348,7 +347,7 @@ void main() {
     await _fonts(tester);
     final (h, _, _) = await _open(tester);
     expect(find.byKey(const ValueKey('explain-side-by-side')), findsOneWidget);
-    expect(find.text('已暂停'), findsOneWidget);
+    expect(playback.tooltip('继续讲解'), findsOneWidget);
     expect(find.widgetWithText(AppButton, '解释这一行'), findsOneWidget);
     expect(
       tester.widget<MathLine>(find.byType(MathLine).last).latex,
@@ -367,7 +366,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('explain-stacked')), findsOneWidget);
-    expect(find.text('已暂停'), findsOneWidget);
+    expect(playback.tooltip('继续讲解'), findsOneWidget);
     expect(playback.tooltip('继续讲解'), findsOneWidget);
     expect(
       tester
@@ -480,11 +479,11 @@ void main() {
         find.byWidgetPredicate((w) => w is AppIconButton && w.tooltip == '关闭'),
       );
       await h.settle(4);
-      expect(find.text('已暂停'), findsOneWidget);
+      expect(playback.tooltip('继续讲解'), findsOneWidget);
       expect(help.cancelled, isTrue);
       expect(playback.tooltip('继续讲解'), findsOneWidget);
       await playback.play(tester, 1500);
-      expect(find.text('已暂停'), findsOneWidget);
+      expect(playback.tooltip('继续讲解'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await h.finish();
       // 取消后清理事件流；在假时钟中 pump 排空 close 的微任务。
@@ -538,7 +537,7 @@ void main() {
     expect(find.byType(AppDialog), findsOneWidget);
     await tester.tap(find.widgetWithText(AppButton, '关闭'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('已暂停'), findsOneWidget);
+    expect(playback.tooltip('继续讲解'), findsOneWidget);
     expect(find.byType(MathLine), findsNWidgets(2));
     expect(tester.takeException(), isNull);
     await h.finish();

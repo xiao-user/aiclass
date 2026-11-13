@@ -1,0 +1,369 @@
+/* 主窗口和工具条的布局。屏幕上三分之一只放内容，常用按钮在下半区和左右两侧（D 第 5.3 节）。
+   颜色、圆角用组件库 HeroUI 的变量（theme.css）；尺寸按毫米。 */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.topbar {
+  padding: calc(var(--mm) * 6) var(--gap-l);
+  min-height: calc(var(--mm) * 36);
+}
+
+.topbar-title {
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  gap: var(--gap);
+  padding: 0 var(--gap) var(--gap);
+}
+
+.tools {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--gap);
+  width: calc(var(--mm) * 120);
+  flex: none;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background: var(--surface);
+  border-radius: var(--radius-3xl);
+  padding: var(--gap-l);
+}
+
+.stage-center {
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.start-card {
+  width: min(100%, calc(var(--mm) * 640));
+  text-align: left;
+}
+
+.start-class {
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.join-layout,
+.stage-split {
+  display: flex;
+  gap: var(--gap-l);
+  height: 100%;
+}
+
+.join-left,
+.stage-main {
+  width: calc(var(--mm) * 520);
+  flex: none;
+}
+
+.private-col {
+  width: calc(var(--mm) * 260);
+  flex: none;
+}
+
+.qr-box {
+  background: var(--white);
+  border-radius: var(--radius-xl);
+  padding: calc(var(--mm) * 6);
+  width: min(100%, calc(var(--mm) * 360));
+}
+
+.qr {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pending-seat {
+  font-size: var(--text-sm);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--mm) * 56), 1fr));
+  gap: calc(var(--mm) * 6);
+}
+
+/* 学生格子：只有座号和状态，不显示对错（D 的 US-8）。库里没有这种控件，用库的颜色变量自己画 */
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--mm) * 56);
+  border: none;
+  border-radius: var(--radius-2xl);
+  background: var(--surface-secondary);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.tile:disabled {
+  cursor: default;
+}
+
+.tile-seat {
+  font-size: calc(var(--mm) * 22);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-status {
+  font-size: var(--text-xs);
+}
+
+.tile-off {
+  opacity: 0.4;
+}
+
+.tile-left {
+  background: var(--warning-soft);
+}
+
+.tile-hand {
+  background: var(--accent-soft);
+}
+
+.tile-stuck {
+  background: var(--warning-soft);
+}
+
+.tile-done {
+  background: var(--success-soft);
+}
+
+.tile-partial {
+  background: color-mix(in srgb, var(--success-soft) 60%, var(--surface-secondary));
+}
+
+.stage-stem {
+  font-size: var(--text-lg);
+}
+
+.stage-figure,
+.shot-preview {
+  max-width: 100%;
+  max-height: calc(var(--mm) * 260);
+  object-fit: contain;
+  border-radius: var(--radius-lg);
+  background: var(--white);
+}
+
+.dist {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mm) * 8);
+}
+
+.dist-row {
+  display: grid;
+  grid-template-columns: calc(var(--mm) * 120) 1fr calc(var(--mm) * 150);
+  align-items: center;
+  gap: var(--gap);
+}
+
+.dist-label,
+.dist-count {
+  color: var(--foreground);
+  font-size: var(--t-class);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dist-pct {
+  font-size: calc(var(--mm) * 20);
+  color: var(--foreground);
+  margin-left: calc(var(--mm) * 6);
+}
+
+.dist-bar-track {
+  height: calc(var(--mm) * 36);
+  background: var(--surface-secondary);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+}
+
+.dist-bar {
+  display: block;
+  height: 100%;
+  background: var(--foreground);
+  transition: width var(--fast) var(--ease);
+}
+
+.dist-good {
+  background: var(--success);
+}
+
+.dist-corrective {
+  background: var(--warning);
+}
+
+.buzz .display-text {
+  transition: color var(--fast) var(--ease);
+}
+
+.buzz-open {
+  color: var(--warning);
+}
+
+.timer-badge {
+  position: absolute;
+  top: var(--gap);
+  right: var(--gap-l);
+  background: var(--surface-secondary);
+  border-radius: var(--radius-2xl);
+  padding: calc(var(--mm) * 4) calc(var(--mm) * 14);
+}
+
+.timer-done {
+  color: var(--warning);
+}
+
+.pick {
+  min-height: calc(var(--mm) * 160);
+}
+
+.report-row {
+  font-size: var(--text-sm);
+}
+
+.report-index {
+  width: calc(var(--mm) * 20);
+  color: var(--muted);
+}
+
+.report-stem {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-rate {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap {
+  border-collapse: separate;
+  border-spacing: calc(var(--mm) * 2);
+}
+
+.heatmap th {
+  font-weight: 600;
+  text-align: left;
+  padding: calc(var(--mm) * 2) calc(var(--mm) * 4);
+}
+
+.heatmap td {
+  min-width: calc(var(--mm) * 30);
+  text-align: center;
+  border-radius: calc(var(--mm) * 3);
+  padding: calc(var(--mm) * 2);
+}
+
+.heat-good {
+  background: var(--success-soft);
+}
+
+.heat-mid {
+  background: color-mix(in srgb, var(--warning-soft) 50%, var(--success-soft));
+}
+
+.heat-low {
+  background: var(--warning-soft);
+}
+
+.ink-view {
+  width: 100%;
+  max-height: calc(var(--mm) * 360);
+  border-radius: var(--radius-lg);
+}
+
+/* 工具条：一整条可以拖着走（左边的把手），按钮不跟着拖 */
+.toolbar {
+  height: 100%;
+  padding: 0 var(--gap);
+  -webkit-app-region: drag;
+}
+
+.toolbar button,
+.toolbar [role='region'] {
+  -webkit-app-region: no-drag;
+}
+
+.toolbar-drag {
+  width: calc(var(--mm) * 8);
+  align-self: stretch;
+  margin: calc(var(--mm) * 6) 0;
+  border-radius: calc(var(--mm) * 4);
+  background: var(--default);
+}
+
+.toolbar-status {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 画布页（features/canvas）：上面一条教学工具，下面整块是 Excalidraw（白板，浅色） */
+.canvas-page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+}
+.canvas-bar {
+  padding: calc(var(--mm) * 2) calc(var(--mm) * 4);
+  gap: calc(var(--mm) * 2);
+}
+.canvas-host {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.excalidraw-host {
+  position: absolute;
+  inset: 0;
+}
+.formula-preview {
+  max-width: 100%;
+  max-height: 40vh;
+  align-self: center;
+  background: var(--white);
+  padding: calc(var(--mm) * 2);
+}
+
+/* 从题库选题（features/check/BankPicker）：一行一道题，勾选 */
+.bank-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  gap: calc(var(--mm) * 2);
+}
+.bank-row {
+  width: 100%;
+  padding: calc(var(--mm) * 3) calc(var(--mm) * 4);
+  background: var(--surface-secondary);
+  border-radius: var(--radius-xl);
+  cursor: pointer;
+}
+.bank-stem {
+  white-space: pre-wrap;
+}

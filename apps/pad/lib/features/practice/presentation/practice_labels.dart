@@ -5,6 +5,15 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../domain/practice_models.dart';
 
 extension PracticeLabels on AppLocalizations {
+  /// 「这道题有问题」的理由。
+  String practiceReportReasonLabel(ProblemReportReason reason) =>
+      switch (reason) {
+        ProblemReportReason.wrongAnswer => practiceReportWrongAnswer,
+        ProblemReportReason.unclear => practiceReportUnclear,
+        ProblemReportReason.display => practiceReportDisplay,
+        ProblemReportReason.other => practiceReportOther,
+      };
+
   String practiceKindLabel(PracticeSetKind kind) => switch (kind) {
     PracticeSetKind.mixed => practiceKindMixed,
     PracticeSetKind.challenge => practiceKindChallenge,

@@ -146,14 +146,15 @@ def tagged_count(practice, skill):
     )
 
 
-def test_most_skills_have_tagged_problems_and_the_wrong_chapter_ones_are_set_aside(
-    practice, skills
-):
+def test_most_skills_have_tagged_problems_and_the_wrong_chapter_ones_are_rehomed(practice, skills):
     # 标签文件没读到的话，下面所有细则都会退成整章；这里先确认它真的读进来了
     tagged = [s for s in skills if tagged_count(practice, s)]
     assert len(skills) == 285 and len(tagged) > 200
-    assert any(it.mistagged for it in practice._items)
-    assert all(it.core is None for it in practice._items if it.mistagged)
+    # 题库 kp 标错的题（2026-11-12 起）按标签归到 core 所在的章，参加「练这个细则」，不再搁着
+    assert len(practice._rehomed) >= 150
+    assert not any(it.mistagged for it in practice._items)
+    moved = [it for it in practice._items if it.id in practice._rehomed]
+    assert all(it.core is not None and it.kps[0] == it.core.split(".")[0] for it in moved)
 
 
 def test_a_skill_with_plenty_of_problems_gives_a_set_that_is_all_about_it(practice, tier_of):

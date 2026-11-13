@@ -32,7 +32,9 @@ class MathText extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = DefaultTextStyle.of(context).style.merge(style);
     final segments = parseRichText(source, streaming: streaming);
-    final span = TextSpan(children: [for (final s in segments) _span(s, base)]);
+    final span = TextSpan(
+      children: [for (final s in segments) segmentSpan(s, base)],
+    );
     final overflow = maxLines == null ? null : TextOverflow.ellipsis;
     if (reveal) {
       return GraphemeRevealText(
@@ -50,7 +52,8 @@ class MathText extends StatelessWidget {
     );
   }
 
-  InlineSpan _span(RichSegment segment, TextStyle base) {
+  /// 一段文字或公式排成的样子（`AppMarkedText`、字幕也用同一套排法）。
+  static InlineSpan segmentSpan(RichSegment segment, TextStyle base) {
     return switch (segment) {
       TextSegment(:final text, :final bold) => TextSpan(
         text: text,

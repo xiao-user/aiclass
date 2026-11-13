@@ -19,6 +19,9 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var snapshot: DensitySnapshot? = null
 
+    /** 板书讲解的语音（[SpeechChannel]）；引擎拆掉时一起释放。 */
+    private var speech: SpeechChannel? = null
+
     override fun attachBaseContext(newBase: Context) {
         val metrics = newBase.resources.displayMetrics
         val stable = DisplayMetrics.DENSITY_DEVICE_STABLE
@@ -52,6 +55,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        speech?.dispose()
+        speech = SpeechChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DISPLAY_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -59,6 +64,12 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        speech?.dispose()
+        speech = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     /** 给 Dart 上报用：机型、真实 ppi、出厂 / 系统 / 实际应用的 density 与决策。 */

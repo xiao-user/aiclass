@@ -14,17 +14,21 @@ class MockPracticeRepository implements PracticeRepository {
   MockPracticeRepository({
     this.latency = const Duration(milliseconds: 250),
     this._bank = mockBank,
+    this._pool = mockGeneratedItems,
   });
 
   final Duration latency;
   final List<MockEntry> _bank;
+
+  /// 模拟题池：AI 出的题，只在题库的题不够时出现（和网关一样题库题优先）；题库概况和题目列表里没有它们。
+  final List<MockEntry> _pool;
   static const _model = MasteryModel();
 
   Future<void> _wait() =>
       latency == Duration.zero ? Future.value() : Future.delayed(latency);
 
   MockEntry? _byId(String id) {
-    for (final e in _bank) {
+    for (final e in [..._bank, ..._pool]) {
       if (e.id == id) return e;
     }
     return null;
@@ -135,7 +139,7 @@ class MockPracticeRepository implements PracticeRepository {
   /// 「练这个细则」：这一章没做过的题分三层——主要考它的、解答里用到它的、其余的，先后顺序和网关一样
   /// （简化版：每一层里从易到难，不按学生水平挑）。这一章里没有（没做过的）题标着它时返回 null，按整章选题。
   PracticeSetPlan? _skillSet(_View view, String kp, String skill, int size) {
-    final fresh = _pickFor(view, kp, _bank.length);
+    final fresh = _pickFor(view, kp, _bank.length + _pool.length);
     final core = [
       for (final e in fresh)
         if (e.skill == skill) e,
@@ -194,18 +198,22 @@ class MockPracticeRepository implements PracticeRepository {
     );
   }
 
-  /// 这个知识点下还没做过的题，从简单到难（[hardestFirst] 时反过来）。
+  /// 这个知识点下还没做过的题，从简单到难（[hardestFirst] 时反过来）；题库的题在前，题池里 AI 出的题排在后面。
   List<MockEntry> _pickFor(
     _View view,
     String kp,
     int count, {
     bool hardestFirst = false,
   }) {
-    final fresh = [
-      for (final e in _bank)
-        if (e.kp == kp && !view.query.seen.contains(e.id)) e,
-    ]..sort((a, b) => a.difficulty.compareTo(b.difficulty));
-    final ordered = hardestFirst ? fresh.reversed.toList() : fresh;
+    List<MockEntry> fresh(List<MockEntry> from) {
+      final rows = [
+        for (final e in from)
+          if (e.kp == kp && !view.query.seen.contains(e.id)) e,
+      ]..sort((a, b) => a.difficulty.compareTo(b.difficulty));
+      return hardestFirst ? rows.reversed.toList() : rows;
+    }
+
+    final ordered = [...fresh(_bank), ...fresh(_pool)];
     return ordered.take(math.max(count, 0)).toList();
   }
 
@@ -240,6 +248,7 @@ class MockPracticeRepository implements PracticeRepository {
             difficulty: e.difficulty,
             type: e.type,
           ),
+          origin: e.origin,
         ),
     ];
     final average = problems.isEmpty
@@ -322,10 +331,16 @@ class MockPracticeRepository implements PracticeRepository {
     ],
     knowledgePointIds: [e.kp],
     bankHit: true,
+    origin: e.origin,
+    answerStatus: e.origin == ProblemOrigin.ai ? 'verified' : null,
   );
 
   @override
-  Future<CheckResult> check(String problemId, PlayerAnswer answer) async {
+  Future<CheckResult> check(
+    String problemId,
+    PlayerAnswer answer, {
+    double? predicted,
+  }) async {
     await _wait();
     final e = _byId(problemId);
     if (e == null) {
@@ -346,7 +361,17 @@ class MockPracticeRepository implements PracticeRepository {
       solution: e.solution,
       kpIds: [e.kp],
       difficulty: e.difficulty,
+      origin: e.origin,
     );
+  }
+
+  /// 模拟服务不记举报，也不下架题。
+  @override
+  Future<void> report(String problemId, ProblemReportReason reason) async {
+    await _wait();
+    if (_byId(problemId) == null) {
+      throw ArgumentError.value(problemId, 'problemId', '模拟题库里没有这道题');
+    }
   }
 
   @override

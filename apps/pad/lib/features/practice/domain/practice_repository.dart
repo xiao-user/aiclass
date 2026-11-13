@@ -96,8 +96,15 @@ abstract interface class PracticeRepository {
   /// 按题号取题（没有答案和解析）；不存在或被屏蔽的不在结果里。
   Future<List<Problem>> problems(List<String> ids);
 
-  /// 判分。标准答案和解析随这次响应下发。
-  Future<CheckResult> check(String problemId, PlayerAnswer answer);
+  /// 判分。标准答案和解析随这次响应下发。[predicted] 是选这道题时的预计答对率，网关用来校准难度。
+  Future<CheckResult> check(
+    String problemId,
+    PlayerAnswer answer, {
+    double? predicted,
+  });
+
+  /// 学生觉得这道题有问题（ai-protocol.md 4.11「举报」）。
+  Future<void> report(String problemId, ProblemReportReason reason);
 
   /// 这一题的提示：[level] 1 方向、2 关键一步。不依赖讲题会话，不含答案。
   Future<PracticeHint> hint(String problemId, int level);

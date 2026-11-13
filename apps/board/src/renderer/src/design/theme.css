@@ -1,0 +1,32 @@
+/* 大屏端主题 = 组件库 HeroUI 3 的默认深色主题 + 毫米单位（E 的 ADR-9）。
+   颜色、圆角、阴影、组件外观都用库的；页面里不写色值，用库的变量（--background、--surface、--foreground、--muted、
+   --accent、--success、--warning、--danger……）。
+
+   尺寸：HeroUI 的尺寸全部来自 Tailwind 4 的主题变量（间距 --spacing、字号 --text-*、圆角 --radius……），
+   这里把它们换成毫米：库里写的 1 个默认像素（16 px = 1 rem）= 1 mm。--mm 由主进程按屏幕尺寸算好，main.tsx 写进来（D 第 5.2 节）。
+   不改根字号：画布里 Excalidraw 的界面用 rem，改了它会跟着变。 */
+@import 'tailwindcss';
+@import '@heroui/styles';
+
+:root {
+  --spacing: calc(var(--mm) * 4);
+  --radius: calc(var(--mm) * 8);
+
+  --text-xs: calc(var(--mm) * 12);
+  --text-sm: calc(var(--mm) * 14);
+  --text-base: calc(var(--mm) * 16);
+  --text-lg: calc(var(--mm) * 18);
+  --text-xl: calc(var(--mm) * 20);
+  --text-2xl: calc(var(--mm) * 24);
+  --text-3xl: calc(var(--mm) * 30);
+  --text-4xl: calc(var(--mm) * 36);
+  --text-5xl: calc(var(--mm) * 48);
+  --text-6xl: calc(var(--mm) * 60);
+  --text-7xl: calc(var(--mm) * 72);
+  --text-8xl: calc(var(--mm) * 96);
+  --text-9xl: calc(var(--mm) * 128);
+
+  /* 弹层的宽度（Modal 的 size="md" / "lg"）：大屏上的弹层比网页里宽得多 */
+  --container-md: calc(var(--mm) * 640);
+  --container-lg: calc(var(--mm) * 1100);
+}

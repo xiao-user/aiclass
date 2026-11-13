@@ -84,7 +84,9 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
           _path != AppRoutes.mistakeList &&
           _path != AppRoutes.mistakeSubjects) &&
       _path != AppRoutes.onboarding &&
-      _path != AppRoutes.capture;
+      _path != AppRoutes.capture &&
+      // 课堂上 AI 全关（docs/product/features/classroom.md「规则」）
+      _path != AppRoutes.classroom;
 
   @override
   void initState() {

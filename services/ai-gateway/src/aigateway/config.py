@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     # 标签用于限流、用量统计和日志，不会出现令牌本身。prod 环境必须是 token 模式
     auth_mode: Literal["dev", "token"] = "dev"
     auth_tokens: str = ""
+    # 课堂大屏（老师端 apps/board）的令牌，格式同 AUTH_TOKENS。只有这些令牌能取答案键
+    # （/v1/classroom/keys，ai-protocol.md 4.14），也能调练习的取题接口；学生令牌取答案键返回 403
+    auth_board_tokens: str = ""
     # 管理接口（/v1/admin/*：用量、复核队列）的令牌；空着就不开放这些接口
     admin_token: str = ""
     # 网关前面有反向代理（docker compose 里的 Caddy）时设为 true：按 X-Forwarded-For 认客户端地址
@@ -57,6 +60,8 @@ class Settings(BaseSettings):
     # 练习里「给我一个提示」：每个客户端每天最多让模型生成多少条（0 = 不限），超过后给通用提示，不报错；
     # 生成一条提示最多等多少秒，超时也给通用提示
     practice_daily_hint_cap: int = 200
+    # 每个客户端每天最多举报几道题（POST /v1/practice/report，ai-protocol.md 4.11）；0 = 不限
+    practice_daily_report_cap: int = 20
     practice_hint_timeout_s: float = 8.0
     # 每日 token 预算（提示 + 输出，按服务器本地时间的自然日算），超了拒绝新的识题和讲题。0 表示不限
     daily_token_budget: int = 0
@@ -152,16 +157,13 @@ class Settings(BaseSettings):
 
     @property
     def tokens(self) -> dict[str, str]:
-        """令牌 → 标签。没写标签的令牌，标签取令牌哈希的前几位（不暴露令牌）。"""
-        result: dict[str, str] = {}
-        for item in (i.strip() for i in self.auth_tokens.split(",")):
-            if not item:
-                continue
-            label, sep, token = item.partition(":")
-            if not sep:
-                token, label = item, f"client-{hashlib.sha256(item.encode()).hexdigest()[:6]}"
-            result[token.strip()] = label.strip() or "client"
-        return result
+        """学生令牌 → 标签。没写标签的令牌，标签取令牌哈希的前几位（不暴露令牌）。"""
+        return _parse_tokens(self.auth_tokens)
+
+    @property
+    def board_tokens(self) -> dict[str, str]:
+        """课堂大屏令牌 → 标签（同 tokens 的写法）。"""
+        return _parse_tokens(self.auth_board_tokens)
 
     def serving_problems(self) -> list[str]:
         """对外提供服务前必须解决的配置问题（prod 直接拒绝启动；其他环境只提醒）。"""
@@ -175,4 +177,26 @@ class Settings(BaseSettings):
             problems.append("AUTH_TOKENS 里有令牌短于 16 个字符（可用 openssl rand -hex 16 生成）")
         if self.admin_token and self.admin_token in tokens:
             problems.append("ADMIN_TOKEN 不能和学生令牌相同")
+        boards = self.board_tokens
+        if any(len(t) < 16 for t in boards):
+            problems.append(
+                "AUTH_BOARD_TOKENS 里有令牌短于 16 个字符（可用 openssl rand -hex 16 生成）"
+            )
+        if set(boards) & set(tokens):
+            problems.append("AUTH_BOARD_TOKENS 里的令牌不能和学生令牌相同")
+        if self.admin_token and self.admin_token in boards:
+            problems.append("ADMIN_TOKEN 不能和大屏令牌相同")
         return problems
+
+
+def _parse_tokens(raw: str) -> dict[str, str]:
+    """「标签:令牌」逗号分隔 → 令牌 → 标签。没写标签的，标签取令牌哈希的前几位（不暴露令牌）。"""
+    result: dict[str, str] = {}
+    for item in (i.strip() for i in raw.split(",")):
+        if not item:
+            continue
+        label, sep, token = item.partition(":")
+        if not sep:
+            token, label = item, f"client-{hashlib.sha256(item.encode()).hexdigest()[:6]}"
+        result[token.strip()] = label.strip() or "client"
+    return result

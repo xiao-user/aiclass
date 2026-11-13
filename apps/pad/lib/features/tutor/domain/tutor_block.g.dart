@@ -271,6 +271,8 @@ _BoardAct _$BoardActFromJson(Map<String, dynamic> json) => _BoardAct(
   title: json['title'] as String?,
   line: json['line'] as String?,
   content: json['content'] as String?,
+  quote: json['quote'] as String?,
+  option: json['option'] as String?,
 );
 
 Map<String, dynamic> _$BoardActToJson(_BoardAct instance) => <String, dynamic>{
@@ -281,6 +283,8 @@ Map<String, dynamic> _$BoardActToJson(_BoardAct instance) => <String, dynamic>{
   'title': ?instance.title,
   'line': ?instance.line,
   'content': ?instance.content,
+  'quote': ?instance.quote,
+  'option': ?instance.option,
 };
 
 const _$BoardActKindEnumMap = {
@@ -289,6 +293,7 @@ const _$BoardActKindEnumMap = {
   BoardActKind.highlight: 'highlight',
   BoardActKind.underline: 'underline',
   BoardActKind.circle: 'circle',
+  BoardActKind.mark: 'mark',
   BoardActKind.unknown: 'unknown',
 };
 

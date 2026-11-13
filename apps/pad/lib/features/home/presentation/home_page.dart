@@ -76,6 +76,15 @@ class _TopBar extends ConsumerWidget {
           ? null
           : '${l10n.gradeLabel(profile.grade)}  ${profile.className.isEmpty ? l10n.studentClassUnset : profile.className}',
       trailing: [
+        HubPill(
+          glass: true,
+          icon: AppIcons.learn,
+          label: l10n.classroomEntry,
+          onTap: () {
+            _track(ref, 'classroom');
+            context.push(AppRoutes.classroom);
+          },
+        ),
         if (!context.windowSize.isCompact)
           HubPill(
             glass: true,

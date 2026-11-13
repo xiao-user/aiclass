@@ -8,7 +8,15 @@
 from dataclasses import replace
 
 from aigateway.content import KnowledgePoint
-from aigateway.practice.policy import Graph, Item, Recommender, Student, _View, stem_key
+from aigateway.practice.policy import (
+    Graph,
+    Item,
+    Recommender,
+    Student,
+    _View,
+    ideal_difficulty,
+    stem_key,
+)
 from aigateway.protocol.practice import Reason
 
 POINTS = [
@@ -458,3 +466,67 @@ def test_an_ordinary_chapter_request_ignores_the_tags_completely():
     assert recommend(stu, ["chapter"], kp="C", items=tagged_bank()) == recommend(
         stu, ["chapter"], kp="C", items=plain_bank
     )
+
+
+# ---------------------------------------------------------------- 细则练习的带图上限、推题缺口日志用的"偏离目标难度"（2026-11-12）
+
+
+def figure_skill_bank() -> tuple[list[Item], set[str]]:
+    """C0～C5 主要考 C.geometry、都带图；这一章别的题都不带图（几何细则的题几乎都带图）。"""
+    figured = {f"C{i}" for i in range(6)}
+    items = []
+    for it in bank():
+        if it.id in figured:
+            it = replace(it, figures=True, core="C.geometry")
+        elif it.kps == ("C",):
+            it = replace(it, figures=False)
+        items.append(it)
+    return items, figured
+
+
+def test_a_skill_whose_problems_all_have_figures_fills_its_set_before_taking_chapter_problems():
+    items, figured = figure_skill_bank()
+    pset = one(practice_skill("C.geometry", size=6, items=items))
+    assert {p.id for p in pset.problems} == figured
+    assert pset.skill_matched == 6 and all(p.figures for p in pset.problems)
+
+
+def test_the_held_back_skill_problems_still_come_when_every_chapter_problem_is_done():
+    items, figured = figure_skill_bank()
+    others = {it.id for it in items if it.kps == ("C",)} - figured
+    pset = one(practice_skill("C.geometry", size=6, items=items, seen=others))
+    assert {p.id for p in pset.problems} == figured
+
+
+def test_an_ordinary_chapter_set_still_keeps_figures_to_half_even_on_that_bank():
+    items, _ = figure_skill_bank()
+    pset = one(recommend(student("grade8", STEADY), ["chapter"], kp="C", size=6, items=items))
+    assert sum(p.figures for p in pset.problems) <= 3
+
+
+def test_the_ideal_band_is_the_one_whose_difficulty_is_nearest_to_seventy_percent():
+    assert ideal_difficulty(-1.0) == 1  # b* = -1.85：比最容易的一档还低，也只能是 1 档
+    assert ideal_difficulty(0.3) == 1  # b* = -0.55
+    assert ideal_difficulty(0.85) == 2  # b* = 0
+    assert ideal_difficulty(2.0) == 3  # b* = 1.15
+    assert ideal_difficulty(0.0, offset=0.9) == 2  # 挑战位往难里挪 0.9
+
+
+def test_off_target_counts_the_problems_that_are_not_in_the_nearest_band():
+    stu = student("grade8", STEADY)  # C 能力 0：目标 1 档
+    full = Recommender(GRAPH, bank())
+    pset = one(full.recommend(stu, ["chapter"], kp="C", size=4))
+    assert full.off_target(stu, pset) == 0
+    no_easy = Recommender(
+        GRAPH, [it for it in bank() if not (it.kps == ("C",) and it.difficulty == 1)]
+    )
+    pset = one(no_easy.recommend(stu, ["chapter"], kp="C", size=4))
+    assert all(p.difficulty == 2 for p in pset.problems)
+    assert no_easy.off_target(stu, pset) == 4
+
+
+def test_a_diagnostic_set_is_never_counted_as_off_target():
+    stu = student("grade8")
+    rec = Recommender(GRAPH, bank())
+    pset = one(rec.recommend(stu, ["diagnostic"]))
+    assert rec.off_target(stu, pset) == 0

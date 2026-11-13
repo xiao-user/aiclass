@@ -1390,12 +1390,6 @@ abstract class AppLocalizations {
   /// **'思路分析'**
   String get explainAnalysis;
 
-  /// No description provided for @explainSkipAnalysis.
-  ///
-  /// In zh, this message translates to:
-  /// **'跳过分析'**
-  String get explainSkipAnalysis;
-
   /// No description provided for @explainStandardSpeed.
   ///
   /// In zh, this message translates to:
@@ -1450,12 +1444,6 @@ abstract class AppLocalizations {
   /// **'继续讲解'**
   String get explainResume;
 
-  /// No description provided for @explainPaused.
-  ///
-  /// In zh, this message translates to:
-  /// **'已暂停'**
-  String get explainPaused;
-
   /// No description provided for @explainViewProblem.
   ///
   /// In zh, this message translates to:
@@ -1474,11 +1462,41 @@ abstract class AppLocalizations {
   /// **'请结合原题，解释这一行的含义，以及这一步为什么成立。'**
   String get explainHelpQuestion;
 
-  /// No description provided for @explainReplaySegment.
+  /// No description provided for @explainReplaySentence.
   ///
   /// In zh, this message translates to:
-  /// **'重讲这一段'**
-  String get explainReplaySegment;
+  /// **'重听这一句'**
+  String get explainReplaySentence;
+
+  /// No description provided for @explainJumpHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'从这里讲'**
+  String get explainJumpHere;
+
+  /// No description provided for @explainVoiceOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开语音'**
+  String get explainVoiceOn;
+
+  /// No description provided for @explainVoiceOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'静音'**
+  String get explainVoiceOff;
+
+  /// No description provided for @explainVoiceParentOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'家长关闭了声音'**
+  String get explainVoiceParentOff;
+
+  /// No description provided for @explainVoiceUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'朗读暂时用不了，先看字幕'**
+  String get explainVoiceUnavailable;
 
   /// No description provided for @explainReturnToCurrent.
   ///
@@ -5030,6 +5048,552 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'图片会从这道错题里删除，无法恢复。'**
   String get mistakesRemoveImageMessage;
+
+  /// No description provided for @mistakesSourceClassroom.
+  ///
+  /// In zh, this message translates to:
+  /// **'课堂'**
+  String get mistakesSourceClassroom;
+
+  /// No description provided for @classroomEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'上课'**
+  String get classroomEntry;
+
+  /// No description provided for @classroomTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'课堂'**
+  String get classroomTitle;
+
+  /// No description provided for @classroomScanHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'对准大屏上的二维码'**
+  String get classroomScanHint;
+
+  /// No description provided for @classroomCameraUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'相机不能用，请粘贴大屏上的加入链接'**
+  String get classroomCameraUnavailable;
+
+  /// No description provided for @classroomPasteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫不了时，粘贴大屏上的加入链接'**
+  String get classroomPasteHint;
+
+  /// No description provided for @classroomPasteAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入'**
+  String get classroomPasteAction;
+
+  /// No description provided for @classroomBadLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'这不是课堂的二维码'**
+  String get classroomBadLink;
+
+  /// No description provided for @classroomConnecting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在连大屏…'**
+  String get classroomConnecting;
+
+  /// No description provided for @classroomUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上大屏：请确认平板和大屏连的是同一个网络'**
+  String get classroomUnreachable;
+
+  /// No description provided for @classroomReconnecting.
+  ///
+  /// In zh, this message translates to:
+  /// **'网断了，正在重连。作答会先存在平板上'**
+  String get classroomReconnecting;
+
+  /// No description provided for @classroomRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新连'**
+  String get classroomRetry;
+
+  /// No description provided for @classroomSeatTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'第一次加入：你的座号是几号？'**
+  String get classroomSeatTitle;
+
+  /// No description provided for @classroomSeatHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'座号'**
+  String get classroomSeatHint;
+
+  /// No description provided for @classroomSeatAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入'**
+  String get classroomSeatAction;
+
+  /// No description provided for @classroomParentTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'请家长确认'**
+  String get classroomParentTitle;
+
+  /// No description provided for @classroomParentMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'孩子要加入这个班级的课堂：课上的作答会记进孩子自己的学情和错题本，名字只在老师的大屏上。请家长输入家长 PIN 确认。'**
+  String get classroomParentMessage;
+
+  /// No description provided for @classroomParentNoPin.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有设置家长 PIN：请家长在「我的 → 家长模式」里设置后再加入'**
+  String get classroomParentNoPin;
+
+  /// No description provided for @classroomParentWrong.
+  ///
+  /// In zh, this message translates to:
+  /// **'PIN 不对'**
+  String get classroomParentWrong;
+
+  /// No description provided for @classroomPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'等老师确认（{seat} 号）'**
+  String classroomPending(String seat);
+
+  /// No description provided for @classroomRejectedToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'二维码过期了，请重新扫'**
+  String get classroomRejectedToken;
+
+  /// No description provided for @classroomRejectedEnded.
+  ///
+  /// In zh, this message translates to:
+  /// **'这节课已经下课'**
+  String get classroomRejectedEnded;
+
+  /// No description provided for @classroomRejectedSeatTaken.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个座号已经有人在用，请找老师'**
+  String get classroomRejectedSeatTaken;
+
+  /// No description provided for @classroomRejectedSeatUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'名册里没有这个座号，请重新输入'**
+  String get classroomRejectedSeatUnknown;
+
+  /// No description provided for @classroomRejectedDeclined.
+  ///
+  /// In zh, this message translates to:
+  /// **'老师没有确认，请重新输入座号'**
+  String get classroomRejectedDeclined;
+
+  /// No description provided for @classroomRejectedVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先更新 App 再加入'**
+  String get classroomRejectedVersion;
+
+  /// No description provided for @classroomRejectedFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'班里的人数已满'**
+  String get classroomRejectedFull;
+
+  /// No description provided for @classroomLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'请看大屏'**
+  String get classroomLocked;
+
+  /// No description provided for @classroomFree.
+  ///
+  /// In zh, this message translates to:
+  /// **'老师已经放开平板'**
+  String get classroomFree;
+
+  /// No description provided for @classroomWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'等老师发题'**
+  String get classroomWaiting;
+
+  /// No description provided for @classroomSubmit.
+  ///
+  /// In zh, this message translates to:
+  /// **'交卷'**
+  String get classroomSubmit;
+
+  /// No description provided for @classroomResubmit.
+  ///
+  /// In zh, this message translates to:
+  /// **'改答案'**
+  String get classroomResubmit;
+
+  /// No description provided for @classroomSubmitted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已交'**
+  String get classroomSubmitted;
+
+  /// No description provided for @classroomSubmitting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在交…'**
+  String get classroomSubmitting;
+
+  /// No description provided for @classroomOfflineSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'网断了，作答先存在平板上，连上后自动交'**
+  String get classroomOfflineSaved;
+
+  /// No description provided for @classroomRejectedClosed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经收卷，这份没交上'**
+  String get classroomRejectedClosed;
+
+  /// No description provided for @classroomRejectedLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题交了就不能改'**
+  String get classroomRejectedLocked;
+
+  /// No description provided for @classroomClosed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已收卷，等老师揭晓'**
+  String get classroomClosed;
+
+  /// No description provided for @classroomTimeLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'还剩 {time}'**
+  String classroomTimeLeft(String time);
+
+  /// No description provided for @classroomNumberHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'写数值，如 0.5 或 1/2'**
+  String get classroomNumberHint;
+
+  /// No description provided for @classroomExpressionHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'写式子'**
+  String get classroomExpressionHint;
+
+  /// No description provided for @classroomTrue.
+  ///
+  /// In zh, this message translates to:
+  /// **'对'**
+  String get classroomTrue;
+
+  /// No description provided for @classroomFalse.
+  ///
+  /// In zh, this message translates to:
+  /// **'错'**
+  String get classroomFalse;
+
+  /// No description provided for @classroomPhotoAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍照交作业'**
+  String get classroomPhotoAction;
+
+  /// No description provided for @classroomPhotoUploading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在上传照片…'**
+  String get classroomPhotoUploading;
+
+  /// No description provided for @classroomPhotoFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'照片没传上去，请再试一次'**
+  String get classroomPhotoFailed;
+
+  /// No description provided for @classroomCorrect.
+  ///
+  /// In zh, this message translates to:
+  /// **'答对了'**
+  String get classroomCorrect;
+
+  /// No description provided for @classroomWrong.
+  ///
+  /// In zh, this message translates to:
+  /// **'答错了'**
+  String get classroomWrong;
+
+  /// No description provided for @classroomNotGraded.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题不判分'**
+  String get classroomNotGraded;
+
+  /// No description provided for @classroomNotSubmitted.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题你没交'**
+  String get classroomNotSubmitted;
+
+  /// No description provided for @classroomKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'答案：{label}'**
+  String classroomKey(String label);
+
+  /// No description provided for @classroomActivityOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'答案还没核验：这次只记作答，不算进掌握度'**
+  String get classroomActivityOnly;
+
+  /// No description provided for @classroomAiFix.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 带我订正'**
+  String get classroomAiFix;
+
+  /// No description provided for @classroomAiAfterClass.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加进错题本，下课后可以让 AI 带你订正'**
+  String get classroomAiAfterClass;
+
+  /// No description provided for @classroomBuzzWait.
+  ///
+  /// In zh, this message translates to:
+  /// **'准备…'**
+  String get classroomBuzzWait;
+
+  /// No description provided for @classroomBuzzGo.
+  ///
+  /// In zh, this message translates to:
+  /// **'抢！'**
+  String get classroomBuzzGo;
+
+  /// No description provided for @classroomBuzzWon.
+  ///
+  /// In zh, this message translates to:
+  /// **'你抢到了'**
+  String get classroomBuzzWon;
+
+  /// No description provided for @classroomBuzzLost.
+  ///
+  /// In zh, this message translates to:
+  /// **'被抢先了'**
+  String get classroomBuzzLost;
+
+  /// No description provided for @classroomBuzzNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'没人抢'**
+  String get classroomBuzzNone;
+
+  /// No description provided for @classroomBuzzCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'老师取消了抢答'**
+  String get classroomBuzzCancelled;
+
+  /// No description provided for @classroomBuzzSkip.
+  ///
+  /// In zh, this message translates to:
+  /// **'这次你不参加'**
+  String get classroomBuzzSkip;
+
+  /// No description provided for @classroomPicked.
+  ///
+  /// In zh, this message translates to:
+  /// **'老师点到你了'**
+  String get classroomPicked;
+
+  /// No description provided for @classroomViewed.
+  ///
+  /// In zh, this message translates to:
+  /// **'老师正在看你的作答'**
+  String get classroomViewed;
+
+  /// No description provided for @classroomShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'你的作答正在大屏上展示（匿名）'**
+  String get classroomShared;
+
+  /// No description provided for @classroomSharedNamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'你的作答正在大屏上展示'**
+  String get classroomSharedNamed;
+
+  /// No description provided for @classroomHand.
+  ///
+  /// In zh, this message translates to:
+  /// **'举手'**
+  String get classroomHand;
+
+  /// No description provided for @classroomHandDown.
+  ///
+  /// In zh, this message translates to:
+  /// **'放下手'**
+  String get classroomHandDown;
+
+  /// No description provided for @classroomStuck.
+  ///
+  /// In zh, this message translates to:
+  /// **'我卡住了'**
+  String get classroomStuck;
+
+  /// No description provided for @classroomStuckDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'不卡了'**
+  String get classroomStuckDone;
+
+  /// No description provided for @classroomEnded.
+  ///
+  /// In zh, this message translates to:
+  /// **'下课了'**
+  String get classroomEnded;
+
+  /// No description provided for @classroomPracticeSuggest.
+  ///
+  /// In zh, this message translates to:
+  /// **'老师推荐课后练：{name}'**
+  String classroomPracticeSuggest(String name);
+
+  /// No description provided for @classroomPracticeAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'去练'**
+  String get classroomPracticeAction;
+
+  /// No description provided for @classroomBackHome.
+  ///
+  /// In zh, this message translates to:
+  /// **'回首页'**
+  String get classroomBackHome;
+
+  /// No description provided for @classroomItemN.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {n} 题'**
+  String classroomItemN(int n);
+
+  /// No description provided for @classroomSetProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'已交 {done} / {total}'**
+  String classroomSetProgress(int done, int total);
+
+  /// No description provided for @classroomScene.
+  ///
+  /// In zh, this message translates to:
+  /// **'大屏上的内容'**
+  String get classroomScene;
+
+  /// No description provided for @classroomRejectedInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'这份作答的格式不对，请改一下再交'**
+  String get classroomRejectedInvalid;
+
+  /// No description provided for @classroomLeaveTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出课堂？'**
+  String get classroomLeaveTitle;
+
+  /// No description provided for @classroomLeaveConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出'**
+  String get classroomLeaveConfirm;
+
+  /// No description provided for @classroomRescan.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新扫码'**
+  String get classroomRescan;
+
+  /// No description provided for @classroomReenterSeat.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新输入座号'**
+  String get classroomReenterSeat;
+
+  /// No description provided for @classroomBuzzPressed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已抢'**
+  String get classroomBuzzPressed;
+
+  /// No description provided for @classroomOptionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'选项 {letter}'**
+  String classroomOptionLabel(String letter);
+
+  /// No description provided for @practiceReportProblem.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题有问题'**
+  String get practiceReportProblem;
+
+  /// No description provided for @practiceReportDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已反馈'**
+  String get practiceReportDone;
+
+  /// No description provided for @practiceReportTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'这道题哪里有问题？'**
+  String get practiceReportTitle;
+
+  /// No description provided for @practiceReportWrongAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'答案不对'**
+  String get practiceReportWrongAnswer;
+
+  /// No description provided for @practiceReportUnclear.
+  ///
+  /// In zh, this message translates to:
+  /// **'看不懂或条件不全'**
+  String get practiceReportUnclear;
+
+  /// No description provided for @practiceReportDisplay.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示不对'**
+  String get practiceReportDisplay;
+
+  /// No description provided for @practiceReportOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他问题'**
+  String get practiceReportOther;
+
+  /// No description provided for @practiceReportThanks.
+  ///
+  /// In zh, this message translates to:
+  /// **'收到了，我们会检查这道题'**
+  String get practiceReportThanks;
 }
 
 class _AppLocalizationsDelegate

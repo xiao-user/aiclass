@@ -352,7 +352,12 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     try {
       final CheckResult result;
       try {
-        result = await repository.check(planned.id, draft);
+        // 预计答对率一起发过去，网关按作答校准难度（ai-protocol.md 4.11）
+        result = await repository.check(
+          planned.id,
+          draft,
+          predicted: planned.predicted,
+        );
       } catch (error) {
         // 保留输入，学生可以再点一次「检查」
         if (_isCurrent(s)) {
@@ -381,9 +386,11 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
           .inMilliseconds
           .clamp(0, _maxDurationMs);
 
-      // 答错的题进错题本（同一道题已经在本子里就不重复加）
+      // 答错的题进错题本（同一道题已经在本子里就不重复加）。这道题已下架（evidence 为 false：
+      // 多半是答案有问题）时不算错，也不进错题本
       final addedMistake =
           !result.correct &&
+          result.evidence &&
           await _addMistake(mistakes, problem, result, kps, now);
 
       final answer = SessionAnswer(
@@ -415,6 +422,10 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
           setId: session.id,
           durationMs: durationMs,
           hintLevel: hintLevel,
+          // 已下架的题：只记活动，不更新掌握度
+          evidenceKind: result.evidence
+              ? EvidenceKind.objective
+              : EvidenceKind.activityOnly,
         ),
       );
       analytics.track('practice_answer', {
@@ -423,6 +434,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         'difficulty': result.difficulty,
         'duration_s': durationMs ~/ 1000,
         'hint_level': hintLevel,
+        'origin': planned.origin.name,
       });
       if (_isCurrent(s)) {
         state = s.copyWith(

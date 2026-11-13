@@ -108,6 +108,10 @@ abstract final class AppSizes {
   static const double explainQuestionStackHeight = 176;
   static const double explainQuestionStackShare = 0.3;
 
+  /// 底部字幕区里那句话最多占纸面高度的比例：窄窗、特大字号时一句话折成很多行，
+  /// 超出的部分在字幕区里滚动，给解题步骤留出位置（explain.md「页面」）。
+  static const double explainCaptionMaxShare = 0.15;
+
   /// 透明笔尖资源包含留白；以参考图的可见笔身大小呈现，不撑高公式行。
   static const double explainPencilWidth = 72;
   static const double explainPencilHeight = 80;
@@ -274,6 +278,10 @@ abstract final class AppSizes {
 
   /// 讲解前的全屏 AI 过程页（`TutorPreparingView`）：内容居中，最宽这么多，窄窗撑满。
   static const double preparingMaxWidth = 640;
+
+  /// 课堂模式：扫码取景框的边长、抢答按钮的最大宽度（docs/product/features/classroom.md）。
+  static const double classroomScanner = 360;
+  static const double classroomBuzzButton = 240;
 }
 
 /// 图标尺寸：标签内 / 标签页与选项 / 默认 / 图标按钮与大图标 / 弹窗 / 空状态 / 欢迎页。

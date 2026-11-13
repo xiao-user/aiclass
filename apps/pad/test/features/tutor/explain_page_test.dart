@@ -1,18 +1,26 @@
 import 'dart:math' as math;
 
+import 'package:aiclass_pad/app/router/app_router.dart';
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/error/app_exception.dart';
+import 'package:aiclass_pad/core/platform/speech_engine.dart';
+import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/tutor/data/tutor_providers.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_block.dart';
 import 'package:aiclass_pad/features/tutor/domain/tutor_protocol.dart';
 import 'package:aiclass_pad/features/tutor/presentation/explain_controller.dart';
+import 'package:aiclass_pad/features/tutor/presentation/widgets/problem_explain_button.dart';
 import 'package:aiclass_pad/shared/data/settings_providers.dart';
 import 'package:aiclass_pad/shared/domain/app_preferences.dart';
+import 'package:aiclass_pad/shared/domain/parent_settings.dart';
+import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/fake_speech.dart';
 import '../../support/fake_tutor.dart';
 
 const _started = TutorEvent.turnStarted(turnId: 't1', status: '正在备课板书…');
@@ -74,15 +82,35 @@ Future<void> play(WidgetTester tester, int milliseconds) async {
   }
 }
 
+/// 白天（不在安静时段）：语音的测试要固定时间，安静时段进来是静音。
+class _At extends Clock {
+  const _At(this.time);
+  final DateTime time;
+  @override
+  DateTime now() => time;
+}
+
+final daytime = DateTime(2026, 11, 10, 19);
+final lateNight = DateTime(2026, 11, 10, 22);
+
 Future<(AppHarness, FakeTutor)> open(
   WidgetTester tester, {
   Size size = const Size(1180, 820),
+  SpeechEngine? speech,
+  DateTime? now,
+  List<Override> overrides = const [],
 }) async {
   final fake = FakeTutor();
   final h = AppHarness(tester);
   await h.start(
     size: size,
-    overrides: [tutorRepositoryProvider.overrideWithValue(fake)],
+    overrides: [
+      tutorRepositoryProvider.overrideWithValue(fake),
+      if (speech != null) speechEngineProvider.overrideWithValue(speech),
+      if (speech != null || now != null)
+        clockProvider.overrideWithValue(_At(now ?? daytime)),
+      ...overrides,
+    ],
   );
   h.go(AppRoutes.explain('s1'));
   await tester.pump();
@@ -105,9 +133,17 @@ List<AppBoardLine> boardLines(WidgetTester tester) => tester
     .widgetList<AppBoardLine>(find.byType(AppBoardLine))
     .toList(growable: false);
 
-/// 字幕：页面里最后一个 MathText（前面的是题目和板上的行）。
-String caption(WidgetTester tester) =>
-    tester.widgetList<MathText>(find.byType(MathText)).last.source;
+/// 字幕里已经讲到的那部分（正文色的那段）；字幕区不是一句话（等生成、播完）时是空的。
+String caption(WidgetTester tester) {
+  final found = find.byType(AppLessonCaption);
+  if (found.evaluate().isEmpty) return '';
+  final line = tester.widget<AppLessonCaption>(found);
+  return line.text.substring(0, line.spokenUpTo);
+}
+
+/// 字幕区显示的整句话（讲到的 + 还没讲到的）。
+String fullCaption(WidgetTester tester) =>
+    tester.widget<AppLessonCaption>(find.byType(AppLessonCaption)).text;
 
 /// 图标按钮：按 tooltip 找（`AppIconButton` 的 tooltip 是 forui 的，不是 Material 的 `Tooltip`）。
 /// App 切到后台再回来，要按系统的顺序走：resumed → inactive → hidden → paused，回来反过来。
@@ -146,6 +182,16 @@ Future<void> pauseForControls(WidgetTester tester) async {
   }
 }
 
+/// 字幕区的语速菜单：点当前的语速（[current]），再选 [choice]。
+Future<void> chooseSpeed(WidgetTester tester, String current, String choice) async {
+  await tester.tap(find.text(current));
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump();
+  await tester.tap(find.text(choice).last);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump();
+}
+
 Finder progress(String value) => find.byWidgetPredicate(
   (widget) =>
       widget is Semantics &&
@@ -167,14 +213,15 @@ void main() {
     await h.finish();
   });
 
-  testWidgets('一拍一拍播：字幕逐字出来，动作在说到那个字时发生', (tester) async {
+  testWidgets('一拍一拍播：字幕整句显示、讲到的逐字变色，动作在说到那个字时发生', (tester) async {
     final (h, fake) = await open(tester);
     await deliver(tester, fake, [_started, _first, _second, _done]);
 
-    // 第 0 个字：开卡，还没有行
+    // 第 0 个字：开卡，还没有行；字幕区已经是整句话，一个字都还没讲到
     expect(find.text('已知'), findsWidgets);
     expect(boardLines(tester), isEmpty);
     expect(caption(tester), '');
+    expect(fullCaption(tester), '先看已知条件。');
 
     await play(tester, 250); // 说到第 2 个字
     expect(caption(tester), '先看');
@@ -302,38 +349,28 @@ void main() {
     await h.finish();
   });
 
-  testWidgets('语速菜单直接选择倍速，保留暂停和当前位置', (tester) async {
+  testWidgets('语速菜单（字幕区）直接选倍速：暂停的保持暂停，位置不变；有 0.75× 可以放慢', (tester) async {
     final (h, fake) = await open(tester);
     await deliver(tester, fake, [_started, _first, _second, _done]);
     await tester.tap(tooltip('暂停'));
     await tester.pump();
-    expect(find.text('标准语速'), findsOneWidget);
-    await tester.tap(find.text('标准语速'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump();
-    await tester.tap(find.text('1.25×'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump();
+    await chooseSpeed(tester, '标准语速', '1.25×');
     expect(tooltip('继续讲解'), findsOneWidget);
     expect(progress('1 / 2'), findsOneWidget);
     expect(find.text('1.25×'), findsOneWidget);
     await tester.tap(tooltip('继续讲解'));
-    await play(tester, 800);
+    await play(tester, 700); // 1.25 倍：7 个字 0.56 秒
     expect(caption(tester), '先看已知条件。');
-    await tester.tap(find.text('1.25×'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump();
-    await tester.tap(find.text('1.5×'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump();
-    expect(find.text('1.5×'), findsOneWidget);
+    await chooseSpeed(tester, '1.25×', '0.75×');
+    expect(find.text('0.75×'), findsOneWidget);
+    expect(tooltip('暂停'), findsOneWidget, reason: '换语速不暂停');
     await h.finish();
   });
 
-  testWidgets('跳过分析到下一分组，不重发模型请求', (tester) async {
+  testWidgets('下一步（原来的跳过分析）到下一分组，不重发模型请求', (tester) async {
     final (h, fake) = await open(tester);
     await deliver(tester, fake, [_started, _first, _second, _done]);
-    await tester.tap(find.text('跳过分析'));
+    await tester.tap(tooltip('下一步'));
     await tester.pump();
     expect(progress('2 / 2'), findsOneWidget);
     expect(find.text('列式'), findsWidgets);
@@ -362,13 +399,13 @@ void main() {
     await deliver(tester, fake, [_done]);
     await play(tester, 1000);
     expect(find.text('看完了'), findsOneWidget);
-    expect(find.text('再看一遍'), findsOneWidget);
+    expect(tooltip('再看一遍'), findsOneWidget);
     expect(tooltip('暂停'), findsNothing);
 
-    await tester.tap(find.text('再看一遍'));
+    await tester.tap(tooltip('再看一遍'));
     await tester.pump();
     expect(progress('1 / 2'), findsOneWidget);
-    expect(find.text('再看一遍'), findsNothing);
+    expect(tooltip('再看一遍'), findsNothing);
     expect(boardLines(tester), isEmpty);
     await h.finish();
   });
@@ -561,7 +598,7 @@ void main() {
     await h.finish();
   });
 
-  testWidgets('重讲这一段从当前分组的首拍开始，保留前文且不请求模型', (tester) async {
+  testWidgets('点步骤跳转：点组标题从这一组的开头讲，保留前文且不请求模型', (tester) async {
     final (h, fake) = await open(tester);
     final third = _beat('b3', '继续说明这一个等式为什么成立。', [
       _mark(BoardActKind.highlight, 'l2'),
@@ -573,14 +610,40 @@ void main() {
     await tester.pump();
     final requests = List<StudentInput>.of(fake.requests);
 
-    await pauseForControls(tester);
-    await tester.tap(find.widgetWithText(AppButton, '重讲这一段'));
+    await tester.tap(find.text('列式'));
     await tester.pump();
     expect(progress('2 / 3'), findsOneWidget);
-    expect(tooltip('暂停'), findsOneWidget);
-    expect(boardLines(tester).map((line) => line.content), contains('进价 80 元'));
+    expect(tooltip('暂停'), findsOneWidget, reason: '跳过去就接着播');
+    expect(boardLines(tester).map((line) => line.content), ['进价 80 元']);
     expect(fake.requests, requests);
     expect(tester.takeException(), isNull);
+    await h.finish();
+  });
+
+  testWidgets('点某一行：从写这一行的那一句开头讲', (tester) async {
+    final (h, fake) = await open(tester);
+    await deliver(tester, fake, [_started, _first, _second, _done]);
+    await play(tester, 1600);
+    expect(boardLines(tester), hasLength(2));
+    await tester.tap(find.byWidgetPredicate((w) => w is AppBoardLine && w.content == '进价 80 元'));
+    await tester.pump();
+    expect(progress('1 / 2'), findsOneWidget);
+    expect(caption(tester), '');
+    expect(boardLines(tester), isEmpty, reason: '回到写这一行的那一句开头，后面的先收起');
+    await h.finish();
+  });
+
+  testWidgets('重听这一句：这一句从头讲，板回到这一句开始时的样子', (tester) async {
+    final (h, fake) = await open(tester);
+    await deliver(tester, fake, [_started, _first, _second, _done]);
+    await play(tester, 1600); // 第二拍说到一半
+    expect(progress('2 / 2'), findsOneWidget);
+    expect(boardLines(tester), hasLength(2));
+    await tester.tap(find.widgetWithText(AppButton, '重听这一句'));
+    await tester.pump();
+    expect(progress('2 / 2'), findsOneWidget);
+    expect(caption(tester), '');
+    expect(boardLines(tester).map((l) => l.content), ['进价 80 元']);
     await h.finish();
   });
 
@@ -622,4 +685,307 @@ void main() {
       await h.finish();
     });
   }
+
+  group('语音讲解（explain.md「语音讲解」）', () {
+    /// 开着语音进来，收到两拍，语音开始念第一拍。
+    Future<(AppHarness, FakeTutor, FakeSpeechEngine)> listen(
+      WidgetTester tester, {
+      DateTime? now,
+      List<Override> overrides = const [],
+      bool available = true,
+    }) async {
+      final speech = FakeSpeechEngine(isAvailable: available);
+      final (h, fake) = await open(
+        tester,
+        speech: speech,
+        now: now,
+        overrides: overrides,
+      );
+      await deliver(tester, fake, [_started, _first, _second, _done]);
+      await tester.pump();
+      return (h, fake, speech);
+    }
+
+    AppIconButton voiceButton(WidgetTester tester) => tester.widget<AppIconButton>(
+      find.byWidgetPredicate(
+        (w) => w is AppIconButton && w.icon == AppIcons.sound,
+      ),
+    );
+
+    testWidgets('念的就是字幕这句话；字幕和动作跟着语音报的进度走，不按时间跑', (tester) async {
+      final (h, _, speech) = await listen(tester);
+      expect(speech.lastText, '先看已知条件。');
+      expect(voiceButton(tester).selected, isTrue);
+      expect(voiceButton(tester).tooltip, '静音');
+
+      speech
+        ..start()
+        ..progress(0, 2);
+      await play(tester, 100);
+      expect(caption(tester), '先看');
+      expect(boardLines(tester).single.highlighted, isFalse);
+
+      await play(tester, 3000); // 语音没往下报：字幕不动
+      expect(caption(tester), '先看');
+
+      speech.progress(2, 4);
+      await play(tester, 100);
+      expect(caption(tester), '先看已知');
+      expect(boardLines(tester).single.highlighted, isTrue, reason: '说到第 4 个字亮起来');
+      await h.finish();
+    });
+
+    testWidgets('一句没念完不进下一句；念完停 0.4 秒，接着念下一句', (tester) async {
+      final (h, _, speech) = await listen(tester);
+      speech
+        ..start()
+        ..progress(0, 7);
+      await play(tester, 2000);
+      expect(progress('1 / 2'), findsOneWidget, reason: '字幕走完了，语音还在念');
+      speech.done();
+      await play(tester, 300);
+      expect(progress('1 / 2'), findsOneWidget);
+      await play(tester, 200);
+      expect(progress('2 / 2'), findsOneWidget);
+      expect(speech.lastText, '再列个方程。');
+      await h.finish();
+    });
+
+    testWidgets('暂停：语音停；继续：从这句里最近的标点处重念，画面不往回退', (tester) async {
+      const say = '先看题目，再看已知条件。';
+      final speech = FakeSpeechEngine();
+      final (h, fake) = await open(tester, speech: speech);
+      await deliver(tester, fake, [
+        _started,
+        _beat('b1', say, [_card('c1', 'given', '已知')]),
+        _done,
+      ]);
+      await tester.pump();
+      speech
+        ..start()
+        ..progress(0, 8);
+      await play(tester, 100);
+      expect(caption(tester), '先看题目，再看已');
+
+      await tester.tap(tooltip('暂停'));
+      await tester.pump();
+      expect(speech.speaking, isFalse);
+      expect(speech.stops, greaterThanOrEqualTo(1));
+
+      await tester.tap(tooltip('继续'));
+      await tester.pump();
+      expect(speech.lastText, '再看已知条件。', reason: '从逗号后面接着念');
+      await play(tester, 500);
+      expect(caption(tester), '先看题目，再看已', reason: '语音追上来之前画面不动、也不退');
+      await h.finish();
+    });
+
+    testWidgets('静音：不停下来，按阅读速度接着走，记住选择；打开语音从这句接着念', (tester) async {
+      final (h, _, speech) = await listen(tester);
+      speech.start();
+      await tester.tap(tooltip('静音'));
+      await tester.pump();
+      expect(speech.speaking, isFalse);
+      expect(voiceButton(tester).selected, isFalse);
+      expect(h.container.read(preferencesProvider).explainVoice, isFalse);
+      await play(tester, 350);
+      expect(caption(tester).runes.length, greaterThanOrEqualTo(3), reason: '静音按每秒 10 个字走');
+
+      final before = speech.spoken.length;
+      await tester.tap(tooltip('打开语音'));
+      await tester.pump();
+      expect(speech.spoken.length, before + 1);
+      expect(h.container.read(preferencesProvider).explainVoice, isTrue);
+      await h.finish();
+    });
+
+    testWidgets('安静时段进来是静音；手动打开只管这一次，不记住', (tester) async {
+      final (h, _, speech) = await listen(tester, now: lateNight);
+      expect(speech.spoken, isEmpty);
+      expect(voiceButton(tester).selected, isFalse);
+      await tester.tap(tooltip('打开语音'));
+      await tester.pump();
+      expect(speech.lastText, isNotNull);
+      expect(h.container.read(preferencesProvider).explainVoice, isTrue, reason: '记住的选择没被改');
+      await h.finish();
+    });
+
+    testWidgets('学生上次静音了：进来就是静音', (tester) async {
+      final (h, _, speech) = await listen(
+        tester,
+        overrides: [
+          initialPreferencesProvider.overrideWithValue(
+            const AppPreferences(explainVoice: false),
+          ),
+        ],
+      );
+      expect(speech.spoken, isEmpty);
+      expect(voiceButton(tester).tooltip, '打开语音');
+      await h.finish();
+    });
+
+    testWidgets('家长关了声音：不念，点喇叭只提示', (tester) async {
+      final (h, _, speech) = await listen(
+        tester,
+        overrides: [
+          initialParentSettingsProvider.overrideWithValue(
+            const ParentSettings(soundAllowed: false),
+          ),
+        ],
+      );
+      expect(speech.spoken, isEmpty);
+      await tester.tap(tooltip('打开语音'));
+      await tester.pump();
+      expect(find.text('家长关闭了声音'), findsOneWidget);
+      expect(speech.spoken, isEmpty);
+      await h.finish();
+    });
+
+    testWidgets('读屏开着：进来是静音（读屏会念字幕）', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final (h, _, speech) = await listen(tester);
+      expect(speech.spoken, isEmpty);
+      await h.finish();
+    });
+
+    testWidgets('设备没有中文语音：静音播放，点喇叭时提示一次', (tester) async {
+      final (h, _, speech) = await listen(tester, available: false);
+      expect(speech.spoken, isEmpty);
+      await play(tester, 300);
+      expect(caption(tester), '先看已');
+      await tester.tap(tooltip('打开语音'));
+      await tester.pump();
+      expect(find.text('朗读暂时用不了，先看字幕'), findsOneWidget);
+      await h.finish();
+    });
+
+    testWidgets('念到一半出错：提示一次，转成静音接着播', (tester) async {
+      final (h, _, speech) = await listen(tester);
+      speech.start();
+      await tester.pump();
+      speech.fail();
+      await tester.pump();
+      expect(find.text('朗读暂时用不了，先看字幕'), findsOneWidget);
+      expect(voiceButton(tester).selected, isFalse);
+      await play(tester, 300);
+      expect(caption(tester).runes.length, greaterThanOrEqualTo(2));
+      await h.finish();
+    });
+
+    testWidgets('跳到下一步：上一句的语音停，念下一句；换语速按新语速重念', (tester) async {
+      final (h, _, speech) = await listen(tester);
+      speech.start();
+      await tester.tap(tooltip('下一步'));
+      await tester.pump();
+      expect(speech.lastText, '再列个方程。');
+      expect(speech.spoken.last.rate, 1);
+
+      await chooseSpeed(tester, '标准语速', '1.5×');
+      expect(speech.lastText, '再列个方程。');
+      expect(speech.spoken.last.rate, 1.5);
+      await h.finish();
+    });
+
+    testWidgets('切走 App：语音停；回来接着念', (tester) async {
+      final (h, _, speech) = await listen(tester);
+      speech.start();
+      leaveApp(tester);
+      await tester.pump();
+      expect(speech.speaking, isFalse);
+      final before = speech.spoken.length;
+      returnToApp(tester);
+      await tester.pump();
+      expect(speech.spoken.length, before + 1);
+      await h.finish();
+    });
+
+    testWidgets('离开页面：语音停', (tester) async {
+      final (h, _, speech) = await listen(tester);
+      speech.start();
+      h.go(AppRoutes.home);
+      await h.settle(6);
+      expect(speech.speaking, isFalse);
+      await h.finish();
+    });
+  });
+
+  group('题目协同标注（explain.md「题目协同标注」）', () {
+    const problem = Problem(
+      id: 'marks-discount',
+      stem: r'某商店将进价为 80 元的商品按标价的八折出售，仍可获利 $20\%$。求该商品的标价是多少元？',
+    );
+
+    /// 带着题目进来（题目旁的入口就是这样带的），题目一进来就在左边。
+    Future<(AppHarness, FakeTutor)> openOn(WidgetTester tester) async {
+      final h = AppHarness(tester);
+      final fake = FakeTutor();
+      await h.start(
+        demoData: false,
+        overrides: [tutorRepositoryProvider.overrideWithValue(fake)],
+      );
+      h.container
+          .read(appRouterProvider)
+          .go(
+            AppRoutes.explain('s1'),
+            extra: const ProblemExplanationRequest(
+              problem: problem,
+              direct: false,
+            ),
+          );
+      await tester.pump();
+      await tester.pump();
+      return (h, fake);
+    }
+
+    List<TextRange> marked(WidgetTester tester) => [
+      for (final text in tester.widgetList<AppMarkedText>(
+        find.byType(AppMarkedText),
+      ))
+        ...text.marks,
+    ];
+
+    BoardAct quote(String text, {int at = 0}) =>
+        BoardAct(act: BoardActKind.mark, quote: text, at: at);
+
+    testWidgets('讲到哪个条件，题目上就在那几个字下面亮；讲完一句就淡出', (tester) async {
+      final (h, fake) = await openOn(tester);
+      await deliver(tester, fake, [
+        _started,
+        _beat('b1', '进价是八十元，按八折卖。', [
+          quote('进价为 80 元', at: 2),
+          quote('按标价的八折出售', at: 7),
+        ]),
+        _beat('b2', '先设标价。', [_card('c1', 'method', '设未知数')]),
+        _done,
+      ]);
+      expect(marked(tester), isEmpty);
+      await play(tester, 250);
+      final first = marked(tester);
+      expect(first, hasLength(1));
+      expect(problem.stem.substring(first.single.start, first.single.end), '进价为 80 元');
+      await play(tester, 600);
+      expect(marked(tester), hasLength(2));
+      await play(tester, 800); // 进了第二拍
+      expect(progress('2 / 2'), findsOneWidget);
+      expect(marked(tester), isEmpty);
+      await h.finish();
+    });
+
+    testWidgets('播完了不留标注', (tester) async {
+      final (h, fake) = await openOn(tester);
+      await deliver(tester, fake, [
+        _started,
+        _beat('b1', '答案就是标价。', [quote('求该商品的标价是多少元')]),
+        _done,
+      ]);
+      await play(tester, 100);
+      expect(marked(tester), hasLength(1));
+      await play(tester, 1500);
+      expect(find.text('看完了'), findsOneWidget);
+      expect(marked(tester), isEmpty);
+      await h.finish();
+    });
+  });
 }

@@ -4,14 +4,59 @@ import 'package:flutter/foundation.dart';
 
 import 'tutor_block.dart';
 
-/// 倍速 1× 时每秒显示多少个字（docs/product/features/explain.md「一拍」）。
+/// 倍速 1× 时每秒显示多少个字（docs/product/features/explain.md「一拍」）。静音时的阅读速度。
 const explainCharsPerSecond = 10.0;
+
+/// 有语音、但语音引擎报不出念到哪时，按每秒多少个字估算（中文语音 1× 大约每秒四五个字，
+/// 公式源码字多念得快一些）。只管字幕变色和动作的快慢，一句要等语音念完才结束。
+const explainVoiceCharsPerSecond = 5.0;
 
 /// 一拍说完以后停多久，再进下一拍。
 const explainBeatGap = Duration(milliseconds: 400);
 
-/// 学生可选的倍速，按钮依次轮换。
-const explainSpeeds = [1.0, 1.25, 1.5];
+/// 学生可选的倍速（语音和静音时的阅读速度一起变）。
+const explainSpeeds = [0.75, 1.0, 1.25, 1.5];
+
+/// 语音念到哪了（explain.md「语音讲解」：语音的进度当时钟）。纯数据，页面按语音引擎的回调更新。
+@immutable
+class Narration {
+  const Narration({
+    required this.beat,
+    this.spoken = 0,
+    this.done = false,
+    this.tracking = false,
+  });
+
+  /// 正在念（或刚念完）的是第几拍。
+  final int beat;
+
+  /// 念到了 `say` 的第几个字（码点）。
+  final int spoken;
+
+  /// 这一拍念完了。
+  final bool done;
+
+  /// 语音引擎报得出念到哪（iOS 能；有的安卓引擎不能，就按 [explainVoiceCharsPerSecond] 估算）。
+  final bool tracking;
+
+  Narration copyWith({int? spoken, bool? done, bool? tracking}) => Narration(
+    beat: beat,
+    spoken: spoken ?? this.spoken,
+    done: done ?? this.done,
+    tracking: tracking ?? this.tracking,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is Narration &&
+      other.beat == beat &&
+      other.spoken == spoken &&
+      other.done == done &&
+      other.tracking == tracking;
+
+  @override
+  int get hashCode => Object.hash(beat, spoken, done, tracking);
+}
 
 enum ExplainStatus {
   playing,
@@ -87,16 +132,35 @@ class ExplainPlayback {
 
   /// 往前走 [dt]。暂停时不动；说完最后一拍就停在那里（等生成，或者播完了）。
   /// 一次可以走很多（测试里 `pump` 一大段，或者切走 App 回来），拍与拍之间的停顿照算。
-  ExplainPlayback advance(Duration dt, List<BeatBlock> beats) {
+  ///
+  /// 有 [narration]（开着语音）时语音是时钟：语音报到哪，字数至少到哪（只进不退）；报得出进度的
+  /// 引擎不按时间走，报不出的按 [explainVoiceCharsPerSecond] 估算、停在句末；这一拍念完了才开始
+  /// 拍间的停顿。[narration] 说的是别的拍（下一句还没开始念）时，当作这一拍还没念。
+  ExplainPlayback advance(
+    Duration dt,
+    List<BeatBlock> beats, {
+    Narration? narration,
+  }) {
     if (paused || beats.isEmpty || dt <= Duration.zero) return this;
     var beat = math.min(this.beat, beats.length - 1);
     var position = this.position;
     var hold = this.hold;
     var left = dt.inMicroseconds;
-    final perSecond = explainCharsPerSecond * speed;
-    while (left > 0) {
+    final voiced = narration != null;
+    final perSecond =
+        (voiced ? explainVoiceCharsPerSecond : explainCharsPerSecond) * speed;
+    while (true) {
       final length = beats[beat].say.runes.length;
+      final heard = narration != null && narration.beat == beat
+          ? narration
+          : null;
+      if (heard != null) {
+        final floor = heard.done ? length : math.min(heard.spoken, length);
+        if (floor > position) position = floor.toDouble();
+      }
+      if (left <= 0) break;
       if (position < length) {
+        if (voiced && narration.tracking) break; // 字数跟着语音报的走，不按时间往前
         final need = ((length - position) / perSecond * 1e6).ceil();
         if (left < need) {
           // 取整到百万分之一个字：一百个 10 毫秒加起来不会因为浮点误差少一个字
@@ -106,6 +170,9 @@ class ExplainPlayback {
           position = length.toDouble();
           left -= need;
         }
+      } else if (voiced && !(heard?.done ?? false)) {
+        // 字幕走完了，语音还没念完：停在句末等它，不开始拍间的停顿
+        break;
       } else if (beat + 1 >= beats.length) {
         // 没有下一拍：停在这拍末尾，停顿记满为止
         hold = Duration(
@@ -156,6 +223,16 @@ class ExplainPlayback {
       position: beats.last.say.runes.length.toDouble(),
       hold: explainBeatGap,
     );
+  }
+
+  /// 上一步：上一组（`card`）的开头；在第一组（或第一组之前）就回到开头（explain.md「语音讲解」）。
+  ExplainPlayback previousSection(List<BeatBlock> beats) {
+    final starts = [
+      for (var i = 0; i < beats.length; i++)
+        if (beats[i].acts.any((act) => act.act == BoardActKind.card)) i,
+    ];
+    final current = starts.lastWhere((s) => s <= beat, orElse: () => 0);
+    return at(starts.lastWhere((s) => s < current, orElse: () => 0));
   }
 
   /// 跳过当前分析段：前进到下一张板书卡；尚未收到下一段时到已收到内容的末尾。

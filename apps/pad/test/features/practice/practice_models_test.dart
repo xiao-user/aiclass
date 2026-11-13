@@ -1,5 +1,6 @@
 import 'package:aiclass_pad/features/practice/domain/practice_models.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
+import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -119,5 +120,71 @@ void main() {
     });
     expect(stat.total, 388);
     expect(stat.d3, 222);
+  });
+
+  // AI 补的题（ai-protocol.md 4.11「AI 补的题」）：题库题不带这些字段，读成题库、计证据
+  group('AI 补的题', () {
+    test('题目对象带 origin 和 answerStatus；题库题不带就是 bank、null', () {
+      final ai = Problem.fromJson({
+        'id': 'ai-3f9a0c1d2e4b',
+        'type': 'fill',
+        'stem': r'计算：$3^{-2}=$ ____',
+        'bankHit': true,
+        'origin': 'ai',
+        'answerStatus': 'verified',
+      });
+      expect(ai.origin, ProblemOrigin.ai);
+      expect(ai.answerStatus, 'verified');
+      final bank = Problem.fromJson({'id': 'cmm-1', 'stem': '题干'});
+      expect(bank.origin, ProblemOrigin.bank);
+      expect(bank.answerStatus, isNull);
+      // 网关以后新增的来源不会让解析崩溃
+      expect(
+        Problem.fromJson({'id': 'x', 'stem': 's', 'origin': 'teacher'}).origin,
+        ProblemOrigin.bank,
+      );
+    });
+
+    test('推荐里的题带 origin', () {
+      final planned = PlannedProblem.fromJson({
+        'id': 'ai-3f9a0c1d2e4b',
+        'kp': ['m8a-fraction'],
+        'focusKp': 'm8a-fraction',
+        'difficulty': 1,
+        'type': 'fill',
+        'role': 'focus',
+        'predicted': 0.71,
+        'origin': 'ai',
+      });
+      expect(planned.origin, ProblemOrigin.ai);
+    });
+
+    test('判分响应：evidence 默认 true；false 表示这道题已下架、不计学情', () {
+      final counted = CheckResult.fromJson({
+        'correct': true,
+        'answerLabel': r'$\frac{1}{9}$',
+        'kp': ['m8a-fraction'],
+        'difficulty': 1,
+      });
+      expect(counted.evidence, isTrue);
+      expect(counted.origin, ProblemOrigin.bank);
+      final suspended = CheckResult.fromJson({
+        'correct': false,
+        'answerLabel': 'A',
+        'evidence': false,
+        'origin': 'ai',
+      });
+      expect(suspended.evidence, isFalse);
+      expect(suspended.origin, ProblemOrigin.ai);
+    });
+
+    test('举报的理由按网关的写法发', () {
+      expect(ProblemReportReason.values.map((r) => r.wire), [
+        'wrong_answer',
+        'unclear',
+        'display',
+        'other',
+      ]);
+    });
   });
 }

@@ -85,6 +85,24 @@ generated:
   script:
     - make ci-generated
 
+# 课堂协议（TypeScript + Dart）和大屏端（Electron）。runner 要有 Node >= 22.18 和 Flutter 3.47.5。
+classroom:
+  timeout: 20m
+  stage: verify
+  variables:
+    npm_config_cache: "$CI_PROJECT_DIR/.cache/npm"
+  cache:
+    - key:
+        prefix: "flutter-3.47.5-$CI_JOB_NAME-$CI_RUNNER_ID"
+        files: [packages/classroom-protocol/dart/pubspec.lock]
+      paths: [.cache/pub/]
+    - key:
+        prefix: "npm-$CI_RUNNER_ID"
+        files: [packages/classroom-protocol/ts/package-lock.json, apps/board/package-lock.json]
+      paths: [.cache/npm/]
+  script:
+    - make ci-protocol ci-board
+
 android:
   extends: .dart-cache
   stage: build

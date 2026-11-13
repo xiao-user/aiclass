@@ -7,7 +7,7 @@ import '../../review/domain/review_state.dart';
 part 'mistake_entry.freezed.dart';
 part 'mistake_entry.g.dart';
 
-enum MistakeSource { tutor, manual, grading, practice }
+enum MistakeSource { tutor, manual, grading, practice, classroom }
 
 enum MistakeStatus { fresh, reviewing, mastered }
 

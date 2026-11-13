@@ -27,9 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>拍题时使用相机，照片只用于识别题目。</string>
+	<string>拍题、扫课堂二维码、课上拍照交作业时使用相机。照片只用于识别题目和交给老师。</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>开发调试时连接电脑上的 AI 服务（识题、讲题）。</string>
+	<string>课堂模式连接教室里的大屏；开发调试时连接电脑上的 AI 服务（识题、讲题）。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>从相册导入题目图片。</string>
 	<key>UIApplicationSceneManifest</key>

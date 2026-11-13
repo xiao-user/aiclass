@@ -20,6 +20,9 @@ class AppBoardCard extends StatelessWidget {
     this.title,
     this.plain = false,
     this.manuscript = false,
+    this.active = false,
+    this.onTitleTap,
+    this.tapHint,
   });
 
   final AppTone tone;
@@ -31,6 +34,15 @@ class AppBoardCard extends StatelessWidget {
 
   /// 参考图的手写板书，仅在讲解纸面启用。
   final bool manuscript;
+
+  /// 正在讲的这一组：连续纸面上标题用品牌色，一眼看出讲到第几步。
+  final bool active;
+
+  /// 点标题（板书讲解的「点步骤跳转」）；可点时标题行触控高至少 48。
+  final VoidCallback? onTitleTap;
+
+  /// 读屏念的点按说明（调用方传，设计系统不带文案）。
+  final String? tapHint;
 
   @override
   Widget build(BuildContext context) {
@@ -47,20 +59,7 @@ class AppBoardCard extends StatelessWidget {
               AppSpacing.s,
               AppSpacing.s,
             ),
-            child: ExcludeSemantics(
-              child: Text(
-                title,
-                style: plain
-                    ? context.textStyles.titleMedium?.copyWith(
-                        fontFamily: manuscript
-                            ? AppTypography.lessonFontFamily
-                            : null,
-                      )
-                    : context.textStyles.labelLarge?.copyWith(
-                        color: colors.accent,
-                      ),
-              ),
-            ),
+            child: _title(context, colors, title),
           ),
         for (final child in children)
           Padding(
@@ -72,7 +71,7 @@ class AppBoardCard extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: title,
+      label: onTitleTap == null ? title : null,
       child: plain
           ? content
           : AppCard(
@@ -82,6 +81,25 @@ class AppBoardCard extends StatelessWidget {
               child: content,
             ),
     );
+  }
+}
+
+extension on AppBoardCard {
+  Widget _title(BuildContext context, AppToneColors colors, String title) {
+    final text = ExcludeSemantics(
+      child: Text(
+        title,
+        style: plain
+            ? context.textStyles.titleMedium?.copyWith(
+                fontFamily: manuscript ? AppTypography.lessonFontFamily : null,
+                color: active ? context.tone(AppTone.brand).accent : null,
+              )
+            : context.textStyles.labelLarge?.copyWith(color: colors.accent),
+      ),
+    );
+    final onTap = onTitleTap;
+    if (onTap == null) return text;
+    return BoardTapTarget(onTap: onTap, hint: tapHint, label: title, child: text);
   }
 }
 
@@ -107,6 +125,8 @@ class AppBoardLine extends StatelessWidget {
     this.writingProgress = 1,
     this.showPen = false,
     this.writing,
+    this.onTap,
+    this.tapHint,
   });
 
   final String content;
@@ -129,6 +149,12 @@ class AppBoardLine extends StatelessWidget {
   final double writingProgress;
   final bool showPen;
   final ValueListenable<BoardWriteProgress>? writing;
+
+  /// 点这一行（板书讲解里从写这一行的那一句接着讲）；可点时触控高至少 48。
+  final VoidCallback? onTap;
+
+  /// 读屏念的点按说明（调用方传）。
+  final String? tapHint;
 
   @override
   Widget build(BuildContext context) {
@@ -157,7 +183,9 @@ class AppBoardLine extends StatelessWidget {
         : MathText(content, style: style);
     final duration = context.motion(AppMotion.normal);
 
-    return Semantics(
+    return BoardTapTarget(
+      onTap: onTap,
+      hint: tapHint,
       label: content,
       value: highlighted ? activeLabel : null,
       child: ExcludeSemantics(
@@ -265,4 +293,76 @@ class AppBoardLine extends StatelessWidget {
       brightness == Brightness.dark ? 0.35 : 0.55;
 
   static const spokenAlpha = 0.14;
+
+  /// 按下一行 / 一个组标题时铺的那层底（正文色的透明度）。
+  static const pressedAlpha = 0.06;
+}
+
+/// 板书里能点的一块（组标题、一行）：整块可点，按下时淡淡地铺一层底；触控高至少 48；
+/// 读屏念 [label]（和 [value]），是按钮。[onTap] 为空时只是读屏标签，不可点。
+class BoardTapTarget extends StatefulWidget {
+  const BoardTapTarget({
+    super.key,
+    required this.child,
+    required this.label,
+    this.onTap,
+    this.hint,
+    this.value,
+  });
+
+  final Widget child;
+  final String label;
+  final String? value;
+  final VoidCallback? onTap;
+  final String? hint;
+
+  @override
+  State<BoardTapTarget> createState() => _BoardTapTargetState();
+}
+
+class _BoardTapTargetState extends State<BoardTapTarget> {
+  bool _pressed = false;
+
+  void _press(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onTap = widget.onTap;
+    if (onTap == null) {
+      return Semantics(
+        label: widget.label,
+        value: widget.value,
+        child: widget.child,
+      );
+    }
+    return Semantics(
+      button: true,
+      label: widget.label,
+      value: widget.value,
+      onTapHint: widget.hint,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        onTapDown: (_) => _press(true),
+        onTapUp: (_) => _press(false),
+        onTapCancel: () => _press(false),
+        child: AnimatedContainer(
+          duration: context.motion(AppMotion.instant),
+          curve: AppMotion.standard,
+          constraints: const BoxConstraints(minHeight: AppSizes.minTouchTarget),
+          alignment: AlignmentDirectional.centerStart,
+          decoration: ShapeDecoration(
+            color: context.colors.onSurface.withValues(
+              alpha: _pressed ? AppBoardLine.pressedAlpha : 0,
+            ),
+            shape: AppShapes.control,
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
 }

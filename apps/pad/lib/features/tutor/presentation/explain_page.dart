@@ -6,11 +6,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../core/platform/speech_engine.dart';
+import '../../../core/utils/clock.dart';
 import '../../../core/utils/ids.dart';
 import '../../../design_system/design_system.dart';
 import '../../../design_system/widgets/board_writing.dart'
     show BoardWriteProgress;
 import '../../../l10n/l10n.dart';
+import '../../../shared/data/settings_providers.dart';
 import '../../../shared/domain/problem.dart';
 import '../../../shared/widgets/problem_view.dart';
 import '../../ask/domain/ask_models.dart';
@@ -18,12 +21,16 @@ import '../../ask/presentation/ask_controller.dart';
 import '../../ask/presentation/ask_page.dart';
 import '../domain/explain_board.dart';
 import '../domain/explain_playback.dart';
+import '../domain/explain_speech.dart';
 import '../domain/tutor_block.dart';
 import 'explain_controller.dart';
+import 'explain_narrator.dart';
 import 'tutor_controller.dart';
 
-/// 板书讲解：宽窗左侧原题、右侧连续解析；窄窗保留原题后上下排列。
-/// 教学内容与动作仍由 ExplainController 接收；布局、暂停与求助不改学情。
+/// 板书讲解（docs/product/features/explain.md「页面」）：宽窗三区——左边题目（讲到的条件在原话上
+/// 同步标出来）、右边解题步骤、底部固定的字幕区（这句话 + 播放控制）；窄窗上中下。
+/// 有语音时语音的进度就是时钟（「语音讲解」）。教学内容与动作由 ExplainController 接收；
+/// 布局、播放、语音与求助都不改学情。
 class ExplainPage extends ConsumerStatefulWidget {
   const ExplainPage({
     super.key,
@@ -52,6 +59,7 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
 
   late final _ticker = createTicker(_onTick);
   late final ExplainController _controller;
+  late final ExplainNarrator _narrator;
   final _scroll = ScrollController();
   final _anchors = <String, GlobalKey>{};
 
@@ -78,6 +86,29 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
   bool _following = true;
   ({String id, GlobalKey key, BoardLine line, AskSelection selection})? _help;
 
+  // ---------------------------------------------------------------- 语音
+
+  /// 这次观看开不开语音：进来时按规则定（[explainVoiceOnEntry]），学生点喇叭改。null：还没定。
+  bool? _voiceOn;
+
+  /// 进来时是安静时段 / 读屏关掉的：这次手动开关只管这一次，不记住。
+  bool _voiceForcedOff = false;
+
+  /// 设备能不能念中文（null：还在问）。
+  bool? _voiceAvailable;
+
+  /// 这次观看里念出过错：转成静音，不再试。
+  bool _voiceBroken = false;
+
+  /// 语音念到哪了：开着语音时它就是时钟。
+  Narration? _narration;
+
+  bool get _voiceMode =>
+      (_voiceOn ?? false) &&
+      _voiceAvailable == true &&
+      !_voiceBroken &&
+      ref.read(parentSettingsProvider).soundAllowed;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -85,6 +116,20 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     _board = null;
     _boardKey = null;
     _scrolledTo = null;
+    if (_voiceOn == null) {
+      final parent = ref.read(parentSettingsProvider);
+      final remembered = ref.read(preferencesProvider).explainVoice;
+      final quiet = const QuietHours().contains(ref.read(clockProvider).now());
+      final screenReader = MediaQuery.accessibleNavigationOf(context);
+      _voiceOn = explainVoiceOnEntry(
+        parentAllows: parent.soundAllowed,
+        remembered: remembered,
+        quietHours: quiet,
+        screenReader: screenReader,
+      );
+      _voiceForcedOff =
+          parent.soundAllowed && remembered && (quiet || screenReader);
+    }
   }
 
   ExplainViewState get _view => ref.read(_provider);
@@ -99,17 +144,33 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
   void initState() {
     super.initState();
     _controller = ref.read(_provider.notifier);
+    final engine = ref.read(speechEngineProvider);
+    _narrator = ExplainNarrator(
+      engine,
+      onProgress: _onNarration,
+      onFailed: _onVoiceFailed,
+    );
     _playback = _playback.at(_controller.resumeBeat);
     WidgetsBinding.instance.addObserver(this);
+    unawaited(
+      engine.available().then((available) {
+        if (!mounted) return;
+        setState(() => _voiceAvailable = available);
+        _syncSpeech();
+      }),
+    );
     // 再进来时拍已经在了，不会有“新的一拍到了”来叫醒播放
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _syncTicker();
+      if (!mounted) return;
+      _syncTicker();
+      _syncSpeech();
     });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _narrator.dispose();
     _ticker.dispose();
     for (final progress in _writing.values) {
       progress.dispose();
@@ -139,7 +200,11 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     _tickedAt = elapsed;
     final view = _view;
     final before = _playback;
-    final after = before.advance(step > _maxStep ? _maxStep : step, view.beats);
+    final after = before.advance(
+      step > _maxStep ? _maxStep : step,
+      view.beats,
+      narration: _clockNarration,
+    );
     _refreshWriting(view.beats, after);
     final complete = view.complete;
     final changed =
@@ -153,14 +218,29 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
       _playback = after; // 不满一个字的进度攒着，不用重画
     }
     _syncTicker();
+    if (changed) _syncSpeech();
   }
 
-  /// 学生按了控制：换位置、换倍速、暂停 / 继续。
+  /// 给时钟的语音进度。开着语音时总要给一个：这一拍还没开口时给上一拍的，状态机当作这一拍还没念，
+  /// 不会自己走到下一句。
+  Narration? get _clockNarration {
+    if (!_voiceMode) return null;
+    return _narration ?? Narration(beat: -1, tracking: _narrator.tracking);
+  }
+
+  /// 学生按了控制：换位置、换倍速、暂停 / 继续。换了位置，上一句的语音作废；换了语速，按新语速重念。
   void _update(ExplainPlayback next) {
     if (!mounted) return;
+    if (next.beat != _playback.beat || next.position < _playback.position) {
+      _narration = null;
+      _narrator.stop();
+    } else if (next.speed != _playback.speed) {
+      _narrator.stop();
+    }
     _refreshWriting(_view.beats, next);
     setState(() => _playback = next);
     _syncTicker();
+    _syncSpeech();
   }
 
   void _refreshWriting(List<BeatBlock> beats, ExplainPlayback playback) {
@@ -193,8 +273,122 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     }
   }
 
-  /// 前后一步：跳过去就接着播，不停在一拍的开头——那时字幕还是空的。
-  void _jump(ExplainPlayback target) => _update(target.copyWith(paused: false));
+  /// 该念的时候念：开着语音、正在播、没在求助。正在念这一拍或这一拍念完了就不动；
+  /// 否则从这句里最近的标点处念起（暂停后继续、换语速、打开语音都走这里）。
+  void _syncSpeech() {
+    if (!mounted) return;
+    final view = _view;
+    final beats = view.beats;
+    final status = _playback.status(beats, complete: view.complete);
+    if (!_voiceMode ||
+        status != ExplainStatus.playing ||
+        _help != null ||
+        beats.isEmpty) {
+      if (_narrator.speaking != null) _narrator.stop();
+      return;
+    }
+    final beat = math.min(_playback.beat, beats.length - 1);
+    final heard = _narration;
+    if (_narrator.speaking == beat ||
+        (heard != null && heard.beat == beat && heard.done)) {
+      return;
+    }
+    final say = beats[beat].say;
+    _narrator.speak(
+      beat,
+      say,
+      from: explainResumeFrom(say, _playback.chars),
+      speed: _playback.speed,
+    );
+  }
+
+  void _onNarration(Narration narration) {
+    if (!mounted) return;
+    _narration = narration;
+    _syncTicker();
+  }
+
+  /// 念不了（没有中文语音、合成出错、没有回音）：这次转成静音接着播，提示一次。
+  void _onVoiceFailed() {
+    if (!mounted) return;
+    final wasOn = _voiceMode;
+    setState(() {
+      _voiceBroken = true;
+      _narration = null;
+    });
+    if (wasOn) {
+      showAppToast(
+        context,
+        context.l10n.explainVoiceUnavailable,
+        tone: AppTone.hint,
+        icon: AppIcons.sound,
+      );
+    }
+    _syncTicker();
+  }
+
+  void _toggleVoice() {
+    final l10n = context.l10n;
+    if (!ref.read(parentSettingsProvider).soundAllowed) {
+      showAppToast(
+        context,
+        l10n.explainVoiceParentOff,
+        tone: AppTone.hint,
+        icon: AppIcons.sound,
+      );
+      return;
+    }
+    if (_voiceAvailable == false || _voiceBroken) {
+      showAppToast(
+        context,
+        l10n.explainVoiceUnavailable,
+        tone: AppTone.hint,
+        icon: AppIcons.sound,
+      );
+      return;
+    }
+    final on = !(_voiceOn ?? false);
+    setState(() => _voiceOn = on);
+    if (!_voiceForcedOff) {
+      unawaited(
+        ref
+            .read(preferencesProvider.notifier)
+            .update((p) => p.copyWith(explainVoice: on)),
+      );
+    }
+    if (!on) {
+      _narration = null;
+      _narrator.stop();
+    }
+    _syncTicker();
+    _syncSpeech();
+  }
+
+  /// 跳到别处：跳过去就接着播，不停在一拍的开头。
+  void _jump(ExplainPlayback target) {
+    if (_help != null) return;
+    _pausedByLifecycle = false;
+    _update(target.copyWith(paused: false));
+  }
+
+  void _jumpToCard(BoardCard card) {
+    final beats = _view.beats;
+    var beat = ExplainBoard.beatOfCard(beats, card.id);
+    if (beat < 0 && card.lines.isNotEmpty) {
+      beat = ExplainBoard.beatOfLine(beats, card.lines.first.id);
+    }
+    if (beat >= 0) _jump(_playback.at(beat));
+  }
+
+  void _jumpToLine(String line) {
+    final beat = ExplainBoard.beatOfLine(_view.beats, line);
+    if (beat >= 0) _jump(_playback.at(beat));
+  }
+
+  void _togglePlayback(bool finished) {
+    _pausedByLifecycle = false;
+    _update(finished ? _playback.restart() : _playback.togglePaused());
+  }
 
   // ---------------------------------------------------------------- 界面
 
@@ -202,7 +396,10 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
   Widget build(BuildContext context) {
     final provider = _provider;
     final view = ref.watch(provider);
-    ref.listen(provider, (_, _) => _syncTicker());
+    ref.listen(provider, (_, _) {
+      _syncTicker();
+      _syncSpeech();
+    });
     final problem =
         widget.problem ??
         ref.watch(
@@ -216,6 +413,8 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
       if (_hadBeats) {
         _hadBeats = false;
         _scrolledTo = null;
+        _narration = null;
+        _narrator.stop();
         _playback = _playback.restart();
       }
     } else {
@@ -227,210 +426,119 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
         });
       }
     }
-    return AppLightScope(
-      child: AppReadingScope(
-        child: Builder(
-          builder: (context) => PopScope(
-            canPop: _help == null,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop && _help != null) _closeHelp();
-            },
-            child: AppLessonSheet(
-              toolbar: _toolbar(context, view, problem),
-              child: view.beats.isEmpty
-                  ? _waitingBody(context, view)
-                  : _playerBody(context, view, problem),
-            ),
+    return AppReadingScope(
+      child: Builder(
+        builder: (context) => PopScope(
+          canPop: _help == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _help != null) _closeHelp();
+          },
+          child: AppLessonSheet(
+            toolbar: _toolbar(context, view, problem),
+            child: view.beats.isEmpty
+                ? _waitingBody(context, view)
+                : _playerBody(context, view, problem),
           ),
         ),
       ),
     );
   }
 
+  BeatBlock _currentBeat(ExplainViewState view) =>
+      view.beats[math.min(_playback.beat, view.beats.length - 1)];
+
+  /// 顶栏：返回；右边「解释这一行」和「⋯」（查看原题、再看一遍）。播放控制都在字幕区。
   Widget _toolbar(
     BuildContext context,
     ExplainViewState view,
     Problem? problem,
   ) {
     final l10n = context.l10n;
-    final status = _playback.status(view.beats, complete: view.complete);
-    final finished = status == ExplainStatus.finished;
-    return LayoutBuilder(
-      builder: (context, constraints) => Row(
-        children: [
-          AppIconButton(
-            kind: AppIconButtonKind.paper,
-            icon: AppIcons.arrowBack,
-            tooltip: l10n.commonBack,
-            onPressed: () {
-              if (_help != null) {
-                _closeHelp();
-              } else {
-                Navigator.maybePop(context);
+    return Row(
+      children: [
+        AppIconButton(
+          kind: AppIconButtonKind.paper,
+          icon: AppIcons.arrowBack,
+          tooltip: l10n.commonBack,
+          onPressed: () {
+            if (_help != null) {
+              _closeHelp();
+            } else {
+              Navigator.maybePop(context);
+            }
+          },
+        ),
+        const Spacer(),
+        if (view.beats.isEmpty)
+          Flexible(
+            child: Text(
+              l10n.explainTitle,
+              overflow: TextOverflow.ellipsis,
+              style: context.textStyles.labelLarge,
+            ),
+          )
+        else ...[
+          if (_help == null && _currentLine != null)
+            Flexible(
+              child: AppButton.text(
+                onPressed: () => _explainLine(problem, _currentBeat(view)),
+                child: AppLessonPill(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        AppIcons.hint,
+                        size: AppIconSizes.s,
+                        color: context.appColors.brandFill,
+                      ),
+                      const SizedBox(width: AppSpacing.s),
+                      Flexible(
+                        child: Text(
+                          l10n.explainHelpLine,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textStyles.labelLarge,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(width: AppSpacing.s),
+          AppMenuButton<String>(
+            tooltip: l10n.explainOptions,
+            items: [
+              if (problem != null)
+                AppMenuItem(
+                  value: 'problem',
+                  label: l10n.explainViewProblem,
+                  icon: AppIcons.artPlaceholder,
+                ),
+              AppMenuItem(
+                value: 'replay',
+                label: l10n.explainReplay,
+                icon: AppIcons.retry,
+              ),
+            ],
+            onSelected: (value) {
+              if (value == 'problem' && problem != null) {
+                _showProblem(problem);
+              } else if (value == 'replay') {
+                _pausedByLifecycle = false;
+                _update(_playback.restart());
               }
             },
-          ),
-          const SizedBox(width: AppSpacing.s),
-          if (view.beats.isNotEmpty)
-            AppIconButton(
-              kind: AppIconButtonKind.paper,
-              icon: finished
-                  ? AppIcons.retry
-                  : _playback.paused
-                  ? AppIcons.play
-                  : AppIcons.pause,
-              tooltip: finished
-                  ? l10n.explainReplay
-                  : _playback.paused
-                  ? l10n.explainResume
-                  : l10n.explainPause,
-              onPressed: view.beats.isEmpty || _help != null
-                  ? null
-                  : () => _togglePlayback(finished),
-            ),
-          const SizedBox(width: AppSpacing.s),
-          AppButton.text(
-            onPressed: _showSpeedPicker,
-            child: AppLessonPill(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _playback.speed == 1 &&
-                            constraints.maxWidth >=
-                                context.scaled(
-                                  AppSizes.explainFullSpeedLabelWidth,
-                                )
-                        ? l10n.explainStandardSpeed
-                        : l10n.explainSpeedValue(_speedLabel(_playback.speed)),
-                    style: context.textStyles.labelLarge,
-                  ),
-                  const SizedBox(width: AppSpacing.s),
-                  Transform.rotate(
-                    angle: math.pi / 2,
-                    child: Icon(
-                      AppIcons.chevronRight,
-                      size: AppIconSizes.s,
-                      color: context.colors.primary,
-                    ),
-                  ),
-                ],
+            child: SizedBox.square(
+              dimension: AppSizes.minTouchTarget,
+              child: Icon(
+                AppIcons.more,
+                color: context.colors.onSurfaceVariant,
               ),
             ),
-          ),
-          const Spacer(),
-          if (view.beats.isEmpty)
-            Flexible(
-              child: Text(
-                l10n.explainTitle,
-                overflow: TextOverflow.ellipsis,
-                style: context.textStyles.labelLarge,
-              ),
-            )
-          else
-            AppMenuButton<String>(
-              tooltip: l10n.explainOptions,
-              items: [
-                if (problem != null)
-                  AppMenuItem(
-                    value: 'problem',
-                    label: l10n.explainViewProblem,
-                    icon: AppIcons.artPlaceholder,
-                  ),
-                AppMenuItem(
-                  value: 'previous',
-                  label: l10n.explainPrevious,
-                  icon: AppIcons.chevronLeft,
-                ),
-                AppMenuItem(
-                  value: 'next',
-                  label: l10n.explainNext,
-                  icon: AppIcons.chevronRight,
-                ),
-                AppMenuItem(
-                  value: 'segment',
-                  label: l10n.explainReplaySegment,
-                  icon: AppIcons.retry,
-                ),
-                if (_currentLine != null && _help == null)
-                  AppMenuItem(
-                    value: 'help',
-                    label: l10n.explainHelpLine,
-                    icon: AppIcons.hint,
-                  ),
-                AppMenuItem(
-                  value: 'replay',
-                  label: l10n.explainReplay,
-                  icon: AppIcons.retry,
-                ),
-              ],
-              onSelected: (value) {
-                if (value == 'problem' && problem != null) {
-                  _showProblem(problem);
-                } else if (value == 'previous') {
-                  _jump(_playback.previous());
-                } else if (value == 'next') {
-                  _jump(_playback.next(view.beats));
-                } else if (value == 'segment') {
-                  _replaySegment(view.beats);
-                } else if (value == 'help' && view.beats.isNotEmpty) {
-                  _explainLine(
-                    problem,
-                    view.beats[math.min(_playback.beat, view.beats.length - 1)],
-                  );
-                } else if (value == 'replay') {
-                  _pausedByLifecycle = false;
-                  _update(_playback.restart());
-                }
-              },
-              child: SizedBox.square(
-                dimension: AppSizes.minTouchTarget,
-                child: Icon(
-                  AppIcons.more,
-                  color: context.colors.onSurfaceVariant,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _showSpeedPicker() async {
-    _pausedByLifecycle = false;
-    _update(_playback.copyWith(paused: true));
-    final chosen = await showAppDialog<double>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: context.l10n.explainSpeedTooltip,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final speed in explainSpeeds)
-              AppButton.text(
-                icon: speed == _playback.speed ? AppIcons.check : null,
-                label: speed == 1
-                    ? context.l10n.explainStandardSpeed
-                    : context.l10n.explainSpeedValue(_speedLabel(speed)),
-                onPressed: () => Navigator.pop(context, speed),
-              ),
-          ],
-        ),
-        actions: [
-          AppButton.text(
-            label: context.l10n.commonClose,
-            onPressed: () => Navigator.pop(context),
           ),
         ],
-      ),
+      ],
     );
-    if (mounted && chosen != null) _update(_playback.copyWith(speed: chosen));
-  }
-
-  void _togglePlayback(bool finished) {
-    _pausedByLifecycle = false;
-    _update(finished ? _playback.restart() : _playback.togglePaused());
   }
 
   /// 还没有拍：等第一拍、网关说没有板、或者出错了。
@@ -478,6 +586,16 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
       _board = _boardOf(context, _boardState);
       _scrollTo(_boardState.focus);
     }
+    // 题目上的标注：只有正在讲的这一句里、已经讲到的（讲完一句就淡出）；播完了不留
+    final marks = [
+      if (status != ExplainStatus.finished)
+        for (final mark in ExplainBoard.problemMarks(
+          beats,
+          beat: beat,
+          chars: _playback.chars,
+        ))
+          (quote: mark.quote, option: mark.option),
+    ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -485,40 +603,52 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
             constraints.maxWidth >= AppBreakpoints.expanded &&
             constraints.maxWidth >=
                 context.scaled(AppSizes.explainSpreadMinWidth);
-        final board = _boardView(
-          context,
-          problem,
-          current: current,
-          status: status,
-          view: view,
-          wide: wide,
-        );
+        final board = _boardView(context, view, wide: wide);
+        final dock = _help == null
+            ? _dock(
+                context,
+                view,
+                status,
+                current,
+                maxCaption:
+                    constraints.maxHeight * AppSizes.explainCaptionMaxShare,
+                compact: constraints.maxWidth < AppBreakpoints.medium,
+              )
+            : null;
         if (wide) {
-          return Row(
+          return Column(
             key: const ValueKey('explain-side-by-side'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                flex: AppSizes.explainQuestionFlex,
-                child: _help == null
-                    ? _problemPane(context, problem)
-                    : Column(
-                        children: [
-                          SizedBox(
-                            height:
-                                constraints.maxHeight *
-                                AppSizes.explainQuestionStackShare,
-                            child: _problemPane(context, problem),
-                          ),
-                          Expanded(child: board),
-                        ],
-                      ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: AppSizes.explainQuestionFlex,
+                      child: _help == null
+                          ? _problemPane(context, problem, marks)
+                          : Column(
+                              children: [
+                                SizedBox(
+                                  height:
+                                      constraints.maxHeight *
+                                      AppSizes.explainQuestionStackShare,
+                                  child: _problemPane(context, problem, marks),
+                                ),
+                                Expanded(child: board),
+                              ],
+                            ),
+                    ),
+                    const AppLessonSeam(),
+                    Expanded(
+                      flex: AppSizes.explainAnalysisFlex,
+                      child: _help == null ? board : _helpPane(context),
+                    ),
+                  ],
+                ),
               ),
-              const AppLessonSeam(),
-              Expanded(
-                flex: AppSizes.explainAnalysisFlex,
-                child: _help == null ? board : _helpPane(context),
-              ),
+              ?dock,
             ],
           );
         }
@@ -540,7 +670,7 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
                   context.scaled(AppSizes.explainQuestionStackHeight),
                   constraints.maxHeight * AppSizes.explainQuestionStackShare,
                 ),
-                child: _problemPane(context, problem, footer: false),
+                child: _problemPane(context, problem, marks, footer: false),
               ),
               const AppLessonSeam(vertical: false),
             ],
@@ -552,6 +682,7 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
                 child: _helpPane(context),
               ),
             ],
+            ?dock,
           ],
         );
       },
@@ -560,7 +691,8 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
 
   Widget _problemPane(
     BuildContext context,
-    Problem? problem, {
+    Problem? problem,
+    List<({String quote, String? option})> marks, {
     bool footer = true,
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -577,28 +709,27 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
               : ProblemView(
                   problem: problem,
                   style: context.textStyles.bodyLarge,
+                  marks: marks,
                 ),
         ),
       ),
-      if (footer)
-        Padding(
-          padding: const EdgeInsets.all(AppSpacing.l),
-          child: Text(
-            context.l10n.tutorAiGeneratedFooter,
-            style: context.textStyles.labelSmall?.copyWith(
-              color: context.colors.onSurfaceVariant,
-            ),
-          ),
-        ),
+      if (footer) _aiFooter(context),
     ],
+  );
+
+  Widget _aiFooter(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AppSpacing.l),
+    child: Text(
+      context.l10n.tutorAiGeneratedFooter,
+      style: context.textStyles.labelSmall?.copyWith(
+        color: context.colors.onSurfaceVariant,
+      ),
+    ),
   );
 
   Widget _boardView(
     BuildContext context,
-    Problem? problem, {
-    required BeatBlock current,
-    required ExplainStatus status,
-    required ExplainViewState view,
+    ExplainViewState view, {
     required bool wide,
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -606,8 +737,8 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
       Padding(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.xxl,
-          wide ? AppSpacing.xxxl : AppSpacing.xl,
-          AppSpacing.xxl,
+          wide ? AppSpacing.xxl : AppSpacing.l,
+          AppSpacing.l,
           AppSpacing.s,
         ),
         child: Row(
@@ -627,32 +758,17 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
                 ),
               ),
             ),
-            if (status != ExplainStatus.finished && _help == null)
+            if (!_following)
               AppButton.text(
-                tone: AppTone.neutral,
-                child: Text(
-                  context.l10n.explainSkipAnalysis,
-                  style: context.textStyles.labelLarge?.copyWith(
-                    color: context.colors.onSurfaceVariant,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-                onPressed: () => _jump(_playback.skipSection(view.beats)),
+                label: context.l10n.explainReturnToCurrent,
+                onPressed: () {
+                  setState(() => _following = true);
+                  _scrollTo(_boardState.focus, force: true);
+                },
               ),
           ],
         ),
       ),
-      if (!_following)
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: AppButton.text(
-            label: context.l10n.explainReturnToCurrent,
-            onPressed: () {
-              setState(() => _following = true);
-              _scrollTo(_boardState.focus, force: true);
-            },
-          ),
-        ),
       Expanded(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -682,18 +798,19 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _board!,
-                    const SizedBox(height: AppSpacing.xl),
-                    if (_help == null) ...[
+                    if (view.error != null && _help == null) ...[
+                      const SizedBox(height: AppSpacing.xl),
+                      AppCallout.banner(
+                        tone: AppTone.hint,
+                        icon: AppIcons.offline,
+                        message: context.l10n.errorMessage(view.error!),
+                        actionLabel: context.l10n.commonRetry,
+                        onAction: _controller.retry,
+                      ),
+                    ],
+                    if (!wide && _help == null) ...[
                       const SizedBox(height: AppSpacing.l),
-                      _caption(context, current, status, view),
-                      if (view.error != null)
-                        AppCallout.banner(
-                          tone: AppTone.hint,
-                          icon: AppIcons.offline,
-                          message: context.l10n.errorMessage(view.error!),
-                          actionLabel: context.l10n.commonRetry,
-                          onAction: _controller.retry,
-                        ),
+                      _aiFooter(context),
                     ],
                   ],
                 ),
@@ -702,64 +819,60 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
           },
         ),
       ),
-      if (_help == null && status != ExplainStatus.playing)
-        _controls(context, view, status, problem, current),
-      if (!wide && _help == null)
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.l,
-            vertical: AppSpacing.xs,
-          ),
-          child: Text(
-            context.l10n.tutorAiGeneratedFooter,
-            style: context.textStyles.labelSmall?.copyWith(
-              color: context.colors.onSurfaceVariant,
-            ),
-          ),
-        ),
     ],
   );
 
   GlobalKey _anchor(String id) => _anchors.putIfAbsent(id, GlobalKey.new);
 
-  Widget _boardOf(BuildContext context, BoardState state) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (var i = 0; i < state.cards.length; i++) ...[
-        if (i > 0) const SizedBox(height: AppSpacing.xl),
-        KeyedSubtree(
-          key: _anchor('card:${state.cards[i].id}'),
-          child: AppBoardCard(
-            tone: AppTone.neutral,
-            plain: true,
-            manuscript: true,
-            title: state.cards[i].title,
-            children: [
-              for (final line in state.cards[i].lines)
-                KeyedSubtree(
-                  key: _anchor('line:${line.id}'),
-                  child: AppBoardLine(
-                    content: line.content,
-                    quiet: true,
-                    manuscript: true,
-                    writing: _writing[line.id],
-                    showPen:
-                        MediaQuery.disableAnimationsOf(context) &&
-                        line.id == state.focus,
-                    formula: line.kind == BoardLineKind.formula,
-                    highlighted: line.id == state.highlighted,
-                    spoken: state.spoken.contains(line.id),
-                    underlined: line.underlined,
-                    circled: line.circled,
-                    activeLabel: context.l10n.explainSpeaking,
+  Widget _boardOf(BuildContext context, BoardState state) {
+    final l10n = context.l10n;
+    final focus = state.focus;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < state.cards.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.xl),
+          KeyedSubtree(
+            key: _anchor('card:${state.cards[i].id}'),
+            child: AppBoardCard(
+              tone: AppTone.neutral,
+              plain: true,
+              manuscript: true,
+              title: state.cards[i].title,
+              active:
+                  state.cards[i].id == focus ||
+                  state.cards[i].lines.any((line) => line.id == focus),
+              onTitleTap: () => _jumpToCard(state.cards[i]),
+              tapHint: l10n.explainJumpHere,
+              children: [
+                for (final line in state.cards[i].lines)
+                  KeyedSubtree(
+                    key: _anchor('line:${line.id}'),
+                    child: AppBoardLine(
+                      content: line.content,
+                      quiet: true,
+                      manuscript: true,
+                      writing: _writing[line.id],
+                      showPen:
+                          MediaQuery.disableAnimationsOf(context) &&
+                          line.id == state.focus,
+                      formula: line.kind == BoardLineKind.formula,
+                      highlighted: line.id == state.highlighted,
+                      spoken: state.spoken.contains(line.id),
+                      underlined: line.underlined,
+                      circled: line.circled,
+                      activeLabel: l10n.explainSpeaking,
+                      onTap: () => _jumpToLine(line.id),
+                      tapHint: l10n.explainJumpHere,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 
   /// 只在跟随模式滚动；学生翻看前文时留在原处。窗口重排后重新解析当前锚点。
   void _scrollTo(String? focus, {bool force = false}) {
@@ -784,70 +897,158 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     });
   }
 
-  Widget _caption(
+  /// 底部的字幕区：正在讲的这一整句（讲到的正文色，没讲到的次要色）+ 播放控制。
+  /// [compact]：窄窗，控制收成一行（重听只留图标、语速只写倍数）；[maxCaption]：这句话最多占多高。
+  Widget _dock(
     BuildContext context,
-    BeatBlock current,
-    ExplainStatus status,
     ExplainViewState view,
-  ) {
+    ExplainStatus status,
+    BeatBlock current, {
+    required double maxCaption,
+    required bool compact,
+  }) {
     final l10n = context.l10n;
-    final style = context.textStyles.bodyLarge?.copyWith(
-      fontWeight: FontWeight.w400,
-      fontFamily: AppTypography.lessonFontFamily,
-      height: 1.9,
-    );
-    final instant = MediaQuery.disableAnimationsOf(context);
-    final Widget content;
+    final style = context.textStyles.bodyLarge;
+    final Widget caption;
+    final String announce;
+    var progress = 0.0;
     if (status == ExplainStatus.finished) {
-      content = Text(l10n.explainFinished, style: style);
+      announce = l10n.explainFinished;
+      caption = Text(announce, style: style);
     } else if (status == ExplainStatus.waiting) {
       final broken = view.error != null;
-      content = AiStatusLine(
-        label: broken ? l10n.explainInterrupted : l10n.explainThinkingNext,
+      announce = broken ? l10n.explainInterrupted : l10n.explainThinkingNext;
+      caption = AiStatusLine(
+        label: announce,
         running: !broken,
         doneIcon: AppIcons.offline,
         style: style,
         sparkleSize: AppIconSizes.m,
       );
     } else {
-      content = MathText(
-        instant ? current.say : explainCaption(current.say, _playback.chars),
-        style: style,
-      );
+      final say = current.say;
+      announce = say;
+      final spoken = MediaQuery.disableAnimationsOf(context)
+          ? say.length
+          : explainSpokenSplit(say, _playback.chars);
+      progress = say.isEmpty ? 0 : spoken / say.length;
+      caption = AppLessonCaption(text: say, spokenUpTo: spoken, style: style);
     }
-    return Semantics(
-      key: const ValueKey('explain-playback-state'),
-      container: true,
-      explicitChildNodes: true,
-      value: l10n.explainProgress(
-        math.min(_playback.beat + 1, view.beats.length),
-        view.beats.length,
+    return AppLessonDock(
+      maxCaptionHeight: maxCaption,
+      captionProgress: progress,
+      caption: Semantics(
+        key: const ValueKey('explain-playback-state'),
+        container: true,
+        explicitChildNodes: true,
+        value: l10n.explainProgress(
+          math.min(_playback.beat + 1, view.beats.length),
+          view.beats.length,
+        ),
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          label: announce,
+          child: ExcludeSemantics(child: caption),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (status == ExplainStatus.paused)
-            Text(
-              status == ExplainStatus.paused
-                  ? l10n.explainPaused
-                  : l10n.explainSpeaking,
-              style: context.textStyles.labelMedium?.copyWith(
-                color: context.colors.primary,
+      controls: _controls(context, view, status, compact: compact),
+    );
+  }
+
+  Widget _controls(
+    BuildContext context,
+    ExplainViewState view,
+    ExplainStatus status, {
+    required bool compact,
+  }) {
+    final l10n = context.l10n;
+    final beats = view.beats;
+    final finished = status == ExplainStatus.finished;
+    final paused = _playback.paused && !finished;
+    void replaySentence() =>
+        _jump(_playback.at(math.min(_playback.beat, beats.length - 1)));
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: compact ? AppSpacing.s : AppSpacing.m,
+      runSpacing: AppSpacing.s,
+      children: [
+        if (compact)
+          AppIconButton(
+            icon: AppIcons.retry,
+            tooltip: l10n.explainReplaySentence,
+            onPressed: replaySentence,
+          )
+        else
+          AppButton.text(
+            icon: AppIcons.retry,
+            label: l10n.explainReplaySentence,
+            onPressed: replaySentence,
+          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIconButton(
+              icon: AppIcons.chevronLeft,
+              tooltip: l10n.explainPrevious,
+              onPressed: () => _jump(_playback.previousSection(beats)),
+            ),
+            const SizedBox(width: AppSpacing.s),
+            AppIconButton(
+              kind: AppIconButtonKind.filled,
+              size: AppButtonSize.large,
+              icon: finished
+                  ? AppIcons.retry
+                  : paused
+                  ? AppIcons.play
+                  : AppIcons.pause,
+              tooltip: finished
+                  ? l10n.explainReplay
+                  : paused
+                  ? l10n.explainResume
+                  : l10n.explainPause,
+              onPressed: () => _togglePlayback(finished),
+            ),
+            const SizedBox(width: AppSpacing.s),
+            AppIconButton(
+              icon: AppIcons.chevronRight,
+              tooltip: l10n.explainNext,
+              onPressed: () => _jump(_playback.skipSection(beats)),
+            ),
+          ],
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIconButton(
+              icon: AppIcons.sound,
+              selected: _voiceMode,
+              tooltip: _voiceMode ? l10n.explainVoiceOff : l10n.explainVoiceOn,
+              onPressed: _toggleVoice,
+            ),
+            const SizedBox(width: AppSpacing.s),
+            AppMenuButton<double>(
+              tooltip: l10n.explainSpeedTooltip,
+              items: [
+                for (final speed in explainSpeeds)
+                  AppMenuItem(
+                    value: speed,
+                    label: l10n.explainSpeedValue(_speedLabel(speed)),
+                    icon: speed == _playback.speed ? AppIcons.check : null,
+                  ),
+              ],
+              onSelected: (speed) => _update(_playback.copyWith(speed: speed)),
+              child: AppChip(
+                compact: true,
+                label: _playback.speed == 1 && !compact
+                    ? l10n.explainStandardSpeed
+                    : l10n.explainSpeedValue(_speedLabel(_playback.speed)),
               ),
             ),
-          const SizedBox(height: AppSpacing.m),
-          Semantics(
-            container: true,
-            liveRegion: true,
-            label:
-                status == ExplainStatus.playing ||
-                    status == ExplainStatus.paused
-                ? current.say
-                : null,
-            child: ExcludeSemantics(child: content),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -856,58 +1057,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     if (focus == null) return null;
     return _boardState.line(focus);
   }
-
-  Widget _controls(
-    BuildContext context,
-    ExplainViewState view,
-    ExplainStatus status,
-    Problem? problem,
-    BeatBlock current,
-  ) => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.l,
-      vertical: AppSpacing.s,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.end,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: AppSpacing.s,
-          children: [
-            AppIconButton(
-              icon: AppIcons.chevronLeft,
-              tooltip: context.l10n.explainPrevious,
-              onPressed: () => _jump(_playback.previous()),
-            ),
-            AppButton.text(
-              icon: AppIcons.retry,
-              label: status == ExplainStatus.finished
-                  ? context.l10n.explainReplay
-                  : context.l10n.explainReplaySegment,
-              onPressed: () => status == ExplainStatus.finished
-                  ? _togglePlayback(true)
-                  : _replaySegment(view.beats),
-            ),
-            AppIconButton(
-              icon: AppIcons.chevronRight,
-              tooltip: context.l10n.explainNext,
-              onPressed: () => _jump(_playback.next(view.beats)),
-            ),
-            AppButton.text(
-              icon: AppIcons.hint,
-              label: context.l10n.explainHelpLine,
-              onPressed: _currentLine == null
-                  ? null
-                  : () => _explainLine(problem, current),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
 
   Future<void> _showProblem(Problem problem) async {
     _pausedByLifecycle = false;
@@ -935,7 +1084,7 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     _update(_playback.copyWith(paused: true));
     final background = [
       if (problem != null) problem.publicText,
-      explainCaption(current.say, _playback.chars),
+      current.say,
       for (final card in _boardState.cards) ...[
         card.title,
         for (final item in card.lines)
@@ -958,6 +1107,7 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
         ),
       ),
     );
+    _syncSpeech();
   }
 
   void _closeHelp() => setState(() => _help = null);
@@ -1006,24 +1156,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
         ),
       ),
     );
-  }
-
-  void _replaySegment(List<BeatBlock> beats) {
-    final focus = _boardState.focus;
-    final card = _boardState.cards
-        .where(
-          (card) =>
-              card.id == focus || card.lines.any((line) => line.id == focus),
-        )
-        .firstOrNull;
-    final start = card == null
-        ? -1
-        : beats.indexWhere(
-            (beat) => beat.acts.any(
-              (act) => act.act == BoardActKind.card && act.card == card.id,
-            ),
-          );
-    _jump(_playback.at(start < 0 ? _playback.beat : start));
   }
 
   static String _speedLabel(double speed) => speed == speed.roundToDouble()
