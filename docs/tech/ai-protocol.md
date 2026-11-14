@@ -423,7 +423,7 @@ POST /v1/practice/recommend
 - `role`：`focus` 巩固、`prerequisite` 补前置、`probe` 摸底、`review` 复习、`challenge` 挑战
 - `reasons[].code`：`weak`（这个点最薄弱）、`prerequisite`（先补这个地基，`otherKp` 是它拖累的下游知识点）、`probe`（没练过，摸个底）、`review`（到期复习）、`challenge`（已经很稳，试难一点）、`diagnostic`（摸底小测）、`skill`（练这个细则，带 `skill`）。客户端把理由码翻译成人话，网关不返回中文
 - `predicted` 是预计答对率（选择题含猜测因子），`predictedSuccess` 是整组平均；目标 65%～80%
-- 策略细节见 [04 第 5 节](../product/04-learning-system.md)：只推当前年级和更低年级的知识点；缺口乘置信度；到期的进复习位；卡点多跳追溯并算杠杆；一组里同一道题只出现一次
+- 策略细节见 [04 第 5 节](../product/04-learning-system.md)：只推当前年级和更低年级的知识点；一道题解答里用到的细分知识点（标签的 `core`、`uses`，没有标签按题库的 `kp`）里年级最高的那个，不能高于学生的年级（练某一章时取学生年级和这一章年级里高的那个，自己点开高年级的章预习不受影响，2026-11-13）；缺口乘置信度；到期的进复习位；卡点多跳追溯并算杠杆；一组里同一道题只出现一次
 - 没有任何可推的题（题库为空或全部做过）时，`sets` 为空数组
 - **细则（`skill`）**：`kind` 是 `chapter`、给了 `kp`、`skill` 是 `skill_graph.json` 里的细分知识点 id 并且属于这个 `kp`（id 以 `<kp>.` 开头）时，按题库的细分知识点标签（[question-bank.md](question-bank.md)，网关 `content/bank/tags/`）选题：只在这一章的题里选，先选主要考这个细则（`core`）的题，再选解答里用到它（`uses`）的题，不够再用这一章的其他题补满；"`core` 所在章不在题库给的 `kp` 里"的题（210 道，题库的 `kp` 标错）在练习里按标签归章：`kp` 换成 `core` 所在的章，后面跟 `uses` 所在的其他章（2026-11-12；之前不参与），推题、取题（`knowledgePointIds`）、判分返回的 `kp` 都是归章后的，识题和讲题仍用题库的 `kp`。每题的难度仍按这个学生在这一章的水平选，已经做过（`seen`）的不重复；一组里带图的题最多一半，但这个细则（`core`、`uses`）不带图的题不够时，先用它自己带图的题，再用整章的题。响应里 `skill` 是这个细则的 id，`skillMatched` 是这一组前面有几题标着它（`core` 和 `uses` 加起来）；**一道也没有时**（不认识的细则、不属于这一章、或者这一章没有题标着它）按整章选题，响应里没有 `skill`（和别的空字段一样不出现，客户端读成 `null`）、`skillMatched` 为 `0`，不是错误。细则的组有一条理由 `{ "code": "skill", "kp": "m9a-circle", "skill": "m9a-circle.perpendicular-diameter", "mastery": 35 }`（`mastery` 是这一章的掌握度，细则没有单独的掌握度），地基不牢时再加一条 `prerequisite`
 
@@ -471,6 +471,38 @@ POST /v1/practice/report
 - 学生觉得一道题有问题时报（题库题、AI 题都能报）；每个客户端每天最多 20 次（`PRACTICE_DAILY_REPORT_CAP`），超过返回 `429`；题号不存在返回 `404`。网关记令牌标签、题号、理由，不记个人信息
 - **自动下架**：同一道题被两个不同的令牌报过，或者 AI 题有 20 次以上作答、某一个错的选项被选的比例超过一半，网关就把它下架（`DATA_DIR/practice/suspended.json`，重启后仍在）。下架的题不再推荐，`POST /v1/practice/problems` 不再返回；还在进行中的组里遇到，`check` 照常判分，`evidence` 是 `false`。人看过确认没问题，从这个文件里删掉、重启网关就恢复
 - 人工确认答案有问题的题号仍记在 `DATA_DIR/practice/blocked.json`（启动时读，屏蔽的题整个不在练习里，`check` 返回 `404`，和以前一样）
+
+#### 逐题推题（AI 精准学第一版，2026-11-14，开关后面）
+
+设计见 [adaptive-practice.md](adaptive-practice.md) 第 12 节。网关 `PRACTICE_POLICY=v2` 才开（默认 `v1`，这时 `next` 返回 `404`）；客户端另有开关（编译参数 `ADAPTIVE_PRACTICE`，默认关）。第一版只在「练这个细则」里用：每答一题，客户端把这个细则的最新学情发过来，网关选下一题，或者说这一组该停了。客户端在判分之后、学生看反馈的时候就发，点「继续」时下一题已经在了。
+
+```
+POST /v1/practice/next
+{ "grade": "grade8", "kp": "m8b-pythagorean", "skill": "m8b-pythagorean.pythagorean-theorem",
+  "skills": [ { "id": "m8b-pythagorean.pythagorean-theorem", "theta": 0.62, "n": 4,
+                "recent": [ { "correct": true, "heavy": false, "days": 2 }, { "correct": false, "heavy": true, "days": 0 } ] } ],
+  "seen": ["cmm-12", "cmm-40"], "done": ["cmm-40"], "size": 6, "seed": 0 }
+→ { "action": "item", "selection": "s-3f9a0c1d2e4b5a6c",
+    "problem": { "id": "cmm-77", "kp": ["m8b-pythagorean"], "focusKp": "m8b-pythagorean", "difficulty": 2,
+                 "type": "fill", "figures": false, "role": "focus", "predicted": 0.71,
+                 "b": 0.12, "skills": ["m8b-pythagorean.pythagorean-theorem"] },
+    "reason": { "code": "skill", "kp": "m8b-pythagorean", "skill": "m8b-pythagorean.pythagorean-theorem" } }
+→ { "action": "stop", "stop": "mastered" }
+→ { "action": "unsupported" }
+```
+
+- **请求**
+  - `skills`：细则的学情，目标细则要带，别的可省（没带的按年级先验，和 `mastery_contract.json` 的 `prior` 同一个函数）。`theta` 是 Elo 能力值（−6～6），`n` 是更新过几次，`recent` 是最近最多 12 次观测（旧的在前；`heavy`：填空 / 解答题或难度 ≥ 2 的题；`days`：距今几天）。证据怎么记见设计 12.2：独立做对算对（3 秒内交的做对只算半份），用了提示再做对算不对，答错算错，AI 带着做完、跳过不计
+  - `seen`：做过的题（全部历史，最多 3,000 个）；`done`：这一组已经出过的题，按顺序
+  - `size`：这一组最多几题（3～12，默认 6）
+- **响应**（`action`）
+  - `item`：下一题。`problem` 和 `recommend` 的 `problems[]` 一样，多两个字段：`b` 是网关现在估的题目难度（客户端存进作答记录，更新掌握度时用），`skills` 是这道题标签的 core 和 uses。`selection` 是这次选题的编号，判分时带回来。`reason.code` 是 `skill`（练这个细则）或 `confirm`（剩下的题对他都太容易了，出最难的一道确认一下）
+  - `stop`：这一组结束，`stop` 说原因：`mastered`（有把握了：中等难度的填空题预计答对 ≥ 80%，并且至少 5 次作答、最近 3 次都对、至少 2 次够分量的题做对了）、`spinning`（最近 3 天在这个细则上练了 10 次还没到，先看讲解或补前置，过几天再练）、`too_hard`（剩下的题预计答对都不到 45%，先看讲解）、`exhausted`（这个细则没做过的题用完了）、`size`（做满了）
+  - `unsupported`：这个细则的题不够开逐题模式（去掉重复和只换了数字的，不到 10 组），或者它不属于这一章、网关不认识：客户端改用 `recommend`。网关是 `v1`（`404`）时客户端也这样做
+- **选题**：只在这个细则的题里选（先 core 后 uses）；不出做过的题、和做过的题"题干加选项只差数字"的题、超出年级的题（和 `recommend` 同一条规则）、下架的题。预计答对率（Elo：θ 取这道题各细则的平均，选择题含猜测因子 0.25）在 45%～90% 的才合格；离 70% 越近越好，非选择题优先，前 3 名按 softmax 抽一道。**不凑数**：没有合格的题就结束这一组（`too_hard`、`exhausted`），不拿太难的题顶
+- **记录**：每次选题网关记一行 `DATA_DIR/practice/selections.jsonl`（选题编号、时间、策略版本、细则、前 5 个候选和各自的预计答对率、选中的题和它被抽中的概率、理由或停止原因），不记令牌和个人信息
+- **判分**（`check`）多几个可省的字段：`selection`（选题编号）、`hinted`（作答前用了提示）、`fast`（3 秒内交的）、`first`（这个学生第一次做这个细则）、`durationMs`（用时），都记进 `responses.jsonl`。带了网关认得的 `selection`、没用提示、不是 3 秒内交的作答，用来在线校准题目难度（Elo，初值按 3 档 −0.8 / 0 / +0.8）；网关重启后从 `responses.jsonl` 重放
+- 选一题不调模型、不访问网络，网关 P95 ≤ 100 ms（测试里量）
 
 ### 4.12 答疑（问 AI 一个问题）
 

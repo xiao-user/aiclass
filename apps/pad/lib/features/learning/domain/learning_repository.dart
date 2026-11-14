@@ -22,6 +22,9 @@ abstract interface class LearningRepository {
   /// 最近做过的题号（不重复推）。
   Future<Set<String>> recentProblemIds({int limit = 500});
 
+  /// 带细则标签的作答记录（逐题模式的题），旧的在前：细则学情由它们重放出来。
+  Future<List<PracticeRecord>> skillRecords();
+
   /// [since] 之后，这道题是不是已经有过一次计入学情的作答。
   Future<bool> hasEvidenceFor(
     String problemId, {

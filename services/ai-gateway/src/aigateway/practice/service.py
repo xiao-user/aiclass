@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import json
 import logging
-from collections import Counter
+import secrets
+from collections import Counter, OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -21,10 +22,25 @@ from ..protocol.practice import (
     CheckRequest,
     CheckResponse,
     KpStat,
+    NextProblem,
+    NextReason,
+    NextRequest,
+    NextResponse,
     PracticeSet,
     RecommendRequest,
 )
 from ..protocol.problem import Problem
+from .adaptive import (
+    POLICY_VERSION,
+    AdaptivePolicy,
+    Decision,
+    NextQuery,
+    SkillState,
+    group_key,
+    skills_of,
+)
+from .calibration import ItemDifficulty
+from .elo import Observation
 from .judge import accepts, answer_label, judge
 from .keys import answer_key
 from .policy import DEFAULT_SIZE, Graph, Item, Recommender, Student, stem_key
@@ -33,6 +49,8 @@ from .quality import PracticeQuality, ReportResult
 from .skill_tags import SkillTag, chapter_of
 
 log = logging.getLogger(__name__)
+
+SELECTION_MEMORY = 20_000  # 记住最近多少次选题（判分时校准难度用）
 
 
 def practice_kps(problem_kps: Sequence[str], tag: SkillTag | None, graph: Graph) -> tuple[str, ...]:
@@ -43,6 +61,14 @@ def practice_kps(problem_kps: Sequence[str], tag: SkillTag | None, graph: Graph)
         return kps
     chapters = (tag.chapter, *(chapter_of(u) for u in tag.uses))
     return tuple(dict.fromkeys(k for k in chapters if k in graph))
+
+
+def required_grade(kps: Sequence[str], tag: SkillTag | None, graph: Graph) -> int | None:
+    """解答要几年级（年级序号）：标签的 core、uses 所在章里年级最高的；没有标签按题库给的 kp。
+    推题时它不能高于学生的年级（policy._pick），免得要用二次函数的题出现在七年级的坐标系练习里。"""
+    chapters = [tag.chapter, *(chapter_of(u) for u in tag.uses)] if tag is not None else list(kps)
+    ranks = [graph.grade_rank(k) for k in chapters if k in graph]
+    return max(ranks) if ranks else None
 
 
 def practice_difficulty(entry: BankEntry) -> int:
@@ -130,6 +156,7 @@ class PracticeService:
                     core=tag.core if tag is not None and not mistagged else None,
                     uses=tag.uses if tag is not None and not mistagged else (),
                     mistagged=mistagged,
+                    required=required_grade(kps, tag, self._graph),
                 )
             )
         self._items = items  # 题库题：题库概况、翻页列表只用它们
@@ -160,9 +187,22 @@ class PracticeService:
                     uses=tuple(record.uses),
                     origin="ai",
                     family=record.template,
+                    required=required_grade(
+                        kps, SkillTag(record.skill, tuple(record.uses)), self._graph
+                    ),
                 )
             )
         self._recommender = Recommender(self._graph, [*items, *ai_items], self._blocked)
+        # 逐题推题（AI 精准学第一版，ai-protocol.md 4.11「逐题推题」）：题目分组、难度校准（从判分记录重放）、选题
+        self._calibration = ItemDifficulty()
+        self._calibration.replay(self._quality.responses(), self._item_meta)
+        groups = {
+            pid: group_key(e.problem.stem, (o.text for o in e.problem.options))
+            for pid, e in self._entries.items()
+        }
+        self._adaptive = AdaptivePolicy(self._graph, [*items, *ai_items], groups, self._calibration)
+        # 选题编号 -> (题号, 选题时的 θ̄)：判分时据此校准难度；只留最近的 SELECTION_MEMORY 个，重启就忘
+        self._selections: OrderedDict[str, tuple[str, float]] = OrderedDict()
 
     def __len__(self) -> int:
         """题库题的数量（不含题池里 AI 出的题）。"""
@@ -320,6 +360,121 @@ class PracticeService:
         }
         log.info("practice_gaps %s", json.dumps(record, ensure_ascii=False, separators=(",", ":")))
 
+    # ---- 逐题推题
+
+    def next(self, request: NextRequest) -> NextResponse:
+        """下一题，或者这一组该停了（ai-protocol.md 4.11「逐题推题」）。不调模型，每次记一行选题日志。"""
+        query = NextQuery(
+            grade=request.grade.value,
+            kp=request.kp,
+            skill=request.skill,
+            skills={
+                s.id: SkillState(
+                    s.theta, s.n, tuple(Observation(o.correct, o.heavy, o.days) for o in s.recent)
+                )
+                for s in request.skills
+            },
+            seen=frozenset(request.seen),
+            done=tuple(request.done),
+            size=request.size,
+            seed=request.seed,
+        )
+        decision = self._adaptive.next(query, self._quality.suspended)
+        response = self._next_response(request, decision)
+        self._quality.record_selection(
+            {
+                "t": self._now().isoformat(timespec="seconds"),
+                "sel": response.selection,
+                "policy": POLICY_VERSION,
+                "grade": request.grade.value,
+                "kp": request.kp,
+                "skill": request.skill,
+                "done": len(request.done),
+                "action": decision.action,
+                "stop": decision.stop,
+                "reason": decision.reason,
+                "chosen": decision.candidate.item.id if decision.candidate else None,
+                "prob": round(decision.probability, 4)
+                if decision.probability is not None
+                else None,
+                "cands": [
+                    {"id": c.item.id, "p": round(c.p, 3), "b": round(c.b, 3)}
+                    for c in decision.ranked
+                ],
+            }
+        )
+        return response
+
+    def supported_skills(self, grade: str) -> list[str]:
+        """这个年级能开逐题模式的细则（统计、测试用）。"""
+        return self._adaptive.supported(grade)
+
+    def _next_response(self, request: NextRequest, decision: Decision) -> NextResponse:
+        candidate = decision.candidate
+        if decision.action != "item" or candidate is None or decision.reason is None:
+            return NextResponse(action=decision.action, stop=decision.stop)
+        item = candidate.item
+        selection = f"s-{secrets.token_hex(8)}"
+        theta = round(candidate.theta, 4)  # 判分时按这个 θ̄ 校准、记进判分记录，重放得到同样的难度
+        self._selections[selection] = (item.id, theta)
+        while len(self._selections) > SELECTION_MEMORY:
+            self._selections.popitem(last=False)
+        return NextResponse(
+            action="item",
+            selection=selection,
+            problem=NextProblem(
+                id=item.id,
+                kp=self._kp(item.id),
+                focus_kp=request.kp,
+                difficulty=item.difficulty,
+                type=ProblemType(item.type),
+                figures=item.figures,
+                role="challenge" if decision.reason == "confirm" else "focus",
+                predicted=round(candidate.p, 3),
+                origin="ai" if item.origin == "ai" else None,
+                b=round(candidate.b, 3),
+                skills=list(skills_of(item)),
+            ),
+            reason=NextReason(code=decision.reason, kp=request.kp, skill=request.skill),
+        )
+
+    def _item_meta(self, problem_id: str) -> tuple[int, str] | None:
+        entry = self._entries.get(problem_id)
+        if entry is None:
+            return None
+        return self._difficulty.get(problem_id, 2), entry.problem.type.value
+
+    def _adaptive_check(
+        self, request: CheckRequest, problem_id: str, correct: bool
+    ) -> dict[str, object]:
+        """判分记录里逐题推题多记的字段；选题编号认得、没用提示、不太快、题没下架时顺带校准难度。"""
+        extra: dict[str, object] = {
+            key: value
+            for key, value in (
+                ("sel", request.selection),
+                ("hinted", request.hinted),
+                ("fast", request.fast),
+                ("first", request.first),
+                ("ms", request.duration_ms),
+            )
+            if value is not None
+        }
+        chosen = self._selections.get(request.selection) if request.selection else None
+        meta = self._item_meta(problem_id)
+        if (
+            chosen is None
+            or chosen[0] != problem_id
+            or meta is None
+            or request.hinted
+            or request.fast
+            or self._quality.is_suspended(problem_id)
+        ):
+            return extra
+        del self._selections[request.selection]  # 同一次选题只校准一次（判分重试不重复算）
+        self._calibration.update(problem_id, meta[0], meta[1], correct=correct, theta=chosen[1])
+        extra.update(cal=True, theta=chosen[1])
+        return extra
+
     # ---- 判分
 
     def check(self, request: CheckRequest) -> CheckResponse:
@@ -339,6 +494,7 @@ class PracticeService:
             predicted=request.predicted,
             choice=request.answer.value.strip() if is_choice else None,
             key=entry.reference.value if is_choice else None,
+            extra=self._adaptive_check(request, problem_id, correct),
         )
         return CheckResponse(
             correct=correct,

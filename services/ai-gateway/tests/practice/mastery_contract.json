@@ -372,5 +372,1292 @@
       "point": "grade9",
       "expected": -0.4
     }
-  ]
+  ],
+  "elo": {
+    "说明": "AI 精准学第一版的细则掌握度（Elo，docs/tech/adaptive-practice.md 12.2）：网关 practice/elo.py 和客户端 elo_model.dart 共用。由 tests/practice/make_mastery_contract.py 生成",
+    "constants": {
+      "guessChoice": 0.25,
+      "studentA": 1.0,
+      "studentC": 0.05,
+      "itemA": 0.8,
+      "itemC": 0.05,
+      "thetaLimit": 6.0,
+      "fastMs": 3000,
+      "fastCorrectWeight": 0.5,
+      "masteryTheta": 1.386294361,
+      "minObservations": 5,
+      "streak": 3,
+      "heavyCorrect": 2,
+      "recentLimit": 12,
+      "spinObservations": 10,
+      "spinWindowDays": 3.0,
+      "band": [
+        0.45,
+        0.9
+      ],
+      "target": 0.7
+    },
+    "predict": [
+      {
+        "theta": -2.0,
+        "b": -0.8,
+        "type": "choice",
+        "expected": 0.423606412
+      },
+      {
+        "theta": -2.0,
+        "b": -0.8,
+        "type": "fill",
+        "expected": 0.231475217
+      },
+      {
+        "theta": -2.0,
+        "b": -0.8,
+        "type": "solve",
+        "expected": 0.231475217
+      },
+      {
+        "theta": -2.0,
+        "b": 0.0,
+        "type": "choice",
+        "expected": 0.339402192
+      },
+      {
+        "theta": -2.0,
+        "b": 0.0,
+        "type": "fill",
+        "expected": 0.119202922
+      },
+      {
+        "theta": -2.0,
+        "b": 0.0,
+        "type": "solve",
+        "expected": 0.119202922
+      },
+      {
+        "theta": -2.0,
+        "b": 0.8,
+        "type": "choice",
+        "expected": 0.292993132
+      },
+      {
+        "theta": -2.0,
+        "b": 0.8,
+        "type": "fill",
+        "expected": 0.057324176
+      },
+      {
+        "theta": -2.0,
+        "b": 0.8,
+        "type": "solve",
+        "expected": 0.057324176
+      },
+      {
+        "theta": -2.0,
+        "b": 1.234,
+        "type": "choice",
+        "expected": 0.278429575
+      },
+      {
+        "theta": -2.0,
+        "b": 1.234,
+        "type": "fill",
+        "expected": 0.0379061
+      },
+      {
+        "theta": -2.0,
+        "b": 1.234,
+        "type": "solve",
+        "expected": 0.0379061
+      },
+      {
+        "theta": -0.4,
+        "b": -0.8,
+        "type": "choice",
+        "expected": 0.699015745
+      },
+      {
+        "theta": -0.4,
+        "b": -0.8,
+        "type": "fill",
+        "expected": 0.59868766
+      },
+      {
+        "theta": -0.4,
+        "b": -0.8,
+        "type": "solve",
+        "expected": 0.59868766
+      },
+      {
+        "theta": -0.4,
+        "b": 0.0,
+        "type": "choice",
+        "expected": 0.550984255
+      },
+      {
+        "theta": -0.4,
+        "b": 0.0,
+        "type": "fill",
+        "expected": 0.40131234
+      },
+      {
+        "theta": -0.4,
+        "b": 0.0,
+        "type": "solve",
+        "expected": 0.40131234
+      },
+      {
+        "theta": -0.4,
+        "b": 0.8,
+        "type": "choice",
+        "expected": 0.423606412
+      },
+      {
+        "theta": -0.4,
+        "b": 0.8,
+        "type": "fill",
+        "expected": 0.231475217
+      },
+      {
+        "theta": -0.4,
+        "b": 0.8,
+        "type": "solve",
+        "expected": 0.231475217
+      },
+      {
+        "theta": -0.4,
+        "b": 1.234,
+        "type": "choice",
+        "expected": 0.372462353
+      },
+      {
+        "theta": -0.4,
+        "b": 1.234,
+        "type": "fill",
+        "expected": 0.163283138
+      },
+      {
+        "theta": -0.4,
+        "b": 1.234,
+        "type": "solve",
+        "expected": 0.163283138
+      },
+      {
+        "theta": 0.0,
+        "b": -0.8,
+        "type": "choice",
+        "expected": 0.767480861
+      },
+      {
+        "theta": 0.0,
+        "b": -0.8,
+        "type": "fill",
+        "expected": 0.689974481
+      },
+      {
+        "theta": 0.0,
+        "b": -0.8,
+        "type": "solve",
+        "expected": 0.689974481
+      },
+      {
+        "theta": 0.0,
+        "b": 0.0,
+        "type": "choice",
+        "expected": 0.625
+      },
+      {
+        "theta": 0.0,
+        "b": 0.0,
+        "type": "fill",
+        "expected": 0.5
+      },
+      {
+        "theta": 0.0,
+        "b": 0.0,
+        "type": "solve",
+        "expected": 0.5
+      },
+      {
+        "theta": 0.0,
+        "b": 0.8,
+        "type": "choice",
+        "expected": 0.482519139
+      },
+      {
+        "theta": 0.0,
+        "b": 0.8,
+        "type": "fill",
+        "expected": 0.310025519
+      },
+      {
+        "theta": 0.0,
+        "b": 0.8,
+        "type": "solve",
+        "expected": 0.310025519
+      },
+      {
+        "theta": 0.0,
+        "b": 1.234,
+        "type": "choice",
+        "expected": 0.419111574
+      },
+      {
+        "theta": 0.0,
+        "b": 1.234,
+        "type": "fill",
+        "expected": 0.225482099
+      },
+      {
+        "theta": 0.0,
+        "b": 1.234,
+        "type": "solve",
+        "expected": 0.225482099
+      },
+      {
+        "theta": 0.8,
+        "b": -0.8,
+        "type": "choice",
+        "expected": 0.874013789
+      },
+      {
+        "theta": 0.8,
+        "b": -0.8,
+        "type": "fill",
+        "expected": 0.832018385
+      },
+      {
+        "theta": 0.8,
+        "b": -0.8,
+        "type": "solve",
+        "expected": 0.832018385
+      },
+      {
+        "theta": 0.8,
+        "b": 0.0,
+        "type": "choice",
+        "expected": 0.767480861
+      },
+      {
+        "theta": 0.8,
+        "b": 0.0,
+        "type": "fill",
+        "expected": 0.689974481
+      },
+      {
+        "theta": 0.8,
+        "b": 0.0,
+        "type": "solve",
+        "expected": 0.689974481
+      },
+      {
+        "theta": 0.8,
+        "b": 0.8,
+        "type": "choice",
+        "expected": 0.625
+      },
+      {
+        "theta": 0.8,
+        "b": 0.8,
+        "type": "fill",
+        "expected": 0.5
+      },
+      {
+        "theta": 0.8,
+        "b": 0.8,
+        "type": "solve",
+        "expected": 0.5
+      },
+      {
+        "theta": 0.8,
+        "b": 1.234,
+        "type": "choice",
+        "expected": 0.544878681
+      },
+      {
+        "theta": 0.8,
+        "b": 1.234,
+        "type": "fill",
+        "expected": 0.393171574
+      },
+      {
+        "theta": 0.8,
+        "b": 1.234,
+        "type": "solve",
+        "expected": 0.393171574
+      },
+      {
+        "theta": 1.5,
+        "b": -0.8,
+        "type": "choice",
+        "expected": 0.931657779
+      },
+      {
+        "theta": 1.5,
+        "b": -0.8,
+        "type": "fill",
+        "expected": 0.908877039
+      },
+      {
+        "theta": 1.5,
+        "b": -0.8,
+        "type": "solve",
+        "expected": 0.908877039
+      },
+      {
+        "theta": 1.5,
+        "b": 0.0,
+        "type": "choice",
+        "expected": 0.863180857
+      },
+      {
+        "theta": 1.5,
+        "b": 0.0,
+        "type": "fill",
+        "expected": 0.817574476
+      },
+      {
+        "theta": 1.5,
+        "b": 0.0,
+        "type": "solve",
+        "expected": 0.817574476
+      },
+      {
+        "theta": 1.5,
+        "b": 0.8,
+        "type": "choice",
+        "expected": 0.751140829
+      },
+      {
+        "theta": 1.5,
+        "b": 0.8,
+        "type": "fill",
+        "expected": 0.668187772
+      },
+      {
+        "theta": 1.5,
+        "b": 0.8,
+        "type": "solve",
+        "expected": 0.668187772
+      },
+      {
+        "theta": 1.5,
+        "b": 1.234,
+        "type": "choice",
+        "expected": 0.674582986
+      },
+      {
+        "theta": 1.5,
+        "b": 1.234,
+        "type": "fill",
+        "expected": 0.566110648
+      },
+      {
+        "theta": 1.5,
+        "b": 1.234,
+        "type": "solve",
+        "expected": 0.566110648
+      }
+    ],
+    "observe": [
+      {
+        "outcome": "independent",
+        "fast": false,
+        "expected": [
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "outcome": "independent",
+        "fast": true,
+        "expected": [
+          1.0,
+          0.5
+        ]
+      },
+      {
+        "outcome": "helped",
+        "fast": false,
+        "expected": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "outcome": "helped",
+        "fast": true,
+        "expected": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "outcome": "wrong",
+        "fast": false,
+        "expected": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "outcome": "wrong",
+        "fast": true,
+        "expected": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "outcome": "tutored",
+        "fast": false,
+        "expected": null
+      },
+      {
+        "outcome": "tutored",
+        "fast": true,
+        "expected": null
+      },
+      {
+        "outcome": "skipped",
+        "fast": false,
+        "expected": null
+      },
+      {
+        "outcome": "skipped",
+        "fast": true,
+        "expected": null
+      }
+    ],
+    "updateStudent": [
+      {
+        "theta": -0.4,
+        "n": 0.0,
+        "y": 1.0,
+        "p": 0.4,
+        "w": 1.0,
+        "expected": [
+          0.2,
+          1.0
+        ]
+      },
+      {
+        "theta": 0.5,
+        "n": 3.0,
+        "y": 0.0,
+        "p": 0.7,
+        "w": 1.0,
+        "expected": [
+          -0.108695652,
+          4.0
+        ]
+      },
+      {
+        "theta": 1.2,
+        "n": 10.0,
+        "y": 1.0,
+        "p": 0.9,
+        "w": 0.5,
+        "expected": [
+          1.233333333,
+          10.5
+        ]
+      },
+      {
+        "theta": 5.9,
+        "n": 100.0,
+        "y": 1.0,
+        "p": 0.01,
+        "w": 1.0,
+        "expected": [
+          6.0,
+          101.0
+        ]
+      },
+      {
+        "theta": -5.9,
+        "n": 0.0,
+        "y": 0.0,
+        "p": 0.99,
+        "w": 1.0,
+        "expected": [
+          -6.0,
+          1.0
+        ]
+      }
+    ],
+    "replay": {
+      "start": {
+        "a": -0.4,
+        "b": 0.8
+      },
+      "records": [
+        {
+          "skills": [
+            "a"
+          ],
+          "type": "fill",
+          "difficulty": 2,
+          "b": 0.0,
+          "outcome": "independent",
+          "fast": false,
+          "days": 4.0
+        },
+        {
+          "skills": [
+            "a",
+            "b"
+          ],
+          "type": "choice",
+          "difficulty": 1,
+          "b": -0.8,
+          "outcome": "wrong",
+          "fast": false,
+          "days": 3.5
+        },
+        {
+          "skills": [
+            "a"
+          ],
+          "type": "solve",
+          "difficulty": 3,
+          "b": 0.93,
+          "outcome": "helped",
+          "fast": false,
+          "days": 2.0
+        },
+        {
+          "skills": [
+            "b"
+          ],
+          "type": "fill",
+          "difficulty": 1,
+          "b": -0.8,
+          "outcome": "independent",
+          "fast": true,
+          "days": 1.0
+        },
+        {
+          "skills": [
+            "a"
+          ],
+          "type": "choice",
+          "difficulty": 2,
+          "b": 0.1,
+          "outcome": "tutored",
+          "fast": false,
+          "days": 1.0
+        },
+        {
+          "skills": [
+            "a",
+            "b"
+          ],
+          "type": "fill",
+          "difficulty": 2,
+          "b": 0.25,
+          "outcome": "independent",
+          "fast": false,
+          "days": 0.0
+        },
+        {
+          "skills": [
+            "a"
+          ],
+          "type": "fill",
+          "difficulty": 2,
+          "b": -0.31,
+          "outcome": "skipped",
+          "fast": false,
+          "days": 0.0
+        }
+      ],
+      "expected": {
+        "a": {
+          "theta": -0.205918328,
+          "n": 4.0,
+          "recent": [
+            {
+              "correct": true,
+              "heavy": true,
+              "days": 4.0
+            },
+            {
+              "correct": false,
+              "heavy": false,
+              "days": 3.5
+            },
+            {
+              "correct": false,
+              "heavy": true,
+              "days": 2.0
+            },
+            {
+              "correct": true,
+              "heavy": true,
+              "days": 0.0
+            }
+          ]
+        },
+        "b": {
+          "theta": 0.707640334,
+          "n": 2.5,
+          "recent": [
+            {
+              "correct": false,
+              "heavy": false,
+              "days": 3.5
+            },
+            {
+              "correct": true,
+              "heavy": true,
+              "days": 1.0
+            },
+            {
+              "correct": true,
+              "heavy": true,
+              "days": 0.0
+            }
+          ]
+        }
+      }
+    },
+    "mastered": [
+      {
+        "theta": 1.4,
+        "recent": [
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          }
+        ],
+        "expected": true
+      },
+      {
+        "theta": 1.38,
+        "recent": [
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          }
+        ],
+        "expected": false
+      },
+      {
+        "theta": 2.0,
+        "recent": [
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          }
+        ],
+        "expected": false
+      },
+      {
+        "theta": 2.0,
+        "recent": [
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          }
+        ],
+        "expected": false
+      },
+      {
+        "theta": 2.0,
+        "recent": [
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          }
+        ],
+        "expected": false
+      },
+      {
+        "theta": 2.0,
+        "recent": [
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          }
+        ],
+        "expected": true
+      },
+      {
+        "theta": 2.0,
+        "recent": [
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          },
+          {
+            "correct": true,
+            "heavy": false,
+            "days": 0.0
+          }
+        ],
+        "expected": false
+      }
+    ],
+    "spinning": [
+      {
+        "theta": 0.0,
+        "recent": [
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          }
+        ],
+        "expected": true
+      },
+      {
+        "theta": 0.0,
+        "recent": [
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          }
+        ],
+        "expected": false
+      },
+      {
+        "theta": 0.0,
+        "recent": [
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 4.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          }
+        ],
+        "expected": false
+      },
+      {
+        "theta": 0.0,
+        "recent": [
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.0
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 3.0
+          }
+        ],
+        "expected": true
+      },
+      {
+        "theta": 2.0,
+        "recent": [
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.5
+          }
+        ],
+        "expected": false
+      },
+      {
+        "theta": 1.0,
+        "recent": [
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": false,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.5
+          },
+          {
+            "correct": true,
+            "heavy": true,
+            "days": 0.5
+          }
+        ],
+        "expected": true
+      }
+    ]
+  }
 }

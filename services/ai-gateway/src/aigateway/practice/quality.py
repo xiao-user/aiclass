@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -102,8 +102,10 @@ class PracticeQuality:
         predicted: float | None,
         choice: str | None,
         key: str | None,
+        extra: Mapping[str, object] | None = None,
     ) -> None:
-        """记一次判分；AI 题的选择题顺带看"某个错的选项是不是被多数人选"。"""
+        """记一次判分；AI 题的选择题顺带看"某个错的选项是不是被多数人选"。
+        extra：逐题推题多记的字段（选题编号、提示、太快、第一次、用时、校准用的 θ̄，ai-protocol.md 4.11）。"""
         self._append(
             "responses.jsonl",
             {
@@ -113,6 +115,7 @@ class PracticeQuality:
                 "correct": correct,
                 "predicted": predicted,
                 "choice": choice,
+                **(extra or {}),
             },
         )
         if ai and choice is not None and key is not None:
@@ -127,6 +130,30 @@ class PracticeQuality:
         wrong = [(n, c) for c, n in self._choices[problem_id].items() if c != key.lower()]
         if wrong and max(wrong)[0] / total > DISTRACTOR_MAJORITY:
             self._suspend(problem_id, f"distractor {max(wrong)[1]} chosen by most")
+
+    # ---- 逐题推题
+
+    def record_selection(self, row: Mapping[str, object]) -> None:
+        """记一次选题（selections.jsonl，ai-protocol.md 4.11「逐题推题」）：不记令牌和个人信息。"""
+        self._append("selections.jsonl", dict(row))
+
+    def responses(self) -> Iterator[dict]:
+        """按顺序读回判分记录（重放题目难度的校准用）；读不了的行跳过。"""
+        if self._dir is None:
+            return
+        path = self._dir / "responses.jsonl"
+        try:
+            lines = path.read_text("utf-8").splitlines() if path.is_file() else []
+        except OSError as error:
+            log.warning("could not read %s: %s", path, error)
+            return
+        for line in lines:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict):
+                yield row
 
     # ---- 存取
 

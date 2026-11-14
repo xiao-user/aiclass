@@ -1,4 +1,5 @@
 import '../../../shared/domain/enums.dart';
+import 'elo_model.dart';
 import 'kp_graph.dart';
 import 'learning_repository.dart';
 import 'learning_snapshot.dart';
@@ -33,6 +34,20 @@ class LearningService {
   /// 最近做过的题号：推题时不重复。
   Future<Set<String>> seenProblemIds({int limit = 500}) =>
       _repository.recentProblemIds(limit: limit);
+
+  /// 细则的学情（AI 精准学第一版的逐题模式用）：由带细则标签的作答记录按时间重放（[EloModel.replay]），
+  /// 不另存一份。没练过的细则不在结果里，起点是年级先验（[skillPrior]）。
+  Future<Map<String, SkillState>> skillStates() async => EloModel.replay(
+    await _repository.skillRecords(),
+    prior: skillPrior,
+    now: _now(),
+  );
+
+  /// 没练过的细则从哪里起步：它所在章的年级先验（和章的掌握度同一个函数）。
+  double skillPrior(String skill) => model.prior(
+    student: grade,
+    point: graph.byId(skill.split('.').first)?.grade ?? grade,
+  );
 
   /// 同一道题在这段时间内只计一次证据：练习里答错了、马上让 AI 带着讲一遍，不能算两次。
   static const evidenceWindow = Duration(hours: 24);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/analytics/analytics.dart';
@@ -12,6 +14,7 @@ import '../../review/review.dart';
 import '../data/practice_providers.dart';
 import '../domain/practice_hint_rules.dart';
 import '../domain/practice_models.dart';
+import '../domain/practice_repository.dart';
 import '../domain/practice_session.dart';
 
 /// 一道题所处的阶段。
@@ -108,7 +111,8 @@ final class FlowActive extends PracticeFlow {
 
   Problem get problem => bodies[planned.id]!;
 
-  int get total => session.size;
+  /// 进度条画几格：逐题模式按这一组最多几题画，提前结束就停在那里。
+  int get total => session.total;
 
   bool get isLast => index + 1 >= total;
 
@@ -177,6 +181,15 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
 
   bool _busy = false;
 
+  /// 逐题模式（AI 精准学第一版）：下一步。答完一题就在后台取（连题目正文），点「继续」时接上。
+  /// 键是「这一组:已经答了几题」，换了组或又答了一题就作废。
+  Future<_Upcoming>? _upcoming;
+  String? _upcomingKey;
+
+  /// 逐题模式：选这道题时这个细则是不是第一次做（判分时告诉网关），按选题编号。只留最近几十个。
+  final _firstBySelection = <String, bool>{};
+  static const _firstMemory = 64;
+
   @override
   PracticeFlow build() => const FlowIdle();
 
@@ -206,6 +219,17 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       final service = await servicePromise;
       final snapshot = await service.snapshot();
       final answered = resume?.answers.length ?? 0;
+      // 逐题模式接着做：已有的题都答完了、下一题还没取到——先补问一次（adaptive-practice.md 12.4）
+      if (resume != null && plan.adaptive && answered >= plan.problems.length) {
+        analytics.track('practice_resume', {
+          'kind': plan.kind.name,
+          'size': plan.size,
+          'kp_count': plan.kpIds.length,
+          'predicted_success': plan.predictedSuccess,
+        });
+        await _extend(resume, const {});
+        return;
+      }
       final remaining = plan.problems.skip(answered).toList();
       final bodies = await repository.problems([
         for (final p in remaining) p.id,
@@ -347,6 +371,14 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     final planned = s.planned;
     final problem = s.problem;
     final draft = s.draft!;
+    // 逐题模式的题（有选题编号）：判分时多带提示、太快、第一次、用时（ai-protocol.md 4.11「逐题推题」）
+    final selection = planned.selection;
+    final answerMs = clock
+        .now()
+        .difference(s.shownAt)
+        .inMilliseconds
+        .clamp(0, _maxDurationMs);
+    final fast = selection != null && answerMs < EloModel.fastMs;
 
     state = s.copyWith(phase: QuestionPhase.checking, error: () => null);
     try {
@@ -357,7 +389,17 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
           planned.id,
           draft,
           predicted: planned.predicted,
+          context: selection == null
+              ? null
+              : CheckContext(
+                  selection: selection,
+                  hinted: s.hintLevel > 0,
+                  fast: fast,
+                  first: _firstBySelection[selection],
+                  durationMs: answerMs,
+                ),
         );
+        if (selection != null) _firstBySelection.remove(selection);
       } catch (error) {
         // 保留输入，学生可以再点一次「检查」
         if (_isCurrent(s)) {
@@ -426,6 +468,11 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
           evidenceKind: result.evidence
               ? EvidenceKind.objective
               : EvidenceKind.activityOnly,
+          // 逐题模式的题才有：细则的学情由这些记录重放出来（LearningService.skillStates）
+          skills: planned.skills,
+          itemB: planned.b,
+          selectionId: selection,
+          fast: fast,
         ),
       );
       analytics.track('practice_answer', {
@@ -443,6 +490,9 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
           check: () => result,
           error: () => null,
         );
+        if (session.plan.adaptive && !session.isComplete) {
+          _prefetchAfterCheck(session);
+        }
       }
     } finally {
       _busy = false;
@@ -600,18 +650,192 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
   }
 
   Future<void> _advance(FlowActive s) async {
-    if (s.session.isComplete) return _finish(s);
+    final session = s.session;
+    if (session.isComplete) {
+      return _finish(
+        session,
+        stop: session.plan.adaptive
+            ? session.stop ?? AdaptiveStopReason.size
+            : null,
+      );
+    }
+    // 逐题模式：这一组已有的题都答完了，接上下一题
+    if (session.answers.length >= session.plan.problems.length) {
+      return _extend(session, s.bodies);
+    }
     if (!ref.mounted) return;
     state = FlowActive(
-      session: s.session,
+      session: session,
       bodies: s.bodies,
-      index: s.session.answers.length,
+      index: session.answers.length,
       phase: QuestionPhase.answering,
       shownAt: ref.read(clockProvider).now(),
     );
   }
 
-  Future<void> _finish(FlowActive s) async {
+  /// 逐题模式（AI 精准学第一版）：按现在的学情问网关这个细则的下一题。
+  /// 「练这个细则」开始时（`startSkillPractice`）和这一组每答完一题都走这里。
+  Future<AdaptiveStep> nextAdaptive({
+    required String kp,
+    required String skill,
+    List<String> done = const [],
+    int size = AdaptiveQuery.defaultSize,
+  }) async {
+    final repository = ref.read(practiceRepositoryProvider);
+    final service = await ref.read(learningServiceProvider.future);
+    final skills = await service.skillStates();
+    final seen = await service.seenProblemIds(limit: AdaptiveQuery.maxSeen);
+    final step = await repository.nextProblem(
+      AdaptiveQuery(
+        grade: service.grade,
+        kp: kp,
+        skill: skill,
+        skills: skills,
+        seen: seen,
+        done: done,
+        size: size,
+      ),
+    );
+    final selection = step is AdaptiveItem ? step.problem.selection : null;
+    if (selection != null) {
+      _firstBySelection[selection] = (skills[skill]?.n ?? 0) == 0;
+      if (_firstBySelection.length > _firstMemory) {
+        _firstBySelection.remove(_firstBySelection.keys.first);
+      }
+    }
+    return step;
+  }
+
+  String _upcomingKeyOf(PracticeSession session) =>
+      '${session.id}:${session.answers.length}';
+
+  /// 逐题模式：开始在后台取这一组的下一步（已经在取就不重复取）。
+  void _prepareNext(PracticeSession session) {
+    final skill = session.plan.skill;
+    if (!session.plan.adaptive || skill == null || session.isComplete) return;
+    final key = _upcomingKeyOf(session);
+    if (_upcomingKey == key && _upcoming != null) return;
+    _upcomingKey = key;
+    _upcoming = _fetchUpcoming(session, skill);
+  }
+
+  Future<_Upcoming> _upcomingFor(PracticeSession session) {
+    _prepareNext(session);
+    final upcoming = _upcoming;
+    if (upcoming == null || _upcomingKey != _upcomingKeyOf(session)) {
+      return Future.value(const _UpcomingStop(AdaptiveStopReason.size));
+    }
+    return upcoming;
+  }
+
+  /// 判分以后马上取下一题。这一组该停了的话，反馈条上的按钮先换成「看小结」。
+  void _prefetchAfterCheck(PracticeSession session) {
+    final upcoming = _upcomingFor(session);
+    unawaited(
+      upcoming.then((next) {
+        if (next is! _UpcomingStop ||
+            next.reason == AdaptiveStopReason.offline ||
+            !ref.mounted) {
+          return;
+        }
+        final now = state;
+        if (now is! FlowActive ||
+            now.session.id != session.id ||
+            now.session.answers.length != session.answers.length ||
+            now.phase != QuestionPhase.feedback) {
+          return;
+        }
+        state = now.copyWith(session: now.session.copyWith(stop: next.reason));
+      }),
+    );
+  }
+
+  Future<_Upcoming> _fetchUpcoming(
+    PracticeSession session,
+    String skill,
+  ) async {
+    try {
+      final repository = ref.read(practiceRepositoryProvider);
+      final step = await nextAdaptive(
+        kp: session.plan.focusKp,
+        skill: skill,
+        done: [for (final p in session.plan.problems) p.id],
+        size: session.total,
+      );
+      switch (step) {
+        case AdaptiveItem(:final problem):
+          final bodies = await repository.problems([problem.id]);
+          final body = bodies.where((b) => b.id == problem.id).firstOrNull;
+          // 正文取不到（网关刚屏蔽了这道题之类）：和断网一样，这一组先到这里
+          return body == null
+              ? const _UpcomingStop(AdaptiveStopReason.offline)
+              : _UpcomingItem(problem, body);
+        case AdaptiveStopped(:final reason):
+          return _UpcomingStop(reason);
+        case AdaptiveUnsupported():
+          // 做到一半网关关了逐题模式，或者这个细则的题被下架到不够了
+          return const _UpcomingStop(AdaptiveStopReason.exhausted);
+      }
+    } on Object {
+      return const _UpcomingStop(AdaptiveStopReason.offline);
+    }
+  }
+
+  /// 逐题模式：接上下一题（判分之后已经在后台取了），或者结束这一组、记下原因。
+  /// 下一题没取到（断网）时再试一次，还不行就结束这一组，做过的题照常记。
+  Future<void> _extend(
+    PracticeSession session,
+    Map<String, Problem> bodies,
+  ) async {
+    if (session.isComplete) {
+      return _finish(session, stop: session.stop ?? AdaptiveStopReason.size);
+    }
+    final sessions = ref.read(practiceSessionRepositoryProvider);
+    final clock = ref.read(clockProvider);
+    var next = await _upcomingFor(session);
+    if (next case _UpcomingStop(reason: AdaptiveStopReason.offline)) {
+      _upcomingKey = null;
+      next = await _upcomingFor(session);
+    }
+    if (!_stillOn(session)) return;
+    switch (next) {
+      case _UpcomingStop(:final reason):
+        await _finish(session, stop: reason);
+      case _UpcomingItem(:final problem, :final body):
+        final plan = session.plan;
+        final extended = session.copyWith(
+          plan: plan.copyWith(
+            problems: [...plan.problems, problem],
+            skillMatched: plan.skillMatched + 1,
+          ),
+        );
+        // 先存：杀进程以后接着做，从这道题开始
+        await sessions.save(extended);
+        if (!_stillOn(session)) return;
+        state = FlowActive(
+          session: extended,
+          bodies: {...bodies, problem.id: body},
+          index: extended.answers.length,
+          phase: QuestionPhase.answering,
+          shownAt: clock.now(),
+        );
+    }
+  }
+
+  /// await 回来以后状态还停在这一组上（接着做时是加载中，做题时是这一组）。
+  bool _stillOn(PracticeSession session) {
+    if (!ref.mounted) return false;
+    return switch (state) {
+      FlowActive(session: final current) => current.id == session.id,
+      FlowLoading(:final plan) => plan.id == session.plan.id,
+      _ => false,
+    };
+  }
+
+  Future<void> _finish(
+    PracticeSession current, {
+    AdaptiveStopReason? stop,
+  }) async {
     final sessions = ref.read(practiceSessionRepositoryProvider);
     final servicePromise = ref.read(learningServiceProvider.future);
     final analytics = ref.read(analyticsProvider);
@@ -621,13 +845,13 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     final service = await servicePromise;
     final after = await service.snapshot();
     final before = LearningSnapshot(
-      mastery: {for (final m in s.session.before) m.kpId: m},
+      mastery: {for (final m in current.before) m.kpId: m},
       graph: service.graph,
       grade: service.grade,
-      now: s.session.startedAt,
+      now: current.startedAt,
       model: service.model,
     );
-    final answers = s.session.answers;
+    final answers = current.answers;
     final changes = after.changesSince(before, [
       for (final a in answers)
         if (a.outcome.counts) ...a.kpIds,
@@ -648,7 +872,10 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       }
     }
 
-    final session = s.session.copyWith(finishedAt: now);
+    final session = current.copyWith(
+      finishedAt: now,
+      stop: stop ?? current.stop,
+    );
     // 今天做完的第几组：存盘的，中途退出 App 也接着数，做到第 3 组提醒休息
     final setsToday = (await dailyCounts.countSet()).sets;
     await sessions.clear();
@@ -656,6 +883,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       'correct': session.correct,
       'independent': session.independent,
       'duration_s': session.duration.inSeconds,
+      'stop': ?session.stop?.wire,
     });
     if (!ref.mounted) return;
     state = FlowDone(
@@ -737,4 +965,22 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         if (line.trim().isNotEmpty) line.trim(),
     ].take(6).toList();
   }
+}
+
+/// 逐题模式的下一步：下一题（连正文），或者这一组该停了。
+sealed class _Upcoming {
+  const _Upcoming();
+}
+
+final class _UpcomingItem extends _Upcoming {
+  const _UpcomingItem(this.problem, this.body);
+
+  final PlannedProblem problem;
+  final Problem body;
+}
+
+final class _UpcomingStop extends _Upcoming {
+  const _UpcomingStop(this.reason);
+
+  final AdaptiveStopReason reason;
 }

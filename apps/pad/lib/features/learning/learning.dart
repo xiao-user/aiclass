@@ -3,6 +3,7 @@
 library;
 
 export 'data/learning_providers.dart';
+export 'domain/elo_model.dart';
 export 'domain/graph_layout.dart';
 export 'domain/kp_graph.dart';
 export 'domain/kp_mastery.dart';

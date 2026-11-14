@@ -1,4 +1,4 @@
-"""练习接口：推题、取题、判分、提示（ai-protocol.md 4.11）。正式环境可用；题目和提示的响应里没有答案和解析。"""
+"""练习接口：推题（含逐题推题）、取题、判分、提示（ai-protocol.md 4.11）。正式环境可用；题目和提示的响应里没有答案和解析。"""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from ..protocol.practice import (
     CheckRequest,
     HintRequest,
     KpStatsResponse,
+    NextRequest,
     ProblemListResponse,
     ProblemsRequest,
     ProblemsResponse,
@@ -60,6 +61,14 @@ async def get_problems(body: ProblemsRequest, container: ContainerDep) -> dict:
 @router.post("/recommend")
 async def recommend(body: RecommendRequest, container: ContainerDep) -> dict:
     return RecommendResponse(sets=container.practice.recommend(body)).to_wire()
+
+
+@router.post("/next")
+async def next_problem(body: NextRequest, container: ContainerDep) -> dict:
+    """逐题推题（ai-protocol.md 4.11「逐题推题」）：只有 PRACTICE_POLICY=v2 才开。"""
+    if container.settings.practice_policy != "v2":
+        raise ApiError(404, "not_found", "adaptive practice is off")
+    return container.practice.next(body).to_wire()
 
 
 @router.post("/check")

@@ -11,6 +11,25 @@ enum PracticeSetKind { mixed, challenge, chapter, diagnostic }
 /// 一道题在一组里的角色：为什么放这道。
 enum PlanRole { focus, prerequisite, probe, review, challenge }
 
+/// 逐题模式的一组为什么结束（`POST /v1/practice/next` 的 `stop`；[offline] 是下一题取不到）。
+enum AdaptiveStopReason {
+  mastered('mastered'),
+  spinning('spinning'),
+  tooHard('too_hard'),
+  exhausted('exhausted'),
+  size('size'),
+  offline('offline');
+
+  const AdaptiveStopReason(this.wire);
+
+  final String wire;
+
+  static AdaptiveStopReason fromWire(String? value) => values.firstWhere(
+    (r) => r.wire == value,
+    orElse: () => AdaptiveStopReason.size,
+  );
+}
+
 /// 推荐理由的代码。网关只给代码，客户端翻译成人话（`labels.dart`）。
 enum ReasonCode {
   weak,
@@ -20,6 +39,9 @@ enum ReasonCode {
   challenge,
   diagnostic,
   skill,
+
+  /// 逐题模式：这个细则剩下的题对他都太容易了，出最难的一道确认一下。
+  confirm,
 
   /// 上次讲题确认的误解（客户端按错题里的 `focusSkill` 加的一组；网关不下发这个代码）。
   diagnosis,
@@ -72,6 +94,12 @@ abstract class PlannedProblem with _$PlannedProblem {
     @JsonKey(unknownEnumValue: ProblemOrigin.bank)
     @Default(ProblemOrigin.bank)
     ProblemOrigin origin,
+
+    /// 逐题模式（`POST /v1/practice/next`）才有：网关估的题目难度（Elo 的 b）、这道题标签的细则、
+    /// 这次选题的编号（判分时带回去）。
+    double? b,
+    @Default(<String>[]) List<String> skills,
+    String? selection,
   }) = _PlannedProblem;
 
   factory PlannedProblem.fromJson(Map<String, dynamic> json) =>
@@ -95,6 +123,10 @@ abstract class PracticeSetPlan with _$PracticeSetPlan {
     /// 「练这个细则」的组：细则的 id，和这一组前面有几题标着它；别的组（和找不到标着它的题时）是 null 和 0。
     String? skill,
     @Default(0) int skillMatched,
+
+    /// 逐题模式（AI 精准学第一版）：题是一道一道加进来的，[limit] 是这一组最多几题。
+    @Default(false) bool adaptive,
+    int? limit,
   }) = _PracticeSetPlan;
 
   factory PracticeSetPlan.fromJson(Map<String, dynamic> json) =>

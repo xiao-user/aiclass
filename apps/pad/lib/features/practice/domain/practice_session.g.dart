@@ -62,6 +62,7 @@ _PracticeSession _$PracticeSessionFromJson(Map<String, dynamic> json) =>
       finishedAt: json['finishedAt'] == null
           ? null
           : DateTime.parse(json['finishedAt'] as String),
+      stop: $enumDecodeNullable(_$AdaptiveStopReasonEnumMap, json['stop']),
     );
 
 Map<String, dynamic> _$PracticeSessionToJson(_PracticeSession instance) =>
@@ -72,4 +73,14 @@ Map<String, dynamic> _$PracticeSessionToJson(_PracticeSession instance) =>
       'answers': instance.answers.map((e) => e.toJson()).toList(),
       'before': instance.before.map((e) => e.toJson()).toList(),
       'finishedAt': ?instance.finishedAt?.toIso8601String(),
+      'stop': ?_$AdaptiveStopReasonEnumMap[instance.stop],
     };
+
+const _$AdaptiveStopReasonEnumMap = {
+  AdaptiveStopReason.mastered: 'mastered',
+  AdaptiveStopReason.spinning: 'spinning',
+  AdaptiveStopReason.tooHard: 'tooHard',
+  AdaptiveStopReason.exhausted: 'exhausted',
+  AdaptiveStopReason.size: 'size',
+  AdaptiveStopReason.offline: 'offline',
+};

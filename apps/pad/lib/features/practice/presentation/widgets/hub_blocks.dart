@@ -39,7 +39,7 @@ class NextStepBlock extends ConsumerWidget {
         final title = nameOf(session.plan.focusKp);
         final progress = l10n.practiceResumeProgress(
           session.answers.length,
-          session.size,
+          session.total,
         );
         return HubHeroBlock(
           art: const HubIllustration(asset: HubAssets.practice),

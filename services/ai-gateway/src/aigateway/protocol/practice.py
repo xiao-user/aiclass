@@ -114,6 +114,13 @@ class CheckRequest(Wire):
     answer: Answer
     # 选这道题时的预计答对率（客户端推荐里就有）：网关用来按作答校准难度，可省
     predicted: float | None = Field(default=None, ge=0, le=1)
+    # 逐题推题（ai-protocol.md 4.11「逐题推题」）：选题编号、作答前用了提示、3 秒内交的、这个学生第一次做这个细则、用时。
+    # 都可省，都记进判分记录；带了网关认得的选题编号、没用提示、不太快的作答用来校准题目难度
+    selection: str | None = Field(default=None, max_length=40)
+    hinted: bool | None = None
+    fast: bool | None = None
+    first: bool | None = None
+    duration_ms: int | None = Field(default=None, ge=0, le=3_600_000)
 
 
 class CheckResponse(Wire):
@@ -125,6 +132,59 @@ class CheckResponse(Wire):
     # False：这道题已下架（举报、作答数据异常），这次作答不计学情；客户端记成只记活动
     evidence: bool = True
     origin: Literal["bank", "ai"] | None = None
+
+
+# ---------------------------------------------------------------- 逐题推题（AI 精准学第一版，4.11「逐题推题」）
+
+
+class Observation(Wire):
+    """细则上的一次观测：做没做对、是不是够分量的题（填空 / 解答或难度 ≥ 2）、距今几天。"""
+
+    correct: bool
+    heavy: bool = False
+    days: float = Field(default=0, ge=0, le=3650)
+
+
+class SkillStateIn(Wire):
+    """一个细则的学情（Elo）：能力值、更新过几次、最近的观测（旧的在前，最多 12 次）。"""
+
+    id: str = Field(max_length=80)
+    theta: float = Field(ge=-6, le=6)
+    n: float = Field(ge=0, le=10_000)
+    recent: list[Observation] = Field(default_factory=list, max_length=12)
+
+
+class NextRequest(Wire):
+    grade: Grade
+    kp: str = Field(max_length=64)
+    skill: str = Field(max_length=80)
+    skills: list[SkillStateIn] = Field(default_factory=list, max_length=200)
+    seen: list[str] = Field(default_factory=list, max_length=3000)
+    done: list[str] = Field(default_factory=list, max_length=12)
+    size: int = Field(default=6, ge=3, le=12)
+    seed: int = Field(default=0, ge=0)
+
+
+class NextProblem(PlannedProblem):
+    b: float  # 网关现在估的题目难度：客户端存进作答记录，更新掌握度时用
+    skills: list[str]  # 这道题标签的 core 和 uses
+
+
+class NextReason(Wire):
+    code: Literal["skill", "confirm"]
+    kp: str
+    skill: str
+
+
+StopReason = Literal["mastered", "spinning", "too_hard", "exhausted", "size"]
+
+
+class NextResponse(Wire):
+    action: Literal["item", "stop", "unsupported"]
+    selection: str | None = None
+    problem: NextProblem | None = None
+    reason: NextReason | None = None
+    stop: StopReason | None = None
 
 
 ReportReason = Literal["wrong_answer", "unclear", "display", "other"]

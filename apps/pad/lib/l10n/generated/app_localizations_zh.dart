@@ -1703,6 +1703,26 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String planReasonConfirm(String skill) {
+    return '「$skill」剩下的题对你都不难了，做一道难的确认一下';
+  }
+
+  @override
+  String get practiceStopMastered => '这个细则有把握了，这一组提前结束';
+
+  @override
+  String get practiceStopSpinning => '这个细则练了不少还没上去，先看看讲解，过几天再练';
+
+  @override
+  String get practiceStopTooHard => '剩下的题对你还偏难，先看看讲解再练';
+
+  @override
+  String get practiceStopExhausted => '这个细则的题都做过了';
+
+  @override
+  String get practiceStopOffline => '下一题没取到，这一组先到这里';
+
+  @override
   String planReasonDiagnosis(String text) {
     return '上次讲题发现：$text';
   }

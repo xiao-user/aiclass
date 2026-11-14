@@ -482,4 +482,71 @@ void main() {
       expect(await service.seenProblemIds(), isEmpty);
     });
   });
+
+  group('细则学情（AI 精准学第一版的逐题模式）', () {
+    PracticeRecord skillAnswer(
+      String problemId,
+      PracticeOutcome outcome, {
+      List<String> skills = const ['C.s1'],
+      double? itemB,
+      ProblemType type = ProblemType.fill,
+      DateTime? at,
+    }) => answer(
+      ['C'],
+      outcome,
+      problemId: problemId,
+      type: type,
+      at: at,
+    ).copyWith(skills: skills, itemB: itemB);
+
+    test('由带细则的作答记录重放出来，和 EloModel.replay 一样；不另存一份', () async {
+      final first = skillAnswer(
+        'p-1',
+        PracticeOutcome.independent,
+        itemB: 0.3,
+        at: now.subtract(const Duration(hours: 2)),
+      );
+      // 同一道题 24 小时内第二次：证据不生效，也不进细则学情
+      final again = skillAnswer(
+        'p-1',
+        PracticeOutcome.wrong,
+        at: now.subtract(const Duration(hours: 1)),
+      );
+      final plain = answer(['C'], PracticeOutcome.wrong, problemId: 'p-2');
+      final tutored = skillAnswer('p-3', PracticeOutcome.tutored);
+      final second = skillAnswer(
+        'p-4',
+        PracticeOutcome.helped,
+        skills: const ['C.s1', 'D.s2'],
+        type: ProblemType.choice,
+      );
+      for (final r in [first, again, plain, tutored, second]) {
+        await service.record(r);
+      }
+
+      final states = await service.skillStates();
+      final expected = EloModel.replay(
+        [first, second],
+        prior: service.skillPrior,
+        now: now,
+      );
+      expect(states.keys.toSet(), {'C.s1', 'D.s2'});
+      for (final skill in expected.keys) {
+        expect(states[skill]!.theta, closeTo(expected[skill]!.theta, 1e-12));
+        expect(states[skill]!.n, expected[skill]!.n);
+        expect(states[skill]!.recent, expected[skill]!.recent);
+      }
+      // 第一次独立做对往上走；第二次用了提示再做对，按没做对算
+      expect(states['C.s1']!.recent.map((o) => o.correct), [true, false]);
+      expect(states['C.s1']!.recent.first.days, closeTo(2 / 24, 1e-9));
+    });
+
+    test('没练过的细则从它所在章的年级先验起步', () {
+      // 八年级学生：七年级的章 0.8、八年级的 -0.4、九年级的 -1.6；不认识的章按本年级
+      expect(service.skillPrior('B.x'), 0.8);
+      expect(service.skillPrior('C.x'), -0.4);
+      expect(service.skillPrior('E.x'), -1.6);
+      expect(service.skillPrior('unknown.x'), -0.4);
+    });
+  });
 }

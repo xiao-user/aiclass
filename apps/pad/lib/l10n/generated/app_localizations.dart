@@ -3213,6 +3213,42 @@ abstract class AppLocalizations {
   /// **'专门练「{skill}」，它在「{kp}」这一章'**
   String planReasonSkill(String skill, String kp);
 
+  /// No description provided for @planReasonConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{skill}」剩下的题对你都不难了，做一道难的确认一下'**
+  String planReasonConfirm(String skill);
+
+  /// No description provided for @practiceStopMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个细则有把握了，这一组提前结束'**
+  String get practiceStopMastered;
+
+  /// No description provided for @practiceStopSpinning.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个细则练了不少还没上去，先看看讲解，过几天再练'**
+  String get practiceStopSpinning;
+
+  /// No description provided for @practiceStopTooHard.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩下的题对你还偏难，先看看讲解再练'**
+  String get practiceStopTooHard;
+
+  /// No description provided for @practiceStopExhausted.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个细则的题都做过了'**
+  String get practiceStopExhausted;
+
+  /// No description provided for @practiceStopOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一题没取到，这一组先到这里'**
+  String get practiceStopOffline;
+
   /// No description provided for @planReasonDiagnosis.
   ///
   /// In zh, this message translates to:

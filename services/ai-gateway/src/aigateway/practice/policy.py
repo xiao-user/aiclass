@@ -80,6 +80,8 @@ class Item:
     # "ai"：题池里 AI 出的、核验过的题（pool.py）。同一难度档题库的题先用；family 是出它的模板，一组里同一个模板最多两道
     origin: str = "bank"
     family: str | None = None
+    # 解答要几年级（年级序号，GRADE_RANK）：用到的细则所在章里年级最高的；None 是不知道，不限
+    required: int | None = None
 
 
 @dataclass(frozen=True)
@@ -304,6 +306,9 @@ class Recommender:
         """
         if count <= 0:
             return []
+        # 不推超出年级的题：解答要几年级不能高于学生的年级；练某一章时取学生年级和这一章年级里高的那个
+        # （自己点开高年级的章预习照常有题，docs/tech/ai-item-generation.md 1.9）
+        ceiling = max(view.grade_rank, self.graph.grade_rank(kp))
         target = view.theta(kp) - TARGET_LOGIT + offset
         if difficulty is not None:
             target = DIFFICULTY_B[difficulty]
@@ -313,7 +318,10 @@ class Recommender:
             rows = [
                 it
                 for it in tier
-                if it.id not in view.student.seen and it.id not in avoid and it.id not in layer
+                if it.id not in view.student.seen
+                and it.id not in avoid
+                and it.id not in layer
+                and (it.required is None or it.required <= ceiling)
             ]
             rng.shuffle(rows)  # 同样"合适"的题随机排，换一组（换种子）就换一批
             # 同一难度档题库的题排在 AI 题前面：AI 题只在这一档的题库题用完时才出现

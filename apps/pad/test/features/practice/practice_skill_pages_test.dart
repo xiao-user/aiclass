@@ -1,10 +1,12 @@
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/analytics/analytics.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
+import 'package:aiclass_pad/features/graph/presentation/graph_selection.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/skill_list.dart';
 import 'package:aiclass_pad/features/practice/data/mock/mock_practice_bank.dart';
 import 'package:aiclass_pad/features/practice/data/mock/mock_practice_repository.dart';
 import 'package:aiclass_pad/features/practice/data/practice_providers.dart';
+import 'package:aiclass_pad/features/practice/domain/practice_models.dart';
 import 'package:aiclass_pad/features/practice/presentation/practice_flow_controller.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/widgets/problem_view.dart';
@@ -323,6 +325,92 @@ void main() {
       await finishSet(h);
       expect(find.text('这一组 2 题直接练「绝对值」，其余是这一章的题'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await h.finish();
+    });
+  });
+
+  group('逐题模式（AI 精准学第一版，编译参数 ADAPTIVE_PRACTICE）', () {
+    const stopLines = {
+      AdaptiveStopReason.mastered: '这个细则有把握了，这一组提前结束',
+      AdaptiveStopReason.spinning: '这个细则练了不少还没上去，先看看讲解，过几天再练',
+      AdaptiveStopReason.tooHard: '剩下的题对你还偏难，先看看讲解再练',
+      AdaptiveStopReason.exhausted: '这个细则的题都做过了',
+      AdaptiveStopReason.offline: '下一题没取到，这一组先到这里',
+    };
+
+    testWidgets('开着：「练这个细则」一道一道推，做完小结说为什么结束', (tester) async {
+      final h = await startOnGraph(
+        tester,
+        overrides: [adaptivePracticeProvider.overrideWithValue(true)],
+      );
+      // 这个细则不在默认显示的那一章：直接选中它，详情面板照样出来
+      h.container
+          .read(graphSelectionProvider.notifier)
+          .select('m7a-linear-eq.solve-basic');
+      await h.settle(24);
+      await tester.ensureVisible(find.text('练这个细则'));
+      await h.settle(8);
+      await tester.tap(find.text('练这个细则'));
+      await h.settle(30);
+
+      final flow = active(h);
+      expect(flow.session.plan.adaptive, isTrue);
+      expect(flow.session.plan.skill, 'm7a-linear-eq.solve-basic');
+      expect(flow.session.plan.problems, hasLength(1));
+      expect(flow.total, 6, reason: '进度条按这一组最多几题画');
+      expect(flow.planned.selection, isNotNull);
+      expect(find.text('练：解简单的一元一次方程'), findsOneWidget);
+      expect(analytics.of('skill_practice_start'), [
+        {
+          'skill_id': 'm7a-linear-eq.solve-basic',
+          'matched': 1,
+          'adaptive': true,
+        },
+      ]);
+
+      // 一直做到小结：题是一道一道接上来的
+      var answered = 0;
+      while (h.container.read(practiceFlowProvider) is FlowActive) {
+        expect(active(h).index, answered);
+        await answer(h);
+        answered++;
+        final summary = find.text('看小结');
+        final next = summary.evaluate().isNotEmpty ? summary : find.text('继续');
+        await tester.ensureVisible(next);
+        await tester.tap(next);
+        await h.settle(30);
+        expect(answered, lessThanOrEqualTo(6));
+      }
+      await h.settle(30);
+      final result =
+          (h.container.read(practiceFlowProvider) as FlowDone).result;
+      expect(answered, greaterThan(1));
+      expect(result.session.size, answered);
+      expect(result.stop, isNotNull);
+      final line = stopLines[result.stop];
+      if (line != null) expect(find.text(line), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await h.finish();
+    });
+
+    testWidgets('开着但这个细则的题不够：照旧推一组', (tester) async {
+      final h = await startOnGraph(
+        tester,
+        overrides: [adaptivePracticeProvider.overrideWithValue(true)],
+      );
+      await openSkill(h, '相反数');
+      await tester.ensureVisible(find.text('练这个细则'));
+      await h.settle(8);
+      await tester.tap(find.text('练这个细则'));
+      await h.settle(30);
+
+      final flow = active(h);
+      expect(flow.session.plan.adaptive, isFalse);
+      expect(flow.session.plan.skill, 'm7a-rational.opposite-number');
+      expect(flow.planned.id, 'mock-rat-2');
+      expect(analytics.of('skill_practice_start'), [
+        {'skill_id': 'm7a-rational.opposite-number', 'matched': 1},
+      ]);
       await h.finish();
     });
   });

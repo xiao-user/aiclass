@@ -109,7 +109,12 @@ class _OfflineHints implements PracticeRepository {
     String problemId,
     PlayerAnswer answer, {
     double? predicted,
-  }) => inner.check(problemId, answer, predicted: predicted);
+    CheckContext? context,
+  }) => inner.check(problemId, answer, predicted: predicted, context: context);
+
+  @override
+  Future<AdaptiveStep> nextProblem(AdaptiveQuery query) =>
+      inner.nextProblem(query);
 
   @override
   Future<void> report(String problemId, ProblemReportReason reason) =>

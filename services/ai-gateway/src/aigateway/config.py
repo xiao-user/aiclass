@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     # 每个客户端每天最多举报几道题（POST /v1/practice/report，ai-protocol.md 4.11）；0 = 不限
     practice_daily_report_cap: int = 20
     practice_hint_timeout_s: float = 8.0
+    # 推题策略：v1 一组开头排好（recommend）；v2 再打开逐题推题（POST /v1/practice/next，AI 精准学第一版，
+    # docs/tech/adaptive-practice.md 第 12 节）。v1 时 next 返回 404，客户端照旧用 recommend
+    practice_policy: Literal["v1", "v2"] = "v1"
     # 每日 token 预算（提示 + 输出，按服务器本地时间的自然日算），超了拒绝新的识题和讲题。0 表示不限
     daily_token_budget: int = 0
     daily_token_budget_per_client: int = 0

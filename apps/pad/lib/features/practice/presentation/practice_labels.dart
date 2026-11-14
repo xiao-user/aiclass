@@ -14,6 +14,16 @@ extension PracticeLabels on AppLocalizations {
         ProblemReportReason.other => practiceReportOther,
       };
 
+  /// 逐题模式的一组为什么提前结束（结果页）；做满了是 null，不用说。
+  String? practiceStopLabel(AdaptiveStopReason? reason) => switch (reason) {
+    null || AdaptiveStopReason.size => null,
+    AdaptiveStopReason.mastered => practiceStopMastered,
+    AdaptiveStopReason.spinning => practiceStopSpinning,
+    AdaptiveStopReason.tooHard => practiceStopTooHard,
+    AdaptiveStopReason.exhausted => practiceStopExhausted,
+    AdaptiveStopReason.offline => practiceStopOffline,
+  };
+
   String practiceKindLabel(PracticeSetKind kind) => switch (kind) {
     PracticeSetKind.mixed => practiceKindMixed,
     PracticeSetKind.challenge => practiceKindChallenge,
@@ -55,6 +65,7 @@ extension PracticeLabels on AppLocalizations {
             : planReasonChallenge(kp, reason.mastery!),
       ReasonCode.diagnostic => planReasonDiagnostic,
       ReasonCode.skill => planReasonSkill(skill, kp),
+      ReasonCode.confirm => planReasonConfirm(skill),
       ReasonCode.diagnosis => planReasonDiagnosis(reason.text ?? ''),
     };
   }

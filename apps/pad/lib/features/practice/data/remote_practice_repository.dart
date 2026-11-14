@@ -97,6 +97,7 @@ class RemotePracticeRepository implements PracticeRepository {
     String problemId,
     PlayerAnswer answer, {
     double? predicted,
+    CheckContext? context,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -105,11 +106,30 @@ class RemotePracticeRepository implements PracticeRepository {
           'problemId': problemId,
           'answer': answer.toJson(),
           'predicted': ?predicted,
+          ...?context?.toJson(),
         },
       );
       return CheckResult.fromJson(response.data!);
     } catch (error) {
       throw AppException.from(error);
+    }
+  }
+
+  @override
+  Future<AdaptiveStep> nextProblem(AdaptiveQuery query) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/v1/practice/next',
+        data: query.toJson(),
+      );
+      return adaptiveStepFromJson(response.data ?? const {});
+    } catch (error) {
+      final failure = AppException.from(error);
+      // 网关没开逐题推题（PRACTICE_POLICY=v1）：照旧用 recommend
+      if (failure is ServerException && failure.statusCode == 404) {
+        return const AdaptiveUnsupported();
+      }
+      throw failure;
     }
   }
 

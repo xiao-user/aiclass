@@ -340,6 +340,7 @@ class MockPracticeRepository implements PracticeRepository {
     String problemId,
     PlayerAnswer answer, {
     double? predicted,
+    CheckContext? context,
   }) async {
     await _wait();
     final e = _byId(problemId);
@@ -363,6 +364,118 @@ class MockPracticeRepository implements PracticeRepository {
       difficulty: e.difficulty,
       origin: e.origin,
     );
+  }
+
+  /// 模拟版的逐题推题：和网关同样的规则（docs/tech/adaptive-practice.md 12.3），只是"细则够不够"的门槛
+  /// 按模拟题库的规模降到 [adaptiveMinProblems] 道（模拟题库每道题自成一组），题目难度不校准、按难度档。
+  static const adaptiveMinProblems = 4;
+
+  @override
+  Future<AdaptiveStep> nextProblem(AdaptiveQuery query) async {
+    await _wait();
+    final skill = query.skill;
+    final all = [..._bank, ..._pool];
+    final rows = [
+      for (final e in all)
+        if (e.skill == skill) e,
+      for (final e in all)
+        if (e.skill != skill && e.uses.contains(skill)) e,
+    ];
+    if (!skill.startsWith('${query.kp}.') ||
+        rows.length < adaptiveMinProblems) {
+      return const AdaptiveUnsupported();
+    }
+    double theta(String s) =>
+        query.skills[s]?.theta ??
+        _model.prior(
+          student: query.grade,
+          point: mockBankGrades[s.split('.').first] ?? query.grade,
+        );
+    final state = query.skills[skill];
+    final own = state?.theta ?? theta(skill);
+    final recent = state?.recent ?? const <SkillObservation>[];
+    if (query.done.length >= query.size) {
+      return const AdaptiveStopped(AdaptiveStopReason.size);
+    }
+    if (EloModel.mastered(own, recent)) {
+      return const AdaptiveStopped(AdaptiveStopReason.mastered);
+    }
+    if (EloModel.spinning(own, recent)) {
+      return const AdaptiveStopped(AdaptiveStopReason.spinning);
+    }
+    final seen = {...query.seen, ...query.done};
+    final candidates = <_Candidate>[];
+    for (final e in rows) {
+      if (seen.contains(e.id)) continue;
+      final skills = {?e.skill, ...e.uses}.toList();
+      final mean =
+          skills.fold<double>(0, (sum, s) => sum + theta(s)) / skills.length;
+      final b = MasteryModel.difficultyB[e.difficulty] ?? 0.0;
+      candidates.add(
+        _Candidate(e, EloModel.predict(mean, b, e.type), b, skills),
+      );
+    }
+    if (candidates.isEmpty) {
+      return const AdaptiveStopped(AdaptiveStopReason.exhausted);
+    }
+    PlannedProblem planned(_Candidate c, PlanRole role) => PlannedProblem(
+      id: c.entry.id,
+      kpIds: [c.entry.kp],
+      focusKp: query.kp,
+      difficulty: c.entry.difficulty,
+      type: c.entry.type,
+      role: role,
+      predicted: (c.p * 1000).round() / 1000,
+      origin: c.entry.origin,
+      b: c.b,
+      skills: c.skills,
+      selection: 'mock-sel-${c.entry.id}-${query.done.length}',
+    );
+    final fitting = [
+      for (final c in candidates)
+        if (c.p >= EloModel.bandLow && c.p <= EloModel.bandHigh) c,
+    ]..sort((a, b) => _compare(b.score, a.score, a.entry.id, b.entry.id));
+    if (fitting.isNotEmpty) {
+      final top = fitting.take(3).toList();
+      final weights = [
+        for (final c in top) math.exp((c.score - top.first.score) / 0.05),
+      ];
+      final pick = _draw(weights, '${query.seed}:$skill:${query.done.length}');
+      return AdaptiveItem(
+        planned(top[pick], PlanRole.focus),
+        PlanReason(code: ReasonCode.skill, kp: query.kp, skill: skill),
+      );
+    }
+    final easy = [
+      for (final c in candidates)
+        if (c.p > EloModel.bandHigh) c,
+    ]..sort((a, b) => _compare(a.p, b.p, a.entry.id, b.entry.id));
+    if (easy.isNotEmpty) {
+      return AdaptiveItem(
+        planned(easy.first, PlanRole.challenge),
+        PlanReason(code: ReasonCode.confirm, kp: query.kp, skill: skill),
+      );
+    }
+    return const AdaptiveStopped(AdaptiveStopReason.tooHard);
+  }
+
+  static int _compare(double a, double b, String idA, String idB) {
+    final d = a.compareTo(b);
+    return d != 0 ? d : idA.compareTo(idB);
+  }
+
+  /// 按权重抽一个（种子由 [key] 定，同样的请求抽到同样的题）。
+  static int _draw(List<double> weights, String key) {
+    var seed = 0;
+    for (final unit in key.codeUnits) {
+      seed = (seed * 31 + unit) & 0x7fffffff;
+    }
+    var r = math.Random(seed).nextDouble() * weights.fold(0.0, (a, b) => a + b);
+    for (var i = 0; i < weights.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return i;
+    }
+    return weights.length - 1;
   }
 
   /// 模拟服务不记举报，也不下架题。
@@ -410,6 +523,21 @@ class MockPracticeRepository implements PracticeRepository {
     }
     return double.tryParse(text);
   }
+}
+
+/// 逐题推题的一道候选题（模拟版）。
+class _Candidate {
+  _Candidate(this.entry, this.p, this.b, this.skills);
+
+  final MockEntry entry;
+  final double p;
+  final double b;
+  final List<String> skills;
+
+  /// 离目标答对率越近分越高，非选择题加一点（和网关 adaptive.score 一样）。
+  double get score =>
+      -(p - EloModel.target).abs() +
+      (entry.type == ProblemType.choice ? 0 : 0.05);
 }
 
 /// 一次推题请求里的学情视图（模拟版：没有前置关系，只看掌握度）。

@@ -1,0 +1,1740 @@
+{
+ "每格学生数": 12,
+ "预算": 30,
+ "策略参数": {
+  "prior": 0.3,
+  "learn": 0.06,
+  "slip": {
+   "1": 0.05,
+   "2": 0.1,
+   "3": 0.2
+  },
+  "guess_choice": 0.25,
+  "guess_other": 0.05,
+  "explain_belief": 0.15,
+  "max_explain": 2,
+  "band": [
+   0.45,
+   0.9
+  ],
+  "target": 0.7,
+  "mastery": 0.95,
+  "min_obs": 5,
+  "spin_after": 10,
+  "streak3": true,
+  "hard_evidence": 2
+ },
+ "结果": {
+  "G1/P0": {
+   "学生数": 10260,
+   "平均做题数": 28.64,
+   "按水平平均做题数": {
+    "weak": 28.63,
+    "mid": 28.64,
+    "strong": 28.65
+   },
+   "这个细则的题占比": 0.36,
+   "偏离目标的题占比": 0.602,
+   "同组重复的题（每个学生平均）": 0.829,
+   "判为掌握的比例": 0.05,
+   "结束时真的掌握": 0.75,
+   "判为掌握里真的掌握（精确度）": 0.985,
+   "灵敏度（真掌握的判出来了）": 0.066,
+   "特异度（没掌握的没误判）": 0.997,
+   "特异度（只算明显没掌握的：真实答对率 < 0.7）": 0.997,
+   "换活动次数（每个学生平均）": 0.0,
+   "空转转讲解的比例": 0.0,
+   "一道题都没有的比例": 0.0,
+   "秒": 25.9
+  },
+  "G1/P1": {
+   "学生数": 10260,
+   "平均做题数": 3.4,
+   "按水平平均做题数": {
+    "weak": 3.04,
+    "mid": 3.37,
+    "strong": 3.79
+   },
+   "这个细则的题占比": 0.919,
+   "偏离目标的题占比": 0.0,
+   "同组重复的题（每个学生平均）": 0.0,
+   "判为掌握的比例": 0.288,
+   "结束时真的掌握": 0.713,
+   "判为掌握里真的掌握（精确度）": 0.998,
+   "灵敏度（真掌握的判出来了）": 0.403,
+   "特异度（没掌握的没误判）": 0.998,
+   "特异度（只算明显没掌握的：真实答对率 < 0.7）": 0.998,
+   "复习确认后：确认的里真的掌握（精确度）": 0.999,
+   "复习确认后：没掌握的被拦下（第二阶段特异度）": 0.667,
+   "复习确认通过率": 0.879,
+   "换活动次数（每个学生平均）": 1.365,
+   "空转转讲解的比例": 0.441,
+   "一道题都没有的比例": 0.081,
+   "秒": 2.5
+  },
+  "G1/P1b": {
+   "学生数": 10260,
+   "平均做题数": 5.82,
+   "按水平平均做题数": {
+    "weak": 6.09,
+    "mid": 5.86,
+    "strong": 5.51
+   },
+   "这个细则的题占比": 0.923,
+   "偏离目标的题占比": 0.497,
+   "同组重复的题（每个学生平均）": 0.0,
+   "判为掌握的比例": 0.324,
+   "结束时真的掌握": 0.707,
+   "判为掌握里真的掌握（精确度）": 0.996,
+   "灵敏度（真掌握的判出来了）": 0.456,
+   "特异度（没掌握的没误判）": 0.995,
+   "特异度（只算明显没掌握的：真实答对率 < 0.7）": 0.995,
+   "复习确认后：确认的里真的掌握（精确度）": 0.999,
+   "复习确认后：没掌握的被拦下（第二阶段特异度）": 0.786,
+   "复习确认通过率": 0.857,
+   "换活动次数（每个学生平均）": 0.0,
+   "空转转讲解的比例": 0.213,
+   "一道题都没有的比例": 0.077,
+   "秒": 3.5
+  },
+  "G2/P0": {
+   "学生数": 10260,
+   "平均做题数": 28.65,
+   "按水平平均做题数": {
+    "weak": 28.63,
+    "mid": 28.65,
+    "strong": 28.66
+   },
+   "这个细则的题占比": 0.36,
+   "偏离目标的题占比": 0.558,
+   "同组重复的题（每个学生平均）": 0.831,
+   "判为掌握的比例": 0.102,
+   "结束时真的掌握": 0.613,
+   "判为掌握里真的掌握（精确度）": 0.99,
+   "灵敏度（真掌握的判出来了）": 0.165,
+   "特异度（没掌握的没误判）": 0.997,
+   "特异度（只算明显没掌握的：真实答对率 < 0.7）": 0.999,
+   "换活动次数（每个学生平均）": 0.0,
+   "空转转讲解的比例": 0.0,
+   "一道题都没有的比例": 0.0,
+   "秒": 13.6
+  },
+  "G2/P1": {
+   "学生数": 10260,
+   "平均做题数": 3.97,
+   "按水平平均做题数": {
+    "weak": 3.43,
+    "mid": 4.14,
+    "strong": 4.35
+   },
+   "这个细则的题占比": 0.919,
+   "偏离目标的题占比": 0.0,
+   "同组重复的题（每个学生平均）": 0.0,
+   "判为掌握的比例": 0.331,
+   "结束时真的掌握": 0.533,
+   "判为掌握里真的掌握（精确度）": 0.843,
+   "灵敏度（真掌握的判出来了）": 0.524,
+   "特异度（没掌握的没误判）": 0.889,
+   "特异度（只算明显没掌握的：真实答对率 < 0.7）": 0.928,
+   "复习确认后：确认的里真的掌握（精确度）": 0.872,
+   "复习确认后：没掌握的被拦下（第二阶段特异度）": 0.264,
+   "复习确认通过率": 0.875,
+   "换活动次数（每个学生平均）": 1.173,
+   "空转转讲解的比例": 0.37,
+   "一道题都没有的比例": 0.081,
+   "秒": 0.7
+  },
+  "G2/P1b": {
+   "学生数": 10260,
+   "平均做题数": 5.67,
+   "按水平平均做题数": {
+    "weak": 6.3,
+    "mid": 5.75,
+    "strong": 4.94
+   },
+   "这个细则的题占比": 0.923,
+   "偏离目标的题占比": 0.367,
+   "同组重复的题（每个学生平均）": 0.0,
+   "判为掌握的比例": 0.372,
+   "结束时真的掌握": 0.505,
+   "判为掌握里真的掌握（精确度）": 0.77,
+   "灵敏度（真掌握的判出来了）": 0.568,
+   "特异度（没掌握的没误判）": 0.827,
+   "特异度（只算明显没掌握的：真实答对率 < 0.7）": 0.882,
+   "复习确认后：确认的里真的掌握（精确度）": 0.814,
+   "复习确认后：没掌握的被拦下（第二阶段特异度）": 0.305,
+   "复习确认通过率": 0.842,
+   "换活动次数（每个学生平均）": 0.0,
+   "空转转讲解的比例": 0.174,
+   "一道题都没有的比例": 0.077,
+   "秒": 0.8
+  },
+  "G3/P0": {
+   "学生数": 10260,
+   "平均做题数": 28.65,
+   "按水平平均做题数": {
+    "weak": 28.63,
+    "mid": 28.65,
+    "strong": 28.66
+   },
+   "这个细则的题占比": 0.36,
+   "偏离目标的题占比": 0.561,
+   "同组重复的题（每个学生平均）": 0.833,
+   "判为掌握的比例": 0.103,
+   "结束时真的掌握": 0.59,
+   "判为掌握里真的掌握（精确度）": 0.988,
+   "灵敏度（真掌握的判出来了）": 0.172,
+   "特异度（没掌握的没误判）": 0.997,
+   "特异度（只算明显没掌握的：真实答对率 < 0.7）": 0.998,
+   "换活动次数（每个学生平均）": 0.0,
+   "空转转讲解的比例": 0.0,
+   "一道题都没有的比例": 0.0,
+   "秒": 12.1
+  },
+  "G3/P1": {
+   "学生数": 10260,
+   "平均做题数": 4.0,
+   "按水平平均做题数": {
+    "weak": 3.4,
+    "mid": 4.21,
+    "strong": 4.38
+   },
+   "这个细则的题占比": 0.919,
+   "偏离目标的题占比": 0.0,
+   "同组重复的题（每个学生平均）": 0.0,
+   "判为掌握的比例": 0.335,
+   "结束时真的掌握": 0.535,
+   "判为掌握里真的掌握（精确度）": 0.837,
+   "灵敏度（真掌握的判出来了）": 0.525,
+   "特异度（没掌握的没误判）": 0.882,
+   "特异度（只算明显没掌握的：真实答对率 < 0.7）": 0.923,
+   "复习确认后：确认的里真的掌握（精确度）": 0.878,
+   "复习确认后：没掌握的被拦下（第二阶段特异度）": 0.369,
+   "复习确认通过率": 0.827,
+   "换活动次数（每个学生平均）": 1.158,
+   "空转转讲解的比例": 0.362,
+   "一道题都没有的比例": 0.081,
+   "秒": 0.7
+  },
+  "G3/P1b": {
+   "学生数": 10260,
+   "平均做题数": 5.67,
+   "按水平平均做题数": {
+    "weak": 6.33,
+    "mid": 5.75,
+    "strong": 4.95
+   },
+   "这个细则的题占比": 0.923,
+   "偏离目标的题占比": 0.361,
+   "同组重复的题（每个学生平均）": 0.0,
+   "判为掌握的比例": 0.369,
+   "结束时真的掌握": 0.492,
+   "判为掌握里真的掌握（精确度）": 0.759,
+   "灵敏度（真掌握的判出来了）": 0.57,
+   "特异度（没掌握的没误判）": 0.825,
+   "特异度（只算明显没掌握的：真实答对率 < 0.7）": 0.868,
+   "复习确认后：确认的里真的掌握（精确度）": 0.809,
+   "复习确认后：没掌握的被拦下（第二阶段特异度）": 0.364,
+   "复习确认通过率": 0.8,
+   "换活动次数（每个学生平均）": 0.0,
+   "空转转讲解的比例": 0.182,
+   "一道题都没有的比例": 0.077,
+   "秒": 0.9
+  }
+ },
+ "掌握阈值扫描": {
+  "G1": {
+   "0.9": {
+    "灵敏度": 0.424,
+    "特异度": 0.998,
+    "精确度": 0.998,
+    "平均做题数": 3.74
+   },
+   "0.95": {
+    "灵敏度": 0.424,
+    "特异度": 0.998,
+    "精确度": 0.998,
+    "平均做题数": 3.74
+   },
+   "0.98": {
+    "灵敏度": 0.41,
+    "特异度": 0.998,
+    "精确度": 0.998,
+    "平均做题数": 3.75
+   }
+  },
+  "G2": {
+   "0.9": {
+    "灵敏度": 0.548,
+    "特异度": 0.877,
+    "精确度": 0.848,
+    "平均做题数": 4.33
+   },
+   "0.95": {
+    "灵敏度": 0.548,
+    "特异度": 0.877,
+    "精确度": 0.848,
+    "平均做题数": 4.33
+   },
+   "0.98": {
+    "灵敏度": 0.543,
+    "特异度": 0.877,
+    "精确度": 0.851,
+    "平均做题数": 4.35
+   }
+  },
+  "G3": {
+   "0.9": {
+    "灵敏度": 0.537,
+    "特异度": 0.863,
+    "精确度": 0.827,
+    "平均做题数": 4.31
+   },
+   "0.95": {
+    "灵敏度": 0.537,
+    "特异度": 0.863,
+    "精确度": 0.827,
+    "平均做题数": 4.31
+   },
+   "0.98": {
+    "灵敏度": 0.524,
+    "特异度": 0.882,
+    "精确度": 0.847,
+    "平均做题数": 4.36
+   }
+  }
+ },
+ "每格要几道题": {
+  "有估计的细则": 198,
+  "掌握所需题数 90% 分位的中位数": 8,
+  "现有题（去掉重复组）够练到掌握 + 复习两次的细则": 147,
+  "不够的细则": 138
+ },
+ "细则明细": [
+  {
+   "skill": "m7a-rational.positive-negative",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7a-rational.rational-classify",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-rational.number-line",
+   "available_groups": 28,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m7a-rational.opposite-number",
+   "available_groups": 27,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-rational.absolute-value",
+   "available_groups": 79,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m7a-rational.compare-rational",
+   "available_groups": 19,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7a-rational.rational-context",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-rational-ops.add-rational",
+   "available_groups": 12,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7a-rational-ops.subtract-rational",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7a-rational-ops.add-sub-mixed",
+   "available_groups": 13,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7a-rational-ops.multiply-rational",
+   "available_groups": 14,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7a-rational-ops.reciprocal",
+   "available_groups": 11,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7a-rational-ops.divide-rational",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-rational-ops.mult-div-mixed",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-rational-ops.power",
+   "available_groups": 27,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-rational-ops.mixed-ops",
+   "available_groups": 8,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m7a-rational-ops.scientific-notation",
+   "available_groups": 7,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7a-rational-ops.approximate-number",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-algebraic-expr.letters-for-numbers",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-algebraic-expr.write-expression",
+   "available_groups": 31,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7a-algebraic-expr.evaluate-expression",
+   "available_groups": 19,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m7a-algebraic-expr.monomial",
+   "available_groups": 9,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-algebraic-expr.polynomial",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-algebraic-expr.like-terms",
+   "available_groups": 13,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-algebraic-expr.combine-like-terms",
+   "available_groups": 11,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-algebraic-expr.remove-brackets",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-algebraic-expr.add-sub-polynomials",
+   "available_groups": 12,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7a-algebraic-expr.simplify-evaluate",
+   "available_groups": 27,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m7a-algebraic-expr.expression-meaning",
+   "available_groups": 16,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-linear-eq.equation-concept",
+   "available_groups": 9,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-linear-eq.linear-eq-concept",
+   "available_groups": 7,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m7a-linear-eq.equality-properties",
+   "available_groups": 18,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-linear-eq.transpose",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-linear-eq.solve-basic",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7a-linear-eq.solve-brackets",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-linear-eq.solve-fractions",
+   "available_groups": 7,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m7a-linear-eq.find-parameter",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7a-linear-eq-app.set-up-equation",
+   "available_groups": 19,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7a-linear-eq-app.check-answer",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-linear-eq-app.travel-meet",
+   "available_groups": 12,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m7a-linear-eq-app.work-problem",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-linear-eq-app.sales-profit",
+   "available_groups": 11,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7a-linear-eq-app.distribution-matching",
+   "available_groups": 7,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m7a-linear-eq-app.scheme-choice",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-linear-eq-app.digits-age",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7a-geometry-basic.solid-plane",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-geometry-basic.views-nets",
+   "available_groups": 11,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-geometry-basic.line-ray-segment",
+   "available_groups": 6,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7a-geometry-basic.line-axioms",
+   "available_groups": 6,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m7a-geometry-basic.segment-compare",
+   "available_groups": 11,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-geometry-basic.angle-concept",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-geometry-basic.angle-measure",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7a-geometry-basic.angle-bisector",
+   "available_groups": 29,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m7a-geometry-basic.complementary-supplementary",
+   "available_groups": 10,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7a-geometry-basic.direction-angle",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-parallel-lines.adjacent-vertical",
+   "available_groups": 7,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7b-parallel-lines.perpendicular",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-parallel-lines.distance-point-line",
+   "available_groups": 14,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-parallel-lines.angle-pairs",
+   "available_groups": 6,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m7b-parallel-lines.parallel-axiom",
+   "available_groups": 11,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7b-parallel-lines.judge-parallel",
+   "available_groups": 13,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7b-parallel-lines.parallel-properties",
+   "available_groups": 39,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7b-parallel-lines.add-auxiliary",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7b-parallel-lines.proposition",
+   "available_groups": 10,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7b-parallel-lines.translation",
+   "available_groups": 15,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7b-real-numbers.square-root",
+   "available_groups": 28,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m7b-real-numbers.arith-sqrt",
+   "available_groups": 32,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7b-real-numbers.sqrt-estimate",
+   "available_groups": 9,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7b-real-numbers.cube-root",
+   "available_groups": 20,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7b-real-numbers.irrational",
+   "available_groups": 7,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m7b-real-numbers.real-classify",
+   "available_groups": 7,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7b-real-numbers.real-ops",
+   "available_groups": 12,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7b-real-numbers.sqrt-equations",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-coordinate.ordered-pair",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-coordinate.axes-coordinates",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-coordinate.quadrants",
+   "available_groups": 5,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-coordinate.axis-points",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-coordinate.distance-to-axes",
+   "available_groups": 5,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-coordinate.area-from-coordinates",
+   "available_groups": 7,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-coordinate.translate-points",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-coordinate.translate-shapes",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-coordinate.coordinates-describe",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-linear-system.two-var-eq",
+   "available_groups": 28,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7b-linear-system.system-concept",
+   "available_groups": 8,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m7b-linear-system.substitution",
+   "available_groups": 7,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m7b-linear-system.addition-subtraction",
+   "available_groups": 18,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7b-linear-system.choose-method",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-linear-system.system-app",
+   "available_groups": 35,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7b-linear-system.system-special",
+   "available_groups": 23,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7b-linear-system.three-var-system",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-inequality.inequality-concept",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-inequality.inequality-properties",
+   "available_groups": 9,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7b-inequality.solve-inequality",
+   "available_groups": 8,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m7b-inequality.number-line-solution",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-inequality.inequality-app",
+   "available_groups": 5,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-inequality.system-inequalities",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-inequality.system-inequalities-app",
+   "available_groups": 6,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7b-statistics.census-sampling",
+   "available_groups": 9,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7b-statistics.population-sample",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7b-statistics.sampling-fair",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-statistics.frequency-table",
+   "available_groups": 18,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m7b-statistics.histogram",
+   "available_groups": 7,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m7b-statistics.bar-line-pie",
+   "available_groups": 15,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m7b-statistics.choose-chart",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m7b-statistics.data-conclusion",
+   "available_groups": 13,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m8a-triangle.triangle-parts",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-triangle.triangle-inequality",
+   "available_groups": 21,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-triangle.height-median-bisector",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m8a-triangle.median-area",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-triangle.angle-sum",
+   "available_groups": 29,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m8a-triangle.right-triangle-angles",
+   "available_groups": 13,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8a-triangle.exterior-angle",
+   "available_groups": 20,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8a-triangle.polygon-concept",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-triangle.polygon-interior",
+   "available_groups": 16,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8a-triangle.polygon-exterior",
+   "available_groups": 6,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-congruent.congruent-concept",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-congruent.congruent-properties",
+   "available_groups": 7,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m8a-congruent.sss",
+   "available_groups": 6,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m8a-congruent.sas",
+   "available_groups": 9,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-congruent.asa-aas",
+   "available_groups": 24,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m8a-congruent.hl",
+   "available_groups": 8,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-congruent.choose-criterion",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-congruent.angle-bisector-property",
+   "available_groups": 20,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8a-congruent.auxiliary-congruence",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-symmetry.axial-symmetry",
+   "available_groups": 9,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-symmetry.perpendicular-bisector",
+   "available_groups": 22,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-symmetry.draw-symmetric",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-symmetry.symmetric-coordinates",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-symmetry.isosceles-properties",
+   "available_groups": 70,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-symmetry.isosceles-judge",
+   "available_groups": 9,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m8a-symmetry.equilateral",
+   "available_groups": 62,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-symmetry.shortest-path",
+   "available_groups": 13,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8a-symmetry.folding",
+   "available_groups": 27,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8a-polynomial-mult.power-multiply",
+   "available_groups": 18,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8a-polynomial-mult.power-of-power",
+   "available_groups": 33,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8a-polynomial-mult.power-divide",
+   "available_groups": 16,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8a-polynomial-mult.monomial-multiply",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-polynomial-mult.mono-poly-multiply",
+   "available_groups": 9,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8a-polynomial-mult.poly-multiply",
+   "available_groups": 28,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m8a-polynomial-mult.difference-squares",
+   "available_groups": 11,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-polynomial-mult.perfect-square-formula",
+   "available_groups": 26,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m8a-polynomial-mult.formula-flexible",
+   "available_groups": 36,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-polynomial-mult.common-factor",
+   "available_groups": 34,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m8a-polynomial-mult.formula-factoring",
+   "available_groups": 25,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-polynomial-mult.factor-complete",
+   "available_groups": 9,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m8a-fraction.fraction-concept",
+   "available_groups": 14,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-fraction.fraction-property",
+   "available_groups": 9,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-fraction.reduce-fraction",
+   "available_groups": 7,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m8a-fraction.common-denominator",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-fraction.fraction-multiply-divide",
+   "available_groups": 6,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m8a-fraction.fraction-power",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8a-fraction.fraction-add-subtract",
+   "available_groups": 7,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m8a-fraction.fraction-mixed",
+   "available_groups": 10,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-fraction.integer-exponent",
+   "available_groups": 14,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8a-fraction.fraction-equation",
+   "available_groups": 12,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m8a-fraction.extraneous-root",
+   "available_groups": 10,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m8a-fraction.fraction-app",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m8b-radical.radical-concept",
+   "available_groups": 27,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8b-radical.radical-property",
+   "available_groups": 22,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8b-radical.radical-multiply",
+   "available_groups": 11,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8b-radical.simplest-radical",
+   "available_groups": 10,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8b-radical.like-radicals",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-radical.radical-add-subtract",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-radical.radical-mixed",
+   "available_groups": 6,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m8b-radical.radical-eval",
+   "available_groups": 7,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m8b-pythagorean.pythagorean-theorem",
+   "available_groups": 162,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8b-pythagorean.pythagorean-app",
+   "available_groups": 12,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8b-pythagorean.converse",
+   "available_groups": 15,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8b-pythagorean.pythagorean-triples",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-pythagorean.right-angle-from-sides",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-pythagorean.shortest-surface",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-pythagorean.pythagorean-geometry",
+   "available_groups": 10,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m8b-parallelogram.pgm-concept",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-parallelogram.pgm-properties",
+   "available_groups": 25,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8b-parallelogram.pgm-judge",
+   "available_groups": 9,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8b-parallelogram.midline",
+   "available_groups": 26,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m8b-parallelogram.rectangle",
+   "available_groups": 35,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8b-parallelogram.rhombus",
+   "available_groups": 17,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m8b-parallelogram.square",
+   "available_groups": 24,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m8b-parallelogram.quadrilateral-relations",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-parallelogram.midpoint-quadrilateral",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-parallelogram.pgm-synthesis",
+   "available_groups": 12,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8b-linear-function.variable-constant",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.function-concept",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.function-domain",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.function-graph",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.proportional-function",
+   "available_groups": 5,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.linear-function-concept",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.linear-graph-properties",
+   "available_groups": 5,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.undetermined-coefficients",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.linear-and-equation",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.linear-and-inequality",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.linear-translation",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-linear-function.linear-app",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-data-analysis.mean",
+   "available_groups": 18,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m8b-data-analysis.weighted-mean",
+   "available_groups": 8,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m8b-data-analysis.median",
+   "available_groups": 25,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8b-data-analysis.mode",
+   "available_groups": 18,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m8b-data-analysis.choose-average",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-data-analysis.range-variance",
+   "available_groups": 23,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m8b-data-analysis.standard-deviation",
+   "available_groups": 8,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m8b-data-analysis.quartiles",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-data-analysis.grouped-data",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m8b-data-analysis.estimate-population",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m9a-quadratic-eq.quad-eq-concept",
+   "available_groups": 15,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-quadratic-eq.direct-sqrt",
+   "available_groups": 12,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-quadratic-eq.completing-square",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9a-quadratic-eq.quadratic-formula",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9a-quadratic-eq.discriminant",
+   "available_groups": 22,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-quadratic-eq.factor-method",
+   "available_groups": 17,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-quadratic-eq.choose-solution",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9a-quadratic-eq.vieta",
+   "available_groups": 7,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m9a-quadratic-eq.quad-eq-app",
+   "available_groups": 17,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-quadratic-function.qf-concept",
+   "available_groups": 25,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-quadratic-function.y-ax2-graph",
+   "available_groups": 14,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m9a-quadratic-function.y-ax2-k",
+   "available_groups": 7,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m9a-quadratic-function.y-a-x-h",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9a-quadratic-function.vertex-form",
+   "available_groups": 21,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-quadratic-function.general-form",
+   "available_groups": 61,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-quadratic-function.abc-signs",
+   "available_groups": 26,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-quadratic-function.find-quadratic",
+   "available_groups": 25,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-quadratic-function.qf-and-eq",
+   "available_groups": 55,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-quadratic-function.qf-and-inequality",
+   "available_groups": 42,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m9a-quadratic-function.qf-extremum",
+   "available_groups": 39,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-quadratic-function.qf-transform",
+   "available_groups": 21,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-quadratic-function.qf-app",
+   "available_groups": 29,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-rotation.rotation-concept",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9a-rotation.rotation-properties",
+   "available_groups": 16,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-rotation.draw-rotation",
+   "available_groups": 0,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9a-rotation.central-symmetry",
+   "available_groups": 7,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m9a-rotation.origin-symmetric",
+   "available_groups": 1,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9a-rotation.rotation-in-coordinates",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9a-rotation.rotation-geometry",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m9a-circle.circle-concept",
+   "available_groups": 8,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-circle.point-circle",
+   "available_groups": 16,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-circle.chord-arc-angle",
+   "available_groups": 25,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-circle.perpendicular-diameter",
+   "available_groups": 62,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-circle.inscribed-angle",
+   "available_groups": 45,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-circle.inscribed-corollary",
+   "available_groups": 53,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-circle.line-circle-position",
+   "available_groups": 11,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-circle.tangent-property",
+   "available_groups": 43,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m9a-circle.tangent-judge",
+   "available_groups": 12,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-circle.tangent-lengths",
+   "available_groups": 24,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-circle.incircle-circumcircle",
+   "available_groups": 34,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-circle.regular-polygon-circle",
+   "available_groups": 25,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-circle.arc-length-sector",
+   "available_groups": 49,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-circle.cone-surface",
+   "available_groups": 8,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m9a-circle.circle-synthesis",
+   "available_groups": 32,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-probability.random-event",
+   "available_groups": 24,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-probability.probability-meaning",
+   "available_groups": 10,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m9a-probability.classical-probability",
+   "available_groups": 62,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9a-probability.list-method",
+   "available_groups": 6,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m9a-probability.tree-diagram",
+   "available_groups": 17,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-probability.frequency-estimate",
+   "available_groups": 21,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9a-probability.probability-app",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9b-inverse-function.inverse-concept",
+   "available_groups": 12,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9b-inverse-function.inverse-graph",
+   "available_groups": 18,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-inverse-function.inverse-find-k",
+   "available_groups": 18,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-inverse-function.k-geometric",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m9b-inverse-function.inverse-with-linear",
+   "available_groups": 7,
+   "p90_items_to_mastery": 6
+  },
+  {
+   "skill": "m9b-inverse-function.inverse-app",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9b-similarity.ratio-proportion",
+   "available_groups": 23,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-similarity.golden-section",
+   "available_groups": 11,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9b-similarity.parallel-proportional",
+   "available_groups": 29,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9b-similarity.similar-concept",
+   "available_groups": 17,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9b-similarity.similar-judge",
+   "available_groups": 81,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-similarity.similar-properties",
+   "available_groups": 39,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-similarity.similar-models",
+   "available_groups": 19,
+   "p90_items_to_mastery": 8
+  },
+  {
+   "skill": "m9b-similarity.similar-app",
+   "available_groups": 24,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-similarity.homothety",
+   "available_groups": 17,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-similarity.similar-synthesis",
+   "available_groups": 9,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-trig.trig-definition",
+   "available_groups": 38,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-trig.special-angles",
+   "available_groups": 35,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-trig.trig-relations",
+   "available_groups": 4,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9b-trig.complementary-trig",
+   "available_groups": 2,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9b-trig.trig-calculator",
+   "available_groups": 3,
+   "p90_items_to_mastery": null
+  },
+  {
+   "skill": "m9b-trig.solve-right-triangle",
+   "available_groups": 22,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m9b-trig.elevation-depression",
+   "available_groups": 14,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-trig.slope-problem",
+   "available_groups": 7,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m9b-trig.trig-synthesis",
+   "available_groups": 25,
+   "p90_items_to_mastery": 10
+  },
+  {
+   "skill": "m9b-projection.projection-concept",
+   "available_groups": 5,
+   "p90_items_to_mastery": 5
+  },
+  {
+   "skill": "m9b-projection.three-views",
+   "available_groups": 15,
+   "p90_items_to_mastery": 9
+  },
+  {
+   "skill": "m9b-projection.restore-solid",
+   "available_groups": 7,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m9b-projection.views-calculation",
+   "available_groups": 13,
+   "p90_items_to_mastery": 7
+  },
+  {
+   "skill": "m9b-projection.projection-app",
+   "available_groups": 6,
+   "p90_items_to_mastery": 6
+  }
+ ]
+}

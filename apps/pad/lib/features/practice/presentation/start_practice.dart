@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
 import '../../../core/analytics/analytics.dart';
+import '../../../core/utils/ids.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/domain/skill.dart';
@@ -26,6 +27,9 @@ Future<bool> startKpPractice(
 
 /// 开始练一个细分知识点（细则）：在它所在章的题里，先练标着它的，不够用这一章的题补满。
 /// 这一章里没有题标着它时，给这一章的题并提示一句。图谱的详情面板用它。返回有没有真的开始。
+///
+/// 逐题模式开着时（[adaptivePracticeProvider]，AI 精准学第一版）先问网关逐题推题：回了题就一道一道练，
+/// 这个细则开不了（题不够、网关没开）、一开始就该停或者没取到，照旧推一组。
 Future<bool> startSkillPractice(
   BuildContext context,
   WidgetRef ref,
@@ -52,10 +56,22 @@ Future<bool> _startChapterSet(
   final flow = ref.read(practiceFlowProvider.notifier);
   final servicePromise = ref.read(learningServiceProvider.future);
   final analytics = ref.read(analyticsProvider);
+  final adaptive = skill != null && ref.read(adaptivePracticeProvider);
   final toaster = AppToaster.of(context);
   final router = GoRouter.of(context);
   final l10n = context.l10n;
   try {
+    final first = adaptive ? await _adaptivePlan(flow, kpId, skill) : null;
+    if (first != null) {
+      analytics.track('skill_practice_start', {
+        'skill_id': skill,
+        'matched': first.skillMatched,
+        'adaptive': true,
+      });
+      unawaited(flow.start(first));
+      unawaited(router.push(AppRoutes.practiceSession));
+      return true;
+    }
     final service = await servicePromise;
     final snapshot = await service.snapshot();
     final seen = await service.seenProblemIds();
@@ -97,6 +113,32 @@ Future<bool> _startChapterSet(
   } catch (error) {
     showAppToastOn(toaster, l10n.errorMessage(error), tone: AppTone.hint);
     return false;
+  }
+}
+
+/// 逐题模式的第一道题，包成一组（题是一道一道加进来的）。开不了逐题模式时是 null。
+Future<PracticeSetPlan?> _adaptivePlan(
+  PracticeFlowController flow,
+  String kpId,
+  String skill,
+) async {
+  try {
+    final step = await flow.nextAdaptive(kp: kpId, skill: skill);
+    if (step is! AdaptiveItem) return null;
+    return PracticeSetPlan(
+      id: 'adaptive-${newId()}',
+      kind: PracticeSetKind.chapter,
+      focusKp: kpId,
+      predictedSuccess: step.problem.predicted,
+      reasons: [step.reason],
+      problems: [step.problem],
+      skill: skill,
+      skillMatched: 1,
+      adaptive: true,
+      limit: AdaptiveQuery.defaultSize,
+    );
+  } on Object {
+    return null;
   }
 }
 

@@ -1,0 +1,11 @@
+{
+ "valid_best_auc": 0.8308,
+ "best_epoch": 10,
+ "test_kc_auc_all_in_one": 0.7349,
+ "test_question_auc_mean_fusion": 0.7409,
+ "pykt_table9_kc_auc": 0.7419,
+ "pykt_table8_question_auc": 0.7541,
+ "test_kc_predictions": 66126,
+ "test_questions": 55172,
+ "seconds": 627
+}

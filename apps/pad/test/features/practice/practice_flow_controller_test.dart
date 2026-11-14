@@ -66,11 +66,15 @@ class _FlakyRepository implements PracticeRepository {
   /// false：模拟这道题已经下架（网关回 evidence: false）。
   bool evidence = true;
 
+  /// 每次判分带来的逐题模式上下文（别的组是 null）。
+  final checkContexts = <CheckContext?>[];
+
   @override
   Future<CheckResult> check(
     String problemId,
     PlayerAnswer answer, {
     double? predicted,
+    CheckContext? context,
   }) async {
     final error = checkError;
     if (error != null) {
@@ -78,8 +82,26 @@ class _FlakyRepository implements PracticeRepository {
       throw error;
     }
     checkPredicted.add(predicted);
+    checkContexts.add(context);
     final result = await inner.check(problemId, answer, predicted: predicted);
     return evidence ? result : result.copyWith(evidence: false);
+  }
+
+  /// 逐题推题收到的请求；[nextErrors] 不为 0 时这么多次取不到（断网）。
+  final nextQueries = <AdaptiveQuery>[];
+  int nextErrors = 0;
+
+  /// 不为 null：逐题推题照这个回（模拟网关说该停了之类）。
+  AdaptiveStep? nextOverride;
+
+  @override
+  Future<AdaptiveStep> nextProblem(AdaptiveQuery query) async {
+    nextQueries.add(query);
+    if (nextErrors > 0) {
+      nextErrors--;
+      throw const NetworkException('offline');
+    }
+    return nextOverride ?? await inner.nextProblem(query);
   }
 
   final reports = <(String, ProblemReportReason)>[];
@@ -115,31 +137,34 @@ void main() {
   late _FlakyRepository repository;
   late ProviderContainer container;
 
+  /// 同一个数据库、时钟和模拟网关上的一个 App（再建一个就是杀进程以后重新打开）。
+  ProviderContainer makeContainer() => ProviderContainer(
+    overrides: [
+      appDatabaseProvider.overrideWithValue(database),
+      knowledgeCatalogProvider.overrideWith(
+        (ref) async => loadKnowledgeCatalog(),
+      ),
+      initialProfileProvider.overrideWithValue(
+        StudentProfile(
+          id: 's1',
+          nickname: '小明',
+          grade: Grade.grade8,
+          textbook: TextbookEdition.pep,
+          createdAt: DateTime(2026, 9),
+        ),
+      ),
+      clockProvider.overrideWithValue(clock),
+      practiceRepositoryProvider.overrideWithValue(repository),
+    ],
+  );
+
   setUp(() async {
     database = await AppDatabase.inMemory();
     clock = FakeClock(DateTime(2026, 10, 3, 16));
     repository = _FlakyRepository(
       MockPracticeRepository(latency: Duration.zero),
     );
-    container = ProviderContainer(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(database),
-        knowledgeCatalogProvider.overrideWith(
-          (ref) async => loadKnowledgeCatalog(),
-        ),
-        initialProfileProvider.overrideWithValue(
-          StudentProfile(
-            id: 's1',
-            nickname: '小明',
-            grade: Grade.grade8,
-            textbook: TextbookEdition.pep,
-            createdAt: DateTime(2026, 9),
-          ),
-        ),
-        clockProvider.overrideWithValue(clock),
-        practiceRepositoryProvider.overrideWithValue(repository),
-      ],
-    );
+    container = makeContainer();
     // 保持流程控制器活着（正式环境里页面一直在监听它）
     container.listen(practiceFlowProvider, (_, _) {});
   });
@@ -810,6 +835,199 @@ void main() {
     test('没讲完就回来了：算跳过', () async {
       await flow().tutorReturned(completed: false);
       expect(active().session.answers.single.outcome, PracticeOutcome.skipped);
+    });
+  });
+
+  group('逐题模式（AI 精准学第一版）', () {
+    const kp = 'm7a-linear-eq';
+    const skill = 'm7a-linear-eq.solve-basic';
+
+    /// 和「练这个细则」开始时一样：先问逐题推题，回了题就包成一组。
+    Future<PracticeSetPlan> adaptivePlan({int limit = 3}) async {
+      final item = await flow().nextAdaptive(
+        kp: kp,
+        skill: skill,
+        size: limit,
+      ) as AdaptiveItem;
+      return PracticeSetPlan(
+        id: 'adaptive-test',
+        kind: PracticeSetKind.chapter,
+        focusKp: kp,
+        predictedSuccess: item.problem.predicted,
+        reasons: [item.reason],
+        problems: [item.problem],
+        skill: skill,
+        skillMatched: 1,
+        adaptive: true,
+        limit: limit,
+      );
+    }
+
+    Future<Map<String, SkillState>> skillStates() async =>
+        (await container.read(learningServiceProvider.future)).skillStates();
+
+    Future<PracticeRecord> lastRecord() async => PracticeRecord.fromJson(
+      (await AppDatabase.practiceRecords.find(database.db)).last.value,
+    );
+
+    /// 正常的作答速度（不是「3 秒内交的」）。
+    Future<void> answerSlowly({required bool correct}) async {
+      clock.advance(const Duration(seconds: 20));
+      await answer(correct: correct);
+    }
+
+    test('题一道一道接上：判分带选题编号，记录带细则，进度条按最多几题画，做满了结束', () async {
+      await flow().start(await adaptivePlan());
+      expect(active().total, 3);
+      expect(active().session.plan.problems, hasLength(1));
+      final first = active().planned;
+      expect(first.selection, isNotNull);
+
+      await answerSlowly(correct: true);
+      final context = repository.checkContexts.single!;
+      expect(context.selection, first.selection);
+      expect(context.first, isTrue);
+      expect(context.hinted, isFalse);
+      expect(context.fast, isFalse);
+      expect(context.durationMs, 20000);
+      final record = await lastRecord();
+      expect(record.skills, first.skills);
+      expect(record.itemB, first.b);
+      expect(record.selectionId, first.selection);
+      expect(record.fast, isFalse);
+      expect((await skillStates())[skill]!.n, 1);
+      expect(active().session.isComplete, isFalse);
+
+      await flow().next();
+      expect(active().index, 1);
+      expect(active().phase, QuestionPhase.answering);
+      expect(active().session.plan.problems, hasLength(2));
+      expect(active().planned.id, isNot(first.id));
+      expect(active().problem.id, active().planned.id);
+      expect(repository.nextQueries.last.done, [first.id]);
+      expect(repository.nextQueries.last.skills[skill]!.n, 1);
+      final saved = await container
+          .read(practiceSessionRepositoryProvider)
+          .loadCurrent();
+      expect(saved!.plan.problems, hasLength(2), reason: '接上的题先存盘');
+
+      await answerSlowly(correct: true);
+      expect(repository.checkContexts.last!.first, isFalse);
+      await flow().next();
+      await answerSlowly(correct: false);
+      expect(active().session.isComplete, isTrue, reason: '做满 3 题');
+      await flow().next();
+      final done = (state() as FlowDone).result;
+      expect(done.stop, AdaptiveStopReason.size);
+      expect(done.session.size, 3);
+      expect(done.plan.skillMatched, 3);
+      expect(
+        repository.nextQueries,
+        hasLength(3),
+        reason: '开始 1 次，前两题答完各 1 次；做满了不再问',
+      );
+    });
+
+    test('3 秒内交的、用了提示的都告诉网关', () async {
+      await flow().start(await adaptivePlan());
+      await flow().requestHint();
+      await answer(correct: true);
+      final context = repository.checkContexts.single!;
+      expect(context.fast, isTrue);
+      expect(context.hinted, isTrue);
+      expect((await lastRecord()).fast, isTrue);
+      // 用了提示再做对按没做对算
+      expect((await skillStates())[skill]!.recent.single.correct, isFalse);
+    });
+
+    test('网关说这一组该停了：反馈条先换成「看小结」，结果页带上原因', () async {
+      await flow().start(await adaptivePlan(limit: 6));
+      repository.nextOverride = const AdaptiveStopped(
+        AdaptiveStopReason.mastered,
+      );
+      await answerSlowly(correct: true);
+      await pumpEventQueue();
+      expect(active().session.stop, AdaptiveStopReason.mastered);
+      expect(active().session.isComplete, isTrue);
+
+      await flow().next();
+      final done = (state() as FlowDone).result;
+      expect(done.stop, AdaptiveStopReason.mastered);
+      expect(done.session.size, 1);
+      expect(
+        await container.read(practiceSessionRepositoryProvider).loadCurrent(),
+        isNull,
+      );
+    });
+
+    test('后台没取到下一题：点「继续」时再试一次，取到了就接着做', () async {
+      await flow().start(await adaptivePlan(limit: 6));
+      repository.nextErrors = 1;
+      await answerSlowly(correct: true);
+      await pumpEventQueue();
+      expect(active().session.stop, isNull, reason: '断网不等于该停了');
+
+      await flow().next();
+      expect(active().index, 1);
+      expect(repository.nextQueries, hasLength(3));
+    });
+
+    test('一直取不到：这一组先到这里，做过的题照常记', () async {
+      await flow().start(await adaptivePlan(limit: 6));
+      repository.nextErrors = 2;
+      await answerSlowly(correct: false);
+      await flow().next();
+      final done = (state() as FlowDone).result;
+      expect(done.stop, AdaptiveStopReason.offline);
+      expect(done.session.answers.single.outcome, PracticeOutcome.wrong);
+      expect((await skillStates())[skill]!.recent.single.correct, isFalse);
+    });
+
+    test('跳过也接下一题，跳过不算证据', () async {
+      await flow().start(await adaptivePlan(limit: 6));
+      final first = active().planned.id;
+      await flow().skip();
+      expect(active().index, 1);
+      expect(active().planned.id, isNot(first));
+      expect(repository.nextQueries.last.done, [first]);
+      expect(await skillStates(), isEmpty);
+    });
+
+    test('杀进程以后接着做：已有的题都答完了，先补问一次下一题', () async {
+      await flow().start(await adaptivePlan(limit: 6));
+      await answerSlowly(correct: true);
+      await pumpEventQueue(); // 等后台那次取完，再"杀进程"
+
+      // 同一个数据库上重新打开 App：内存里取好的下一题没了
+      final restarted = makeContainer()
+        ..listen(practiceFlowProvider, (_, _) {});
+      addTearDown(restarted.dispose);
+      final saved = await restarted.read(resumableSessionProvider.future);
+      expect(saved, isNotNull, reason: '没做满、也没停，还能接着做');
+      expect(saved!.plan.problems, hasLength(1));
+      final asked = repository.nextQueries.length;
+
+      await restarted.read(practiceFlowProvider.notifier).resume(saved);
+      final s = restarted.read(practiceFlowProvider) as FlowActive;
+      expect(s.index, 1);
+      expect(s.session.answers, hasLength(1));
+      expect(s.session.plan.problems, hasLength(2));
+      expect(s.total, 6);
+      expect(repository.nextQueries, hasLength(asked + 1));
+    });
+
+    test('别的组照旧：判分不带逐题的东西，不问逐题推题，记录不带细则', () async {
+      await flow().start(await plan());
+      await answerSlowly(correct: true);
+      expect(repository.checkContexts.single, isNull);
+      expect(repository.nextQueries, isEmpty);
+      final record = await lastRecord();
+      expect(record.skills, isEmpty);
+      expect(record.itemB, isNull);
+      expect(record.selectionId, isNull);
+      expect(record.fast, isFalse);
+      expect(active().total, active().session.size);
+      expect(await skillStates(), isEmpty);
     });
   });
 }

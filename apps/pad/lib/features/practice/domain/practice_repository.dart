@@ -69,6 +69,134 @@ class RecommendQuery {
   );
 }
 
+/// 逐题推题的请求（AI 精准学第一版，ai-protocol.md 4.11「逐题推题」）：只在「练这个细则」里用。
+class AdaptiveQuery {
+  const AdaptiveQuery({
+    required this.grade,
+    required this.kp,
+    required this.skill,
+    this.skills = const {},
+    this.seen = const {},
+    this.done = const [],
+    this.size = defaultSize,
+    this.seed = 0,
+  });
+
+  /// 一组默认几题（和整章的组一样）。
+  static const defaultSize = 6;
+
+  /// 请求里最多带几个细则的学情、几道做过的题（网关的上限）。
+  static const maxSkills = 200;
+  static const maxSeen = 3000;
+
+  final Grade grade;
+  final String kp;
+  final String skill;
+
+  /// 细则的学情（目标细则和这一章里练过的细则）。
+  final Map<String, SkillState> skills;
+
+  /// 做过的题（全部历史）。
+  final Set<String> seen;
+
+  /// 这一组已经出过的题，按顺序。
+  final List<String> done;
+  final int size;
+  final int seed;
+
+  Map<String, dynamic> toJson() => {
+    'grade': grade.name,
+    'kp': kp,
+    'skill': skill,
+    // 带不完时先带目标细则、再带这一章的
+    'skills': [
+      for (final entry in _skillsByRelevance().take(maxSkills))
+        entry.value.toJson(entry.key),
+    ],
+    'seen': seen.take(maxSeen).toList(),
+    'done': done,
+    'size': size,
+    'seed': seed,
+  };
+
+  Iterable<MapEntry<String, SkillState>> _skillsByRelevance() {
+    bool inChapter(String id) => id != skill && id.startsWith('$kp.');
+    return [
+      ...skills.entries.where((e) => e.key == skill),
+      ...skills.entries.where((e) => inChapter(e.key)),
+      ...skills.entries.where((e) => e.key != skill && !inChapter(e.key)),
+    ];
+  }
+}
+
+/// 逐题推题的结果：下一题、这一组该停了，或者这个细则开不了逐题模式（照旧用 [PracticeRepository.recommend]）。
+sealed class AdaptiveStep {
+  const AdaptiveStep();
+}
+
+final class AdaptiveItem extends AdaptiveStep {
+  const AdaptiveItem(this.problem, this.reason);
+
+  /// 带 `b`、`skills`、`selection` 的题。
+  final PlannedProblem problem;
+  final PlanReason reason;
+}
+
+final class AdaptiveStopped extends AdaptiveStep {
+  const AdaptiveStopped(this.reason);
+
+  final AdaptiveStopReason reason;
+}
+
+final class AdaptiveUnsupported extends AdaptiveStep {
+  const AdaptiveUnsupported();
+}
+
+/// 判分时逐题模式多带的东西（都记进网关的判分记录；选题编号用来校准题目难度）。
+class CheckContext {
+  const CheckContext({
+    this.selection,
+    this.hinted,
+    this.fast,
+    this.first,
+    this.durationMs,
+  });
+
+  final String? selection;
+  final bool? hinted;
+  final bool? fast;
+  final bool? first;
+  final int? durationMs;
+
+  Map<String, dynamic> toJson() => {
+    'selection': ?selection,
+    'hinted': ?hinted,
+    'fast': ?fast,
+    'first': ?first,
+    'durationMs': ?durationMs,
+  };
+}
+
+/// 解析 `POST /v1/practice/next` 的响应。
+AdaptiveStep adaptiveStepFromJson(Map<String, dynamic> json) {
+  switch (json['action']) {
+    case 'item':
+      final problem = PlannedProblem.fromJson(
+        json['problem'] as Map<String, dynamic>,
+      ).copyWith(selection: json['selection'] as String?);
+      return AdaptiveItem(
+        problem,
+        PlanReason.fromJson(json['reason'] as Map<String, dynamic>),
+      );
+    case 'stop':
+      return AdaptiveStopped(
+        AdaptiveStopReason.fromWire(json['stop'] as String?),
+      );
+    default:
+      return const AdaptiveUnsupported();
+  }
+}
+
 class ProblemPage {
   const ProblemPage({required this.total, required this.problems});
 
@@ -96,12 +224,18 @@ abstract interface class PracticeRepository {
   /// 按题号取题（没有答案和解析）；不存在或被屏蔽的不在结果里。
   Future<List<Problem>> problems(List<String> ids);
 
-  /// 判分。标准答案和解析随这次响应下发。[predicted] 是选这道题时的预计答对率，网关用来校准难度。
+  /// 判分。标准答案和解析随这次响应下发。[predicted] 是选这道题时的预计答对率，网关用来校准难度；
+  /// [context] 是逐题模式多带的（选题编号、提示、太快、第一次、用时）。
   Future<CheckResult> check(
     String problemId,
     PlayerAnswer answer, {
     double? predicted,
+    CheckContext? context,
   });
+
+  /// 逐题推题：下一题，或者这一组该停了（ai-protocol.md 4.11「逐题推题」）。网关没开（404）或这个细则题不够时
+  /// 是 [AdaptiveUnsupported]。
+  Future<AdaptiveStep> nextProblem(AdaptiveQuery query);
 
   /// 学生觉得这道题有问题（ai-protocol.md 4.11「举报」）。
   Future<void> report(String problemId, ProblemReportReason reason);

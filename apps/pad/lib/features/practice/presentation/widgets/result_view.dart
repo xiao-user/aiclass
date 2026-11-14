@@ -4,6 +4,7 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../learning/learning.dart';
 import '../../domain/practice_session.dart';
+import '../practice_labels.dart';
 
 /// 一组做完的小结：成绩、掌握度变化（进度环弹簧式填充）、最需要加油的、下一步。
 ///
@@ -50,6 +51,8 @@ class PracticeResultView extends StatelessWidget {
         if (c.notable) c,
     ].take(5).toList();
     final weak = result.weakKp;
+    // 逐题模式的一组提前结束了：说一句为什么（做满了不用说）
+    final stopLine = l10n.practiceStopLabel(result.stop);
 
     // 成绩：环 + 标题 + 副标题
     final headline = <Widget>[
@@ -91,6 +94,16 @@ class PracticeResultView extends StatelessWidget {
                   result.plan.skillMatched,
                   skillName!,
                 ),
+          style: context.textStyles.bodyMedium?.copyWith(
+            color: context.colors.onSurfaceVariant,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
+      if (stopLine != null) ...[
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          stopLine,
           style: context.textStyles.bodyMedium?.copyWith(
             color: context.colors.onSurfaceVariant,
           ),

@@ -234,3 +234,13 @@ def test_a_skill_set_is_not_asked_for_other_kinds(practice):
     mixed = ask(practice, Grade.grade9, {"m9a-circle": (0.0, 5)}, kinds=("mixed",), skill=skill)
     plain = ask(practice, Grade.grade9, {"m9a-circle": (0.0, 5)}, kinds=("mixed",))
     assert mixed == plain and all(p.skill is None for p in mixed)
+
+
+def test_a_quadratic_problem_tagged_as_a_coordinate_skill_stays_out_of_seventh_grade(practice):
+    """cmm-49：九年级的二次函数题，标签的 core 是七年级的"点的平移"，解答还用到二次函数（2026-11-13 复查时发现）。"""
+    skill = "m7b-coordinate.translate-points"
+    request = {"kinds": ("chapter",), "kp": "m7b-coordinate", "skill": skill, "size": 12}
+    (seventh,) = ask(practice, Grade.grade7, {"m7b-coordinate": (0.0, 4)}, **request)
+    assert "cmm-49" not in {p.id for p in seventh.problems}
+    (ninth,) = ask(practice, Grade.grade9, {"m7b-coordinate": (0.0, 4)}, **request)
+    assert "cmm-49" in {p.id for p in ninth.problems}

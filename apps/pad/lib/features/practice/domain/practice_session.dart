@@ -48,6 +48,9 @@ abstract class PracticeSession with _$PracticeSession {
     /// 开始时的学情：结果页据此算"这一组让哪些知识点变了多少"。
     @Default(<KpMastery>[]) List<KpMastery> before,
     DateTime? finishedAt,
+
+    /// 逐题模式的一组提前结束的原因（做满了是 [AdaptiveStopReason.size]）；别的组是 null。
+    AdaptiveStopReason? stop,
   }) = _PracticeSession;
 
   factory PracticeSession.fromJson(Map<String, dynamic> json) =>
@@ -55,7 +58,13 @@ abstract class PracticeSession with _$PracticeSession {
 
   int get size => plan.size;
 
-  bool get isComplete => answers.length >= size;
+  /// 这一组共几题。逐题模式的题是一道一道加进来的，按最多几题算（[PracticeSetPlan.limit]）。
+  int get total => plan.adaptive ? plan.limit ?? size : size;
+
+  /// 逐题模式的一组停了（[stop]）或做满了才算做完；别的组是题都答完了。
+  bool get isComplete => plan.adaptive
+      ? stop != null || answers.length >= total
+      : answers.length >= size;
 
   int get correct => answers.where((a) => a.outcome.isRight).length;
 
@@ -100,6 +109,9 @@ class PracticeResult {
   bool get shouldRest => setsToday >= restAfterSets;
 
   PracticeSetPlan get plan => session.plan;
+
+  /// 逐题模式的一组为什么结束；别的组是 null。
+  AdaptiveStopReason? get stop => session.stop;
 
   /// 所有题都独立答对。
   bool get perfect => session.size > 0 && session.independent == session.size;

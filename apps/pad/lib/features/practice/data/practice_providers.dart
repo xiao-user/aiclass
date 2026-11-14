@@ -31,6 +31,12 @@ final practiceRepositoryProvider = Provider<PracticeRepository>((ref) {
   };
 });
 
+/// AI 精准学第一版的逐题模式（「练这个细则」一道一道推）：编译参数 `ADAPTIVE_PRACTICE=true` 才开，默认关
+/// （docs/tech/adaptive-practice.md 第 12 节）。网关那边还要 `PRACTICE_POLICY=v2`，没开时照旧推一组。
+final adaptivePracticeProvider = Provider<bool>(
+  (ref) => const bool.fromEnvironment('ADAPTIVE_PRACTICE'),
+);
+
 final practiceSessionRepositoryProvider = Provider<PracticeSessionRepository>(
   (ref) => LocalPracticeSessionRepository(ref.watch(appDatabaseProvider)),
 );

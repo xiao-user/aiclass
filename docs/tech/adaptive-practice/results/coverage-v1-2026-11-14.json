@@ -1,0 +1,2771 @@
+{
+ "summary": {
+  "说明": "第一版逐题模式的覆盖（门槛：至少 10 组，按这一章的年级去掉超出年级的题）；由 scripts/coverage_v1.py 生成",
+  "skills": 285,
+  "supported": 125,
+  "unsupported": 160,
+  "empty": 22,
+  "supportedByGrade": {
+   "grade7": 36,
+   "grade8": 75,
+   "grade9": 140
+  }
+ },
+ "chapters": [
+  {
+   "kp": "m8b-linear-function",
+   "skills": 12,
+   "supported": 0,
+   "missingGroups": 110
+  },
+  {
+   "kp": "m7b-coordinate",
+   "skills": 9,
+   "supported": 0,
+   "missingGroups": 80
+  },
+  {
+   "kp": "m7b-inequality",
+   "skills": 7,
+   "supported": 0,
+   "missingGroups": 46
+  },
+  {
+   "kp": "m7a-linear-eq",
+   "skills": 8,
+   "supported": 1,
+   "missingGroups": 26
+  },
+  {
+   "kp": "m9a-rotation",
+   "skills": 7,
+   "supported": 1,
+   "missingGroups": 41
+  },
+  {
+   "kp": "m8a-fraction",
+   "skills": 12,
+   "supported": 2,
+   "missingGroups": 43
+  },
+  {
+   "kp": "m8b-parallelogram",
+   "skills": 10,
+   "supported": 2,
+   "missingGroups": 40
+  },
+  {
+   "kp": "m8a-congruent",
+   "skills": 9,
+   "supported": 2,
+   "missingGroups": 43
+  },
+  {
+   "kp": "m8b-pythagorean",
+   "skills": 7,
+   "supported": 2,
+   "missingGroups": 33
+  },
+  {
+   "kp": "m7a-geometry-basic",
+   "skills": 10,
+   "supported": 3,
+   "missingGroups": 40
+  },
+  {
+   "kp": "m7a-linear-eq-app",
+   "skills": 8,
+   "supported": 3,
+   "missingGroups": 30
+  },
+  {
+   "kp": "m7b-statistics",
+   "skills": 8,
+   "supported": 3,
+   "missingGroups": 29
+  },
+  {
+   "kp": "m8b-data-analysis",
+   "skills": 10,
+   "supported": 4,
+   "missingGroups": 37
+  },
+  {
+   "kp": "m7b-parallel-lines",
+   "skills": 10,
+   "supported": 4,
+   "missingGroups": 30
+  },
+  {
+   "kp": "m9b-projection",
+   "skills": 5,
+   "supported": 2,
+   "missingGroups": 11
+  },
+  {
+   "kp": "m7a-rational-ops",
+   "skills": 11,
+   "supported": 5,
+   "missingGroups": 30
+  },
+  {
+   "kp": "m7a-algebraic-expr",
+   "skills": 11,
+   "supported": 5,
+   "missingGroups": 26
+  },
+  {
+   "kp": "m8a-triangle",
+   "skills": 10,
+   "supported": 5,
+   "missingGroups": 35
+  },
+  {
+   "kp": "m7b-real-numbers",
+   "skills": 8,
+   "supported": 4,
+   "missingGroups": 23
+  },
+  {
+   "kp": "m7b-linear-system",
+   "skills": 8,
+   "supported": 4,
+   "missingGroups": 23
+  },
+  {
+   "kp": "m8b-radical",
+   "skills": 8,
+   "supported": 4,
+   "missingGroups": 23
+  },
+  {
+   "kp": "m9b-inverse-function",
+   "skills": 6,
+   "supported": 3,
+   "missingGroups": 16
+  },
+  {
+   "kp": "m8a-symmetry",
+   "skills": 9,
+   "supported": 5,
+   "missingGroups": 29
+  },
+  {
+   "kp": "m9a-quadratic-eq",
+   "skills": 9,
+   "supported": 5,
+   "missingGroups": 28
+  },
+  {
+   "kp": "m9b-trig",
+   "skills": 9,
+   "supported": 5,
+   "missingGroups": 24
+  },
+  {
+   "kp": "m7a-rational",
+   "skills": 7,
+   "supported": 4,
+   "missingGroups": 20
+  },
+  {
+   "kp": "m9a-probability",
+   "skills": 7,
+   "supported": 5,
+   "missingGroups": 10
+  },
+  {
+   "kp": "m8a-polynomial-mult",
+   "skills": 12,
+   "supported": 9,
+   "missingGroups": 8
+  },
+  {
+   "kp": "m9a-quadratic-function",
+   "skills": 13,
+   "supported": 11,
+   "missingGroups": 11
+  },
+  {
+   "kp": "m9a-circle",
+   "skills": 15,
+   "supported": 13,
+   "missingGroups": 4
+  },
+  {
+   "kp": "m9b-similarity",
+   "skills": 10,
+   "supported": 9,
+   "missingGroups": 1
+  }
+ ],
+ "unsupported": [
+  {
+   "id": "m7b-coordinate.axes-coordinates",
+   "kp": "m7b-coordinate",
+   "name": "平面直角坐标系与点的坐标",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m7b-coordinate.ordered-pair",
+   "kp": "m7b-coordinate",
+   "name": "有序数对",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m7b-coordinate.translate-shapes",
+   "kp": "m7b-coordinate",
+   "name": "图形平移与坐标",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m7b-inequality.inequality-concept",
+   "kp": "m7b-inequality",
+   "name": "不等式及其解集",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m7b-inequality.number-line-solution",
+   "kp": "m7b-inequality",
+   "name": "在数轴上表示解集",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m7b-inequality.system-inequalities",
+   "kp": "m7b-inequality",
+   "name": "一元一次不等式组",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8a-congruent.auxiliary-congruence",
+   "kp": "m8a-congruent",
+   "name": "构造全等的辅助线",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8a-congruent.congruent-concept",
+   "kp": "m8a-congruent",
+   "name": "全等形与全等三角形",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8a-fraction.fraction-power",
+   "kp": "m8a-fraction",
+   "name": "分式的乘方",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8a-symmetry.draw-symmetric",
+   "kp": "m8a-symmetry",
+   "name": "作轴对称图形",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8b-data-analysis.quartiles",
+   "kp": "m8b-data-analysis",
+   "name": "四分位数与箱线图",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8b-linear-function.function-concept",
+   "kp": "m8b-linear-function",
+   "name": "函数的概念",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8b-linear-function.function-domain",
+   "kp": "m8b-linear-function",
+   "name": "自变量的取值范围",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8b-linear-function.linear-app",
+   "kp": "m8b-linear-function",
+   "name": "一次函数的应用",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8b-linear-function.linear-function-concept",
+   "kp": "m8b-linear-function",
+   "name": "一次函数的概念",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8b-linear-function.undetermined-coefficients",
+   "kp": "m8b-linear-function",
+   "name": "待定系数法求一次函数解析式",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8b-linear-function.variable-constant",
+   "kp": "m8b-linear-function",
+   "name": "常量与变量",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8b-parallelogram.pgm-concept",
+   "kp": "m8b-parallelogram",
+   "name": "平行四边形的概念",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8b-pythagorean.pythagorean-triples",
+   "kp": "m8b-pythagorean",
+   "name": "勾股数",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m8b-pythagorean.right-angle-from-sides",
+   "kp": "m8b-pythagorean",
+   "name": "用逆定理证明垂直",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m9a-quadratic-eq.choose-solution",
+   "kp": "m9a-quadratic-eq",
+   "name": "选择合适的解法",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m9a-rotation.draw-rotation",
+   "kp": "m9a-rotation",
+   "name": "作旋转后的图形",
+   "problems": 0,
+   "groups": 0,
+   "supported": false,
+   "missing": 10
+  },
+  {
+   "id": "m7a-geometry-basic.direction-angle",
+   "kp": "m7a-geometry-basic",
+   "name": "方向角",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m7a-rational.rational-context",
+   "kp": "m7a-rational",
+   "name": "有理数的实际意义",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m7b-coordinate.area-from-coordinates",
+   "kp": "m7b-coordinate",
+   "name": "用坐标求图形面积",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m7b-coordinate.coordinates-describe",
+   "kp": "m7b-coordinate",
+   "name": "用坐标描述位置",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m7b-coordinate.translate-points",
+   "kp": "m7b-coordinate",
+   "name": "点的平移与坐标变化",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m7b-linear-system.choose-method",
+   "kp": "m7b-linear-system",
+   "name": "选择消元方法",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m7b-real-numbers.sqrt-equations",
+   "kp": "m7b-real-numbers",
+   "name": "利用开方解方程",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m8a-fraction.common-denominator",
+   "kp": "m8a-fraction",
+   "name": "分式的通分",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m8a-triangle.polygon-concept",
+   "kp": "m8a-triangle",
+   "name": "多边形及其对角线",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m8b-data-analysis.grouped-data",
+   "kp": "m8b-data-analysis",
+   "name": "分组数据的平均数",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m8b-linear-function.function-graph",
+   "kp": "m8b-linear-function",
+   "name": "函数的表示与图象",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m8b-linear-function.linear-and-equation",
+   "kp": "m8b-linear-function",
+   "name": "一次函数与方程、方程组",
+   "problems": 2,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m8b-linear-function.linear-graph-properties",
+   "kp": "m8b-linear-function",
+   "name": "一次函数的图象与性质",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m9a-rotation.origin-symmetric",
+   "kp": "m9a-rotation",
+   "name": "关于原点对称的点",
+   "problems": 1,
+   "groups": 1,
+   "supported": false,
+   "missing": 9
+  },
+  {
+   "id": "m7a-algebraic-expr.letters-for-numbers",
+   "kp": "m7a-algebraic-expr",
+   "name": "用字母表示数",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m7a-algebraic-expr.remove-brackets",
+   "kp": "m7a-algebraic-expr",
+   "name": "去括号",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m7a-geometry-basic.angle-measure",
+   "kp": "m7a-geometry-basic",
+   "name": "角的度量与换算",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m7a-linear-eq-app.check-answer",
+   "kp": "m7a-linear-eq-app",
+   "name": "检验解是否合理",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m7b-coordinate.distance-to-axes",
+   "kp": "m7b-coordinate",
+   "name": "点到坐标轴的距离",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m7b-coordinate.quadrants",
+   "kp": "m7b-coordinate",
+   "name": "象限与坐标的符号",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m7b-linear-system.three-var-system",
+   "kp": "m7b-linear-system",
+   "name": "三元一次方程组",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m7b-parallel-lines.perpendicular",
+   "kp": "m7b-parallel-lines",
+   "name": "垂线及其性质",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m7b-statistics.sampling-fair",
+   "kp": "m7b-statistics",
+   "name": "合理抽样",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m8a-triangle.triangle-parts",
+   "kp": "m8a-triangle",
+   "name": "三角形的边与角",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m8b-data-analysis.choose-average",
+   "kp": "m8b-data-analysis",
+   "name": "选择合适的平均指标",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m8b-linear-function.linear-and-inequality",
+   "kp": "m8b-linear-function",
+   "name": "一次函数与不等式",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m8b-linear-function.proportional-function",
+   "kp": "m8b-linear-function",
+   "name": "正比例函数",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m8b-parallelogram.midpoint-quadrilateral",
+   "kp": "m8b-parallelogram",
+   "name": "中点四边形",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m8b-pythagorean.shortest-surface",
+   "kp": "m8b-pythagorean",
+   "name": "立体图形表面的最短路径",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m8b-radical.like-radicals",
+   "kp": "m8b-radical",
+   "name": "同类二次根式",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m8b-radical.radical-add-subtract",
+   "kp": "m8b-radical",
+   "name": "二次根式的加减",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m9a-quadratic-eq.completing-square",
+   "kp": "m9a-quadratic-eq",
+   "name": "配方法",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m9a-quadratic-function.y-a-x-h",
+   "kp": "m9a-quadratic-function",
+   "name": "y=a(x−h)² 的图象",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m9a-rotation.rotation-concept",
+   "kp": "m9a-rotation",
+   "name": "旋转的概念与要素",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m9b-inverse-function.inverse-app",
+   "kp": "m9b-inverse-function",
+   "name": "反比例函数的实际应用",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m9b-trig.complementary-trig",
+   "kp": "m9b-trig",
+   "name": "互余两角的三角函数",
+   "problems": 2,
+   "groups": 2,
+   "supported": false,
+   "missing": 8
+  },
+  {
+   "id": "m7a-geometry-basic.angle-concept",
+   "kp": "m7a-geometry-basic",
+   "name": "角的概念与表示",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m7a-linear-eq-app.scheme-choice",
+   "kp": "m7a-linear-eq-app",
+   "name": "方案选择与分段计费",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m7a-linear-eq-app.work-problem",
+   "kp": "m7a-linear-eq-app",
+   "name": "工程问题",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m7b-coordinate.axis-points",
+   "kp": "m7b-coordinate",
+   "name": "坐标轴上的点",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m7b-statistics.choose-chart",
+   "kp": "m7b-statistics",
+   "name": "统计图的选择",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m8a-congruent.hl",
+   "kp": "m8a-congruent",
+   "name": "直角三角形的 HL 判定",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m8a-symmetry.axial-symmetry",
+   "kp": "m8a-symmetry",
+   "name": "轴对称图形与轴对称",
+   "problems": 5,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m8a-symmetry.symmetric-coordinates",
+   "kp": "m8a-symmetry",
+   "name": "关于坐标轴对称的点",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m8a-triangle.median-area",
+   "kp": "m8a-triangle",
+   "name": "中线与面积",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m8b-linear-function.linear-translation",
+   "kp": "m8b-linear-function",
+   "name": "直线的平移与图形面积",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m9a-quadratic-eq.quadratic-formula",
+   "kp": "m9a-quadratic-eq",
+   "name": "公式法",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m9b-trig.trig-calculator",
+   "kp": "m9b-trig",
+   "name": "用计算器求三角函数值",
+   "problems": 3,
+   "groups": 3,
+   "supported": false,
+   "missing": 7
+  },
+  {
+   "id": "m7a-algebraic-expr.polynomial",
+   "kp": "m7a-algebraic-expr",
+   "name": "多项式",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m7a-geometry-basic.solid-plane",
+   "kp": "m7a-geometry-basic",
+   "name": "立体图形与平面图形",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m7a-linear-eq.solve-brackets",
+   "kp": "m7a-linear-eq",
+   "name": "含括号的方程",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m7a-rational-ops.approximate-number",
+   "kp": "m7a-rational-ops",
+   "name": "近似数与有效数字",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m7a-rational-ops.divide-rational",
+   "kp": "m7a-rational-ops",
+   "name": "有理数除法",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m7a-rational-ops.mult-div-mixed",
+   "kp": "m7a-rational-ops",
+   "name": "乘除混合与运算律",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m7a-rational.rational-classify",
+   "kp": "m7a-rational",
+   "name": "有理数的分类",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m7b-inequality.inequality-app",
+   "kp": "m7b-inequality",
+   "name": "不等式的应用",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m7b-parallel-lines.distance-point-line",
+   "kp": "m7b-parallel-lines",
+   "name": "点到直线的距离",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m8a-congruent.choose-criterion",
+   "kp": "m8a-congruent",
+   "name": "选择判定方法",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m8a-polynomial-mult.monomial-multiply",
+   "kp": "m8a-polynomial-mult",
+   "name": "单项式乘单项式",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m8a-triangle.polygon-exterior",
+   "kp": "m8a-triangle",
+   "name": "多边形外角和",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m8b-parallelogram.quadrilateral-relations",
+   "kp": "m8b-parallelogram",
+   "name": "特殊四边形之间的关系",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m9a-probability.probability-app",
+   "kp": "m9a-probability",
+   "name": "概率的应用",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m9a-rotation.rotation-in-coordinates",
+   "kp": "m9a-rotation",
+   "name": "坐标系中的旋转",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m9b-trig.trig-relations",
+   "kp": "m9b-trig",
+   "name": "同角三角函数的关系",
+   "problems": 4,
+   "groups": 4,
+   "supported": false,
+   "missing": 6
+  },
+  {
+   "id": "m7a-linear-eq-app.digits-age",
+   "kp": "m7a-linear-eq-app",
+   "name": "数字与年龄问题",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7a-linear-eq.find-parameter",
+   "kp": "m7a-linear-eq",
+   "name": "由方程的解求参数",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7a-linear-eq.solve-basic",
+   "kp": "m7a-linear-eq",
+   "name": "解简单的一元一次方程",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7a-linear-eq.transpose",
+   "kp": "m7a-linear-eq",
+   "name": "移项",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7a-rational-ops.scientific-notation",
+   "kp": "m7a-rational-ops",
+   "name": "科学记数法",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7a-rational-ops.subtract-rational",
+   "kp": "m7a-rational-ops",
+   "name": "有理数减法",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7a-rational.positive-negative",
+   "kp": "m7a-rational",
+   "name": "正数与负数",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7b-parallel-lines.add-auxiliary",
+   "kp": "m7b-parallel-lines",
+   "name": "作平行线求角",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7b-parallel-lines.adjacent-vertical",
+   "kp": "m7b-parallel-lines",
+   "name": "邻补角与对顶角",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7b-real-numbers.real-classify",
+   "kp": "m7b-real-numbers",
+   "name": "实数的分类",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7b-real-numbers.sqrt-estimate",
+   "kp": "m7b-real-numbers",
+   "name": "估算与比较大小",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7b-statistics.histogram",
+   "kp": "m7b-statistics",
+   "name": "频数分布直方图",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7b-statistics.population-sample",
+   "kp": "m7b-statistics",
+   "name": "总体、个体、样本与样本容量",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m8a-congruent.sss",
+   "kp": "m8a-congruent",
+   "name": "SSS 判定",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m8a-fraction.fraction-app",
+   "kp": "m8a-fraction",
+   "name": "分式方程的应用",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m8a-symmetry.isosceles-judge",
+   "kp": "m8a-symmetry",
+   "name": "等腰三角形的判定",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m8a-triangle.height-median-bisector",
+   "kp": "m8a-triangle",
+   "name": "高、中线与角平分线",
+   "problems": 9,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m8b-data-analysis.estimate-population",
+   "kp": "m8b-data-analysis",
+   "name": "用样本估计总体",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m8b-parallelogram.square",
+   "kp": "m8b-parallelogram",
+   "name": "正方形",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m9a-rotation.rotation-geometry",
+   "kp": "m9a-rotation",
+   "name": "旋转的几何应用",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m9b-inverse-function.k-geometric",
+   "kp": "m9b-inverse-function",
+   "name": "k 的几何意义",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m9b-projection.projection-concept",
+   "kp": "m9b-projection",
+   "name": "平行投影与中心投影",
+   "problems": 5,
+   "groups": 5,
+   "supported": false,
+   "missing": 5
+  },
+  {
+   "id": "m7a-geometry-basic.line-axioms",
+   "kp": "m7a-geometry-basic",
+   "name": "直线与线段的基本事实",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m7a-geometry-basic.line-ray-segment",
+   "kp": "m7a-geometry-basic",
+   "name": "直线、射线、线段",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m7b-inequality.solve-inequality",
+   "kp": "m7b-inequality",
+   "name": "解一元一次不等式",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m7b-inequality.system-inequalities-app",
+   "kp": "m7b-inequality",
+   "name": "不等式组的应用与参数",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m7b-parallel-lines.angle-pairs",
+   "kp": "m7b-parallel-lines",
+   "name": "同位角、内错角、同旁内角",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m7b-real-numbers.irrational",
+   "kp": "m7b-real-numbers",
+   "name": "无理数",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m7b-statistics.census-sampling",
+   "kp": "m7b-statistics",
+   "name": "全面调查与抽样调查",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m8a-fraction.fraction-multiply-divide",
+   "kp": "m8a-fraction",
+   "name": "分式的乘除",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m8a-fraction.reduce-fraction",
+   "kp": "m8a-fraction",
+   "name": "分式的约分",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m8b-parallelogram.midline",
+   "kp": "m8b-parallelogram",
+   "name": "三角形的中位线",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m8b-radical.radical-mixed",
+   "kp": "m8b-radical",
+   "name": "二次根式的混合运算",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m9a-probability.list-method",
+   "kp": "m9a-probability",
+   "name": "列表法求概率",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m9b-projection.projection-app",
+   "kp": "m9b-projection",
+   "name": "投影的实际应用",
+   "problems": 6,
+   "groups": 6,
+   "supported": false,
+   "missing": 4
+  },
+  {
+   "id": "m7a-linear-eq-app.distribution-matching",
+   "kp": "m7a-linear-eq-app",
+   "name": "调配与配套问题",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m7a-linear-eq.linear-eq-concept",
+   "kp": "m7a-linear-eq",
+   "name": "一元一次方程的概念",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m7b-linear-system.substitution",
+   "kp": "m7b-linear-system",
+   "name": "代入消元法",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m7b-linear-system.system-concept",
+   "kp": "m7b-linear-system",
+   "name": "二元一次方程组及其解",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m8a-congruent.congruent-properties",
+   "kp": "m8a-congruent",
+   "name": "全等三角形的性质",
+   "problems": 14,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m8a-fraction.fraction-add-subtract",
+   "kp": "m8a-fraction",
+   "name": "分式的加减",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m8a-fraction.fraction-equation",
+   "kp": "m8a-fraction",
+   "name": "分式方程",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m8b-data-analysis.standard-deviation",
+   "kp": "m8b-data-analysis",
+   "name": "标准差与稳定性",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m8b-parallelogram.rhombus",
+   "kp": "m8b-parallelogram",
+   "name": "菱形",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m8b-pythagorean.pythagorean-geometry",
+   "kp": "m8b-pythagorean",
+   "name": "几何图形中的综合应用",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m8b-radical.radical-eval",
+   "kp": "m8b-radical",
+   "name": "二次根式的化简求值",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m9a-quadratic-eq.vieta",
+   "kp": "m9a-quadratic-eq",
+   "name": "根与系数的关系",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m9a-quadratic-function.y-ax2-k",
+   "kp": "m9a-quadratic-function",
+   "name": "y=ax²+k 的图象",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m9a-rotation.central-symmetry",
+   "kp": "m9a-rotation",
+   "name": "中心对称",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m9b-inverse-function.inverse-with-linear",
+   "kp": "m9b-inverse-function",
+   "name": "反比例函数与一次函数的综合",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m9b-trig.slope-problem",
+   "kp": "m9b-trig",
+   "name": "坡度、坡角问题",
+   "problems": 7,
+   "groups": 7,
+   "supported": false,
+   "missing": 3
+  },
+  {
+   "id": "m7a-algebraic-expr.monomial",
+   "kp": "m7a-algebraic-expr",
+   "name": "单项式",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m7a-geometry-basic.complementary-supplementary",
+   "kp": "m7a-geometry-basic",
+   "name": "余角与补角",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m7a-rational-ops.mixed-ops",
+   "kp": "m7a-rational-ops",
+   "name": "有理数的混合运算",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m7b-inequality.inequality-properties",
+   "kp": "m7b-inequality",
+   "name": "不等式的性质",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m7b-parallel-lines.proposition",
+   "kp": "m7b-parallel-lines",
+   "name": "命题、定理与证明",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m8a-congruent.sas",
+   "kp": "m8a-congruent",
+   "name": "SAS 判定",
+   "problems": 11,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m8a-fraction.extraneous-root",
+   "kp": "m8a-fraction",
+   "name": "增根与检验",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m8a-fraction.fraction-mixed",
+   "kp": "m8a-fraction",
+   "name": "分式的混合运算与化简求值",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m8b-data-analysis.weighted-mean",
+   "kp": "m8b-data-analysis",
+   "name": "加权平均数",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m8b-parallelogram.pgm-judge",
+   "kp": "m8b-parallelogram",
+   "name": "平行四边形的判定",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m8b-parallelogram.pgm-synthesis",
+   "kp": "m8b-parallelogram",
+   "name": "四边形的综合计算与证明",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m8b-pythagorean.converse",
+   "kp": "m8b-pythagorean",
+   "name": "勾股定理的逆定理",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m9a-circle.circle-concept",
+   "kp": "m9a-circle",
+   "name": "圆的有关概念",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m9a-circle.cone-surface",
+   "kp": "m9a-circle",
+   "name": "圆锥的侧面积和全面积",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m9b-projection.restore-solid",
+   "kp": "m9b-projection",
+   "name": "由三视图想象几何体",
+   "problems": 8,
+   "groups": 8,
+   "supported": false,
+   "missing": 2
+  },
+  {
+   "id": "m7a-algebraic-expr.combine-like-terms",
+   "kp": "m7a-algebraic-expr",
+   "name": "合并同类项",
+   "problems": 9,
+   "groups": 9,
+   "supported": false,
+   "missing": 1
+  },
+  {
+   "id": "m7a-algebraic-expr.expression-meaning",
+   "kp": "m7a-algebraic-expr",
+   "name": "代数式的实际意义",
+   "problems": 9,
+   "groups": 9,
+   "supported": false,
+   "missing": 1
+  },
+  {
+   "id": "m7a-linear-eq.equation-concept",
+   "kp": "m7a-linear-eq",
+   "name": "方程与方程的解",
+   "problems": 9,
+   "groups": 9,
+   "supported": false,
+   "missing": 1
+  },
+  {
+   "id": "m7a-linear-eq.solve-fractions",
+   "kp": "m7a-linear-eq",
+   "name": "含分母的方程",
+   "problems": 9,
+   "groups": 9,
+   "supported": false,
+   "missing": 1
+  },
+  {
+   "id": "m8a-fraction.fraction-property",
+   "kp": "m8a-fraction",
+   "name": "分式的基本性质",
+   "problems": 9,
+   "groups": 9,
+   "supported": false,
+   "missing": 1
+  },
+  {
+   "id": "m8a-polynomial-mult.factor-complete",
+   "kp": "m8a-polynomial-mult",
+   "name": "因式分解的综合运用",
+   "problems": 9,
+   "groups": 9,
+   "supported": false,
+   "missing": 1
+  },
+  {
+   "id": "m8a-polynomial-mult.mono-poly-multiply",
+   "kp": "m8a-polynomial-mult",
+   "name": "单项式乘多项式",
+   "problems": 9,
+   "groups": 9,
+   "supported": false,
+   "missing": 1
+  },
+  {
+   "id": "m9b-similarity.similar-synthesis",
+   "kp": "m9b-similarity",
+   "name": "相似的综合证明与计算",
+   "problems": 9,
+   "groups": 9,
+   "supported": false,
+   "missing": 1
+  }
+ ],
+ "supported": [
+  {
+   "id": "m7a-algebraic-expr.add-sub-polynomials",
+   "kp": "m7a-algebraic-expr",
+   "name": "整式的加减",
+   "problems": 10,
+   "groups": 10,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-algebraic-expr.evaluate-expression",
+   "kp": "m7a-algebraic-expr",
+   "name": "代数式的值",
+   "problems": 18,
+   "groups": 18,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-algebraic-expr.like-terms",
+   "kp": "m7a-algebraic-expr",
+   "name": "同类项",
+   "problems": 10,
+   "groups": 10,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-algebraic-expr.simplify-evaluate",
+   "kp": "m7a-algebraic-expr",
+   "name": "化简求值",
+   "problems": 21,
+   "groups": 21,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-algebraic-expr.write-expression",
+   "kp": "m7a-algebraic-expr",
+   "name": "列代数式",
+   "problems": 28,
+   "groups": 28,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-geometry-basic.angle-bisector",
+   "kp": "m7a-geometry-basic",
+   "name": "角平分线与角的计算",
+   "problems": 15,
+   "groups": 15,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-geometry-basic.segment-compare",
+   "kp": "m7a-geometry-basic",
+   "name": "线段的比较与中点",
+   "problems": 11,
+   "groups": 11,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-geometry-basic.views-nets",
+   "kp": "m7a-geometry-basic",
+   "name": "几何体的展开与截面",
+   "problems": 10,
+   "groups": 10,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-linear-eq-app.sales-profit",
+   "kp": "m7a-linear-eq-app",
+   "name": "销售盈亏问题",
+   "problems": 10,
+   "groups": 10,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-linear-eq-app.set-up-equation",
+   "kp": "m7a-linear-eq-app",
+   "name": "审题设元列方程",
+   "problems": 20,
+   "groups": 19,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-linear-eq-app.travel-meet",
+   "kp": "m7a-linear-eq-app",
+   "name": "行程问题",
+   "problems": 12,
+   "groups": 12,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-linear-eq.equality-properties",
+   "kp": "m7a-linear-eq",
+   "name": "等式的性质",
+   "problems": 19,
+   "groups": 19,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-rational-ops.add-rational",
+   "kp": "m7a-rational-ops",
+   "name": "有理数加法",
+   "problems": 12,
+   "groups": 12,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-rational-ops.add-sub-mixed",
+   "kp": "m7a-rational-ops",
+   "name": "加减混合运算",
+   "problems": 13,
+   "groups": 13,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-rational-ops.multiply-rational",
+   "kp": "m7a-rational-ops",
+   "name": "有理数乘法",
+   "problems": 14,
+   "groups": 14,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-rational-ops.power",
+   "kp": "m7a-rational-ops",
+   "name": "有理数的乘方",
+   "problems": 27,
+   "groups": 27,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-rational-ops.reciprocal",
+   "kp": "m7a-rational-ops",
+   "name": "倒数",
+   "problems": 11,
+   "groups": 11,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-rational.absolute-value",
+   "kp": "m7a-rational",
+   "name": "绝对值",
+   "problems": 68,
+   "groups": 68,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-rational.compare-rational",
+   "kp": "m7a-rational",
+   "name": "有理数比较大小",
+   "problems": 19,
+   "groups": 19,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-rational.number-line",
+   "kp": "m7a-rational",
+   "name": "数轴",
+   "problems": 28,
+   "groups": 28,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7a-rational.opposite-number",
+   "kp": "m7a-rational",
+   "name": "相反数",
+   "problems": 27,
+   "groups": 27,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-linear-system.addition-subtraction",
+   "kp": "m7b-linear-system",
+   "name": "加减消元法",
+   "problems": 15,
+   "groups": 15,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-linear-system.system-app",
+   "kp": "m7b-linear-system",
+   "name": "用方程组解应用题",
+   "problems": 35,
+   "groups": 35,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-linear-system.system-special",
+   "kp": "m7b-linear-system",
+   "name": "含参数的方程组",
+   "problems": 22,
+   "groups": 22,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-linear-system.two-var-eq",
+   "kp": "m7b-linear-system",
+   "name": "二元一次方程及其解",
+   "problems": 28,
+   "groups": 28,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-parallel-lines.judge-parallel",
+   "kp": "m7b-parallel-lines",
+   "name": "平行线的判定",
+   "problems": 10,
+   "groups": 10,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-parallel-lines.parallel-axiom",
+   "kp": "m7b-parallel-lines",
+   "name": "平行线与平行公理",
+   "problems": 12,
+   "groups": 12,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-parallel-lines.parallel-properties",
+   "kp": "m7b-parallel-lines",
+   "name": "平行线的性质",
+   "problems": 14,
+   "groups": 14,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-parallel-lines.translation",
+   "kp": "m7b-parallel-lines",
+   "name": "平移",
+   "problems": 11,
+   "groups": 11,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-real-numbers.arith-sqrt",
+   "kp": "m7b-real-numbers",
+   "name": "算术平方根",
+   "problems": 29,
+   "groups": 29,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-real-numbers.cube-root",
+   "kp": "m7b-real-numbers",
+   "name": "立方根",
+   "problems": 17,
+   "groups": 17,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-real-numbers.real-ops",
+   "kp": "m7b-real-numbers",
+   "name": "实数的运算",
+   "problems": 11,
+   "groups": 11,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-real-numbers.square-root",
+   "kp": "m7b-real-numbers",
+   "name": "平方根",
+   "problems": 26,
+   "groups": 26,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-statistics.bar-line-pie",
+   "kp": "m7b-statistics",
+   "name": "条形图、折线图、扇形图",
+   "problems": 13,
+   "groups": 12,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-statistics.data-conclusion",
+   "kp": "m7b-statistics",
+   "name": "从统计图表得出结论",
+   "problems": 13,
+   "groups": 13,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m7b-statistics.frequency-table",
+   "kp": "m7b-statistics",
+   "name": "频数与频数分布表",
+   "problems": 15,
+   "groups": 15,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-congruent.angle-bisector-property",
+   "kp": "m8a-congruent",
+   "name": "角平分线的性质与判定",
+   "problems": 17,
+   "groups": 12,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-congruent.asa-aas",
+   "kp": "m8a-congruent",
+   "name": "ASA 与 AAS 判定",
+   "problems": 19,
+   "groups": 13,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-fraction.fraction-concept",
+   "kp": "m8a-fraction",
+   "name": "分式的概念与有意义的条件",
+   "problems": 13,
+   "groups": 13,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-fraction.integer-exponent",
+   "kp": "m8a-fraction",
+   "name": "零指数幂与负整数指数幂",
+   "problems": 13,
+   "groups": 13,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-polynomial-mult.common-factor",
+   "kp": "m8a-polynomial-mult",
+   "name": "提公因式法",
+   "problems": 33,
+   "groups": 33,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-polynomial-mult.difference-squares",
+   "kp": "m8a-polynomial-mult",
+   "name": "平方差公式",
+   "problems": 11,
+   "groups": 11,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-polynomial-mult.formula-factoring",
+   "kp": "m8a-polynomial-mult",
+   "name": "公式法分解因式",
+   "problems": 25,
+   "groups": 25,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-polynomial-mult.formula-flexible",
+   "kp": "m8a-polynomial-mult",
+   "name": "乘法公式的灵活运用",
+   "problems": 35,
+   "groups": 35,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-polynomial-mult.perfect-square-formula",
+   "kp": "m8a-polynomial-mult",
+   "name": "完全平方公式",
+   "problems": 24,
+   "groups": 24,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-polynomial-mult.poly-multiply",
+   "kp": "m8a-polynomial-mult",
+   "name": "多项式乘多项式",
+   "problems": 27,
+   "groups": 27,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-polynomial-mult.power-divide",
+   "kp": "m8a-polynomial-mult",
+   "name": "同底数幂的除法",
+   "problems": 16,
+   "groups": 16,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-polynomial-mult.power-multiply",
+   "kp": "m8a-polynomial-mult",
+   "name": "同底数幂的乘法",
+   "problems": 18,
+   "groups": 18,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-polynomial-mult.power-of-power",
+   "kp": "m8a-polynomial-mult",
+   "name": "幂的乘方与积的乘方",
+   "problems": 34,
+   "groups": 34,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-symmetry.equilateral",
+   "kp": "m8a-symmetry",
+   "name": "等边三角形与 30° 角",
+   "problems": 38,
+   "groups": 31,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-symmetry.folding",
+   "kp": "m8a-symmetry",
+   "name": "折叠问题",
+   "problems": 17,
+   "groups": 17,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-symmetry.isosceles-properties",
+   "kp": "m8a-symmetry",
+   "name": "等腰三角形的性质",
+   "problems": 48,
+   "groups": 39,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-symmetry.perpendicular-bisector",
+   "kp": "m8a-symmetry",
+   "name": "线段的垂直平分线",
+   "problems": 24,
+   "groups": 15,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-symmetry.shortest-path",
+   "kp": "m8a-symmetry",
+   "name": "最短路径问题",
+   "problems": 14,
+   "groups": 11,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-triangle.angle-sum",
+   "kp": "m8a-triangle",
+   "name": "三角形内角和",
+   "problems": 26,
+   "groups": 21,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-triangle.exterior-angle",
+   "kp": "m8a-triangle",
+   "name": "三角形的外角",
+   "problems": 19,
+   "groups": 16,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-triangle.polygon-interior",
+   "kp": "m8a-triangle",
+   "name": "多边形内角和",
+   "problems": 10,
+   "groups": 10,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-triangle.right-triangle-angles",
+   "kp": "m8a-triangle",
+   "name": "直角三角形的两锐角互余",
+   "problems": 16,
+   "groups": 12,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8a-triangle.triangle-inequality",
+   "kp": "m8a-triangle",
+   "name": "三角形三边关系",
+   "problems": 15,
+   "groups": 15,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-data-analysis.mean",
+   "kp": "m8b-data-analysis",
+   "name": "平均数",
+   "problems": 17,
+   "groups": 17,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-data-analysis.median",
+   "kp": "m8b-data-analysis",
+   "name": "中位数",
+   "problems": 22,
+   "groups": 22,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-data-analysis.mode",
+   "kp": "m8b-data-analysis",
+   "name": "众数",
+   "problems": 17,
+   "groups": 17,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-data-analysis.range-variance",
+   "kp": "m8b-data-analysis",
+   "name": "极差与方差",
+   "problems": 21,
+   "groups": 21,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-parallelogram.pgm-properties",
+   "kp": "m8b-parallelogram",
+   "name": "平行四边形的性质",
+   "problems": 16,
+   "groups": 16,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-parallelogram.rectangle",
+   "kp": "m8b-parallelogram",
+   "name": "矩形",
+   "problems": 25,
+   "groups": 21,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-pythagorean.pythagorean-app",
+   "kp": "m8b-pythagorean",
+   "name": "勾股定理的简单应用",
+   "problems": 15,
+   "groups": 11,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-pythagorean.pythagorean-theorem",
+   "kp": "m8b-pythagorean",
+   "name": "勾股定理",
+   "problems": 30,
+   "groups": 26,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-radical.radical-concept",
+   "kp": "m8b-radical",
+   "name": "二次根式的概念",
+   "problems": 26,
+   "groups": 26,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-radical.radical-multiply",
+   "kp": "m8b-radical",
+   "name": "二次根式的乘除",
+   "problems": 11,
+   "groups": 11,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-radical.radical-property",
+   "kp": "m8b-radical",
+   "name": "二次根式的性质",
+   "problems": 22,
+   "groups": 22,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m8b-radical.simplest-radical",
+   "kp": "m8b-radical",
+   "name": "最简二次根式",
+   "problems": 10,
+   "groups": 10,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.arc-length-sector",
+   "kp": "m9a-circle",
+   "name": "弧长与扇形面积",
+   "problems": 49,
+   "groups": 49,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.chord-arc-angle",
+   "kp": "m9a-circle",
+   "name": "弦、弧、圆心角的关系",
+   "problems": 25,
+   "groups": 25,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.circle-synthesis",
+   "kp": "m9a-circle",
+   "name": "圆的综合证明与计算",
+   "problems": 33,
+   "groups": 33,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.incircle-circumcircle",
+   "kp": "m9a-circle",
+   "name": "三角形的内切圆与外接圆",
+   "problems": 35,
+   "groups": 35,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.inscribed-angle",
+   "kp": "m9a-circle",
+   "name": "圆周角定理",
+   "problems": 45,
+   "groups": 45,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.inscribed-corollary",
+   "kp": "m9a-circle",
+   "name": "圆周角定理的推论",
+   "problems": 53,
+   "groups": 53,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.line-circle-position",
+   "kp": "m9a-circle",
+   "name": "直线与圆的位置关系",
+   "problems": 11,
+   "groups": 11,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.perpendicular-diameter",
+   "kp": "m9a-circle",
+   "name": "垂径定理",
+   "problems": 66,
+   "groups": 65,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.point-circle",
+   "kp": "m9a-circle",
+   "name": "点与圆的位置关系",
+   "problems": 16,
+   "groups": 16,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.regular-polygon-circle",
+   "kp": "m9a-circle",
+   "name": "正多边形与圆",
+   "problems": 25,
+   "groups": 25,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.tangent-judge",
+   "kp": "m9a-circle",
+   "name": "切线的判定",
+   "problems": 12,
+   "groups": 12,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.tangent-lengths",
+   "kp": "m9a-circle",
+   "name": "切线长定理",
+   "problems": 25,
+   "groups": 24,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-circle.tangent-property",
+   "kp": "m9a-circle",
+   "name": "切线的性质",
+   "problems": 43,
+   "groups": 43,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-probability.classical-probability",
+   "kp": "m9a-probability",
+   "name": "等可能事件的概率",
+   "problems": 62,
+   "groups": 62,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-probability.frequency-estimate",
+   "kp": "m9a-probability",
+   "name": "用频率估计概率",
+   "problems": 21,
+   "groups": 21,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-probability.probability-meaning",
+   "kp": "m9a-probability",
+   "name": "概率的意义",
+   "problems": 12,
+   "groups": 12,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-probability.random-event",
+   "kp": "m9a-probability",
+   "name": "随机事件",
+   "problems": 27,
+   "groups": 27,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-probability.tree-diagram",
+   "kp": "m9a-probability",
+   "name": "树状图法求概率",
+   "problems": 17,
+   "groups": 17,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-eq.direct-sqrt",
+   "kp": "m9a-quadratic-eq",
+   "name": "直接开平方法",
+   "problems": 12,
+   "groups": 12,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-eq.discriminant",
+   "kp": "m9a-quadratic-eq",
+   "name": "根的判别式",
+   "problems": 22,
+   "groups": 22,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-eq.factor-method",
+   "kp": "m9a-quadratic-eq",
+   "name": "因式分解法",
+   "problems": 18,
+   "groups": 17,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-eq.quad-eq-app",
+   "kp": "m9a-quadratic-eq",
+   "name": "一元二次方程的应用",
+   "problems": 17,
+   "groups": 17,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-eq.quad-eq-concept",
+   "kp": "m9a-quadratic-eq",
+   "name": "一元二次方程的概念",
+   "problems": 16,
+   "groups": 16,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.abc-signs",
+   "kp": "m9a-quadratic-function",
+   "name": "a、b、c 与图象的关系",
+   "problems": 26,
+   "groups": 26,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.find-quadratic",
+   "kp": "m9a-quadratic-function",
+   "name": "求二次函数的解析式",
+   "problems": 25,
+   "groups": 25,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.general-form",
+   "kp": "m9a-quadratic-function",
+   "name": "一般式的图象与性质",
+   "problems": 61,
+   "groups": 61,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.qf-and-eq",
+   "kp": "m9a-quadratic-function",
+   "name": "二次函数与一元二次方程",
+   "problems": 56,
+   "groups": 55,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.qf-and-inequality",
+   "kp": "m9a-quadratic-function",
+   "name": "二次函数与不等式",
+   "problems": 43,
+   "groups": 42,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.qf-app",
+   "kp": "m9a-quadratic-function",
+   "name": "二次函数的应用",
+   "problems": 30,
+   "groups": 29,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.qf-concept",
+   "kp": "m9a-quadratic-function",
+   "name": "二次函数的概念",
+   "problems": 28,
+   "groups": 27,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.qf-extremum",
+   "kp": "m9a-quadratic-function",
+   "name": "二次函数的最值",
+   "problems": 39,
+   "groups": 39,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.qf-transform",
+   "kp": "m9a-quadratic-function",
+   "name": "抛物线的平移与对称",
+   "problems": 21,
+   "groups": 21,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.vertex-form",
+   "kp": "m9a-quadratic-function",
+   "name": "二次函数的顶点式",
+   "problems": 26,
+   "groups": 21,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-quadratic-function.y-ax2-graph",
+   "kp": "m9a-quadratic-function",
+   "name": "y=ax² 的图象与性质",
+   "problems": 14,
+   "groups": 14,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9a-rotation.rotation-properties",
+   "kp": "m9a-rotation",
+   "name": "旋转的性质",
+   "problems": 16,
+   "groups": 16,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-inverse-function.inverse-concept",
+   "kp": "m9b-inverse-function",
+   "name": "反比例函数的概念",
+   "problems": 12,
+   "groups": 12,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-inverse-function.inverse-find-k",
+   "kp": "m9b-inverse-function",
+   "name": "待定系数法求解析式",
+   "problems": 18,
+   "groups": 18,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-inverse-function.inverse-graph",
+   "kp": "m9b-inverse-function",
+   "name": "反比例函数的图象与性质",
+   "problems": 18,
+   "groups": 18,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-projection.three-views",
+   "kp": "m9b-projection",
+   "name": "三视图",
+   "problems": 15,
+   "groups": 15,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-projection.views-calculation",
+   "kp": "m9b-projection",
+   "name": "三视图的有关计算",
+   "problems": 13,
+   "groups": 13,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-similarity.golden-section",
+   "kp": "m9b-similarity",
+   "name": "黄金分割",
+   "problems": 11,
+   "groups": 11,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-similarity.homothety",
+   "kp": "m9b-similarity",
+   "name": "位似",
+   "problems": 17,
+   "groups": 17,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-similarity.parallel-proportional",
+   "kp": "m9b-similarity",
+   "name": "平行线分线段成比例",
+   "problems": 29,
+   "groups": 29,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-similarity.ratio-proportion",
+   "kp": "m9b-similarity",
+   "name": "比例线段与比例的性质",
+   "problems": 23,
+   "groups": 23,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-similarity.similar-app",
+   "kp": "m9b-similarity",
+   "name": "相似三角形的实际应用",
+   "problems": 24,
+   "groups": 24,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-similarity.similar-concept",
+   "kp": "m9b-similarity",
+   "name": "相似多边形与相似比",
+   "problems": 18,
+   "groups": 18,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-similarity.similar-judge",
+   "kp": "m9b-similarity",
+   "name": "相似三角形的判定",
+   "problems": 82,
+   "groups": 82,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-similarity.similar-models",
+   "kp": "m9b-similarity",
+   "name": "常见的相似模型",
+   "problems": 19,
+   "groups": 19,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-similarity.similar-properties",
+   "kp": "m9b-similarity",
+   "name": "相似三角形的性质",
+   "problems": 40,
+   "groups": 39,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-trig.elevation-depression",
+   "kp": "m9b-trig",
+   "name": "仰角、俯角与方向角问题",
+   "problems": 14,
+   "groups": 14,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-trig.solve-right-triangle",
+   "kp": "m9b-trig",
+   "name": "解直角三角形",
+   "problems": 22,
+   "groups": 22,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-trig.special-angles",
+   "kp": "m9b-trig",
+   "name": "特殊角的三角函数值",
+   "problems": 35,
+   "groups": 35,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-trig.trig-definition",
+   "kp": "m9b-trig",
+   "name": "正弦、余弦、正切的定义",
+   "problems": 39,
+   "groups": 39,
+   "supported": true,
+   "missing": 0
+  },
+  {
+   "id": "m9b-trig.trig-synthesis",
+   "kp": "m9b-trig",
+   "name": "三角函数的综合应用",
+   "problems": 25,
+   "groups": 25,
+   "supported": true,
+   "missing": 0
+  }
+ ]
+}

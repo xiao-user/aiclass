@@ -466,3 +466,128 @@ async def test_blocked_problems_are_not_served_or_recommended(settings, tmp_path
             json={"problemId": victim, "answer": {"kind": "choice", "value": "a"}},
         )
     assert got == {"problems": []} and check.status_code == 404
+
+
+# ---------------------------------------------------------------- 逐题推题（AI 精准学第一版，4.11「逐题推题」）
+
+
+def adaptive_app(settings):
+    return create_app(settings.model_copy(update={"practice_policy": "v2"}), router=ModelRouter({}))
+
+
+async def test_next_is_off_unless_the_policy_is_v2(app):
+    async with client_for(app) as client:
+        response = await client.post(
+            "/v1/practice/next", json={"grade": "grade9", "kp": "m9a-circle", "skill": "x"}
+        )
+    assert response.status_code == 404
+
+
+async def test_next_serves_one_problem_without_answers_and_its_check_calibrates(settings):
+    app = adaptive_app(settings)
+    practice = app.state.container.practice
+    skill = practice.supported_skills("grade9")[0]
+    kp = skill.split(".")[0]
+    async with client_for(app) as client:
+        body = (
+            await client.post(
+                "/v1/practice/next",
+                json={"grade": "grade9", "kp": kp, "skill": skill, "seen": [], "done": []},
+            )
+        ).json()
+        assert body["action"] == "item" and body["selection"].startswith("s-")
+        assert body["reason"] == {"code": "skill", "kp": kp, "skill": skill}
+        problem = body["problem"]
+        assert skill in problem["skills"] and problem["focusKp"] == kp
+        assert 0.45 <= problem["predicted"] <= 0.9 and isinstance(problem["b"], float)
+        assert not any(key in json.dumps(body) for key in SECRET_KEYS)
+
+        entry = entries(app)[problem["id"]]
+        kind = "choice" if entry.reference.kind == "choice" else "number"
+        before = practice._calibration.b(problem["id"], problem["difficulty"])
+        check = await client.post(
+            "/v1/practice/check",
+            json={
+                "problemId": problem["id"],
+                "answer": {"kind": kind, "value": entry.reference.value},
+                "predicted": problem["predicted"],
+                "selection": body["selection"],
+                "hinted": False,
+                "fast": False,
+                "first": True,
+                "durationMs": 41000,
+            },
+        )
+        assert check.status_code == 200
+    after = practice._calibration.b(problem["id"], problem["difficulty"])
+    if check.json()["correct"]:
+        assert after < before
+    else:
+        assert after > before
+
+    folder = settings.data_dir / "practice"
+    row = json.loads((folder / "responses.jsonl").read_text("utf-8").splitlines()[-1])
+    assert row["sel"] == body["selection"] and row["cal"] is True and row["first"] is True
+    assert row["ms"] == 41000 and isinstance(row["theta"], float)
+    selection = json.loads((folder / "selections.jsonl").read_text("utf-8").splitlines()[-1])
+    assert selection["sel"] == body["selection"] and selection["chosen"] == problem["id"]
+    assert selection["cands"] and "client" not in selection
+
+    # 网关重启：从判分记录重放，得到同样的难度
+    again = adaptive_app(settings).state.container.practice
+    assert again._calibration.b(problem["id"], problem["difficulty"]) == after
+
+
+async def test_hinted_fast_or_unknown_selections_are_logged_but_do_not_calibrate(settings):
+    app = adaptive_app(settings)
+    practice = app.state.container.practice
+    skill = practice.supported_skills("grade9")[0]
+    kp = skill.split(".")[0]
+    async with client_for(app) as client:
+        for extra in ({"hinted": True}, {"fast": True}, {"selection": "s-unknown"}):
+            body = (
+                await client.post(
+                    "/v1/practice/next", json={"grade": "grade9", "kp": kp, "skill": skill}
+                )
+            ).json()
+            problem = body["problem"]
+            entry = entries(app)[problem["id"]]
+            kind = "choice" if entry.reference.kind == "choice" else "number"
+            payload = {
+                "problemId": problem["id"],
+                "answer": {"kind": kind, "value": entry.reference.value},
+                "selection": body["selection"],
+                **extra,
+            }
+            assert (await client.post("/v1/practice/check", json=payload)).status_code == 200
+            assert practice._calibration.count(problem["id"]) == 0
+    rows = (settings.data_dir / "practice" / "responses.jsonl").read_text("utf-8").splitlines()
+    assert not any(json.loads(r).get("cal") for r in rows)
+
+
+async def test_next_says_unsupported_for_a_skill_it_cannot_serve_and_rejects_nonsense(settings):
+    app = adaptive_app(settings)
+    async with client_for(app) as client:
+        other = (
+            await client.post(
+                "/v1/practice/next",
+                json={
+                    "grade": "grade9",
+                    "kp": "m9a-circle",
+                    "skill": "m7a-rational.opposite-number",
+                },
+            )
+        ).json()
+        assert other == {"action": "unsupported"}
+        for payload in (
+            {"grade": "grade9", "kp": "m9a-circle"},
+            {"grade": "grade9", "kp": "m9a-circle", "skill": "x", "size": 20},
+            {"grade": "grade9", "kp": "m9a-circle", "skill": "x", "seen": ["a"] * 3001},
+            {
+                "grade": "grade9",
+                "kp": "m9a-circle",
+                "skill": "x",
+                "skills": [{"id": "x", "theta": 9, "n": 0}],
+            },
+        ):
+            assert (await client.post("/v1/practice/next", json=payload)).status_code == 422

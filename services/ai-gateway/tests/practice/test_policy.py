@@ -530,3 +530,41 @@ def test_a_diagnostic_set_is_never_counted_as_off_target():
     rec = Recommender(GRAPH, bank())
     pset = one(rec.recommend(stu, ["diagnostic"]))
     assert rec.off_target(stu, pset) == 0
+
+
+# ---------------------------------------------------------------- 不推超出年级的题（2026-11-13）
+
+
+def over_grade_bank() -> list[Item]:
+    """B（七年级）的前 6 道题解答要用到九年级的细则（required=2），其余照常。"""
+    return [
+        replace(it, required=2) if it.kps == ("B",) and int(it.id[1:]) < 6 else it for it in bank()
+    ]
+
+
+def test_a_problem_that_needs_a_higher_grade_skill_is_not_given_to_a_lower_grade_student():
+    items = over_grade_bank()
+    needs_ninth = {it.id for it in items if it.required == 2}
+    stu = student("grade7", {"B": (0.0, 4)})
+    pset = one(recommend(stu, ["chapter"], kp="B", size=9, items=items))
+    assert len(pset.problems) == 9 and not needs_ninth & {p.id for p in pset.problems}
+    # 九年级的学生回头练七年级的这一章：可以拿到
+    ninth = one(
+        recommend(student("grade9", {"B": (0.0, 4)}), ["chapter"], kp="B", size=15, items=items)
+    )
+    assert needs_ninth <= {p.id for p in ninth.problems}
+
+
+def test_previewing_a_higher_grade_chapter_still_has_its_problems():
+    items = [replace(it, required=2) if it.kps == ("E",) else it for it in bank()]
+    pset = one(recommend(student("grade7"), ["chapter"], kp="E", size=6, items=items))
+    assert len(pset.problems) == 6 and {p.focus_kp for p in pset.problems} == {"E"}
+
+
+def test_mixed_sets_also_leave_out_problems_above_the_students_grade():
+    items = over_grade_bank()
+    needs_ninth = {it.id for it in items if it.required == 2}
+    stu = student("grade7", {"B": (-1.0, 6), "A": (1.5, 8)})
+    for seed in range(3):
+        pset = one(recommend(stu, ["mixed"], items=items, seed=seed))
+        assert not needs_ninth & {p.id for p in pset.problems}

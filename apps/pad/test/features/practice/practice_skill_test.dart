@@ -270,9 +270,13 @@ void main() {
         );
         expect(plan.skillMatched, greaterThanOrEqualTo(1), reason: skill);
         expect(tiers, [...tiers]..sort(), reason: skill);
+        // 一组最多 6 题：这一章的题不到 6 道就全出（「解一元一次方程」有 7 道，逐题推题的演示用）
+        final all = chapter.map((e) => e.id).toSet();
+        expect(all.containsAll(ids(plan)), isTrue, reason: skill);
+        expect(ids(plan).toSet(), hasLength(ids(plan).length), reason: skill);
         expect(
-          ids(plan).toSet(),
-          chapter.map((e) => e.id).toSet(),
+          ids(plan),
+          hasLength(all.length < 6 ? all.length : 6),
           reason: skill,
         );
       }

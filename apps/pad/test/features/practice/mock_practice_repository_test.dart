@@ -129,18 +129,24 @@ void main() {
     });
 
     test('一个知识点下的列表，可以按题型和难度筛', () async {
+      // 这一章多了 4 道「解简单的一元一次方程」（mock-eq-4～7），逐题推题的演示用
       final all = await repository.listProblems(kp: 'm7a-linear-eq');
-      expect(all.total, 3);
+      expect(all.total, 7);
       final fill = await repository.listProblems(
         kp: 'm7a-linear-eq',
         type: ProblemType.fill,
       );
-      expect(fill.problems.map((p) => p.id), ['mock-eq-2']);
+      expect(fill.problems.map((p) => p.id), [
+        'mock-eq-4',
+        'mock-eq-5',
+        'mock-eq-7',
+        'mock-eq-2',
+      ]);
       final hard = await repository.listProblems(
         kp: 'm7a-linear-eq',
         difficulty: 3,
       );
-      expect(hard.problems.map((p) => p.id), ['mock-eq-3']);
+      expect(hard.problems.map((p) => p.id), ['mock-eq-7', 'mock-eq-3']);
     });
 
     test('每个知识点的题数统计', () async {
@@ -387,6 +393,134 @@ void main() {
       expect(
         () => repository.report('nope', ProblemReportReason.other),
         throwsArgumentError,
+      );
+    });
+  });
+
+  group('逐题推题（AI 精准学第一版，模拟版）', () {
+    const kp = 'm7a-linear-eq';
+    const skill = 'm7a-linear-eq.solve-basic';
+
+    AdaptiveQuery query({
+      Map<String, SkillState> skills = const {},
+      Set<String> seen = const {},
+      List<String> done = const [],
+      int size = 6,
+      String target = skill,
+      String chapter = kp,
+    }) => AdaptiveQuery(
+      grade: Grade.grade7,
+      kp: chapter,
+      skill: target,
+      skills: skills,
+      seen: seen,
+      done: done,
+      size: size,
+    );
+
+    SkillState state(
+      double theta, [
+      List<SkillObservation> recent = const [],
+    ]) => SkillState(theta: theta, n: recent.length.toDouble(), recent: recent);
+
+    test('新学生：出一道预计答对率在合格区间里的题，带难度、细则、选题编号', () async {
+      final step = await repository.nextProblem(query()) as AdaptiveItem;
+      expect(
+        step.problem.predicted,
+        inInclusiveRange(EloModel.bandLow, EloModel.bandHigh),
+      );
+      expect(step.problem.skills, contains(skill));
+      expect(step.problem.b, isNotNull);
+      expect(step.problem.selection, isNotNull);
+      expect(step.problem.focusKp, kp);
+      expect(step.reason.code, ReasonCode.skill);
+      expect(step.reason.skill, skill);
+    });
+
+    test('同样的请求抽到同样的题；做过的题（历史和这一组）不再出', () async {
+      final first = await repository.nextProblem(query()) as AdaptiveItem;
+      final again = await repository.nextProblem(query()) as AdaptiveItem;
+      expect(again.problem.id, first.problem.id);
+      final id = first.problem.id;
+      for (final q in [
+        query(seen: {id}),
+        query(done: [id]),
+      ]) {
+        final next = await repository.nextProblem(q);
+        if (next is AdaptiveItem) expect(next.problem.id, isNot(id));
+      }
+    });
+
+    test('剩下的都太容易：出最难的一道确认；都做过了说题用完了', () async {
+      final easy = {skill: state(5)};
+      final done = <String>[];
+      var last = 0.0;
+      while (true) {
+        final step = await repository.nextProblem(
+          query(skills: easy, done: done, size: 12),
+        );
+        if (step is AdaptiveStopped) {
+          expect(step.reason, AdaptiveStopReason.exhausted);
+          break;
+        }
+        final item = step as AdaptiveItem;
+        expect(item.reason.code, ReasonCode.confirm);
+        expect(item.problem.role, PlanRole.challenge);
+        // 最难的（预计答对率最低的）先出
+        expect(item.problem.predicted, greaterThanOrEqualTo(last));
+        last = item.problem.predicted;
+        done.add(item.problem.id);
+        expect(done.length, lessThan(20));
+      }
+      expect(
+        done.length,
+        greaterThanOrEqualTo(MockPracticeRepository.adaptiveMinProblems),
+      );
+    });
+
+    test('剩下的都太难：说太难了，不凑数', () async {
+      final step = await repository.nextProblem(
+        query(skills: {skill: state(-5)}),
+      );
+      expect((step as AdaptiveStopped).reason, AdaptiveStopReason.tooHard);
+    });
+
+    test('有把握、空转、做满了都停', () async {
+      const right = SkillObservation(correct: true, heavy: true);
+      const wrong = SkillObservation(correct: false, heavy: true, days: 1);
+      final mastered = await repository.nextProblem(
+        query(skills: {skill: state(2, List.filled(5, right))}),
+      );
+      expect((mastered as AdaptiveStopped).reason, AdaptiveStopReason.mastered);
+      final spinning = await repository.nextProblem(
+        query(skills: {skill: state(0, List.filled(10, wrong))}),
+      );
+      expect((spinning as AdaptiveStopped).reason, AdaptiveStopReason.spinning);
+      final full = await repository.nextProblem(
+        query(done: ['a', 'b', 'c'], size: 3),
+      );
+      expect((full as AdaptiveStopped).reason, AdaptiveStopReason.size);
+    });
+
+    test('题不够的细则、不属于这一章的细则开不了逐题模式', () async {
+      final counts = <String, int>{};
+      for (final e in [...mockBank, ...mockGeneratedItems]) {
+        for (final s in {?e.skill, ...e.uses}) {
+          counts[s] = (counts[s] ?? 0) + 1;
+        }
+      }
+      final few = counts.entries.firstWhere(
+        (e) => e.value < MockPracticeRepository.adaptiveMinProblems,
+      );
+      expect(
+        await repository.nextProblem(
+          query(target: few.key, chapter: few.key.split('.').first),
+        ),
+        isA<AdaptiveUnsupported>(),
+      );
+      expect(
+        await repository.nextProblem(query(chapter: 'm7a-rational')),
+        isA<AdaptiveUnsupported>(),
       );
     });
   });

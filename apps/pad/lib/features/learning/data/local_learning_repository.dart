@@ -98,6 +98,23 @@ class LocalLearningRepository implements LearningRepository {
   }
 
   @override
+  Future<List<PracticeRecord>> skillRecords() async {
+    final records = await AppDatabase.practiceRecords.find(
+      _db,
+      finder: Finder(
+        filter: Filter.custom((r) {
+          final skills = (r.value as Map?)?['skills'];
+          return skills is List && skills.isNotEmpty;
+        }),
+        sortOrders: [SortOrder(_sortField)],
+      ),
+    );
+    return records
+        .map((r) => PracticeRecord.fromJson(r.value))
+        .toList(growable: false);
+  }
+
+  @override
   Future<Set<String>> recentProblemIds({int limit = 500}) async {
     final records = await AppDatabase.practiceRecords.find(
       _db,

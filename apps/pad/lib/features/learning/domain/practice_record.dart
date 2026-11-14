@@ -7,7 +7,15 @@ part 'practice_record.freezed.dart';
 part 'practice_record.g.dart';
 
 /// 作答来自哪里。
-enum PracticeSource { recommend, challenge, chapter, diagnostic, tutor, review, classroom }
+enum PracticeSource {
+  recommend,
+  challenge,
+  chapter,
+  diagnostic,
+  tutor,
+  review,
+  classroom,
+}
 
 /// 证据来源；原题自评不等同于客观判分。
 enum EvidenceKind { objective, selfAssessment, activityOnly }
@@ -30,6 +38,19 @@ abstract class PracticeRecord with _$PracticeRecord {
     @Default(false) bool viaTutor,
     @Default(0) int durationMs,
     @Default(0) int hintLevel,
+
+    /// 逐题模式（AI 精准学第一版）的题：这道题标签的细则（core、uses）。细则学情由带它的记录重放出来
+    /// （`EloModel.replay`），别的题是空的。
+    @Default(<String>[]) List<String> skills,
+
+    /// 选这道题时网关估的题目难度（Elo 的 b）；没有就按难度档。
+    double? itemB,
+
+    /// 网关的选题编号（判分时带回去）。
+    String? selectionId,
+
+    /// 3 秒内交的（做对只算半份证据）。
+    @Default(false) bool fast,
   }) = _PracticeRecord;
 
   factory PracticeRecord.fromJson(Map<String, dynamic> json) =>

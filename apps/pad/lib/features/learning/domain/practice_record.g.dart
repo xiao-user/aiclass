@@ -24,6 +24,14 @@ _PracticeRecord _$PracticeRecordFromJson(Map<String, dynamic> json) =>
       viaTutor: json['viaTutor'] as bool? ?? false,
       durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
       hintLevel: (json['hintLevel'] as num?)?.toInt() ?? 0,
+      skills:
+          (json['skills'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+      itemB: (json['itemB'] as num?)?.toDouble(),
+      selectionId: json['selectionId'] as String?,
+      fast: json['fast'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$PracticeRecordToJson(_PracticeRecord instance) =>
@@ -42,6 +50,10 @@ Map<String, dynamic> _$PracticeRecordToJson(_PracticeRecord instance) =>
       'viaTutor': instance.viaTutor,
       'durationMs': instance.durationMs,
       'hintLevel': instance.hintLevel,
+      'skills': instance.skills,
+      'itemB': ?instance.itemB,
+      'selectionId': ?instance.selectionId,
+      'fast': instance.fast,
     };
 
 const _$PracticeOutcomeEnumMap = {
