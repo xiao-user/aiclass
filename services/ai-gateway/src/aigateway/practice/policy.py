@@ -207,9 +207,19 @@ class _View:
 
 
 class Recommender:
-    def __init__(self, graph: Graph, items: Sequence[Item], blocked: Iterable[str] = ()) -> None:
+    def __init__(
+        self,
+        graph: Graph,
+        items: Sequence[Item],
+        blocked: Iterable[str] = (),
+        *,
+        diagnostic: bool = True,
+    ) -> None:
         self.graph = graph
         self.blocked = frozenset(blocked)
+        # 别的科目的题是按需出的（docs/tech/multi-subject.md 6.3），题池一开始很少：不出摸底小测，
+        # 没有作答证据的混合组也照常按章挑（都是试探）
+        self.diagnostic = diagnostic
         self.by_kp: dict[str, list[Item]] = {}
         for item in items:
             if item.id in self.blocked:
@@ -273,8 +283,8 @@ class Recommender:
         seed: int,
     ) -> PracticeSet | None:
         if kind == "diagnostic":
-            return self._diagnostic(view, size, rng, used, kind)
-        if kind == "mixed" and not view.student.mastery:
+            return self._diagnostic(view, size, rng, used, kind) if self.diagnostic else None
+        if kind == "mixed" and not view.student.mastery and self.diagnostic:
             # 一点作答证据都没有：先摸底，而不是假装知道他的弱点
             return self._diagnostic(view, min(size, DEFAULT_SIZE["diagnostic"]), rng, used, kind)
         if kind == "mixed":

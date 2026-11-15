@@ -5,22 +5,24 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
-import '../../../../shared/data/knowledge_catalog.dart';
 import '../../../../shared/domain/enums.dart';
 import '../../../../shared/domain/knowledge_point.dart';
 import '../../../learning/learning.dart';
 
-/// 三个年级胶囊（七 / 八 / 九年级）：「按章节」用它切年级。
+/// 年级胶囊（这一科有的年级，数学是七 / 八 / 九年级）：「按章节」用它切年级。
 /// expanded 及以上放在顶带右边（竖向让给块），更窄的窗口放在舞台上面一行（[ChapterBlocks.showGradePills]）。
+/// 只有一个年级的科目（化学）不放。
 class ChapterGradePills extends StatelessWidget {
   const ChapterGradePills({
     super.key,
     required this.grade,
     required this.onChanged,
+    this.grades = Grade.values,
   });
 
   final Grade grade;
   final ValueChanged<Grade> onChanged;
+  final List<Grade> grades;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +30,7 @@ class ChapterGradePills extends StatelessWidget {
     return Wrap(
       spacing: AppSpacing.s,
       children: [
-        for (final g in Grade.values)
+        for (final g in grades)
           HubPill(
             glass: true,
             selected: g == grade,
@@ -56,26 +58,32 @@ class TextbookPill extends StatelessWidget {
   }
 }
 
-/// 「按章节」：当前年级的每一章都是一个块（掌握度环 + 章名 + 状态）；点进去是这一章的练习和全部题目。
-/// 一屏装得下（七年级 12 章、八年级 10 章、九年级 9 章），不滚动。年级由练习页管（切页签再回来还在）。
+/// 「按章节」：当前科目、当前年级的每一章（别的科目是单元）都是一个块（掌握度环 + 章名 + 状态）；点进去是
+/// 这一章的练习和细则。一屏装得下（数学七年级 12 章；最多的是英语七年级 18 个单元），不滚动。
+/// 年级由练习页管（切页签再回来还在）。
 class ChapterBlocks extends ConsumerWidget {
   const ChapterBlocks({
     super.key,
     required this.grade,
     required this.onGradeChanged,
     required this.showGradePills,
+    this.grades = Grade.values,
   });
 
   final Grade grade;
   final ValueChanged<Grade> onGradeChanged;
+
+  /// 当前科目有的年级（年级胶囊列这些）。
+  final List<Grade> grades;
 
   /// 年级胶囊和「按教材目录」要不要在舞台上面单独放一行（窗口窄于 expanded）；否则它们在顶带里，这里不放。
   final bool showGradePills;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final catalog = ref.watch(knowledgeCatalogProvider).value;
+    final catalog = ref.watch(subjectCatalogProvider);
     final snapshot = ref.watch(learningSnapshotProvider).value;
+    final math = ref.watch(practiceSubjectProvider) == Subject.math;
 
     if (catalog == null) return const LoadingView();
 
@@ -83,11 +91,20 @@ class ChapterBlocks extends ConsumerWidget {
       for (final p in catalog.all)
         if (p.grade == grade) p,
     ];
+    final pills = [
+      if (grades.length > 1)
+        ChapterGradePills(
+          grades: grades,
+          grade: grade,
+          onChanged: onGradeChanged,
+        ),
+      if (math) const TextbookPill(),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showGradePills)
+        if (showGradePills && pills.isNotEmpty)
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: HubInsets.of(context).horizontal,
@@ -96,10 +113,7 @@ class ChapterBlocks extends ConsumerWidget {
             child: Wrap(
               spacing: AppSpacing.m,
               runSpacing: AppSpacing.s,
-              children: [
-                ChapterGradePills(grade: grade, onChanged: onGradeChanged),
-                const TextbookPill(),
-              ],
+              children: pills,
             ),
           ),
         Expanded(

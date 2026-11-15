@@ -15,3 +15,4 @@ export 'domain/mastery_model.dart';
 export 'domain/practice_record.dart';
 export 'domain/skill_layout.dart';
 export 'presentation/learning_labels.dart';
+export 'presentation/subject_select.dart';

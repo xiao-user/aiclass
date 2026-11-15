@@ -63,6 +63,10 @@ const _$SubjectEnumMap = {
   Subject.chemistry: 'chemistry',
   Subject.chinese: 'chinese',
   Subject.english: 'english',
+  Subject.biology: 'biology',
+  Subject.history: 'history',
+  Subject.geography: 'geography',
+  Subject.morality: 'morality',
 };
 
 const _$GradeEnumMap = {

@@ -10,16 +10,22 @@ import '../../../core/utils/clock.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/knowledge_catalog.dart';
+import '../../../shared/data/skill_catalog.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
+import '../../../shared/domain/skill.dart';
 import '../../learning/learning.dart';
 import '../../mistakes/mistakes.dart';
 import '../data/practice_providers.dart';
 import '../domain/practice_models.dart';
+import '../domain/practice_repository.dart';
 import 'practice_flow_controller.dart';
 import 'start_practice.dart';
 
 /// 一个知识点（一章）的页面：掌握度、先要学会的、「练这一章」、这一章的全部题目。
+///
+/// 数学之外的科目没有题库：下面不列题，列这一章的目录（课 / 节），能出题的条目点了就练它；打开时请网关
+/// 先出这一章的题（docs/product/features/subjects.md「点开一章」）。
 class KpPage extends ConsumerStatefulWidget {
   const KpPage({super.key, required this.kpId});
 
@@ -47,6 +53,8 @@ class _KpPageState extends ConsumerState<KpPage> {
 
   Future<void> _load({bool reset = false}) async {
     final repository = ref.read(practiceRepositoryProvider);
+    final catalogPromise = ref.read(knowledgeCatalogProvider.future);
+    final servicePromise = ref.read(learningServiceProvider.future);
     if (reset) {
       setState(() {
         _problems.clear();
@@ -57,6 +65,13 @@ class _KpPageState extends ConsumerState<KpPage> {
       setState(() => _loading = true);
     }
     try {
+      final subject = (await catalogPromise).subjectOf(widget.kpId);
+      if (subject != Subject.math) {
+        if (!mounted) return;
+        setState(() => _loading = false);
+        if (reset) unawaited(_prefetch(repository, servicePromise, subject));
+        return;
+      }
       final page = await repository.listProblems(
         kp: widget.kpId,
         type: _type,
@@ -75,6 +90,40 @@ class _KpPageState extends ConsumerState<KpPage> {
         _error = AppException.from(error);
         _loading = false;
       });
+    }
+  }
+
+  /// 别的科目：请网关先出这一章的题，不等结果；失败了不提示（开始练时还会再出）。
+  Future<void> _prefetch(
+    PracticeRepository repository,
+    Future<LearningService> servicePromise,
+    Subject subject,
+  ) async {
+    try {
+      final service = await servicePromise;
+      final snapshot = await service.snapshot();
+      final seen = await service.seenProblemIds();
+      await repository.generate(
+        GenerateQuery(
+          subject: subject,
+          grade: snapshot.grade,
+          kp: widget.kpId,
+          seen: seen,
+        ),
+      );
+    } on Object {
+      // 预先出题只是为了少等一会儿
+    }
+  }
+
+  /// 别的科目：练目录里的一条（细则）。
+  Future<void> _practiceSkill(Skill skill) async {
+    if (_starting) return;
+    setState(() => _starting = true);
+    try {
+      await startSkillPractice(context, ref, skill);
+    } finally {
+      if (mounted) setState(() => _starting = false);
     }
   }
 
@@ -141,6 +190,12 @@ class _KpPageState extends ConsumerState<KpPage> {
       (m) => m.isActive && m.knowledgePointIds.contains(point.id),
     );
     final weak = snapshot?.graph.weakAncestor(point.id, snapshot.mastery);
+    // 别的科目：题由网关按需出，「练这一章」一直能点；下面列目录不列题
+    final generated = point.subject != Subject.math;
+    final contents = generated
+        ? ref.watch(skillCatalogProvider).value?.ofKp(point.id) ??
+              const <Skill>[]
+        : const <Skill>[];
 
     return AppScaffold(
       title: Text(point.name),
@@ -195,7 +250,9 @@ class _KpPageState extends ConsumerState<KpPage> {
                     AppButton.primary(
                       label: l10n.practiceKpPractice,
                       loading: _starting,
-                      onPressed: _total == 0 && !_loading ? null : _practice,
+                      onPressed: !generated && _total == 0 && !_loading
+                          ? null
+                          : _practice,
                     ),
                   ],
                 ),
@@ -222,36 +279,63 @@ class _KpPageState extends ConsumerState<KpPage> {
                   ],
                 ),
               ],
-              const SizedBox(height: AppSpacing.xl),
-              SectionHeader(title: l10n.practiceKpAllProblems),
-              Wrap(
-                spacing: AppSpacing.s,
-                runSpacing: AppSpacing.s,
-                children: [
-                  AppChip(
-                    label: l10n.practiceKpFilterAll,
-                    selected: _type == null,
-                    onPressed: () => _setType(null),
+              if (generated && contents.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xl),
+                SectionHeader(title: l10n.practiceKpContents),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (final skill in contents)
+                        AppListTile(
+                          title: Text(skill.name),
+                          trailing: skill.practice
+                              ? Icon(
+                                  AppIcons.play,
+                                  color: context.colors.primary,
+                                  semanticLabel: l10n.practiceKpPracticeSkill,
+                                )
+                              : null,
+                          onTap: skill.practice
+                              ? () => _practiceSkill(skill)
+                              : null,
+                        ),
+                    ],
                   ),
-                  for (final type in ProblemType.values)
+                ),
+              ],
+              if (!generated) ...[
+                const SizedBox(height: AppSpacing.xl),
+                SectionHeader(title: l10n.practiceKpAllProblems),
+                Wrap(
+                  spacing: AppSpacing.s,
+                  runSpacing: AppSpacing.s,
+                  children: [
                     AppChip(
-                      label: l10n.problemTypeLabel(type),
-                      selected: _type == type,
-                      onPressed: () => _setType(type),
+                      label: l10n.practiceKpFilterAll,
+                      selected: _type == null,
+                      onPressed: () => _setType(null),
                     ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.m),
-              _ProblemList(
-                problems: _problems,
-                total: _total,
-                loading: _loading,
-                error: _error,
-                pageSize: _pageSize,
-                onMore: _load,
-                onRetry: () => _load(reset: _problems.isEmpty),
-                onTap: (problem) => _practice(only: problem),
-              ),
+                    for (final type in ProblemType.values)
+                      AppChip(
+                        label: l10n.problemTypeLabel(type),
+                        selected: _type == type,
+                        onPressed: () => _setType(type),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.m),
+                _ProblemList(
+                  problems: _problems,
+                  total: _total,
+                  loading: _loading,
+                  error: _error,
+                  pageSize: _pageSize,
+                  onMore: _load,
+                  onRetry: () => _load(reset: _problems.isEmpty),
+                  onTap: (problem) => _practice(only: problem),
+                ),
+              ],
             ],
           ),
         ),

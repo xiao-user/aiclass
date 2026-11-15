@@ -7,8 +7,10 @@ import '../../../core/network/api_client.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/storage/settings_store.dart';
 import '../../../core/utils/clock.dart';
+import '../../../shared/data/knowledge_catalog.dart';
 import '../../../shared/data/problem_image_store.dart';
 import '../../../shared/data/settings_providers.dart';
+import '../../../shared/domain/enums.dart';
 import '../../learning/learning.dart';
 import '../../mistakes/mistakes.dart';
 import '../domain/practice_daily_counts.dart';
@@ -159,6 +161,8 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
       });
     });
     ref.onDispose(() => _debounce?.cancel());
+    // 换了科目就重新推（练习页和图谱共用当前科目）
+    ref.watch(practiceSubjectProvider);
     // 今天换过几次是存盘的：先读出来，次数上限和换法（种子）才能接上重新打开之前的
     await ref.read(practiceDailyCountsProvider.future);
     if (!ref.mounted) return const [];
@@ -173,17 +177,23 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
     final repository = ref.read(practiceRepositoryProvider);
     final servicePromise = ref.read(learningServiceProvider.future);
     final mistakesPromise = ref.read(mistakeRepositoryProvider).getAll();
+    final catalogPromise = ref.read(knowledgeCatalogProvider.future);
+    final subject = ref.read(practiceSubjectProvider);
     final now = ref.read(clockProvider).now();
     // 今天换了几次，就是换法的种子：重新打开 App 看到的还是上次换出来的那一组
     final seed = _rerollsToday(now);
     final service = await servicePromise;
     final snapshot = await service.snapshot();
     final seen = await service.seenProblemIds();
-    // 新学生（没有任何证据）先摸底；有了证据，一张混合的，加一张挑战的
-    final kinds = snapshot.isEmpty
+    // 数学：新学生（数学没有任何证据）先摸底；有了证据，一张混合的，加一张挑战的。
+    // 别的科目的题是网关现出的，题池一开始很少：只要混合的和挑战的
+    final kinds = subject == Subject.math && snapshot.isEmptyFor(Subject.math)
         ? const [PracticeSetKind.diagnostic]
         : const [PracticeSetKind.mixed, PracticeSetKind.challenge];
-    final target = _diagnosisTarget(await mistakesPromise, now);
+    // 讲题确认的误解只有数学有
+    final target = subject == Subject.math
+        ? _diagnosisTarget(await mistakesPromise, now)
+        : null;
     // 上次的误解：按细分知识点选一组（和「练这个细则」同一条选题路径），换一组也换它的题
     final targeted = target == null
         ? null
@@ -198,8 +208,37 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
             ),
           );
     final sets = await repository.recommend(
-      RecommendQuery.from(snapshot, seen: seen, kinds: kinds, seed: seed),
+      RecommendQuery.from(
+        snapshot,
+        seen: seen,
+        subject: subject,
+        kinds: kinds,
+        seed: seed,
+      ),
     );
+    if (subject != Subject.math && sets.isEmpty) {
+      // 这一科的题池还是空的：先请网关出当前这一章的题（预先出，不等结果）
+      final kp = currentChapter(
+        (await catalogPromise).ofSubject(subject).all,
+        grade: snapshot.grade,
+        term: termOfMonth(now.month),
+        mastered: (kp) => snapshot.statusOf(kp) == KpStatus.mastered,
+      );
+      if (kp != null) {
+        unawaited(
+          repository
+              .generate(
+                GenerateQuery(
+                  subject: subject,
+                  grade: snapshot.grade,
+                  kp: kp,
+                  seen: seen,
+                ),
+              )
+              .then<void>((_) {}, onError: (Object _) {}),
+        );
+      }
+    }
     final plan = targeted == null ? null : (await targeted).firstOrNull;
     // 这一章没有题标着这个细则时网关不给 skill：不出这一组，退回原来的推荐
     if (plan == null || target == null || plan.skill != target.skill) {

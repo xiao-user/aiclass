@@ -9,6 +9,7 @@ import 'package:aiclass_pad/core/connectivity/connectivity.dart';
 import 'package:aiclass_pad/core/storage/app_database.dart';
 import 'package:aiclass_pad/core/storage/secure_store.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
+import 'package:aiclass_pad/shared/data/knowledge_catalog.dart';
 import 'package:aiclass_pad/shared/data/problem_image_store.dart';
 import 'package:aiclass_pad/shared/data/profile_repository.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
@@ -71,9 +72,12 @@ class AppHarness {
 
     // rootBundle 会缓存读过的资源：缓存里的 Future 是上一个测试的（已经结束的）假时钟里创建的，
     // 到了下一个测试里会一直等不到结果（页面永远在"加载中"）。每个测试开始前清掉
-    for (final asset in const [
+    for (final asset in [
       'assets/data/knowledge_points.json',
       'assets/data/skill_graph.json',
+      // 别的八科的目录（知识点和细则都从这里读）
+      for (final subject in KnowledgeCatalog.importedSubjects)
+        KnowledgeCatalog.subjectAssetPath(subject),
       'assets/data/textbooks/pep-legacy.json',
       'assets/data/textbooks/pep-2024.json',
       'assets/data/demo_tutor_scripts.json',

@@ -22,7 +22,8 @@ mixin _$AppPreferences {
  bool get demoTried;/// 拍题时拿稳了自动拍并播放扫描动画（capture.md「自动扫描」）；相机页顶部右侧可以关。
  bool get autoScan;/// 板书讲解边讲边念（explain.md「语音讲解」）：学生在字幕区点喇叭时记下的选择。
 /// 不受音效开关管；家长关声音、安静时段、读屏开着时另有规则（`explainVoiceOnEntry`）。
- bool get explainVoice;
+ bool get explainVoice;/// 练习和图谱当前看的科目（两个页面共用，docs/product/features/subjects.md）。
+@JsonKey(unknownEnumValue: Subject.math) Subject get practiceSubject;
 /// Create a copy of AppPreferences
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -36,20 +37,20 @@ $AppPreferencesCopyWith<AppPreferences> get copyWith => _$AppPreferencesCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as AppPreferences;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppPreferences&&(identical(other.warmFilter, _this.warmFilter) || other.warmFilter == _this.warmFilter)&&(identical(other.textScale, _this.textScale) || other.textScale == _this.textScale)&&(identical(other.soundEnabled, _this.soundEnabled) || other.soundEnabled == _this.soundEnabled)&&(identical(other.soundVolume, _this.soundVolume) || other.soundVolume == _this.soundVolume)&&(identical(other.hapticsEnabled, _this.hapticsEnabled) || other.hapticsEnabled == _this.hapticsEnabled)&&(identical(other.saveProblemImages, _this.saveProblemImages) || other.saveProblemImages == _this.saveProblemImages)&&(identical(other.demoTried, _this.demoTried) || other.demoTried == _this.demoTried)&&(identical(other.autoScan, _this.autoScan) || other.autoScan == _this.autoScan)&&(identical(other.explainVoice, _this.explainVoice) || other.explainVoice == _this.explainVoice));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppPreferences&&(identical(other.warmFilter, _this.warmFilter) || other.warmFilter == _this.warmFilter)&&(identical(other.textScale, _this.textScale) || other.textScale == _this.textScale)&&(identical(other.soundEnabled, _this.soundEnabled) || other.soundEnabled == _this.soundEnabled)&&(identical(other.soundVolume, _this.soundVolume) || other.soundVolume == _this.soundVolume)&&(identical(other.hapticsEnabled, _this.hapticsEnabled) || other.hapticsEnabled == _this.hapticsEnabled)&&(identical(other.saveProblemImages, _this.saveProblemImages) || other.saveProblemImages == _this.saveProblemImages)&&(identical(other.demoTried, _this.demoTried) || other.demoTried == _this.demoTried)&&(identical(other.autoScan, _this.autoScan) || other.autoScan == _this.autoScan)&&(identical(other.explainVoice, _this.explainVoice) || other.explainVoice == _this.explainVoice)&&(identical(other.practiceSubject, _this.practiceSubject) || other.practiceSubject == _this.practiceSubject));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AppPreferences;
-  return Object.hash(runtimeType,_this.warmFilter,_this.textScale,_this.soundEnabled,_this.soundVolume,_this.hapticsEnabled,_this.saveProblemImages,_this.demoTried,_this.autoScan,_this.explainVoice);
+  return Object.hash(runtimeType,_this.warmFilter,_this.textScale,_this.soundEnabled,_this.soundVolume,_this.hapticsEnabled,_this.saveProblemImages,_this.demoTried,_this.autoScan,_this.explainVoice,_this.practiceSubject);
 }
 
 @override
 String toString() {
   final _this = this as AppPreferences;
-  return 'AppPreferences(warmFilter: ${_this.warmFilter}, textScale: ${_this.textScale}, soundEnabled: ${_this.soundEnabled}, soundVolume: ${_this.soundVolume}, hapticsEnabled: ${_this.hapticsEnabled}, saveProblemImages: ${_this.saveProblemImages}, demoTried: ${_this.demoTried}, autoScan: ${_this.autoScan}, explainVoice: ${_this.explainVoice})';
+  return 'AppPreferences(warmFilter: ${_this.warmFilter}, textScale: ${_this.textScale}, soundEnabled: ${_this.soundEnabled}, soundVolume: ${_this.soundVolume}, hapticsEnabled: ${_this.hapticsEnabled}, saveProblemImages: ${_this.saveProblemImages}, demoTried: ${_this.demoTried}, autoScan: ${_this.autoScan}, explainVoice: ${_this.explainVoice}, practiceSubject: ${_this.practiceSubject})';
 }
 
 
@@ -60,7 +61,7 @@ abstract mixin class $AppPreferencesCopyWith<$Res>  {
   factory $AppPreferencesCopyWith(AppPreferences value, $Res Function(AppPreferences) _then) = _$AppPreferencesCopyWithImpl;
 @useResult
 $Res call({
- bool warmFilter, TextScaleOption textScale, bool soundEnabled, SoundVolume soundVolume, bool hapticsEnabled, bool saveProblemImages, bool demoTried, bool autoScan, bool explainVoice
+ bool warmFilter, TextScaleOption textScale, bool soundEnabled, SoundVolume soundVolume, bool hapticsEnabled, bool saveProblemImages, bool demoTried, bool autoScan, bool explainVoice,@JsonKey(unknownEnumValue: Subject.math) Subject practiceSubject
 });
 
 
@@ -77,7 +78,7 @@ class _$AppPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of AppPreferences
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? warmFilter = null,Object? textScale = null,Object? soundEnabled = null,Object? soundVolume = null,Object? hapticsEnabled = null,Object? saveProblemImages = null,Object? demoTried = null,Object? autoScan = null,Object? explainVoice = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? warmFilter = null,Object? textScale = null,Object? soundEnabled = null,Object? soundVolume = null,Object? hapticsEnabled = null,Object? saveProblemImages = null,Object? demoTried = null,Object? autoScan = null,Object? explainVoice = null,Object? practiceSubject = null,}) {
   return _then(AppPreferences(
 warmFilter: null == warmFilter ? _self.warmFilter : warmFilter // ignore: cast_nullable_to_non_nullable
 as bool,textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
@@ -88,7 +89,8 @@ as bool,saveProblemImages: null == saveProblemImages ? _self.saveProblemImages :
 as bool,demoTried: null == demoTried ? _self.demoTried : demoTried // ignore: cast_nullable_to_non_nullable
 as bool,autoScan: null == autoScan ? _self.autoScan : autoScan // ignore: cast_nullable_to_non_nullable
 as bool,explainVoice: null == explainVoice ? _self.explainVoice : explainVoice // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,practiceSubject: null == practiceSubject ? _self.practiceSubject : practiceSubject // ignore: cast_nullable_to_non_nullable
+as Subject,
   ));
 }
 
@@ -173,10 +175,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool warmFilter,  TextScaleOption textScale,  bool soundEnabled,  SoundVolume soundVolume,  bool hapticsEnabled,  bool saveProblemImages,  bool demoTried,  bool autoScan,  bool explainVoice)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool warmFilter,  TextScaleOption textScale,  bool soundEnabled,  SoundVolume soundVolume,  bool hapticsEnabled,  bool saveProblemImages,  bool demoTried,  bool autoScan,  bool explainVoice, @JsonKey(unknownEnumValue: Subject.math)  Subject practiceSubject)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppPreferences() when $default != null:
-return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.soundVolume,_that.hapticsEnabled,_that.saveProblemImages,_that.demoTried,_that.autoScan,_that.explainVoice);case _:
+return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.soundVolume,_that.hapticsEnabled,_that.saveProblemImages,_that.demoTried,_that.autoScan,_that.explainVoice,_that.practiceSubject);case _:
   return orElse();
 
 }
@@ -194,10 +196,10 @@ return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.soundV
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool warmFilter,  TextScaleOption textScale,  bool soundEnabled,  SoundVolume soundVolume,  bool hapticsEnabled,  bool saveProblemImages,  bool demoTried,  bool autoScan,  bool explainVoice)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool warmFilter,  TextScaleOption textScale,  bool soundEnabled,  SoundVolume soundVolume,  bool hapticsEnabled,  bool saveProblemImages,  bool demoTried,  bool autoScan,  bool explainVoice, @JsonKey(unknownEnumValue: Subject.math)  Subject practiceSubject)  $default,) {final _that = this;
 switch (_that) {
 case _AppPreferences():
-return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.soundVolume,_that.hapticsEnabled,_that.saveProblemImages,_that.demoTried,_that.autoScan,_that.explainVoice);case _:
+return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.soundVolume,_that.hapticsEnabled,_that.saveProblemImages,_that.demoTried,_that.autoScan,_that.explainVoice,_that.practiceSubject);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -214,10 +216,10 @@ return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.soundV
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool warmFilter,  TextScaleOption textScale,  bool soundEnabled,  SoundVolume soundVolume,  bool hapticsEnabled,  bool saveProblemImages,  bool demoTried,  bool autoScan,  bool explainVoice)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool warmFilter,  TextScaleOption textScale,  bool soundEnabled,  SoundVolume soundVolume,  bool hapticsEnabled,  bool saveProblemImages,  bool demoTried,  bool autoScan,  bool explainVoice, @JsonKey(unknownEnumValue: Subject.math)  Subject practiceSubject)?  $default,) {final _that = this;
 switch (_that) {
 case _AppPreferences() when $default != null:
-return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.soundVolume,_that.hapticsEnabled,_that.saveProblemImages,_that.demoTried,_that.autoScan,_that.explainVoice);case _:
+return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.soundVolume,_that.hapticsEnabled,_that.saveProblemImages,_that.demoTried,_that.autoScan,_that.explainVoice,_that.practiceSubject);case _:
   return null;
 
 }
@@ -229,7 +231,7 @@ return $default(_that.warmFilter,_that.textScale,_that.soundEnabled,_that.soundV
 @JsonSerializable()
 
 class _AppPreferences implements AppPreferences {
-  const _AppPreferences({this.warmFilter = false, this.textScale = TextScaleOption.standard, this.soundEnabled = true, this.soundVolume = SoundVolume.standard, this.hapticsEnabled = true, this.saveProblemImages = true, this.demoTried = false, this.autoScan = true, this.explainVoice = true});
+  const _AppPreferences({this.warmFilter = false, this.textScale = TextScaleOption.standard, this.soundEnabled = true, this.soundVolume = SoundVolume.standard, this.hapticsEnabled = true, this.saveProblemImages = true, this.demoTried = false, this.autoScan = true, this.explainVoice = true, @JsonKey(unknownEnumValue: Subject.math) this.practiceSubject = Subject.math});
   factory _AppPreferences.fromJson(Map<String, dynamic> json) => _$AppPreferencesFromJson(json);
 
 @override@JsonKey() final  bool warmFilter;
@@ -247,6 +249,8 @@ class _AppPreferences implements AppPreferences {
 /// 板书讲解边讲边念（explain.md「语音讲解」）：学生在字幕区点喇叭时记下的选择。
 /// 不受音效开关管；家长关声音、安静时段、读屏开着时另有规则（`explainVoiceOnEntry`）。
 @override@JsonKey() final  bool explainVoice;
+/// 练习和图谱当前看的科目（两个页面共用，docs/product/features/subjects.md）。
+@override@JsonKey(unknownEnumValue: Subject.math) final  Subject practiceSubject;
 
 /// Create a copy of AppPreferences
 /// with the given fields replaced by the non-null parameter values.
@@ -261,18 +265,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppPreferences&&(identical(other.warmFilter, warmFilter) || other.warmFilter == warmFilter)&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.soundEnabled, soundEnabled) || other.soundEnabled == soundEnabled)&&(identical(other.soundVolume, soundVolume) || other.soundVolume == soundVolume)&&(identical(other.hapticsEnabled, hapticsEnabled) || other.hapticsEnabled == hapticsEnabled)&&(identical(other.saveProblemImages, saveProblemImages) || other.saveProblemImages == saveProblemImages)&&(identical(other.demoTried, demoTried) || other.demoTried == demoTried)&&(identical(other.autoScan, autoScan) || other.autoScan == autoScan)&&(identical(other.explainVoice, explainVoice) || other.explainVoice == explainVoice));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppPreferences&&(identical(other.warmFilter, warmFilter) || other.warmFilter == warmFilter)&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.soundEnabled, soundEnabled) || other.soundEnabled == soundEnabled)&&(identical(other.soundVolume, soundVolume) || other.soundVolume == soundVolume)&&(identical(other.hapticsEnabled, hapticsEnabled) || other.hapticsEnabled == hapticsEnabled)&&(identical(other.saveProblemImages, saveProblemImages) || other.saveProblemImages == saveProblemImages)&&(identical(other.demoTried, demoTried) || other.demoTried == demoTried)&&(identical(other.autoScan, autoScan) || other.autoScan == autoScan)&&(identical(other.explainVoice, explainVoice) || other.explainVoice == explainVoice)&&(identical(other.practiceSubject, practiceSubject) || other.practiceSubject == practiceSubject));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,warmFilter,textScale,soundEnabled,soundVolume,hapticsEnabled,saveProblemImages,demoTried,autoScan,explainVoice);
+    return Object.hash(runtimeType,warmFilter,textScale,soundEnabled,soundVolume,hapticsEnabled,saveProblemImages,demoTried,autoScan,explainVoice,practiceSubject);
 }
 
 @override
 String toString() {
-    return 'AppPreferences(warmFilter: $warmFilter, textScale: $textScale, soundEnabled: $soundEnabled, soundVolume: $soundVolume, hapticsEnabled: $hapticsEnabled, saveProblemImages: $saveProblemImages, demoTried: $demoTried, autoScan: $autoScan, explainVoice: $explainVoice)';
+    return 'AppPreferences(warmFilter: $warmFilter, textScale: $textScale, soundEnabled: $soundEnabled, soundVolume: $soundVolume, hapticsEnabled: $hapticsEnabled, saveProblemImages: $saveProblemImages, demoTried: $demoTried, autoScan: $autoScan, explainVoice: $explainVoice, practiceSubject: $practiceSubject)';
 }
 
 
@@ -283,7 +287,7 @@ abstract mixin class _$AppPreferencesCopyWith<$Res> implements $AppPreferencesCo
   factory _$AppPreferencesCopyWith(_AppPreferences value, $Res Function(_AppPreferences) _then) = __$AppPreferencesCopyWithImpl;
 @override @useResult
 $Res call({
- bool warmFilter, TextScaleOption textScale, bool soundEnabled, SoundVolume soundVolume, bool hapticsEnabled, bool saveProblemImages, bool demoTried, bool autoScan, bool explainVoice
+ bool warmFilter, TextScaleOption textScale, bool soundEnabled, SoundVolume soundVolume, bool hapticsEnabled, bool saveProblemImages, bool demoTried, bool autoScan, bool explainVoice,@JsonKey(unknownEnumValue: Subject.math) Subject practiceSubject
 });
 
 
@@ -300,7 +304,7 @@ class __$AppPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of AppPreferences
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? warmFilter = null,Object? textScale = null,Object? soundEnabled = null,Object? soundVolume = null,Object? hapticsEnabled = null,Object? saveProblemImages = null,Object? demoTried = null,Object? autoScan = null,Object? explainVoice = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? warmFilter = null,Object? textScale = null,Object? soundEnabled = null,Object? soundVolume = null,Object? hapticsEnabled = null,Object? saveProblemImages = null,Object? demoTried = null,Object? autoScan = null,Object? explainVoice = null,Object? practiceSubject = null,}) {
   return _then(_AppPreferences(
 warmFilter: null == warmFilter ? _self.warmFilter : warmFilter // ignore: cast_nullable_to_non_nullable
 as bool,textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
@@ -311,7 +315,8 @@ as bool,saveProblemImages: null == saveProblemImages ? _self.saveProblemImages :
 as bool,demoTried: null == demoTried ? _self.demoTried : demoTried // ignore: cast_nullable_to_non_nullable
 as bool,autoScan: null == autoScan ? _self.autoScan : autoScan // ignore: cast_nullable_to_non_nullable
 as bool,explainVoice: null == explainVoice ? _self.explainVoice : explainVoice // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,practiceSubject: null == practiceSubject ? _self.practiceSubject : practiceSubject // ignore: cast_nullable_to_non_nullable
+as Subject,
   ));
 }
 

@@ -80,7 +80,11 @@ final tutorContextProvider = Provider<Future<TutorContext> Function(Problem)>((
           ...snapshot.graph.ancestors(kp),
       };
       if (relevant.isEmpty) {
-        relevant.addAll(snapshot.forRequest(limit: 12).map((m) => m.kpId));
+        relevant.addAll(
+          snapshot
+              .forRequest(limit: 12, subject: Subject.math)
+              .map((m) => m.kpId),
+        );
       }
       final known = relevant.where(snapshot.hasEvidence).take(12).toList();
       final all = await mistakes.getAll();

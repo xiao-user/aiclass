@@ -22,7 +22,12 @@ from .bank import (
     merge_entries,
 )
 from .config import Settings
-from .content import load_knowledge_points, load_scripted_problems, load_skill_points
+from .content import (
+    load_knowledge_points,
+    load_scripted_problems,
+    load_skill_points,
+    load_subject_catalogs,
+)
 from .figures import FigureLibrary
 from .harness import Harness
 from .harness.manager import TaskManager
@@ -30,9 +35,12 @@ from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
 from .ops import RateLimiter, ReviewLog, UsageMeter
 from .practice import (
+    GENERATE_LOG_FILE,
     POOL_FILE,
+    RUNTIME_POOL_FILE,
     TAGS_FILE,
     HintService,
+    ItemGenerator,
     PoolLookup,
     PracticeQuality,
     PracticeService,
@@ -78,6 +86,7 @@ class Container:
     bank: QuestionBank
     practice: PracticeService
     hints: HintService
+    generator: ItemGenerator
     figures: FigureLibrary
     engine: DocumentEngine | None
     lines: LineEngine | None
@@ -113,6 +122,9 @@ def build_container(
         )
     )
     pool = load_pool(settings.bank_dir / POOL_FILE)
+    # 别的科目：目录和客户端共用，题是网关运行时按需出的（docs/tech/multi-subject.md 6.3）
+    subjects = load_subject_catalogs(settings.content_dir)
+    generated = load_pool(settings.data_dir / RUNTIME_POOL_FILE)
     practice = PracticeService(
         bank,
         knowledge,
@@ -120,9 +132,20 @@ def build_container(
         skill_tags=load_skill_tags(settings.bank_dir / TAGS_FILE),
         daily_cap=settings.practice_daily_problem_cap,
         pool=pool,
+        subjects=subjects,
+        generated=generated,
         quality=PracticeQuality(
             settings.data_dir / "practice", daily_report_cap=settings.practice_daily_report_cap
         ),
+    )
+    generator = ItemGenerator(
+        harness,
+        practice,
+        subjects,
+        pool_path=settings.data_dir / RUNTIME_POOL_FILE,
+        log_path=settings.data_dir / GENERATE_LOG_FILE,
+        records=generated,
+        daily=settings.practice_generate_daily,
     )
     hints = HintService(
         practice,
@@ -187,7 +210,7 @@ def build_container(
         harness=harness,
         manager=manager,
         # 练习里的 AI 题点「AI 带我做这题」：讲题按题号也要找得到它（只按题号，不参加识题检索）
-        bank=PoolLookup(bank, pool),
+        bank=PoolLookup(bank, pool, practice.entry),
         plans=plans,
         settings=settings,
         skills=load_skill_points(settings.content_dir),
@@ -226,6 +249,7 @@ def build_container(
         bank=bank,
         practice=practice,
         hints=hints,
+        generator=generator,
         figures=figures,
         engine=engine,
         lines=lines,

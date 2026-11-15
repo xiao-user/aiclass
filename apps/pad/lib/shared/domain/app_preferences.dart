@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../design_system/design_system.dart' show SoundVolume;
+import 'enums.dart';
 
 part 'app_preferences.freezed.dart';
 part 'app_preferences.g.dart';
@@ -29,6 +30,11 @@ abstract class AppPreferences with _$AppPreferences {
     /// 板书讲解边讲边念（explain.md「语音讲解」）：学生在字幕区点喇叭时记下的选择。
     /// 不受音效开关管；家长关声音、安静时段、读屏开着时另有规则（`explainVoiceOnEntry`）。
     @Default(true) bool explainVoice,
+
+    /// 练习和图谱当前看的科目（两个页面共用，docs/product/features/subjects.md）。
+    @JsonKey(unknownEnumValue: Subject.math)
+    @Default(Subject.math)
+    Subject practiceSubject,
   }) = _AppPreferences;
 
   factory AppPreferences.fromJson(Map<String, dynamic> json) =>

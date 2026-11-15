@@ -7,17 +7,21 @@ from ..protocol.base import Subject
 from ..protocol.problem import Problem
 from ..protocol.tutor import ConversationMessage, TutorContext
 
-_SUBJECTS = {
+SUBJECT_NAMES = {
     Subject.math: "数学",
     Subject.physics: "物理",
     Subject.chemistry: "化学",
     Subject.chinese: "语文",
     Subject.english: "英语",
+    Subject.biology: "生物学",
+    Subject.history: "历史",
+    Subject.geography: "地理",
+    Subject.morality: "道德与法治",
 }
 
 
 def subject_name(problem: Problem) -> str:
-    return _SUBJECTS.get(problem.subject, "数学")
+    return SUBJECT_NAMES.get(problem.subject, "数学")
 
 
 def subject_note(problem: Problem) -> str:

@@ -28,7 +28,10 @@ class GraphMasteryOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final snap = snapshot;
-    final counts = snap?.countByStatus();
+    // 只数这一科的（学情是九科一张表）
+    final counts = snap?.countByStatus(
+      where: (id) => snap.graph.subjectOf(id) == snap.graph.subjectOf(kpId),
+    );
     final mastery = snap?.masteryOf(kpId);
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(

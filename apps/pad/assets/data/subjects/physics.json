@@ -1,0 +1,741 @@
+{
+ "version": 1,
+ "subject": "physics",
+ "edition": "人教版",
+ "source": "国家中小学智慧教育平台·同步课程的教材章节目录（basic.smartedu.cn）",
+ "fetchedAt": "2026-11-14",
+ "note": "只有章节标题和层级，没有教研核对；一章 = 一个章级知识点，节 / 课 = 细则；practice 为 false 的条目只显示、不出题；同一科的章之间不写先后依赖（教材只给顺序）",
+ "books": [
+  {
+   "id": "5370d999-5dd2-4c64-a9ed-089ec2694300",
+   "title": "新教材-初中物理人教版八年级上册",
+   "grade": "grade8",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "d31ed57a-d283-498c-84d8-c587fe349b22",
+   "title": "新教材-初中物理人教版八年级下册",
+   "grade": "grade8",
+   "term": "b",
+   "edition": "new"
+  },
+  {
+   "id": "5a228904-f03b-404b-bff8-618361025657",
+   "title": "新教材-初中物理人教版九年级全一册",
+   "grade": "grade9",
+   "term": "f",
+   "edition": "new"
+  }
+ ],
+ "points": [
+  {
+   "id": "ph8a-1",
+   "name": "机械运动",
+   "grade": "grade8",
+   "chapter": "八上 第一章 机械运动",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8a-2",
+   "name": "声现象",
+   "grade": "grade8",
+   "chapter": "八上 第二章 声现象",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8a-3",
+   "name": "物态变化",
+   "grade": "grade8",
+   "chapter": "八上 第三章 物态变化",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8a-4",
+   "name": "光现象",
+   "grade": "grade8",
+   "chapter": "八上 第四章 光现象",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8a-5",
+   "name": "透镜及其应用",
+   "grade": "grade8",
+   "chapter": "八上 第五章 透镜及其应用",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8a-6",
+   "name": "质量与密度",
+   "grade": "grade8",
+   "chapter": "八上 第六章 质量与密度",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8b-1",
+   "name": "力",
+   "grade": "grade8",
+   "chapter": "八下 第七章 力",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8b-2",
+   "name": "运动和力",
+   "grade": "grade8",
+   "chapter": "八下 第八章 运动和力",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8b-3",
+   "name": "压强",
+   "grade": "grade8",
+   "chapter": "八下 第九章 压强",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8b-4",
+   "name": "浮力",
+   "grade": "grade8",
+   "chapter": "八下 第十章 浮力",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8b-5",
+   "name": "功和机械能",
+   "grade": "grade8",
+   "chapter": "八下 第十一章 功和机械能",
+   "subject": "physics"
+  },
+  {
+   "id": "ph8b-6",
+   "name": "简单机械",
+   "grade": "grade8",
+   "chapter": "八下 第十二章 简单机械",
+   "subject": "physics"
+  },
+  {
+   "id": "ph9f-1",
+   "name": "内能",
+   "grade": "grade9",
+   "chapter": "九全 第十三章 内能",
+   "subject": "physics"
+  },
+  {
+   "id": "ph9f-2",
+   "name": "内能的利用",
+   "grade": "grade9",
+   "chapter": "九全 第十四章 内能的利用",
+   "subject": "physics"
+  },
+  {
+   "id": "ph9f-3",
+   "name": "电流和电路",
+   "grade": "grade9",
+   "chapter": "九全 第十五章 电流和电路",
+   "subject": "physics"
+  },
+  {
+   "id": "ph9f-4",
+   "name": "电压 电阻",
+   "grade": "grade9",
+   "chapter": "九全 第十六章 电压 电阻",
+   "subject": "physics"
+  },
+  {
+   "id": "ph9f-5",
+   "name": "欧姆定律",
+   "grade": "grade9",
+   "chapter": "九全 第十七章 欧姆定律",
+   "subject": "physics"
+  },
+  {
+   "id": "ph9f-6",
+   "name": "电功率",
+   "grade": "grade9",
+   "chapter": "九全 第十八章 电功率",
+   "subject": "physics"
+  },
+  {
+   "id": "ph9f-7",
+   "name": "生活用电",
+   "grade": "grade9",
+   "chapter": "九全 第十九章 生活用电",
+   "subject": "physics"
+  },
+  {
+   "id": "ph9f-8",
+   "name": "电与磁",
+   "grade": "grade9",
+   "chapter": "九全 第二十章 电与磁",
+   "subject": "physics"
+  },
+  {
+   "id": "ph9f-9",
+   "name": "电磁波及其应用",
+   "grade": "grade9",
+   "chapter": "九全 第二十一章 电磁波及其应用",
+   "subject": "physics"
+  },
+  {
+   "id": "ph9f-10",
+   "name": "能源与可持续发展",
+   "grade": "grade9",
+   "chapter": "九全 第二十二章 能源与可持续发展",
+   "subject": "physics"
+  }
+ ],
+ "skills": [
+  {
+   "id": "ph8a-1.1",
+   "kp": "ph8a-1",
+   "name": "长度和时间的测量",
+   "practice": true
+  },
+  {
+   "id": "ph8a-1.2",
+   "kp": "ph8a-1",
+   "name": "运动的描述",
+   "practice": true
+  },
+  {
+   "id": "ph8a-1.3",
+   "kp": "ph8a-1",
+   "name": "运动的快慢",
+   "practice": true
+  },
+  {
+   "id": "ph8a-1.4",
+   "kp": "ph8a-1",
+   "name": "速度的测量",
+   "practice": true
+  },
+  {
+   "id": "ph8a-2.1",
+   "kp": "ph8a-2",
+   "name": "声音的产生与传播",
+   "practice": true
+  },
+  {
+   "id": "ph8a-2.2",
+   "kp": "ph8a-2",
+   "name": "声音的特性",
+   "practice": true
+  },
+  {
+   "id": "ph8a-2.3",
+   "kp": "ph8a-2",
+   "name": "声的利用",
+   "practice": true
+  },
+  {
+   "id": "ph8a-2.4",
+   "kp": "ph8a-2",
+   "name": "噪声的危害和控制",
+   "practice": true
+  },
+  {
+   "id": "ph8a-2.5",
+   "kp": "ph8a-2",
+   "name": "跨学科实践：制作隔音房间模型",
+   "practice": false
+  },
+  {
+   "id": "ph8a-3.1",
+   "kp": "ph8a-3",
+   "name": "温度",
+   "practice": true
+  },
+  {
+   "id": "ph8a-3.2",
+   "kp": "ph8a-3",
+   "name": "熔化和凝固",
+   "practice": true
+  },
+  {
+   "id": "ph8a-3.3",
+   "kp": "ph8a-3",
+   "name": "汽化和液化",
+   "practice": true
+  },
+  {
+   "id": "ph8a-3.4",
+   "kp": "ph8a-3",
+   "name": "升华和凝华",
+   "practice": true
+  },
+  {
+   "id": "ph8a-3.5",
+   "kp": "ph8a-3",
+   "name": "跨学科实践：探索厨房中的物态变化问题",
+   "practice": false
+  },
+  {
+   "id": "ph8a-4.1",
+   "kp": "ph8a-4",
+   "name": "光的直线传播",
+   "practice": true
+  },
+  {
+   "id": "ph8a-4.2",
+   "kp": "ph8a-4",
+   "name": "光的反射",
+   "practice": true
+  },
+  {
+   "id": "ph8a-4.3",
+   "kp": "ph8a-4",
+   "name": "平面镜成像",
+   "practice": true
+  },
+  {
+   "id": "ph8a-4.4",
+   "kp": "ph8a-4",
+   "name": "光的折射",
+   "practice": true
+  },
+  {
+   "id": "ph8a-4.5",
+   "kp": "ph8a-4",
+   "name": "光的色散",
+   "practice": true
+  },
+  {
+   "id": "ph8a-5.1",
+   "kp": "ph8a-5",
+   "name": "透镜",
+   "practice": true
+  },
+  {
+   "id": "ph8a-5.2",
+   "kp": "ph8a-5",
+   "name": "生活中的透镜",
+   "practice": true
+  },
+  {
+   "id": "ph8a-5.3",
+   "kp": "ph8a-5",
+   "name": "凸透镜成像的规律",
+   "practice": true
+  },
+  {
+   "id": "ph8a-5.4",
+   "kp": "ph8a-5",
+   "name": "眼睛和眼镜",
+   "practice": true
+  },
+  {
+   "id": "ph8a-5.5",
+   "kp": "ph8a-5",
+   "name": "跨学科实践：制作望远镜",
+   "practice": false
+  },
+  {
+   "id": "ph8a-6.1",
+   "kp": "ph8a-6",
+   "name": "质量",
+   "practice": true
+  },
+  {
+   "id": "ph8a-6.2",
+   "kp": "ph8a-6",
+   "name": "密度",
+   "practice": true
+  },
+  {
+   "id": "ph8a-6.3",
+   "kp": "ph8a-6",
+   "name": "测量液体和固体的密度",
+   "practice": true
+  },
+  {
+   "id": "ph8a-6.4",
+   "kp": "ph8a-6",
+   "name": "密度的应用",
+   "practice": true
+  },
+  {
+   "id": "ph8b-1.1",
+   "kp": "ph8b-1",
+   "name": "力",
+   "practice": true
+  },
+  {
+   "id": "ph8b-1.2",
+   "kp": "ph8b-1",
+   "name": "弹力",
+   "practice": true
+  },
+  {
+   "id": "ph8b-1.3",
+   "kp": "ph8b-1",
+   "name": "重力",
+   "practice": true
+  },
+  {
+   "id": "ph8b-2.1",
+   "kp": "ph8b-2",
+   "name": "牛顿第一定律",
+   "practice": true
+  },
+  {
+   "id": "ph8b-2.2",
+   "kp": "ph8b-2",
+   "name": "二力平衡",
+   "practice": true
+  },
+  {
+   "id": "ph8b-2.3",
+   "kp": "ph8b-2",
+   "name": "摩擦力",
+   "practice": true
+  },
+  {
+   "id": "ph8b-2.4",
+   "kp": "ph8b-2",
+   "name": "同一直线上二力的合成",
+   "practice": true
+  },
+  {
+   "id": "ph8b-3.1",
+   "kp": "ph8b-3",
+   "name": "压强",
+   "practice": true
+  },
+  {
+   "id": "ph8b-3.2",
+   "kp": "ph8b-3",
+   "name": "液体的压强",
+   "practice": true
+  },
+  {
+   "id": "ph8b-3.3",
+   "kp": "ph8b-3",
+   "name": "大气压强",
+   "practice": true
+  },
+  {
+   "id": "ph8b-3.4",
+   "kp": "ph8b-3",
+   "name": "跨学科实践：制作简易活塞式抽水机",
+   "practice": false
+  },
+  {
+   "id": "ph8b-3.5",
+   "kp": "ph8b-3",
+   "name": "流体压强与流速的关系",
+   "practice": true
+  },
+  {
+   "id": "ph8b-4.1",
+   "kp": "ph8b-4",
+   "name": "浮力",
+   "practice": true
+  },
+  {
+   "id": "ph8b-4.2",
+   "kp": "ph8b-4",
+   "name": "阿基米德原理",
+   "practice": true
+  },
+  {
+   "id": "ph8b-4.3",
+   "kp": "ph8b-4",
+   "name": "物体的浮沉条件及应用",
+   "practice": true
+  },
+  {
+   "id": "ph8b-4.4",
+   "kp": "ph8b-4",
+   "name": "跨学科实践：制作微型密度计",
+   "practice": false
+  },
+  {
+   "id": "ph8b-5.1",
+   "kp": "ph8b-5",
+   "name": "功",
+   "practice": true
+  },
+  {
+   "id": "ph8b-5.2",
+   "kp": "ph8b-5",
+   "name": "功率",
+   "practice": true
+  },
+  {
+   "id": "ph8b-5.3",
+   "kp": "ph8b-5",
+   "name": "动能和势能",
+   "practice": true
+  },
+  {
+   "id": "ph8b-5.4",
+   "kp": "ph8b-5",
+   "name": "机械能及其转化",
+   "practice": true
+  },
+  {
+   "id": "ph8b-6.1",
+   "kp": "ph8b-6",
+   "name": "杠杆",
+   "practice": true
+  },
+  {
+   "id": "ph8b-6.2",
+   "kp": "ph8b-6",
+   "name": "跨学科实践：制作简易杆秤",
+   "practice": false
+  },
+  {
+   "id": "ph8b-6.3",
+   "kp": "ph8b-6",
+   "name": "滑轮",
+   "practice": true
+  },
+  {
+   "id": "ph8b-6.4",
+   "kp": "ph8b-6",
+   "name": "机械效率",
+   "practice": true
+  },
+  {
+   "id": "ph9f-1.1",
+   "kp": "ph9f-1",
+   "name": "热量 比热容",
+   "practice": true
+  },
+  {
+   "id": "ph9f-1.2",
+   "kp": "ph9f-1",
+   "name": "分子动理论的初步知识",
+   "practice": true
+  },
+  {
+   "id": "ph9f-1.3",
+   "kp": "ph9f-1",
+   "name": "内能",
+   "practice": true
+  },
+  {
+   "id": "ph9f-2.1",
+   "kp": "ph9f-2",
+   "name": "能量的转化与守恒",
+   "practice": true
+  },
+  {
+   "id": "ph9f-2.2",
+   "kp": "ph9f-2",
+   "name": "热机",
+   "practice": true
+  },
+  {
+   "id": "ph9f-2.3",
+   "kp": "ph9f-2",
+   "name": "热机的效率",
+   "practice": true
+  },
+  {
+   "id": "ph9f-2.4",
+   "kp": "ph9f-2",
+   "name": "跨学科实践：制作简易热机模型",
+   "practice": false
+  },
+  {
+   "id": "ph9f-3.1",
+   "kp": "ph9f-3",
+   "name": "两种电荷",
+   "practice": true
+  },
+  {
+   "id": "ph9f-3.2",
+   "kp": "ph9f-3",
+   "name": "电流和电路",
+   "practice": true
+  },
+  {
+   "id": "ph9f-3.3",
+   "kp": "ph9f-3",
+   "name": "串联电路和并联电路",
+   "practice": true
+  },
+  {
+   "id": "ph9f-3.4",
+   "kp": "ph9f-3",
+   "name": "电流的测量",
+   "practice": true
+  },
+  {
+   "id": "ph9f-3.5",
+   "kp": "ph9f-3",
+   "name": "串、并联电路中电流的规律",
+   "practice": true
+  },
+  {
+   "id": "ph9f-4.1",
+   "kp": "ph9f-4",
+   "name": "电压",
+   "practice": true
+  },
+  {
+   "id": "ph9f-4.2",
+   "kp": "ph9f-4",
+   "name": "串、并联电路中电压的规律",
+   "practice": true
+  },
+  {
+   "id": "ph9f-4.3",
+   "kp": "ph9f-4",
+   "name": "电阻",
+   "practice": true
+  },
+  {
+   "id": "ph9f-4.4",
+   "kp": "ph9f-4",
+   "name": "变阻器",
+   "practice": true
+  },
+  {
+   "id": "ph9f-4.5",
+   "kp": "ph9f-4",
+   "name": "跨学科实践：制作简易调光台灯",
+   "practice": false
+  },
+  {
+   "id": "ph9f-5.1",
+   "kp": "ph9f-5",
+   "name": "电流与电压、电阻的关系",
+   "practice": true
+  },
+  {
+   "id": "ph9f-5.2",
+   "kp": "ph9f-5",
+   "name": "欧姆定律",
+   "practice": true
+  },
+  {
+   "id": "ph9f-5.3",
+   "kp": "ph9f-5",
+   "name": "电阻的测量",
+   "practice": true
+  },
+  {
+   "id": "ph9f-5.4",
+   "kp": "ph9f-5",
+   "name": "欧姆定律在串、并联电路中的应用",
+   "practice": true
+  },
+  {
+   "id": "ph9f-6.1",
+   "kp": "ph9f-6",
+   "name": "电能 电功",
+   "practice": true
+  },
+  {
+   "id": "ph9f-6.2",
+   "kp": "ph9f-6",
+   "name": "电功率",
+   "practice": true
+  },
+  {
+   "id": "ph9f-6.3",
+   "kp": "ph9f-6",
+   "name": "跨学科实践：为家庭节约用电提建议",
+   "practice": false
+  },
+  {
+   "id": "ph9f-6.4",
+   "kp": "ph9f-6",
+   "name": "焦耳定律",
+   "practice": true
+  },
+  {
+   "id": "ph9f-7.1",
+   "kp": "ph9f-7",
+   "name": "安全用电",
+   "practice": true
+  },
+  {
+   "id": "ph9f-7.2",
+   "kp": "ph9f-7",
+   "name": "家庭电路的基本组成",
+   "practice": true
+  },
+  {
+   "id": "ph9f-7.3",
+   "kp": "ph9f-7",
+   "name": "跨学科实践：为家庭电路做设计",
+   "practice": false
+  },
+  {
+   "id": "ph9f-8.1",
+   "kp": "ph9f-8",
+   "name": "磁现象 磁场",
+   "practice": true
+  },
+  {
+   "id": "ph9f-8.2",
+   "kp": "ph9f-8",
+   "name": "电生磁",
+   "practice": true
+  },
+  {
+   "id": "ph9f-8.3",
+   "kp": "ph9f-8",
+   "name": "电磁铁 电磁继电器",
+   "practice": true
+  },
+  {
+   "id": "ph9f-8.4",
+   "kp": "ph9f-8",
+   "name": "电动机",
+   "practice": true
+  },
+  {
+   "id": "ph9f-8.5",
+   "kp": "ph9f-8",
+   "name": "跨学科实践：制作简易直流电动机",
+   "practice": false
+  },
+  {
+   "id": "ph9f-8.6",
+   "kp": "ph9f-8",
+   "name": "磁生电",
+   "practice": true
+  },
+  {
+   "id": "ph9f-9.1",
+   "kp": "ph9f-9",
+   "name": "电磁波的海洋",
+   "practice": true
+  },
+  {
+   "id": "ph9f-9.2",
+   "kp": "ph9f-9",
+   "name": "广播、电视和移动通信",
+   "practice": true
+  },
+  {
+   "id": "ph9f-9.3",
+   "kp": "ph9f-9",
+   "name": "卫星通信和光纤通信",
+   "practice": true
+  },
+  {
+   "id": "ph9f-10.1",
+   "kp": "ph9f-10",
+   "name": "能源利用的现状和面临的挑战",
+   "practice": true
+  },
+  {
+   "id": "ph9f-10.2",
+   "kp": "ph9f-10",
+   "name": "新能源的发展",
+   "practice": true
+  },
+  {
+   "id": "ph9f-10.3",
+   "kp": "ph9f-10",
+   "name": "跨学科实践：为节约能源设计方案",
+   "practice": false
+  }
+ ]
+}

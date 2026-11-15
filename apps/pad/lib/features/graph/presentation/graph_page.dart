@@ -26,7 +26,7 @@ import 'widgets/skill_map.dart';
 
 enum _GraphMode { map, list }
 
-/// AI 知识图谱：整个初中数学的地图，按掌握情况着色。
+/// AI 知识图谱：一科的地图（默认初中数学；筛选栏的科目胶囊和练习页共用当前科目），按掌握情况着色。
 ///
 /// 舞台分上下两块（docs/product/06-hub-style.md 第 4.3 节）：**筛选块**（地图 / 列表、展开细则、年级、
 /// 薄弱点、找卡点、图例）和**知识节点区**（前后两个图层：后层是节点画布，前层是叠在上面靠右的详情面板）。
@@ -96,6 +96,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   KnowledgeCatalog? _layoutFor;
   GraphLayout? _layout;
   SkillCatalog? _skillLayoutFor;
+  KnowledgeCatalog? _skillLayoutCatalog;
   SkillLayout? _skillLayout;
   SkillCatalog? _localSkillsFor;
   String? _localLayoutId;
@@ -110,12 +111,40 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   }
 
   SkillLayout _skillLayoutOf(KnowledgeCatalog catalog, SkillCatalog skills) {
-    if (!identical(_skillLayoutFor, skills)) {
+    // 换科目时目录换了、细则表没换：两个都要对上
+    if (!identical(_skillLayoutFor, skills) ||
+        !identical(_skillLayoutCatalog, catalog)) {
       _skillLayoutFor = skills;
+      _skillLayoutCatalog = catalog;
       _skillLayout = SkillLayout.compute(catalog.all, skills.ofKp);
     }
     return _skillLayout!;
   }
+
+  /// 换了科目：地图换成那一科，选中、局部图、补学链、返回的定位都清掉，像第一次打开一样重新定位。
+  void _resetForSubject() {
+    setState(() {
+      _initialized = false;
+      _initialSelectionApplied = false;
+      _initialFocus = null;
+      _trailFrom = null;
+      _shownFocus = null;
+      _chain = const [];
+      final restore = _skillsBeforeChain;
+      _skillsBeforeChain = null;
+      if (restore != null) _skills = restore;
+      _returnChange = null;
+      _pendingReturnedSelection = null;
+    });
+    _selectionRequest++;
+    ref.read(graphSelectionProvider.notifier).select(null);
+  }
+
+  /// 这一科有章的年级（年级下拉只列这些）。
+  static List<Grade> _gradesOf(KnowledgeCatalog catalog) => [
+    for (final g in Grade.values)
+      if (catalog.all.any((p) => p.grade == g)) g,
+  ];
 
   /// 开关「展开细则」。关掉时选中的如果是细则，改成选中它所在的章级知识点。
   void _toggleSkills() {
@@ -250,13 +279,18 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     final selected = picked == null
         ? null
         : ref.read(skillCatalogProvider).value?.byId(picked)?.kpId ?? picked;
-    final stuck = [...snapshot.stuck]
-      ..sort((a, b) {
-        final at = snapshot.mastery[a]?.lastAt;
-        final bt = snapshot.mastery[b]?.lastAt;
-        if (at == null || bt == null) return 0;
-        return bt.compareTo(at);
-      });
+    // 卡点只看这一科的（学情是九科一张表）
+    final catalog = ref.read(subjectCatalogProvider);
+    final stuck =
+        [
+          for (final id in snapshot.stuck)
+            if (catalog?.byId(id) != null) id,
+        ]..sort((a, b) {
+          final at = snapshot.mastery[a]?.lastAt;
+          final bt = snapshot.mastery[b]?.lastAt;
+          if (at == null || bt == null) return 0;
+          return bt.compareTo(at);
+        });
     final target = selected ?? stuck.firstOrNull;
     final chain = target == null
         ? const <String>[]
@@ -464,7 +498,8 @@ class _GraphPageState extends ConsumerState<GraphPage> {
         shown &&
         GoRouter.of(context).routeInformationProvider.value.uri.path ==
             AppRoutes.graph;
-    final catalog = ref.watch(knowledgeCatalogProvider).value;
+    final catalog = ref.watch(subjectCatalogProvider);
+    final subject = ref.watch(practiceSubjectProvider);
     final snapshot = ref.watch(learningSnapshotProvider).value;
     final selectedId = ref.watch(graphSelectionProvider);
     final nameOf = ref.watch(kpNameProvider);
@@ -478,6 +513,9 @@ class _GraphPageState extends ConsumerState<GraphPage> {
 
     ref.listen(graphSelectionProvider, (previous, next) {
       if (next != null && previous == null && !wide) unawaited(_openSheet());
+    });
+    ref.listen(practiceSubjectProvider, (previous, next) {
+      if (previous != next) _resetForSubject();
     });
 
     // 看不见就不重建（第一次还是要建，翻到这一页时才不会卡一下）
@@ -527,6 +565,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
               : _body(
                   context,
                   catalog: catalog,
+                  subject: subject,
                   snapshot: snapshot,
                   selectedId: selectedId,
                   nameOf: nameOf,
@@ -543,6 +582,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
   Widget _body(
     BuildContext context, {
     required KnowledgeCatalog catalog,
+    required Subject subject,
     required LearningSnapshot? snapshot,
     required String? selectedId,
     required String Function(String) nameOf,
@@ -552,14 +592,20 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     required bool wide,
   }) {
     final points = catalog.all;
+    final grades = _gradesOf(catalog);
     if (!_initialized && snapshot != null) {
       _initialized = true;
-      _grade = ref.read(studentGradeProvider);
+      _grade = nearestGrade(grades, ref.read(studentGradeProvider));
       final month = ref.read(clockProvider).now().month;
       _term = month >= 3 && month <= 8 ? Term.lower : Term.upper;
       _initialFocus =
           returned?.kpId ??
-          initialGraphChapter(snapshot, grade: _grade!, term: _term!);
+          initialGraphChapter(
+            snapshot,
+            grade: _grade!,
+            term: _term!,
+            subject: subject,
+          );
       final initial = catalog.byId(_initialFocus ?? '');
       if (initial != null) {
         _grade = initial.grade;
@@ -593,8 +639,9 @@ class _GraphPageState extends ConsumerState<GraphPage> {
         final chapter = selectedId == null
             ? initialGraphChapter(
                 snapshot,
-                grade: ref.read(studentGradeProvider),
+                grade: nearestGrade(grades, ref.read(studentGradeProvider)),
                 term: month >= 3 && month <= 8 ? Term.lower : Term.upper,
+                subject: subject,
               )
             : skills.byId(selectedId)?.kpId ?? selectedId;
         final point = chapter == null ? null : catalog.byId(chapter);
@@ -605,6 +652,10 @@ class _GraphPageState extends ConsumerState<GraphPage> {
           if (selectedId == null) _scheduleSelection(point.id, skills);
         }
       }
+    }
+    // 年级下拉只列这一科有的年级：选着的年级这一科没有（从别的科目切过来）时换成最近的一个
+    if (_grade case final grade? when !grades.contains(grade)) {
+      _grade = nearestGrade(grades, grade);
     }
     final focus = _initialFocus;
     final mode = _modeFor(context);
@@ -710,6 +761,8 @@ class _GraphPageState extends ConsumerState<GraphPage> {
                   mode: mode,
                   snapshot: snapshot,
                   catalog: catalog,
+                  subject: subject,
+                  grades: grades,
                   skills: skills,
                 ),
               ),
@@ -734,6 +787,8 @@ class _GraphPageState extends ConsumerState<GraphPage> {
     required _GraphMode mode,
     required LearningSnapshot? snapshot,
     required KnowledgeCatalog catalog,
+    required Subject subject,
+    required List<Grade> grades,
     required SkillCatalog? skills,
   }) {
     final l10n = context.l10n;
@@ -770,6 +825,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
               spacing: AppSpacing.s,
               mainAxisSize: MainAxisSize.min,
               children: [
+                const SubjectSelect(graphFilter: true),
                 filterSelect<_GraphMode>(
                   key: const ValueKey('graph-view-select'),
                   label: l10n.graphViewSelect,
@@ -792,7 +848,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
                   value: _grade,
                   items: [
                     AppSelectItem(value: null, label: l10n.graphFilterAll),
-                    for (final grade in Grade.values)
+                    for (final grade in grades)
                       AppSelectItem(
                         value: grade,
                         label: l10n.gradeLabel(grade),
@@ -823,7 +879,10 @@ class _GraphPageState extends ConsumerState<GraphPage> {
                       : l10n.practiceTermDown,
                   selected: _term != null,
                   onTap: () => setState(() {
-                    _grade ??= ref.read(studentGradeProvider);
+                    _grade ??= nearestGrade(
+                      grades,
+                      ref.read(studentGradeProvider),
+                    );
                     _term = _term == null ? currentTerm : null;
                   }),
                 ),
@@ -862,7 +921,7 @@ class _GraphPageState extends ConsumerState<GraphPage> {
                   ),
           ),
         ],
-        if (snapshot != null && snapshot.isEmpty) ...[
+        if (snapshot != null && snapshot.isEmptyFor(subject)) ...[
           const SizedBox(height: AppSpacing.s),
           AppCallout.hub(
             icon: AppIcons.diagnosis,

@@ -100,5 +100,6 @@ flutter:
     - assets/navigation/
     - assets/data/
     - assets/data/textbooks/
+    - assets/data/subjects/
     - assets/sounds/
     - assets/web/

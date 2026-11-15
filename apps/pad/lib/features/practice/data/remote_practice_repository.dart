@@ -134,6 +134,27 @@ class RemotePracticeRepository implements PracticeRepository {
   }
 
   @override
+  Future<GenerateStatus> generate(GenerateQuery query) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/v1/practice/generate',
+        data: query.toJson(),
+      );
+      return GenerateStatus.fromJson(response.data ?? const {});
+    } catch (error) {
+      final failure = AppException.from(error);
+      // 老网关没有这个接口：当作出不了题，界面退回并提示，不卡在等待页
+      if (failure is ServerException && failure.statusCode == 404) {
+        return const GenerateStatus(
+          state: GenerateState.unavailable,
+          reason: GenerateBlocker.unknown,
+        );
+      }
+      throw failure;
+    }
+  }
+
+  @override
   Future<void> report(String problemId, ProblemReportReason reason) async {
     try {
       await _dio.post<void>(

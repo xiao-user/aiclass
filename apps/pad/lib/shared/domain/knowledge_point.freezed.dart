@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$KnowledgePoint {
 
- String get id; String get name; Grade get grade; String get chapter; List<String> get prerequisiteIds;
+ String get id; String get name; Grade get grade; String get chapter; List<String> get prerequisiteIds;/// 哪一科。数学的目录文件里不写（默认数学）；别的科目来自 assets/data/subjects/<科目>.json。
+@JsonKey(unknownEnumValue: Subject.math) Subject get subject;
 /// Create a copy of KnowledgePoint
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +31,20 @@ $KnowledgePointCopyWith<KnowledgePoint> get copyWith => _$KnowledgePointCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as KnowledgePoint;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is KnowledgePoint&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.chapter, _this.chapter) || other.chapter == _this.chapter)&&const DeepCollectionEquality().equals(other.prerequisiteIds, _this.prerequisiteIds));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is KnowledgePoint&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.chapter, _this.chapter) || other.chapter == _this.chapter)&&const DeepCollectionEquality().equals(other.prerequisiteIds, _this.prerequisiteIds)&&(identical(other.subject, _this.subject) || other.subject == _this.subject));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as KnowledgePoint;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.grade,_this.chapter,const DeepCollectionEquality().hash(_this.prerequisiteIds));
+  return Object.hash(runtimeType,_this.id,_this.name,_this.grade,_this.chapter,const DeepCollectionEquality().hash(_this.prerequisiteIds),_this.subject);
 }
 
 @override
 String toString() {
   final _this = this as KnowledgePoint;
-  return 'KnowledgePoint(id: ${_this.id}, name: ${_this.name}, grade: ${_this.grade}, chapter: ${_this.chapter}, prerequisiteIds: ${_this.prerequisiteIds})';
+  return 'KnowledgePoint(id: ${_this.id}, name: ${_this.name}, grade: ${_this.grade}, chapter: ${_this.chapter}, prerequisiteIds: ${_this.prerequisiteIds}, subject: ${_this.subject})';
 }
 
 
@@ -54,7 +55,7 @@ abstract mixin class $KnowledgePointCopyWith<$Res>  {
   factory $KnowledgePointCopyWith(KnowledgePoint value, $Res Function(KnowledgePoint) _then) = _$KnowledgePointCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, Grade grade, String chapter, List<String> prerequisiteIds
+ String id, String name, Grade grade, String chapter, List<String> prerequisiteIds,@JsonKey(unknownEnumValue: Subject.math) Subject subject
 });
 
 
@@ -71,14 +72,15 @@ class _$KnowledgePointCopyWithImpl<$Res>
 
 /// Create a copy of KnowledgePoint
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? grade = null,Object? chapter = null,Object? prerequisiteIds = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? grade = null,Object? chapter = null,Object? prerequisiteIds = null,Object? subject = null,}) {
   return _then(KnowledgePoint(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
 as Grade,chapter: null == chapter ? _self.chapter : chapter // ignore: cast_nullable_to_non_nullable
 as String,prerequisiteIds: null == prerequisiteIds ? _self.prerequisiteIds : prerequisiteIds // ignore: cast_nullable_to_non_nullable
-as List<String>,
+as List<String>,subject: null == subject ? _self.subject : subject // ignore: cast_nullable_to_non_nullable
+as Subject,
   ));
 }
 
@@ -163,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  Grade grade,  String chapter,  List<String> prerequisiteIds)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  Grade grade,  String chapter,  List<String> prerequisiteIds, @JsonKey(unknownEnumValue: Subject.math)  Subject subject)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _KnowledgePoint() when $default != null:
-return $default(_that.id,_that.name,_that.grade,_that.chapter,_that.prerequisiteIds);case _:
+return $default(_that.id,_that.name,_that.grade,_that.chapter,_that.prerequisiteIds,_that.subject);case _:
   return orElse();
 
 }
@@ -184,10 +186,10 @@ return $default(_that.id,_that.name,_that.grade,_that.chapter,_that.prerequisite
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  Grade grade,  String chapter,  List<String> prerequisiteIds)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  Grade grade,  String chapter,  List<String> prerequisiteIds, @JsonKey(unknownEnumValue: Subject.math)  Subject subject)  $default,) {final _that = this;
 switch (_that) {
 case _KnowledgePoint():
-return $default(_that.id,_that.name,_that.grade,_that.chapter,_that.prerequisiteIds);case _:
+return $default(_that.id,_that.name,_that.grade,_that.chapter,_that.prerequisiteIds,_that.subject);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -204,10 +206,10 @@ return $default(_that.id,_that.name,_that.grade,_that.chapter,_that.prerequisite
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  Grade grade,  String chapter,  List<String> prerequisiteIds)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  Grade grade,  String chapter,  List<String> prerequisiteIds, @JsonKey(unknownEnumValue: Subject.math)  Subject subject)?  $default,) {final _that = this;
 switch (_that) {
 case _KnowledgePoint() when $default != null:
-return $default(_that.id,_that.name,_that.grade,_that.chapter,_that.prerequisiteIds);case _:
+return $default(_that.id,_that.name,_that.grade,_that.chapter,_that.prerequisiteIds,_that.subject);case _:
   return null;
 
 }
@@ -219,7 +221,7 @@ return $default(_that.id,_that.name,_that.grade,_that.chapter,_that.prerequisite
 @JsonSerializable()
 
 class _KnowledgePoint implements KnowledgePoint {
-  const _KnowledgePoint({required this.id, required this.name, required this.grade, required this.chapter,  List<String> prerequisiteIds = const <String>[]}): _prerequisiteIds = prerequisiteIds;
+  const _KnowledgePoint({required this.id, required this.name, required this.grade, required this.chapter,  List<String> prerequisiteIds = const <String>[], @JsonKey(unknownEnumValue: Subject.math) this.subject = Subject.math}): _prerequisiteIds = prerequisiteIds;
   factory _KnowledgePoint.fromJson(Map<String, dynamic> json) => _$KnowledgePointFromJson(json);
 
 @override final  String id;
@@ -233,6 +235,8 @@ class _KnowledgePoint implements KnowledgePoint {
   return EqualUnmodifiableListView(_prerequisiteIds);
 }
 
+/// 哪一科。数学的目录文件里不写（默认数学）；别的科目来自 assets/data/subjects/<科目>.json。
+@override@JsonKey(unknownEnumValue: Subject.math) final  Subject subject;
 
 /// Create a copy of KnowledgePoint
 /// with the given fields replaced by the non-null parameter values.
@@ -247,18 +251,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _KnowledgePoint&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.chapter, chapter) || other.chapter == chapter)&&const DeepCollectionEquality().equals(other.prerequisiteIds, _prerequisiteIds));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _KnowledgePoint&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.chapter, chapter) || other.chapter == chapter)&&const DeepCollectionEquality().equals(other.prerequisiteIds, _prerequisiteIds)&&(identical(other.subject, subject) || other.subject == subject));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,grade,chapter,const DeepCollectionEquality().hash(_prerequisiteIds));
+    return Object.hash(runtimeType,id,name,grade,chapter,const DeepCollectionEquality().hash(_prerequisiteIds),subject);
 }
 
 @override
 String toString() {
-    return 'KnowledgePoint(id: $id, name: $name, grade: $grade, chapter: $chapter, prerequisiteIds: $prerequisiteIds)';
+    return 'KnowledgePoint(id: $id, name: $name, grade: $grade, chapter: $chapter, prerequisiteIds: $prerequisiteIds, subject: $subject)';
 }
 
 
@@ -269,7 +273,7 @@ abstract mixin class _$KnowledgePointCopyWith<$Res> implements $KnowledgePointCo
   factory _$KnowledgePointCopyWith(_KnowledgePoint value, $Res Function(_KnowledgePoint) _then) = __$KnowledgePointCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, Grade grade, String chapter, List<String> prerequisiteIds
+ String id, String name, Grade grade, String chapter, List<String> prerequisiteIds,@JsonKey(unknownEnumValue: Subject.math) Subject subject
 });
 
 
@@ -286,14 +290,15 @@ class __$KnowledgePointCopyWithImpl<$Res>
 
 /// Create a copy of KnowledgePoint
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? grade = null,Object? chapter = null,Object? prerequisiteIds = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? grade = null,Object? chapter = null,Object? prerequisiteIds = null,Object? subject = null,}) {
   return _then(_KnowledgePoint(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,grade: null == grade ? _self.grade : grade // ignore: cast_nullable_to_non_nullable
 as Grade,chapter: null == chapter ? _self.chapter : chapter // ignore: cast_nullable_to_non_nullable
 as String,prerequisiteIds: null == prerequisiteIds ? _self._prerequisiteIds : prerequisiteIds // ignore: cast_nullable_to_non_nullable
-as List<String>,
+as List<String>,subject: null == subject ? _self.subject : subject // ignore: cast_nullable_to_non_nullable
+as Subject,
   ));
 }
 

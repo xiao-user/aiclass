@@ -16,6 +16,8 @@ class Tier(StrEnum):
     vision = "vision"
     # 第二意见：独立解题，核对备课得到的答案。要比备课更仔细（推理程度更高）；没配置时用 reasoning 档
     verify = "verify"
+    # 别的科目按需出题的独立求解（practice/ondemand.py）：要比出题的模型强；没配置时用 verify 档，再没有用 reasoning 档
+    solve = "solve"
 
 
 @dataclass(frozen=True)

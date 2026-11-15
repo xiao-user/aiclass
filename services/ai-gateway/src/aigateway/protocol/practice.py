@@ -1,4 +1,4 @@
-"""练习协议：推题、取题、判分、提示（ai-protocol.md 4.11）。
+"""练习协议：推题、取题、判分、提示、别的科目按需出题（ai-protocol.md 4.11）。
 
 标准答案和解析只出现在 CheckResponse 里（作答之后），题目对象里没有；提示（HintResponse）里也没有答案。
 """
@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from .base import Grade, ProblemType, Wire
+from .base import Grade, ProblemType, Subject, Wire
 from .problem import Problem
 
 SetKind = Literal["mixed", "challenge", "chapter", "diagnostic"]
@@ -27,6 +27,8 @@ class MasteryItem(Wire):
 
 class RecommendRequest(Wire):
     grade: Grade
+    # 数学之外的科目只从这一科按需出的题里选（4.11「别的科目：没题时 AI 出题」）；省了是数学
+    subject: Subject = Subject.math
     mastery: list[MasteryItem] = Field(default_factory=list, max_length=200)
     due: list[str] = Field(default_factory=list, max_length=100)
     seen: list[str] = Field(default_factory=list, max_length=500)
@@ -185,6 +187,30 @@ class NextResponse(Wire):
     problem: NextProblem | None = None
     reason: NextReason | None = None
     stop: StopReason | None = None
+
+
+# ---------------------------------------------------------------- 别的科目：没题时 AI 出题（4.11）
+
+
+class GenerateRequest(Wire):
+    """看这一章（或一个细则）没做过的题够不够，不够就排进出题队列。不返回题目内容。"""
+
+    subject: Subject
+    grade: Grade
+    kp: str = Field(max_length=64)
+    skill: str | None = Field(default=None, max_length=80)
+    seen: list[str] = Field(default_factory=list, max_length=500)
+
+
+GenerateState = Literal["ready", "generating", "unavailable"]
+GenerateBlocker = Literal["cap", "model", "none", "unknown"]
+
+
+class GenerateResponse(Wire):
+    state: GenerateState
+    ready: int = 0  # 现在能用的、没做过的道数（给了细则只数这个细则的）
+    need: int = 3  # 开始一组至少要几道
+    reason: GenerateBlocker | None = None  # 只有 unavailable 带
 
 
 ReportReason = Literal["wrong_answer", "unclear", "display", "other"]

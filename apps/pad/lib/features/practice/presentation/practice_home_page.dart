@@ -7,10 +7,12 @@ import '../../../core/analytics/analytics.dart';
 import '../../../core/utils/clock.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/data/knowledge_catalog.dart';
 import '../../../shared/data/profile_repository.dart';
 import '../../../shared/data/settings_providers.dart';
 import '../../../shared/demo/demo_content.dart';
 import '../../../shared/domain/enums.dart';
+import '../../learning/learning.dart';
 import '../../review/review.dart';
 import '../../tutor/tutor.dart';
 import '../data/practice_providers.dart';
@@ -36,6 +38,7 @@ class _PracticeHomePageState extends ConsumerState<PracticeHomePage> {
   late PracticeTab _tab = widget.initialTab;
 
   /// 「按章节」里选的年级；没选过就是自己的年级。放在页面里：切页签再回来还在，顶带里的胶囊也读它。
+  /// 当前科目没有这个年级时用最近的一个（[nearestGrade]），选的值不丢，切回来还是它。
   Grade? _grade;
 
   @override
@@ -48,24 +51,33 @@ class _PracticeHomePageState extends ConsumerState<PracticeHomePage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final due = ref.watch(todayReviewQueueProvider).length;
-    final grade =
-        _grade ??
-        ref.watch(currentProfileProvider.select((p) => p?.grade)) ??
-        Grade.grade7;
+    final subject = ref.watch(practiceSubjectProvider);
+    final grades =
+        ref.watch(knowledgeCatalogProvider).value?.gradesOf(subject) ??
+        Grade.values;
+    final grade = nearestGrade(
+      grades,
+      _grade ??
+          ref.watch(currentProfileProvider.select((p) => p?.grade)) ??
+          Grade.grade7,
+    );
     // 年级胶囊和「按教材目录」：expanded 及以上放进顶带（竖向让给块）；窄一些的窗口里顶带要给三个页签留宽，
-    // 它们在舞台上面单独一行
+    // 它们在舞台上面单独一行。科目胶囊每个页签都在（推荐、章节、复习都跟着科目）
     final pillsInBar = context.windowSize.atLeastExpanded;
 
     return Column(
       children: [
         HubTopBar(
           trailing: [
+            const SubjectSelect(),
             if (_tab == PracticeTab.chapters && pillsInBar) ...[
-              ChapterGradePills(
-                grade: grade,
-                onChanged: (g) => setState(() => _grade = g),
-              ),
-              const TextbookPill(),
+              if (grades.length > 1)
+                ChapterGradePills(
+                  grades: grades,
+                  grade: grade,
+                  onChanged: (g) => setState(() => _grade = g),
+                ),
+              if (subject == Subject.math) const TextbookPill(),
             ],
           ],
           tabs: HubTabs<PracticeTab>(
@@ -95,6 +107,7 @@ class _PracticeHomePageState extends ConsumerState<PracticeHomePage> {
               onOpenChapters: () => setState(() => _tab = PracticeTab.chapters),
             ),
             PracticeTab.chapters => ChapterBlocks(
+              grades: grades,
               grade: grade,
               onGradeChanged: (g) => setState(() => _grade = g),
               showGradePills: !pillsInBar,

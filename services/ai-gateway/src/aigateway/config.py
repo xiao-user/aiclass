@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     # 推题策略：v1 一组开头排好（recommend）；v2 再打开逐题推题（POST /v1/practice/next，AI 精准学第一版，
     # docs/tech/adaptive-practice.md 第 12 节）。v1 时 next 返回 404，客户端照旧用 recommend
     practice_policy: Literal["v1", "v2"] = "v1"
+    # 别的科目没题时按需出题（POST /v1/practice/generate，docs/tech/multi-subject.md 6.3）：每天最多收多少道
+    # （按服务器本地时间的自然日），出题次数最多是它的 2 倍；0 = 关掉按需出题
+    practice_generate_daily: int = 200
     # 每日 token 预算（提示 + 输出，按服务器本地时间的自然日算），超了拒绝新的识题和讲题。0 表示不限
     daily_token_budget: int = 0
     daily_token_budget_per_client: int = 0
@@ -81,6 +84,10 @@ class Settings(BaseSettings):
     # 难题上推理程度 high 比 low 正确率高得多），所以可以单独配模型和推理程度；不配就用 reasoning 档
     model_verify: str = ""
     model_verify_effort: str = ""
+    # solve 档：别的科目按需出题时独立做题核对答案（docs/tech/multi-subject.md 6.3），比出题的模型强一档；
+    # 不配就用 verify 档，再不配用 reasoning 档。讲题不用它
+    model_solve: str = ""
+    model_solve_effort: str = ""
     # 能看图的模型（服务商:模型名，逗号分隔）。出现在 MODEL_VISION 里的模型本来就能看图，不用重复写；
     # 这里补充"主要当文字模型用、但也支持图片输入"的模型。带配图的题备课、解题时，图片只发给能看图的模型
     model_image_capable: str = ""
@@ -91,6 +98,7 @@ class Settings(BaseSettings):
     model_first_chunk_vision_s: float = 45.0
     model_first_chunk_reasoning_s: float = 0.0
     model_first_chunk_verify_s: float = 0.0
+    model_first_chunk_solve_s: float = 0.0
     # 熔断：一个模型连续失败这么多次，冷却一段时间内先不用它，免得每个请求都等一遍超时
     model_breaker_failures: int = 3
     model_breaker_cooldown_s: float = 30.0

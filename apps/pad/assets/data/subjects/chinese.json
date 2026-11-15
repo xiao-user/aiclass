@@ -1,0 +1,1628 @@
+{
+ "version": 1,
+ "subject": "chinese",
+ "edition": "统编版",
+ "source": "国家中小学智慧教育平台·同步课程的教材章节目录（basic.smartedu.cn）",
+ "fetchedAt": "2026-11-14",
+ "note": "只有章节标题和层级，没有教研核对；一章 = 一个章级知识点，节 / 课 = 细则；practice 为 false 的条目只显示、不出题；同一科的章之间不写先后依赖（教材只给顺序）",
+ "books": [
+  {
+   "id": "b24847a7-753a-4e6a-9014-05ee4b854f11",
+   "title": "新教材-初中语文统编版七年级上册",
+   "grade": "grade7",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "046c144d-0d0d-46ee-8542-3ba5cc675a20",
+   "title": "新教材-初中语文统编版七年级下册",
+   "grade": "grade7",
+   "term": "b",
+   "edition": "new"
+  },
+  {
+   "id": "75cc33aa-222d-4384-ad2f-204d10623ed9",
+   "title": "新教材-初中语文统编版八年级上册",
+   "grade": "grade8",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "8e0e3853-7aeb-43e8-871b-b7fe2c296e85",
+   "title": "新教材-初中语文统编版八年级下册",
+   "grade": "grade8",
+   "term": "b",
+   "edition": "new"
+  },
+  {
+   "id": "5088edca-5b47-4bf7-b654-fce735edff4d",
+   "title": "新教材-初中语文统编版九年级上册",
+   "grade": "grade9",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "285ab940-e8a7-4b39-972c-3d77aabd4dab",
+   "title": "初中语文统编版九年级下册",
+   "grade": "grade9",
+   "term": "b",
+   "edition": "current"
+  }
+ ],
+ "points": [
+  {
+   "id": "cn7a-1",
+   "name": "春、济南的冬天等",
+   "grade": "grade7",
+   "chapter": "七上 第一单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7a-2",
+   "name": "秋天的怀念、散步等",
+   "grade": "grade7",
+   "chapter": "七上 第二单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7a-3",
+   "name": "从百草园到三味书屋、往事依依等",
+   "grade": "grade7",
+   "chapter": "七上 第三单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7a-4",
+   "name": "纪念白求恩、回忆我的母亲等",
+   "grade": "grade7",
+   "chapter": "七上 第四单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7a-5",
+   "name": "猫、我的白鸽等",
+   "grade": "grade7",
+   "chapter": "七上 第五单元 活动·探究",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7a-6",
+   "name": "小圣施威降大圣、皇帝的新装等",
+   "grade": "grade7",
+   "chapter": "七上 第六单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7b-1",
+   "name": "邓稼先、说和做—记闻一多先生言行片段等",
+   "grade": "grade7",
+   "chapter": "七下 第一单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7b-2",
+   "name": "黄河颂、老山界等",
+   "grade": "grade7",
+   "chapter": "七下 第二单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7b-3",
+   "name": "阿长与《山海经》、山地回忆等",
+   "grade": "grade7",
+   "chapter": "七下 第三单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7b-4",
+   "name": "驿路梨花、青春之光等",
+   "grade": "grade7",
+   "chapter": "七下 第四单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7b-5",
+   "name": "井冈翠竹、紫藤萝瀑布等",
+   "grade": "grade7",
+   "chapter": "七下 第五单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn7b-6",
+   "name": "太空一日、“蛟龙”探海等",
+   "grade": "grade7",
+   "chapter": "七下 第六单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8a-1",
+   "name": "消息二则、中国人首次进入自己的空间站等",
+   "grade": "grade8",
+   "chapter": "八上 第一单元 活动·探究",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8a-2",
+   "name": "藤野先生、回忆鲁迅先生（节选）等",
+   "grade": "grade8",
+   "chapter": "八上 第二单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8a-3",
+   "name": "三峡、短文二篇等",
+   "grade": "grade8",
+   "chapter": "八上 第三单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8a-4",
+   "name": "背影、白杨礼赞等",
+   "grade": "grade8",
+   "chapter": "八上 第四单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8a-5",
+   "name": "中国石拱桥、苏州园林等",
+   "grade": "grade8",
+   "chapter": "八上 第五单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8a-6",
+   "name": "《孟子》三章、愚公移山等",
+   "grade": "grade8",
+   "chapter": "八上 第六单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8b-1",
+   "name": "社戏、回延安等",
+   "grade": "grade8",
+   "chapter": "八下 第一单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8b-2",
+   "name": "大自然的语言、阿西莫夫短文两篇等",
+   "grade": "grade8",
+   "chapter": "八下 第二单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8b-3",
+   "name": "桃花源记、小石潭记等",
+   "grade": "grade8",
+   "chapter": "八下 第三单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8b-4",
+   "name": "活动·探究",
+   "grade": "grade8",
+   "chapter": "八下 第四单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8b-5",
+   "name": "壶口瀑布、在长江源头各拉丹冬等",
+   "grade": "grade8",
+   "chapter": "八下 第五单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn8b-6",
+   "name": "《庄子》二则、《礼记》二则等",
+   "grade": "grade8",
+   "chapter": "八下 第六单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn9a-1",
+   "name": "沁园春·雪、周总理，你在哪里等",
+   "grade": "grade9",
+   "chapter": "九上 第一单元 活动·探究",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn9a-2",
+   "name": "培养德智体美劳全面发展的社会主义建设者和接班人、中国人失掉自信力了吗等",
+   "grade": "grade9",
+   "chapter": "九上 第二单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn9b-1",
+   "name": "祖国啊，我亲爱的祖国、梅岭三章等",
+   "grade": "grade9",
+   "chapter": "九下 第一单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn9b-2",
+   "name": "孔乙己、变色龙等",
+   "grade": "grade9",
+   "chapter": "九下 第二单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn9b-3",
+   "name": "鱼我所欲也、唐雎不辱使命等",
+   "grade": "grade9",
+   "chapter": "九下 第三单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn9b-4",
+   "name": "短文两篇、山水画的意境等",
+   "grade": "grade9",
+   "chapter": "九下 第四单元",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn9b-5",
+   "name": "屈原（节选）、天下第一楼（节选）等",
+   "grade": "grade9",
+   "chapter": "九下 第五单元 活动•探究",
+   "subject": "chinese"
+  },
+  {
+   "id": "cn9b-6",
+   "name": "曹刿论战、邹忌讽齐王纳谏等",
+   "grade": "grade9",
+   "chapter": "九下 第六单元",
+   "subject": "chinese"
+  }
+ ],
+ "skills": [
+  {
+   "id": "cn7a-1.1",
+   "kp": "cn7a-1",
+   "name": "春",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-1.2",
+   "kp": "cn7a-1",
+   "name": "济南的冬天",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-1.3",
+   "kp": "cn7a-1",
+   "name": "雨的四季",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-1.4",
+   "kp": "cn7a-1",
+   "name": "古代诗歌四首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-1.5",
+   "kp": "cn7a-1",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-1.6",
+   "kp": "cn7a-1",
+   "name": "热爱写作，学会观察",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn7a-2.1",
+   "kp": "cn7a-2",
+   "name": "秋天的怀念",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-2.2",
+   "kp": "cn7a-2",
+   "name": "散步",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-2.3",
+   "kp": "cn7a-2",
+   "name": "散文诗二首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-2.4",
+   "kp": "cn7a-2",
+   "name": "《世说新语》二则",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-2.5",
+   "kp": "cn7a-2",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-2.6",
+   "kp": "cn7a-2",
+   "name": "学会记事",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn7a-2.7",
+   "kp": "cn7a-2",
+   "name": "有朋自远方来",
+   "practice": false,
+   "group": "专题学习活动"
+  },
+  {
+   "id": "cn7a-3.1",
+   "kp": "cn7a-3",
+   "name": "从百草园到三味书屋",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-3.2",
+   "kp": "cn7a-3",
+   "name": "往事依依",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-3.3",
+   "kp": "cn7a-3",
+   "name": "再塑生命的人",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-3.4",
+   "kp": "cn7a-3",
+   "name": "《论语》十二章",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-3.5",
+   "kp": "cn7a-3",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-3.6",
+   "kp": "cn7a-3",
+   "name": "如何突出中心",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn7a-3.7",
+   "kp": "cn7a-3",
+   "name": "《朝花夕拾》 精读、略读、浏览",
+   "practice": false,
+   "group": "整本书阅读"
+  },
+  {
+   "id": "cn7a-3.8",
+   "kp": "cn7a-3",
+   "name": "课外古诗词诵读",
+   "practice": false
+  },
+  {
+   "id": "cn7a-4.1",
+   "kp": "cn7a-4",
+   "name": "纪念白求恩",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-4.2",
+   "kp": "cn7a-4",
+   "name": "回忆我的母亲",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-4.3",
+   "kp": "cn7a-4",
+   "name": "梅岭三章",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-4.4",
+   "kp": "cn7a-4",
+   "name": "诫子书",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-4.5",
+   "kp": "cn7a-4",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-4.6",
+   "kp": "cn7a-4",
+   "name": "思路要清晰",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn7a-4.7",
+   "kp": "cn7a-4",
+   "name": "少年正是读书时",
+   "practice": false,
+   "group": "专题学习活动"
+  },
+  {
+   "id": "cn7a-5.1",
+   "kp": "cn7a-5",
+   "name": "猫",
+   "practice": true,
+   "group": "任务一 体会人与动物的关系"
+  },
+  {
+   "id": "cn7a-5.2",
+   "kp": "cn7a-5",
+   "name": "我的白鸽",
+   "practice": true,
+   "group": "任务一 体会人与动物的关系"
+  },
+  {
+   "id": "cn7a-5.3",
+   "kp": "cn7a-5",
+   "name": "大雁归来",
+   "practice": true,
+   "group": "任务一 体会人与动物的关系"
+  },
+  {
+   "id": "cn7a-5.4",
+   "kp": "cn7a-5",
+   "name": "狼",
+   "practice": true,
+   "group": "任务一 体会人与动物的关系"
+  },
+  {
+   "id": "cn7a-5.5",
+   "kp": "cn7a-5",
+   "name": "任务二 亲近动物，丰富生命体验",
+   "practice": false
+  },
+  {
+   "id": "cn7a-5.6",
+   "kp": "cn7a-5",
+   "name": "任务三 记叙与动物的相处",
+   "practice": false
+  },
+  {
+   "id": "cn7a-6.1",
+   "kp": "cn7a-6",
+   "name": "小圣施威降大圣",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-6.2",
+   "kp": "cn7a-6",
+   "name": "皇帝的新装",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-6.3",
+   "kp": "cn7a-6",
+   "name": "女娲造人",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-6.4",
+   "kp": "cn7a-6",
+   "name": "寓言四则",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-6.5",
+   "kp": "cn7a-6",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7a-6.6",
+   "kp": "cn7a-6",
+   "name": "发挥联想和想象",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn7a-6.7",
+   "kp": "cn7a-6",
+   "name": "《西游记》",
+   "practice": false,
+   "group": "整本书阅读"
+  },
+  {
+   "id": "cn7a-6.8",
+   "kp": "cn7a-6",
+   "name": "课外古诗词诵读",
+   "practice": false
+  },
+  {
+   "id": "cn7b-1.1",
+   "kp": "cn7b-1",
+   "name": "邓稼先",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-1.2",
+   "kp": "cn7b-1",
+   "name": "说和做—记闻一多先生言行片段",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-1.3",
+   "kp": "cn7b-1",
+   "name": "列夫·托尔斯泰",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-1.4",
+   "kp": "cn7b-1",
+   "name": "孙权劝学",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-1.5",
+   "kp": "cn7b-1",
+   "name": "写出人物特点",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn7b-2.1",
+   "kp": "cn7b-2",
+   "name": "黄河颂",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-2.2",
+   "kp": "cn7b-2",
+   "name": "老山界",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-2.3",
+   "kp": "cn7b-2",
+   "name": "谁是最可爱的人",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-2.4",
+   "kp": "cn7b-2",
+   "name": "土地的誓言",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-2.5",
+   "kp": "cn7b-2",
+   "name": "木兰诗",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-2.6",
+   "kp": "cn7b-2",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-2.7",
+   "kp": "cn7b-2",
+   "name": "学习抒情",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn7b-2.8",
+   "kp": "cn7b-2",
+   "name": "我的语文生活",
+   "practice": false,
+   "group": "专题学习活动"
+  },
+  {
+   "id": "cn7b-3.1",
+   "kp": "cn7b-3",
+   "name": "阿长与《山海经》",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-3.2",
+   "kp": "cn7b-3",
+   "name": "山地回忆",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-3.3",
+   "kp": "cn7b-3",
+   "name": "台阶",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-3.4",
+   "kp": "cn7b-3",
+   "name": "卖油翁",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-3.5",
+   "kp": "cn7b-3",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-3.6",
+   "kp": "cn7b-3",
+   "name": "《骆驼祥子》 圈点、批注、做笔记",
+   "practice": false,
+   "group": "整本书阅读"
+  },
+  {
+   "id": "cn7b-3.7",
+   "kp": "cn7b-3",
+   "name": "竹里馆",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn7b-3.8",
+   "kp": "cn7b-3",
+   "name": "逢入京使",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn7b-4.1",
+   "kp": "cn7b-4",
+   "name": "驿路梨花",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-4.2",
+   "kp": "cn7b-4",
+   "name": "青春之光",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-4.3",
+   "kp": "cn7b-4",
+   "name": "有为有不为",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-4.4",
+   "kp": "cn7b-4",
+   "name": "短文两篇",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-4.5",
+   "kp": "cn7b-4",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-4.6",
+   "kp": "cn7b-4",
+   "name": "怎样选材",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn7b-4.7",
+   "kp": "cn7b-4",
+   "name": "孝亲敬老，传承家风",
+   "practice": false,
+   "group": "专题学习活动"
+  },
+  {
+   "id": "cn7b-5.1",
+   "kp": "cn7b-5",
+   "name": "井冈翠竹",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-5.2",
+   "kp": "cn7b-5",
+   "name": "紫藤萝瀑布",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-5.3",
+   "kp": "cn7b-5",
+   "name": "外国诗二首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-5.4",
+   "kp": "cn7b-5",
+   "name": "古代诗歌五首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn7b-5.5",
+   "kp": "cn7b-5",
+   "name": "语言要简明",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn7b-5.6",
+   "kp": "cn7b-5",
+   "name": "《钢铁是怎样炼成的》",
+   "practice": false,
+   "group": "整本书阅读"
+  },
+  {
+   "id": "cn7b-6.1",
+   "kp": "cn7b-6",
+   "name": "太空一日",
+   "practice": true,
+   "group": "任务一 阅读与探讨"
+  },
+  {
+   "id": "cn7b-6.2",
+   "kp": "cn7b-6",
+   "name": "“蛟龙”探海",
+   "practice": true,
+   "group": "任务一 阅读与探讨"
+  },
+  {
+   "id": "cn7b-6.3",
+   "kp": "cn7b-6",
+   "name": "带上她的眼睛",
+   "practice": true,
+   "group": "任务一 阅读与探讨"
+  },
+  {
+   "id": "cn7b-6.4",
+   "kp": "cn7b-6",
+   "name": "活板",
+   "practice": true,
+   "group": "任务一 阅读与探讨"
+  },
+  {
+   "id": "cn7b-6.5",
+   "kp": "cn7b-6",
+   "name": "任务三 表达与呈现",
+   "practice": false
+  },
+  {
+   "id": "cn7b-6.6",
+   "kp": "cn7b-6",
+   "name": "泊秦淮",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn7b-6.7",
+   "kp": "cn7b-6",
+   "name": "约客",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn8a-1.1",
+   "kp": "cn8a-1",
+   "name": "消息二则",
+   "practice": true,
+   "group": "任务一 新闻阅读"
+  },
+  {
+   "id": "cn8a-1.2",
+   "kp": "cn8a-1",
+   "name": "中国人首次进入自己的空间站",
+   "practice": true,
+   "group": "任务一 新闻阅读"
+  },
+  {
+   "id": "cn8a-1.3",
+   "kp": "cn8a-1",
+   "name": "首届诺贝尔奖颁发",
+   "practice": true,
+   "group": "任务一 新闻阅读"
+  },
+  {
+   "id": "cn8a-1.4",
+   "kp": "cn8a-1",
+   "name": "“飞天”凌空——跳水姑娘吕伟夺魁记",
+   "practice": true,
+   "group": "任务一 新闻阅读"
+  },
+  {
+   "id": "cn8a-1.5",
+   "kp": "cn8a-1",
+   "name": "一着惊海天——目击我国航母舰载战斗机首架次成功着舰",
+   "practice": true,
+   "group": "任务一 新闻阅读"
+  },
+  {
+   "id": "cn8a-1.6",
+   "kp": "cn8a-1",
+   "name": "国行公祭，为佑世界和平",
+   "practice": true,
+   "group": "任务一 新闻阅读"
+  },
+  {
+   "id": "cn8a-1.7",
+   "kp": "cn8a-1",
+   "name": "任务二 新闻采访",
+   "practice": false
+  },
+  {
+   "id": "cn8a-1.8",
+   "kp": "cn8a-1",
+   "name": "任务三 新闻写作",
+   "practice": false
+  },
+  {
+   "id": "cn8a-2.1",
+   "kp": "cn8a-2",
+   "name": "藤野先生",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-2.2",
+   "kp": "cn8a-2",
+   "name": "回忆鲁迅先生（节选）",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-2.3",
+   "kp": "cn8a-2",
+   "name": "天上有颗“南仁东星”",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-2.4",
+   "kp": "cn8a-2",
+   "name": "美丽的颜色",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-2.5",
+   "kp": "cn8a-2",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-2.6",
+   "kp": "cn8a-2",
+   "name": "学写传记",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn8a-2.7",
+   "kp": "cn8a-2",
+   "name": "《红星照耀中国》 怎样读红色经典作品",
+   "practice": false,
+   "group": "整本书阅读"
+  },
+  {
+   "id": "cn8a-3.1",
+   "kp": "cn8a-3",
+   "name": "三峡",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-3.2",
+   "kp": "cn8a-3",
+   "name": "短文二篇",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-3.3",
+   "kp": "cn8a-3",
+   "name": "与朱元思书",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-3.4",
+   "kp": "cn8a-3",
+   "name": "唐诗五首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-3.5",
+   "kp": "cn8a-3",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-3.6",
+   "kp": "cn8a-3",
+   "name": "学习描写景物",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn8a-3.7",
+   "kp": "cn8a-3",
+   "name": "人无信不立",
+   "practice": false,
+   "group": "专题学习活动"
+  },
+  {
+   "id": "cn8a-4.1",
+   "kp": "cn8a-4",
+   "name": "背影",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-4.2",
+   "kp": "cn8a-4",
+   "name": "白杨礼赞",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-4.3",
+   "kp": "cn8a-4",
+   "name": "散文二篇",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-4.4",
+   "kp": "cn8a-4",
+   "name": "昆明的雨",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-4.5",
+   "kp": "cn8a-4",
+   "name": "《红岩》",
+   "practice": false,
+   "group": "整本书阅读"
+  },
+  {
+   "id": "cn8a-5.1",
+   "kp": "cn8a-5",
+   "name": "中国石拱桥",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-5.2",
+   "kp": "cn8a-5",
+   "name": "苏州园林",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-5.3",
+   "kp": "cn8a-5",
+   "name": "人民英雄永垂不朽——瞻仰首都人民英雄纪念碑",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-5.4",
+   "kp": "cn8a-5",
+   "name": "梦回繁华",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-5.5",
+   "kp": "cn8a-5",
+   "name": "身边的文化遗产",
+   "practice": false,
+   "group": "专题学习活动"
+  },
+  {
+   "id": "cn8a-6.1",
+   "kp": "cn8a-6",
+   "name": "《孟子》三章",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-6.2",
+   "kp": "cn8a-6",
+   "name": "愚公移山",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-6.3",
+   "kp": "cn8a-6",
+   "name": "周亚夫军细柳",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-6.4",
+   "kp": "cn8a-6",
+   "name": "诗词五首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8a-6.5",
+   "kp": "cn8a-6",
+   "name": "阅读综合实践",
+   "practice": false,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-1.1",
+   "kp": "cn8b-1",
+   "name": "社戏",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-1.2",
+   "kp": "cn8b-1",
+   "name": "回延安",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-1.3",
+   "kp": "cn8b-1",
+   "name": "安塞腰鼓",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-1.4",
+   "kp": "cn8b-1",
+   "name": "灯笼",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-2.1",
+   "kp": "cn8b-2",
+   "name": "大自然的语言",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-2.2",
+   "kp": "cn8b-2",
+   "name": "阿西莫夫短文两篇",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-2.3",
+   "kp": "cn8b-2",
+   "name": "月亮是从哪里来的",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-2.4",
+   "kp": "cn8b-2",
+   "name": "时间的脚印",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-3.1",
+   "kp": "cn8b-3",
+   "name": "桃花源记",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-3.2",
+   "kp": "cn8b-3",
+   "name": "小石潭记",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-3.3",
+   "kp": "cn8b-3",
+   "name": "核舟记",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-3.4",
+   "kp": "cn8b-3",
+   "name": "《诗经》二首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-4.1",
+   "kp": "cn8b-4",
+   "name": "活动·探究",
+   "practice": true
+  },
+  {
+   "id": "cn8b-5.1",
+   "kp": "cn8b-5",
+   "name": "壶口瀑布",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-5.2",
+   "kp": "cn8b-5",
+   "name": "在长江源头各拉丹冬",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-5.3",
+   "kp": "cn8b-5",
+   "name": "登勃朗峰",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-5.4",
+   "kp": "cn8b-5",
+   "name": "一滴水经过丽江",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-6.1",
+   "kp": "cn8b-6",
+   "name": "《庄子》二则",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-6.2",
+   "kp": "cn8b-6",
+   "name": "《礼记》二则",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-6.3",
+   "kp": "cn8b-6",
+   "name": "马说",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn8b-6.4",
+   "kp": "cn8b-6",
+   "name": "唐诗三首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9a-1.1",
+   "kp": "cn9a-1",
+   "name": "沁园春·雪",
+   "practice": true,
+   "group": "任务一 学习鉴赏"
+  },
+  {
+   "id": "cn9a-1.2",
+   "kp": "cn9a-1",
+   "name": "周总理，你在哪里",
+   "practice": true,
+   "group": "任务一 学习鉴赏"
+  },
+  {
+   "id": "cn9a-1.3",
+   "kp": "cn9a-1",
+   "name": "我爱这土地",
+   "practice": true,
+   "group": "任务一 学习鉴赏"
+  },
+  {
+   "id": "cn9a-1.4",
+   "kp": "cn9a-1",
+   "name": "乡愁",
+   "practice": true,
+   "group": "任务一 学习鉴赏"
+  },
+  {
+   "id": "cn9a-1.5",
+   "kp": "cn9a-1",
+   "name": "你是人间的四月天—— 一句爱的赞颂",
+   "practice": true,
+   "group": "任务一 学习鉴赏"
+  },
+  {
+   "id": "cn9a-1.6",
+   "kp": "cn9a-1",
+   "name": "我看",
+   "practice": true,
+   "group": "任务一 学习鉴赏"
+  },
+  {
+   "id": "cn9a-2.1",
+   "kp": "cn9a-2",
+   "name": "培养德智体美劳全面发展的社会主义建设者和接班人",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9a-2.2",
+   "kp": "cn9a-2",
+   "name": "中国人失掉自信力了吗",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9a-2.3",
+   "kp": "cn9a-2",
+   "name": "谈骨气",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9a-2.4",
+   "kp": "cn9a-2",
+   "name": "创造宣言",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-1.1",
+   "kp": "cn9b-1",
+   "name": "祖国啊，我亲爱的祖国",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-1.2",
+   "kp": "cn9b-1",
+   "name": "梅岭三章",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-1.3",
+   "kp": "cn9b-1",
+   "name": "短诗五首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-1.4",
+   "kp": "cn9b-1",
+   "name": "海燕",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-1.5",
+   "kp": "cn9b-1",
+   "name": "学习扩写",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn9b-2.1",
+   "kp": "cn9b-2",
+   "name": "孔乙己",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-2.2",
+   "kp": "cn9b-2",
+   "name": "变色龙",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-2.3",
+   "kp": "cn9b-2",
+   "name": "溜索",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-2.4",
+   "kp": "cn9b-2",
+   "name": "蒲柳人家(节选)",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-2.5",
+   "kp": "cn9b-2",
+   "name": "审题立意",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn9b-2.6",
+   "kp": "cn9b-2",
+   "name": "岁月如歌——我们的初中生活",
+   "practice": false,
+   "group": "综合性学习"
+  },
+  {
+   "id": "cn9b-3.1",
+   "kp": "cn9b-3",
+   "name": "鱼我所欲也",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-3.2",
+   "kp": "cn9b-3",
+   "name": "唐雎不辱使命",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-3.3",
+   "kp": "cn9b-3",
+   "name": "送东阳马生序",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-3.4",
+   "kp": "cn9b-3",
+   "name": "词四首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-3.5",
+   "kp": "cn9b-3",
+   "name": "布局谋篇",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn9b-3.6",
+   "kp": "cn9b-3",
+   "name": "《儒林外史》：讽刺作品的阅读",
+   "practice": false,
+   "group": "名著导读"
+  },
+  {
+   "id": "cn9b-3.7",
+   "kp": "cn9b-3",
+   "name": "定风波（莫听穿林打叶声）",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn9b-3.8",
+   "kp": "cn9b-3",
+   "name": "临江仙•夜登小阁，忆洛中旧游",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn9b-3.9",
+   "kp": "cn9b-3",
+   "name": "太常引•建康中秋夜为吕叔潜赋",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn9b-3.10",
+   "kp": "cn9b-3",
+   "name": "浣溪沙（身向云山那畔行）",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn9b-4.1",
+   "kp": "cn9b-4",
+   "name": "短文两篇",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-4.2",
+   "kp": "cn9b-4",
+   "name": "山水画的意境",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-4.3",
+   "kp": "cn9b-4",
+   "name": "无言之美",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-4.4",
+   "kp": "cn9b-4",
+   "name": "驱遣我们的想象",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-4.5",
+   "kp": "cn9b-4",
+   "name": "修改润色",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn9b-4.6",
+   "kp": "cn9b-4",
+   "name": "辩论",
+   "practice": false,
+   "group": "口语交际"
+  },
+  {
+   "id": "cn9b-5.1",
+   "kp": "cn9b-5",
+   "name": "屈原（节选）",
+   "practice": true,
+   "group": "任务一 阅读与思考"
+  },
+  {
+   "id": "cn9b-5.2",
+   "kp": "cn9b-5",
+   "name": "天下第一楼（节选）",
+   "practice": true,
+   "group": "任务一 阅读与思考"
+  },
+  {
+   "id": "cn9b-5.3",
+   "kp": "cn9b-5",
+   "name": "枣儿",
+   "practice": true,
+   "group": "任务一 阅读与思考"
+  },
+  {
+   "id": "cn9b-5.4",
+   "kp": "cn9b-5",
+   "name": "任务二 准备与排练",
+   "practice": false
+  },
+  {
+   "id": "cn9b-5.5",
+   "kp": "cn9b-5",
+   "name": "任务三 演出与评议",
+   "practice": false
+  },
+  {
+   "id": "cn9b-6.1",
+   "kp": "cn9b-6",
+   "name": "曹刿论战",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-6.2",
+   "kp": "cn9b-6",
+   "name": "邹忌讽齐王纳谏",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-6.3",
+   "kp": "cn9b-6",
+   "name": "陈涉世家",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-6.4",
+   "kp": "cn9b-6",
+   "name": "出师表",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-6.5",
+   "kp": "cn9b-6",
+   "name": "诗词曲五首",
+   "practice": true,
+   "group": "阅读"
+  },
+  {
+   "id": "cn9b-6.6",
+   "kp": "cn9b-6",
+   "name": "有创意地表达",
+   "practice": false,
+   "group": "写作"
+  },
+  {
+   "id": "cn9b-6.7",
+   "kp": "cn9b-6",
+   "name": "《简•爱》：外国小说的阅读",
+   "practice": false,
+   "group": "名著导读"
+  },
+  {
+   "id": "cn9b-6.8",
+   "kp": "cn9b-6",
+   "name": "南安军",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn9b-6.9",
+   "kp": "cn9b-6",
+   "name": "别云间",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn9b-6.10",
+   "kp": "cn9b-6",
+   "name": "山坡羊•骊山怀古",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  },
+  {
+   "id": "cn9b-6.11",
+   "kp": "cn9b-6",
+   "name": "朝天子•咏喇叭",
+   "practice": false,
+   "group": "课外古诗词诵读"
+  }
+ ]
+}

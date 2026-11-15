@@ -21,6 +21,13 @@ _AppPreferences _$AppPreferencesFromJson(Map<String, dynamic> json) =>
       demoTried: json['demoTried'] as bool? ?? false,
       autoScan: json['autoScan'] as bool? ?? true,
       explainVoice: json['explainVoice'] as bool? ?? true,
+      practiceSubject:
+          $enumDecodeNullable(
+            _$SubjectEnumMap,
+            json['practiceSubject'],
+            unknownValue: Subject.math,
+          ) ??
+          Subject.math,
     );
 
 Map<String, dynamic> _$AppPreferencesToJson(_AppPreferences instance) =>
@@ -34,6 +41,7 @@ Map<String, dynamic> _$AppPreferencesToJson(_AppPreferences instance) =>
       'demoTried': instance.demoTried,
       'autoScan': instance.autoScan,
       'explainVoice': instance.explainVoice,
+      'practiceSubject': _$SubjectEnumMap[instance.practiceSubject]!,
     };
 
 const _$TextScaleOptionEnumMap = {
@@ -45,4 +53,16 @@ const _$TextScaleOptionEnumMap = {
 const _$SoundVolumeEnumMap = {
   SoundVolume.standard: 'standard',
   SoundVolume.light: 'light',
+};
+
+const _$SubjectEnumMap = {
+  Subject.math: 'math',
+  Subject.physics: 'physics',
+  Subject.chemistry: 'chemistry',
+  Subject.chinese: 'chinese',
+  Subject.english: 'english',
+  Subject.biology: 'biology',
+  Subject.history: 'history',
+  Subject.geography: 'geography',
+  Subject.morality: 'morality',
 };

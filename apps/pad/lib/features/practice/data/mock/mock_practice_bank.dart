@@ -15,6 +15,8 @@ class MockEntry {
     this.skill,
     this.uses = const [],
     this.origin = ProblemOrigin.bank,
+    this.subject = Subject.math,
+    this.grade,
   });
 
   final String id;
@@ -38,6 +40,12 @@ class MockEntry {
 
   /// 题池里 AI 出的题（[mockGeneratedItems]）是 ai。
   final ProblemOrigin origin;
+
+  /// 数学之外的科目是模拟服务按需出的题（`MockPracticeRepository.generate`）。
+  final Subject subject;
+
+  /// 按需出的题所属的年级（数学的题查 [mockBankGrades]）。
+  final Grade? grade;
 }
 
 /// 模拟题库覆盖的知识点和所属年级（只列出有题的）。

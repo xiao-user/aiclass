@@ -396,8 +396,13 @@ void main() {
       };
       expect(related, contains('m8a-polynomial-mult'), reason: '先学里有八年级的章');
       expect(related, isNot(contains('m9a-circle')), reason: '圆与二次函数无关');
+      // 目录里有九科，地图上只有当前科目（数学）的章
       for (final point
-          in h.container.read(knowledgeCatalogProvider).value!.all) {
+          in h.container
+              .read(knowledgeCatalogProvider)
+              .value!
+              .ofSubject(Subject.math)
+              .all) {
         if (related.contains(point.id)) {
           expect(opacityOf(point.id), 1, reason: '${point.id} 是它的先学或后学');
         } else {

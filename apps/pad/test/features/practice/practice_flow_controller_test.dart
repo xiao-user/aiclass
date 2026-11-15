@@ -104,6 +104,9 @@ class _FlakyRepository implements PracticeRepository {
     return nextOverride ?? await inner.nextProblem(query);
   }
 
+  @override
+  Future<GenerateStatus> generate(GenerateQuery query) => inner.generate(query);
+
   final reports = <(String, ProblemReportReason)>[];
 
   @override

@@ -1,7 +1,32 @@
 /// 跨功能共用的枚举。枚举值会写进本地数据库和网关请求，改名需要做数据迁移。
 library;
 
-enum Subject { math, physics, chemistry, chinese, english }
+/// 科目。数学有题库和教研整理的知识图谱；别的科目的知识点来自教材目录（assets/data/subjects/），
+/// 题由网关的 AI 按需出（docs/tech/multi-subject.md）。新的值只往后加。
+enum Subject {
+  math,
+  physics,
+  chemistry,
+  chinese,
+  english,
+  biology,
+  history,
+  geography,
+  morality;
+
+  /// 科目弹层、书列里的顺序。
+  static const ordered = [
+    math,
+    chinese,
+    english,
+    physics,
+    chemistry,
+    biology,
+    history,
+    geography,
+    morality,
+  ];
+}
 
 /// M1 只覆盖初中；小学、高中按学段扩展时在这里追加。
 enum Grade { grade7, grade8, grade9 }

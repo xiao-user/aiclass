@@ -9,6 +9,7 @@ import '../../../core/analytics/analytics.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/circle/circle_source.dart';
+import '../../../shared/data/knowledge_catalog.dart';
 import '../../../shared/data/settings_providers.dart';
 import '../../../shared/data/skill_catalog.dart';
 import '../../../shared/domain/enums.dart';
@@ -26,6 +27,7 @@ import '../domain/practice_models.dart';
 import '../domain/practice_repository.dart';
 import 'practice_flow_controller.dart';
 import 'practice_labels.dart';
+import 'start_practice.dart';
 import 'widgets/answer_area.dart';
 import 'widgets/hint_cards.dart';
 import 'widgets/result_view.dart';
@@ -337,18 +339,28 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
   Future<void> _practiceWeak(String kp) async {
     if (ref.read(practiceQuotaProvider).reached) return;
     final repository = ref.read(practiceRepositoryProvider);
+    final catalogPromise = ref.read(knowledgeCatalogProvider.future);
+    final router = GoRouter.of(context);
     final service = await ref.read(learningServiceProvider.future);
     final snapshot = await service.snapshot();
     final seen = await service.seenProblemIds();
+    // 别的科目的章带上科目；没做过的题不够一组就去「正在出题」（替换这一页，不叠两层做题页）
+    final subject = (await catalogPromise).subjectOf(kp);
     final sets = await repository.recommend(
       RecommendQuery.from(
         snapshot,
         seen: seen,
+        subject: subject,
         kinds: const [PracticeSetKind.chapter],
         kp: kp,
       ),
     );
     final plan = sets.firstOrNull;
+    if (subject != Subject.math &&
+        (plan?.problems.length ?? 0) < minGeneratedSet) {
+      unawaited(router.pushReplacement(AppRoutes.practiceGenerating(kp)));
+      return;
+    }
     if (plan == null) return;
     unawaited(_flow.start(plan));
   }

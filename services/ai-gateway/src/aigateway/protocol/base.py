@@ -29,6 +29,10 @@ class Subject(StrEnum):
     chemistry = "chemistry"
     chinese = "chinese"
     english = "english"
+    biology = "biology"
+    history = "history"
+    geography = "geography"
+    morality = "morality"  # 道德与法治
 
 
 class Grade(StrEnum):

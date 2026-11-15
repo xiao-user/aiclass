@@ -9,6 +9,8 @@ import '../../../core/analytics/analytics.dart';
 import '../../../core/utils/ids.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/data/knowledge_catalog.dart';
+import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/skill.dart';
 import '../../learning/learning.dart';
 import '../data/practice_providers.dart';
@@ -19,6 +21,9 @@ import 'practice_flow_controller.dart';
 
 /// 开始练一个知识点：向网关要一组题，进入做题页。没有题、没联网时给提示条。
 /// 练习首页、知识点页、图谱都用它。返回有没有真的开始。
+///
+/// 数学之外的科目题全靠网关按需出：没做过的题不够一组（[minGeneratedSet] 道）时进「正在出题」页，
+/// 够了由那一页开始（docs/product/features/subjects.md）。
 Future<bool> startKpPractice(
   BuildContext context,
   WidgetRef ref,
@@ -35,6 +40,9 @@ Future<bool> startSkillPractice(
   WidgetRef ref,
   Skill skill,
 ) => _startChapterSet(context, ref, skill.kpId, skill: skill.id);
+
+/// 数学之外的科目，一组至少要几道没做过的题才直接开始（和网关 `/v1/practice/generate` 的 `need` 一致）。
+const minGeneratedSet = 3;
 
 Future<bool> _startChapterSet(
   BuildContext context,
@@ -55,12 +63,17 @@ Future<bool> _startChapterSet(
   final repository = ref.read(practiceRepositoryProvider);
   final flow = ref.read(practiceFlowProvider.notifier);
   final servicePromise = ref.read(learningServiceProvider.future);
+  final catalogPromise = ref.read(knowledgeCatalogProvider.future);
   final analytics = ref.read(analyticsProvider);
-  final adaptive = skill != null && ref.read(adaptivePracticeProvider);
+  final adaptiveOn = skill != null && ref.read(adaptivePracticeProvider);
   final toaster = AppToaster.of(context);
   final router = GoRouter.of(context);
   final l10n = context.l10n;
   try {
+    final subject = (await catalogPromise).subjectOf(kpId);
+    final generated = subject != Subject.math;
+    // 逐题模式只有数学（细则 Elo 和题库难度都是数学的）
+    final adaptive = adaptiveOn && !generated;
     final first = adaptive ? await _adaptivePlan(flow, kpId, skill) : null;
     if (first != null) {
       analytics.track('skill_practice_start', {
@@ -79,12 +92,26 @@ Future<bool> _startChapterSet(
       RecommendQuery.from(
         snapshot,
         seen: seen,
+        subject: subject,
         kinds: const [PracticeSetKind.chapter],
         kp: kpId,
         skill: skill,
       ),
     );
     final plan = sets.firstOrNull;
+    // 别的科目题不够一组（或者这个细则还没有自己的题）：去等网关出题，不给"没有题"
+    if (generated &&
+        (plan == null ||
+            plan.problems.length < minGeneratedSet ||
+            (skill != null && plan.skill == null))) {
+      analytics.track('practice_generate_wait', {
+        'kp_id': kpId,
+        'skill_id': ?skill,
+        'have': plan?.problems.length ?? 0,
+      });
+      unawaited(router.push(AppRoutes.practiceGenerating(kpId, skill: skill)));
+      return true;
+    }
     if (plan == null) {
       showAppToastOn(
         toaster,

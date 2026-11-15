@@ -53,7 +53,7 @@ final askContextProvider = FutureProvider<AskContext>((ref) async {
     }
     return base.copyWith(
       knowledgeStates: [
-        for (final m in snapshot.forRequest(limit: 31))
+        for (final m in snapshot.forRequest(limit: 31, subject: Subject.math))
           AskKnowledgeState(
             knowledgePointId: m.kpId,
             mastery: m.mastery,

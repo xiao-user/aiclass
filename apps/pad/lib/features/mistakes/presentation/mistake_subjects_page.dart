@@ -72,11 +72,16 @@ class MistakeSubjectsPage extends ConsumerWidget {
     );
   }
 
+  /// 初中九科（[Subject.ordered] 的顺序），书的颜色五种轮着用，相邻的两本不同色。
   static const _subjects = [
     (Subject.math, AppBookColor.green),
     (Subject.chinese, AppBookColor.orange),
     (Subject.english, AppBookColor.blue),
     (Subject.physics, AppBookColor.violet),
     (Subject.chemistry, AppBookColor.rose),
+    (Subject.biology, AppBookColor.green),
+    (Subject.history, AppBookColor.orange),
+    (Subject.geography, AppBookColor.blue),
+    (Subject.morality, AppBookColor.violet),
   ];
 }

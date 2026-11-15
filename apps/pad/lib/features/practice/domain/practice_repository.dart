@@ -7,6 +7,7 @@ import 'practice_models.dart';
 class RecommendQuery {
   const RecommendQuery({
     required this.grade,
+    this.subject = Subject.math,
     this.mastery = const [],
     this.due = const [],
     this.seen = const {},
@@ -18,6 +19,9 @@ class RecommendQuery {
   });
 
   final Grade grade;
+
+  /// 推哪一科（数学之外的科目，题全部来自网关按需出的题池）。
+  final Subject subject;
   final List<KpMastery> mastery;
   final List<String> due;
   final Set<String> seen;
@@ -34,6 +38,7 @@ class RecommendQuery {
   final int seed;
 
   Map<String, dynamic> toJson() => {
+    if (subject != Subject.math) 'subject': subject.name,
     'grade': grade.name,
     'mastery': [
       for (final m in mastery) {'kp': m.kpId, 'theta': m.theta, 'n': m.n},
@@ -47,10 +52,11 @@ class RecommendQuery {
     'seed': seed,
   };
 
-  /// 从当前学情创建请求。
+  /// 从当前学情创建请求：只带 [subject] 这一科的学情和到期复习。
   factory RecommendQuery.from(
     LearningSnapshot snapshot, {
     required Set<String> seen,
+    Subject subject = Subject.math,
     List<PracticeSetKind> kinds = const [PracticeSetKind.mixed],
     String? kp,
     String? skill,
@@ -58,8 +64,9 @@ class RecommendQuery {
     int seed = 0,
   }) => RecommendQuery(
     grade: snapshot.grade,
-    mastery: snapshot.forRequest(),
-    due: snapshot.due,
+    subject: subject,
+    mastery: snapshot.forRequest(subject: subject),
+    due: snapshot.dueFor(subject),
     seen: seen,
     kinds: kinds,
     kp: kp,
@@ -67,6 +74,69 @@ class RecommendQuery {
     size: size,
     seed: seed,
   );
+}
+
+/// 请网关按需出题（数学之外的科目，ai-protocol.md 4.11「别的科目：没题时 AI 出题」）：看这一章或一个细则
+/// 没做过的题够不够，不够就排进出题队列。
+class GenerateQuery {
+  const GenerateQuery({
+    required this.subject,
+    required this.grade,
+    required this.kp,
+    this.skill,
+    this.seen = const {},
+  });
+
+  /// 请求里最多带几道做过的题（网关的上限）。
+  static const maxSeen = 500;
+
+  final Subject subject;
+  final Grade grade;
+  final String kp;
+
+  /// 只看这一个细则；null 是这一章所有能出题的细则。
+  final String? skill;
+  final Set<String> seen;
+
+  Map<String, dynamic> toJson() => {
+    'subject': subject.name,
+    'grade': grade.name,
+    'kp': kp,
+    'skill': ?skill,
+    'seen': seen.take(maxSeen).toList(),
+  };
+}
+
+/// 按需出题的进度：[ready] 是现在能用的道数，够 [need] 道就可以开始一组。
+enum GenerateState { ready, generating, unavailable }
+
+/// 出不了题的原因（`unavailable` 时）。
+enum GenerateBlocker { cap, model, none, unknown }
+
+class GenerateStatus {
+  const GenerateStatus({
+    required this.state,
+    this.ready = 0,
+    this.need = 3,
+    this.reason,
+  });
+
+  factory GenerateStatus.fromJson(Map<String, dynamic> json) => GenerateStatus(
+    state:
+        GenerateState.values.asNameMap()[json['state']] ??
+        GenerateState.unavailable,
+    ready: (json['ready'] as num?)?.toInt() ?? 0,
+    need: (json['need'] as num?)?.toInt() ?? 3,
+    reason: GenerateBlocker.values.asNameMap()[json['reason']],
+  );
+
+  final GenerateState state;
+  final int ready;
+  final int need;
+  final GenerateBlocker? reason;
+
+  /// 够开始一组了（网关可能还在补后面的题）。
+  bool get enough => ready >= need;
 }
 
 /// 逐题推题的请求（AI 精准学第一版，ai-protocol.md 4.11「逐题推题」）：只在「练这个细则」里用。
@@ -236,6 +306,9 @@ abstract interface class PracticeRepository {
   /// 逐题推题：下一题，或者这一组该停了（ai-protocol.md 4.11「逐题推题」）。网关没开（404）或这个细则题不够时
   /// 是 [AdaptiveUnsupported]。
   Future<AdaptiveStep> nextProblem(AdaptiveQuery query);
+
+  /// 数学之外的科目：看这一章或一个细则的题够不够，不够就让网关出（预先出时不等结果，开始练时轮询）。
+  Future<GenerateStatus> generate(GenerateQuery query);
 
   /// 学生觉得这道题有问题（ai-protocol.md 4.11「举报」）。
   Future<void> report(String problemId, ProblemReportReason reason);

@@ -6,6 +6,7 @@ import '../../../learning/learning.dart';
 import '../../domain/practice_models.dart';
 import '../../domain/practice_repository.dart';
 import 'mock_practice_bank.dart';
+import 'mock_subject_items.dart';
 
 /// 模拟练习服务：没有网关时（`USE_MOCK`）演示和测试用。输出和远程网关同一套数据；
 /// 选题只是一个简化版本（先练最弱的知识点），真正的策略在网关里
@@ -22,13 +23,22 @@ class MockPracticeRepository implements PracticeRepository {
 
   /// 模拟题池：AI 出的题，只在题库的题不够时出现（和网关一样题库题优先）；题库概况和题目列表里没有它们。
   final List<MockEntry> _pool;
+
+  /// 数学之外的科目按需出好的题（[generate]），只在这个对象里，重启就没了。
+  final List<MockEntry> _generated = [];
+
+  /// 正在"出"的章 / 细则（`kp|skill`）：第一次问时放进来，下一次问时出好。
+  final Set<String> _pending = {};
+
+  /// 每个章 / 细则出过几轮（题号里带着，做完一轮再出是新的题号）。
+  final Map<String, int> _rounds = {};
   static const _model = MasteryModel();
 
   Future<void> _wait() =>
       latency == Duration.zero ? Future.value() : Future.delayed(latency);
 
   MockEntry? _byId(String id) {
-    for (final e in [..._bank, ..._pool]) {
+    for (final e in [..._bank, ..._pool, ..._generated]) {
       if (e.id == id) return e;
     }
     return null;
@@ -37,7 +47,7 @@ class MockPracticeRepository implements PracticeRepository {
   @override
   Future<List<PracticeSetPlan>> recommend(RecommendQuery query) async {
     await _wait();
-    final view = _View(query);
+    final view = _View(query, _generated);
     final sets = <PracticeSetPlan>[];
     for (final kind in query.kinds) {
       final plan = switch (kind) {
@@ -139,7 +149,11 @@ class MockPracticeRepository implements PracticeRepository {
   /// 「练这个细则」：这一章没做过的题分三层——主要考它的、解答里用到它的、其余的，先后顺序和网关一样
   /// （简化版：每一层里从易到难，不按学生水平挑）。这一章里没有（没做过的）题标着它时返回 null，按整章选题。
   PracticeSetPlan? _skillSet(_View view, String kp, String skill, int size) {
-    final fresh = _pickFor(view, kp, _bank.length + _pool.length);
+    final fresh = _pickFor(
+      view,
+      kp,
+      _bank.length + _pool.length + _generated.length,
+    );
     final core = [
       for (final e in fresh)
         if (e.skill == skill) e,
@@ -177,6 +191,8 @@ class MockPracticeRepository implements PracticeRepository {
   }
 
   PracticeSetPlan? _diagnostic(_View view) {
+    // 摸底只有数学（别的科目没有题库）
+    if (view.query.subject != Subject.math) return null;
     final entries = <MockEntry>[];
     for (final kp in view.eligibleKps(_bank)) {
       // 摸底：每个知识点一道，难度居中
@@ -198,7 +214,8 @@ class MockPracticeRepository implements PracticeRepository {
     );
   }
 
-  /// 这个知识点下还没做过的题，从简单到难（[hardestFirst] 时反过来）；题库的题在前，题池里 AI 出的题排在后面。
+  /// 这个知识点下还没做过的题，从简单到难（[hardestFirst] 时反过来）；题库的题在前，题池里 AI 出的题排在后面
+  /// （别的科目只有按需出的题）。
   List<MockEntry> _pickFor(
     _View view,
     String kp,
@@ -213,7 +230,7 @@ class MockPracticeRepository implements PracticeRepository {
       return hardestFirst ? rows.reversed.toList() : rows;
     }
 
-    final ordered = [...fresh(_bank), ...fresh(_pool)];
+    final ordered = [...fresh(_bank), ...fresh(_pool), ...fresh(_generated)];
     return ordered.take(math.max(count, 0)).toList();
   }
 
@@ -322,7 +339,8 @@ class MockPracticeRepository implements PracticeRepository {
 
   Problem _problem(MockEntry e) => Problem(
     id: e.id,
-    grade: mockBankGrades[e.kp],
+    subject: e.subject,
+    grade: mockBankGrades[e.kp] ?? e.grade,
     type: e.type,
     stem: e.stem,
     options: [
@@ -478,6 +496,73 @@ class MockPracticeRepository implements PracticeRepository {
     return weights.length - 1;
   }
 
+  /// 开始一组至少要几道没做过的题（和网关一样）。
+  static const generateNeed = 3;
+
+  /// 模拟版的按需出题（ai-protocol.md 4.11「别的科目：没题时 AI 出题」）：第一次问一个章 / 细则时"开始出"
+  /// （`generating`），下一次问时出好（每科三道示例题换上这个章 / 细则的编号，见 [mockSubjectItems]）。
+  /// 和网关一样：数学不按需出题（`unavailable` / `unknown`），够了直接是 `ready`。
+  @override
+  Future<GenerateStatus> generate(GenerateQuery query) async {
+    await _wait();
+    final items = mockSubjectItems[query.subject];
+    if (query.subject == Subject.math || items == null) {
+      return const GenerateStatus(
+        state: GenerateState.unavailable,
+        reason: GenerateBlocker.unknown,
+      );
+    }
+    final skill = query.skill;
+    int ready() => [
+      for (final e in _generated)
+        if (e.kp == query.kp &&
+            (skill == null || e.skill == skill) &&
+            !query.seen.contains(e.id))
+          e,
+    ].length;
+    GenerateStatus status(int n) => GenerateStatus(
+      state: n >= generateNeed ? GenerateState.ready : GenerateState.generating,
+      ready: n,
+    );
+    final key = '${query.kp}|${skill ?? ''}';
+    if (ready() >= generateNeed) return status(ready());
+    if (!_pending.remove(key)) {
+      _pending.add(key);
+      return status(ready());
+    }
+    final round = _rounds[key] = (_rounds[key] ?? 0) + 1;
+    final tag = skill ?? query.kp;
+    _generated.addAll([
+      for (var i = 0; i < items.length; i++)
+        MockEntry(
+          id: 'ai-mock-$tag-$round-${i + 1}',
+          kp: query.kp,
+          skill: skill,
+          difficulty: 2,
+          type: ProblemType.choice,
+          stem: items[i].stem,
+          options: items[i].options,
+          answer: items[i].answer,
+          solution: items[i].solution,
+          origin: ProblemOrigin.ai,
+          subject: query.subject,
+          grade: _gradeOfKp(query.kp) ?? query.grade,
+        ),
+    ]);
+    return status(ready());
+  }
+
+  /// 别的科目的知识点编号里带着年级：`cn7a-1` → 七年级。
+  static Grade? _gradeOfKp(String kp) {
+    final match = RegExp(r'^[a-z]+([789])[abf]-').firstMatch(kp);
+    return switch (match?.group(1)) {
+      '7' => Grade.grade7,
+      '8' => Grade.grade8,
+      '9' => Grade.grade9,
+      _ => null,
+    };
+  }
+
   /// 模拟服务不记举报，也不下架题。
   @override
   Future<void> report(String problemId, ProblemReportReason reason) async {
@@ -496,6 +581,14 @@ class MockPracticeRepository implements PracticeRepository {
     }
     final hints = mockHints[e.kp];
     final index = level <= 1 ? 0 : 1;
+    if (e.subject != Subject.math) {
+      return PracticeHint(
+        level: index + 1,
+        hint: index == 0
+            ? '先读懂题目问的是什么，再把每个选项和课本里学过的内容对一对。'
+            : '先把明显说错的选项排除掉，再在剩下的选项里比较。',
+      );
+    }
     return PracticeHint(
       level: index + 1,
       hint: hints != null
@@ -542,9 +635,11 @@ class _Candidate {
 
 /// 一次推题请求里的学情视图（模拟版：没有前置关系，只看掌握度）。
 class _View {
-  _View(this.query) : _mastery = {for (final m in query.mastery) m.kpId: m};
+  _View(this.query, this._generated)
+    : _mastery = {for (final m in query.mastery) m.kpId: m};
 
   final RecommendQuery query;
+  final List<MockEntry> _generated;
   final Map<String, KpMastery> _mastery;
   static const _model = MasteryModel();
 
@@ -563,11 +658,21 @@ class _View {
 
   int percent(String kp) => (mastery(kp) * 100).round();
 
-  /// 当前年级和更低年级、并且有题的知识点（按教材顺序）。
-  List<String> eligibleKps(List<MockEntry> bank) => [
-    for (final entry in mockBankGrades.entries)
-      if (entry.value.index <= query.grade.index &&
-          bank.any((e) => e.kp == entry.key))
-        entry.key,
-  ];
+  /// 当前年级和更低年级、并且有题的知识点（按教材顺序）。别的科目只看按需出好的题（按出题的先后）。
+  List<String> eligibleKps(List<MockEntry> bank) {
+    if (query.subject != Subject.math) {
+      return {
+        for (final e in _generated)
+          if (e.subject == query.subject &&
+              (e.grade ?? query.grade).index <= query.grade.index)
+            e.kp,
+      }.toList();
+    }
+    return [
+      for (final entry in mockBankGrades.entries)
+        if (entry.value.index <= query.grade.index &&
+            bank.any((e) => e.kp == entry.key))
+          entry.key,
+    ];
+  }
 }

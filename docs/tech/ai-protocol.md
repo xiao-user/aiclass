@@ -399,6 +399,7 @@ POST /v1/practice/problems
 ```
 POST /v1/practice/recommend
 {
+  "subject": "math",                     // 可省，默认 math；别的科目见下面「别的科目：没题时 AI 出题」
   "grade": "grade9",
   "mastery": [ { "kp": "m9a-quadratic-function", "theta": 0.5, "n": 5 }, … ],   // 只列有作答证据的知识点
   "due": ["m8b-radical"],                // 复习到期的知识点
@@ -503,6 +504,29 @@ POST /v1/practice/next
 - **记录**：每次选题网关记一行 `DATA_DIR/practice/selections.jsonl`（选题编号、时间、策略版本、细则、前 5 个候选和各自的预计答对率、选中的题和它被抽中的概率、理由或停止原因），不记令牌和个人信息
 - **判分**（`check`）多几个可省的字段：`selection`（选题编号）、`hinted`（作答前用了提示）、`fast`（3 秒内交的）、`first`（这个学生第一次做这个细则）、`durationMs`（用时），都记进 `responses.jsonl`。带了网关认得的 `selection`、没用提示、不是 3 秒内交的作答，用来在线校准题目难度（Elo，初值按 3 档 −0.8 / 0 / +0.8）；网关重启后从 `responses.jsonl` 重放
 - 选一题不调模型、不访问网络，网关 P95 ≤ 100 ms（测试里量）
+
+#### 别的科目：没题时 AI 出题（2026-11-14）
+
+设计见 [multi-subject.md](multi-subject.md) 第 6 节、产品说明 [subjects.md](../product/features/subjects.md)。数学之外的科目（`chinese`、`english`、`physics`、`chemistry`、`biology`、`history`、`geography`、`morality`）没有题库，题全部由网关按需出：模型出题、另一个模型独立做 3 遍都和答案对上才收进题池。知识点和细则的编号来自 `apps/pad/assets/data/subjects/<科目>.json`（客户端和网关共用）。
+
+- **推题**：`recommend` 带 `"subject"`，`mastery`、`due` 里的知识点、`kp`、`skill` 都是这一科的编号；只从这一科的题池里选，规则和数学同一套。题池里还没有题时 `sets` 是空数组（不是错误），客户端去请网关出题
+- **题目对象**：AI 题照常带 `"origin": "ai"`、`"answerStatus": "verified"`，`subject` 是这一科；只有四选一的单项选择题。取题、判分、提示、举报和数学的 AI 题一样，标准答案和解析只在 `check` 之后下发
+
+```
+POST /v1/practice/generate
+{ "subject": "chinese", "grade": "grade7", "kp": "cn7a-1",
+  "skill": "cn7a-1.2",               // 可省：省了就是这一章所有能出题的细则
+  "seen": ["ai-3f9a0c1d2e4b", …] }    // 做过的题（最多 500 个），不算在"够不够"里
+→ { "state": "ready", "ready": 6, "need": 3 }
+→ { "state": "generating", "ready": 1, "need": 3 }
+→ { "state": "unavailable", "ready": 0, "need": 3, "reason": "cap" }
+```
+
+- 看这一章（或这个细则）没做过的题够不够：`ready` 是现在能用的道数（给了 `skill` 只数这个细则的，没给数这一章的），`need` 是开始一组至少要几道（3）
+- 每个能出题的细则不到 6 道没做过的题，就排进出题队列（已经在队里的不重复排），这时 `state` 是 `generating`；够了是 `ready`（`ready ≥ need` 时客户端就可以去 `recommend` 了；队列可能还在补）
+- `unavailable` 的 `reason`：`cap`（网关今天出的题够多了，`PRACTICE_GENERATE_DAILY`，默认 200）、`model`（没配模型、按需出题被关掉，或者这几个细则刚出过、一道也没收下，先歇 30 分钟）、`none`（这一章没有能出题的细则，比如全是写作）、`unknown`（不认识的科目、知识点或细则，或者是数学：数学不按需出题）
+- 客户端用法：点开一章时发一次、不等结果（预先出）；开始练的时候推荐回来的题不到 3 道，就每 3 秒发一次，直到 `ready ≥ need` 或 `unavailable`
+- 不返回题目内容；出好的题追加在网关的 `DATA_DIR/practice/generated.jsonl`，重启后仍在
 
 ### 4.12 答疑（问 AI 一个问题）
 

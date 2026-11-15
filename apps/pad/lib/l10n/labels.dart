@@ -16,6 +16,10 @@ extension L10nLabels on AppLocalizations {
     Subject.english => subjectEnglish,
     Subject.physics => subjectPhysics,
     Subject.chemistry => subjectChemistry,
+    Subject.biology => subjectBiology,
+    Subject.history => subjectHistory,
+    Subject.geography => subjectGeography,
+    Subject.morality => subjectMorality,
   };
 
   String gradeLabel(Grade grade) => switch (grade) {

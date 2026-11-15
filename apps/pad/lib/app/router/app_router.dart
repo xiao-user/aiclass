@@ -22,6 +22,7 @@ import '../../features/parent/presentation/parent_dashboard_page.dart';
 import '../../features/parent/presentation/parent_gate_controller.dart';
 import '../../features/parent/presentation/parent_gate_page.dart';
 import '../../features/practice/presentation/kp_page.dart';
+import '../../features/practice/presentation/practice_generating_page.dart';
 import '../../features/practice/presentation/practice_home_page.dart';
 import '../../features/practice/presentation/practice_session_page.dart';
 import '../../features/practice/presentation/textbook_page.dart';
@@ -211,6 +212,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     (state) => KpPage(kpId: state.pathParameters['id']!),
                   ),
                   fullScreen('textbook', (_) => const TextbookPage()),
+                  fullScreen(
+                    'generating',
+                    (state) => PracticeGeneratingPage(
+                      kpId: state.uri.queryParameters['kp'],
+                      skillId: state.uri.queryParameters['skill'],
+                    ),
+                  ),
                 ],
               ),
             ],

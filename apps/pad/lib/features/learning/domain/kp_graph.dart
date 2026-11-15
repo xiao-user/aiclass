@@ -1,3 +1,4 @@
+import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/knowledge_point.dart';
 import 'kp_mastery.dart';
 import 'mastery_model.dart';
@@ -19,6 +20,9 @@ class KpGraph {
   KnowledgePoint? byId(String id) => _points[id];
 
   bool contains(String id) => _points.containsKey(id);
+
+  /// 知识点属于哪一科（九科在同一张图里，科与科之间没有边）；不认识的按数学算。
+  Subject subjectOf(String id) => _points[id]?.subject ?? Subject.math;
 
   List<String> prerequisites(String id) => [
     for (final p in _points[id]?.prerequisiteIds ?? const <String>[])

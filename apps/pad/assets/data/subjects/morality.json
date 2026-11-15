@@ -1,0 +1,653 @@
+{
+ "version": 1,
+ "subject": "morality",
+ "edition": "统编版",
+ "source": "国家中小学智慧教育平台·同步课程的教材章节目录（basic.smartedu.cn）",
+ "fetchedAt": "2026-11-14",
+ "note": "只有章节标题和层级，没有教研核对；一章 = 一个章级知识点，节 / 课 = 细则；practice 为 false 的条目只显示、不出题；同一科的章之间不写先后依赖（教材只给顺序）",
+ "books": [
+  {
+   "id": "d350d7ac-8166-4b30-88d4-1fe48457f8e8",
+   "title": "新教材-初中道德与法治统编版七年级上册",
+   "grade": "grade7",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "0950ee38-88ea-4da9-8da9-bafb9dade3e1",
+   "title": "新教材-初中道德与法治统编版七年级下册",
+   "grade": "grade7",
+   "term": "b",
+   "edition": "new"
+  },
+  {
+   "id": "a7269cde-d3a4-452b-8013-2e3a44d4382e",
+   "title": "新教材-初中道德与法治统编版八年级上册",
+   "grade": "grade8",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "02d175b7-a0d7-4ae2-8e52-d946bf8f73f4",
+   "title": "新教材-初中道德与法治统编版八年级下册",
+   "grade": "grade8",
+   "term": "b",
+   "edition": "new"
+  },
+  {
+   "id": "b8c0d29a-35ba-4603-ac7c-e81a18d20348",
+   "title": "新教材-初中道法统编版九年级上册",
+   "grade": "grade9",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "bec0aa15-d286-4f1b-98cc-143b91c00af5",
+   "title": "初中道德与法治统编版九年级下册",
+   "grade": "grade9",
+   "term": "b",
+   "edition": "current"
+  }
+ ],
+ "points": [
+  {
+   "id": "mor7a-1",
+   "name": "少年有梦",
+   "grade": "grade7",
+   "chapter": "七上 第一单元 少年有梦",
+   "subject": "morality"
+  },
+  {
+   "id": "mor7a-2",
+   "name": "成长的时空",
+   "grade": "grade7",
+   "chapter": "七上 第二单元 成长的时空",
+   "subject": "morality"
+  },
+  {
+   "id": "mor7a-3",
+   "name": "珍爱我们的生命",
+   "grade": "grade7",
+   "chapter": "七上 第三单元 珍爱我们的生命",
+   "subject": "morality"
+  },
+  {
+   "id": "mor7a-4",
+   "name": "追求美好人生",
+   "grade": "grade7",
+   "chapter": "七上 第四单元 追求美好人生",
+   "subject": "morality"
+  },
+  {
+   "id": "mor7b-1",
+   "name": "珍惜青春时光",
+   "grade": "grade7",
+   "chapter": "七下 第一单元 珍惜青春时光",
+   "subject": "morality"
+  },
+  {
+   "id": "mor7b-2",
+   "name": "焕发青春活力",
+   "grade": "grade7",
+   "chapter": "七下 第二单元 焕发青春活力",
+   "subject": "morality"
+  },
+  {
+   "id": "mor7b-3",
+   "name": "传承中华优秀传统文化",
+   "grade": "grade7",
+   "chapter": "七下 第三单元 传承中华优秀传统文化",
+   "subject": "morality"
+  },
+  {
+   "id": "mor7b-4",
+   "name": "生活在法治社会",
+   "grade": "grade7",
+   "chapter": "七下 第四单元 生活在法治社会",
+   "subject": "morality"
+  },
+  {
+   "id": "mor8a-1",
+   "name": "走进社会生活",
+   "grade": "grade8",
+   "chapter": "八上 第一单元 走进社会生活",
+   "subject": "morality"
+  },
+  {
+   "id": "mor8a-2",
+   "name": "维护社会秩序",
+   "grade": "grade8",
+   "chapter": "八上 第二单元 维护社会秩序",
+   "subject": "morality"
+  },
+  {
+   "id": "mor8a-3",
+   "name": "勇担社会责任",
+   "grade": "grade8",
+   "chapter": "八上 第三单元 勇担社会责任",
+   "subject": "morality"
+  },
+  {
+   "id": "mor8a-4",
+   "name": "维护国家利益",
+   "grade": "grade8",
+   "chapter": "八上 第四单元 维护国家利益",
+   "subject": "morality"
+  },
+  {
+   "id": "mor8b-1",
+   "name": "坚持宪法至上",
+   "grade": "grade8",
+   "chapter": "八下 第一单元 坚持宪法至上",
+   "subject": "morality"
+  },
+  {
+   "id": "mor8b-2",
+   "name": "理解权利义务",
+   "grade": "grade8",
+   "chapter": "八下 第二单元 理解权利义务",
+   "subject": "morality"
+  },
+  {
+   "id": "mor8b-3",
+   "name": "认识国家制度",
+   "grade": "grade8",
+   "chapter": "八下 第三单元 认识国家制度",
+   "subject": "morality"
+  },
+  {
+   "id": "mor8b-4",
+   "name": "走近国家机构",
+   "grade": "grade8",
+   "chapter": "八下 第四单元 走近国家机构",
+   "subject": "morality"
+  },
+  {
+   "id": "mor8b-5",
+   "name": "建设法治中国",
+   "grade": "grade8",
+   "chapter": "八下 第五单元 建设法治中国",
+   "subject": "morality"
+  },
+  {
+   "id": "mor9a-1",
+   "name": "坚持党的全面领导",
+   "grade": "grade9",
+   "chapter": "九上 第一单元 坚持党的全面领导",
+   "subject": "morality"
+  },
+  {
+   "id": "mor9b-1",
+   "name": "我们共同的世界",
+   "grade": "grade9",
+   "chapter": "九下 第一单元 我们共同的世界",
+   "subject": "morality"
+  },
+  {
+   "id": "mor9b-2",
+   "name": "世界舞台上的中国",
+   "grade": "grade9",
+   "chapter": "九下 第二单元 世界舞台上的中国",
+   "subject": "morality"
+  },
+  {
+   "id": "mor9b-3",
+   "name": "走向未来的少年",
+   "grade": "grade9",
+   "chapter": "九下 第三单元 走向未来的少年",
+   "subject": "morality"
+  }
+ ],
+ "skills": [
+  {
+   "id": "mor7a-1.1",
+   "kp": "mor7a-1",
+   "name": "开启初中生活",
+   "practice": true
+  },
+  {
+   "id": "mor7a-1.2",
+   "kp": "mor7a-1",
+   "name": "正确认识自我",
+   "practice": true
+  },
+  {
+   "id": "mor7a-1.3",
+   "kp": "mor7a-1",
+   "name": "梦想始于当下",
+   "practice": true
+  },
+  {
+   "id": "mor7a-1.4",
+   "kp": "mor7a-1",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor7a-2.1",
+   "kp": "mor7a-2",
+   "name": "幸福和睦的家庭",
+   "practice": true
+  },
+  {
+   "id": "mor7a-2.2",
+   "kp": "mor7a-2",
+   "name": "和谐的师生关系",
+   "practice": true
+  },
+  {
+   "id": "mor7a-2.3",
+   "kp": "mor7a-2",
+   "name": "友谊之树常青",
+   "practice": true
+  },
+  {
+   "id": "mor7a-2.4",
+   "kp": "mor7a-2",
+   "name": "在集体中成长",
+   "practice": true
+  },
+  {
+   "id": "mor7a-2.5",
+   "kp": "mor7a-2",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor7a-3.1",
+   "kp": "mor7a-3",
+   "name": "生命可贵",
+   "practice": true
+  },
+  {
+   "id": "mor7a-3.2",
+   "kp": "mor7a-3",
+   "name": "守护生命安全",
+   "practice": true
+  },
+  {
+   "id": "mor7a-3.3",
+   "kp": "mor7a-3",
+   "name": "保持身心健康",
+   "practice": true
+  },
+  {
+   "id": "mor7a-3.4",
+   "kp": "mor7a-3",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor7a-4.1",
+   "kp": "mor7a-4",
+   "name": "确立人生目标",
+   "practice": true
+  },
+  {
+   "id": "mor7a-4.2",
+   "kp": "mor7a-4",
+   "name": "端正人生态度",
+   "practice": true
+  },
+  {
+   "id": "mor7a-4.3",
+   "kp": "mor7a-4",
+   "name": "实现人生价值",
+   "practice": true
+  },
+  {
+   "id": "mor7a-4.4",
+   "kp": "mor7a-4",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor7b-1.1",
+   "kp": "mor7b-1",
+   "name": "青春正当时",
+   "practice": true
+  },
+  {
+   "id": "mor7b-1.2",
+   "kp": "mor7b-1",
+   "name": "做情绪情感的主人",
+   "practice": true
+  },
+  {
+   "id": "mor7b-1.3",
+   "kp": "mor7b-1",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor7b-2.1",
+   "kp": "mor7b-2",
+   "name": "人贵自尊",
+   "practice": true
+  },
+  {
+   "id": "mor7b-2.2",
+   "kp": "mor7b-2",
+   "name": "自信给人力量",
+   "practice": true
+  },
+  {
+   "id": "mor7b-2.3",
+   "kp": "mor7b-2",
+   "name": "人生当自强",
+   "practice": true
+  },
+  {
+   "id": "mor7b-2.4",
+   "kp": "mor7b-2",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor7b-3.1",
+   "kp": "mor7b-3",
+   "name": "传承核心思想理念",
+   "practice": true
+  },
+  {
+   "id": "mor7b-3.2",
+   "kp": "mor7b-3",
+   "name": "弘扬中华人文精神",
+   "practice": true
+  },
+  {
+   "id": "mor7b-3.3",
+   "kp": "mor7b-3",
+   "name": "践行中华传统美德",
+   "practice": true
+  },
+  {
+   "id": "mor7b-3.4",
+   "kp": "mor7b-3",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor7b-4.1",
+   "kp": "mor7b-4",
+   "name": "法律为我们护航",
+   "practice": true
+  },
+  {
+   "id": "mor7b-4.2",
+   "kp": "mor7b-4",
+   "name": "走近民法典",
+   "practice": true
+  },
+  {
+   "id": "mor7b-4.3",
+   "kp": "mor7b-4",
+   "name": "远离违法犯罪",
+   "practice": true
+  },
+  {
+   "id": "mor7b-4.4",
+   "kp": "mor7b-4",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor8a-1.1",
+   "kp": "mor8a-1",
+   "name": "丰富的社会生活",
+   "practice": true
+  },
+  {
+   "id": "mor8a-1.2",
+   "kp": "mor8a-1",
+   "name": "在社会中健康成长",
+   "practice": true
+  },
+  {
+   "id": "mor8a-1.3",
+   "kp": "mor8a-1",
+   "name": "共建网络美好家园",
+   "practice": true
+  },
+  {
+   "id": "mor8a-1.4",
+   "kp": "mor8a-1",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor8a-2.1",
+   "kp": "mor8a-2",
+   "name": "遵守社会规则",
+   "practice": true
+  },
+  {
+   "id": "mor8a-2.2",
+   "kp": "mor8a-2",
+   "name": "社会生活讲道德",
+   "practice": true
+  },
+  {
+   "id": "mor8a-2.3",
+   "kp": "mor8a-2",
+   "name": "提升法治素养",
+   "practice": true
+  },
+  {
+   "id": "mor8a-2.4",
+   "kp": "mor8a-2",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor8a-3.1",
+   "kp": "mor8a-3",
+   "name": "追求自由平等",
+   "practice": true
+  },
+  {
+   "id": "mor8a-3.2",
+   "kp": "mor8a-3",
+   "name": "维护公平正义",
+   "practice": true
+  },
+  {
+   "id": "mor8a-3.3",
+   "kp": "mor8a-3",
+   "name": "积极奉献社会",
+   "practice": true
+  },
+  {
+   "id": "mor8a-3.4",
+   "kp": "mor8a-3",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor8a-4.1",
+   "kp": "mor8a-4",
+   "name": "国家利益至上",
+   "practice": true
+  },
+  {
+   "id": "mor8a-4.2",
+   "kp": "mor8a-4",
+   "name": "军强才能国安",
+   "practice": true
+  },
+  {
+   "id": "mor8a-4.3",
+   "kp": "mor8a-4",
+   "name": "树立总体国家安全观",
+   "practice": true
+  },
+  {
+   "id": "mor8a-4.4",
+   "kp": "mor8a-4",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor8b-1.1",
+   "kp": "mor8b-1",
+   "name": "治国安邦的总章程",
+   "practice": true
+  },
+  {
+   "id": "mor8b-1.2",
+   "kp": "mor8b-1",
+   "name": "维护宪法权威",
+   "practice": true
+  },
+  {
+   "id": "mor8b-1.3",
+   "kp": "mor8b-1",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor8b-2.1",
+   "kp": "mor8b-2",
+   "name": "公民的基本权利和义务",
+   "practice": true
+  },
+  {
+   "id": "mor8b-2.2",
+   "kp": "mor8b-2",
+   "name": "依法行使权利和履行义务",
+   "practice": true
+  },
+  {
+   "id": "mor8b-2.3",
+   "kp": "mor8b-2",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor8b-3.1",
+   "kp": "mor8b-3",
+   "name": "我国的政治制度",
+   "practice": true
+  },
+  {
+   "id": "mor8b-3.2",
+   "kp": "mor8b-3",
+   "name": "我国的基本经济制度",
+   "practice": true
+  },
+  {
+   "id": "mor8b-3.3",
+   "kp": "mor8b-3",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor8b-4.1",
+   "kp": "mor8b-4",
+   "name": "国家权力机关",
+   "practice": true
+  },
+  {
+   "id": "mor8b-4.2",
+   "kp": "mor8b-4",
+   "name": "中华人民共和国主席",
+   "practice": true
+  },
+  {
+   "id": "mor8b-4.3",
+   "kp": "mor8b-4",
+   "name": "国家行政机关",
+   "practice": true
+  },
+  {
+   "id": "mor8b-4.4",
+   "kp": "mor8b-4",
+   "name": "中央军事委员会",
+   "practice": true
+  },
+  {
+   "id": "mor8b-4.5",
+   "kp": "mor8b-4",
+   "name": "国家监察机关",
+   "practice": true
+  },
+  {
+   "id": "mor8b-4.6",
+   "kp": "mor8b-4",
+   "name": "国家司法机关",
+   "practice": true
+  },
+  {
+   "id": "mor8b-4.7",
+   "kp": "mor8b-4",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor8b-5.1",
+   "kp": "mor8b-5",
+   "name": "坚持全面依法治国",
+   "practice": true
+  },
+  {
+   "id": "mor8b-5.2",
+   "kp": "mor8b-5",
+   "name": "以法治推进国家治理现代化",
+   "practice": true
+  },
+  {
+   "id": "mor8b-5.3",
+   "kp": "mor8b-5",
+   "name": "单元思考与行动",
+   "practice": false
+  },
+  {
+   "id": "mor9a-1.1",
+   "kp": "mor9a-1",
+   "name": "百年大党风华正茂",
+   "practice": true
+  },
+  {
+   "id": "mor9b-1.1",
+   "kp": "mor9b-1",
+   "name": "同住地球村",
+   "practice": true
+  },
+  {
+   "id": "mor9b-1.2",
+   "kp": "mor9b-1",
+   "name": "构建人类命运共同体",
+   "practice": true
+  },
+  {
+   "id": "mor9b-2.1",
+   "kp": "mor9b-2",
+   "name": "与世界紧相连",
+   "practice": true
+  },
+  {
+   "id": "mor9b-2.2",
+   "kp": "mor9b-2",
+   "name": "与世界共发展",
+   "practice": true
+  },
+  {
+   "id": "mor9b-3.1",
+   "kp": "mor9b-3",
+   "name": "少年的担当",
+   "practice": true
+  },
+  {
+   "id": "mor9b-3.2",
+   "kp": "mor9b-3",
+   "name": "我的毕业季",
+   "practice": true
+  },
+  {
+   "id": "mor9b-3.3",
+   "kp": "mor9b-3",
+   "name": "从这里出发",
+   "practice": true
+  }
+ ]
+}

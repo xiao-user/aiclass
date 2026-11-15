@@ -1,0 +1,859 @@
+{
+ "version": 1,
+ "subject": "history",
+ "edition": "统编版",
+ "source": "国家中小学智慧教育平台·同步课程的教材章节目录（basic.smartedu.cn）",
+ "fetchedAt": "2026-11-14",
+ "note": "只有章节标题和层级，没有教研核对；一章 = 一个章级知识点，节 / 课 = 细则；practice 为 false 的条目只显示、不出题；同一科的章之间不写先后依赖（教材只给顺序）",
+ "books": [
+  {
+   "id": "2e614cb1-c5fc-4003-9958-6295759d6bfb",
+   "title": "新教材-初中历史统编版七年级上册",
+   "grade": "grade7",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "e8c0a9e8-e8a7-4a0f-831a-4f3884f1c05f",
+   "title": "新教材- 初中历史统编版七年级下册",
+   "grade": "grade7",
+   "term": "b",
+   "edition": "new"
+  },
+  {
+   "id": "2bc187c2-dfed-4c6d-89ce-4f144245f4fd",
+   "title": "新教材-初中历史统编版八年级上册",
+   "grade": "grade8",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "02c2c38b-a6d0-4277-a3de-daa458d94e75",
+   "title": "新教材-初中历史统编版八年级下册",
+   "grade": "grade8",
+   "term": "b",
+   "edition": "new"
+  },
+  {
+   "id": "7ba5afb7-18b7-4e47-b7e2-25d030d64739",
+   "title": "新教材-初中历史统编版九年级上册",
+   "grade": "grade9",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "434774b7-dc8c-41f5-80f5-8401666ba5fb",
+   "title": "初中历史统编版九年级下册",
+   "grade": "grade9",
+   "term": "b",
+   "edition": "current"
+  }
+ ],
+ "points": [
+  {
+   "id": "his7a-1",
+   "name": "史前时期：原始社会与中华文明的起源",
+   "grade": "grade7",
+   "chapter": "七上 第一单元 史前时期：原始社会与中华文明的起源",
+   "subject": "history"
+  },
+  {
+   "id": "his7a-2",
+   "name": "夏商周时期：奴隶制王朝的更替和向封建社会的过渡",
+   "grade": "grade7",
+   "chapter": "七上 第二单元 夏商周时期：奴隶制王朝的更替和向封建社会的过渡",
+   "subject": "history"
+  },
+  {
+   "id": "his7a-3",
+   "name": "秦汉时期：统一多民族封建国家的建立和巩固",
+   "grade": "grade7",
+   "chapter": "七上 第三单元 秦汉时期：统一多民族封建国家的建立和巩固",
+   "subject": "history"
+  },
+  {
+   "id": "his7a-4",
+   "name": "三国两晋南北朝时期：政权分立与民族交融",
+   "grade": "grade7",
+   "chapter": "七上 第四单元 三国两晋南北朝时期：政权分立与民族交融",
+   "subject": "history"
+  },
+  {
+   "id": "his7b-1",
+   "name": "隋唐时期：繁荣与开放的时代",
+   "grade": "grade7",
+   "chapter": "七下 第一单元 隋唐时期：繁荣与开放的时代",
+   "subject": "history"
+  },
+  {
+   "id": "his7b-2",
+   "name": "辽宋夏金元时期：民族关系发展和社会变化",
+   "grade": "grade7",
+   "chapter": "七下 第二单元 辽宋夏金元时期：民族关系发展和社会变化",
+   "subject": "history"
+  },
+  {
+   "id": "his7b-3",
+   "name": "明清时期（至鸦片战争前）：统一多民族封建国家的巩固与发展",
+   "grade": "grade7",
+   "chapter": "七下 第三单元 明清时期（至鸦片战争前）：统一多民族封建国家的巩固与发展",
+   "subject": "history"
+  },
+  {
+   "id": "his7b-4",
+   "name": "学史方法",
+   "grade": "grade7",
+   "chapter": "七下 第4部分 学史方法",
+   "subject": "history"
+  },
+  {
+   "id": "his8a-1",
+   "name": "中国开始沦为半殖民地半封建社会",
+   "grade": "grade8",
+   "chapter": "八上 第一单元 中国开始沦为半殖民地半封建社会",
+   "subject": "history"
+  },
+  {
+   "id": "his8a-2",
+   "name": "早期现代化的初步探索和民族危机加剧",
+   "grade": "grade8",
+   "chapter": "八上 第二单元 早期现代化的初步探索和民族危机加剧",
+   "subject": "history"
+  },
+  {
+   "id": "his8a-3",
+   "name": "资产阶级民主革命与中华民国的建立",
+   "grade": "grade8",
+   "chapter": "八上 第三单元 资产阶级民主革命与中华民国的建立",
+   "subject": "history"
+  },
+  {
+   "id": "his8a-4",
+   "name": "新民主主义革命的兴起",
+   "grade": "grade8",
+   "chapter": "八上 第四单元 新民主主义革命的兴起",
+   "subject": "history"
+  },
+  {
+   "id": "his8a-5",
+   "name": "从国共合作到农村革命根据地的建立",
+   "grade": "grade8",
+   "chapter": "八上 第五单元 从国共合作到农村革命根据地的建立",
+   "subject": "history"
+  },
+  {
+   "id": "his8a-6",
+   "name": "中华民族的抗日战争",
+   "grade": "grade8",
+   "chapter": "八上 第六单元 中华民族的抗日战争",
+   "subject": "history"
+  },
+  {
+   "id": "his8a-7",
+   "name": "人民解放战争",
+   "grade": "grade8",
+   "chapter": "八上 第七单元 人民解放战争",
+   "subject": "history"
+  },
+  {
+   "id": "his8b-1",
+   "name": "第一单元",
+   "grade": "grade8",
+   "chapter": "八下 第一单元",
+   "subject": "history"
+  },
+  {
+   "id": "his8b-2",
+   "name": "第二单元",
+   "grade": "grade8",
+   "chapter": "八下 第二单元",
+   "subject": "history"
+  },
+  {
+   "id": "his8b-3",
+   "name": "第三单元",
+   "grade": "grade8",
+   "chapter": "八下 第三单元",
+   "subject": "history"
+  },
+  {
+   "id": "his8b-4",
+   "name": "第四单元",
+   "grade": "grade8",
+   "chapter": "八下 第四单元",
+   "subject": "history"
+  },
+  {
+   "id": "his8b-5",
+   "name": "第五单元",
+   "grade": "grade8",
+   "chapter": "八下 第五单元",
+   "subject": "history"
+  },
+  {
+   "id": "his8b-6",
+   "name": "第六单元",
+   "grade": "grade8",
+   "chapter": "八下 第六单元",
+   "subject": "history"
+  },
+  {
+   "id": "his8b-7",
+   "name": "第七单元",
+   "grade": "grade8",
+   "chapter": "八下 第七单元",
+   "subject": "history"
+  },
+  {
+   "id": "his9b-1",
+   "name": "殖民地人民的反抗与资本主义制度的扩展",
+   "grade": "grade9",
+   "chapter": "九下 第一单元 殖民地人民的反抗与资本主义制度的扩展",
+   "subject": "history"
+  },
+  {
+   "id": "his9b-2",
+   "name": "第二次工业革命和近代科学文化",
+   "grade": "grade9",
+   "chapter": "九下 第二单元 第二次工业革命和近代科学文化",
+   "subject": "history"
+  },
+  {
+   "id": "his9b-3",
+   "name": "第一次世界大战和战后初期的世界",
+   "grade": "grade9",
+   "chapter": "九下 第三单元 第一次世界大战和战后初期的世界",
+   "subject": "history"
+  },
+  {
+   "id": "his9b-4",
+   "name": "经济大危机和第二次世界大战",
+   "grade": "grade9",
+   "chapter": "九下 第四单元 经济大危机和第二次世界大战",
+   "subject": "history"
+  },
+  {
+   "id": "his9b-5",
+   "name": "二战后的世界变化",
+   "grade": "grade9",
+   "chapter": "九下 第五单元 二战后的世界变化",
+   "subject": "history"
+  },
+  {
+   "id": "his9b-6",
+   "name": "走向和平发展的世界",
+   "grade": "grade9",
+   "chapter": "九下 第六单元 走向和平发展的世界",
+   "subject": "history"
+  },
+  {
+   "id": "his9b-7",
+   "name": "提取历史有效信息的主题研究",
+   "grade": "grade9",
+   "chapter": "九下 第7部分 提取历史有效信息的主题研究",
+   "subject": "history"
+  }
+ ],
+ "skills": [
+  {
+   "id": "his7a-1.1",
+   "kp": "his7a-1",
+   "name": "远古时期的人类活动",
+   "practice": true
+  },
+  {
+   "id": "his7a-1.2",
+   "kp": "his7a-1",
+   "name": "原始农业与史前社会",
+   "practice": true
+  },
+  {
+   "id": "his7a-1.3",
+   "kp": "his7a-1",
+   "name": "中华文明的起源",
+   "practice": true
+  },
+  {
+   "id": "his7a-2.1",
+   "kp": "his7a-2",
+   "name": "夏商西周王朝的更替",
+   "practice": true
+  },
+  {
+   "id": "his7a-2.2",
+   "kp": "his7a-2",
+   "name": "动荡变化中的春秋时期",
+   "practice": true
+  },
+  {
+   "id": "his7a-2.3",
+   "kp": "his7a-2",
+   "name": "战国时期的社会变革",
+   "practice": true
+  },
+  {
+   "id": "his7a-2.4",
+   "kp": "his7a-2",
+   "name": "百家争鸣",
+   "practice": true
+  },
+  {
+   "id": "his7a-2.5",
+   "kp": "his7a-2",
+   "name": "夏商周时期的科技与文化",
+   "practice": true
+  },
+  {
+   "id": "his7a-3.1",
+   "kp": "his7a-3",
+   "name": "秦统一中国",
+   "practice": true
+  },
+  {
+   "id": "his7a-3.2",
+   "kp": "his7a-3",
+   "name": "秦末农民大起义",
+   "practice": true
+  },
+  {
+   "id": "his7a-3.3",
+   "kp": "his7a-3",
+   "name": "西汉建立和“文景之治”",
+   "practice": true
+  },
+  {
+   "id": "his7a-3.4",
+   "kp": "his7a-3",
+   "name": "大一统王朝的巩固",
+   "practice": true
+  },
+  {
+   "id": "his7a-3.5",
+   "kp": "his7a-3",
+   "name": "东汉的兴衰",
+   "practice": true
+  },
+  {
+   "id": "his7a-3.6",
+   "kp": "his7a-3",
+   "name": "丝绸之路的开通与经营西域",
+   "practice": true
+  },
+  {
+   "id": "his7a-3.7",
+   "kp": "his7a-3",
+   "name": "秦汉时期的科技与文化",
+   "practice": true
+  },
+  {
+   "id": "his7a-4.1",
+   "kp": "his7a-4",
+   "name": "三国鼎立",
+   "practice": true
+  },
+  {
+   "id": "his7a-4.2",
+   "kp": "his7a-4",
+   "name": "西晋的短暂统一和北方各族的内迁",
+   "practice": true
+  },
+  {
+   "id": "his7a-4.3",
+   "kp": "his7a-4",
+   "name": "东晋南朝政治和江南地区开发",
+   "practice": true
+  },
+  {
+   "id": "his7a-4.4",
+   "kp": "his7a-4",
+   "name": "北朝政治和北方民族大交融",
+   "practice": true
+  },
+  {
+   "id": "his7a-4.5",
+   "kp": "his7a-4",
+   "name": "三国两晋南北朝时期的科技与文化",
+   "practice": true
+  },
+  {
+   "id": "his7a-4.6",
+   "kp": "his7a-4",
+   "name": "活动课 从考古发现看中华文明的起源",
+   "practice": false
+  },
+  {
+   "id": "his7b-1.1",
+   "kp": "his7b-1",
+   "name": "隋朝统一与灭亡",
+   "practice": true
+  },
+  {
+   "id": "his7b-1.2",
+   "kp": "his7b-1",
+   "name": "唐朝建立与“贞观之治”",
+   "practice": true
+  },
+  {
+   "id": "his7b-1.3",
+   "kp": "his7b-1",
+   "name": "“开元盛世”",
+   "practice": true
+  },
+  {
+   "id": "his7b-1.4",
+   "kp": "his7b-1",
+   "name": "安史之乱与唐朝衰亡",
+   "practice": true
+  },
+  {
+   "id": "his7b-1.5",
+   "kp": "his7b-1",
+   "name": "隋唐时期的民族交往与交融",
+   "practice": true
+  },
+  {
+   "id": "his7b-1.6",
+   "kp": "his7b-1",
+   "name": "隋唐时期的中外文化交流",
+   "practice": true
+  },
+  {
+   "id": "his7b-1.7",
+   "kp": "his7b-1",
+   "name": "隋唐时期的科技与文化",
+   "practice": true
+  },
+  {
+   "id": "his7b-2.1",
+   "kp": "his7b-2",
+   "name": "北宋的政治",
+   "practice": true
+  },
+  {
+   "id": "his7b-2.2",
+   "kp": "his7b-2",
+   "name": "辽、西夏与北宋并立",
+   "practice": true
+  },
+  {
+   "id": "his7b-2.3",
+   "kp": "his7b-2",
+   "name": "金与南宋对峙",
+   "practice": true
+  },
+  {
+   "id": "his7b-2.4",
+   "kp": "his7b-2",
+   "name": "元朝的建立与统一",
+   "practice": true
+  },
+  {
+   "id": "his7b-2.5",
+   "kp": "his7b-2",
+   "name": "辽宋夏金元时期经济的繁荣",
+   "practice": true
+  },
+  {
+   "id": "his7b-2.6",
+   "kp": "his7b-2",
+   "name": "辽宋夏金元时期的对外交流",
+   "practice": true
+  },
+  {
+   "id": "his7b-2.7",
+   "kp": "his7b-2",
+   "name": "辽宋夏金元时期的科技与文化",
+   "practice": true
+  },
+  {
+   "id": "his7b-3.1",
+   "kp": "his7b-3",
+   "name": "明朝的统治",
+   "practice": true
+  },
+  {
+   "id": "his7b-3.2",
+   "kp": "his7b-3",
+   "name": "明朝的对外关系",
+   "practice": true
+  },
+  {
+   "id": "his7b-3.3",
+   "kp": "his7b-3",
+   "name": "明朝的灭亡和清朝的建立",
+   "practice": true
+  },
+  {
+   "id": "his7b-3.4",
+   "kp": "his7b-3",
+   "name": "清朝的边疆治理",
+   "practice": true
+  },
+  {
+   "id": "his7b-3.5",
+   "kp": "his7b-3",
+   "name": "清朝君主专制的强化",
+   "practice": true
+  },
+  {
+   "id": "his7b-3.6",
+   "kp": "his7b-3",
+   "name": "明清时期社会经济的发展",
+   "practice": true
+  },
+  {
+   "id": "his7b-3.7",
+   "kp": "his7b-3",
+   "name": "明清时期的科技与文化",
+   "practice": true
+  },
+  {
+   "id": "his7b-3.8",
+   "kp": "his7b-3",
+   "name": "活动课 我国传统节日的起源与传承",
+   "practice": false
+  },
+  {
+   "id": "his7b-4.1",
+   "kp": "his7b-4",
+   "name": "（一）如何读懂文献史料",
+   "practice": true
+  },
+  {
+   "id": "his8a-1.1",
+   "kp": "his8a-1",
+   "name": "鸦片战争",
+   "practice": true
+  },
+  {
+   "id": "his8a-1.2",
+   "kp": "his8a-1",
+   "name": "第二次鸦片战争",
+   "practice": true
+  },
+  {
+   "id": "his8a-1.3",
+   "kp": "his8a-1",
+   "name": "太平天国运动",
+   "practice": true
+  },
+  {
+   "id": "his8a-2.1",
+   "kp": "his8a-2",
+   "name": "洋务运动和边疆危机",
+   "practice": true
+  },
+  {
+   "id": "his8a-2.2",
+   "kp": "his8a-2",
+   "name": "甲午中日战争与列强瓜分中国狂潮",
+   "practice": true
+  },
+  {
+   "id": "his8a-2.3",
+   "kp": "his8a-2",
+   "name": "戊戌变法",
+   "practice": true
+  },
+  {
+   "id": "his8a-2.4",
+   "kp": "his8a-2",
+   "name": "义和团运动和八国联军侵华",
+   "practice": true
+  },
+  {
+   "id": "his8a-3.1",
+   "kp": "his8a-3",
+   "name": "中国同盟会",
+   "practice": true
+  },
+  {
+   "id": "his8a-3.2",
+   "kp": "his8a-3",
+   "name": "辛亥革命",
+   "practice": true
+  },
+  {
+   "id": "his8a-3.3",
+   "kp": "his8a-3",
+   "name": "帝制复辟与军阀割据",
+   "practice": true
+  },
+  {
+   "id": "his8a-4.1",
+   "kp": "his8a-4",
+   "name": "五四运动",
+   "practice": true
+  },
+  {
+   "id": "his8a-4.2",
+   "kp": "his8a-4",
+   "name": "中国共产党诞生",
+   "practice": true
+  },
+  {
+   "id": "his8a-5.1",
+   "kp": "his8a-5",
+   "name": "国共合作与北伐战争",
+   "practice": true
+  },
+  {
+   "id": "his8a-5.2",
+   "kp": "his8a-5",
+   "name": "毛泽东开辟井冈山道路",
+   "practice": true
+  },
+  {
+   "id": "his8a-5.3",
+   "kp": "his8a-5",
+   "name": "中国工农红军长征与遵义会议",
+   "practice": true
+  },
+  {
+   "id": "his8a-6.1",
+   "kp": "his8a-6",
+   "name": "从九一八事变到西安事变",
+   "practice": true
+  },
+  {
+   "id": "his8a-6.2",
+   "kp": "his8a-6",
+   "name": "七七事变与全民族抗战",
+   "practice": true
+  },
+  {
+   "id": "his8a-6.3",
+   "kp": "his8a-6",
+   "name": "全民族抗战中的正面战场和敌后战场",
+   "practice": true
+  },
+  {
+   "id": "his8a-6.4",
+   "kp": "his8a-6",
+   "name": "抗日战争的胜利",
+   "practice": true
+  },
+  {
+   "id": "his8a-7.1",
+   "kp": "his8a-7",
+   "name": "国民党挑起内战",
+   "practice": true
+  },
+  {
+   "id": "his8a-7.2",
+   "kp": "his8a-7",
+   "name": "人民解放战争的胜利",
+   "practice": true
+  },
+  {
+   "id": "his8a-7.3",
+   "kp": "his8a-7",
+   "name": "活动课 探寻红色文化的历史基因",
+   "practice": false
+  },
+  {
+   "id": "his8b-1.1",
+   "kp": "his8b-1",
+   "name": "中华人民共和国成立和社会主义制度建立",
+   "practice": true
+  },
+  {
+   "id": "his8b-2.1",
+   "kp": "his8b-2",
+   "name": "社会主义建设道路的探索",
+   "practice": true
+  },
+  {
+   "id": "his8b-3.1",
+   "kp": "his8b-3",
+   "name": "改革开放与中国特色社会主义的开创",
+   "practice": true
+  },
+  {
+   "id": "his8b-4.1",
+   "kp": "his8b-4",
+   "name": "中国特色社会主义迈向 21世纪",
+   "practice": true
+  },
+  {
+   "id": "his8b-5.1",
+   "kp": "his8b-5",
+   "name": "在新形势下坚持和发展中国特色社会主义",
+   "practice": true
+  },
+  {
+   "id": "his8b-6.1",
+   "kp": "his8b-6",
+   "name": "中国特色社会主义进入新时代",
+   "practice": true
+  },
+  {
+   "id": "his8b-7.1",
+   "kp": "his8b-7",
+   "name": "全面建设社会主义现代化国家",
+   "practice": true
+  },
+  {
+   "id": "his9b-1.1",
+   "kp": "his9b-1",
+   "name": "殖民地人民的反抗斗争",
+   "practice": true
+  },
+  {
+   "id": "his9b-1.2",
+   "kp": "his9b-1",
+   "name": "俄国的改革",
+   "practice": true
+  },
+  {
+   "id": "his9b-1.3",
+   "kp": "his9b-1",
+   "name": "美国内战",
+   "practice": true
+  },
+  {
+   "id": "his9b-1.4",
+   "kp": "his9b-1",
+   "name": "日本明治维新",
+   "practice": true
+  },
+  {
+   "id": "his9b-2.1",
+   "kp": "his9b-2",
+   "name": "第二次工业革命",
+   "practice": true
+  },
+  {
+   "id": "his9b-2.2",
+   "kp": "his9b-2",
+   "name": "工业化国家的社会变化",
+   "practice": true
+  },
+  {
+   "id": "his9b-2.3",
+   "kp": "his9b-2",
+   "name": "近代科学与文化",
+   "practice": true
+  },
+  {
+   "id": "his9b-3.1",
+   "kp": "his9b-3",
+   "name": "第一次世界大战",
+   "practice": true
+  },
+  {
+   "id": "his9b-3.2",
+   "kp": "his9b-3",
+   "name": "列宁与十月革命",
+   "practice": true
+  },
+  {
+   "id": "his9b-3.3",
+   "kp": "his9b-3",
+   "name": "《凡尔赛和约》和《九国公约》",
+   "practice": true
+  },
+  {
+   "id": "his9b-3.4",
+   "kp": "his9b-3",
+   "name": "苏联的社会主义建设",
+   "practice": true
+  },
+  {
+   "id": "his9b-3.5",
+   "kp": "his9b-3",
+   "name": "亚非拉民族民主运动的高涨",
+   "practice": true
+  },
+  {
+   "id": "his9b-4.1",
+   "kp": "his9b-4",
+   "name": "罗斯福新政",
+   "practice": true
+  },
+  {
+   "id": "his9b-4.2",
+   "kp": "his9b-4",
+   "name": "法西斯国家的侵略扩张",
+   "practice": true
+  },
+  {
+   "id": "his9b-4.3",
+   "kp": "his9b-4",
+   "name": "第二次世界大战",
+   "practice": true
+  },
+  {
+   "id": "his9b-5.1",
+   "kp": "his9b-5",
+   "name": "冷战",
+   "practice": true
+  },
+  {
+   "id": "his9b-5.2",
+   "kp": "his9b-5",
+   "name": "二战后资本主义的新变化",
+   "practice": true
+  },
+  {
+   "id": "his9b-5.3",
+   "kp": "his9b-5",
+   "name": "社会主义的发展与挫折",
+   "practice": true
+  },
+  {
+   "id": "his9b-5.4",
+   "kp": "his9b-5",
+   "name": "亚非拉国家的新发展",
+   "practice": true
+  },
+  {
+   "id": "his9b-6.1",
+   "kp": "his9b-6",
+   "name": "联合国与世界贸易组织",
+   "practice": true
+  },
+  {
+   "id": "his9b-6.2",
+   "kp": "his9b-6",
+   "name": "冷战后的世界格局",
+   "practice": true
+  },
+  {
+   "id": "his9b-6.3",
+   "kp": "his9b-6",
+   "name": "不断发展的现代社会",
+   "practice": true
+  },
+  {
+   "id": "his9b-6.4",
+   "kp": "his9b-6",
+   "name": "活动课：时事溯源",
+   "practice": false
+  },
+  {
+   "id": "his9b-7.1",
+   "kp": "his9b-7",
+   "name": "提取历史有效信息的主题研究一",
+   "practice": true
+  },
+  {
+   "id": "his9b-7.2",
+   "kp": "his9b-7",
+   "name": "提取历史有效信息的主题研究二",
+   "practice": true
+  },
+  {
+   "id": "his9b-7.3",
+   "kp": "his9b-7",
+   "name": "提取历史有效信息的主题研究三",
+   "practice": true
+  },
+  {
+   "id": "his9b-7.4",
+   "kp": "his9b-7",
+   "name": "提取历史有效信息的主题研究四",
+   "practice": true
+  }
+ ]
+}

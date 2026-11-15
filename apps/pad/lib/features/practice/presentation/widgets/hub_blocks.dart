@@ -13,7 +13,8 @@ import '../start_practice.dart';
 
 /// 主推块：首页和练习页的"AI 为你选好的下一步"。
 ///
-/// 三种样子（见 [NextStep]）：继续没做完的一组、今天约定的组数做满了、推荐的一组。
+/// 四种样子（见 [NextStep]）：继续没做完的一组、今天约定的组数做满了、推荐的一组、
+/// 别的科目还没有题时从当前这一章开始。
 /// 整块可点；[extra] 仅放用途不同的次要操作（练习页的"换一组"）。
 class NextStepBlock extends ConsumerWidget {
   const NextStepBlock({super.key, required this.step, this.extra});
@@ -66,6 +67,22 @@ class NextStepBlock extends ConsumerWidget {
           caption: l10n.homeNextStepTitle,
           title: l10n.practiceQuotaTitle(limit),
           body: l10n.hubQuotaBody,
+        );
+      case ChapterStartStep(:final kpId):
+        final snapshot = ref.watch(learningSnapshotProvider).value;
+        final title = l10n.practiceStartChapterTitle(nameOf(kpId));
+        return HubHeroBlock(
+          art: const HubIllustration(asset: HubAssets.practice),
+          caption: l10n.homeNextStepTitle,
+          title: title,
+          ring: HubMasteryRing(
+            value: snapshot?.masteryOf(kpId),
+            emptyLabel: l10n.kpStatusNotStarted,
+          ),
+          semanticsLabel:
+              '${l10n.homeNextStepTitle}，$title，${l10n.practiceStart}',
+          onTap: () => startKpPractice(context, ref, kpId),
+          actions: actions(),
         );
       case PlanStep(:final plan):
         final snapshot = ref.watch(learningSnapshotProvider).value;

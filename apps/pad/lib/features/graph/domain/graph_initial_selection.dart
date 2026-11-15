@@ -1,13 +1,17 @@
 import '../../../shared/domain/enums.dart';
 import '../../learning/learning.dart';
 
-/// 真正有作答证据的最近学习点；无证据时按当前教材范围取首章。
+/// 真正有作答证据的最近学习点；无证据时按当前教材范围取首章。只在 [subject] 这一科里找（图谱一次看一科）。
 String? initialGraphChapter(
   LearningSnapshot snapshot, {
   required Grade grade,
   required Term term,
+  Subject subject = Subject.math,
 }) {
-  final points = snapshot.graph.all;
+  final points = [
+    for (final p in snapshot.graph.all)
+      if (p.subject == subject) p,
+  ];
   final order = {for (var i = 0; i < points.length; i++) points[i].id: i};
   int priority(String id) => switch (snapshot.statusOf(id)) {
     KpStatus.learning || KpStatus.stuck => 0,

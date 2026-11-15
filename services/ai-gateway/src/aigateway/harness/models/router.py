@@ -191,11 +191,18 @@ def _specs(text: str) -> set[str]:
 
 
 def _effort(settings: Settings, tier: Tier) -> str | None:
-    """reasoning、verify 档要想，但不能想太久；其他档不传（关闭思考，或最低推理程度）。"""
+    """reasoning、verify、solve 档要想，但不能想太久；其他档不传（关闭思考，或最低推理程度）。"""
     if tier is Tier.reasoning:
         return settings.model_reasoning_effort or None
     if tier is Tier.verify:
         return settings.model_verify_effort or settings.model_reasoning_effort or None
+    if tier is Tier.solve:
+        return (
+            settings.model_solve_effort
+            or settings.model_verify_effort
+            or settings.model_reasoning_effort
+            or None
+        )
     return None
 
 
@@ -224,6 +231,7 @@ class ModelRouter:
             (Tier.reasoning, settings.model_reasoning),
             (Tier.vision, settings.model_vision),
             (Tier.verify, settings.model_verify),
+            (Tier.solve, settings.model_solve),
         ):
             for item in (s.strip() for s in spec.split(",") if s.strip()):
                 provider_name, _, model_name = item.partition(":")
@@ -237,7 +245,7 @@ class ModelRouter:
                         model_name,
                         timeout_s=settings.model_timeout_s,
                         # light 档回应学生要快，vision 档照着抄题想了也不更准：都关闭深度思考
-                        thinking=tier in (Tier.reasoning, Tier.verify),
+                        thinking=tier in (Tier.reasoning, Tier.verify, Tier.solve),
                         effort=_effort(settings, tier),
                         accepts_images=tier is Tier.vision or item.lower() in specs,
                     )
@@ -249,6 +257,7 @@ class ModelRouter:
                 Tier.vision: settings.model_first_chunk_vision_s,
                 Tier.reasoning: settings.model_first_chunk_reasoning_s,
                 Tier.verify: settings.model_first_chunk_verify_s,
+                Tier.solve: settings.model_first_chunk_solve_s,
             },
             health=ModelHealth(settings.model_breaker_failures, settings.model_breaker_cooldown_s),
             meter=meter,
@@ -256,6 +265,9 @@ class ModelRouter:
 
     def _models(self, tier: Tier) -> list[ChatModel]:
         models = self._tiers.get(tier)
+        if not models and tier is Tier.solve:
+            models = self._tiers.get(Tier.verify)  # 没单独配出题核验的模型：用 verify 档
+            tier = Tier.verify
         if not models and tier is Tier.verify:
             models = self._tiers.get(Tier.reasoning)  # 没单独配第二意见的模型：用 reasoning 档
         return models or []

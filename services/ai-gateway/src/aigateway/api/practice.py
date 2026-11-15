@@ -1,4 +1,4 @@
-"""练习接口：推题（含逐题推题）、取题、判分、提示（ai-protocol.md 4.11）。正式环境可用；题目和提示的响应里没有答案和解析。"""
+"""练习接口：推题（含逐题推题）、取题、判分、提示、别的科目按需出题（ai-protocol.md 4.11）。正式环境可用；题目和提示的响应里没有答案和解析。"""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from ..practice import UnknownProblem, WrongAnswerKind
 from ..protocol.base import ProblemType
 from ..protocol.practice import (
     CheckRequest,
+    GenerateRequest,
     HintRequest,
     KpStatsResponse,
     NextRequest,
@@ -61,6 +62,13 @@ async def get_problems(body: ProblemsRequest, container: ContainerDep) -> dict:
 @router.post("/recommend")
 async def recommend(body: RecommendRequest, container: ContainerDep) -> dict:
     return RecommendResponse(sets=container.practice.recommend(body)).to_wire()
+
+
+@router.post("/generate")
+async def generate(body: GenerateRequest, container: ContainerDep) -> dict:
+    """别的科目没题时按需出题（ai-protocol.md 4.11「别的科目：没题时 AI 出题」）：看没做过的题够不够，
+    不够就排进出题队列，马上返回；不返回题目内容。"""
+    return container.generator.status(body).to_wire()
 
 
 @router.post("/next")

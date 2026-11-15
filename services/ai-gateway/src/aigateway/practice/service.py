@@ -1,6 +1,8 @@
 """练习服务：题库索引、取题（有每日上限）、推题、判分。
 
 题库条目里的标准答案和解析只在 `check` 里、作答之后才出去。
+数学之外的科目没有题库：题是网关按需出的（ondemand.py），每科一张图、一个推题器，题只来自运行时的题池
+（docs/tech/multi-subject.md 6.3）。
 """
 
 from __future__ import annotations
@@ -14,9 +16,9 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from ..bank import BankEntry, QuestionBank
-from ..content import KnowledgePoint
+from ..content import KnowledgePoint, SubjectCatalog
 from ..ops import client_label
-from ..protocol.base import ProblemType
+from ..protocol.base import ProblemType, Subject
 from ..protocol.classroom import AnswerKey
 from ..protocol.practice import (
     CheckRequest,
@@ -109,6 +111,8 @@ class PracticeService:
         skill_tags: Mapping[str, SkillTag] | None = None,
         daily_cap: int = 0,
         pool: Sequence[GeneratedRecord] = (),
+        subjects: Sequence[SubjectCatalog] = (),
+        generated: Sequence[GeneratedRecord] = (),
         quality: PracticeQuality | None = None,
         today: Callable[[], date] = date.today,
         now: Callable[[], datetime] = datetime.now,
@@ -204,6 +208,25 @@ class PracticeService:
         # 选题编号 -> (题号, 选题时的 θ̄)：判分时据此校准难度；只留最近的 SELECTION_MEMORY 个，重启就忘
         self._selections: OrderedDict[str, tuple[str, float]] = OrderedDict()
 
+        # 别的科目（docs/tech/multi-subject.md 6.3）：每科一张图（章之间没有先后依赖）、一个推题器；
+        # 题只来自运行时出的题池（generated），新出的题经 add_generated 马上能推
+        self._subject_graphs: dict[Subject, Graph] = {}
+        self._subject_items: dict[Subject, list[Item]] = {}
+        self._subject_recommenders: dict[Subject, Recommender] = {}
+        for catalog in subjects:
+            try:
+                subject = Subject(catalog.subject)
+            except ValueError:
+                log.warning("unknown subject in the catalog: %s", catalog.subject)
+                continue
+            if subject is not Subject.math:
+                self._subject_graphs[subject] = Graph(catalog.points)
+                self._subject_items[subject] = []
+        for record in generated:
+            self._add_subject_item(record)
+        for subject in self._subject_graphs:
+            self._rebuild(subject)
+
     def __len__(self) -> int:
         """题库题的数量（不含题池里 AI 出的题）。"""
         return len(self._items)
@@ -211,6 +234,67 @@ class PracticeService:
     @property
     def ai_count(self) -> int:
         return len(self._ai)
+
+    # ---- 别的科目：按需出的题
+
+    def subject_graph(self, subject: Subject) -> Graph | None:
+        """这一科的图（数学和不认识的科目是 None）。"""
+        return self._subject_graphs.get(subject)
+
+    def add_generated(self, record: GeneratedRecord) -> bool:
+        """按需出好、核验过的一道题：马上能推、能取、能判分。题号已经有了、科目或章不认识就不收。"""
+        if not self._add_subject_item(record):
+            return False
+        self._rebuild(record.subject)
+        return True
+
+    def unseen(self, subject: Subject, kp: str, skill: str | None, seen: frozenset[str]) -> int:
+        """这一章（给了细则只数这个细则）有几道这个学生没做过、没下架的题：推题能用的道数。"""
+        return sum(
+            1
+            for item in self._subject_items.get(subject, ())
+            if kp in item.kps
+            and (skill is None or item.core == skill)
+            and item.id not in seen
+            and not self._quality.is_suspended(item.id)
+        )
+
+    def _add_subject_item(self, record: GeneratedRecord) -> bool:
+        graph = self._subject_graphs.get(record.subject)
+        if graph is None or record.id in self._entries or record.id in self._blocked:
+            return False
+        kps = tuple(k for k in record.kp if k in graph)
+        if not kps:
+            return False
+        self._entries[record.id] = record.to_entry()
+        self._difficulty[record.id] = record.difficulty or 2
+        self._ai.add(record.id)
+        self._subject_items[record.subject].append(
+            Item(
+                id=record.id,
+                kps=kps,
+                difficulty=self._difficulty[record.id],
+                type=record.type.value,
+                figures=False,
+                # 模型出的题开头常常一样（「下列对……理解不正确的一项是」），出题时已经去过重：
+                # 不按题干前缀再去一次，免得一组里只剩一两道
+                stem_key=record.id,
+                grade=record.grade.value,
+                core=record.skill,
+                uses=tuple(record.uses),
+                origin="ai",
+            )
+        )
+        return True
+
+    def _rebuild(self, subject: Subject) -> None:
+        # 一科几百道题，重建一次不到 1 毫秒；推题和出题都在事件循环里跑，不会同时改
+        self._subject_recommenders[subject] = Recommender(
+            self._subject_graphs[subject],
+            self._subject_items[subject],
+            self._blocked,
+            diagnostic=False,
+        )
 
     def entry(self, problem_id: str) -> BankEntry | None:
         """练习里能用的题（有标准答案、没被屏蔽）；给网关内部用（判分、提示），不要原样发给客户端。"""
@@ -312,14 +396,22 @@ class PracticeService:
     # ---- 推题
 
     def recommend(self, request: RecommendRequest) -> list[PracticeSet]:
+        if request.subject is Subject.math:
+            graph, recommender = self._graph, self._recommender
+        else:
+            # 别的科目：只从这一科按需出的题里选；题池还是空的就是空数组，客户端去请网关出题
+            subject_graph = self._subject_graphs.get(request.subject)
+            if subject_graph is None:
+                return []
+            graph, recommender = subject_graph, self._subject_recommenders[request.subject]
         student = Student(
             grade=request.grade.value,
-            mastery={m.kp: (m.theta, m.n) for m in request.mastery if m.kp in self._graph},
-            due=frozenset(k for k in request.due if k in self._graph),
+            mastery={m.kp: (m.theta, m.n) for m in request.mastery if m.kp in graph},
+            due=frozenset(k for k in request.due if k in graph),
             # 已下架的题和做过的题一样不再推
             seen=frozenset(request.seen) | self._quality.suspended,
         )
-        sets = self._recommender.recommend(
+        sets = recommender.recommend(
             student,
             request.kinds,
             size=request.size,
@@ -327,11 +419,15 @@ class PracticeService:
             skill=request.skill,
             seed=request.seed,
         )
-        self._log_gaps(request, student, sets)
+        self._log_gaps(request, student, sets, recommender)
         return sets
 
     def _log_gaps(
-        self, request: RecommendRequest, student: Student, sets: Sequence[PracticeSet]
+        self,
+        request: RecommendRequest,
+        student: Student,
+        sets: Sequence[PracticeSet],
+        recommender: Recommender,
     ) -> None:
         """推题缺口日志（docs/tech/ai-item-generation.md 1.6）：每次推题一行 JSON，看真实的缺口在哪。
         只有知识点、细则、题数这些数，不记学情、题号和个人信息；client 是令牌的标签。"""
@@ -345,12 +441,13 @@ class PracticeService:
                     "wanted": wanted,
                     "got": len(pset.problems),
                     "matched": pset.skill_matched,
-                    "off": self._recommender.off_target(student, pset),
+                    "off": recommender.off_target(student, pset),
                     "ai": sum(1 for p in pset.problems if p.origin == "ai"),
                 }
             )
         record = {
             "client": client_label.get(),
+            "subject": request.subject.value,
             "grade": request.grade.value,
             "kinds": list(request.kinds),
             "kp": request.kp,

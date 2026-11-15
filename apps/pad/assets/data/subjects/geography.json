@@ -1,0 +1,544 @@
+{
+ "version": 1,
+ "subject": "geography",
+ "edition": "人教版",
+ "source": "国家中小学智慧教育平台·同步课程的教材章节目录（basic.smartedu.cn）",
+ "fetchedAt": "2026-11-14",
+ "note": "只有章节标题和层级，没有教研核对；一章 = 一个章级知识点，节 / 课 = 细则；practice 为 false 的条目只显示、不出题；同一科的章之间不写先后依赖（教材只给顺序）",
+ "books": [
+  {
+   "id": "98cb9cc4-4806-4ee5-882c-129f43285bf3",
+   "title": "新教材-初中地理人教版七年级上册",
+   "grade": "grade7",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "49ded37e-2914-47be-9dee-93bf492e66c5",
+   "title": "新教材-初中地理人教版七年级下册",
+   "grade": "grade7",
+   "term": "b",
+   "edition": "new"
+  },
+  {
+   "id": "ca93ec1e-9d0d-4df7-8da0-eaa8e1cbf7e3",
+   "title": "新教材-初中地理人教版八年级上册",
+   "grade": "grade8",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "a63434a7-b64b-4d7e-bc5d-4ace542f4fa9",
+   "title": "新教材-初中地理人教版八年级下册",
+   "grade": "grade8",
+   "term": "b",
+   "edition": "new"
+  }
+ ],
+ "points": [
+  {
+   "id": "geo7a-1",
+   "name": "地球",
+   "grade": "grade7",
+   "chapter": "七上 第一章 地球",
+   "subject": "geography"
+  },
+  {
+   "id": "geo7a-2",
+   "name": "地图",
+   "grade": "grade7",
+   "chapter": "七上 第二章 地图",
+   "subject": "geography"
+  },
+  {
+   "id": "geo7a-3",
+   "name": "陆地和海洋",
+   "grade": "grade7",
+   "chapter": "七上 第三章 陆地和海洋",
+   "subject": "geography"
+  },
+  {
+   "id": "geo7a-4",
+   "name": "天气与气候",
+   "grade": "grade7",
+   "chapter": "七上 第四章 天气与气候",
+   "subject": "geography"
+  },
+  {
+   "id": "geo7a-5",
+   "name": "居民与文化",
+   "grade": "grade7",
+   "chapter": "七上 第五章 居民与文化",
+   "subject": "geography"
+  },
+  {
+   "id": "geo7a-6",
+   "name": "发展与合作",
+   "grade": "grade7",
+   "chapter": "七上 第六章 发展与合作",
+   "subject": "geography"
+  },
+  {
+   "id": "geo7b-1",
+   "name": "我们生活的大洲——亚洲",
+   "grade": "grade7",
+   "chapter": "七下 第七章 我们生活的大洲——亚洲",
+   "subject": "geography"
+  },
+  {
+   "id": "geo7b-2",
+   "name": "我们邻近的地区和国家",
+   "grade": "grade7",
+   "chapter": "七下 第八章 我们邻近的地区和国家",
+   "subject": "geography"
+  },
+  {
+   "id": "geo7b-3",
+   "name": "东半球其他的地区和国家",
+   "grade": "grade7",
+   "chapter": "七下 第九章 东半球其他的地区和国家",
+   "subject": "geography"
+  },
+  {
+   "id": "geo7b-4",
+   "name": "西半球的国家",
+   "grade": "grade7",
+   "chapter": "七下 第十章 西半球的国家",
+   "subject": "geography"
+  },
+  {
+   "id": "geo7b-5",
+   "name": "极地地区",
+   "grade": "grade7",
+   "chapter": "七下 第十一章 极地地区",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8a-1",
+   "name": "从世界看中国",
+   "grade": "grade8",
+   "chapter": "八上 第一章 从世界看中国",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8a-2",
+   "name": "中国的自然环境",
+   "grade": "grade8",
+   "chapter": "八上 第二章 中国的自然环境",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8a-3",
+   "name": "中国的自然资源",
+   "grade": "grade8",
+   "chapter": "八上 第三章 中国的自然资源",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8a-4",
+   "name": "中国的经济发展",
+   "grade": "grade8",
+   "chapter": "八上 第四章 中国的经济发展",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8a-5",
+   "name": "建设美丽中国",
+   "grade": "grade8",
+   "chapter": "八上 第五章 建设美丽中国",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8b-1",
+   "name": "中国的地理差异",
+   "grade": "grade8",
+   "chapter": "八下 第六章 中国的地理差异",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8b-2",
+   "name": "北方地区",
+   "grade": "grade8",
+   "chapter": "八下 第七章 北方地区",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8b-3",
+   "name": "南方地区",
+   "grade": "grade8",
+   "chapter": "八下 第八章 南方地区",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8b-4",
+   "name": "西北地区",
+   "grade": "grade8",
+   "chapter": "八下 第九章 西北地区",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8b-5",
+   "name": "青藏地区",
+   "grade": "grade8",
+   "chapter": "八下 第十章 青藏地区",
+   "subject": "geography"
+  },
+  {
+   "id": "geo8b-6",
+   "name": "奋进中的中国",
+   "grade": "grade8",
+   "chapter": "八下 第十一章 奋进中的中国",
+   "subject": "geography"
+  }
+ ],
+ "skills": [
+  {
+   "id": "geo7a-1.1",
+   "kp": "geo7a-1",
+   "name": "地球的宇宙环境",
+   "practice": true
+  },
+  {
+   "id": "geo7a-1.2",
+   "kp": "geo7a-1",
+   "name": "地球与地球仪",
+   "practice": true
+  },
+  {
+   "id": "geo7a-1.3",
+   "kp": "geo7a-1",
+   "name": "地球的运动",
+   "practice": true
+  },
+  {
+   "id": "geo7a-2.1",
+   "kp": "geo7a-2",
+   "name": "地图的阅读",
+   "practice": true
+  },
+  {
+   "id": "geo7a-2.2",
+   "kp": "geo7a-2",
+   "name": "地形图的判读",
+   "practice": true
+  },
+  {
+   "id": "geo7a-2.3",
+   "kp": "geo7a-2",
+   "name": "地图的选择和应用",
+   "practice": true
+  },
+  {
+   "id": "geo7a-3.1",
+   "kp": "geo7a-3",
+   "name": "大洲和大洋",
+   "practice": true
+  },
+  {
+   "id": "geo7a-3.2",
+   "kp": "geo7a-3",
+   "name": "世界的地形",
+   "practice": true
+  },
+  {
+   "id": "geo7a-3.3",
+   "kp": "geo7a-3",
+   "name": "海陆的变迁",
+   "practice": true
+  },
+  {
+   "id": "geo7a-4.1",
+   "kp": "geo7a-4",
+   "name": "多变的天气",
+   "practice": true
+  },
+  {
+   "id": "geo7a-4.2",
+   "kp": "geo7a-4",
+   "name": "气温的变化与分布",
+   "practice": true
+  },
+  {
+   "id": "geo7a-4.3",
+   "kp": "geo7a-4",
+   "name": "降水的变化与分布",
+   "practice": true
+  },
+  {
+   "id": "geo7a-4.4",
+   "kp": "geo7a-4",
+   "name": "世界的气候",
+   "practice": true
+  },
+  {
+   "id": "geo7a-5.1",
+   "kp": "geo7a-5",
+   "name": "人口与人种",
+   "practice": true
+  },
+  {
+   "id": "geo7a-5.2",
+   "kp": "geo7a-5",
+   "name": "城镇与乡村",
+   "practice": true
+  },
+  {
+   "id": "geo7a-5.3",
+   "kp": "geo7a-5",
+   "name": "多样的文化",
+   "practice": true
+  },
+  {
+   "id": "geo7a-6.1",
+   "kp": "geo7a-6",
+   "name": "发展与合作",
+   "practice": true
+  },
+  {
+   "id": "geo7b-1.1",
+   "kp": "geo7b-1",
+   "name": "自然环境",
+   "practice": true
+  },
+  {
+   "id": "geo7b-1.2",
+   "kp": "geo7b-1",
+   "name": "人文环境",
+   "practice": true
+  },
+  {
+   "id": "geo7b-2.1",
+   "kp": "geo7b-2",
+   "name": "日本",
+   "practice": true
+  },
+  {
+   "id": "geo7b-2.2",
+   "kp": "geo7b-2",
+   "name": "东南亚",
+   "practice": true
+  },
+  {
+   "id": "geo7b-2.3",
+   "kp": "geo7b-2",
+   "name": "印度",
+   "practice": true
+  },
+  {
+   "id": "geo7b-2.4",
+   "kp": "geo7b-2",
+   "name": "俄罗斯",
+   "practice": true
+  },
+  {
+   "id": "geo7b-3.1",
+   "kp": "geo7b-3",
+   "name": "西亚",
+   "practice": true
+  },
+  {
+   "id": "geo7b-3.2",
+   "kp": "geo7b-3",
+   "name": "欧洲西部",
+   "practice": true
+  },
+  {
+   "id": "geo7b-3.3",
+   "kp": "geo7b-3",
+   "name": "撒哈拉以南非洲",
+   "practice": true
+  },
+  {
+   "id": "geo7b-3.4",
+   "kp": "geo7b-3",
+   "name": "澳大利亚",
+   "practice": true
+  },
+  {
+   "id": "geo7b-4.1",
+   "kp": "geo7b-4",
+   "name": "美国",
+   "practice": true
+  },
+  {
+   "id": "geo7b-4.2",
+   "kp": "geo7b-4",
+   "name": "巴西",
+   "practice": true
+  },
+  {
+   "id": "geo7b-5.1",
+   "kp": "geo7b-5",
+   "name": "极地地区",
+   "practice": true
+  },
+  {
+   "id": "geo8a-1.1",
+   "kp": "geo8a-1",
+   "name": "疆域",
+   "practice": true
+  },
+  {
+   "id": "geo8a-1.2",
+   "kp": "geo8a-1",
+   "name": "人口",
+   "practice": true
+  },
+  {
+   "id": "geo8a-1.3",
+   "kp": "geo8a-1",
+   "name": "民族",
+   "practice": true
+  },
+  {
+   "id": "geo8a-2.1",
+   "kp": "geo8a-2",
+   "name": "地形",
+   "practice": true
+  },
+  {
+   "id": "geo8a-2.2",
+   "kp": "geo8a-2",
+   "name": "气候",
+   "practice": true
+  },
+  {
+   "id": "geo8a-2.3",
+   "kp": "geo8a-2",
+   "name": "河流与湖泊",
+   "practice": true
+  },
+  {
+   "id": "geo8a-3.1",
+   "kp": "geo8a-3",
+   "name": "水资源",
+   "practice": true
+  },
+  {
+   "id": "geo8a-3.2",
+   "kp": "geo8a-3",
+   "name": "矿产资源",
+   "practice": true
+  },
+  {
+   "id": "geo8a-3.3",
+   "kp": "geo8a-3",
+   "name": "海洋资源",
+   "practice": true
+  },
+  {
+   "id": "geo8a-4.1",
+   "kp": "geo8a-4",
+   "name": "农业",
+   "practice": true
+  },
+  {
+   "id": "geo8a-4.2",
+   "kp": "geo8a-4",
+   "name": "工业",
+   "practice": true
+  },
+  {
+   "id": "geo8a-4.3",
+   "kp": "geo8a-4",
+   "name": "交通运输",
+   "practice": true
+  },
+  {
+   "id": "geo8a-5.1",
+   "kp": "geo8a-5",
+   "name": "自然灾害与防灾减灾",
+   "practice": true
+  },
+  {
+   "id": "geo8a-5.2",
+   "kp": "geo8a-5",
+   "name": "环境保护与发展",
+   "practice": true
+  },
+  {
+   "id": "geo8b-1.1",
+   "kp": "geo8b-1",
+   "name": "中国的地理差异",
+   "practice": true
+  },
+  {
+   "id": "geo8b-2.1",
+   "kp": "geo8b-2",
+   "name": "自然特征与农业",
+   "practice": true
+  },
+  {
+   "id": "geo8b-2.2",
+   "kp": "geo8b-2",
+   "name": "“白山黑水”——东北三省",
+   "practice": true
+  },
+  {
+   "id": "geo8b-2.3",
+   "kp": "geo8b-2",
+   "name": "世界最大的黄土堆积区——黄土高原",
+   "practice": true
+  },
+  {
+   "id": "geo8b-2.4",
+   "kp": "geo8b-2",
+   "name": "祖国的首都——北京",
+   "practice": true
+  },
+  {
+   "id": "geo8b-3.1",
+   "kp": "geo8b-3",
+   "name": "自然特征与农业",
+   "practice": true
+  },
+  {
+   "id": "geo8b-3.2",
+   "kp": "geo8b-3",
+   "name": "“鱼米之乡”——长江三角洲地区",
+   "practice": true
+  },
+  {
+   "id": "geo8b-3.3",
+   "kp": "geo8b-3",
+   "name": "特别行政区——香港和澳门",
+   "practice": true
+  },
+  {
+   "id": "geo8b-3.4",
+   "kp": "geo8b-3",
+   "name": "祖国的神圣领土——台湾省",
+   "practice": true
+  },
+  {
+   "id": "geo8b-4.1",
+   "kp": "geo8b-4",
+   "name": "自然特征与农业",
+   "practice": true
+  },
+  {
+   "id": "geo8b-4.2",
+   "kp": "geo8b-4",
+   "name": "干旱的宝地——塔里木盆地",
+   "practice": true
+  },
+  {
+   "id": "geo8b-5.1",
+   "kp": "geo8b-5",
+   "name": "自然特征与农业",
+   "practice": true
+  },
+  {
+   "id": "geo8b-5.2",
+   "kp": "geo8b-5",
+   "name": "“中华水塔”——三江源地区",
+   "practice": true
+  },
+  {
+   "id": "geo8b-6.1",
+   "kp": "geo8b-6",
+   "name": "奋进中的中国",
+   "practice": true
+  }
+ ]
+}

@@ -24,7 +24,9 @@ from ..education.guards import AnswerLeakGuard, GuardContext, ProtectedAnswer
 from ..education.policy import LEARNING_RULES
 from ..harness import Harness, Skill, SkillError
 from ..harness.models.base import ChatMessage, ModelUnavailableError, Tier
+from ..protocol.base import Subject
 from ..protocol.practice import HintResponse
+from ..tutor.prompts import SUBJECT_NAMES
 from .service import PracticeService, UnknownProblem
 
 log = logging.getLogger(__name__)
@@ -86,6 +88,20 @@ HINT_SKILL = Skill[HintInput, HintResult](
     max_steps=2,  # 第一次输出不合格式时，再改一次
 )
 
+# 别的科目的题（按需出的选择题）：同一个技能，只把"数学老师"换成这一科的老师；数学的提示和以前一字不差
+_SUBJECT_HINT_SKILLS = {
+    subject: replace(
+        HINT_SKILL, instructions=INSTRUCTIONS.replace("初中数学老师", f"初中{name}老师")
+    )
+    for subject, name in SUBJECT_NAMES.items()
+    if subject is not Subject.math
+}
+
+
+def hint_skill(subject: Subject) -> Skill[HintInput, HintResult]:
+    return _SUBJECT_HINT_SKILLS.get(subject, HINT_SKILL)
+
+
 # "选 B"、"答案是 C"、"应选 A" 这类把选项说破的写法
 _LETTER_ANSWER = re.compile(
     r"(?:应该选|应选|选择|选|答案|正确选项|正确答案|正确的是)\s*[是为:：]?\s*[A-Da-d](?![A-Za-z])"
@@ -117,8 +133,12 @@ def leaks_answer(hint: str, entry: BankEntry) -> bool:
     return _LEAK_GUARD.check(hint, ctx).action != "allow"
 
 
-def fallback_hint(level: int, names: list[str]) -> str:
-    """通用提示：不依赖模型，也不可能漏答案。"""
+def fallback_hint(level: int, names: list[str], subject: Subject = Subject.math) -> str:
+    """通用提示：不依赖模型，也不可能漏答案。别的科目的题都是选择题，和客户端模拟服务的两句一样。"""
+    if subject is not Subject.math:
+        if level == 1:
+            return "先读懂题目问的是什么，再把每个选项和课本里学过的内容对一对。"
+        return "先把明显说错的选项排除掉，再在剩下的选项里比较。"
     topic = "、".join(f"「{n}」" for n in names[:2])
     if level == 1:
         if topic:
@@ -175,7 +195,9 @@ class HintService:
         if text is None:
             self._stats["fallback"] += 1
             names = [self._names[k] for k in entry.problem.knowledge_point_ids if k in self._names]
-            return HintResponse(level=level, hint=fallback_hint(level, names), ai=False)
+            return HintResponse(
+                level=level, hint=fallback_hint(level, names, entry.problem.subject), ai=False
+            )
         return HintResponse(level=level, hint=text, ai=True)
 
     async def _generate_once(
@@ -224,8 +246,9 @@ class HintService:
         )
         try:
             async with asyncio.timeout(self._timeout_s):
+                skill = hint_skill(entry.problem.subject)
                 for attempt in range(2):
-                    result = await self._harness.run(HINT_SKILL, data)
+                    result = await self._harness.run(skill, data)
                     hint = result.hint.strip()
                     if not leaks_answer(hint, entry):
                         self._stats["generated"] += 1

@@ -117,6 +117,9 @@ class _OfflineHints implements PracticeRepository {
       inner.nextProblem(query);
 
   @override
+  Future<GenerateStatus> generate(GenerateQuery query) => inner.generate(query);
+
+  @override
   Future<void> report(String problemId, ProblemReportReason reason) =>
       inner.report(problemId, reason);
 }

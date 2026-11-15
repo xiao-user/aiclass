@@ -86,19 +86,22 @@ class SkillDetailPanel extends ConsumerWidget {
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                l10n.graphKnowledgeDetails,
-                style: context.textStyles.titleMedium,
+        // 别的科目的细则是教材目录里的标题，没有 AI 写的说明，也就没有「AI 生成」
+        if (skill.definition.isNotEmpty) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.graphKnowledgeDetails,
+                  style: context.textStyles.titleMedium,
+                ),
               ),
-            ),
-            AiBadge(label: l10n.aiGeneratedLabel),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.l),
-        Text(skill.definition, style: context.textStyles.bodyLarge),
+              AiBadge(label: l10n.aiGeneratedLabel),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.l),
+          Text(skill.definition, style: context.textStyles.bodyLarge),
+        ],
         if (skill.requires.isNotEmpty)
           section(
             l10n.graphSkillSectionRequires,
@@ -179,20 +182,23 @@ class SkillDetailPanel extends ConsumerWidget {
     final actions = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 主按钮练这个细则（题库按细则打了标：先练标着它的题，不够用这一章的题补）；次按钮是整章
-        AppButton.primary(
-          onColor: true,
-          expand: true,
-          icon: AppIcons.practice,
-          label: l10n.graphSkillPractice,
-          onPressed: () {
-            ref.read(analyticsProvider).track('graph_skill_practice', {
-              'skill_id': skill.id,
-            });
-            unawaited(startSkillPractice(context, ref, skill));
-          },
-        ),
-        const SizedBox(height: AppSpacing.s),
+        // 主按钮练这个细则（题库按细则打了标：先练标着它的题，不够用这一章的题补）；次按钮是整章。
+        // 只显示的条目（写作、口语交际这类栏目）不出题，没有这个按钮
+        if (skill.practice) ...[
+          AppButton.primary(
+            onColor: true,
+            expand: true,
+            icon: AppIcons.practice,
+            label: l10n.graphSkillPractice,
+            onPressed: () {
+              ref.read(analyticsProvider).track('graph_skill_practice', {
+                'skill_id': skill.id,
+              });
+              unawaited(startSkillPractice(context, ref, skill));
+            },
+          ),
+          const SizedBox(height: AppSpacing.s),
+        ],
         Row(
           children: [
             Expanded(

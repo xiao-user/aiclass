@@ -205,7 +205,7 @@ void main() {
     await addPhysics(h, tester, 3);
     h.go(AppRoutes.mistakeSubjects);
     await h.settle(20);
-    expect(position(tester), '4 / 5');
+    expect(position(tester), '4 / 9');
     expect(tester.getCenter(subject(Subject.physics)).dx, closeTo(590, 1));
 
     // 点英语（物理左边那本）：先移到中间，再点一下进入
@@ -220,12 +220,12 @@ void main() {
     // 回到目录：书停在英语；再退到错题本枢纽页、重新进入目录：仍然停在英语
     h.container.read(appRouterProvider).pop();
     await h.settle(20);
-    expect(position(tester), '3 / 5');
+    expect(position(tester), '3 / 9');
     h.container.read(appRouterProvider).pop();
     await h.settle(20);
     h.go(AppRoutes.mistakeSubjects);
     await h.settle(20);
-    expect(position(tester), '3 / 5');
+    expect(position(tester), '3 / 9');
     expect(tester.getCenter(subject(Subject.english)).dx, closeTo(590, 1));
     await h.finish();
   });

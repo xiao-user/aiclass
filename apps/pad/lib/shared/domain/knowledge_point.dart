@@ -14,6 +14,11 @@ abstract class KnowledgePoint with _$KnowledgePoint {
     required Grade grade,
     required String chapter,
     @Default(<String>[]) List<String> prerequisiteIds,
+
+    /// 哪一科。数学的目录文件里不写（默认数学）；别的科目来自 assets/data/subjects/<科目>.json。
+    @JsonKey(unknownEnumValue: Subject.math)
+    @Default(Subject.math)
+    Subject subject,
   }) = _KnowledgePoint;
 
   factory KnowledgePoint.fromJson(Map<String, dynamic> json) =>

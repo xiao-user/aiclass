@@ -30,6 +30,11 @@ class LearningSnapshot {
   /// 没有任何证据：新学生，练习首页走「摸底小测」。
   bool get isEmpty => mastery.values.every((m) => !m.hasEvidence);
 
+  /// 这一科还没有任何证据（九科的学情在同一张表里，按科目看）。
+  bool isEmptyFor(Subject subject) => mastery.values.every(
+    (m) => !m.hasEvidence || graph.subjectOf(m.kpId) != subject,
+  );
+
   double evidenceOf(String kp) => mastery[kp]?.n ?? 0;
 
   bool hasEvidence(String kp) => mastery[kp]?.hasEvidence ?? false;
@@ -58,7 +63,7 @@ class LearningSnapshot {
     ),
   );
 
-  /// 复习到期的知识点（达到过"有把握"、还没通过最后一级的）。
+  /// 复习到期的知识点（达到过"有把握"、还没通过最后一级的）。九科都在里面；只要一科的用 [dueFor]。
   List<String> get due => [
     for (final m in mastery.values)
       if (m.masteredAt == null &&
@@ -66,6 +71,12 @@ class LearningSnapshot {
           !m.review!.dueAt.isAfter(now))
         m.kpId,
   ]..sort();
+
+  /// 一科里复习到期的知识点。
+  List<String> dueFor(Subject subject) => [
+    for (final kp in due)
+      if (graph.subjectOf(kp) == subject) kp,
+  ];
 
   /// 卡点：状态为"卡点"的知识点。
   List<String> get stuck => [
@@ -91,10 +102,18 @@ class LearningSnapshot {
     );
   }
 
-  /// 给推题请求用的紧凑学情（只列有证据的），最多 [limit] 个，证据多的优先。
-  List<KpMastery> forRequest({int limit = 200}) {
-    final items = mastery.values.where((m) => m.hasEvidence).toList()
-      ..sort((a, b) => b.n.compareTo(a.n));
+  /// 给推题请求用的紧凑学情（只列有证据的），最多 [limit] 个，证据多的优先。给了 [subject] 只列这一科的
+  /// （网关一次只给一科推题，别的科的证据占名额还用不上）。
+  List<KpMastery> forRequest({int limit = 200, Subject? subject}) {
+    final items =
+        mastery.values
+            .where(
+              (m) =>
+                  m.hasEvidence &&
+                  (subject == null || graph.subjectOf(m.kpId) == subject),
+            )
+            .toList()
+          ..sort((a, b) => b.n.compareTo(a.n));
     return items.take(limit).toList(growable: false);
   }
 

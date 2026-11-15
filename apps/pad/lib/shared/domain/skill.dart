@@ -7,7 +7,8 @@ class Skill {
     required this.id,
     required this.kpId,
     required this.name,
-    required this.definition,
+    this.definition = '',
+    this.practice = true,
     this.pitfalls = const <String>[],
     this.examples = const <String>[],
     this.requires = const <String>[],
@@ -18,7 +19,8 @@ class Skill {
     id: json['id'] as String,
     kpId: json['kp'] as String,
     name: json['name'] as String,
-    definition: json['definition'] as String,
+    definition: json['definition'] as String? ?? '',
+    practice: json['practice'] as bool? ?? true,
     pitfalls: _strings(json['pitfalls']),
     examples: _strings(json['examples']),
     requires: _strings(json['requires']),
@@ -32,8 +34,11 @@ class Skill {
   final String kpId;
   final String name;
 
-  /// 一句话说明，"能……"。
+  /// 一句话说明，"能……"。数学之外的科目来自教材目录，没有说明（空字符串）。
   final String definition;
+
+  /// 能不能出题练习。教材目录里写作、口语交际、项目这类栏目只显示、不出题（`false`）；数学的细则都是 `true`。
+  final bool practice;
 
   /// 常见易错。
   final List<String> pitfalls;

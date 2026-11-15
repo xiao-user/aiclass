@@ -1,0 +1,792 @@
+{
+ "version": 1,
+ "subject": "english",
+ "edition": "人教版",
+ "source": "国家中小学智慧教育平台·同步课程的教材章节目录（basic.smartedu.cn）",
+ "fetchedAt": "2026-11-14",
+ "note": "只有章节标题和层级，没有教研核对；一章 = 一个章级知识点，节 / 课 = 细则；practice 为 false 的条目只显示、不出题；同一科的章之间不写先后依赖（教材只给顺序）",
+ "books": [
+  {
+   "id": "64d17a31-923e-400c-8207-53bc0346e6f0",
+   "title": "新教材-初中英语人教版七年级上册",
+   "grade": "grade7",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "2d2e7f0e-11a7-4cde-b106-98cb10119081",
+   "title": "新教材-初中英语人教版七年级下册",
+   "grade": "grade7",
+   "term": "b",
+   "edition": "new"
+  },
+  {
+   "id": "362cc792-7fbb-42f1-808a-9cca686bcc5a",
+   "title": "新教材-初中英语人教版八年级上册",
+   "grade": "grade8",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "62e99b8e-395f-4977-ba8a-17b5818bc464",
+   "title": "新教材-初中英语人教版八年级下册",
+   "grade": "grade8",
+   "term": "b",
+   "edition": "new"
+  },
+  {
+   "id": "4ebc4ee9-5149-44c6-8dc0-d6b56128fc6e",
+   "title": "新教材-初中英语人教版九年级上册",
+   "grade": "grade9",
+   "term": "a",
+   "edition": "new"
+  }
+ ],
+ "points": [
+  {
+   "id": "en7a-1",
+   "name": "Hello!",
+   "grade": "grade7",
+   "chapter": "七上 Starter Unit 1 Hello!",
+   "subject": "english"
+  },
+  {
+   "id": "en7a-2",
+   "name": "Keep Tidy!",
+   "grade": "grade7",
+   "chapter": "七上 Starter Unit 2 Keep Tidy!",
+   "subject": "english"
+  },
+  {
+   "id": "en7a-3",
+   "name": "Welcome!",
+   "grade": "grade7",
+   "chapter": "七上 Starter Unit 3 Welcome!",
+   "subject": "english"
+  },
+  {
+   "id": "en7a-4",
+   "name": "You and Me",
+   "grade": "grade7",
+   "chapter": "七上 Unit 1 You and Me",
+   "subject": "english"
+  },
+  {
+   "id": "en7a-5",
+   "name": "We're Family!",
+   "grade": "grade7",
+   "chapter": "七上 Unit 2 We're Family!",
+   "subject": "english"
+  },
+  {
+   "id": "en7a-6",
+   "name": "My School",
+   "grade": "grade7",
+   "chapter": "七上 Unit 3 My School",
+   "subject": "english"
+  },
+  {
+   "id": "en7a-7",
+   "name": "My Favourite Subject",
+   "grade": "grade7",
+   "chapter": "七上 Unit 4 My Favourite Subject",
+   "subject": "english"
+  },
+  {
+   "id": "en7a-8",
+   "name": "Fun Clubs",
+   "grade": "grade7",
+   "chapter": "七上 Unit 5 Fun Clubs",
+   "subject": "english"
+  },
+  {
+   "id": "en7a-9",
+   "name": "A Day in the Life",
+   "grade": "grade7",
+   "chapter": "七上 Unit 6 A Day in the Life",
+   "subject": "english"
+  },
+  {
+   "id": "en7a-10",
+   "name": "Happy Birthday!",
+   "grade": "grade7",
+   "chapter": "七上 Unit 7 Happy Birthday!",
+   "subject": "english"
+  },
+  {
+   "id": "en7b-1",
+   "name": "Animal Friends",
+   "grade": "grade7",
+   "chapter": "七下 Unit 1 Animal Friends",
+   "subject": "english"
+  },
+  {
+   "id": "en7b-2",
+   "name": "No Rules, No Order",
+   "grade": "grade7",
+   "chapter": "七下 Unit 2 No Rules, No Order",
+   "subject": "english"
+  },
+  {
+   "id": "en7b-3",
+   "name": "Keep Fit",
+   "grade": "grade7",
+   "chapter": "七下 Unit 3 Keep Fit",
+   "subject": "english"
+  },
+  {
+   "id": "en7b-4",
+   "name": "Eat Well",
+   "grade": "grade7",
+   "chapter": "七下 Unit 4 Eat Well",
+   "subject": "english"
+  },
+  {
+   "id": "en7b-5",
+   "name": "Here and Now",
+   "grade": "grade7",
+   "chapter": "七下 Unit 5 Here and Now",
+   "subject": "english"
+  },
+  {
+   "id": "en7b-6",
+   "name": "A Rain or Shine",
+   "grade": "grade7",
+   "chapter": "七下 Unit 6 A Rain or Shine",
+   "subject": "english"
+  },
+  {
+   "id": "en7b-7",
+   "name": "A Day to Remember",
+   "grade": "grade7",
+   "chapter": "七下 Unit 7 A Day to Remember",
+   "subject": "english"
+  },
+  {
+   "id": "en7b-8",
+   "name": "Once upon a Time",
+   "grade": "grade7",
+   "chapter": "七下 Unit 8 Once upon a Time",
+   "subject": "english"
+  },
+  {
+   "id": "en8a-1",
+   "name": "Happy Holiday",
+   "grade": "grade8",
+   "chapter": "八上 Unit 1 Happy Holiday",
+   "subject": "english"
+  },
+  {
+   "id": "en8a-2",
+   "name": "Home Sweet Home",
+   "grade": "grade8",
+   "chapter": "八上 Unit 2 Home Sweet Home",
+   "subject": "english"
+  },
+  {
+   "id": "en8a-3",
+   "name": "Same or Different？",
+   "grade": "grade8",
+   "chapter": "八上 Unit 3 Same or Different？",
+   "subject": "english"
+  },
+  {
+   "id": "en8a-4",
+   "name": "Amazing Plants and Animals",
+   "grade": "grade8",
+   "chapter": "八上 Unit 4 Amazing Plants and Animals",
+   "subject": "english"
+  },
+  {
+   "id": "en8a-5",
+   "name": "What a Delicious Meal！",
+   "grade": "grade8",
+   "chapter": "八上 Unit 5 What a Delicious Meal！",
+   "subject": "english"
+  },
+  {
+   "id": "en8a-6",
+   "name": "Plan for Yourself",
+   "grade": "grade8",
+   "chapter": "八上 Unit 6 Plan for Yourself",
+   "subject": "english"
+  },
+  {
+   "id": "en8a-7",
+   "name": "When Tomorrow Comes",
+   "grade": "grade8",
+   "chapter": "八上 Unit 7 When Tomorrow Comes",
+   "subject": "english"
+  },
+  {
+   "id": "en8a-8",
+   "name": "Let's Communicate!",
+   "grade": "grade8",
+   "chapter": "八上 Unit 8 Let's Communicate!",
+   "subject": "english"
+  },
+  {
+   "id": "en8b-1",
+   "name": "Time to Relax",
+   "grade": "grade8",
+   "chapter": "八下 Unit 1 Time to Relax",
+   "subject": "english"
+  },
+  {
+   "id": "en8b-2",
+   "name": "Stay Healthy",
+   "grade": "grade8",
+   "chapter": "八下 Unit 2 Stay Healthy",
+   "subject": "english"
+  },
+  {
+   "id": "en8b-3",
+   "name": "Growing Up",
+   "grade": "grade8",
+   "chapter": "八下 Unit 3 Growing Up",
+   "subject": "english"
+  },
+  {
+   "id": "en8b-4",
+   "name": "The Wonders of Nature",
+   "grade": "grade8",
+   "chapter": "八下 Unit 4 The Wonders of Nature",
+   "subject": "english"
+  },
+  {
+   "id": "en8b-5",
+   "name": "Nature's Temper",
+   "grade": "grade8",
+   "chapter": "八下 Unit 5 Nature's Temper",
+   "subject": "english"
+  },
+  {
+   "id": "en8b-6",
+   "name": "Crossing Cultures",
+   "grade": "grade8",
+   "chapter": "八下 Unit 6 Crossing Cultures",
+   "subject": "english"
+  },
+  {
+   "id": "en8b-7",
+   "name": "A Good Read",
+   "grade": "grade8",
+   "chapter": "八下 Unit 7 A Good Read",
+   "subject": "english"
+  },
+  {
+   "id": "en8b-8",
+   "name": "Making a Difference",
+   "grade": "grade8",
+   "chapter": "八下 Unit 8 Making a Difference",
+   "subject": "english"
+  },
+  {
+   "id": "en9a-1",
+   "name": "The Changing World",
+   "grade": "grade9",
+   "chapter": "九上 Unit 1 The Changing World",
+   "subject": "english"
+  }
+ ],
+ "skills": [
+  {
+   "id": "en7a-1.1",
+   "kp": "en7a-1",
+   "name": "Section A How do you greet people?",
+   "practice": true
+  },
+  {
+   "id": "en7a-1.2",
+   "kp": "en7a-1",
+   "name": "Section B How do you start a conversation?",
+   "practice": true
+  },
+  {
+   "id": "en7a-2.1",
+   "kp": "en7a-2",
+   "name": "Section A What do you have?",
+   "practice": true
+  },
+  {
+   "id": "en7a-2.2",
+   "kp": "en7a-2",
+   "name": "Section B Where do you put your things?",
+   "practice": true
+  },
+  {
+   "id": "en7a-3.1",
+   "kp": "en7a-3",
+   "name": "Section A What is fun in a yard?",
+   "practice": true
+  },
+  {
+   "id": "en7a-3.2",
+   "kp": "en7a-3",
+   "name": "Section B What is fun on a farm?",
+   "practice": true
+  },
+  {
+   "id": "en7a-4.1",
+   "kp": "en7a-4",
+   "name": "Section A How do we get to know each other?",
+   "practice": true
+  },
+  {
+   "id": "en7a-4.2",
+   "kp": "en7a-4",
+   "name": "Section B What do we need to know about a new friend?",
+   "practice": true
+  },
+  {
+   "id": "en7a-5.1",
+   "kp": "en7a-5",
+   "name": "Section A What is your family like?",
+   "practice": true
+  },
+  {
+   "id": "en7a-5.2",
+   "kp": "en7a-5",
+   "name": "Section B What do you like about your family?",
+   "practice": true
+  },
+  {
+   "id": "en7a-6.1",
+   "kp": "en7a-6",
+   "name": "Section A What is your school like?",
+   "practice": true
+  },
+  {
+   "id": "en7a-6.2",
+   "kp": "en7a-6",
+   "name": "Section B What fun things do you do at school?",
+   "practice": true
+  },
+  {
+   "id": "en7a-7.1",
+   "kp": "en7a-7",
+   "name": "Section A Why do you like this subject?",
+   "practice": true
+  },
+  {
+   "id": "en7a-7.2",
+   "kp": "en7a-7",
+   "name": "Section B What can you learn from different subjects?",
+   "practice": true
+  },
+  {
+   "id": "en7a-8.1",
+   "kp": "en7a-8",
+   "name": "Section A How do you choose a school club?",
+   "practice": true
+  },
+  {
+   "id": "en7a-8.2",
+   "kp": "en7a-8",
+   "name": "Section B What can you learn in a school club?",
+   "practice": true
+  },
+  {
+   "id": "en7a-9.1",
+   "kp": "en7a-9",
+   "name": "Section A How do you spend your school day?",
+   "practice": true
+  },
+  {
+   "id": "en7a-9.2",
+   "kp": "en7a-9",
+   "name": "Section B How different are people's daily routines?",
+   "practice": true
+  },
+  {
+   "id": "en7a-10.1",
+   "kp": "en7a-10",
+   "name": "Section A How do we celebrate birthdays?",
+   "practice": true
+  },
+  {
+   "id": "en7a-10.2",
+   "kp": "en7a-10",
+   "name": "Section B How do you make your birthday meaningful?",
+   "practice": true
+  },
+  {
+   "id": "en7b-1.1",
+   "kp": "en7b-1",
+   "name": "Section A Why do you like animals?",
+   "practice": true
+  },
+  {
+   "id": "en7b-1.2",
+   "kp": "en7b-1",
+   "name": "Section B How are animals part of our lives?",
+   "practice": true
+  },
+  {
+   "id": "en7b-1.3",
+   "kp": "en7b-1",
+   "name": "Project Design a zoo",
+   "practice": false
+  },
+  {
+   "id": "en7b-2.1",
+   "kp": "en7b-2",
+   "name": "Section A What rules do we follow?",
+   "practice": true
+  },
+  {
+   "id": "en7b-2.2",
+   "kp": "en7b-2",
+   "name": "Section B How can rules help us?",
+   "practice": true
+  },
+  {
+   "id": "en7b-2.3",
+   "kp": "en7b-2",
+   "name": "Project Make class rules",
+   "practice": false
+  },
+  {
+   "id": "en7b-3.1",
+   "kp": "en7b-3",
+   "name": "Section A How often do you do sport or exercise?",
+   "practice": true
+  },
+  {
+   "id": "en7b-3.2",
+   "kp": "en7b-3",
+   "name": "Section B How is exercise good for us?",
+   "practice": true
+  },
+  {
+   "id": "en7b-3.3",
+   "kp": "en7b-3",
+   "name": "Project Compare exercise habits",
+   "practice": false
+  },
+  {
+   "id": "en7b-4.1",
+   "kp": "en7b-4",
+   "name": "Section A What do we like to eat?",
+   "practice": true
+  },
+  {
+   "id": "en7b-4.2",
+   "kp": "en7b-4",
+   "name": "Section B How do we make healthy eating choices?",
+   "practice": true
+  },
+  {
+   "id": "en7b-4.3",
+   "kp": "en7b-4",
+   "name": "Project Create a restaurant menu",
+   "practice": false
+  },
+  {
+   "id": "en7b-5.1",
+   "kp": "en7b-5",
+   "name": "Section A What are you doing right now?",
+   "practice": true
+  },
+  {
+   "id": "en7b-5.2",
+   "kp": "en7b-5",
+   "name": "Section B How do we share our lives with others?",
+   "practice": true
+  },
+  {
+   "id": "en7b-5.3",
+   "kp": "en7b-5",
+   "name": "Project Draw a group of flats",
+   "practice": false
+  },
+  {
+   "id": "en7b-6.1",
+   "kp": "en7b-6",
+   "name": "Section A What’s the weather like?",
+   "practice": true
+  },
+  {
+   "id": "en7b-6.2",
+   "kp": "en7b-6",
+   "name": "Section B How do we feel about the weather?",
+   "practice": true
+  },
+  {
+   "id": "en7b-6.3",
+   "kp": "en7b-6",
+   "name": "Project Give a live weather report",
+   "practice": false
+  },
+  {
+   "id": "en7b-7.1",
+   "kp": "en7b-7",
+   "name": "Section A What was your special day like?",
+   "practice": true
+  },
+  {
+   "id": "en7b-7.2",
+   "kp": "en7b-7",
+   "name": "Section B What did you learn on that special day?",
+   "practice": true
+  },
+  {
+   "id": "en7b-7.3",
+   "kp": "en7b-7",
+   "name": "Project Write a chain story about a memorable day",
+   "practice": false
+  },
+  {
+   "id": "en7b-8.1",
+   "kp": "en7b-8",
+   "name": "Section A What are your favourite stories?",
+   "practice": true
+  },
+  {
+   "id": "en7b-8.2",
+   "kp": "en7b-8",
+   "name": "Section B What can stories teach us?",
+   "practice": true
+  },
+  {
+   "id": "en7b-8.3",
+   "kp": "en7b-8",
+   "name": "Project Create and perform a short play",
+   "practice": false
+  },
+  {
+   "id": "en8a-1.1",
+   "kp": "en8a-1",
+   "name": "Section A How do people spend their holidays ?",
+   "practice": true
+  },
+  {
+   "id": "en8a-1.2",
+   "kp": "en8a-1",
+   "name": "Section B What can we learn from holiday experiences?",
+   "practice": true
+  },
+  {
+   "id": "en8a-2.1",
+   "kp": "en8a-2",
+   "name": "Section A What can you do for your home?",
+   "practice": true
+  },
+  {
+   "id": "en8a-2.2",
+   "kp": "en8a-2",
+   "name": "Section B How do you feel at home?",
+   "practice": true
+  },
+  {
+   "id": "en8a-2.3",
+   "kp": "en8a-2",
+   "name": "Project Find out who does the most chores at home",
+   "practice": false
+  },
+  {
+   "id": "en8a-3.1",
+   "kp": "en8a-3",
+   "name": "Section A How are we different from each other?",
+   "practice": true
+  },
+  {
+   "id": "en8a-3.2",
+   "kp": "en8a-3",
+   "name": "Section B How do we understand differences?",
+   "practice": true
+  },
+  {
+   "id": "en8a-4.1",
+   "kp": "en8a-4",
+   "name": "Section A What can plants and animals do?",
+   "practice": true
+  },
+  {
+   "id": "en8a-4.2",
+   "kp": "en8a-4",
+   "name": "Section B How are plants and animals connected with us?",
+   "practice": true
+  },
+  {
+   "id": "en8a-4.3",
+   "kp": "en8a-4",
+   "name": "Project Make a poster about a plant or an animal",
+   "practice": false
+  },
+  {
+   "id": "en8a-5.1",
+   "kp": "en8a-5",
+   "name": "Section A How do we make food?",
+   "practice": true
+  },
+  {
+   "id": "en8a-5.2",
+   "kp": "en8a-5",
+   "name": "Section B What does cooking give us?",
+   "practice": true
+  },
+  {
+   "id": "en8a-5.3",
+   "kp": "en8a-5",
+   "name": "Project Create a recipe for a tasty dish",
+   "practice": false
+  },
+  {
+   "id": "en8a-6.1",
+   "kp": "en8a-6",
+   "name": "Section A When do we make plans?",
+   "practice": true
+  },
+  {
+   "id": "en8a-6.2",
+   "kp": "en8a-6",
+   "name": "Section B How can we make good plans?",
+   "practice": true
+  },
+  {
+   "id": "en8a-6.3",
+   "kp": "en8a-6",
+   "name": "Project Make plans for solving problems",
+   "practice": false
+  },
+  {
+   "id": "en8a-7.1",
+   "kp": "en8a-7",
+   "name": "Section A What are your predictions about the future?",
+   "practice": true
+  },
+  {
+   "id": "en8a-7.2",
+   "kp": "en8a-7",
+   "name": "Section B How can we prepare for the future?",
+   "practice": true
+  },
+  {
+   "id": "en8a-7.3",
+   "kp": "en8a-7",
+   "name": "Project Create a picture about the future",
+   "practice": false
+  },
+  {
+   "id": "en8a-8.1",
+   "kp": "en8a-8",
+   "name": "Section A How do we communicate?",
+   "practice": true
+  },
+  {
+   "id": "en8a-8.2",
+   "kp": "en8a-8",
+   "name": "Section B How can we communicate better?",
+   "practice": true
+  },
+  {
+   "id": "en8b-1.1",
+   "kp": "en8b-1",
+   "name": "Section A How do you spend your free time?",
+   "practice": true
+  },
+  {
+   "id": "en8b-1.2",
+   "kp": "en8b-1",
+   "name": "Section B How can a hobby improve your life?",
+   "practice": true
+  },
+  {
+   "id": "en8b-2.1",
+   "kp": "en8b-2",
+   "name": "Section A What should we do when we don't feel well?",
+   "practice": true
+  },
+  {
+   "id": "en8b-2.2",
+   "kp": "en8b-2",
+   "name": "Section B How should we stay safe?",
+   "practice": true
+  },
+  {
+   "id": "en8b-3.1",
+   "kp": "en8b-3",
+   "name": "Section A What makes you upset?",
+   "practice": true
+  },
+  {
+   "id": "en8b-3.2",
+   "kp": "en8b-3",
+   "name": "Section B How can we stay positive?",
+   "practice": true
+  },
+  {
+   "id": "en8b-4.1",
+   "kp": "en8b-4",
+   "name": "Section A What is amazing about nature?",
+   "practice": true
+  },
+  {
+   "id": "en8b-4.2",
+   "kp": "en8b-4",
+   "name": "Section B Why do we explore nature?",
+   "practice": true
+  },
+  {
+   "id": "en8b-5.1",
+   "kp": "en8b-5",
+   "name": "Section A What happens during a natural disaster?",
+   "practice": true
+  },
+  {
+   "id": "en8b-5.2",
+   "kp": "en8b-5",
+   "name": "Section B What can we do to prepare for the worst?",
+   "practice": true
+  },
+  {
+   "id": "en8b-6.1",
+   "kp": "en8b-6",
+   "name": "Section A How different are our cultures?",
+   "practice": true
+  },
+  {
+   "id": "en8b-6.2",
+   "kp": "en8b-6",
+   "name": "Section B How do we show respect to other cultures?",
+   "practice": true
+  },
+  {
+   "id": "en8b-7.1",
+   "kp": "en8b-7",
+   "name": "Section A What great books have you read?",
+   "practice": true
+  },
+  {
+   "id": "en8b-7.2",
+   "kp": "en8b-7",
+   "name": "Section B What can we learn from great books?",
+   "practice": true
+  },
+  {
+   "id": "en8b-8.1",
+   "kp": "en8b-8",
+   "name": "Section A What can we do to help?",
+   "practice": true
+  },
+  {
+   "id": "en8b-8.2",
+   "kp": "en8b-8",
+   "name": "Section B How does helping others make a difference?",
+   "practice": true
+  },
+  {
+   "id": "en9a-1.1",
+   "kp": "en9a-1",
+   "name": "Section A What changes have taken place around you?",
+   "practice": true
+  },
+  {
+   "id": "en9a-1.2",
+   "kp": "en9a-1",
+   "name": "Section B How do changes influence us?",
+   "practice": true
+  }
+ ]
+}

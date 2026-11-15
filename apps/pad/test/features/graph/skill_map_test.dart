@@ -54,10 +54,16 @@ void main() {
       reason: '图例和章节导航不占用画布高度',
     );
     final toolbar = find.byKey(const ValueKey('graph-filters'));
+    // 科目下拉排第一个，年级下拉跟在它后面同一行
     final firstControl = tester.getRect(
-      find.byKey(const ValueKey('graph-view-select')),
+      find.byKey(const ValueKey('subject-select')),
     );
     expect(firstControl.topLeft, filter.topLeft, reason: '筛选栏没有四周内边距');
+    final gradeControl = tester.getRect(
+      find.byKey(const ValueKey('graph-view-select')),
+    );
+    expect(gradeControl.left, greaterThan(firstControl.right));
+    expect(gradeControl.top, firstControl.top);
     expect(
       find.descendant(
         of: toolbar,

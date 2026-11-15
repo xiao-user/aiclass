@@ -34,7 +34,9 @@ class SkillSection extends ConsumerWidget {
                   style: context.textStyles.titleMedium,
                 ),
               ),
-              AiBadge(label: l10n.aiGeneratedLabel),
+              // 别的科目只有教材目录里的标题，没有 AI 写的说明
+              if (skills.any((s) => s.definition.isNotEmpty))
+                AiBadge(label: l10n.aiGeneratedLabel),
             ],
           ),
           const SizedBox(height: AppSpacing.s),
@@ -96,8 +98,10 @@ class _SkillCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(skill.name, style: context.textStyles.titleSmall),
-          const SizedBox(height: AppSpacing.xs),
-          Text(skill.definition, style: context.textStyles.bodyMedium),
+          if (skill.definition.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(skill.definition, style: context.textStyles.bodyMedium),
+          ],
           for (final note in notes) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(note, style: secondary),

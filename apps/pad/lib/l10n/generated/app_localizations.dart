@@ -1714,6 +1714,84 @@ abstract class AppLocalizations {
   /// **'化学'**
   String get subjectChemistry;
 
+  /// No description provided for @subjectBiology.
+  ///
+  /// In zh, this message translates to:
+  /// **'生物学'**
+  String get subjectBiology;
+
+  /// No description provided for @subjectHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'历史'**
+  String get subjectHistory;
+
+  /// No description provided for @subjectGeography.
+  ///
+  /// In zh, this message translates to:
+  /// **'地理'**
+  String get subjectGeography;
+
+  /// No description provided for @subjectMorality.
+  ///
+  /// In zh, this message translates to:
+  /// **'道德与法治'**
+  String get subjectMorality;
+
+  /// No description provided for @subjectSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'科目'**
+  String get subjectSelect;
+
+  /// No description provided for @practiceStartChapterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'从「{name}」开始'**
+  String practiceStartChapterTitle(String name);
+
+  /// No description provided for @practiceGeneratingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在出题'**
+  String get practiceGeneratingTitle;
+
+  /// No description provided for @practiceGeneratingFor.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 正在为「{name}」出题'**
+  String practiceGeneratingFor(String name);
+
+  /// No description provided for @practiceGeneratingProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'已出 {ready} / {need} 道'**
+  String practiceGeneratingProgress(int ready, int need);
+
+  /// No description provided for @practiceKpContents.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一章的目录'**
+  String get practiceKpContents;
+
+  /// No description provided for @practiceKpPracticeSkill.
+  ///
+  /// In zh, this message translates to:
+  /// **'练这个'**
+  String get practiceKpPracticeSkill;
+
+  /// No description provided for @practiceGenerateCap.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天出的题够多了，明天再来'**
+  String get practiceGenerateCap;
+
+  /// No description provided for @practiceGenerateUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'现在出不了题，过一会儿再试'**
+  String get practiceGenerateUnavailable;
+
   /// No description provided for @mistakesSubject.
   ///
   /// In zh, this message translates to:

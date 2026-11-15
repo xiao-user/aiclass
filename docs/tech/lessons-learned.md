@@ -89,3 +89,10 @@
 | pyBKT 1.4.3 | numpy 2 下拟合报 "setting an array element with a sequence"；它用多进程，脚本没有 `if __name__ == "__main__"` 守卫时子进程反复重跑整个脚本；进程池每次迭代都重开，很慢 | 单独的 numpy 1.26 环境；脚本加 main 守卫；`Model(parallel=False)`；不同 pandas 版本之间别传 pickle，用 CSV |
 | Python 输出重定向到文件 | `print` 按块缓冲，后台跑了 20 分钟日志还是空的，像卡住了 | `print(..., flush=True)` 或 `python -u` |
 | 测试里再建一个 `ProviderContainer` 模拟杀进程 | 旧容器里判分后的后台预取还在跑，它的请求记进新容器那一步的计数里，断言时有时无 | 建新容器前先 `await pumpEventQueue()` 等后台的跑完 |
+
+## 多科目接入（2026-11-15）
+
+- **页面在 `initState` 里不能同步用 `context`**：「正在出题」页在 `initState` 里直接取本地化和路由，widget 测试抓到（依赖还没建立）；要等第一帧（`addPostFrameCallback`）之后再开始问网关、起计时器。`await` 之后要用的路由（`GoRouter.of(context)`）在 `await` 之前取好
+- **共用的目录一扩大，先搜遍历它的测试**：知识点目录从只有数学变成九科以后，`graph_page_test` 里「遍历 `.all` 每个点」的循环把八科也算进去了，失败的是测试的假设，不是页面；扩大共用数据前先 `grep '\.all'`，按科目取（`ofSubject(Subject.math)`）
+- **新的资源文件要加进测试外壳的清缓存列表**：`app_harness` 每个测试前清 `rootBundle` 的缓存，只清列出来的路径；新加的 `subjects/<科目>.json` 不在列表里，上一个测试（已结束的假时钟）里建的 Future 会让下一个测试一直"加载中"
+- **给模型出的题用推题器，先看去重和"同一模板最多两道"**：推题器按题干前缀去重、一组里同一个 `family` 最多 2 道，都是为模板题设计的；模型出的题开头常常一样（「下列对……理解不正确的一项是」），照搬会把一组砍到一两道。模型题出题时已经去过重，`stem_key` 用题号、`family` 留空

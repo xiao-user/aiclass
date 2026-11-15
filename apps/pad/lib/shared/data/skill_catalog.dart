@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/skill.dart';
+import 'knowledge_catalog.dart';
 
-/// 内置的细分知识点目录（初中数学，人教版）：每个章级知识点下面更具体的知识点。
+/// 内置的细分知识点目录：每个章级知识点下面更具体的知识点。数学是教研整理的（人教版），
+/// 别的八科是教材目录里的课 / 节（docs/tech/multi-subject.md 第 6.1 节）。
 ///
-/// 随包发布，只读。数据文件的说明和约束见 docs/product/features/knowledge-graph.md 的"数据"一节。
+/// 随包发布，只读。数学数据文件的说明和约束见 docs/product/features/knowledge-graph.md 的"数据"一节。
 class SkillCatalog {
   SkillCatalog(Iterable<Skill> skills)
     : _all = List.unmodifiable(skills),
@@ -24,16 +26,23 @@ class SkillCatalog {
 
   static const assetPath = 'assets/data/skill_graph.json';
 
-  static SkillCatalog parse(String raw) {
+  static SkillCatalog parse(String raw) => SkillCatalog(parseSkills(raw));
+
+  /// 一个目录文件里的细则（数学的 skill_graph.json 和各科文件都是 `skills` 数组）。
+  static Iterable<Skill> parseSkills(String raw) {
     final json = jsonDecode(raw) as Map<String, dynamic>;
-    final skills = (json['skills'] as List<dynamic>)
-        .cast<Map<String, dynamic>>()
-        .map(Skill.fromJson);
-    return SkillCatalog(skills);
+    return (json['skills'] as List<dynamic>).cast<Map<String, dynamic>>().map(
+      Skill.fromJson,
+    );
   }
 
-  static Future<SkillCatalog> load(AssetBundle bundle) async =>
-      parse(await bundle.loadString(assetPath));
+  static Future<SkillCatalog> load(AssetBundle bundle) async => SkillCatalog([
+    ...parseSkills(await bundle.loadString(assetPath)),
+    for (final subject in KnowledgeCatalog.importedSubjects)
+      ...parseSkills(
+        await bundle.loadString(KnowledgeCatalog.subjectAssetPath(subject)),
+      ),
+  ]);
 
   List<Skill> get all => _all;
 

@@ -1,0 +1,279 @@
+{
+ "version": 1,
+ "subject": "chemistry",
+ "edition": "人教版",
+ "source": "国家中小学智慧教育平台·同步课程的教材章节目录（basic.smartedu.cn）",
+ "fetchedAt": "2026-11-14",
+ "note": "只有章节标题和层级，没有教研核对；一章 = 一个章级知识点，节 / 课 = 细则；practice 为 false 的条目只显示、不出题；同一科的章之间不写先后依赖（教材只给顺序）",
+ "books": [
+  {
+   "id": "9e0891e5-3e37-427b-9862-5d8956150f21",
+   "title": "新教材-初中化学人教版九年级上册",
+   "grade": "grade9",
+   "term": "a",
+   "edition": "new"
+  },
+  {
+   "id": "a58cd255-03b0-4b0b-88e5-2c0bedc3beda",
+   "title": "新教材-初中化学人教版九年级下册",
+   "grade": "grade9",
+   "term": "b",
+   "edition": "new"
+  }
+ ],
+ "points": [
+  {
+   "id": "ch9a-1",
+   "name": "走进化学世界",
+   "grade": "grade9",
+   "chapter": "九上 第一单元 走进化学世界",
+   "subject": "chemistry"
+  },
+  {
+   "id": "ch9a-2",
+   "name": "空气和氧气",
+   "grade": "grade9",
+   "chapter": "九上 第二单元 空气和氧气",
+   "subject": "chemistry"
+  },
+  {
+   "id": "ch9a-3",
+   "name": "物质构成的奥秘",
+   "grade": "grade9",
+   "chapter": "九上 第三单元 物质构成的奥秘",
+   "subject": "chemistry"
+  },
+  {
+   "id": "ch9a-4",
+   "name": "自然界的水",
+   "grade": "grade9",
+   "chapter": "九上 第四单元 自然界的水",
+   "subject": "chemistry"
+  },
+  {
+   "id": "ch9a-5",
+   "name": "化学反应的定量关系",
+   "grade": "grade9",
+   "chapter": "九上 第五单元 化学反应的定量关系",
+   "subject": "chemistry"
+  },
+  {
+   "id": "ch9a-6",
+   "name": "碳和碳的氧化物",
+   "grade": "grade9",
+   "chapter": "九上 第六单元 碳和碳的氧化物",
+   "subject": "chemistry"
+  },
+  {
+   "id": "ch9a-7",
+   "name": "能源的合理利用与开发",
+   "grade": "grade9",
+   "chapter": "九上 第七单元 能源的合理利用与开发",
+   "subject": "chemistry"
+  },
+  {
+   "id": "ch9b-1",
+   "name": "金属和金属材料",
+   "grade": "grade9",
+   "chapter": "九下 第八单元 金属和金属材料",
+   "subject": "chemistry"
+  },
+  {
+   "id": "ch9b-2",
+   "name": "溶液",
+   "grade": "grade9",
+   "chapter": "九下 第九单元 溶液",
+   "subject": "chemistry"
+  },
+  {
+   "id": "ch9b-3",
+   "name": "常见的酸、碱、盐",
+   "grade": "grade9",
+   "chapter": "九下 第十单元 常见的酸、碱、盐",
+   "subject": "chemistry"
+  },
+  {
+   "id": "ch9b-4",
+   "name": "化学与社会",
+   "grade": "grade9",
+   "chapter": "九下 第十一单元 化学与社会",
+   "subject": "chemistry"
+  }
+ ],
+ "skills": [
+  {
+   "id": "ch9a-1.1",
+   "kp": "ch9a-1",
+   "name": "物质的变化和性质",
+   "practice": true
+  },
+  {
+   "id": "ch9a-1.2",
+   "kp": "ch9a-1",
+   "name": "化学实验与科学探究",
+   "practice": true
+  },
+  {
+   "id": "ch9a-2.1",
+   "kp": "ch9a-2",
+   "name": "我们周围的空气",
+   "practice": true
+  },
+  {
+   "id": "ch9a-2.2",
+   "kp": "ch9a-2",
+   "name": "氧气",
+   "practice": true
+  },
+  {
+   "id": "ch9a-2.3",
+   "kp": "ch9a-2",
+   "name": "制取氧气",
+   "practice": true
+  },
+  {
+   "id": "ch9a-3.1",
+   "kp": "ch9a-3",
+   "name": "分子和原子",
+   "practice": true
+  },
+  {
+   "id": "ch9a-3.2",
+   "kp": "ch9a-3",
+   "name": "原子结构",
+   "practice": true
+  },
+  {
+   "id": "ch9a-3.3",
+   "kp": "ch9a-3",
+   "name": "元素",
+   "practice": true
+  },
+  {
+   "id": "ch9a-4.1",
+   "kp": "ch9a-4",
+   "name": "水资源及其利用",
+   "practice": true
+  },
+  {
+   "id": "ch9a-4.2",
+   "kp": "ch9a-4",
+   "name": "水的组成",
+   "practice": true
+  },
+  {
+   "id": "ch9a-4.3",
+   "kp": "ch9a-4",
+   "name": "物质组成的表示",
+   "practice": true
+  },
+  {
+   "id": "ch9a-5.1",
+   "kp": "ch9a-5",
+   "name": "质量守恒定律",
+   "practice": true
+  },
+  {
+   "id": "ch9a-5.2",
+   "kp": "ch9a-5",
+   "name": "化学方程式",
+   "practice": true
+  },
+  {
+   "id": "ch9a-6.1",
+   "kp": "ch9a-6",
+   "name": "碳单质的多样性",
+   "practice": true
+  },
+  {
+   "id": "ch9a-6.2",
+   "kp": "ch9a-6",
+   "name": "碳的氧化物",
+   "practice": true
+  },
+  {
+   "id": "ch9a-6.3",
+   "kp": "ch9a-6",
+   "name": "二氧化碳的实验室制取",
+   "practice": true
+  },
+  {
+   "id": "ch9a-7.1",
+   "kp": "ch9a-7",
+   "name": "燃料的燃烧",
+   "practice": true
+  },
+  {
+   "id": "ch9a-7.2",
+   "kp": "ch9a-7",
+   "name": "化石能源的合理利用",
+   "practice": true
+  },
+  {
+   "id": "ch9b-1.1",
+   "kp": "ch9b-1",
+   "name": "金属材料",
+   "practice": true
+  },
+  {
+   "id": "ch9b-1.2",
+   "kp": "ch9b-1",
+   "name": "金属的化学性质",
+   "practice": true
+  },
+  {
+   "id": "ch9b-1.3",
+   "kp": "ch9b-1",
+   "name": "金属资源的利用和保护",
+   "practice": true
+  },
+  {
+   "id": "ch9b-2.1",
+   "kp": "ch9b-2",
+   "name": "溶液及其应用",
+   "practice": true
+  },
+  {
+   "id": "ch9b-2.2",
+   "kp": "ch9b-2",
+   "name": "溶解度",
+   "practice": true
+  },
+  {
+   "id": "ch9b-2.3",
+   "kp": "ch9b-2",
+   "name": "溶质的质量分数",
+   "practice": true
+  },
+  {
+   "id": "ch9b-3.1",
+   "kp": "ch9b-3",
+   "name": "溶液的酸碱性",
+   "practice": true
+  },
+  {
+   "id": "ch9b-3.2",
+   "kp": "ch9b-3",
+   "name": "常见的酸和碱",
+   "practice": true
+  },
+  {
+   "id": "ch9b-3.3",
+   "kp": "ch9b-3",
+   "name": "常见的盐",
+   "practice": true
+  },
+  {
+   "id": "ch9b-4.1",
+   "kp": "ch9b-4",
+   "name": "化学与人体健康",
+   "practice": true
+  },
+  {
+   "id": "ch9b-4.2",
+   "kp": "ch9b-4",
+   "name": "化学与可持续发展",
+   "practice": true
+  }
+ ]
+}

@@ -42,6 +42,13 @@ abstract final class AppRoutes {
   static String practiceKp(String id) => '/practice/kp/$id';
   static const practiceTextbook = '/practice/textbook';
 
+  /// 「正在出题」（数学之外的科目，题不够一组时）：练 [kp] 这一章，或者其中的细则 [skill]。
+  static const practiceGeneratingPath = '/practice/generating';
+  static String practiceGenerating(String kp, {String? skill}) => Uri(
+    path: practiceGeneratingPath,
+    queryParameters: {'kp': kp, 'skill': ?skill},
+  ).toString();
+
   /// 错题复习的一轮（全屏）；复习概览在练习页的「错题复习」标签里。
   static const reviewSession = '/practice/review-session';
 

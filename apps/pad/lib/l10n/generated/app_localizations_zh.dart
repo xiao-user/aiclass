@@ -865,6 +865,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subjectChemistry => '化学';
 
   @override
+  String get subjectBiology => '生物学';
+
+  @override
+  String get subjectHistory => '历史';
+
+  @override
+  String get subjectGeography => '地理';
+
+  @override
+  String get subjectMorality => '道德与法治';
+
+  @override
+  String get subjectSelect => '科目';
+
+  @override
+  String practiceStartChapterTitle(String name) {
+    return '从「$name」开始';
+  }
+
+  @override
+  String get practiceGeneratingTitle => '正在出题';
+
+  @override
+  String practiceGeneratingFor(String name) {
+    return 'AI 正在为「$name」出题';
+  }
+
+  @override
+  String practiceGeneratingProgress(int ready, int need) {
+    return '已出 $ready / $need 道';
+  }
+
+  @override
+  String get practiceKpContents => '这一章的目录';
+
+  @override
+  String get practiceKpPracticeSkill => '练这个';
+
+  @override
+  String get practiceGenerateCap => '今天出的题够多了，明天再来';
+
+  @override
+  String get practiceGenerateUnavailable => '现在出不了题，过一会儿再试';
+
+  @override
   String get mistakesSubject => '科目';
 
   @override
