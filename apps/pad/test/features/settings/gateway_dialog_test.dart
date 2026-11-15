@@ -96,6 +96,27 @@ void main() {
     expect(endpoint.token, 'tok-1');
   });
 
+  testWidgets('横屏点地址框弹出键盘：输入框不丢焦点，键盘不会刚升起就被收回', (tester) async {
+    // iPad Air 横屏，系统键盘约 400 高：弹窗可用高度变小，会换成整体滚动的排法
+    tester.view.physicalSize = const Size(1180, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _open(tester, (_, _) async => const GatewayReachable());
+
+    await tester.tap(_field(0));
+    await tester.pump();
+    final field = tester.state<EditableTextState>(_field(0));
+    expect(field.widget.focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    await tester.pumpAndSettle();
+
+    expect(tester.state<EditableTextState>(_field(0)), same(field));
+    expect(field.widget.focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
   testWidgets('令牌不对、连不上时给出明确的提示', (tester) async {
     var result = const GatewayUnauthorized() as GatewayCheck;
     await _open(tester, (url, token) async => result);

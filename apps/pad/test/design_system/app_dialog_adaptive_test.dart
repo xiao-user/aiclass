@@ -192,6 +192,83 @@ void main() {
     expect(find.byType(AppDialog), findsNothing);
   });
 
+  testWidgets('点输入框后键盘升起又收起：两种排法来回切换，输入框不重建、焦点和键盘都在', (tester) async {
+    // iPad 横屏 + 三个按钮的表单弹窗：键盘升起后剩余高度不够，换成整体滚动
+    tester.view.physicalSize = const Size(1180, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      designApp(
+        Builder(
+          builder: (context) => Center(
+            child: AppButton.primary(
+              label: '设置',
+              onPressed: () => showAppDialog<void>(
+                context: context,
+                builder: (dialog) => AppDialog(
+                  title: '网关地址与令牌',
+                  maxWidth: AppSizes.dialogWide,
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppTextField(controller: controller, label: '网关地址'),
+                      const SizedBox(height: AppSpacing.l),
+                      const AppTextField(label: '访问令牌', helper: '开了令牌校验时必填'),
+                    ],
+                  ),
+                  actions: [
+                    AppButton.text(label: '恢复默认', onPressed: () {}),
+                    AppButton.outline(label: '测试连接', onPressed: () {}),
+                    AppButton.primary(
+                      label: '保存',
+                      onPressed: () => Navigator.pop(dialog),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    final input = find.byType(EditableText).first;
+    bool scrollsWithButtons() => find
+        .ancestor(
+          of: find.byType(AppDialogActions),
+          matching: find.byType(SingleChildScrollView),
+        )
+        .evaluate()
+        .isNotEmpty;
+    expect(scrollsWithButtons(), isFalse);
+
+    await tester.tap(input);
+    await tester.pump();
+    await tester.enterText(input, 'http://home.local:8787');
+    final field = tester.state<EditableTextState>(input);
+    expect(field.widget.focusNode.hasFocus, isTrue);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    await tester.pumpAndSettle();
+    expect(scrollsWithButtons(), isTrue);
+    expect(tester.state<EditableTextState>(input), same(field));
+    expect(field.widget.focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(tester.getRect(input).bottom, lessThanOrEqualTo(820 - 400));
+
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(scrollsWithButtons(), isFalse);
+    expect(tester.state<EditableTextState>(input), same(field));
+    expect(field.widget.focusNode.hasFocus, isTrue);
+    expect(controller.text, 'http://home.local:8787');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('暗色主题与可选顶部槽位，装饰不进入读屏内容', (tester) async {
     await _fonts(tester);
     await tester.pumpWidget(

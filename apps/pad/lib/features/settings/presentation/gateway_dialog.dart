@@ -79,7 +79,7 @@ class _GatewayDialogState extends ConsumerState<GatewayDialog> {
           AppTextField(
             controller: _url,
             label: l10n.devGatewayAddress,
-            hint: 'http://192.168.2.105:8787',
+            hint: 'http://hongsegeming.local:8787',
             keyboardType: TextInputType.url,
           ),
           const SizedBox(height: AppSpacing.l),

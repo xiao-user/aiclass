@@ -1,7 +1,8 @@
 """别的科目没题时按需出题（docs/tech/multi-subject.md 6.3）：进度怎么答、出题 → 程序检查 → 3 遍独立求解 →
-收进题池马上能推；丢题的各层、冷却、去重、每天的上限和重启后重新数；别的科目不摸底；接口；求解档位回退；
-别的科目的提示。只用脚本假模型，不调真实模型。"""
+收进题池马上能推；丢题的各层、冷却、去重、做题的模型限流（排队、重试、不算丢题）、每天的上限和重启后重新数；
+别的科目不摸底；接口；求解档位回退；别的科目的提示。只用脚本假模型，不调真实模型。"""
 
+import asyncio
 import json
 import random
 
@@ -95,8 +96,9 @@ def said(letter):
 DOWN = ScriptedReply(fail=ModelUnavailableError("down"))
 
 
-def make(settings, writes=(), answers=(), *, daily=200, now=None, tiers=None):
-    """按需出题器 + 只有别的科目的练习服务（题库是空的）；题池和出题记录从数据目录读（模拟重启）。"""
+def make(settings, writes=(), answers=(), *, daily=200, now=None, tiers=None, naps=None):
+    """按需出题器 + 只有别的科目的练习服务（题库是空的）；题池和出题记录从数据目录读（模拟重启）。
+    重试前的等待不真等，等了多久记进 naps。"""
     catalogs = load_subject_catalogs(settings.content_dir)
     records = load_pool(settings.data_dir / RUNTIME_POOL_FILE)
     practice = PracticeService(
@@ -111,6 +113,11 @@ def make(settings, writes=(), answers=(), *, daily=200, now=None, tiers=None):
         {Tier.reasoning: [writer], Tier.solve: [solver]} if tiers is None else tiers
     )
     kwargs = {"now": now} if now is not None else {}
+
+    async def nap(seconds):
+        if naps is not None:
+            naps.append(seconds)
+
     generator = ItemGenerator(
         Harness(router, ToolRegistry(MATH_TOOLS)),
         practice,
@@ -120,6 +127,7 @@ def make(settings, writes=(), answers=(), *, daily=200, now=None, tiers=None):
         records=records,
         daily=daily,
         rng=random.Random(0),
+        sleep=nap,
         **kwargs,
     )
     return generator, practice, writer, solver
@@ -385,6 +393,99 @@ async def test_duplicates_are_dropped_before_and_after_solving(settings, clock, 
     assert solver.requests == []
     last = log_rows(settings)[-1]
     assert (last["result"], last["layer"]) == ("rejected", "dedupe")
+
+
+# ---------------------------------------------------------------- 做题的模型限流
+
+
+class Counting(ScriptedModel):
+    """记同时有几个调用在做：每个调用回答前先让出几次事件循环，好让别的调用插进来。"""
+
+    def __init__(self, replies, name):
+        super().__init__(replies, name=name)
+        self.running = self.peak = 0
+
+    async def stream(self, request):
+        self.running += 1
+        self.peak = max(self.peak, self.running)
+        try:
+            for _ in range(3):
+                await asyncio.sleep(0)
+            async for chunk in super().stream(request):
+                yield chunk
+        finally:
+            self.running -= 1
+
+
+async def test_solving_is_paced_across_lessons_generating_at_once(settings, monkeypatch):
+    # 2026-11-15：一批 3 道的 9 个求解同时发出，被智谱限流（429 / 1302）。现在一章几课一起出，
+    # 整个网关同时在做的求解也不超过 SOLVE_CALLS 个；一道题的 3 遍一起做
+    monkeypatch.setattr(ondemand, "ATTEMPTS", 3)
+    reworded = [item("读课文后回答：" + q[0], q[1], q[2]) for q in SPRING[:3]]
+    writer = ScriptedModel(
+        [
+            written(*(item(*q) for q in SPRING[:3])),
+            written(*(item(*q) for q in SPRING[3:])),
+            written(*reworded),
+            DOWN,
+        ],
+        name="scripted:write",
+    )
+    solver = Counting([said("B")] * 27, name="scripted:solve")
+    generator, practice, *_ = make(settings, tiers={Tier.reasoning: [writer], Tier.solve: [solver]})
+    generator.status(ask(skill=None))
+    await generator.drain()
+    assert len(solver.requests) == 27
+    assert solver.peak == ondemand.SOLVE_CALLS
+    assert practice.unseen(Subject.chinese, "cn7a-1", None, frozenset()) == 9
+
+
+async def test_a_rate_limited_solve_is_retried_and_the_item_still_counts(settings, monkeypatch):
+    # 被限流的那一遍隔一会儿重做，不当成"没做对"把题丢掉
+    monkeypatch.setattr(ondemand, "ATTEMPTS", 3)
+    naps = []
+    generator, practice, _, solver = make(
+        settings,
+        writes=[written(*(item(*q) for q in SPRING[:3]))],
+        answers=[DOWN, DOWN] + [said("B")] * 9,
+        naps=naps,
+    )
+    generator.status(ask())
+    await generator.drain()
+    assert len(solver.requests) == 11
+    assert len(naps) == 2 and set(naps) <= set(ondemand.RETRY_DELAYS)
+    assert [r["result"] for r in log_rows(settings)] == ["accepted"] * 3
+    assert practice.unseen(Subject.chinese, "cn7a-1", "cn7a-1.1", frozenset()) == 3
+    records = load_pool(settings.data_dir / RUNTIME_POOL_FILE)
+    assert {(r.verification.solver_agree, r.verification.solver_runs) for r in records} == {(3, 3)}
+
+
+async def test_a_solver_that_stays_down_is_an_error_not_a_dropped_item(settings, clock):
+    # 重试过了还是不可用：这几道记出错（不是题的问题），这一课这次停下、不再写，一道没收下就歇一会儿
+    naps = []
+    generator, practice, writer, solver = make(
+        settings,
+        writes=[written(*(item(*q) for q in SPRING[:3])), written(*(item(*q) for q in SPRING[3:]))],
+        answers=[DOWN] * 27,
+        now=clock,
+        naps=naps,
+    )
+    generator.status(ask())
+    await generator.drain()
+    assert len(writer.requests) == 1, "做题的模型不可用：别再写了"
+    assert len(solver.requests) == 27
+    assert sorted(naps) == sorted(ondemand.RETRY_DELAYS * 9)
+    rows = log_rows(settings)
+    assert [(r["result"], r["layer"], r["reasons"]) for r in rows] == [
+        ("error", "solver", ["做题的模型暂时不可用"])
+    ] * 3
+    assert not any("answers" in r for r in rows)
+    assert practice.unseen(Subject.chinese, "cn7a-1", "cn7a-1.1", frozenset()) == 0
+    assert generator.stats() == {"accepted_today": 0, "attempts_today": 3, "pending": 0}
+    cooling = generator.status(ask())
+    assert (cooling.state, cooling.reason) == ("unavailable", "model")
+    restarted, *_ = make(settings, now=clock)
+    assert restarted.stats()["attempts_today"] == 3
 
 
 # ---------------------------------------------------------------- 排队和每天的上限

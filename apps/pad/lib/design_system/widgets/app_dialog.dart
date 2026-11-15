@@ -130,41 +130,68 @@ class AppDialogPanel extends StatelessWidget {
                   )),
         child: AppSurfaceScope(
           level: AppSurfaceLevel.block,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final buttons = AppDialogActions(children: actions);
-              if (constraints.maxHeight <
-                  context.scaled(AppSizes.buttonMedium + AppSpacing.xl) *
-                      (actions.length + 1)) {
-                return SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      readings,
-                      if (actions.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.xl),
-                        buttons,
-                      ],
-                    ],
-                  ),
-                );
-              }
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Flexible(child: SingleChildScrollView(child: readings)),
-                  if (actions.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xl),
-                    buttons,
-                  ],
-                ],
-              );
-            },
-          ),
+          child: _DialogBody(readings: readings, actions: actions),
         ),
       ),
+    );
+  }
+}
+
+/// 正文 + 按钮行。高度够时按钮固定在底部、只有正文滚动；不够时（极矮窗口、
+/// 字号放大、iPad 横屏弹出软键盘）正文和按钮一起滚动。
+///
+/// 两种排法的树形状不同。正文挂同一个 [GlobalKey]，换排法时整块搬过去而不是重建：
+/// 否则点输入框后键盘一升起、可用高度变小就换排法，输入框被重建、丢了焦点，
+/// 键盘随即收回（2026-11-15 网关地址弹窗）。
+class _DialogBody extends StatefulWidget {
+  const _DialogBody({required this.readings, required this.actions});
+
+  final Widget readings;
+  final List<Widget> actions;
+
+  @override
+  State<_DialogBody> createState() => _DialogBodyState();
+}
+
+class _DialogBodyState extends State<_DialogBody> {
+  final _readings = GlobalKey(debugLabel: 'app-dialog-readings');
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = widget.actions;
+    final readings = KeyedSubtree(key: _readings, child: widget.readings);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final buttons = AppDialogActions(children: actions);
+        if (constraints.maxHeight <
+            context.scaled(AppSizes.buttonMedium + AppSpacing.xl) *
+                (actions.length + 1)) {
+          return SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                readings,
+                if (actions.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  buttons,
+                ],
+              ],
+            ),
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(child: SingleChildScrollView(child: readings)),
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xl),
+              buttons,
+            ],
+          ],
+        );
+      },
     );
   }
 }

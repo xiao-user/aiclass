@@ -479,6 +479,12 @@ cd services/ai-gateway && make docker-build   # 构建部署镜像，见 deploym
 
 客户端连接本地网关：`make run-remote API_BASE_URL=http://localhost:8787`（在 `apps/pad` 下）。
 
+真机连这台 Mac 上的网关（2026-11-15 定）：用 Mac 现在的局域网名字（Bonjour 本地主机名，系统设置 → 通用 → 共享 → 本地主机名）`hongsegeming`，iPad 连 `http://hongsegeming.local:8787`，换 Wi-Fi、IP 变了都不用重新打包。这个名字别改：改了就要同时改打包地址和平板上存的地址。
+
+- 打包时写进去：`flutter build ios --release --dart-define=APP_ENV=dev --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=http://hongsegeming.local:8787`
+- 已经装好的包在「我的」→ 开发者选项 → 网关地址与令牌里改。那里存过的地址在钥匙串里，重装也不会清，会盖住包里的默认地址：存过旧 IP 的，点「恢复默认」或者直接存新地址
+- 网关保持监听 `0.0.0.0`（只有 IPv4，只在局域网里）。这台 Mac 有运营商下发的公网 IPv6，开发模式又不校验令牌，改成 `::` 可能把网关露到公网上。客户端（Dart）解析名字时先连 IPv4，用不着 IPv6
+
 测试分三层：
 
 | 层 | 内容 |

@@ -2,7 +2,8 @@
 
 一道题这样来：模型写（技能 `practice.item_write`，reasoning 档，一次写几道）→ 程序查结构、审核词表、去重 →
 另一个更强的模型独立做 3 遍（`practice.item_answer`，solve 档，只看题干和选项）都和答案对上 → 再去一次重 →
-收进题池（DATA_DIR/practice/generated.jsonl），马上能推。学生拿到的只有全部通过的题。
+收进题池（DATA_DIR/practice/generated.jsonl），马上能推。学生拿到的只有全部通过的题。整个网关同时最多
+SOLVE_CALLS 个求解调用；做题的模型不可用（限流、超时）先退避重试，还不行记 error、这个细则停下，不算题没过。
 
 排队：`status` 看一章（或一个细则）没做过的题够不够；每个能出题的细则不到 TARGET 道就排进队列（排过的不重复排），
 同时最多 CONCURRENCY 个细则在出，一个细则一次最多写 ATTEMPTS 道。每天最多收 daily 道、写 2 × daily 道
@@ -17,7 +18,7 @@ import json
 import logging
 import random
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -53,6 +54,10 @@ CONCURRENCY = 3  # 同时最多几个细则在出
 ATTEMPTS = 12  # 一个细则一次最多写几道
 BATCH = 3  # 一次出题写几道
 SOLVER_RUNS = 3  # 独立做几遍：都要和答案一样
+# 整个网关同时最多几个求解调用：一道题的 3 遍一起做，别的题排队。2026-11-15 一批 3 道的 9 个求解同时发出，
+# 被智谱拒过几次（429 / 1302「已达到速率限制」）；求解只回一个字母（P50 1.2 秒），排队只多几秒
+SOLVE_CALLS = 3
+RETRY_DELAYS = (2.0, 5.0)  # 求解时模型不可用：隔这么久各重试一次（等的时候不占名额）
 COOLDOWN = timedelta(minutes=30)  # 一个细则一道也没出成：歇这么久再排
 GENERATE_LOG_FILE = Path("practice") / "generate_log.jsonl"  # 出题记录，相对于 settings.data_dir
 
@@ -227,6 +232,16 @@ def answer_key(answer: str) -> str | None:
     return None
 
 
+def _unavailable(error: BaseException) -> bool:
+    """模型不可用（限流、超时、出不来第一个字；技能会把它包成 SkillError）：等一等可能就好，不是题的问题。"""
+    cause: BaseException | None = error
+    while cause is not None:
+        if isinstance(cause, ModelUnavailableError | TimeoutError):
+            return True
+        cause = cause.__cause__
+    return False
+
+
 def _compact(text: str) -> str:
     return _PUNCTUATION.sub("", text).lower()
 
@@ -308,6 +323,7 @@ class ItemGenerator:
         daily: int = 200,
         now: Callable[[], datetime] = datetime.now,
         rng: random.Random | None = None,
+        sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
     ) -> None:
         self._harness = harness
         self._practice = practice
@@ -316,6 +332,7 @@ class ItemGenerator:
         self._daily = max(0, daily)
         self._now = now
         self._rng = rng or random.Random()
+        self._sleep = sleep
         self._catalogs: dict[Subject, SubjectCatalog] = {}
         self._points: dict[str, tuple[Subject, KnowledgePoint]] = {}
         self._skills: dict[str, SubjectSkill] = {}
@@ -343,6 +360,7 @@ class ItemGenerator:
         self._cooldown: dict[str, datetime] = {}
         self._tasks: set[asyncio.Task[None]] = set()
         self._semaphore = asyncio.Semaphore(CONCURRENCY)
+        self._solving = asyncio.Semaphore(SOLVE_CALLS)
         self._day = self._now().date()
         self._accepted = sum(
             1
@@ -459,10 +477,10 @@ class ItemGenerator:
                     )
                     tried += count
                     self._attempts += count
-                    got = await self._batch(job, count)
-                    if got is None:  # 没有能用的模型：这次别再试了
-                        break
+                    got, stop = await self._batch(job, count)
                     accepted += got
+                    if stop:  # 出题或做题的模型不可用：这次别再试了
+                        break
         except Exception:  # 后台任务出什么岔子都不能拖垮网关
             log.exception("generating for %s failed", job.skill)
         finally:
@@ -472,8 +490,8 @@ class ItemGenerator:
 
     # ---- 出一批、查一道
 
-    async def _batch(self, job: _Job, count: int) -> int | None:
-        """写 count 道、逐道核验；返回收了几道（模型不可用是 None）。"""
+    async def _batch(self, job: _Job, count: int) -> tuple[int, bool]:
+        """写 count 道、逐道核验；返回收了几道、要不要停下（出题或做题的模型不可用）。"""
         subject, point = self._points[job.kp]
         catalog = self._catalogs[subject]
         skill = self._skills[job.skill]
@@ -497,10 +515,7 @@ class ItemGenerator:
             written = await self._harness.run(WRITE_SKILL, data)
         except (SkillError, ModelUnavailableError, TimeoutError) as error:
             self._record(job, "error", count=count, reasons=[str(error)[:160]])
-            unavailable = isinstance(error, ModelUnavailableError) or isinstance(
-                error.__cause__, ModelUnavailableError
-            )
-            return None if unavailable else 0
+            return 0, _unavailable(error)
         items = written.items[:count]
         if len(items) < count:
             self._record(
@@ -509,11 +524,12 @@ class ItemGenerator:
         results = await asyncio.gather(
             *(self._check(job, point, item, plan[i][0]) for i, item in enumerate(items))
         )
-        return sum(results)
+        return sum(r for r in results if r), None in results
 
     async def _check(
         self, job: _Job, point: KnowledgePoint, item: WrittenItem, planned: int
-    ) -> int:
+    ) -> int | None:
+        """查一道：收下是 1，丢掉是 0，做题的模型不可用（没查完）是 None。"""
         draft = Draft(
             stem=item.stem.strip(),
             options=tuple(o.strip() for o in item.options),
@@ -530,7 +546,13 @@ class ItemGenerator:
             if problems:
                 self._record(job, "rejected", layer=layer, reasons=problems, stem=draft.stem[:80])
                 return 0
-        answers, models = await self._solve(job, point, draft)
+        solved = await self._solve(job, point, draft)
+        if solved is None:  # 不是题的问题：记出错，不算丢掉
+            self._record(
+                job, "error", layer="solver", reasons=["做题的模型暂时不可用"], stem=draft.stem[:80]
+            )
+            return None
+        answers, models = solved
         agree = sum(1 for a in answers if a == draft.key)
         if agree != SOLVER_RUNS:
             self._record(
@@ -556,8 +578,9 @@ class ItemGenerator:
 
     async def _solve(
         self, job: _Job, point: KnowledgePoint, draft: Draft
-    ) -> tuple[list[str | None], list[str]]:
-        """独立做 SOLVER_RUNS 遍（并发），只给题干和选项。返回每遍的答案（出岔子是 None）和用到的模型。"""
+    ) -> tuple[list[str | None], list[str]] | None:
+        """独立做 SOLVER_RUNS 遍，只给题干和选项。返回每遍的答案（没选出字母、输出不合格是 None）和用到的
+        模型；有一遍重试过了模型还是不可用，返回 None。"""
         subject = self._points[job.kp][0]
         data = AnswerInput(
             subject=SUBJECT_NAMES.get(subject, subject.value),
@@ -566,17 +589,29 @@ class ItemGenerator:
             options=draft.options,
         )
 
-        async def once() -> tuple[str | None, list[str]]:
-            trace = Trace(ANSWER_SKILL.name)
-            try:
-                result = await self._harness.run(ANSWER_SKILL, data, trace=trace)
-            except (SkillError, ModelUnavailableError, TimeoutError):
-                return None, []
-            return answer_key(result.answer), [s.name for s in trace.spans if s.kind == "model"]
+        async def once() -> tuple[str | None, list[str]] | None:
+            delays = iter(RETRY_DELAYS)
+            while True:
+                trace = Trace(ANSWER_SKILL.name)
+                try:
+                    async with self._solving:
+                        result = await self._harness.run(ANSWER_SKILL, data, trace=trace)
+                except (SkillError, ModelUnavailableError, TimeoutError) as error:
+                    if not _unavailable(error):
+                        return None, []  # 输出不合格这类：算这一遍没做出来
+                    delay = next(delays, None)
+                    if delay is None:
+                        return None
+                    await self._sleep(delay)
+                    continue
+                return answer_key(result.answer), [s.name for s in trace.spans if s.kind == "model"]
 
         results = await asyncio.gather(*(once() for _ in range(SOLVER_RUNS)))
-        models = sorted({name for _, names in results for name in names})
-        return [answer for answer, _ in results], models
+        done = [r for r in results if r is not None]
+        if len(done) < len(results):
+            return None
+        models = sorted({name for _, names in done for name in names})
+        return [answer for answer, _ in done], models
 
     def _duplicate(self, skill: str, draft: Draft) -> list[str]:
         if dedupe_key(draft.stem, draft.options) in self._keys.get(skill, set()):
