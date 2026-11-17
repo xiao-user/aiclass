@@ -16,7 +16,11 @@ class RecommendQuery {
     this.skill,
     this.size,
     this.seed = 0,
+    this.wrong = const [],
   });
+
+  /// 请求里最多带几道错题（网关的上限）。
+  static const maxWrong = 30;
 
   final Grade grade;
 
@@ -37,6 +41,10 @@ class RecommendQuery {
   /// 「换一组」时加一，得到不同的一组。
   final int seed;
 
+  /// 别的科目：最近在这一科做错、之后还没做对的题（新的在前）。网关先推照着它们出的题
+  /// （ai-protocol.md 4.11「跟着错题推」）；数学不带。
+  final List<String> wrong;
+
   Map<String, dynamic> toJson() => {
     if (subject != Subject.math) 'subject': subject.name,
     'grade': grade.name,
@@ -50,6 +58,8 @@ class RecommendQuery {
     'skill': ?skill,
     'size': ?size,
     'seed': seed,
+    if (subject != Subject.math && wrong.isNotEmpty)
+      'wrong': wrong.take(maxWrong).toList(),
   };
 
   /// 从当前学情创建请求：只带 [subject] 这一科的学情和到期复习。
@@ -62,6 +72,7 @@ class RecommendQuery {
     String? skill,
     int? size,
     int seed = 0,
+    List<String> wrong = const [],
   }) => RecommendQuery(
     grade: snapshot.grade,
     subject: subject,
@@ -73,6 +84,7 @@ class RecommendQuery {
     skill: skill,
     size: size,
     seed: seed,
+    wrong: wrong,
   );
 }
 
@@ -85,7 +97,30 @@ class GenerateQuery {
     required this.kp,
     this.skill,
     this.seen = const {},
+    this.wrong = const [],
+    this.mastery = const [],
   });
+
+  /// 从当前学情创建请求：带上这一章的掌握度（网关按它定出题的难度）。
+  factory GenerateQuery.from(
+    LearningSnapshot snapshot, {
+    required Subject subject,
+    required String kp,
+    String? skill,
+    Set<String> seen = const {},
+    List<String> wrong = const [],
+  }) {
+    final mastery = snapshot.mastery[kp];
+    return GenerateQuery(
+      subject: subject,
+      grade: snapshot.grade,
+      kp: kp,
+      skill: skill,
+      seen: seen,
+      wrong: wrong,
+      mastery: [if (mastery != null && mastery.hasEvidence) mastery],
+    );
+  }
 
   /// 请求里最多带几道做过的题（网关的上限）。
   static const maxSeen = 500;
@@ -98,12 +133,24 @@ class GenerateQuery {
   final String? skill;
   final Set<String> seen;
 
+  /// 最近在这一科做错、之后还没做对的题（新的在前）：网关照着它们出新题
+  /// （ai-protocol.md 4.11「跟着错题出」）。
+  final List<String> wrong;
+
+  /// 这一章的掌握度（有作答证据才带）：网关按它定出题的难度。
+  final List<KpMastery> mastery;
+
   Map<String, dynamic> toJson() => {
     'subject': subject.name,
     'grade': grade.name,
     'kp': kp,
     'skill': ?skill,
     'seen': seen.take(maxSeen).toList(),
+    if (wrong.isNotEmpty) 'wrong': wrong.take(RecommendQuery.maxWrong).toList(),
+    if (mastery.isNotEmpty)
+      'mastery': [
+        for (final m in mastery) {'kp': m.kpId, 'theta': m.theta, 'n': m.n},
+      ],
   };
 }
 
@@ -119,6 +166,7 @@ class GenerateStatus {
     this.ready = 0,
     this.need = 3,
     this.reason,
+    this.focus = const [],
   });
 
   factory GenerateStatus.fromJson(Map<String, dynamic> json) => GenerateStatus(
@@ -128,12 +176,18 @@ class GenerateStatus {
     ready: (json['ready'] as num?)?.toInt() ?? 0,
     need: (json['need'] as num?)?.toInt() ?? 3,
     reason: GenerateBlocker.values.asNameMap()[json['reason']],
+    focus: [
+      for (final id in (json['focus'] as List?) ?? const []) id as String,
+    ],
   );
 
   final GenerateState state;
   final int ready;
   final int need;
   final GenerateBlocker? reason;
+
+  /// 这次照着出的错题（最多 3 道，题号）：「正在出题」页列出它们。
+  final List<String> focus;
 
   /// 够开始一组了（网关可能还在补后面的题）。
   bool get enough => ready >= need;

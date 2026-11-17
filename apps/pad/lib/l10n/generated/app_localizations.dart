@@ -1750,23 +1750,35 @@ abstract class AppLocalizations {
   /// **'从「{name}」开始'**
   String practiceStartChapterTitle(String name);
 
-  /// No description provided for @practiceGeneratingTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在出题'**
-  String get practiceGeneratingTitle;
-
   /// No description provided for @practiceGeneratingFor.
   ///
   /// In zh, this message translates to:
   /// **'AI 正在为「{name}」出题'**
   String practiceGeneratingFor(String name);
 
-  /// No description provided for @practiceGeneratingProgress.
+  /// No description provided for @practiceGeneratingDone.
   ///
   /// In zh, this message translates to:
-  /// **'已出 {ready} / {need} 道'**
-  String practiceGeneratingProgress(int ready, int need);
+  /// **'第 {n} 道出好了'**
+  String practiceGeneratingDone(int n);
+
+  /// No description provided for @practiceGeneratingRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在出第 {n} 道'**
+  String practiceGeneratingRunning(int n);
+
+  /// No description provided for @practiceGeneratingAnnounce.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 正在为「{name}」出题，{step}'**
+  String practiceGeneratingAnnounce(String name, String step);
+
+  /// No description provided for @practiceGeneratingMistakes.
+  ///
+  /// In zh, this message translates to:
+  /// **'照着你做错的题出'**
+  String get practiceGeneratingMistakes;
 
   /// No description provided for @practiceKpContents.
   ///

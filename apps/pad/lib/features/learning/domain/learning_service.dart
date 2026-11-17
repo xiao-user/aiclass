@@ -35,6 +35,34 @@ class LearningService {
   Future<Set<String>> seenProblemIds({int limit = 500}) =>
       _repository.recentProblemIds(limit: limit);
 
+  /// 最近做错、之后还没做对的题（新的在前，最多 [limit] 道）：别的科目出题、推题跟着它们走
+  /// （docs/tech/multi-subject.md 6.5）。每道题看最后一次作答：答错、让 AI 带着做完的算，跳过的不看。
+  /// 给了 [subject] 只要这一科的。
+  Future<List<String>> wrongProblemIds({
+    Subject? subject,
+    int limit = 30,
+  }) async {
+    final records = await _repository.recentRecords(limit: 500);
+    final decided = <String>{};
+    final wrong = <String>[];
+    for (final r in records) {
+      if (r.outcome == PracticeOutcome.skipped || !decided.add(r.problemId)) {
+        continue;
+      }
+      final missed =
+          r.outcome == PracticeOutcome.wrong ||
+          r.outcome == PracticeOutcome.tutored;
+      if (!missed) continue;
+      if (subject != null &&
+          !r.kpIds.any((kp) => graph.subjectOf(kp) == subject)) {
+        continue;
+      }
+      wrong.add(r.problemId);
+      if (wrong.length >= limit) break;
+    }
+    return wrong;
+  }
+
   /// 细则的学情（AI 精准学第一版的逐题模式用）：由带细则标签的作答记录按时间重放（[EloModel.replay]），
   /// 不另存一份。没练过的细则不在结果里，起点是年级先验（[skillPrior]）。
   Future<Map<String, SkillState>> skillStates() async => EloModel.replay(

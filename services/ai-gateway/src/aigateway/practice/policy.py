@@ -82,6 +82,8 @@ class Item:
     family: str | None = None
     # 解答要几年级（年级序号，GRADE_RANK）：用到的细则所在章里年级最高的；None 是不知道，不限
     required: int | None = None
+    # 照着哪些错题出的（别的科目按需出题，docs/tech/multi-subject.md 6.5）：跟着错题推题时排在最前
+    targets: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -90,6 +92,8 @@ class Student:
     mastery: Mapping[str, tuple[float, float]] = field(default_factory=dict)  # kp -> (θ, n)
     due: frozenset[str] = frozenset()
     seen: frozenset[str] = frozenset()
+    # 最近做错、之后还没做对的题（只有别的科目带，docs/tech/multi-subject.md 6.5）
+    wrong: frozenset[str] = frozenset()
 
 
 class Graph:
@@ -228,6 +232,7 @@ class Recommender:
                 if kp in graph:
                     self.by_kp.setdefault(kp, []).append(item)
         self._has = {kp: bool(rows) for kp, rows in self.by_kp.items()}
+        self._by_id = {item.id: item for item in items}  # 跟着错题推：错题在哪个细则
 
     # ---- 入口
 
@@ -312,10 +317,12 @@ class Recommender:
         """难度使预测答对率接近 70%：b* = θ − 0.85（+ offset）。
 
         `tiers` 给了就分层选：前一层的题排在后一层前面，每一层里面仍然按难度挑；
-        默认只有一层，就是这个知识点的全部题。
+        默认只有一层，就是这个知识点的全部题（学生在这个知识点上有错题时按 `_weak_tiers` 分层）。
         """
         if count <= 0:
             return []
+        if tiers is None:
+            tiers = self._weak_tiers(view, kp)
         # 不推超出年级的题：解答要几年级不能高于学生的年级；练某一章时取学生年级和这一章年级里高的那个
         # （自己点开高年级的章预习照常有题，docs/tech/ai-item-generation.md 1.9）
         ceiling = max(view.grade_rank, self.graph.grade_rank(kp))
@@ -506,6 +513,21 @@ class Recommender:
                 )
             )
         return self._finish("challenge", view, parts, size, top=first, seed_key=f"challenge{size}")
+
+    def _weak_tiers(self, view: _View, kp: str) -> list[list[Item]] | None:
+        """跟着错题推（别的科目，docs/tech/multi-subject.md 6.5）：这个知识点的题分三层——照着这些错题出的、
+        错题所在细则的别的题、其余的（补满）。学生在这个知识点上没有错题就是 None：只有一层，和以前一样。"""
+        wrong = view.student.wrong
+        if not wrong:
+            return None
+        rows = self.by_kp.get(kp, [])
+        missed = {
+            self._by_id[w].core for w in wrong if w in self._by_id and kp in self._by_id[w].kps
+        } - {None}
+        targeted = [it for it in rows if wrong.intersection(it.targets)]
+        if not targeted and not missed:
+            return None
+        return [targeted, [it for it in rows if it.core in missed], rows]
 
     def _skill_tiers(
         self, kp: str, skill: str | None

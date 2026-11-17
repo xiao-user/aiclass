@@ -293,6 +293,19 @@ async def test_the_model_is_told_to_mark_the_problem_instead_of_copying_it(setti
     assert "mark" in system and "不要把已知条件抄到板上" in system
 
 
+async def test_the_board_starts_from_its_purpose_and_the_purpose_stays_in_the_gateway(settings):
+    goal = "讲清：负数的绝对值等于它的相反数"
+    app, model, _ = lesson_gateway(settings, [{"goal": goal, **GOOD}], wrong=0)
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS))
+        events = await send(client, SHOW)
+    system = explain_requests(model)[0].messages[0].content
+    assert "先定讲解的目的" in system and "先写 goal" in system
+    assert list(explain.ExplainScript.model_fields)[:2] == ["goal", "beats"]  # 先想目的再写板
+    assert [b["say"] for b in beats_of(events)] == [b["say"] for b in GOOD["beats"]]
+    assert goal not in json.dumps(events, ensure_ascii=False)  # 目的只让模型先想清楚，不下发
+
+
 async def test_a_beat_that_corrects_itself_never_reaches_the_student(settings):
     muddled = {"say": "选 C？不对——重新算，应该是 B。", "acts": []}
     app, _, _ = lesson_gateway(settings, [{"beats": [GIVEN, muddled, CONCLUSION]}])

@@ -885,17 +885,27 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get practiceGeneratingTitle => '正在出题';
-
-  @override
   String practiceGeneratingFor(String name) {
     return 'AI 正在为「$name」出题';
   }
 
   @override
-  String practiceGeneratingProgress(int ready, int need) {
-    return '已出 $ready / $need 道';
+  String practiceGeneratingDone(int n) {
+    return '第 $n 道出好了';
   }
+
+  @override
+  String practiceGeneratingRunning(int n) {
+    return '正在出第 $n 道';
+  }
+
+  @override
+  String practiceGeneratingAnnounce(String name, String step) {
+    return 'AI 正在为「$name」出题，$step';
+  }
+
+  @override
+  String get practiceGeneratingMistakes => '照着你做错的题出';
 
   @override
   String get practiceKpContents => '这一章的目录';

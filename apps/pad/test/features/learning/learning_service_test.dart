@@ -3,6 +3,7 @@ import 'package:aiclass_pad/features/learning/data/local_learning_repository.dar
 import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/features/review/review.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
+import 'package:aiclass_pad/shared/domain/knowledge_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'kp_graph_test.dart' show smallGraph;
@@ -149,6 +150,55 @@ void main() {
         answer(['C'], PracticeOutcome.wrong, problemId: 'b'),
       );
       expect(await service.seenProblemIds(), {'a', 'b'});
+    });
+
+    test('最近做错、还没做对的题：看每道题最后一次作答，新的在前；跳过的不看；可以只要一科', () async {
+      final mixed = LearningService(
+        repository: repository,
+        graph: KpGraph([
+          ...smallGraph().all,
+          const KnowledgePoint(
+            id: 'cn7a-1',
+            name: '春、济南的冬天等',
+            grade: Grade.grade7,
+            chapter: '七上 第一单元',
+            subject: Subject.chinese,
+          ),
+        ]),
+        grade: Grade.grade8,
+        now: () => now,
+      );
+      Future<void> at(int minute, PracticeRecord record) =>
+          mixed.record(record.copyWith(at: now.add(Duration(minutes: minute))));
+      await at(
+        1,
+        answer(['cn7a-1'], PracticeOutcome.wrong, problemId: 'fixed'),
+      );
+      await at(2, answer(['cn7a-1'], PracticeOutcome.wrong, problemId: 'old'));
+      await at(3, answer(['C'], PracticeOutcome.wrong, problemId: 'math'));
+      await at(
+        4,
+        answer(['cn7a-1'], PracticeOutcome.tutored, problemId: 'led'),
+      );
+      await at(
+        5,
+        answer(['cn7a-1'], PracticeOutcome.helped, problemId: 'fixed'),
+      );
+      await at(
+        6,
+        answer(['cn7a-1'], PracticeOutcome.skipped, problemId: 'old'),
+      );
+      await at(7, answer(['cn7a-1'], PracticeOutcome.wrong, problemId: 'new'));
+
+      // 后来做对了的不算；让 AI 带着做完的算；跳过不改变"还没做对"
+      expect(await mixed.wrongProblemIds(), ['new', 'led', 'math', 'old']);
+      expect(await mixed.wrongProblemIds(subject: Subject.chinese), [
+        'new',
+        'led',
+        'old',
+      ]);
+      expect(await mixed.wrongProblemIds(subject: Subject.math), ['math']);
+      expect(await mixed.wrongProblemIds(limit: 2), ['new', 'led']);
     });
 
     test('学情写进存储：重新创建服务还在', () async {

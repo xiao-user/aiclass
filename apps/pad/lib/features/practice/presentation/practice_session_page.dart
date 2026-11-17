@@ -353,6 +353,9 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
         subject: subject,
         kinds: const [PracticeSetKind.chapter],
         kp: kp,
+        wrong: subject == Subject.math
+            ? const []
+            : await service.wrongProblemIds(subject: subject),
       ),
     );
     final plan = sets.firstOrNull;

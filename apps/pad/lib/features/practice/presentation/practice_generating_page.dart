@@ -10,17 +10,20 @@ import '../../../l10n/l10n.dart';
 import '../../../shared/data/knowledge_catalog.dart';
 import '../../../shared/data/skill_catalog.dart';
 import '../../learning/learning.dart';
+import '../../mistakes/mistakes.dart';
 import '../data/practice_providers.dart';
 import '../domain/practice_models.dart';
 import '../domain/practice_repository.dart';
 import 'practice_flow_controller.dart';
+import 'start_practice.dart' show minGeneratedSet;
 
 /// 「正在出题」（功能区）：数学之外的科目，这一章（或一个细则）没做过的题不够一组时进这里，等网关出题
-/// （docs/product/features/subjects.md「正在出题」）。
+/// （docs/product/features/subjects.md「正在出题」）。和讲题前的过程页是同一个 [AiProcessPage]：
+/// 左边出题进度，右边这次出题的卡片（照着错题出时列出这几道错题，否则列出要出的课 / 节）。
 ///
-/// 每 [pollEvery] 问一次进度（`POST /v1/practice/generate`，问的同时网关会把缺的排进出题队列）；够一组就
-/// 推一组、换成做题页。出不了（今天的上限、没配模型）、出错或者问了 [maxPolls] 次还不够，退回上一页并提示。
-/// 左上角返回随时不等，出好的题留在网关，下次直接用。
+/// 每 [pollEvery] 问一次进度（`POST /v1/practice/generate`，问的同时网关会把缺的排进出题队列，带着学生最近
+/// 做错的题，multi-subject.md 6.5）；够一组就推一组、换成做题页。出不了（今天的上限、没配模型）、出错或者
+/// 问了 [maxPolls] 次还不够，退回上一页并提示。左上角返回随时不等，出好的题留在网关，下次直接用。
 class PracticeGeneratingPage extends ConsumerStatefulWidget {
   const PracticeGeneratingPage({super.key, required this.kpId, this.skillId});
 
@@ -46,6 +49,12 @@ class _PracticeGeneratingPageState
   Timer? _timer;
   int _polls = 0;
   bool _finished = false;
+
+  /// 最近做错、还没做对的题：第一次问时取，之后每次都带上（等的这一会儿不会变）。
+  List<String>? _wrong;
+
+  /// 照着出的错题的题干（题号 → 题干），从错题本取；网关第一次说照着错题出时取一次。
+  Map<String, String>? _stems;
 
   @override
   void initState() {
@@ -73,6 +82,7 @@ class _PracticeGeneratingPageState
     final repository = ref.read(practiceRepositoryProvider);
     final servicePromise = ref.read(learningServiceProvider.future);
     final catalogPromise = ref.read(knowledgeCatalogProvider.future);
+    final mistakes = ref.read(mistakeRepositoryProvider);
     final flow = ref.read(practiceFlowProvider.notifier);
     final router = GoRouter.of(context);
     final toaster = AppToaster.of(context);
@@ -94,15 +104,23 @@ class _PracticeGeneratingPageState
       final service = await servicePromise;
       final snapshot = await service.snapshot();
       final seen = await service.seenProblemIds();
+      final wrong = _wrong ??= await service.wrongProblemIds(
+        subject: point.subject,
+      );
       final status = await repository.generate(
-        GenerateQuery(
+        GenerateQuery.from(
+          snapshot,
           subject: point.subject,
-          grade: snapshot.grade,
           kp: kpId,
           skill: widget.skillId,
           seen: seen,
+          wrong: wrong,
         ),
       );
+      if (status.focus.isNotEmpty && _stems == null) {
+        final entries = await mistakes.getAll();
+        _stems = {for (final e in entries) e.problem.id: e.problem.stem};
+      }
       if (_finished || !mounted) return;
       setState(() => _status = status);
       if (status.enough) {
@@ -114,6 +132,7 @@ class _PracticeGeneratingPageState
             kinds: const [PracticeSetKind.chapter],
             kp: kpId,
             skill: widget.skillId,
+            wrong: wrong,
           ),
         )).firstOrNull;
         if (_finished || !mounted) return;
@@ -151,44 +170,121 @@ class _PracticeGeneratingPageState
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final kpId = widget.kpId;
+    if (kpId == null) {
+      return AppScaffold(
+        body: EmptyView(
+          icon: AppIcons.practice,
+          title: l10n.practiceGenerateUnavailable,
+        ),
+      );
+    }
     final skillId = widget.skillId;
     final nameOf = ref.watch(kpNameProvider);
-    final skill = skillId == null
-        ? null
-        : ref.watch(skillCatalogProvider).value?.byId(skillId);
+    final point = ref.watch(knowledgeCatalogProvider).value?.byId(kpId);
+    final skills = ref.watch(skillCatalogProvider).value;
+    final skill = skillId == null ? null : skills?.byId(skillId);
+    final name = skill?.name ?? nameOf(kpId);
     final status = _status;
-    return AppScaffold(
-      title: Text(l10n.practiceGeneratingTitle),
-      body: kpId == null
-          ? EmptyView(
-              icon: AppIcons.practice,
-              title: l10n.practiceGenerateUnavailable,
-            )
-          : Column(
-              children: [
-                Expanded(
-                  child: ThinkingView(
-                    message: l10n.practiceGeneratingFor(
-                      skill?.name ?? nameOf(kpId),
-                    ),
-                  ),
+    final need = status?.need ?? minGeneratedSet;
+    final ready = (status?.ready ?? 0).clamp(0, need);
+    // 出好一道多一行 ✓，正在出的一行有星光
+    final steps = [
+      for (var n = 1; n <= ready; n++)
+        AiProcessStep(label: l10n.practiceGeneratingDone(n)),
+      if (ready < need)
+        AiProcessStep(
+          label: l10n.practiceGeneratingRunning(ready + 1),
+          running: true,
+        ),
+    ];
+    final current = steps.where((step) => step.running).lastOrNull;
+    final stems = _stems ?? const <String, String>{};
+    final mistakes = [
+      for (final id in status?.focus ?? const <String>[]) ?stems[id],
+    ];
+    final lessons = skill != null
+        ? [skill.name]
+        : [
+            if (skills != null)
+              for (final s in skills.ofKp(kpId))
+                if (s.practice) s.name,
+          ];
+    final title = l10n.practiceGeneratingFor(name);
+    return AiProcessPage(
+      title: title,
+      announce: current == null
+          ? title
+          : l10n.practiceGeneratingAnnounce(name, current.label),
+      steps: steps,
+      onBack: () => Navigator.maybePop(context),
+      content: AiProcessCard(
+        title: point?.chapter ?? name,
+        child: mistakes.isNotEmpty
+            ? _MistakeList(stems: mistakes)
+            : _Rows(icon: AppIcons.textbook, texts: lessons),
+      ),
+    );
+  }
+}
+
+/// 照着出的这几道错题：小标题加每道题题干的开头。
+class _MistakeList extends StatelessWidget {
+  const _MistakeList({required this.stems});
+
+  final List<String> stems;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.l10n.practiceGeneratingMistakes,
+          style: context.textStyles.labelLarge?.copyWith(
+            color: context.colors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s),
+        _Rows(icon: AppIcons.mistakes, texts: stems, maxLines: 2),
+      ],
+    );
+  }
+}
+
+/// 一行一项：前面一个小图标。
+class _Rows extends StatelessWidget {
+  const _Rows({required this.icon, required this.texts, this.maxLines = 1});
+
+  final IconData icon;
+  final List<String> texts;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final style = context.textStyles.bodyMedium;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, text) in texts.indexed) ...[
+          if (index > 0) const SizedBox(height: AppSpacing.s),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: AppIconSizes.s, color: colors.onSurfaceVariant),
+              const SizedBox(width: AppSpacing.s),
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: maxLines,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
                 ),
-                if (status != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-                    child: Text(
-                      l10n.practiceGeneratingProgress(
-                        status.ready.clamp(0, status.need),
-                        status.need,
-                      ),
-                      textAlign: TextAlign.center,
-                      style: context.textStyles.titleMedium?.copyWith(
-                        color: context.colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

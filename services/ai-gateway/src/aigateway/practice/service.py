@@ -248,6 +248,10 @@ class PracticeService:
         self._rebuild(record.subject)
         return True
 
+    def is_suspended(self, problem_id: str) -> bool:
+        """自动下架了（举报、作答数据异常）：不再推，也不拿来当照着出题的错题。"""
+        return self._quality.is_suspended(problem_id)
+
     def unseen(self, subject: Subject, kp: str, skill: str | None, seen: frozenset[str]) -> int:
         """这一章（给了细则只数这个细则）有几道这个学生没做过、没下架的题：推题能用的道数。"""
         return sum(
@@ -283,6 +287,7 @@ class PracticeService:
                 core=record.skill,
                 uses=tuple(record.uses),
                 origin="ai",
+                targets=tuple(record.targets),
             )
         )
         return True
@@ -410,6 +415,8 @@ class PracticeService:
             due=frozenset(k for k in request.due if k in graph),
             # 已下架的题和做过的题一样不再推
             seen=frozenset(request.seen) | self._quality.suspended,
+            # 跟着错题推只给别的科目（docs/tech/multi-subject.md 6.5）：数学的题来自题库，按掌握度推
+            wrong=frozenset(request.wrong) if request.subject is not Subject.math else frozenset(),
         )
         sets = recommender.recommend(
             student,

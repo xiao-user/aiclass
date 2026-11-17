@@ -2,12 +2,15 @@ import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
+import 'package:aiclass_pad/features/mistakes/mistakes.dart';
 import 'package:aiclass_pad/features/practice/data/mock/mock_practice_repository.dart';
 import 'package:aiclass_pad/features/practice/data/practice_providers.dart';
 import 'package:aiclass_pad/features/practice/domain/practice_repository.dart';
 import 'package:aiclass_pad/features/practice/presentation/practice_generating_page.dart';
 import 'package:aiclass_pad/features/practice/presentation/practice_session_page.dart';
+import 'package:aiclass_pad/features/review/review.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
+import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -31,8 +34,25 @@ class _CapRepository extends MockPracticeRepository {
   }
 }
 
+/// 一直在出：已经出好一道，照着请求里的错题出（`focus`），记下每次的出题请求。
+class _FocusRepository extends MockPracticeRepository {
+  _FocusRepository() : super(latency: Duration.zero);
+
+  final queries = <GenerateQuery>[];
+
+  @override
+  Future<GenerateStatus> generate(GenerateQuery query) async {
+    queries.add(query);
+    return GenerateStatus(
+      state: GenerateState.generating,
+      ready: 1,
+      focus: query.wrong.take(3).toList(),
+    );
+  }
+}
+
 /// 切科目、别的科目的「按章节」和章页面、「正在出题」、图谱跟着科目走（docs/product/features/subjects.md
-/// 验收标准 1～3、5、6）。离线演示用模拟服务：第一次问开始出，下一次问出好。
+/// 验收标准 1～3、5、6、8、9）。离线演示用模拟服务：第一次问开始出，下一次问出好。
 void main() {
   Future<AppHarness> start(
     WidgetTester tester, {
@@ -118,8 +138,22 @@ void main() {
     await tester.tap(find.text('济南的冬天'));
     await h.settle(20);
     expect(find.byType(PracticeGeneratingPage), findsOneWidget);
-    expect(find.text('AI 正在为「济南的冬天」出题'), findsOneWidget);
-    expect(find.text('已出 0 / 3 道'), findsOneWidget);
+    // 和讲题前的过程页同一套样子：有颜色的背景、悬浮的返回，右边是这次出题的卡片
+    expect(find.byType(AiProcessPage), findsOneWidget);
+    expect(find.byType(ThinkingBackground), findsOneWidget);
+    expect(
+      find.text('AI 正在为「济南的冬天」出题', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('正在出第 1 道', findRichText: true), findsOneWidget);
+    expect(find.text('七上 第一单元'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AiProcessCard),
+        matching: find.text('济南的冬天'),
+      ),
+      findsOneWidget,
+    );
 
     // 3 秒后再问一次：模拟服务出好了，直接开始一组
     await tester.pump(PracticeGeneratingPage.pollEvery);
@@ -128,6 +162,55 @@ void main() {
     expect(find.byType(PracticeSessionPage), findsOneWidget);
     expect(h.location, AppRoutes.practiceSession);
     expect(find.text('AI 生成'), findsWidgets);
+    await h.finish();
+  });
+
+  testWidgets('照着错题出：带上这一科做错还没做对的题，右边列出照着出的错题', (tester) async {
+    final repository = _FocusRepository();
+    final h = await start(
+      tester,
+      overrides: [practiceRepositoryProvider.overrideWithValue(repository)],
+    );
+    final at = DateTime(2026, 11, 14, 8);
+    PracticeRecord wrong(String id, String kp, int minute) => PracticeRecord(
+      id: 'r-$id',
+      problemId: id,
+      kpIds: [kp],
+      outcome: PracticeOutcome.wrong,
+      difficulty: 2,
+      type: ProblemType.choice,
+      source: PracticeSource.chapter,
+      at: at.add(Duration(minutes: minute)),
+    );
+    const stem = '《济南的冬天》开头拿济南和北平、伦敦作比较，是为了突出什么？';
+    // 写库要在真的异步里做：假时钟里等不到数据库的结果
+    await tester.runAsync(() async {
+      final service = await h.container.read(learningServiceProvider.future);
+      await service.record(wrong('ai-jinan-1', 'cn7a-1', 1));
+      await service.record(wrong('m-1', 'm7a-rational', 2)); // 数学的错题不带
+      await h.container
+          .read(mistakeRepositoryProvider)
+          .save(
+            MistakeEntry(
+              id: 'mistake-1',
+              problem: const Problem(id: 'ai-jinan-1', stem: stem),
+              source: MistakeSource.practice,
+              knowledgePointIds: const ['cn7a-1'],
+              createdAt: at,
+              review: ReviewState(dueAt: at),
+            ),
+          );
+    });
+
+    h.go(AppRoutes.practiceGenerating('cn7a-1', skill: 'cn7a-1.2'));
+    await h.settle(20);
+    final query = repository.queries.last;
+    expect(query.wrong, ['ai-jinan-1']);
+    expect(query.skill, 'cn7a-1.2');
+    expect(find.text('照着你做错的题出'), findsOneWidget);
+    expect(find.text(stem), findsOneWidget);
+    expect(find.text('第 1 道出好了', findRichText: true), findsOneWidget);
+    expect(find.text('正在出第 2 道', findRichText: true), findsOneWidget);
     await h.finish();
   });
 

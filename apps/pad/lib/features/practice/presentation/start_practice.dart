@@ -96,6 +96,10 @@ Future<bool> _startChapterSet(
         kinds: const [PracticeSetKind.chapter],
         kp: kpId,
         skill: skill,
+        // 别的科目跟着薄弱点推（multi-subject.md 6.5）
+        wrong: generated
+            ? await service.wrongProblemIds(subject: subject)
+            : const [],
       ),
     );
     final plan = sets.firstOrNull;

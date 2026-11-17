@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:aiclass_pad/core/error/app_exception.dart';
 import 'package:aiclass_pad/core/storage/app_database.dart';
@@ -7,6 +8,7 @@ import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/features/mistakes/mistakes.dart';
 import 'package:aiclass_pad/features/practice/data/mock/mock_practice_bank.dart';
 import 'package:aiclass_pad/features/practice/data/mock/mock_practice_repository.dart';
+import 'package:aiclass_pad/features/practice/data/mock/mock_subject_items.dart';
 import 'package:aiclass_pad/features/practice/data/practice_providers.dart';
 import 'package:aiclass_pad/features/practice/domain/practice_models.dart';
 import 'package:aiclass_pad/features/practice/domain/practice_repository.dart';
@@ -104,8 +106,14 @@ class _FlakyRepository implements PracticeRepository {
     return nextOverride ?? await inner.nextProblem(query);
   }
 
+  /// 按需出题收到的请求。
+  final generateQueries = <GenerateQuery>[];
+
   @override
-  Future<GenerateStatus> generate(GenerateQuery query) => inner.generate(query);
+  Future<GenerateStatus> generate(GenerateQuery query) {
+    generateQueries.add(query);
+    return inner.generate(query);
+  }
 
   final reports = <(String, ProblemReportReason)>[];
 
@@ -141,25 +149,37 @@ void main() {
   late ProviderContainer container;
 
   /// 同一个数据库、时钟和模拟网关上的一个 App（再建一个就是杀进程以后重新打开）。
-  ProviderContainer makeContainer() => ProviderContainer(
-    overrides: [
-      appDatabaseProvider.overrideWithValue(database),
-      knowledgeCatalogProvider.overrideWith(
-        (ref) async => loadKnowledgeCatalog(),
-      ),
-      initialProfileProvider.overrideWithValue(
-        StudentProfile(
-          id: 's1',
-          nickname: '小明',
-          grade: Grade.grade8,
-          textbook: TextbookEdition.pep,
-          createdAt: DateTime(2026, 9),
-        ),
-      ),
-      clockProvider.overrideWithValue(clock),
-      practiceRepositoryProvider.overrideWithValue(repository),
-    ],
-  );
+  /// [allSubjects]：目录里带上数学之外的科目（和正式环境一样），默认只有数学。
+  ProviderContainer makeContainer({bool allSubjects = false}) =>
+      ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          knowledgeCatalogProvider.overrideWith(
+            (ref) async => allSubjects
+                ? KnowledgeCatalog([
+                    ...loadKnowledgeCatalog().all,
+                    for (final subject in KnowledgeCatalog.importedSubjects)
+                      ...KnowledgeCatalog.parsePoints(
+                        File(KnowledgeCatalog.subjectAssetPath(subject))
+                            .readAsStringSync(),
+                        subject: subject,
+                      ),
+                  ])
+                : loadKnowledgeCatalog(),
+          ),
+          initialProfileProvider.overrideWithValue(
+            StudentProfile(
+              id: 's1',
+              nickname: '小明',
+              grade: Grade.grade8,
+              textbook: TextbookEdition.pep,
+              createdAt: DateTime(2026, 9),
+            ),
+          ),
+          clockProvider.overrideWithValue(clock),
+          practiceRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
 
   setUp(() async {
     database = await AppDatabase.inMemory();
@@ -560,6 +580,64 @@ void main() {
       expect(result.mistakesAdded, 1);
       final wrongKp = result.session.answers[1].kpIds.first;
       expect(result.weakKp, wrongKp);
+    });
+
+    test('别的科目有答错的：不等结果地请网关照着这一科的错题出这一章的题；数学不请', () async {
+      container.dispose();
+      container = makeContainer(allSubjects: true)
+        ..listen(practiceFlowProvider, (_, _) {});
+      // 模拟网关先把语文这一章的题出好：第一次问开始出，第二次出好
+      const ask = GenerateQuery(
+        subject: Subject.chinese,
+        grade: Grade.grade8,
+        kp: 'cn7a-1',
+      );
+      await repository.generate(ask);
+      await repository.generate(ask);
+      final chinese = (await repository.recommend(
+        const RecommendQuery(
+          grade: Grade.grade8,
+          subject: Subject.chinese,
+          kinds: [PracticeSetKind.chapter],
+          kp: 'cn7a-1',
+        ),
+      )).single;
+      await flow().start(chinese);
+      final missed = active().planned.id;
+      for (var i = 0; i < chinese.size; i++) {
+        final problem = active().problem;
+        final right = mockSubjectItems[Subject.chinese]!
+            .firstWhere((item) => item.stem == problem.stem)
+            .answer;
+        flow().select(
+          PlayerAnswer(
+            kind: AnswerKind.choice,
+            value: i == 0 ? (right == 'a' ? 'b' : 'a') : right,
+          ),
+        );
+        await flow().submit();
+        await flow().next();
+      }
+      expect(state(), isA<FlowDone>());
+      await pumpEventQueue(times: 100);
+      final query = repository.generateQueries.last;
+      expect(repository.generateQueries, hasLength(3));
+      expect(query.subject, Subject.chinese);
+      expect(query.kp, 'cn7a-1');
+      expect(query.wrong, [missed]);
+      expect(query.seen, contains(missed));
+      expect(query.mastery.single.kpId, 'cn7a-1');
+
+      // 数学的错题不请出题：数学的题来自题库
+      final math = await plan();
+      await flow().start(math);
+      for (var i = 0; i < math.size; i++) {
+        await answer(correct: false);
+        await flow().next();
+      }
+      expect(state(), isA<FlowDone>());
+      await pumpEventQueue(times: 100);
+      expect(repository.generateQueries, hasLength(3));
     });
 
     test('一组全跳过：没有掌握度变化', () async {

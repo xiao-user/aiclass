@@ -103,12 +103,14 @@ class _KpPageState extends ConsumerState<KpPage> {
       final service = await servicePromise;
       final snapshot = await service.snapshot();
       final seen = await service.seenProblemIds();
+      final wrong = await service.wrongProblemIds(subject: subject);
       await repository.generate(
-        GenerateQuery(
+        GenerateQuery.from(
+          snapshot,
           subject: subject,
-          grade: snapshot.grade,
           kp: widget.kpId,
           seen: seen,
+          wrong: wrong,
         ),
       );
     } on Object {

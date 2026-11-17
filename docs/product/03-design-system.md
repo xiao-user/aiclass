@@ -454,6 +454,7 @@
 |---|---|
 | `AppScaffold` | 页面骨架：顶栏（返回、标题、操作）+ 内容 + 底部栏。**默认底是画布 `canvas`，也是 `AppSurfaceScope` 的起点**（2.7；原来的 `AppContentScaffold` 已并入，不再单独存在）。页面能返回时自动出现返回按钮（48 触控）；顶栏最小高 64，标题左对齐、`titleLarge`；`bottom` 放在顶栏下面（复习进度条），`bottomBar` 放页面底部（`AppActionBar`）；`showHeader: false` 没有顶栏（首页、全屏相机）；`backgroundColor` 传取景界面的深色时顶栏文字自动取浅色；`background` 可传设计系统背景组件铺满整页，图层不挡点击，顶栏对比色仍按主题 / `backgroundColor` 判断 |
 | `AppStudyLayout` | 专注工作区：四周内边距、顶带与完整浅色内容面板；练习使用深色外壳，拍题通过 background 保留弥散背景与白色半透明面板；bottom 可放窄窗题号条；交互由页面持有 |
+| `AiProcessPage` / `AiProcessCard` / `AiProcessStep` | **等 AI 的全屏过程页（2026-11-16）**：讲题前的过程页、「正在出题」共用一套样子，页面只给内容。`ThinkingBackground` 铺满（有颜色的等 AI 背景），**没有顶栏**，返回是左上角悬浮的 `AppIconButton.paper`（白底圆按钮，安全区内、外边距 `AppSpacing.l`）。窗口宽 ≥ 840（expanded / large）**左右排**：左栏是 `BookGlow`、标题（`headlineSmall`，逐字显示 + 扫光）、可选的一行说明；右栏从上到下是 AI 的过程卡（`steps`，每行一个 `AiStatusLine`：做完 ✓、进行中星光 + 扫光、失败 / 转后台用 `doneIcon`）和 `content`（通常是 `AiProcessCard`），两张卡同一种块层底色和形状、间隔 `AppSpacing.l`（没有 `content` 时过程卡留在标题下面）；两栏竖直居中，整体最宽 `AppSizes.processMaxWidth`（1120），左栏占 5 份、右栏 6 份，栏间距 `AppSpacing.xxl`。窄窗（compact / medium）上下排、整页可滚，最宽 `AppSizes.preparingMaxWidth`（640）。`AiProcessCard(title, child, meta)`：块层底色的卡片，内容高过能用的高度时往下渐隐、不在里面滚动（左右排时能用的高度是右栏除去过程卡剩下的高度，上下排时是窗口高度的 38%）。读屏：标题和当前这一步是 `liveRegion`（`announce`）。"减少动态效果"时书定格、星光和扫光静止 |
 | `HubDock` | 主导航：所有窗口尺寸都是底部的坞（第 3.7 节），也可以左右滑动切换（`HubPager`）。2026-10-09 起取代了左侧的 `AppNavRail` 和 compact 的 `AppNavBar`（已删除） |
 | `PageBody` | 限制最大宽度并居中，按窗口分级给页边距 |
 | `AppActionBar` | 页面底部操作栏（放在 `AppScaffold.bottomBar`）：左侧可放说明文字，右侧放按钮；窄窗时按钮撑满 |

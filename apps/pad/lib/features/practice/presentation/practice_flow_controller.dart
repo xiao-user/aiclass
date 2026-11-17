@@ -7,6 +7,7 @@ import '../../../core/error/app_exception.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/ids.dart';
 import '../../../shared/data/settings_providers.dart';
+import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
 import '../../learning/learning.dart';
 import '../../mistakes/mistakes.dart';
@@ -838,6 +839,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
   }) async {
     final sessions = ref.read(practiceSessionRepositoryProvider);
     final servicePromise = ref.read(learningServiceProvider.future);
+    final repository = ref.read(practiceRepositoryProvider);
     final analytics = ref.read(analyticsProvider);
     final dailyCounts = ref.read(practiceDailyCountsProvider.notifier);
     final now = ref.read(clockProvider).now();
@@ -871,6 +873,7 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         weakKp = kp;
       }
     }
+    unawaited(_generateAfterMistakes(repository, service, after, missed));
 
     final session = current.copyWith(
       finishedAt: now,
@@ -897,6 +900,38 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     );
     // 学情变了：首页的推荐要重新算
     ref.invalidate(recommendationsProvider);
+  }
+
+  /// 别的科目：这一组有错题，就不等结果地请网关照着这些错题把这一章的题出上（出好以后下一组就用得上，
+  /// docs/tech/multi-subject.md 6.5）。失败了不提示：开始下一组时还会再请。
+  static Future<void> _generateAfterMistakes(
+    PracticeRepository repository,
+    LearningService service,
+    LearningSnapshot snapshot,
+    Set<String> missed,
+  ) async {
+    final chapters = [
+      for (final kp in missed)
+        if (service.graph.subjectOf(kp) != Subject.math) kp,
+    ];
+    if (chapters.isEmpty) return;
+    try {
+      final seen = await service.seenProblemIds();
+      for (final kp in chapters.take(2)) {
+        final subject = service.graph.subjectOf(kp);
+        await repository.generate(
+          GenerateQuery.from(
+            snapshot,
+            subject: subject,
+            kp: kp,
+            seen: seen,
+            wrong: await service.wrongProblemIds(subject: subject),
+          ),
+        );
+      }
+    } on Object {
+      // 只是为了下一组少等一会儿
+    }
   }
 
   /// 状态变化大的在前，其次是变化量大的。

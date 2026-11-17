@@ -27,8 +27,8 @@ class MockPracticeRepository implements PracticeRepository {
   /// 数学之外的科目按需出好的题（[generate]），只在这个对象里，重启就没了。
   final List<MockEntry> _generated = [];
 
-  /// 正在"出"的章 / 细则（`kp|skill`）：第一次问时放进来，下一次问时出好。
-  final Set<String> _pending = {};
+  /// 正在"出"的章 / 细则（`kp|skill`）→ 这次照着出的错题：第一次问时放进来，下一次问时出好。
+  final Map<String, List<String>> _pending = {};
 
   /// 每个章 / 细则出过几轮（题号里带着，做完一轮再出是新的题号）。
   final Map<String, int> _rounds = {};
@@ -230,8 +230,32 @@ class MockPracticeRepository implements PracticeRepository {
       return hardestFirst ? rows.reversed.toList() : rows;
     }
 
-    final ordered = [...fresh(_bank), ...fresh(_pool), ...fresh(_generated)];
+    final ordered = [
+      ...fresh(_bank),
+      ...fresh(_pool),
+      ..._weakFirst(view, fresh(_generated)),
+    ];
     return ordered.take(math.max(count, 0)).toList();
+  }
+
+  /// 跟着错题推（别的科目，和网关一样）：照着这些错题出的在前，再是错题所在细则的，其余的在后；
+  /// 每一层里顺序不变。
+  List<MockEntry> _weakFirst(_View view, List<MockEntry> rows) {
+    final wrong = view.query.wrong.toSet();
+    if (wrong.isEmpty || view.query.subject == Subject.math) return rows;
+    final missed = {
+      for (final e in _generated)
+        if (wrong.contains(e.id) && e.skill != null) e.skill,
+    };
+    int layer(MockEntry e) => e.targets.any(wrong.contains)
+        ? 0
+        : missed.contains(e.skill)
+        ? 1
+        : 2;
+    return [
+      for (final depth in const [0, 1, 2])
+        ...rows.where((e) => layer(e) == depth),
+    ];
   }
 
   PracticeSetPlan _plan(
@@ -501,7 +525,8 @@ class MockPracticeRepository implements PracticeRepository {
 
   /// 模拟版的按需出题（ai-protocol.md 4.11「别的科目：没题时 AI 出题」）：第一次问一个章 / 细则时"开始出"
   /// （`generating`），下一次问时出好（每科三道示例题换上这个章 / 细则的编号，见 [mockSubjectItems]）。
-  /// 和网关一样：数学不按需出题（`unavailable` / `unknown`），够了直接是 `ready`。
+  /// 和网关一样：数学不按需出题（`unavailable` / `unknown`），够了直接是 `ready`；带着这一章的错题时
+  /// 照着它们出（`focus` 列出最多 3 道，出好的题记着 `targets`）。
   @override
   Future<GenerateStatus> generate(GenerateQuery query) async {
     await _wait();
@@ -520,15 +545,31 @@ class MockPracticeRepository implements PracticeRepository {
             !query.seen.contains(e.id))
           e,
     ].length;
-    GenerateStatus status(int n) => GenerateStatus(
-      state: n >= generateNeed ? GenerateState.ready : GenerateState.generating,
-      ready: n,
-    );
+    GenerateStatus status(int n, [List<String> focus = const []]) =>
+        GenerateStatus(
+          state: n >= generateNeed
+              ? GenerateState.ready
+              : GenerateState.generating,
+          ready: n,
+          focus: focus,
+        );
     final key = '${query.kp}|${skill ?? ''}';
     if (ready() >= generateNeed) return status(ready());
-    if (!_pending.remove(key)) {
-      _pending.add(key);
-      return status(ready());
+    final targets = _pending.remove(key);
+    if (targets == null) {
+      // 这一章（细则）里做错过的题：照着它们出
+      final focus = [
+        for (final id in query.wrong)
+          if (_generated.any(
+            (e) =>
+                e.id == id &&
+                e.kp == query.kp &&
+                (skill == null || e.skill == skill),
+          ))
+            id,
+      ].take(3).toList();
+      _pending[key] = focus;
+      return status(ready(), focus);
     }
     final round = _rounds[key] = (_rounds[key] ?? 0) + 1;
     final tag = skill ?? query.kp;
@@ -547,6 +588,7 @@ class MockPracticeRepository implements PracticeRepository {
           origin: ProblemOrigin.ai,
           subject: query.subject,
           grade: _gradeOfKp(query.kp) ?? query.grade,
+          targets: targets,
         ),
     ]);
     return status(ready());

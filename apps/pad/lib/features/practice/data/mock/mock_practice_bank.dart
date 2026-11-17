@@ -17,6 +17,7 @@ class MockEntry {
     this.origin = ProblemOrigin.bank,
     this.subject = Subject.math,
     this.grade,
+    this.targets = const [],
   });
 
   final String id;
@@ -46,6 +47,9 @@ class MockEntry {
 
   /// 按需出的题所属的年级（数学的题查 [mockBankGrades]）。
   final Grade? grade;
+
+  /// 照着哪些错题出的（别的科目，和网关题池记录的 `targets` 一样）：跟着错题推时排在前面。
+  final List<String> targets;
 }
 
 /// 模拟题库覆盖的知识点和所属年级（只列出有题的）。

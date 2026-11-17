@@ -284,24 +284,106 @@ void main() {
       expect(find.text('题目'), findsOneWidget);
     });
 
-    testWidgets('长题：卡片最高占窗口高度的 38%，超出的往下渐隐；短题原样显示，没有渐隐', (tester) async {
-      await pump(tester, view(problem: long));
-      final clip = tester.getRect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is SingleChildScrollView &&
-              w.physics is NeverScrollableScrollPhysics,
+    bool fades(Widget w) =>
+        w is DecoratedBox &&
+        w.decoration is BoxDecoration &&
+        (w.decoration as BoxDecoration).gradient != null;
+    Rect clipRect(WidgetTester tester) => tester.getRect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is SingleChildScrollView &&
+            w.physics is NeverScrollableScrollPhysics,
+      ),
+    );
+
+    testWidgets('横屏左右排：左边书本和标题，右边步骤卡在上、题目卡在下（同一种卡片）；两栏上下居中，返回悬浮在左上角', (
+      tester,
+    ) async {
+      await pump(tester, view(activities: const [plan, solve]));
+      final book = tester.getRect(find.byType(BookGlow));
+      final title = tester.getRect(rich('正在理解你的问题'));
+      final steps = tester.getRect(find.byType(AiStatusLine).first);
+      final card = tester.getRect(
+        find.ancestor(
+          of: find.text('题目'),
+          matching: find.byType(AiProcessCard),
         ),
       );
-      expect(clip.height, lessThanOrEqualTo(820 * 0.38 + 0.5));
-      bool fades(Widget w) =>
-          w is DecoratedBox &&
-          w.decoration is BoxDecoration &&
-          (w.decoration as BoxDecoration).gradient != null;
+      expect(card.left, greaterThan(book.right));
+      expect(card.left, greaterThan(title.right));
+      // 步骤卡挪到右栏：在题目卡上面，和它左右对齐
+      expect(steps.left, greaterThanOrEqualTo(card.left));
+      expect(steps.right, lessThanOrEqualTo(card.right));
+      expect(steps.bottom, lessThan(card.top));
+      ShapeDecoration cardOf(Finder child) =>
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .ancestor(
+                          of: child,
+                          matching: find.byWidgetPredicate(
+                            (w) =>
+                                w is DecoratedBox &&
+                                w.decoration is ShapeDecoration,
+                          ),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as ShapeDecoration;
+      final stepsCard = cardOf(find.byType(AiStatusLine).first);
+      final problemCard = cardOf(find.text('题目'));
+      expect(stepsCard.color, problemCard.color);
+      expect(stepsCard.shape, problemCard.shape);
+      // 不分上下两块：右栏和书本在同一高度范围里
+      expect(card.top, lessThan(book.bottom));
+      expect(card.bottom, greaterThan(book.top));
+      expect(find.byType(ThinkingBackground), findsOneWidget);
+      final back = find.widgetWithIcon(AppIconButton, AppIcons.arrowBack);
+      expect(tester.widget<AppIconButton>(back).kind, AppIconButtonKind.paper);
+      final corner = tester.getRect(back);
+      expect(corner.left, lessThan(AppSpacing.xl));
+      expect(corner.top, lessThan(AppSpacing.xl));
+      // 内容都在返回按钮那一条的右边，不会和它叠在一起
+      expect(book.left, greaterThan(corner.right));
+      expect(title.left, greaterThan(corner.right));
+    });
+
+    testWidgets('竖屏上下排：题目卡在标题下面，返回照样悬浮在左上角', (tester) async {
+      await pump(tester, view(), size: const Size(820, 1180));
+      final title = tester.getRect(rich('正在理解你的问题'));
+      final card = tester.getRect(find.byType(AiProcessCard));
+      expect(card.top, greaterThan(title.bottom));
+      final corner = tester.getRect(
+        find.widgetWithIcon(AppIconButton, AppIcons.arrowBack),
+      );
+      expect(corner.topLeft.dx, lessThan(AppSpacing.xl));
+      expect(find.byType(BookGlow).hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(BookGlow)).top,
+        greaterThan(corner.bottom),
+      );
+    });
+
+    testWidgets('长题：横屏卡片最高到栏高，超出的往下渐隐；短题原样显示，没有渐隐', (tester) async {
+      await pump(tester, view(problem: long));
+      final clip = clipRect(tester);
+      expect(clip.top, greaterThanOrEqualTo(0));
+      expect(clip.bottom, lessThanOrEqualTo(820 - AppSpacing.xxl + 0.5));
+      expect(clip.height, greaterThan(820 * 0.38), reason: '左右排不再压到 38%');
       expect(find.byWidgetPredicate(fades), findsOneWidget);
 
       await pump(tester, view());
       expect(find.byWidgetPredicate(fades), findsNothing);
+    });
+
+    testWidgets('长题：竖屏卡片最高占窗口高度的 38%，超出的往下渐隐', (tester) async {
+      await pump(tester, view(problem: long), size: const Size(820, 1180));
+      expect(
+        clipRect(tester).height,
+        lessThanOrEqualTo(1180 * AiProcessCard.stackedShare + 0.5),
+      );
+      expect(find.byWidgetPredicate(fades), findsOneWidget);
     });
 
     testWidgets('点返回：交给页面处理（和讲题页的返回一样）', (tester) async {

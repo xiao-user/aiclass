@@ -6,7 +6,11 @@
 SOLVE_CALLS 个求解调用；做题的模型不可用（限流、超时）先退避重试，还不行记 error、这个细则停下，不算题没过。
 
 排队：`status` 看一章（或一个细则）没做过的题够不够；每个能出题的细则不到 TARGET 道就排进队列（排过的不重复排），
-同时最多 CONCURRENCY 个细则在出，一个细则一次最多写 ATTEMPTS 道。每天最多收 daily 道、写 2 × daily 道
+同时最多 CONCURRENCY 个细则在出，一个细则一次最多写 ATTEMPTS 道。
+
+跟着薄弱点出（6.5，2026-11-16）：请求带着学生最近做错的题（`wrong`），这一章里错题所在的细则先排、补到
+WEAK_TARGET 道，出题时把这些错题（每个细则最多 MAX_EXAMPLES 道）给模型照着考点出新题；带了这一章的掌握度
+就按目标难度定一批的难度。每天最多收 daily 道、写 2 × daily 道
 （按服务器本地时间的自然日；重启后从题池文件和出题记录重新数）。每次调模型都有用量记录；收下和丢掉的题
 各记一行 `practice_generate` 日志和出题记录（科目、章、细则、结果、原因），不记学生信息。
 """
@@ -35,6 +39,7 @@ from ..harness.tracing import Trace
 from ..protocol.base import Grade, ProblemType, Subject
 from ..protocol.practice import GenerateBlocker, GenerateRequest, GenerateResponse
 from ..tutor.prompts import SUBJECT_NAMES
+from .policy import ideal_difficulty
 from .pool import (
     MODEL_LAYERS,
     MODEL_TEMPLATE,
@@ -50,6 +55,9 @@ log = logging.getLogger(__name__)
 
 NEED = 3  # 开始一组至少要几道没做过的题（客户端的 minGeneratedSet）
 TARGET = 6  # 每个细则补到几道没做过的题
+WEAK_TARGET = 9  # 学生在这个细则上有错题：补到几道（docs/tech/multi-subject.md 6.5）
+MAX_EXAMPLES = 3  # 一个细则出题时最多带几道错题给模型
+MAX_FOCUS = 3  # 响应里最多列几道照着出的错题
 CONCURRENCY = 3  # 同时最多几个细则在出
 ATTEMPTS = 12  # 一个细则一次最多写几道
 BATCH = 3  # 一次出题写几道
@@ -100,6 +108,9 @@ _DIGITS = re.compile(r"\d+")
 
 
 class WrittenItem(BaseModel):
+    point: str = Field(
+        description="考点（先写，用中文）：这道题考这一课的哪个考点、学生常在哪里混淆，一句话"
+    )
     difficulty: int = Field(description="难度：1 基础、2 中等、3 较难（按要求写）")
     stem: str = Field(description="题干：完整、自足，要用到的原文句子或材料直接写进题干；不带选项")
     options: list[str] = Field(description="四个选项的文字，按 A、B、C、D 的顺序，不带字母")
@@ -114,6 +125,18 @@ class WriteResult(BaseModel):
 
 
 @dataclass(frozen=True)
+class Mistake:
+    """学生做错过的一道题（题池里的题）：照着它的考点出新题。"""
+
+    id: str
+    skill: str
+    point: str  # 考点；旧题没有是空的
+    stem: str
+    options: tuple[str, ...]
+    answer: str  # 正确选项的字母
+
+
+@dataclass(frozen=True)
 class WriteInput:
     subject: str  # 「语文」
     edition: str  # 「统编版」
@@ -123,18 +146,21 @@ class WriteInput:
     group: str | None  # 语文的栏目（阅读、课外古诗词诵读……）
     plan: tuple[tuple[int, str], ...]  # 每道题的（难度，正确答案的字母）
     existing: tuple[str, ...]  # 这个细则已有的题干：别重复
+    mistakes: tuple[Mistake, ...] = ()  # 学生在这个细则上做错过的题：照着考点出（6.5）
 
 
 WRITE_INSTRUCTIONS = """\
 你是初中老师，给学生出练习用的单项选择题；科目、教材、章节和要出几道在用户消息里。
 要求：
-1. 只出单项选择题：四个选项，恰好一个正确；另外三个是学生容易混淆、但确定错误的说法。不写"以上都对""以上都不对"这类选项，选项之间不重复、不互相包含。
-2. 紧扣给定教材里的这一课 / 这一节，考初中生应该掌握的理解和运用；不考冷门细节、页码、插图，不超出初中范围。
-3. 事实必须确定无误：拿不准的人名、年代、数据、原文就不要写进题里。题干要自足：要用到的原文句子、材料直接写进题干，不依赖图片、表格和录音。
-4. 题干里不能出现答案；解析说明正确选项为什么对、别的选项错在哪，提到选项时写选项的内容，不要只写字母。
-5. 按要求的难度和正确答案的字母出题；考法和题干都不要和"已有的题"重复，这几道之间也不要重复。
-6. 英语题的题干和选项用英文，解析用中文。
-7. 每道题先写题干、选项、解析，最后写答案。只输出 JSON。"""
+1. 先定考点再出题：每道题先想清楚考这一课的哪个考点——考试里真会考、学生常在这里失分或混淆的理解、辨析和运用——写进 point。题干和选项都为这个考点服务，三个错误选项各是学生在这个考点上的一种真实混淆，不凑数。不为出题而出题：不出只考记忆碎片、换个说法就是常识、一眼看得出答案的题。几道题的考点尽量不同，覆盖这一课的主要考点。
+2. 只出单项选择题：四个选项，恰好一个正确，另外三个确定错误。不写"以上都对""以上都不对"这类选项，选项之间不重复、不互相包含。
+3. 紧扣给定教材里的这一课 / 这一节，考初中生应该掌握的理解和运用；不考冷门细节、页码、插图，不超出初中范围。
+4. 事实必须确定无误：拿不准的人名、年代、数据、原文就不要写进题里。题干要自足：要用到的原文句子、材料直接写进题干，不依赖图片、表格和录音。
+5. 题干里不能出现答案；解析说明正确选项为什么对、别的选项错在哪，提到选项时写选项的内容，不要只写字母。
+6. 按要求的难度和正确答案的字母出题；考法和题干都不要和"已有的题"重复，这几道之间也不要重复。
+7. 用户消息里有"学生答错过的题"时，跟着学生的薄弱点出：每道题的考点围绕这些错题的考点（可以是同一个考点的不同侧面），换材料、换问法、换角度，不照抄原题的题干和选项；三个错误选项写学生在这个考点上真会有的混淆。这时不必覆盖这一课的其他考点。
+8. 英语题的题干和选项用英文，考点和解析用中文。
+9. 每道题按 考点 → 题干 → 选项 → 解析 → 答案 的顺序写，答案最后写。只输出 JSON。"""
 
 
 def _write_messages(data: WriteInput) -> list[ChatMessage]:
@@ -152,6 +178,18 @@ def _write_messages(data: WriteInput) -> list[ChatMessage]:
     if data.existing:
         lines.append("已有的题（考法和题干都不要重复）：")
         lines.extend(f"- {stem}" for stem in data.existing)
+    if data.mistakes:
+        lines.append("学生答错过的题（围绕它们的考点出新题，不照抄）：")
+        for i, mistake in enumerate(data.mistakes, start=1):
+            options = "；".join(f"{LETTERS[k]}. {text}" for k, text in enumerate(mistake.options))
+            lines.extend(
+                (
+                    f"错题 {i}：" + (f"考点：{mistake.point}" if mistake.point else ""),
+                    f"题干：{mistake.stem}",
+                    f"选项：{options}",
+                    f"正确答案：{mistake.answer}",
+                )
+            )
     return [ChatMessage.user("\n".join(line for line in lines if line))]
 
 
@@ -222,6 +260,7 @@ class Draft:
     solution: str
     key: str | None
     difficulty: int
+    point: str = ""  # 考点：记进出题记录和题池记录（照着错题出题时用），不给学生
 
 
 def answer_key(answer: str) -> str | None:
@@ -240,6 +279,11 @@ def _unavailable(error: BaseException) -> bool:
             return True
         cause = cause.__cause__
     return False
+
+
+def _about(draft: Draft) -> dict[str, str]:
+    """出题记录里写这道题的哪些字：考点、题干前 80 字。"""
+    return {"point": draft.point[:80], "stem": draft.stem[:80]}
 
 
 def _compact(text: str) -> str:
@@ -303,6 +347,8 @@ class _Job:
     kp: str
     skill: str
     want: int  # 还想收几道
+    examples: tuple[Mistake, ...] = ()  # 照着出的错题（6.5）
+    level: int | None = None  # 学生在这一章的目标难度；None 是没有作答证据
 
 
 class ItemGenerator:
@@ -352,6 +398,7 @@ class ItemGenerator:
                 if skill.practice:
                     self._practicable.setdefault(skill.kp, []).append(skill)
         self._ids: set[str] = set()
+        self._mistakes: dict[str, Mistake] = {}  # 题号 → 学生做错时照着出题要用的内容
         self._stems: dict[str, list[str]] = {}  # 细则 → 已有的题干（出题时给模型看）
         self._keys: dict[str, set[str]] = {}  # 细则 → 去重键
         for record in records:
@@ -406,11 +453,14 @@ class ItemGenerator:
             skills = self._practicable.get(request.kp, [])
         seen = frozenset(request.seen)
         ready = self._practice.unseen(subject, request.kp, request.skill, seen)
+        missed = self._missed(request.kp, request.skill, request.wrong)
+        skills = sorted(skills, key=lambda s: -len(missed.get(s.id, ())))  # 错题多的细则先出
         blocker = self._blocker()
         if blocker is None:
-            self._enqueue(subject, request.kp, skills, seen)
+            self._enqueue(subject, request.kp, skills, seen, missed, self._level(request))
+        focus = self._focus(skills, request.wrong) or None
         if ready >= NEED:
-            return GenerateResponse(state="ready", ready=ready, need=NEED)
+            return GenerateResponse(state="ready", ready=ready, need=NEED, focus=focus)
         reason: GenerateBlocker | None = None
         if not skills:
             reason = "none"  # 只有写作、综合性学习这类不出题的栏目
@@ -419,8 +469,10 @@ class ItemGenerator:
         elif not any(s.id in self._pending for s in skills):
             reason = "model"  # 这几个细则刚出过、一道也没成：先歇一会儿
         if reason is not None:
-            return GenerateResponse(state="unavailable", ready=ready, need=NEED, reason=reason)
-        return GenerateResponse(state="generating", ready=ready, need=NEED)
+            return GenerateResponse(
+                state="unavailable", ready=ready, need=NEED, reason=reason, focus=focus
+            )
+        return GenerateResponse(state="generating", ready=ready, need=NEED, focus=focus)
 
     async def drain(self) -> None:
         """等排着的都出完（测试用）。"""
@@ -443,17 +495,60 @@ class ItemGenerator:
     def _capped(self) -> bool:
         return self._accepted >= self._daily or self._attempts >= 2 * self._daily
 
+    # ---- 跟着薄弱点出（docs/tech/multi-subject.md 6.5）
+
+    def _missed(self, kp: str, skill: str | None, wrong: Sequence[str]) -> dict[str, list[Mistake]]:
+        """学生在这一章（给了细则只看这个细则）做错过的题，按细则分，每个细则里最新的在前。
+        不认识的题号、别的章的、已下架的不算。"""
+        found: dict[str, list[Mistake]] = {}
+        for problem_id in dict.fromkeys(wrong):
+            mistake = self._mistakes.get(problem_id)
+            if mistake is None or self._practice.is_suspended(problem_id):
+                continue
+            if self._skills[mistake.skill].kp != kp or skill not in (None, mistake.skill):
+                continue
+            found.setdefault(mistake.skill, []).append(mistake)
+        return found
+
+    @staticmethod
+    def _level(request: GenerateRequest) -> int | None:
+        """学生在这一章的目标难度（预计答对约 70% 的那一档）；没有作答证据是 None。"""
+        for item in request.mastery:
+            if item.kp == request.kp and item.n > 0:
+                return ideal_difficulty(item.theta)
+        return None
+
+    def _focus(self, skills: Sequence[SubjectSkill], wrong: Sequence[str]) -> list[str]:
+        """这次照着出的错题：这几个细则正在出的任务带着的、在这个学生的错题里的，最多 MAX_FOCUS 道。"""
+        mine = set(wrong)
+        focus = [
+            mistake.id
+            for skill in skills
+            if (job := self._pending.get(skill.id)) is not None
+            for mistake in job.examples
+            if mistake.id in mine
+        ]
+        return focus[:MAX_FOCUS]
+
     def _enqueue(
-        self, subject: Subject, kp: str, skills: Sequence[SubjectSkill], seen: frozenset[str]
+        self,
+        subject: Subject,
+        kp: str,
+        skills: Sequence[SubjectSkill],
+        seen: frozenset[str],
+        missed: dict[str, list[Mistake]],
+        level: int | None,
     ) -> None:
         now = self._now()
         for skill in skills:
             if skill.id in self._pending or self._cooldown.get(skill.id, now) > now:
                 continue
-            want = TARGET - self._practice.unseen(subject, kp, skill.id, seen)
+            examples = tuple(missed.get(skill.id, ())[:MAX_EXAMPLES])
+            target = WEAK_TARGET if examples else TARGET
+            want = target - self._practice.unseen(subject, kp, skill.id, seen)
             if want <= 0:
                 continue
-            job = _Job(subject, kp, skill.id, want)
+            job = _Job(subject, kp, skill.id, want, examples, level)
             self._pending[skill.id] = job
             task = asyncio.create_task(self._run(job), name=f"generate:{skill.id}")
             self._tasks.add(task)
@@ -495,8 +590,7 @@ class ItemGenerator:
         subject, point = self._points[job.kp]
         catalog = self._catalogs[subject]
         skill = self._skills[job.skill]
-        difficulties = [1, 2, 3]
-        self._rng.shuffle(difficulties)
+        difficulties = self._difficulties(job.level)
         plan = tuple(
             (difficulties[i % len(difficulties)], self._rng.choice(LETTERS)) for i in range(count)
         )
@@ -510,6 +604,7 @@ class ItemGenerator:
             group=skill.group,
             plan=plan,
             existing=tuple(stem[:80] for stem in self._stems.get(job.skill, [])[-12:]),
+            mistakes=job.examples,
         )
         try:
             written = await self._harness.run(WRITE_SKILL, data)
@@ -526,6 +621,14 @@ class ItemGenerator:
         )
         return sum(r for r in results if r), None in results
 
+    def _difficulties(self, level: int | None) -> list[int]:
+        """一批的难度：没有作答证据时 1、2、3 打乱；有就两道在目标那一档、一道在相邻一档（6.5）。"""
+        if level is None:
+            difficulties = [1, 2, 3]
+            self._rng.shuffle(difficulties)
+            return difficulties
+        return [level, level, self._rng.choice((1, 3)) if level == 2 else 2]
+
     async def _check(
         self, job: _Job, point: KnowledgePoint, item: WrittenItem, planned: int
     ) -> int | None:
@@ -536,6 +639,7 @@ class ItemGenerator:
             solution=item.solution.strip(),
             key=answer_key(item.answer),
             difficulty=item.difficulty if 1 <= item.difficulty <= 3 else planned,
+            point=item.point.strip(),
         )
         for layer, check in (
             ("structure", check_structure),
@@ -544,12 +648,12 @@ class ItemGenerator:
         ):
             problems = check(draft)
             if problems:
-                self._record(job, "rejected", layer=layer, reasons=problems, stem=draft.stem[:80])
+                self._record(job, "rejected", layer=layer, reasons=problems, **_about(draft))
                 return 0
         solved = await self._solve(job, point, draft)
         if solved is None:  # 不是题的问题：记出错，不算丢掉
             self._record(
-                job, "error", layer="solver", reasons=["做题的模型暂时不可用"], stem=draft.stem[:80]
+                job, "error", layer="solver", reasons=["做题的模型暂时不可用"], **_about(draft)
             )
             return None
         answers, models = solved
@@ -561,17 +665,17 @@ class ItemGenerator:
                 layer="solver",
                 reasons=[f"{agree}/{SOLVER_RUNS} 次和答案一样"],
                 answers=answers,
-                stem=draft.stem[:80],
+                **_about(draft),
             )
             return 0
         # 做题的这段时间里，同一批的另一道可能已经收了一样的；几个细则同时在出，今天也可能已经收满了
         problems = self._duplicate(job.skill, draft)
         if problems:
-            self._record(job, "rejected", layer="dedupe", reasons=problems, stem=draft.stem[:80])
+            self._record(job, "rejected", layer="dedupe", reasons=problems, **_about(draft))
             return 0
         self._roll()
         if self._accepted >= self._daily:
-            self._record(job, "rejected", layer="cap", reasons=["今天收满了"], stem=draft.stem[:80])
+            self._record(job, "rejected", layer="cap", reasons=["今天收满了"], **_about(draft))
             return 0
         self._accept(job, point, draft, models)
         return 1
@@ -653,17 +757,36 @@ class ItemGenerator:
                 at=self._now().isoformat(timespec="seconds"),
             ),
             subject=job.subject,
+            point=draft.point,
+            targets=[mistake.id for mistake in job.examples],
         )
         append_pool(record, self._pool_path)
         self._practice.add_generated(record)
         self._remember(record)
         self._accepted += 1
-        self._record(job, "accepted", id=record.id, difficulty=record.difficulty)
+        extra = {"targets": record.targets} if record.targets else {}
+        self._record(
+            job,
+            "accepted",
+            id=record.id,
+            difficulty=record.difficulty,
+            point=draft.point[:80],
+            **extra,
+        )
 
     # ---- 记录
 
     def _remember(self, record: GeneratedRecord) -> None:
         self._ids.add(record.id)
+        if record.skill in self._skills and record.answer.value in OPTION_KEYS:
+            self._mistakes[record.id] = Mistake(
+                id=record.id,
+                skill=record.skill,
+                point=record.point,
+                stem=record.stem,
+                options=tuple(o.text for o in record.options),
+                answer=LETTERS[OPTION_KEYS.index(record.answer.value)],
+            )
         self._stems.setdefault(record.skill, []).append(record.stem)
         self._keys.setdefault(record.skill, set()).add(
             dedupe_key(record.stem, [o.text for o in record.options])

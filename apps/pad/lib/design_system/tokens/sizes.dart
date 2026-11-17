@@ -276,8 +276,11 @@ abstract final class AppSizes {
   static const double aiCardMaxWidth = 760;
   static const double studentBubbleMaxWidth = 520;
 
-  /// 讲解前的全屏 AI 过程页（`TutorPreparingView`）：内容居中，最宽这么多，窄窗撑满。
+  /// 全屏 AI 过程页（`AiProcessPage`）上下排时：内容居中，最宽这么多，窄窗撑满。
   static const double preparingMaxWidth = 640;
+
+  /// 全屏 AI 过程页左右排（窗口宽 ≥ 840）时整体最宽这么多。
+  static const double processMaxWidth = 1120;
 
   /// 课堂模式：扫码取景框的边长、抢答按钮的最大宽度（docs/product/features/classroom.md）。
   static const double classroomScanner = 360;

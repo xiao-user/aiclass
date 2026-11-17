@@ -6,6 +6,7 @@
 - `skill`、`uses`：主要考的细则、解答里还用到的细则（模板声明的，不是模型猜的）
 - `verification`：核验链每一层的结果（第 3.2 节）
 - `subject`：哪一科（数学之外的科目是网关按需出的，docs/tech/multi-subject.md 6.3）
+- `point`、`targets`：按需出的题的考点、照着哪些错题出的（6.5）；只在网关里用，不进题号，不发给客户端
 
 数学的题池放在题库目录的子目录 `generated/` 里：题库目录下的 `*.jsonl` 都会被当成题库读、参加识题检索，题池不参加。
 别的科目的题是网关运行时出的（`template` 是 `model`），追加在 `DATA_DIR/practice/generated.jsonl`，不进仓库。
@@ -75,6 +76,8 @@ class GeneratedRecord(BankRecord):
     uses: list[str] = Field(default_factory=list)
     verification: Verification
     subject: Subject = Subject.math
+    point: str = ""
+    targets: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _consistent(self) -> GeneratedRecord:

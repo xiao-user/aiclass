@@ -185,6 +185,10 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
     final service = await servicePromise;
     final snapshot = await service.snapshot();
     final seen = await service.seenProblemIds();
+    // 别的科目跟着薄弱点推、出题（multi-subject.md 6.5）：带上最近做错、还没做对的题
+    final wrong = subject == Subject.math
+        ? const <String>[]
+        : await service.wrongProblemIds(subject: subject);
     // 数学：新学生（数学没有任何证据）先摸底；有了证据，一张混合的，加一张挑战的。
     // 别的科目的题是网关现出的，题池一开始很少：只要混合的和挑战的
     final kinds = subject == Subject.math && snapshot.isEmptyFor(Subject.math)
@@ -214,6 +218,7 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
         subject: subject,
         kinds: kinds,
         seed: seed,
+        wrong: wrong,
       ),
     );
     if (subject != Subject.math && sets.isEmpty) {
@@ -228,11 +233,12 @@ class RecommendationController extends AsyncNotifier<List<PracticeSetPlan>> {
         unawaited(
           repository
               .generate(
-                GenerateQuery(
+                GenerateQuery.from(
+                  snapshot,
                   subject: subject,
-                  grade: snapshot.grade,
                   kp: kp,
                   seen: seen,
+                  wrong: wrong,
                 ),
               )
               .then<void>((_) {}, onError: (Object _) {}),

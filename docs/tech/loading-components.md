@@ -76,3 +76,32 @@ MathText(markdown, streaming: streaming, reveal: true)
 
 它们都读"减少动态效果"（静止 / 直接显示）、都在 `TickerMode` 关闭时暂停。星光和扫光只在 AI 真的在做事时放，做完就换成静态的 ✓ 和文字。
 
+
+## 全屏 AI 过程页（2026-11-16）
+
+讲题前的「AI 正在准备」和练习的「正在出题」是同一个组件 `AiProcessPage`（`design_system/layout/ai_process_page.dart`），页面只给内容：
+
+```dart
+AiProcessPage(
+  title: l10n.tutorPreparingTitle,          // 书本下面的标题，带扫光、逐字出现
+  subtitle: focused ? l10n.xxx : null,      // 可省：确实要解释时才给一行
+  steps: [                                  // AI 在做的事，一行一步（左右排时在右栏最上面）；空列表不显示
+    AiProcessStep(label: '第 1 道出好了', running: false),
+    AiProcessStep(label: '正在出第 2 道', running: true),
+  ],
+  content: AiProcessCard(                   // 右边（窄窗口在下面）的卡片，可省
+    title: '春',
+    meta: '第一单元',
+    child: …,                               // 原题、错题列表、细则列表……
+  ),
+  onBack: () => context.pop(),              // 左上角悬浮的白底圆按钮
+  announce: l10n.xxx,                        // 读屏播报，默认用 title
+)
+```
+
+- 背景固定是 `ThinkingBackground`（有颜色的雾面），没有顶栏；返回按钮悬浮在左上角（安全区 + `AppSpacing.l`），`AppIconButtonKind.paper`
+- 窗口宽 ≥ 840（`atLeastExpanded`）左右排：左边书本动画、标题、说明；右边从上到下是步骤卡和 `content`，两张卡同一种样子（块层底色、`AppShapes.card`、内边距 `AppSpacing.l`），间隔 `AppSpacing.l`；没有 `content` 时步骤卡留在标题下面。两栏 5 : 6，间隔 `AppSpacing.xxl`，整体最宽 `AppSizes.processMaxWidth`（1120），上下居中。左右两边各留出返回按钮那一条（按钮离边 `AppSpacing.l` + 48 + 再隔 `AppSpacing.l`），内容不会钻到返回按钮底下。左边放不下时只滚左边
+- 更窄时上下排，最宽 `AppSizes.preparingMaxWidth`（640），整页可以滚动
+- `AiProcessCard` 的内容太高时底部渐隐（`fade: false` 时改成等比缩小放进去，给原题照片）：左右排时最高到右栏除去步骤卡剩下的高度，上下排时最高到窗口高的 38%
+- 步骤行按序号保持身份（同一行从「正在」变成 ✓ 不重建），新增的一行用 `StaggerIn` 出现；整页「减少动态效果」时书本静止、文字直接显示
+- 入场 / 退场的淡入淡出（讲题的 `TutorPreparingOverlay`）由调用的页面自己做，组件不管

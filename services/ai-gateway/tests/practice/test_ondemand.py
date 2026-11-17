@@ -1,10 +1,11 @@
 """别的科目没题时按需出题（docs/tech/multi-subject.md 6.3）：进度怎么答、出题 → 程序检查 → 3 遍独立求解 →
-收进题池马上能推；丢题的各层、冷却、去重、做题的模型限流（排队、重试、不算丢题）、每天的上限和重启后重新数；
-别的科目不摸底；接口；求解档位回退；别的科目的提示。只用脚本假模型，不调真实模型。"""
+收进题池马上能推；跟着薄弱点出和推（6.5）；丢题的各层、冷却、去重、做题的模型限流（排队、重试、不算丢题）、
+每天的上限和重启后重新数；别的科目不摸底；接口；求解档位回退；别的科目的提示。只用脚本假模型，不调真实模型。"""
 
 import asyncio
 import json
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -32,11 +33,18 @@ from aigateway.practice.pool import (
     POOL_DATASET,
     REQUIRED_LAYERS,
     PoolLookup,
+    append_pool,
     load_pool,
     pool_id,
 )
 from aigateway.protocol.base import Grade, Subject
-from aigateway.protocol.practice import Answer, CheckRequest, GenerateRequest, RecommendRequest
+from aigateway.protocol.practice import (
+    Answer,
+    CheckRequest,
+    GenerateRequest,
+    MasteryItem,
+    RecommendRequest,
+)
 
 from ..api.helpers import client_for
 
@@ -75,8 +83,32 @@ SPRING = [
 ]
 
 
-def item(stem, options, solution, answer="B", difficulty=2):
+# 《济南的冬天》（第一单元第二课）里学生做错过的题：题干、选项、解析、考点；正确答案都是 B
+JINAN = [
+    (
+        "《济南的冬天》开头拿济南和北平、伦敦、热带作比较，是为了突出济南的冬天怎么样？",
+        ["寒冷", "温晴", "多风", "多雨"],
+        "和北平的风声、伦敦的雾、热带的毒日相比，突出济南冬天温晴；不是寒冷、多风、多雨。",
+        "用对比突出济南冬天温晴",
+    ),
+    (
+        "《济南的冬天》说小山把济南“放在一个小摇篮里”，用的是哪种修辞？",
+        ["夸张", "比喻", "对偶", "设问"],
+        "把小山环抱的济南比作摇篮里的孩子，是比喻；不是夸张、对偶、设问。",
+        "比喻句的辨析",
+    ),
+    (
+        "《济南的冬天》的作者是谁？",
+        ["朱自清", "老舍", "鲁迅", "冰心"],
+        "《济南的冬天》是老舍写的散文。",
+        "作者",
+    ),
+]
+
+
+def item(stem, options, solution, answer="B", difficulty=2, point="《春》的内容和写法"):
     return {
+        "point": point,
         "difficulty": difficulty,
         "stem": stem,
         "options": options,
@@ -133,8 +165,45 @@ def make(settings, writes=(), answers=(), *, daily=200, now=None, tiers=None, na
     return generator, practice, writer, solver
 
 
-def ask(kp="cn7a-1", skill="cn7a-1.1", subject=Subject.chinese, grade=Grade.grade7, seen=()):
-    return GenerateRequest(subject=subject, grade=grade, kp=kp, skill=skill, seen=list(seen))
+def ask(
+    kp="cn7a-1",
+    skill="cn7a-1.1",
+    subject=Subject.chinese,
+    grade=Grade.grade7,
+    seen=(),
+    wrong=(),
+    mastery=(),
+):
+    return GenerateRequest(
+        subject=subject,
+        grade=grade,
+        kp=kp,
+        skill=skill,
+        seen=list(seen),
+        wrong=list(wrong),
+        mastery=list(mastery),
+    )
+
+
+def stored(stem, options, solution, point="", skill="cn7a-1.2"):
+    """题池里已经有的一道题（学生做过的）：直接写进运行时题池文件。"""
+    keys = ("a", "b", "c", "d")
+    record = GeneratedRecord.model_validate(
+        model_record(
+            id=pool_id(stem, list(zip(keys, options, strict=True)), "choice", "b"),
+            stem=stem,
+            options=[{"key": k, "text": t} for k, t in zip(keys, options, strict=True)],
+            analysis=solution,
+            skill=skill,
+            source={"dataset": POOL_DATASET, "license": "internal", "id": skill},
+            point=point,
+        )
+    )
+    return record
+
+
+def lesson_of(request):
+    return user_text(request).split("这一课 / 这一节：")[1].split("（")[0]
 
 
 def user_text(request):
@@ -215,8 +284,10 @@ async def test_generates_verifies_stores_and_serves_a_lesson(settings):
     assert (done.state, done.ready) == ("ready", 6)
     assert generator.stats() == {"accepted_today": 6, "attempts_today": 6, "pending": 0}
 
-    # 出题：一次写三道，第二次看得到第一次收下的题
+    # 出题：一次写三道，第二次看得到第一次收下的题；先定考点再出题（2026-11-15 用户补充的出题原则）
     assert len(writer.requests) == 2
+    rules = system_text(writer.requests[0])
+    assert "先定考点再出题" in rules and "考点 → 题干 → 选项 → 解析 → 答案" in rules
     prompt = user_text(writer.requests[0])
     for line in (
         "科目：语文（统编版）",
@@ -249,6 +320,7 @@ async def test_generates_verifies_stores_and_serves_a_lesson(settings):
         assert (record.verification.solver_agree, record.verification.solver_runs) == (3, 3)
     rows = log_rows(settings)
     assert [r["result"] for r in rows] == ["accepted"] * 6
+    assert {r["point"] for r in rows} == {"《春》的内容和写法"}, "考点记进出题记录"
     assert {r["skill"] for r in rows} == {"cn7a-1.1"} and all(
         r["subject"] == "chinese" for r in rows
     )
@@ -319,6 +391,173 @@ async def test_a_restart_keeps_the_pool_and_the_tutor_finds_runtime_items(settin
     assert lookup.by_id("ai-000000000000") is None
 
 
+# ---------------------------------------------------------------- 跟着薄弱点出（6.5）
+
+
+async def test_a_chapter_starts_with_the_lesson_the_student_got_wrong(settings, monkeypatch):
+    path = settings.data_dir / RUNTIME_POOL_FILE
+    old = [stored(*q) for q in JINAN]  # 济南的冬天的三道题，学生都做错了；第三道后来下架了
+    for record in old:
+        append_pool(record, path)
+    generator, practice, writer, _ = make(settings, writes=[DOWN] * 4)
+    monkeypatch.setattr(practice, "is_suspended", lambda problem_id: problem_id == old[2].id)
+    request = ask(
+        skill=None,
+        seen=[r.id for r in old],
+        # 最新的在前；不认识的、别的章的、下架的都不算
+        wrong=[old[1].id, "ai-000000000000", old[2].id, old[0].id],
+        mastery=[MasteryItem(kp="cn7a-2", theta=2, n=9), MasteryItem(kp="cn7a-1", theta=-1.5, n=4)],
+    )
+
+    response = generator.status(request)
+    assert (response.state, response.focus) == ("generating", [old[1].id, old[0].id])
+    await generator.drain()
+
+    # 错题所在的课先出，四课都排了；只有它带着错题
+    lessons = [lesson_of(r) for r in writer.requests]
+    assert lessons[0] == "济南的冬天"
+    assert sorted(lessons) == sorted(["春", "济南的冬天", "雨的四季", "古代诗歌四首"])
+    weak = user_text(writer.requests[0])
+    mistakes = weak.split("学生答错过的题")[1]
+    assert mistakes.index(JINAN[1][0]) < mistakes.index(JINAN[0][0])  # 最新的错题在前
+    assert "考点：比喻句的辨析" in mistakes and "正确答案：B" in mistakes and "B. 比喻" in mistakes
+    assert JINAN[2][0] not in mistakes, "下架的题不拿来照着出"
+    assert all("学生答错过的题" not in user_text(r) for r in writer.requests[1:])
+    assert "跟着学生的薄弱点出" in system_text(writer.requests[0])
+    # 这一章掌握度低（目标难度是 1）：两道在这一档、一道在相邻一档
+    for line in ("第 1 道：难度 1", "第 2 道：难度 1", "第 3 道：难度 2"):
+        assert line in weak, line
+
+    # 出不成就不再说"照着错题出"：focus 只列正在出的
+    after = generator.status(request)
+    assert (after.reason, after.focus) == ("model", None)
+
+
+async def test_a_lesson_with_mistakes_gets_more_items_written_after_them(settings):
+    path = settings.data_dir / RUNTIME_POOL_FILE
+    old = [stored(*q) for q in JINAN[:2]]  # 学生做过的两道
+    extra = stored(*JINAN[2])  # 这一课还有一道没做过的（难度 1）
+    for record in (*old, extra):
+        append_pool(record, path)
+    topics = ["阳光", "小山", "薄雪", "水藻", "树尖", "山坡", "村庄", "河水", "天空"]
+    batches = [
+        written(
+            *(
+                item(
+                    f"《济南的冬天》写{topic}的那一段，主要想表现济南冬天的哪个特点？",
+                    ["寒冷", "温晴", "荒凉", "喧闹"],
+                    f"写{topic}是为了表现济南冬天温晴，不是寒冷、荒凉、喧闹。",
+                    point="用对比突出济南冬天温晴",
+                )
+                for topic in topics[i : i + 3]
+            )
+        )
+        for i in (0, 3, 6)
+    ]
+    generator, practice, writer, _ = make(settings, writes=batches, answers=[said("B")] * 27)
+    seen = [r.id for r in old]
+
+    response = generator.status(ask(skill="cn7a-1.2", seen=seen, wrong=[old[0].id]))
+    assert (response.state, response.focus) == ("generating", [old[0].id])
+    await generator.drain()
+
+    # 没做过的补到 9 道（没有错题的课补到 6 道），新题都记着照着哪道错题出的和考点
+    assert len(writer.requests) == 3
+    new = [r for r in load_pool(path) if r.id not in {*seen, extra.id}]
+    assert len(new) == 8
+    assert all(r.targets == [old[0].id] for r in new)
+    assert {r.point for r in new} == {"用对比突出济南冬天温晴"}
+    assert practice.unseen(Subject.chinese, "cn7a-1", "cn7a-1.2", frozenset(seen)) == 9
+    rows = [r for r in log_rows(settings) if r["result"] == "accepted"]
+    assert len(rows) == 8 and all(r["targets"] == [old[0].id] for r in rows)
+    # 没带掌握度：一批三道还是 1、2、3 各一道
+    plan = [line for line in user_text(writer.requests[0]).splitlines() if line.startswith("第 ")]
+    assert sorted(int(line.split("难度 ")[1][0]) for line in plan) == [1, 2, 3]
+
+    # 推题：照着错题出的题马上能推，排在这一课别的题前面（那道难度 1 的更贴近他的目标难度，也排在后面）
+    request = RecommendRequest(
+        grade=Grade.grade7,
+        subject=Subject.chinese,
+        kinds=["chapter"],
+        kp="cn7a-1",
+        seen=seen,
+        size=9,
+        wrong=[old[0].id],
+    )
+    ids = [p.id for p in practice.recommend(request)[0].problems]
+    assert set(ids[:8]) == {r.id for r in new} and ids[8:] == [extra.id]
+
+
+def subject_item(number, core="cn7a-1.1", difficulty=2, targets=()):
+    return Item(
+        id=f"ai-{number:012d}",
+        kps=("cn7a-1",),
+        difficulty=difficulty,
+        type="choice",
+        figures=False,
+        stem_key=f"ai-{number:012d}",
+        grade="grade7",
+        core=core,
+        origin="ai",
+        targets=targets,
+    )
+
+
+def test_the_recommender_gives_items_written_after_mistakes_first():
+    graph = Graph([KnowledgePoint("cn7a-1", "第一单元", "grade7", "七上 第一单元")])
+    missed = subject_item(0, core="cn7a-1.2")  # 学生做错的题
+    targeted = [
+        subject_item(n, core="cn7a-1.2", difficulty=d, targets=(missed.id,))
+        for n, d in ((1, 3), (2, 1), (3, 2))
+    ]
+    same_lesson = [subject_item(n, core="cn7a-1.2") for n in (4, 5)]
+    others = [subject_item(n) for n in range(6, 14)]
+    items = [missed, *targeted, *same_lesson, *others]
+    recommender = Recommender(graph, items, diagnostic=False)
+    mastery = {"cn7a-1": (0.85, 4.0)}  # 目标难度正好是 2
+    student = Student(
+        grade="grade7",
+        mastery=mastery,
+        seen=frozenset({missed.id}),
+        wrong=frozenset({missed.id}),
+    )
+
+    chapter = recommender.recommend(student, ["chapter"], kp="cn7a-1", size=8)[0]
+    ids = [p.id for p in chapter.problems]
+    assert set(ids[:3]) == {it.id for it in targeted}
+    assert set(ids[3:5]) == {it.id for it in same_lesson}
+    assert ids[0] == targeted[2].id, "同一层里仍按目标难度挑"
+    assert missed.id not in ids
+    # 混合组里这一章的题也是照着错题出的在前
+    mixed = recommender.recommend(student, ["mixed"], size=6)[0]
+    assert {p.id for p in mixed.problems[:3]} == {it.id for it in targeted}
+
+    # 没带错题：targets 不起作用，和没有这个字段时完全一样
+    plain = Student(grade="grade7", mastery=mastery, seen=frozenset({missed.id}))
+    bare = Recommender(graph, [replace(it, targets=()) for it in items], diagnostic=False)
+    for kinds in (["chapter"], ["mixed", "challenge"]):
+        assert recommender.recommend(plain, kinds, kp="cn7a-1") == bare.recommend(
+            plain, kinds, kp="cn7a-1"
+        )
+
+
+async def test_only_other_subjects_follow_mistakes(settings, monkeypatch):
+    _, practice, *_ = make(settings, tiers={})
+    students = []
+
+    def spy(student, *args, **kwargs):
+        students.append(student)
+        return []
+
+    monkeypatch.setattr(practice._recommender, "recommend", spy)
+    monkeypatch.setattr(practice._subject_recommenders[Subject.chinese], "recommend", spy)
+    for subject in (Subject.math, Subject.chinese):
+        practice.recommend(
+            RecommendRequest(grade=Grade.grade7, subject=subject, wrong=["ai-000000000001"])
+        )
+    assert [s.wrong for s in students] == [frozenset(), frozenset({"ai-000000000001"})]
+
+
 # ---------------------------------------------------------------- 丢题
 
 
@@ -347,6 +586,7 @@ async def test_bad_items_are_dropped_with_reasons_and_the_lesson_cools_down(
         ("rejected", "structure"),
     ]
     reasons = [r["reasons"] for r in rows[:2]]
+    assert all(r["point"] == "《春》的内容和写法" and r["stem"] for r in rows)
     assert ["要四个不重复的选项"] in reasons and ["题干要用到图、表或录音"] in reasons
     assert rows[2]["layer"] == "solver" and rows[2]["reasons"] == ["2/3 次和答案一样"]
     assert sorted(rows[2]["answers"]) == ["b", "b", "c"]
@@ -653,6 +893,12 @@ def test_model_records_need_their_own_layers_and_carry_the_subject():
     entry = record.to_entry()
     assert entry.problem.subject is Subject.chinese
     assert entry.reference.value == "b"
+    assert (record.point, record.targets) == ("", []), "旧记录没有考点和错题也照样能读"
+    # 考点、照着哪些错题出的：不进题号（题号还是那个），也不进发给客户端的题目
+    rich = GeneratedRecord.model_validate(model_record(point="拟人", targets=["ai-000000000001"]))
+    assert rich.id == record.id and rich.targets == ["ai-000000000001"]
+    shown = rich.to_entry().problem.model_dump()
+    assert "point" not in shown and "targets" not in shown
     # 模板题（数学）还是要全部六层
     with pytest.raises(ValueError, match="not verified"):
         GeneratedRecord.model_validate(model_record(template="linear-equation"))
@@ -743,11 +989,32 @@ async def test_the_generate_endpoint(settings):
         sets = await client.post(
             "/v1/practice/recommend", json={"grade": "grade8", "subject": "history"}
         )
+        weak = {"subject": "chinese", "grade": "grade7", "kp": "cn7a-1"}
+        mistakes = await client.post(
+            "/v1/practice/generate",
+            json={
+                **weak,
+                "wrong": ["ai-000000000001"],
+                "mastery": [{"kp": "cn7a-1", "theta": -0.4, "n": 3}],
+            },
+        )
+        too_many = await client.post(
+            "/v1/practice/generate",
+            json={**weak, "wrong": [f"ai-{i:012d}" for i in range(31)]},
+        )
+        weak_sets = await client.post(
+            "/v1/practice/recommend",
+            json={"grade": "grade8", "subject": "history", "wrong": ["ai-000000000001"]},
+        )
     assert math.json() == {"state": "unavailable", "ready": 0, "need": 3, "reason": "unknown"}
     # 没配模型：说出不了题，不排队
     assert chinese.json() == {"state": "unavailable", "ready": 0, "need": 3, "reason": "model"}
     assert bad.status_code == 422
     assert sets.json() == {"sets": []}
+    # 带错题和掌握度（6.5）：没有在出的就没有 focus
+    assert mistakes.json() == {"state": "unavailable", "ready": 0, "need": 3, "reason": "model"}
+    assert too_many.status_code == 422
+    assert weak_sets.json() == {"sets": []}
 
 
 # ---------------------------------------------------------------- 求解档位

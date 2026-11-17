@@ -28,6 +28,7 @@ export 'hub/hub_scope.dart';
 export 'hub/hub_summary.dart';
 export 'hub/hub_top_bar.dart';
 export 'layout/action_bar.dart';
+export 'layout/ai_process_page.dart';
 export 'layout/app_scaffold.dart';
 export 'layout/page_body.dart';
 export 'layout/study_layout.dart';

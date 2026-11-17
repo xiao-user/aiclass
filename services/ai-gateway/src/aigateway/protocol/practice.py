@@ -38,6 +38,9 @@ class RecommendRequest(Wire):
     skill: str | None = Field(default=None, max_length=80)
     size: int | None = Field(default=None, ge=3, le=12)
     seed: int = Field(default=0, ge=0)
+    # 别的科目：学生最近在这一科做错、之后还没做对的题（最新的在前）。先推照着它们出的题、再推它们所在细则的题
+    # （4.11「跟着错题推」，2026-11-16）；数学忽略
+    wrong: list[str] = Field(default_factory=list, max_length=30)
 
 
 class Reason(Wire):
@@ -200,6 +203,10 @@ class GenerateRequest(Wire):
     kp: str = Field(max_length=64)
     skill: str | None = Field(default=None, max_length=80)
     seen: list[str] = Field(default_factory=list, max_length=500)
+    # 出题跟着薄弱点走（4.11「跟着错题出」，2026-11-16）：最近在这一科做错、之后还没做对的题（最新的在前），
+    # 和这一章的掌握度（定出题难度）。都可省
+    wrong: list[str] = Field(default_factory=list, max_length=30)
+    mastery: list[MasteryItem] = Field(default_factory=list, max_length=200)
 
 
 GenerateState = Literal["ready", "generating", "unavailable"]
@@ -211,6 +218,7 @@ class GenerateResponse(Wire):
     ready: int = 0  # 现在能用的、没做过的道数（给了细则只数这个细则的）
     need: int = 3  # 开始一组至少要几道
     reason: GenerateBlocker | None = None  # 只有 unavailable 带
+    focus: list[str] | None = None  # 这次照着出的错题（最多 3 个）；没有就不下发
 
 
 ReportReason = Literal["wrong_answer", "unclear", "display", "other"]

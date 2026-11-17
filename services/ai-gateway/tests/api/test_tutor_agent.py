@@ -113,6 +113,23 @@ async def test_the_learning_snapshot_reaches_every_decision_not_the_preparation(
     assert planned and not any("掌握" in text for text in planned)
 
 
+async def test_the_plan_and_every_decision_ask_why_not_only_how(settings):
+    """知其然，也知其所以然（2026-11-15）：备课有问“凭什么”的检查点，每一轮决策确认他知道依据。"""
+    app, model, reasoning = gateway(
+        settings, plans=[ABS_PLAN], solve="b", decide=[decision("p1", move="diagnose")]
+    )
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS, attempt=ENTRY_A))
+    planned = next(
+        str(r.messages[0].content)
+        for r in reasoning.requests
+        if PLAN_KEY in str(r.messages[0].content)
+    )
+    assert "知其然，也知其所以然" in planned and "问它凭什么" in planned
+    decided = str(decide_requests(model)[0].messages[0].content)
+    assert "知其然，也知其所以然" in decided and "确认他知道凭什么" in decided
+
+
 async def test_the_steps_of_one_skill_share_one_row_on_the_process_page(settings):
     """过程页的一行是一件事：备课的占位等待、模型调用、输出校验都用同一个 activity.id。
 

@@ -1,3 +1,4 @@
+import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/features/practice/data/mock/mock_practice_repository.dart';
 import 'package:aiclass_pad/features/practice/data/mock/mock_subject_items.dart';
 import 'package:aiclass_pad/features/practice/domain/practice_models.dart';
@@ -21,6 +22,41 @@ void main() {
       );
       expect(chinese.toJson(), containsPair('subject', 'chinese'));
       expect(chinese.toJson(), containsPair('skill', 'cn7a-1.2'));
+      expect(chinese.toJson().containsKey('wrong'), isFalse);
+    });
+
+    test('推题请求带错题：只有别的科目带，最多 30 道', () {
+      final wrong = [for (var i = 0; i < 40; i++) 'ai-$i'];
+      final chinese = RecommendQuery(
+        grade: Grade.grade7,
+        subject: Subject.chinese,
+        wrong: wrong,
+      ).toJson();
+      expect(chinese['wrong'], wrong.take(RecommendQuery.maxWrong).toList());
+      final math = RecommendQuery(grade: Grade.grade7, wrong: wrong).toJson();
+      expect(math.containsKey('wrong'), isFalse);
+    });
+
+    test('出题请求带错题和这一章的掌握度：有才带', () {
+      final query = GenerateQuery(
+        subject: Subject.chinese,
+        grade: Grade.grade7,
+        kp: 'cn7a-1',
+        wrong: [for (var i = 0; i < 40; i++) 'ai-$i'],
+        mastery: const [KpMastery(kpId: 'cn7a-1', theta: -0.4, n: 3)],
+      ).toJson();
+      expect(query['wrong'], hasLength(RecommendQuery.maxWrong));
+      expect((query['wrong'] as List).take(2), ['ai-0', 'ai-1']);
+      expect(query['mastery'], [
+        {'kp': 'cn7a-1', 'theta': -0.4, 'n': 3.0},
+      ]);
+      const plain = GenerateQuery(
+        subject: Subject.chinese,
+        grade: Grade.grade7,
+        kp: 'cn7a-1',
+      );
+      expect(plain.toJson().containsKey('wrong'), isFalse);
+      expect(plain.toJson().containsKey('mastery'), isFalse);
     });
 
     test('出题请求：省了细则就不带 skill；做过的题最多带 500 道', () {
@@ -62,6 +98,14 @@ void main() {
       final odd = GenerateStatus.fromJson({'state': '?', 'reason': '?'});
       expect(odd.state, GenerateState.unavailable);
       expect(odd.reason, isNull);
+      expect(odd.focus, isEmpty);
+      final focused = GenerateStatus.fromJson({
+        'state': 'generating',
+        'ready': 0,
+        'need': 3,
+        'focus': ['ai-1', 'ai-2'],
+      });
+      expect(focused.focus, ['ai-1', 'ai-2']);
     });
   });
 
@@ -161,6 +205,72 @@ void main() {
         ),
       );
       expect(refilled.ready, 3);
+    });
+
+    test('跟着错题出：照着做错的题出、列出它们；推题时先给照着错题出的题', () async {
+      final repository = MockPracticeRepository(latency: Duration.zero);
+      const chapter = GenerateQuery(
+        subject: Subject.chinese,
+        grade: Grade.grade7,
+        kp: 'cn7a-1',
+      );
+      await repository.generate(chapter);
+      await repository.generate(chapter); // 整章出了 3 道
+      const lesson = GenerateQuery(
+        subject: Subject.chinese,
+        grade: Grade.grade7,
+        kp: 'cn7a-1',
+        skill: 'cn7a-1.2',
+      );
+      await repository.generate(lesson);
+      await repository.generate(lesson); // 这一课又出了 3 道
+      final done = (await repository.recommend(
+        const RecommendQuery(
+          grade: Grade.grade7,
+          subject: Subject.chinese,
+          kinds: [PracticeSetKind.chapter],
+          kp: 'cn7a-1',
+          skill: 'cn7a-1.2',
+          size: 3,
+        ),
+      )).single;
+      // 做了这一课的 3 道；整章先出的 3 道还没做过
+      final seen = {for (final p in done.problems) p.id};
+      expect(seen.every((id) => id.startsWith('ai-mock-cn7a-1.2-1-')), isTrue);
+      final missed = done.problems.first.id; // 这一课做错了一道
+
+      GenerateQuery weak() => GenerateQuery(
+        subject: Subject.chinese,
+        grade: Grade.grade7,
+        kp: 'cn7a-1',
+        skill: 'cn7a-1.2',
+        seen: seen,
+        wrong: [missed, 'ai-elsewhere'],
+      );
+      final started = await repository.generate(weak());
+      expect(started.state, GenerateState.generating);
+      expect(started.focus, [missed]);
+      final refilled = await repository.generate(weak());
+      expect(refilled.ready, 3);
+      expect(refilled.focus, isEmpty);
+
+      // 整章推 3 道：照着错题出的 3 道在前（整章先出的 3 道排在后面）
+      final plan = (await repository.recommend(
+        RecommendQuery(
+          grade: Grade.grade7,
+          subject: Subject.chinese,
+          kinds: const [PracticeSetKind.chapter],
+          kp: 'cn7a-1',
+          seen: seen,
+          size: 3,
+          wrong: [missed],
+        ),
+      )).single;
+      expect(
+        plan.problems.every((p) => p.id.startsWith('ai-mock-cn7a-1.2-2-')),
+        isTrue,
+        reason: plan.problems.map((p) => p.id).join(','),
+      );
     });
 
     test('细则的题标着细则；混合的一组只推这一科、这个年级以内的', () async {
