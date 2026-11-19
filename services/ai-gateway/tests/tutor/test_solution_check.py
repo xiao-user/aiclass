@@ -9,8 +9,6 @@ from aigateway.tutor.solution_check import solution_problem
 
 from ..tutor_kit import SHIRT_PLAN, plan
 
-# ---------------------------------------------------------------- 真实的坏讲解
-
 LOOP = [
     "逐次计算：96→48→24→12→6→3→8→4→2→1→6→3→…",
     "循环段是 6,3,8,4,2,1（6 个数），从第 3 次输出开始循环",
@@ -73,7 +71,6 @@ def test_each_way_of_changing_ones_mind_is_caught(step):
 
 
 def test_the_conclusion_that_contradicts_the_answer_is_sent_back_with_the_sentence():
-    # 答案写的是 2，讲解却数出 3 个整数：学生答 3 会被判错
     problem = solution_problem("number", "2", INTEGERS)
     assert problem is not None
     assert "所以整数有 -3、0、5，共 3 个" in problem and "answer（2）" in problem
@@ -92,9 +89,6 @@ def test_the_option_a_solution_picks_must_be_the_answer():
     assert solution_problem("choice", "a", COMPASS) is None
 
 
-# ---------------------------------------------------------------- 没毛病的写法不报
-
-
 def test_a_negative_fraction_keeps_its_sign():
     steps = ["负数是小于 0 的数", "$-\\frac{3}{5}$ 小于 0", "所以负数是 $-\\frac{3}{5}$。"]
     assert solution_problem("number", "-0.6", steps) is None
@@ -105,17 +99,17 @@ def test_a_negative_fraction_keeps_its_sign():
 @pytest.mark.parametrize(
     ("value", "steps"),
     [
-        ("200", ["设标价为 $x$ 元", "$0.9x=180$", "$x=200$"]),  # 没有结论句：不判断
+        ("200", ["设标价为 $x$ 元", "$0.9x=180$", "$x=200$"]),
         ("135", ["九折就是乘以 0.9", "$150 \\times 0.9 = 135$"]),
         ("6", ["先算 $2\\times3=6$", "所以结果是 6。"]),
-        ("6", ["所以 $x=2$，周长是 $2(2+1)=6$"]),  # 结论句里有几个数，答案是其中一个
-        ("1200", ["所以一共是 1,200 元"]),  # 千分位
-        ("200", ["所以三个数是 100,200,300，中间的是 200"]),  # 逗号隔开的几个数
-        ("3.3333", ["所以结果约是 3.33"]),  # 四舍五入的写法
+        ("6", ["所以 $x=2$，周长是 $2(2+1)=6$"]),
+        ("1200", ["所以一共是 1,200 元"]),
+        ("200", ["所以三个数是 100,200,300，中间的是 200"]),
+        ("3.3333", ["所以结果约是 3.33"]),
         ("10/3", ["所以结果约是 3.33"]),
-        ("1.414", ["所以边长是 $\\sqrt{2}$"]),  # 根号、科学记数法不比较
+        ("1.414", ["所以边长是 $\\sqrt{2}$"]),
         ("300000", ["所以结果是 $3\\times10^{5}$"]),
-        ("6", ["代入检验：左边 $=10$，右边 $=10$，得到 10=10，成立"]),  # “得到”不是结论词
+        ("6", ["代入检验：左边 $=10$，右边 $=10$，得到 10=10，成立"]),
         ("12", ["所以面积是 $12\\text{ cm}^2$"]),
         ("135", ["所以售价是 135 元（原价 150 元）"]),
     ],
@@ -129,10 +123,10 @@ def test_consistent_or_unjudgeable_conclusions_pass(value, steps):
     [
         ["选项 A 不对，因为它把分子分母搞反了", "选项 B 不对，因为符号错了", "所以选 C"],
         ["逐个核对：A 不对，B 不对", "答案是 C"],
-        ["所以选项 C 正确"],  # 写法认不出：不判断
+        ["所以选项 C 正确"],
         ["排除 A、B、D，故选 C"],
-        ["所以选 C，而不是选 A"],  # 提到别的选项不算
-        ["所以应选 AB 这条线段，对应选项 C"],  # “选 AB”是两个点，不是选项 A
+        ["所以选 C，而不是选 A"],
+        ["所以应选 AB 这条线段，对应选项 C"],
     ],
 )
 def test_option_walkthroughs_are_not_mistaken_for_corrections(steps):
@@ -148,9 +142,6 @@ def test_expressions_and_texts_only_get_the_correction_check():
     assert solution_problem("expression", "2x+1", ["所以结果是 2x+3"]) is None
     assert solution_problem("expression", "2x+1", ["先写成 2x+3？不对——重新算"]) is not None
     assert solution_problem("text", "对称", ["没有结论句"]) is None
-
-
-# ---------------------------------------------------------------- 接到备课上
 
 
 def _with_variant(**fields) -> LessonPlan:

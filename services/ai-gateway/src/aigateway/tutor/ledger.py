@@ -44,8 +44,8 @@ def judge(step: ScriptStep, answer: StudentInput) -> Verdict | None:
 
 
 class StepRecord(BaseModel):
-    attempts: int = Field(default=0, ge=0)  # 这一问答错 / 部分正确的次数（L4 解锁看它）
-    since_hint: int = Field(default=0, ge=0)  # 上一次看提示之后又试了几次（L2、L3 解锁看它）
+    attempts: int = Field(default=0, ge=0)
+    since_hint: int = Field(default=0, ge=0)
     hint_level: int = Field(default=0, ge=0, le=4)
     last_hint_at: datetime | None = None
     shown_at: datetime | None = None
@@ -53,11 +53,10 @@ class StepRecord(BaseModel):
 
 
 class VariantRecord(BaseModel):
-    entered: bool = False  # 做对原题之后进入过变式（做完、没做对、跳过都算）
+    entered: bool = False
     attempts: int = Field(default=0, ge=0)
     hints_used: int = Field(default=0, ge=0)
     hint_level: int = Field(default=0, ge=0, le=4)
-    # 独立做对（最深只看到 L2）为 True；跳过为 None
     correct: bool | None = None
     answer_correct: bool | None = None
 
@@ -66,9 +65,7 @@ class HelpExposure(BaseModel):
     step_id: str
     level: int = Field(ge=1, le=4)
     variant: bool = False
-    # 只有显式提示/完整解法消耗提示阶梯；普通纠错解释只影响独立性。
     hint_request: bool = False
-    # sent 是“准备交付，可能已看到”，不是物理屏幕的显示确认。
     delivery: Literal["sent"] = "sent"
 
 
@@ -100,15 +97,11 @@ class Ledger(BaseModel):
     current: str = ""
     stage: Literal["main", "variant", "done"] = "main"
     steps: dict[str, StepRecord] = Field(default_factory=dict)
-    # 原题的帮助用量与答错次数（变式另记）
     hints_used: int = Field(default=0, ge=0)
     max_hint_level: int = Field(default=0, ge=0, le=4)
     wrong_attempts: int = Field(default=0, ge=0)
-    # 参考已核验的客观错答，与教学解释/模型参考下的尝试分开；旧状态保守按 0。
     verified_wrong_attempts: int = Field(default=0, ge=0)
     solved: bool = False
-    # 卡住了怎么办（stuck.py）：连续答错几次（任何一次答对清零）、停下来问过几次、上次问的时候累计答错几次、
-    # 现在摆着的是不是那道询问。旧检查点没有这些字段，按 0 / 否读
     consecutive_wrong: int = Field(default=0, ge=0)
     check_ins: int = Field(default=0, ge=0)
     wrong_at_check_in: int = Field(default=0, ge=0)
@@ -116,8 +109,6 @@ class Ledger(BaseModel):
     variant: VariantRecord = Field(default_factory=VariantRecord)
     turn_counter: int = Field(default=0, ge=0)
     block_counter: int = Field(default=0, ge=0)
-
-    # ------------------------------------------------------------ 查询
 
     @property
     def completed(self) -> bool:
@@ -157,8 +148,6 @@ class Ledger(BaseModel):
         if self.solved:
             return StepProgress(done=total, total=total)
         return StepProgress(done=min(sum(self.passed(i) for i in prepared), total), total=total)
-
-    # ------------------------------------------------------------ 记账
 
     def show(self, step_id: str, now: datetime) -> None:
         """摆出这一问（答题模块等它的回答）。第一次摆出的时间供“停留 60 秒解锁下一级提示”用。"""
@@ -263,8 +252,6 @@ class Ledger(BaseModel):
         block_id = f"{turn_id}-b{self.block_counter}"
         self.block_counter += 1
         return block_id
-
-    # ------------------------------------------------------------ 结果
 
     @property
     def struggled(self) -> bool:

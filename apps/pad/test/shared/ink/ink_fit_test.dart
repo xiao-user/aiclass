@@ -4,8 +4,6 @@ import 'package:aiclass_pad/shared/ink/ink_fit.dart';
 import 'package:aiclass_pad/shared/ink/ink_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 草稿纸的笔迹带进「手写提问」画布（docs/product/features/tutor.md「当新题问」）：
-/// 放得下原样返回；放不下平移到左上角，太大就等比缩小；只缩小不放大。
 void main() {
   const canvas = Size(400, 300);
 
@@ -27,7 +25,6 @@ void main() {
     brush: brush,
   );
 
-  /// 所有笔点的外框。
   Rect bounds(List<InkStroke> strokes) {
     final points = [for (final s in strokes) ...s.points];
     return Rect.fromLTRB(
@@ -136,7 +133,6 @@ void main() {
       stroke('b', [(2000, 1000), (2000, 1500)]),
     ];
     final fitted = fitStrokesInto(strokes, canvas);
-    // 缩小 368 / 2000 = 0.184：b 的竖线仍在 a 的横线正中间
     final a = fitted[0].points;
     final b = fitted[1].points;
     expect((a[0].x + a[1].x) / 2, closeTo(b[0].x, 0.001));

@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// 应用级悬浮入口在根导航器弹窗期间让开，避免盖在确认弹窗的遮罩之上。
 final rootModalProvider = NotifierProvider<RootModalController, bool>(
   RootModalController.new,
 );
@@ -24,7 +23,6 @@ class RootModalObserver extends NavigatorObserver {
 
   void _notify() {
     final generation = ++_generation;
-    // Navigator 的通知可能在构建期间发生，帧后再更新应用级浮层。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (generation == _generation) controller.update(_popups.isNotEmpty);
     });

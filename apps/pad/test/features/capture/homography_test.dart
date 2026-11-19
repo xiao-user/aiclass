@@ -2,9 +2,7 @@ import 'package:aiclass_pad/features/capture/domain/homography.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 自动扫描的"摆正"动画用的射影变换（capture.md「自动扫描」）。
 void main() {
-  // 一张从左上方斜着看过去的纸：右边比左边短（透视）。
   const tilted = [
     Offset(120, 80),
     Offset(520, 140),
@@ -43,7 +41,6 @@ void main() {
   test('透视：矩形中心映射到歪四边形两条对角线的交点，不是四个角的平均', () {
     final h = Homography.fromQuads(flat, tilted)!;
     final center = h.map(const Offset(200, 150));
-    // 对角线（120,80）-（500,380）和（520,140）-（100,400）的交点
     final diagonal = _intersect(tilted[0], tilted[2], tilted[1], tilted[3]);
     expectNear(center, diagonal);
     final average = (tilted[0] + tilted[1] + tilted[2] + tilted[3]) / 4;

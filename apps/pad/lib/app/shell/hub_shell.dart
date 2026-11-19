@@ -7,12 +7,6 @@ import '../../design_system/design_system.dart';
 import '../../features/review/presentation/review_providers.dart';
 import '../../l10n/l10n.dart';
 
-/// 主框架：五个枢纽页共用的外壳（docs/product/06-hub-style.md）。
-///
-/// 深色的背景在最下面，上面是当前枢纽页（它自己画顶带和舞台），最底下是常驻的坞：
-/// 五个目的地，没有底板。所有窗口尺寸都是这一个形态。五个枢纽页在 `HubPager` 里左右滑动切换，
-/// 坞里的方块大小跟着翻页的位置变（位置放在 `HubPagerScope`）。
-/// 从功能块点进去的功能区都挂在根导航器上，会盖住整个外壳（包括坞）。
 class HubShell extends ConsumerStatefulWidget {
   const HubShell({super.key, required this.navigationShell});
 
@@ -109,7 +103,6 @@ class _OfflineBanner extends ConsumerWidget {
       curve: AppMotion.standard,
       child: online
           ? const SizedBox(width: double.infinity)
-          // 横幅的底色要铺到状态栏后面，所以外面再包一层同色底
           : ColoredBox(
               color: context.tone(AppTone.hint).container,
               child: SafeArea(

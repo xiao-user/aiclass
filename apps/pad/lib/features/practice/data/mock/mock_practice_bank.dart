@@ -1,7 +1,5 @@
 import '../../../../shared/domain/enums.dart';
 
-/// 模拟练习题库里的一道题。题目是原创的小题，只用于没有网关时演示和测试，
-/// 不是正式题库（正式题库在网关里，见 docs/tech/question-bank.md）。
 class MockEntry {
   const MockEntry({
     required this.id,
@@ -26,33 +24,24 @@ class MockEntry {
   final ProblemType type;
   final String stem;
 
-  /// 选择题是选项的 key（`a`～`d`），填空题是数。
   final String answer;
   final String solution;
 
-  /// 选项文字，按 a、b、c、d 的顺序。
   final List<String> options;
 
-  /// 主要考的细分知识点（技能表里的 id，必须在 [kp] 这一章下面）。
   final String? skill;
 
-  /// 解答里用到的细分知识点。
   final List<String> uses;
 
-  /// 题池里 AI 出的题（[mockGeneratedItems]）是 ai。
   final ProblemOrigin origin;
 
-  /// 数学之外的科目是模拟服务按需出的题（`MockPracticeRepository.generate`）。
   final Subject subject;
 
-  /// 按需出的题所属的年级（数学的题查 [mockBankGrades]）。
   final Grade? grade;
 
-  /// 照着哪些错题出的（别的科目，和网关题池记录的 `targets` 一样）：跟着错题推时排在前面。
   final List<String> targets;
 }
 
-/// 模拟题库覆盖的知识点和所属年级（只列出有题的）。
 const mockBankGrades = <String, Grade>{
   'm7a-rational': Grade.grade7,
   'm7a-rational-ops': Grade.grade7,
@@ -169,7 +158,6 @@ const mockBank = <MockEntry>[
     answer: 'b',
     solution: r'移项：$2x=11-3=8$，两边除以 2，得 $x=4$。',
   ),
-  // 「解一元一次方程」多几道，模拟服务的逐题推题（AI 精准学第一版）演示时能走通
   MockEntry(
     id: 'mock-eq-4',
     kp: 'm7a-linear-eq',
@@ -389,10 +377,6 @@ const mockBank = <MockEntry>[
   ),
 ];
 
-/// 模拟的提示（没有网关时演示、测试用）：按知识点给，每个知识点两级——方向、关键一步。
-/// 都不含答案（测试检查）；真正的提示由网关根据每道题生成。
-/// 模拟题池：网关题池里 AI 出的、核验过的题的样子（ai-protocol.md 4.11「AI 补的题」）。手写的，答案逐题手算核对过；
-/// 都是模拟题库里一道题也没有的细则，所以只在题库这一格不够时出现（和网关一样题库题优先）。
 const mockGeneratedItems = <MockEntry>[
   MockEntry(
     id: 'ai-mock00000001',

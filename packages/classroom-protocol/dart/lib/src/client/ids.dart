@@ -2,7 +2,6 @@ import 'dart:math';
 
 const _crockford = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-/// 帧 ID：ULID（前 10 位毫秒时间，后 16 位随机）。
 String ulid(DateTime now, Random random) {
   var time = now.millisecondsSinceEpoch;
   final head = List<String>.filled(10, '0');
@@ -14,7 +13,6 @@ String ulid(DateTime now, Random random) {
   return head.join() + tail.join();
 }
 
-/// UUID v4（submissionId、installId）。
 String uuidV4(Random random) {
   final bytes = List<int>.generate(16, (_) => random.nextInt(256));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;

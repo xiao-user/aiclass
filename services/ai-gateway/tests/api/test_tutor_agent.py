@@ -57,9 +57,6 @@ def decide_requests(model):
     return [r for r in model.requests if DECIDE_KEY in r.messages[0].content]
 
 
-# ---------------------------------------------------------------- 诊断从错答开始
-
-
 async def test_the_entry_answer_reaches_the_agent_with_the_misconception_it_reveals(settings):
     app, model, _ = gateway(
         settings,
@@ -80,10 +77,9 @@ async def test_the_entry_answer_reaches_the_agent_with_the_misconception_it_reve
     async with client_for(app) as client:
         events = await start(client, body(problem=ABS, attempt=ENTRY_A))
     text = prompt(model)
-    # 练习里的作答由程序拿最终核对判定，命中的误解一起交给 Agent（不会因为最后一步的形式而“无法确认”）
     assert "程序判定：incorrect" in text and "命中误解 m1" in text
     assert "把“绝对值最小”当成“数最小”" in text
-    assert "- p2 [solve，number] 问：$|-5|$ 等于多少？｜答案：5" in text  # 内部资料：检查点和答案
+    assert "- p2 [solve，number] 问：$|-5|$ 等于多少？｜答案：5" in text
     assert blocks(events)[0]["markdown"] == "你选了 -5。先看看 -5 离原点有多远。"
     assert blocks(events)[1]["markdown"] == "$|-5|$ 等于多少？"
     assert completed(events)["awaiting"]["kind"] == "number"
@@ -142,7 +138,6 @@ async def test_the_steps_of_one_skill_share_one_row_on_the_process_page(settings
     plan = [item for item in steps if item["skill"] == "tutor.plan"]
     assert {item["id"] for item in plan} == {"activity:tutor.plan"}
     assert {item["summary"] for item in plan} == {"准备这道题的讲解"}
-    # 占位、模型调用和校验都发过：合并靠的是同一个 id，不是少发了活动
     assert {"prepare", "model", "validation"} <= {item["operation"] for item in plan}
 
 
@@ -161,8 +156,6 @@ async def test_a_verified_answer_is_marked_then_the_agent_responds_in_its_own_wo
         solve="b",
         decide=[
             decision("p2"),
-            # ack 里不带数字：这道题的答案是 $\frac{1}{2}$，原题答案的保护目前按 1、2 两个数拦
-            # （分数答案的守卫问题，另行处理），带 2 的句子会被去掉、换成备课那句
             decision(
                 "final",
                 move="verify",
@@ -177,14 +170,12 @@ async def test_a_verified_answer_is_marked_then_the_agent_responds_in_its_own_wo
     shown = blocks(events)
     assert [b["type"] for b in shown] == ["verdict", "text", "text", "question"]
     assert shown[0]["verdict"] == "correct"
-    assert shown[1]["markdown"] == "没错，加法就是把两部分合起来。"  # Agent 自己的话，不是备课那句
+    assert shown[1]["markdown"] == "没错，加法就是把两部分合起来。"
     assert shown[3]["markdown"] == "回到原题：选出正确的选项。"
     assert completed(events)["awaiting"]["choices"][0] == {"key": "a", "text": "-5"}
-    # Agent 知道判定能断言，也拿到备课写好的反馈当素材
     text = prompt(model, 1)
     assert "答题模块判定：correct" in text and "判定能断言：是" in text
     assert "备课写好的反馈（参考）：对，2+3=5。" in text
-    # 答对后的回应只是点出对在哪，不算帮助（不影响之后的独立完成）
     assert shown[1]["id"] not in agent_of(app).help_history.blocks
 
 
@@ -244,12 +235,11 @@ async def test_a_forced_check_in_still_says_the_plans_words_for_a_verified_wrong
     ]
     app, model, _ = gateway(settings, plans=[lesson], solve="b", decide=[decision("p2")] * 5)
     async with client_for(app) as client:
-        # 不带练习入口的作答：入口那次错答也算连续答错，会提前一次停下来问
         await start(client, body(problem=ABS))
         for _ in range(4):
             await send(client, {"type": "number", "value": "6"})
         fifth = await send(client, {"type": "number", "value": "6"})
-    assert len(decide_requests(model)) == 5  # 开场 + 前 4 次；第 5 次答错不调模型
+    assert len(decide_requests(model)) == 5
     shown = blocks(fifth)
     assert [b["type"] for b in shown] == ["verdict", "text", "text", "question"]
     assert shown[1]["markdown"] == "加法是把两部分合在一起。"
@@ -299,7 +289,7 @@ async def test_without_an_ack_the_plans_feedback_is_said_in_the_teachers_voice(s
         events = await send(client, {"type": "number", "value": "5"})
     shown = blocks(events)
     assert [b["type"] for b in shown] == ["verdict", "text", "text", "question"]
-    assert shown[1]["markdown"] == "对，2+3=5。"  # 模型没写回应：补上备课写好的
+    assert shown[1]["markdown"] == "对，2+3=5。"
     assert all(b["type"] != "feedback" for b in shown)
 
 
@@ -341,7 +331,7 @@ async def test_an_unverified_answer_gives_the_agent_no_plan_feedback_to_assert_w
     )
     async with client_for(app) as client:
         await start(client, body(problem=SHIRT))
-        events = await send(client, {"type": "choice", "key": "b"})  # 命中误解 m2 的错答
+        events = await send(client, {"type": "choice", "key": "b"})
     decided = str(decide_requests(model)[-1].messages[1].content)
     assert "判定能断言：否" in decided and "备课写好的反馈" not in decided
     assert all(b["type"] not in ("verdict", "feedback") for b in blocks(events))
@@ -355,7 +345,6 @@ async def test_only_the_answer_module_can_solve_the_original(settings):
         solve="b",
         decide=[
             decision("final", move="verify"),
-            # 学生在最终核对时打了一段话，没写出答案：核对模型说“对”、Agent 读成“对”，都不算解出
             decision(
                 "final",
                 move="verify",
@@ -370,7 +359,7 @@ async def test_only_the_answer_module_can_solve_the_original(settings):
         await start(client, body(problem=ABS))
         said = await send(client, {"type": "text", "text": "我知道是哪个了，绝对值最小的那个"})
         assert completed(said)["phase"] == "answer" and "outcome" not in completed(said)
-        assert [b["type"] for b in blocks(said)] == ["text", "question"]  # 没有判定：不标对错
+        assert [b["type"] for b in blocks(said)] == ["text", "question"]
         decided = str(decide_requests(model)[-1].messages[1].content)
         assert "答题模块没能从这段话里确认他的答案" in decided
         assert "需要你读学生的话：否" in decided
@@ -398,7 +387,7 @@ async def test_a_typed_final_answer_is_checked_on_the_spot(settings):
     assert completed(done)["phase"] == "variant"
     first = blocks(done)[0]
     assert first["type"] == "verdict" and first["verdict"] == "correct"
-    assert len(decide_requests(model)) == 1  # 解出就收尾，这一轮不再问 Agent
+    assert len(decide_requests(model)) == 1
     last = agent_of(app).evidence[-1]
     assert (last.resource_id, last.verdict, last.source) == ("final", "correct", "check")
 
@@ -416,7 +405,6 @@ async def test_a_typed_wrong_final_answer_is_marked_wrong_with_the_checkers_word
         wrong = await send(client, {"type": "text", "text": "是 -5 吧，它最小"})
     shown = blocks(wrong)
     assert shown[0]["type"] == "verdict" and shown[0]["verdict"] == "incorrect"
-    # Agent 没写回应：核对的那句话作为老师的话补上
     assert shown[1] == {"type": "text", "id": shown[1]["id"], "markdown": "比的是绝对值的大小。"}
     decided = str(decide_requests(model)[-1].messages[1].content)
     assert (
@@ -495,7 +483,6 @@ async def test_the_agent_reads_free_text_on_a_teaching_checkpoint(settings):
                 move="diagnose",
                 read={"kind": "answer", "verdict": "incorrect", "misconception": "m2"},
                 ack="八折不是便宜 80%。",
-                # 可保留不同的解释假设，但模型阅读不能自行确认根因。
                 diagnosis={
                     "misconception": "m1",
                     "status": "suspected",
@@ -514,12 +501,11 @@ async def test_the_agent_reads_free_text_on_a_teaching_checkpoint(settings):
     async with client_for(app) as client:
         await start(client, body(problem=SHIRT))
         wrong = await send(client, {"type": "text", "text": "便宜了 80% 吧"})
-        # Agent 读出的判定只记账、不标对错；回应是它的 ack
         assert [b["type"] for b in blocks(wrong)] == ["text", "text", "question"]
         assert blocks(wrong)[0]["markdown"] == "八折不是便宜 80%。"
         assert "需要你读学生的话：是" in prompt(model, 1)
         asked = await send(client, {"type": "text", "text": "系数是什么意思？"})
-        assert [b["type"] for b in blocks(asked)] == ["text", "question"]  # 提问不算作答
+        assert [b["type"] for b in blocks(asked)] == ["text", "question"]
     agent = agent_of(app)
     assert [(e.verdict, e.source, e.misconception) for e in agent.evidence] == [
         ("incorrect", "agent", "m2")
@@ -565,14 +551,10 @@ async def test_correct_final_does_not_confirm_an_unreviewed_diagnosis(settings):
     shown = [b["type"] for b in blocks(solved)]
     assert shown[:2] == ["verdict", "text"] and "summary" in shown and "variant" in shown
     outcome = completed(done)["outcome"]
-    # 确认没被接纳（内部仍是怀疑）；结果按练习入口选 a 的客观错答归因到 m1（2026-11-05）
     assert outcome["diagnosis"] == "把“绝对值最小”当成“数最小”"
     assert agent_of(app).diagnosis_admissions[-1]["reason"] == "reviewed_probe_required"
     assert all(n["status"] == "suspected" for n in agent_of(app).current_diagnosis())
     assert outcome["suggestedErrorCause"] == "concept"
-
-
-# ---------------------------------------------------------------- 新问题与底线
 
 
 MICRO = {
@@ -597,8 +579,8 @@ async def test_a_new_question_is_asked_before_the_final_check_and_counted(settin
     agent = agent_of(app)
     assert [s.id for s in agent.script.steps] == ["p1", "p2", "adaptive-1", "final"]
     assert agent.generated == 1 and agent.ledger.current == "adaptive-1"
-    assert completed(events)["progress"]["total"] == 3  # 现出的小问题不算进度
-    assert agent.ledger.hints_used == 1  # 换到更小的问题：记一次 L1 帮助
+    assert completed(events)["progress"]["total"] == 3
+    assert agent.ledger.hints_used == 1
 
 
 async def test_new_questions_that_break_a_floor_fall_back(settings):
@@ -613,7 +595,6 @@ async def test_new_questions_that_break_a_floor_fall_back(settings):
         settings,
         plans=[plan()],
         solve="160",
-        # 每种都连着两次：第一次被拒后 Agent 重新决定一次，还是不行才走降级路线
         decide=[
             decision(question=gives_answer, message="不该出现"),
             decision(question=gives_answer, message="不该出现"),
@@ -639,7 +620,6 @@ async def test_new_questions_that_break_a_floor_fall_back(settings):
 
 
 DISGUISED = {
-    # 真实模型现出过：“先算一算四个数的绝对值，最小的是哪个？”——答案就是原题答案，学生会把同一件事答两遍
     "phase": "solve",
     "question": "先算一算四个数的绝对值，最小的是哪个？",
     "answer": {
@@ -690,7 +670,6 @@ async def test_a_proposal_rejected_twice_takes_the_fallback_route(settings):
 
 
 async def test_a_slow_rejected_proposal_is_not_decided_again(settings, monkeypatch):
-    # 第一次决定已经花了很久（超过 RETRY_WITHIN_S）：不再让学生多等一次，直接走降级路线
     from aigateway.tutor import agent as tutor_agent
 
     monkeypatch.setattr(tutor_agent, "RETRY_WITHIN_S", -1.0)
@@ -763,7 +742,7 @@ async def test_a_fallback_after_a_reading_follows_that_verdict(settings):
         said = await send(client, {"type": "text", "text": "打八折大概就是便宜一点吧"})
     shown = [b["markdown"] for b in blocks(said)]
     assert shown[0] == "还差一点，再补充完整。"
-    assert all(b["type"] != "verdict" for b in blocks(said))  # Agent 读出的判定不标对错
+    assert all(b["type"] != "verdict" for b in blocks(said))
     assert not any("还不能确认" in m for m in shown)
     agent = agent_of(app)
     assert agent.decisions[-1]["source"] == "fallback"
@@ -793,8 +772,8 @@ async def test_the_explanation_drops_questions_and_unanswered_answers_sentence_b
     deltas = "".join(
         d["delta"] for n, d in events if n == "block_delta" and d["blockId"] == text["id"]
     )
-    assert "160" not in deltas and "？" not in deltas  # 流式下发的也一样
-    assert agent_of(app).ledger.hints_used == 1  # explain 的讲解送达了：记一次帮助
+    assert "160" not in deltas and "？" not in deltas
+    assert agent_of(app).ledger.hints_used == 1
 
 
 async def test_choosing_both_or_neither_or_an_unknown_checkpoint_falls_back(settings):
@@ -813,7 +792,7 @@ async def test_choosing_both_or_neither_or_an_unknown_checkpoint_falls_back(sett
             decision(None, message="什么也没选"),
             decision("p9"),
             decision("p9"),
-            "这不是 JSON",  # 输出里根本没有决定：也让它重新写一次
+            "这不是 JSON",
             "这不是 JSON",
             decision("p1", move="lecture"),
             decision("p1", move="lecture"),
@@ -834,7 +813,6 @@ async def test_without_a_light_model_the_fallback_route_still_teaches(settings):
         opening = await start(client, body(problem=SHIRT))
         assert blocks(opening)[-1]["markdown"] == "打八折是按标价的多少来卖？"
         right = await send(client, {"type": "choice", "key": "a"})
-        # 答案键没核验：不标对错，也没有固定的“和预想的答案一致”；直接问下一个没做过的检查点
         assert [b["type"] for b in blocks(right)] == ["question"]
         assert "系数" in blocks(right)[-1]["markdown"]
         said = await send(client, {"type": "text", "text": "我觉得是零点八"})
@@ -886,8 +864,6 @@ async def test_commands_go_to_the_agent_but_the_variant_stays_independent(settin
 
 
 async def test_a_generated_choice_variant_reaches_the_client_with_its_options_once(settings):
-    # 同类题的选项只有 options 这一个来源：题目卡的选项列表和答题模块的选项是同一份，题干里不带选项
-    # （真机上出现过题干内嵌一遍、列表又一遍：docs/tech/agent-harness.md「选项只写一次」）
     variant = {
         "answer": {"kind": "choice", "value": "b"},
         "options": ["$120$ 元", "$135$ 元"],
@@ -962,13 +938,9 @@ async def test_a_typed_answer_to_one_part_moves_on_to_the_other(settings):
         part = await send(client, {"type": "text", "text": "（1）标价是160元。"})
         assert "outcome" not in completed(part)
         assert "第（2）问" in blocks(part)[-1]["markdown"]
-        # 第二问没出现在第一句话里：只核对了一问（一次核对调用）
         assert len([r for r in model.requests if CHECK_KEY in str(r.messages[0].content)]) == 1
         done = await send(client, {"type": "text", "text": "便宜了 32 元"})
     assert completed(done)["outcome"]["solved"] is True
-
-
-# ---------------------------------------------------------------- 流式与中断
 
 
 class Gate:
@@ -1015,7 +987,7 @@ async def test_the_student_sees_the_words_and_the_question_before_the_model_fini
             async for event in stream:
                 seen.append(event.event)
                 if event.event == "block_completed" and event.block.type == "question":
-                    assert not gate.release.is_set()  # 模型还没写完 reason，这一问已经摆出来了
+                    assert not gate.release.is_set()
                     gate.release.set()
         assert seen[-1] == "turn_completed"
         assert service.session("s1").decisions[-1]["reason"] == "依据入口作答，先确认折扣概念"
@@ -1079,7 +1051,6 @@ async def test_wrapup_failure_still_closes_the_lesson_with_the_prepared_card(set
     async with client_for(app) as client:
         await start(client, body(problem=SHIRT))
         solved = await send(client, {"type": "number", "value": "160"})
-    # 对勾 + 收尾的话写不出来时用备课那句（老师的话）+ 方法卡 + 变式
     assert [b["type"] for b in blocks(solved)] == [
         "verdict",
         "text",
@@ -1117,7 +1088,7 @@ async def test_circle_focus_is_a_question_in_the_same_session_not_an_answer(sett
     assert "不是作答" in str(decide_requests(model)[-1].messages)
     assert (len(agent.evidence), agent.ledger.wrong_attempts, agent.ledger.solved) == before
     assert "outcome" not in completed(events)
-    assert all(b["type"] not in ("verdict", "feedback") for b in blocks(events))  # 提问不判对错
+    assert all(b["type"] not in ("verdict", "feedback") for b in blocks(events))
     assert "|-5| 这一步" in agent.conversation[-2].content
 
 

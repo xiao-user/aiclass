@@ -367,7 +367,6 @@ void main() {
     expect(context.knowledgeStates.single.knowledgePointId, 'A');
     expect(context.knowledgeStates.single.evidenceCount, 3);
     expect((await sessions.get(session.id))!.context, context);
-    // 与当前画像无关的固定背景，也必须在恢复时原样发送。
     final frozen = context.copyWith(textbook: TextbookEdition.bnu);
     final saved = (await sessions.get(session.id))!.copyWith(
       context: frozen,
@@ -380,7 +379,6 @@ void main() {
       ],
     );
     await sessions.save(saved);
-    // 同一 provider 需要销毁后重建，而不是复用活动会话。
     container.invalidate(tutorControllerProvider(session.id));
     await pumpEventQueue(times: 40);
     expect(tutor.restoredContext, frozen);
@@ -407,7 +405,6 @@ void main() {
     expect(entry.id, 'tutor:${session.id}');
     expect(entry.diagnosis, '把“加”当成了“乘”');
     expect(entry.errorCause, ErrorCause.concept);
-    // 讲完时的点评（收尾的话）也随错题存下
     expect(entry.tutorRecap, '你一开始把加法当成了乘法，后来改对了，结果是 5。');
     expect((await sessions.get(session.id))!.outcome!.diagnosis, isNotNull);
   });

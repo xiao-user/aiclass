@@ -8,11 +8,8 @@ import '../hub/hub_block_scope.dart';
 import '../motion/press_depth.dart';
 import '../tokens.dart';
 
-/// 按钮外观：实心 / 浅底（tonal）/ 描边 / 纯文字。
 enum AppButtonKind { filled, tonal, outlined, text }
 
-/// 按钮尺寸：S 40 / M 48（默认）/ L 56；外观与尺寸独立。
-/// 40 高的按钮触控区域仍会补足到 48（见 [AppTouchTarget]）。
 enum AppButtonSize {
   large(AppSizes.buttonLarge, AppSpacing.xl, AppIconSizes.m),
   medium(AppSizes.buttonMedium, AppSpacing.l, AppIconSizes.s),
@@ -57,12 +54,9 @@ typedef _Progress =
       FCircularProgressStyleDelta
     >;
 
-/// 按钮样式的唯一来源：[AppButton]、[AppIconButton] 和 forui 主题里的按钮样式都从这里取，
-/// 所以即使有第三方组件里出现 forui 的按钮，外观也一致。
 abstract final class AppButtonStyles {
   static const ShapeBorder _shape = AppShapes.button;
 
-  /// 某个 外观 + 语气 组合的（底色, 文字色）。底色为 null 表示透明。
   static (Color?, Color) colorsOf({
     required ColorScheme scheme,
     required AppColors colors,
@@ -88,7 +82,6 @@ abstract final class AppButtonStyles {
       AppButtonKind.outlined || AppButtonKind.text => (
         kind == AppButtonKind.outlined ? scheme.surfaceContainerLowest : null,
         switch (tone) {
-          // 品牌按钮前景使用主题天蓝，遵循用户指定的视觉。
           AppTone.brand => colors.brandFill,
           AppTone.danger => scheme.error,
           _ => t.onContainer,
@@ -97,14 +90,12 @@ abstract final class AppButtonStyles {
     };
   }
 
-  /// 禁用态：文字 38%、底色 12%（与 Material 一致）。
   static Color disabledForeground(ColorScheme scheme) =>
       scheme.onSurface.withValues(alpha: 0.38);
 
   static Color disabledBackground(ColorScheme scheme) =>
       scheme.onSurface.withValues(alpha: 0.12);
 
-  /// 一个 外观 + 语气 + 尺寸 的完整 forui 按钮样式。
   static FButtonStyle of(
     BuildContext context, {
     required AppButtonKind kind,
@@ -130,7 +121,6 @@ abstract final class AppButtonStyles {
         minWidth: AppSizes.buttonMinWidth,
         minHeight: size.height,
       ),
-      // 上下的空白只在文字换成好几行、撑高按钮时才看得出来；一行时按钮高度由最小高度决定
       padding: EdgeInsets.symmetric(
         horizontal: kind == AppButtonKind.text
             ? AppSpacing.m
@@ -141,7 +131,6 @@ abstract final class AppButtonStyles {
     );
   }
 
-  /// 不依赖 `BuildContext` 的版本：主题（`AppForuiTheme`）里的按钮样式也用它。
   static FButtonStyle resolve({
     required FThemeData forui,
     required ColorScheme scheme,
@@ -171,7 +160,6 @@ abstract final class AppButtonStyles {
     final disabledFg = disabledForeground(scheme);
     final disabledBg = disabledBackground(scheme);
 
-    // 按下 / 悬停时的底色：实心和浅底沿用 forui 的"明暗微调"，文字用一层极浅的中性底
     final Color pressed = switch (kind) {
       AppButtonKind.filled || AppButtonKind.tonal => fColors.hover(background!),
       AppButtonKind.outlined => scheme.surfaceContainer,
@@ -211,7 +199,6 @@ abstract final class AppButtonStyles {
     final text = _Text.from(
       textStyle.copyWith(
         color: foreground,
-        // 行高交给容器的最小高度和垂直居中，不让字体的行高影响按钮高度
         height: 1,
         leadingDistribution: TextLeadingDistribution.even,
       ),
@@ -265,9 +252,6 @@ abstract final class AppButtonStyles {
   }
 }
 
-/// 视觉上小于 48 dp 的可点元素，触控区域补足到 [AppSizes.minTouchTarget]（02 第 4.1 节）。
-///
-/// 外面补的这一圈也能点；点在里面的按钮上时，仍由按钮自己响应（手势竞技场里最里层的赢）。
 class AppTouchTarget extends StatelessWidget {
   const AppTouchTarget({
     super.key,
@@ -300,17 +284,6 @@ class AppTouchTarget extends StatelessWidget {
 
 void _noop() {}
 
-/// 统一的按钮。页面里不直接使用 forui 或 Material 的按钮。
-///
-/// - [AppButton.primary]：这一屏最重要的一个动作（一屏只有一个）
-/// - [AppButton.secondary]：次要但常用的动作
-/// - [AppButton.outline]：与主按钮并列的备选
-/// - [AppButton.text]：取消、查看全部等轻量操作
-/// - [AppButton.danger]：不可恢复操作的确认（删除、清空）
-/// - [AppButton.tonal]：需要语义色的选择（复习自评、提示按钮）
-///
-/// [label] 和 [child] 二选一：文字用 [label]，需要自定义内容（公式、两行文字）时用 [child]。
-/// [loading] 时显示进度圈、保持按钮宽度不跳动、不可再点。
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -466,12 +439,10 @@ class AppButton extends StatelessWidget {
   final AppButtonKind kind;
   final AppTone tone;
 
-  /// 所有外观默认 M。
   final AppButtonSize size;
   final bool expand;
   final bool loading;
 
-  /// 彩色底上的白色主按钮；沿用系统尺寸、形状和按压效果。
   final bool onColor;
 
   @override
@@ -496,19 +467,16 @@ class AppButton extends StatelessWidget {
         ? Stack(
             alignment: Alignment.center,
             children: [
-              // 文字保留但不可见：按钮宽度不随加载状态跳动
               Opacity(opacity: 0, child: content),
               const FCircularProgress(),
             ],
           )
         : content;
-    // 加载中保持"可点击"的外观（不变灰），只是点了没反应
     final solid = kind == AppButtonKind.filled;
     final VoidCallback? press = onPressed == null
         ? null
         : solid
         ? () {
-            // 实心主按钮有一声轻响和一下轻触
             context.feedback.fire(FeedbackEvent.press);
             onPressed!();
           }
@@ -519,8 +487,6 @@ class AppButton extends StatelessWidget {
       style: style,
       onPress: callback,
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-      // forui 把内容放在一个 Row 里、不给它约束，文字永远排成一行（真题的选项常常是整句话，
-      // 会冲出按钮）。用 Flexible 包住：有宽度上限时文字换行，没有上限（横向滚动里）时和以前一样
       builder: (context, style, textStyle, iconStyle, progressStyle, child) =>
           Flexible(child: child!),
       child: body,
@@ -531,7 +497,6 @@ class AppButton extends StatelessWidget {
       onTap: loading ? null : onPressed,
       child: guarded,
     );
-    // 实心、浅底和描边按钮有"底边"，按下时下沉、松手弹回（有分量的按压）
     final (background, _) = AppButtonStyles.colorsOf(
       scheme: Theme.of(context).colorScheme,
       colors: Theme.of(context).extension<AppColors>()!,
@@ -561,10 +526,8 @@ class AppButton extends StatelessWidget {
   }
 }
 
-/// 图标按钮外观：普通 / 浅底 / 实心 / 深色取景界面上的半透明底。
 enum AppIconButtonKind { standard, tonal, filled, overlay, paper }
 
-/// 统一的图标按钮。[tooltip] 必填：读屏软件靠它朗读，长按 / 悬停也会显示。
 class AppIconButton extends StatelessWidget {
   const AppIconButton({
     super.key,
@@ -581,7 +544,6 @@ class AppIconButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onPressed;
 
-  /// 开关型按钮（橡皮、手电筒）选中时的图标。
   final IconData? selectedIcon;
   final bool selected;
   final AppIconButtonKind kind;
@@ -595,7 +557,6 @@ class AppIconButton extends StatelessWidget {
     final disabledFg = AppButtonStyles.disabledForeground(scheme);
     final disabledBg = AppButtonStyles.disabledBackground(scheme);
 
-    // (底色, 图标色, 禁用底色, 禁用图标色)
     final effectiveKind = selected && kind == AppIconButtonKind.standard
         ? AppIconButtonKind.tonal
         : kind;

@@ -1,4 +1,3 @@
-// 这里把每个令牌都明确写出来，即使和 forui 的默认值碰巧一样：令牌变了，主题才会跟着变
 // ignore_for_file: avoid_redundant_argument_values
 
 import 'package:flutter/services.dart';
@@ -10,13 +9,7 @@ import '../tokens.dart';
 import '../window_size.dart';
 import 'forui_overlays.dart';
 
-/// 把设计令牌映射成 forui 的主题（`FThemeData`）。
-///
-/// 令牌（颜色、字号、圆角、尺寸、动效）仍然以 `design_system/tokens/`、`AppColors`、`AppTheme` 为准，
-/// 这里只做翻译：forui 的每个组件默认从这套 `FThemeData` 里取样式，所以组件不用逐个配置，
-/// 新增组件也自动跟着令牌走。规范见 docs/product/03-design-system.md 第 8 节。
 abstract final class AppForuiTheme {
-  /// 从已经建好的 Material 主题（`AppTheme`）翻译出 forui 主题。
   static FThemeData of(ThemeData theme) => build(
     scheme: theme.colorScheme,
     colors: theme.extension<AppColors>()!,
@@ -58,7 +51,6 @@ abstract final class AppForuiTheme {
         userRound: FIcon(AppIcons.me),
         x: FIcon(AppIcons.close),
       ),
-      // 触控优先：按钮、输入框、列表项都用触控尺寸，这是学生用手指和笔操作的平板 App
       touch: true,
       breakpoints: const FBreakpoints(
         sm: AppBreakpoints.medium,
@@ -67,7 +59,6 @@ abstract final class AppForuiTheme {
       ),
       typography: typography,
       style: style,
-      // FTappable 直接从这里取样式（不是从 style 里取），要单独传
       tappableStyle: style.tappableStyle,
       dialogRouteStyle: AppForuiOverlays.dialogRoute(),
       dialogStyle: AppForuiOverlays.dialog(
@@ -113,7 +104,6 @@ abstract final class AppForuiTheme {
       foreground: scheme.onSurface,
       primary: scheme.primary,
       primaryForeground: scheme.onPrimary,
-      // 次要底色：按压反馈、悬停、中性的浅底。不是品牌色，免得每个可点的行按下去都变蓝
       secondary: scheme.surfaceContainer,
       secondaryForeground: scheme.onSurface,
       muted: scheme.surfaceContainerHigh,
@@ -122,15 +112,12 @@ abstract final class AppForuiTheme {
       destructiveForeground: scheme.onError,
       error: scheme.error,
       errorForeground: scheme.onError,
-      // 弹层、菜单的底就是"块"这一层（03 第 2.7 节）
       card: colors.block,
       border: scheme.outlineVariant,
-      // 禁用态：文字 38%，与 Material 一致
       disabledOpacity: 0.38,
     );
   }
 
-  /// 字号对应 `AppFontSizes`：xs 14、sm 16、md 18、xl 22……forui 组件里的文字按这一档取。
   static FTypography _typography(TextTheme t, FColors colors) {
     final family = t.bodyLarge?.fontFamily;
     final fallback = t.bodyLarge?.fontFamilyFallback;
@@ -192,7 +179,6 @@ abstract final class AppForuiTheme {
         color: colors.primary,
         borderRadius: AppRadii.control,
       ),
-      // 全局按压不缩放；按钮的下沉只由 PressDepth 负责。
       tappableStyle: FTappableStyle(
         pressedEnterDuration: AppMotion.instant,
         pressedExitDuration: AppMotion.instant,

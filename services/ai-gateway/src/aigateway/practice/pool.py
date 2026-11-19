@@ -32,16 +32,12 @@ from .skill_tags import chapter_of
 
 log = logging.getLogger(__name__)
 
-# 相对于题库目录（settings.bank_dir）
 POOL_FILE = Path("generated") / "items.jsonl"
 POOL_DATASET = "aiclass-generated"
 
-# 别的科目运行时出的题（相对于 settings.data_dir）
 RUNTIME_POOL_FILE = Path("practice") / "generated.jsonl"
 
-# 核验链里每一道题都必须过的层（第 3.2 节）；公式解析由客户端的测试读题池文件检查
 REQUIRED_LAYERS = ("structure", "program", "faithful", "solver", "dedupe", "safety")
-# 模型直接出的题（别的科目，`template` 是 MODEL_TEMPLATE）：没有模板，就没有程序重算和措辞忠实两层
 MODEL_TEMPLATE = "model"
 MODEL_LAYERS = ("structure", "solver", "dedupe", "safety")
 
@@ -64,8 +60,8 @@ class Verification(BaseModel):
     solver_models: list[str] = Field(default_factory=list)
     solver_agree: int = 0
     solver_runs: int = 0
-    run: str  # 出题批次
-    at: str  # ISO 时间
+    run: str
+    at: str
 
 
 class GeneratedRecord(BankRecord):
@@ -164,7 +160,6 @@ class PoolLookup:
     ) -> None:
         self._bank = bank
         self._pool = {record.id: record.to_entry() for record in pool}
-        # 别的科目运行时出的题（PracticeService.entry）：网关启动以后新出的也找得到
         self._runtime = runtime
 
     def __len__(self) -> int:
@@ -176,5 +171,5 @@ class PoolLookup:
             found = self._runtime(problem_id)
         return found
 
-    def __getattr__(self, name: str) -> Any:  # search、browse、stats 等照旧用题库的
+    def __getattr__(self, name: str) -> Any:
         return getattr(self._bank, name)

@@ -1,4 +1,3 @@
-// 二维码里的加入链接（F 第 2 节）：大屏的全部本机地址、端口、本节课、本节口令、证书指纹。
 import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 
 export const DEFAULT_PORT = 47321;
@@ -48,7 +47,6 @@ function isPrivate(address: string): boolean {
   return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
 
-/** 本机的 IPv4 地址：局域网私有地址排前面，去掉回环和 169.254 的自动地址。 */
 export function lanAddresses(interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces()): string[] {
   const addresses = Object.values(interfaces)
     .flatMap((list) => list ?? [])

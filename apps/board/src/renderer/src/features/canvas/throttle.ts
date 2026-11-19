@@ -1,5 +1,3 @@
-// 投屏的节奏（D 的 US-14）：画完一笔后最快每秒推一张；正在推的时候又画了，推完再补一张，最后一笔一定会推出去。
-
 export class Throttle {
   private readonly task: () => Promise<void>;
   private readonly intervalMs: number;
@@ -40,7 +38,6 @@ export class Throttle {
     try {
       await this.task();
     } catch (error) {
-      // 推不上去就算了，下一笔再推（课堂状态不受影响）
       console.error('[projection]', error);
     } finally {
       this.running = false;

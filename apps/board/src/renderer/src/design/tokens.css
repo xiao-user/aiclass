@@ -1,17 +1,13 @@
-/* 大屏端的毫米令牌（D 第 5 节）：尺寸一律按毫米，--mm = 每毫米多少 CSS 像素（主进程按屏幕尺寸算好，D 第 5.2 节）。
-   颜色、圆角、阴影不在这里：跟组件库 HeroUI 的默认深色主题走（theme.css，E 的 ADR-9）。 */
 :root {
   --mm: 1px;
 
-  /* 全班可读的字：最后一排 ≤ 9 m，字面高度 ≥ 45 mm；大字：计时、抢到的人。
-     库的字号（--text-xs 12 mm …）只用在老师近看的地方。 */
   --t-class: calc(var(--mm) * 45);
   --t-display: calc(var(--mm) * 110);
 
-  /* 触控目标 ≥ 24 mm，间距 ≥ 8 mm（D 第 5.3 节） */
   --touch: calc(var(--mm) * 24);
-  --gap: calc(var(--mm) * 8);
-  --gap-l: calc(var(--mm) * 16);
+  --gap: calc(var(--spacing) * 2);
+  --gap-l: calc(var(--spacing) * 4);
+  --window-inset: clamp(var(--gap), calc(min(1vi, 2vb) + var(--spacing)), calc(var(--gap-l) + var(--spacing)));
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 120ms;

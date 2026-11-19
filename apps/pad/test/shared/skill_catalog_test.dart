@@ -5,13 +5,10 @@ import 'package:aiclass_pad/shared/data/skill_catalog.dart';
 import 'package:aiclass_pad/shared/domain/skill.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 细分知识点的数据文件（assets/data/skill_graph.json）的完整性。
-/// 约束写在 docs/product/features/knowledge-graph.md 的"数据"一节。
 void main() {
   final kpJson = jsonDecode(
     File('assets/data/knowledge_points.json').readAsStringSync(),
   ) as Map<String, dynamic>;
-  // 文件里的顺序就是教材顺序
   final kpIds = [
     for (final p in kpJson['points'] as List<dynamic>)
       (p as Map<String, dynamic>)['id'] as String,
@@ -28,7 +25,6 @@ void main() {
       expect(count, inInclusiveRange(5, 15), reason: id);
     }
     expect(catalog.all.length, greaterThanOrEqualTo(250));
-    // 同一个章级知识点的技能在文件里是连续的，章级知识点的顺序和目录一致
     var last = -1;
     for (final skill in catalog.all) {
       final now = kpOrder[skill.kpId]!;
@@ -57,7 +53,6 @@ void main() {
       expect(s.definition.runes.length, inInclusiveRange(1, 60), reason: s.id);
       expect(s.pitfalls.length, inInclusiveRange(1, 3), reason: s.id);
       expect(s.examples.length, inInclusiveRange(1, 2), reason: s.id);
-      // 同一个章级知识点里不重名
       final sameKp = catalog.ofKp(s.kpId).where((o) => o.name == s.name);
       expect(sameKp.length, 1, reason: '${s.id} 重名');
     }
@@ -90,7 +85,7 @@ void main() {
   });
 
   test('先学关系没有环', () {
-    final state = <String, int>{}; // 1 = 正在走，2 = 走完
+    final state = <String, int>{};
     void visit(String id, List<String> path) {
       if (state[id] == 2) return;
       expect(state[id], isNull, reason: '有环：${[...path, id].join(' → ')}');
@@ -153,7 +148,6 @@ void main() {
         ],
     };
 
-    /// 章级点 [id] 往回能追到的所有章级点（直接的和传递的前置）。
     Set<String> ancestors(String id) {
       final out = <String>{};
       final stack = [...prerequisites[id]!];
@@ -217,7 +211,6 @@ void main() {
     expect(catalog.successorKps('m9b-projection'), isEmpty);
     var withSuccessors = 0;
     for (final id in kpIds) {
-      // 独立算一遍：哪些别的章里有细则先学了这一章的细则
       final expected = {
         for (final s in catalog.all)
           if (s.kpId != id &&
@@ -229,7 +222,6 @@ void main() {
       expect(actual.length, expected.length, reason: '$id 有重复');
       expect(actual, isNot(contains(id)), reason: '不含自己');
       if (actual.isNotEmpty) withSuccessors++;
-      // 目录里的先后：按每一章第一个把它当先学的细则在文件里的位置
       final firstSeen = [
         for (final kp in actual)
           catalog.all.indexWhere(

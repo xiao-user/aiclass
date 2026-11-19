@@ -1,4 +1,3 @@
-// 画布的教学工具：坐标系、函数图、田字格、学生笔迹、公式、投屏节奏。都是纯函数，不依赖 Excalidraw。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compileExpression } from '../src/shared/expression';
 import { inkToSvg } from '../src/renderer/src/features/canvas/teaching/ink';
@@ -192,5 +191,14 @@ describe('排位置用的外框', () => {
     });
     expect(boundsOf([{ type: 'text', x: 0, y: 0, text: 'ab\ncd', fontSize: 10 }])?.height).toBe(25);
     expect(boundsOf([])).toBeNull();
+  });
+});
+
+describe('开发服务器的本地字体', () => {
+  it('保留本机开发来源，去掉 CDN 备用来源', () => {
+    const local = 'url(http://localhost:5173/excalidraw-assets/fonts/font.woff2)';
+    const remote = 'url(https://esm.sh/font.woff2)';
+    expect(stripRemoteSources(`${local}, ${remote}`, 'http://localhost:5173')).toBe(local);
+    expect(stripRemoteSources(`${local}, ${remote}`, 'http://localhost:5174')).toBe(`${local}, ${remote}`);
   });
 });

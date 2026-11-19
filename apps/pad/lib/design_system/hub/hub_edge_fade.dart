@@ -5,15 +5,6 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens.dart';
 
-/// 让 [child] 的某几条边渐隐，提示"这个方向还有内容，可以继续拖"（图谱的局部细则图装不下时用）。
-///
-/// [left]、[top]、[right]、[bottom] 为 true 的边，往里 [extent] 的一段从透明渐变到不透明；
-/// 其余边不变。用遮罩（`BlendMode.dstIn`），不依赖背景色，玻璃、渐变背景上都能用。
-///
-/// 性能（docs/tech/performance.md 规则 4，唯一允许开离屏层的地方）：**没有渐隐的边就没有遮罩层**，
-/// 子树直接画；只有左右（或只有上下）渐隐时一层，两个方向都渐隐时两层。渐变 Shader 按尺寸缓存。
-/// 结构固定：四条边都不渐隐时这个渲染对象还在，所以边在拖动中亮起、熄灭不会让里面的画布
-/// （`InteractiveViewer`）被重建而断掉手势。
 class HubEdgeFade extends SingleChildRenderObjectWidget {
   const HubEdgeFade({
     super.key,
@@ -27,7 +18,6 @@ class HubEdgeFade extends SingleChildRenderObjectWidget {
 
   final bool left, top, right, bottom;
 
-  /// 渐隐的宽度。
   final double extent;
 
   @override
@@ -50,7 +40,6 @@ class HubEdgeFade extends SingleChildRenderObjectWidget {
   }
 }
 
-/// 一个方向上缓存的渐变（尺寸、两头是否渐隐、宽度都一样就复用）。
 class _FadeShader {
   Shader? _shader;
   double _length = -1;
@@ -61,7 +50,6 @@ class _FadeShader {
   static const _clear = AppPalette.transparent;
   static const _solid = AppPalette.black;
 
-  /// 沿 [axis] 的一条渐变，覆盖 `Offset.zero & size`。
   Shader of(
     Axis axis,
     Size size, {
@@ -80,7 +68,6 @@ class _FadeShader {
       return cached;
     }
     cached?.dispose();
-    // 太短的画布两头的渐隐最多各占一半，不会交叠
     final fraction = length <= 0 ? 0.0 : math.min(extent / length, 0.5);
     _axis = axis;
     _length = length;

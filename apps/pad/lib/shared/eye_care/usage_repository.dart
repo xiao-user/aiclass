@@ -4,7 +4,6 @@ import 'package:sembast/sembast.dart';
 import '../../core/storage/app_database.dart';
 import '../../core/utils/clock.dart';
 
-/// 每日学习时长（App 在前台的时间），用于护眼提醒、每日上限和家长周报。
 class UsageRepository {
   UsageRepository(this._database);
 
@@ -24,7 +23,6 @@ class UsageRepository {
     });
   }
 
-  /// [from] 当天起（含）每天的秒数，key 为 yyyy-MM-dd。
   Future<Map<String, int>> since(DateTime from) async {
     final records = await AppDatabase.usage.find(_database.db);
     final fromKey = from.dateKey;

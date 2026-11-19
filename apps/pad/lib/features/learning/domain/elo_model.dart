@@ -5,7 +5,6 @@ import 'kp_mastery.dart';
 import 'mastery_model.dart';
 import 'practice_record.dart';
 
-/// 细则上的一次观测：做没做对、是不是"够分量"的题（填空 / 解答或难度 ≥ 2）、距今几天。
 class SkillObservation {
   const SkillObservation({
     required this.correct,
@@ -34,7 +33,6 @@ class SkillObservation {
   int get hashCode => Object.hash(correct, heavy, days);
 }
 
-/// 一个细则的学情（Elo）：能力值、更新过几次、最近的观测（旧的在前，最多 [EloModel.recentLimit] 次）。
 class SkillState {
   const SkillState({required this.theta, this.n = 0, this.recent = const []});
 
@@ -50,33 +48,24 @@ class SkillState {
   };
 }
 
-/// AI 精准学第一版：细则掌握度（Elo）、证据怎么记、什么时候停（docs/tech/adaptive-practice.md 12.2）。
-///
-/// 和网关 `practice/elo.py` 是同一份规则；常数和数值用例在
-/// services/ai-gateway/tests/practice/mastery_contract.json 的 `elo` 一节，改一边就改另一边。
-/// 章的掌握度仍是 [MasteryModel]；这里只给「练这个细则」的逐题模式用。
 abstract final class EloModel {
   static const guessChoice = 0.25;
   static const studentA = 1.0;
   static const studentC = 0.05;
   static const thetaLimit = 6.0;
 
-  /// 3 秒内交的：做对只算半份证据；做错照样算错。
   static const fastMs = 3000;
   static const fastCorrectWeight = 0.5;
 
-  /// 有把握：中等难度（b = 0）的填空题预计答对 ≥ 0.8，并且有够分量的证据。
   static final masteryTheta = math.log(4);
   static const minObservations = 5;
   static const streak = 3;
   static const heavyCorrect = 2;
   static const recentLimit = 12;
 
-  /// 空转：最近 3 天在这个细则上观测 ≥ 10 次还没有把握。
   static const spinObservations = 10;
   static const spinWindowDays = 3.0;
 
-  /// 选题的合格区间和目标（网关用；这里给模拟服务）。
   static const bandLow = 0.45;
   static const bandHigh = 0.9;
   static const target = 0.7;
@@ -88,7 +77,6 @@ abstract final class EloModel {
 
   static double studentK(double n) => studentA / (1 + studentC * n);
 
-  /// 一次作答怎么记：(y, w)；null 是不更新。用了提示再做对按没做对算；AI 带着做完、跳过都不算。
   static (double, double)? observe(
     PracticeOutcome outcome, {
     bool fast = false,
@@ -130,8 +118,6 @@ abstract final class EloModel {
           spinObservations &&
       !mastered(theta, recent);
 
-  /// 按作答记录（旧的在前）重放出各细则的学情。每条记录先用它各细则 θ 的平均算预计答对率，
-  /// 再把每个细则各更新一次。[prior] 给没练过的细则的起点（年级先验）。
   static Map<String, SkillState> replay(
     Iterable<PracticeRecord> records, {
     required double Function(String skill) prior,

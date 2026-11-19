@@ -16,7 +16,6 @@ import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/student_profile.dart';
 import '../../../shared/widgets/student_avatar.dart';
 
-/// 引导进度草稿：中途退出后回来停在同一步。
 final _draftStoreProvider = Provider<SettingsStore<Map<String, dynamic>>>(
   (ref) => SettingsStore(
     database: ref.watch(appDatabaseProvider),
@@ -27,7 +26,6 @@ final _draftStoreProvider = Provider<SettingsStore<Map<String, dynamic>>>(
   ),
 );
 
-/// 首次使用引导（docs/product/features/onboarding.md）：欢迎 → 学生档案 → 家长设置 → 完成。
 class OnboardingPage extends ConsumerStatefulWidget {
   const OnboardingPage({super.key});
 
@@ -42,7 +40,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   final _className = TextEditingController();
   StudentAvatar _avatar = StudentAvatar.boyBlue;
   final _padKey = GlobalKey<PinPadState>();
-  final _startedAt = DateTime.now();
+  final _sinceStart = Stopwatch()..start();
 
   int _step = 0;
   Grade? _grade;
@@ -156,10 +154,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     ref.read(analyticsProvider).track('onboarding_complete', {
       'grade': profile.grade.name,
       'textbook': profile.textbook.name,
-      'duration_s': DateTime.now().difference(_startedAt).inSeconds,
+      'duration_s': _sinceStart.elapsed.inSeconds,
     });
     await ref.read(_draftStoreProvider).save(const {});
-    // 保存档案后路由守卫会自动跳转到首页
     await ref.read(currentProfileProvider.notifier).save(profile);
   }
 
@@ -194,7 +191,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   Expanded(
-                    // 欢迎页和完成页在大屏上垂直居中；表单类步骤从顶部开始
                     child: LayoutBuilder(
                       builder: (context, constraints) => SingleChildScrollView(
                         child: ConstrainedBox(
@@ -205,7 +201,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                             alignment: _step == 0 || _step == _stepCount - 1
                                 ? Alignment.center
                                 : Alignment.topCenter,
-                            // key 随步骤变：换一步时里面的入场动画从头来一遍
                             child: KeyedSubtree(
                               key: ValueKey(_step),
                               child: switch (_step) {
@@ -231,7 +226,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     );
   }
 
-  /// 欢迎页和完成页只有一个按钮，居中；表单步骤是「返回」在左、「下一步」在右。
   Widget _bottomBar(BuildContext context) {
     final l10n = context.l10n;
     final label = switch (_step) {
@@ -452,7 +446,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 里程碑：档案建好了，可以开始了
         const MilestoneBadge(),
         const SizedBox(height: AppSpacing.xl),
         StaggerIn(

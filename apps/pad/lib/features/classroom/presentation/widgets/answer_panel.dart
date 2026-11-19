@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:classroom_protocol/classroom_protocol.dart' as cp;
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,12 +8,14 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../shared/domain/problem.dart';
+import '../../../../shared/ink/ink_controller.dart';
+import '../../../../shared/widgets/answer_area.dart';
 import '../../../../shared/widgets/problem_view.dart';
+import '../../../../shared/widgets/question_workspace.dart';
 import '../../domain/classroom_outcome.dart';
 import '../classroom_controller.dart';
 import 'every_second.dart';
 
-/// 作答：一道题，或者一组题（题号条前后翻，每题单独交）。倒计时以大屏为准，这里只显示。
 class ClassroomAnswering extends ConsumerStatefulWidget {
   const ClassroomAnswering({
     super.key,
@@ -24,7 +25,6 @@ class ClassroomAnswering extends ConsumerStatefulWidget {
 
   final List<cp.OpenItem> items;
 
-  /// 断线中：交的作答先存在平板上。
   final bool offline;
 
   @override
@@ -37,6 +37,9 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
   final Map<String, TextEditingController> _texts = {};
   final Map<String, Future<Problem>> _problems = {};
   String? _uploading;
+  final Map<String, FocusNode> _focus = {};
+  final Map<String, InkController> _scratch = {};
+  final Set<String> _scratchOpen = {};
 
   ClassroomController get _controller =>
       ref.read(classroomControllerProvider.notifier);
@@ -50,6 +53,12 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
   void dispose() {
     for (final text in _texts.values) {
       text.dispose();
+    }
+    for (final focus in _focus.values) {
+      focus.dispose();
+    }
+    for (final ink in _scratch.values) {
+      ink.dispose();
     }
     super.dispose();
   }
@@ -134,40 +143,63 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
               style: context.textStyles.titleMedium,
             ),
           ),
-        const SizedBox(height: AppSpacing.m),
-        FutureBuilder<Problem>(
-          future: _problems.putIfAbsent(
-            itemId,
-            () => _controller.problemOf(item),
-          ),
-          builder: (context, snapshot) => ProblemView(
-            problem: snapshot.data ?? problemFromItem(item),
-            showImage: true,
-            showOptions: false,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        _input(open, enabled: changeable && _uploading != itemId),
-        const SizedBox(height: AppSpacing.l),
-        if (_status(open) case final status?) ...[
-          Text(status, style: context.textStyles.bodyMedium),
-          const SizedBox(height: AppSpacing.m),
-        ],
-        if (item.kind != cp.ItemKind.subjective)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppButton.primary(
-              label: mine == null
-                  ? l10n.classroomSubmit
-                  : l10n.classroomResubmit,
-              onPressed:
-                  changeable &&
-                      _drafts[itemId] != null &&
-                      _drafts[itemId] != mine?.answer
-                  ? () => _submit(open)
-                  : null,
+        Expanded(
+          child: QuestionWorkspace(
+            scrollKey: itemId,
+            scrollPrefix: 'classroom',
+            scratch: _scratch.putIfAbsent(itemId, InkController.new),
+            scratchOpen: _scratchOpen.contains(itemId),
+            onScratchOpenChanged: (value) => setState(() {
+              if (value) {
+                _scratchOpen.add(itemId);
+              } else {
+                _scratchOpen.remove(itemId);
+              }
+            }),
+            question: Padding(
+              padding: const EdgeInsets.all(AppSpacing.l),
+              child: FutureBuilder<Problem>(
+                future: _problems.putIfAbsent(
+                  itemId,
+                  () => _controller.problemOf(item),
+                ),
+                builder: (context, snapshot) => ProblemView(
+                  problem: snapshot.data ?? problemFromItem(item),
+                  showImage: true,
+                  showOptions: false,
+                  style: item.problem.stem.length < 160
+                      ? context.textStyles.titleLarge?.copyWith(height: 1.6)
+                      : context.textStyles.bodyLarge,
+                ),
+              ),
+            ),
+            answer: _input(open, enabled: changeable && _uploading != itemId),
+            actions: AppCard(
+              child: Wrap(
+                spacing: AppSpacing.m,
+                runSpacing: AppSpacing.s,
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (_status(open) case final status?)
+                    Text(status, style: context.textStyles.bodyMedium),
+                  if (item.kind != cp.ItemKind.subjective)
+                    AppButton.primary(
+                      label: mine == null
+                          ? l10n.classroomSubmit
+                          : l10n.classroomResubmit,
+                      onPressed:
+                          changeable &&
+                              _drafts[itemId] != null &&
+                              _drafts[itemId] != mine?.answer
+                          ? () => _submit(open)
+                          : null,
+                    ),
+                ],
+              ),
             ),
           ),
+        ),
       ],
     );
   }
@@ -196,10 +228,11 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
     switch (item.kind) {
       case cp.ItemKind.choice:
         final chosen = draft is cp.AnswerChoice ? draft.option : null;
-        return _Options(
-          options: item.problem.options,
-          isSelected: (key) => key == chosen,
-          onTap: enabled ? (key) => set(cp.AnswerChoice(option: key)) : null,
+        return ChoiceAnswerArea(
+          problem: problemFromItem(item),
+          selected: chosen,
+          onSelect: (key) => set(cp.AnswerChoice(option: key)),
+          locked: !enabled,
         );
       case cp.ItemKind.multiChoice:
         final chosen = draft is cp.AnswerMultiChoice
@@ -241,41 +274,31 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
           cp.AnswerExpression(:final text) => text,
           _ => null,
         });
-        return Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppSizes.practiceAnswerWidth,
-            ),
-            child: AppTextField(
-              controller: text,
-              enabled: enabled,
-              maxLength: 200,
-              hint: number
-                  ? l10n.classroomNumberHint
-                  : l10n.classroomExpressionHint,
-              keyboardType: number
-                  ? const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    )
-                  : null,
-              textInputAction: TextInputAction.done,
-              onChanged: (value) {
-                final trimmed = value.trim();
-                if (trimmed.isEmpty) {
-                  setState(() => _drafts.remove(itemId));
-                } else {
-                  set(
-                    number
-                        ? cp.AnswerNumber(text: trimmed)
-                        : cp.AnswerExpression(text: trimmed),
-                  );
-                }
-              },
-              onSubmitted: (_) => _submit(open),
-            ),
-          ),
+        return TextAnswerArea(
+          controller: text,
+          focusNode: _focus.putIfAbsent(itemId, FocusNode.new),
+          locked: !enabled,
+          keyboardType: number
+              ? const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                )
+              : TextInputType.text,
+          onChanged: (value) {
+            final trimmed = value.trim();
+            if (trimmed.isEmpty) {
+              setState(() => _drafts.remove(itemId));
+            } else {
+              set(
+                number
+                    ? cp.AnswerNumber(text: trimmed)
+                    : cp.AnswerExpression(text: trimmed),
+              );
+            }
+          },
+          onSubmit: () {
+            if (enabled) _submit(open);
+          },
         );
       case cp.ItemKind.subjective:
         return Align(
@@ -298,7 +321,6 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
   }
 }
 
-/// 选择题、多选题、判断题的选项块。大屏上现场出的题常常只有字母没有选项文字，只显示字母。
 class _Options extends StatelessWidget {
   const _Options({
     required this.options,

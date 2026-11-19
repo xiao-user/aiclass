@@ -10,8 +10,6 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../core/storage/secure_store.dart';
 
-/// 课堂在平板上存的东西：安装 ID 和每块大屏的绑定密钥（钥匙串），
-/// 正在上的那节课的协议状态（发件箱、已做过的揭晓，App 被杀掉再打开还在），课上的配图。
 abstract interface class ClassroomStorage {
   Future<String> installId(Random random);
   Future<String?> bindingKey(String fingerprint);
@@ -21,7 +19,6 @@ abstract interface class ClassroomStorage {
   Future<void> saveSession(Map<String, Object?> json);
   Future<void> clearSession();
 
-  /// 存一张中枢上的图（地址 `/files/<sha256>.<扩展名>`），返回本机路径。
   Future<String?> saveFile(String url, Uint8List bytes);
 }
 
@@ -109,7 +106,6 @@ final class FileClassroomStorage implements ClassroomStorage {
   }
 }
 
-/// 测试用：全在内存里。
 final class InMemoryClassroomStorage implements ClassroomStorage {
   final Map<String, String> keys = {};
   Map<String, Object?>? session;
@@ -147,7 +143,6 @@ final classroomStorageProvider = Provider<ClassroomStorage>(
   (ref) => FileClassroomStorage(ref.watch(secureStoreProvider)),
 );
 
-/// 怎么连大屏：真的是 [cp.HubConnection]（wss + 证书指纹）；widget 测试换成内存里的假中枢。
 typedef HubConnector = cp.HubLink Function(cp.JoinLink link);
 
 final hubConnectorProvider = Provider<HubConnector>(

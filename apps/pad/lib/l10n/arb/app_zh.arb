@@ -1140,5 +1140,15 @@
   "practiceReportUnclear": "看不懂或条件不全",
   "practiceReportDisplay": "显示不对",
   "practiceReportOther": "其他问题",
-  "practiceReportThanks": "收到了，我们会检查这道题"
+  "practiceReportThanks": "收到了，我们会检查这道题",
+  "studentSchoolName": "学校",
+  "studentClassroomSeat": "座号（可不填）",
+  "classroomAutoJoin": "自动加入本班课堂",
+  "classroomFind": "查找课堂",
+  "classroomProfile": "补充班级资料",
+  "classroomDiscoverWaiting": "等待老师上课",
+  "classroomChooseRoom": "选择课堂",
+  "classroomJoinAction": "加入课堂",
+  "classroomUseLink": "扫码或链接加入",
+  "classroomDiscoveryFailed": "暂时找不到课堂，请重试或扫码加入"
 }

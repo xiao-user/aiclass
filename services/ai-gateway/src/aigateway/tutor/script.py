@@ -25,14 +25,12 @@ from .assessment import AnswerAssessment, assess_literal
 
 RawBlock = dict[str, Any]
 
-# AI 现出的新小问题的检查点 ID 前缀：不是备课的检查点，不算进讲题进度
 GENERATED_PREFIX = "adaptive-"
 
 
 def _blocks(json: Any) -> list[RawBlock]:
     blocks = [dict(b) for b in (json or [])]
     for i, block in enumerate(blocks):
-        # 提前校验结构，脚本有错时在加载阶段就发现
         TUTOR_BLOCK.validate_python({**block, "id": f"check-{i}"})
     return blocks
 
@@ -60,9 +58,9 @@ def text_of(blocks: list[RawBlock]) -> str:
 @dataclass(frozen=True)
 class Misconception:
     id: str
-    description: str  # 具体的误解，例如“把‘绝对值最小’当成‘数最小’”
-    cause: ErrorCause | None = None  # 错因类别（审题 / 概念 / 方法 / 计算 / 粗心）
-    repair: str = ""  # 怎么纠正：给 Agent 的教法，不直接给学生看
+    description: str
+    cause: ErrorCause | None = None
+    repair: str = ""
 
     @staticmethod
     def from_json(json: dict[str, Any]) -> Misconception:
@@ -87,7 +85,7 @@ class Misconception:
 class ScriptMistake:
     match: AnswerSpec
     feedback: str
-    misconception: str | None = None  # 误解库里的编号
+    misconception: str | None = None
 
     @staticmethod
     def from_json(json: dict[str, Any]) -> ScriptMistake:
@@ -117,10 +115,8 @@ class ScriptStep:
     on_correct: list[RawBlock] = field(default_factory=list)
     on_wrong: list[RawBlock] = field(default_factory=list)
     rephrase: list[RawBlock] = field(default_factory=list)
-    # 第 i 项是第 i+1 级提示
     hints: list[str] = field(default_factory=list)
     assessment: AnswerAssessment = field(default_factory=AnswerAssessment)
-    # 仅服务端审定脚本可配置，不开放给 PlannedStep / 模型生成。
     diagnosis_targets: tuple[str, ...] = ()
 
     @property
@@ -157,7 +153,6 @@ class ScriptStep:
             assessment=AnswerAssessment.model_validate(json.get("answerAssessment") or {}),
             diagnosis_targets=tuple(str(k) for k in json.get("diagnosisTargets") or []),
         )
-        # 旧检查点也重新做可机械完成的核验；原题最终依据仍由 TutorScript 持有。
         if not step.final:
             value = ""
             match step.accept:
@@ -195,9 +190,7 @@ class ScriptSummary:
     points: list[str]
     final_answer: str | None = None
     suggested_error_cause: ErrorCause | None = None
-    # 总结卡之前额外展示的内容，例如完整的函数图像
     extra: list[RawBlock] = field(default_factory=list)
-    # 原题最终答案的核验值（数值 / 式子；选择题和题库脚本为空）：答案保护和新问题的底线检查用它
     final_values: tuple[str, ...] = ()
 
     @staticmethod
@@ -229,7 +222,6 @@ class ScriptSummary:
 class ScriptVariant:
     problem: Problem
     step: ScriptStep
-    # 变式题做错两次后展示的讲解
     solution: list[RawBlock] = field(default_factory=list)
     final_answer: str | None = None
 
@@ -257,9 +249,7 @@ class TutorScript:
     summary: ScriptSummary
     variant: ScriptVariant | None = None
     misconceptions: list[Misconception] = field(default_factory=list)
-    # 带图的题：解题要用到的图中事实（备课时看着图写的），之后每一轮 Agent 都看得到
     figure_facts: str = ""
-    # 兼容旧字段；新备课在未核验/冲突/仅参考时均为真，证据资格以 assessment 为准。
     uncertain: bool = False
     can_solve: bool = True
     knowledge_point_ids: list[str] = field(default_factory=list)

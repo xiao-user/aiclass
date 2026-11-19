@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../app_colors.dart';
 import '../tokens.dart';
 
-/// 掌握度概览的核心数值。调用方提供真实值及统计口径，不在组件里计算学情。
 class HubMasteryValue extends StatelessWidget {
   const HubMasteryValue({
     super.key,

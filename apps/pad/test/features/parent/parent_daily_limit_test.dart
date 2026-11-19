@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 家长模式里的「每天最多练几组」。
 void main() {
   Future<AppHarness> openParent(WidgetTester tester) async {
     final h = AppHarness(tester);
@@ -20,7 +19,6 @@ void main() {
     return h;
   }
 
-  /// 「不限」在页面上出现两次（每日使用时长、每天最多练几组），后一行是练习组数。
   Finder chip(String label) => label == '不限'
       ? find.widgetWithText(AppChip, label).last
       : find.widgetWithText(AppChip, label);

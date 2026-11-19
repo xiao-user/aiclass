@@ -66,15 +66,10 @@ def start_with(client, token, session_id="s1"):
     return client.post("/v1/tutor/sessions", json=start_body(session_id), headers=bearer(token))
 
 
-# ---------------------------------------------------------------- 令牌与限流
-
-
 def test_tokens_may_carry_a_label(settings):
     config = secured(settings, auth_tokens="ipad-liu:tok-aaaaaaaaaaaaaaaa,tok-plain-1234567890")
     assert config.tokens["tok-aaaaaaaaaaaaaaaa"] == "ipad-liu"
-    assert config.tokens["tok-plain-1234567890"].startswith(
-        "client-"
-    )  # 没写标签：用哈希，不暴露令牌
+    assert config.tokens["tok-plain-1234567890"].startswith("client-")
 
 
 async def test_whoami_checks_the_token_without_calling_a_model(settings):
@@ -97,7 +92,6 @@ async def test_heavy_endpoints_are_limited_per_client(settings):
         assert limited.status_code == 429
         assert limited.json()["error"]["code"] == "rate_limited"
         assert int(limited.headers["retry-after"]) >= 1
-        # 别的客户端不受影响；已经开始的会话继续讲不受限
         assert (await start_with(client, "tok-bbbbbbbbbbbbbbbb", "s4")).status_code == 200
         response = await client.post(
             "/v1/tutor/sessions/s1/turns",
@@ -119,7 +113,7 @@ async def test_normal_endpoints_have_their_own_limit(settings):
             ).status_code
             for _ in range(3)
         ]
-    assert statuses == [204, 204, 429]  # 开始讲题也算一次
+    assert statuses == [204, 204, 429]
 
 
 async def test_wrong_tokens_are_not_unlimited_guesses(settings):
@@ -149,11 +143,8 @@ async def test_forwarded_address_is_only_trusted_behind_a_proxy(settings):
                 for i in range(22)
             ]
 
-    assert (await attempts(False))[-1] == 429  # 直连：伪造地址躲不开
-    assert (await attempts(True))[-1] == 401  # 代理后面：按各自的真实地址算
-
-
-# ---------------------------------------------------------------- 每日预算
+    assert (await attempts(False))[-1] == 429
+    assert (await attempts(True))[-1] == 401
 
 
 async def test_budget_stops_new_sessions_but_not_running_ones(settings):
@@ -191,9 +182,6 @@ async def test_per_client_budget_only_stops_that_client(settings):
         assert (await start_with(client, "tok-bbbbbbbbbbbbbbbb", "s2")).status_code == 200
 
 
-# ---------------------------------------------------------------- 管理接口
-
-
 async def test_admin_endpoints_need_their_own_token(settings):
     closed = create_app(secured(settings), router=ModelRouter({}))
     async with client_for(closed) as client:
@@ -204,7 +192,6 @@ async def test_admin_endpoints_need_their_own_token(settings):
     )
     async with client_for(app) as client:
         assert (await client.get("/v1/admin/usage")).status_code == 401
-        # 学生令牌进不了管理接口
         assert (
             await client.get("/v1/admin/usage", headers=bearer("tok-aaaaaaaaaaaaaaaa"))
         ).status_code == 401
@@ -218,14 +205,11 @@ async def test_admin_endpoints_need_their_own_token(settings):
         assert status["bank"]["total"] >= 3 and "plans" in status
 
 
-# ---------------------------------------------------------------- 正式环境配置
-
-
 def test_prod_refuses_to_start_without_tokens(settings):
     for bad in (
-        {"app_env": "prod"},  # 没开令牌校验
-        {"app_env": "prod", "auth_mode": "token"},  # 开了但没有令牌
-        {"app_env": "prod", "auth_mode": "token", "auth_tokens": "short"},  # 令牌太短
+        {"app_env": "prod"},
+        {"app_env": "prod", "auth_mode": "token"},
+        {"app_env": "prod", "auth_mode": "token", "auth_tokens": "short"},
         {
             "app_env": "prod",
             "auth_mode": "token",
@@ -251,9 +235,6 @@ async def test_prod_health_check_does_not_reveal_configuration(settings):
         assert "models" in (await client.get("/healthz")).json()
 
 
-# ---------------------------------------------------------------- 备课预热
-
-
 def prepare_body(problem=SHIRT):
     return {"problem": problem, "context": {"grade": "grade7"}}
 
@@ -270,9 +251,9 @@ async def test_prepare_endpoint_plans_ahead_so_the_lesson_starts_ready(settings)
         )
         assert completed(opening)["awaiting"]["kind"] == "choice"
         session = app.state.container.tutor.session("s1")
-        assert session.plan_task.done()  # 开始讲题时课已经备好
+        assert session.plan_task.done()
     assert [b["markdown"] for b in blocks(opening)][-1] == "打八折，就是把原价乘以多少？"
-    assert len(reasoning.requests) == 2  # 备课 + 独立求解，各一次；开始讲题没有重复备课
+    assert len(reasoning.requests) == 2
 
 
 async def test_prepare_does_nothing_for_scripted_problems_or_offline(settings):
@@ -325,7 +306,7 @@ async def test_recognizing_one_problem_starts_planning_it(settings):
     async with client_for(app) as client:
         response = await recognize(client)
         assert len(response.json()["problems"]) == 1
-        assert plans.stats()["in_flight"] == 1  # 学生确认题目的时间里，课已经在备了
+        assert plans.stats()["in_flight"] == 1
         await asyncio.gather(*plans._inflight.values())
         problem = response.json()["problems"][0]
         opening = await client.post(
@@ -333,13 +314,13 @@ async def test_recognizing_one_problem_starts_planning_it(settings):
             json=start_body(problem={"id": problem["id"], "stem": problem["stem"]}),
         )
         assert opening.status_code == 200
-    assert plans.stats()["hits"] == 1  # 讲题直接用上预热的结果
+    assert plans.stats()["hits"] == 1
 
 
 async def test_recognition_does_not_prefetch_when_it_would_be_a_guess(settings):
     plans = None
     for update, mode, grade in (
-        ({}, "single", None),  # 不知道年级：备出来的课可能用不上
+        ({}, "single", None),
         ({"prepare_plan_on_recognition": False}, "single", "grade7"),
     ):
         app = single_problem_app(settings, **update)
@@ -347,7 +328,6 @@ async def test_recognition_does_not_prefetch_when_it_would_be_a_guess(settings):
         async with client_for(app) as client:
             assert (await recognize(client, mode, grade)).status_code == 200
         assert plans.stats()["in_flight"] == 0
-    # 整页有好几道题：不全部预热
     exam = create_app(
         settings.model_copy(update={"ocr_engine": "paddle"}),
         router=ModelRouter({Tier.reasoning: [ScriptedModel([], name="t:r")]}),
@@ -357,8 +337,6 @@ async def test_recognition_does_not_prefetch_when_it_would_be_a_guess(settings):
         assert (await upload(client, mode="page")).status_code == 200
     assert exam.state.container.tutor.plans.stats()["in_flight"] == 0
 
-
-# ---------------------------------------------------------------- 题库里只有标准答案的题
 
 CHOICE_STEMS = "一件衣服原价 200 元，打八折后售价是（　　）元"
 
@@ -409,7 +387,6 @@ async def test_bank_problem_without_script_is_planned_against_its_reference(sett
     assert session.source == "generated" and session.reference.value == "b"
     assert session.problem.knowledge_point_ids == ["m7a-linear-eq-app"]
     assert not session.script.uncertain
-    # 备课之外，后台还有一次独立核对（不带标准答案、不拖慢讲题）；两边一致，复核队列里没有记录
     await app.state.container.tutor.plans.settle()
     assert len(reasoning.requests) == 2
     assert app.state.container.review.recent() == []
@@ -417,7 +394,6 @@ async def test_bank_problem_without_script_is_planned_against_its_reference(sett
 
 
 async def test_bank_reference_dispute_is_reviewed_and_prevents_grading(settings):
-    # 标准答案是 b，独立求解（提示里没有标准答案）得到 a；备课被要求和标准答案一致，所以写的是 b
     app, _ = reference_app(settings, "b", solve_key="a")
     async with client_for(app) as client:
         understood = parse_sse(
@@ -459,4 +435,4 @@ async def test_status_and_healthz_show_which_model_is_failing_and_why(settings):
         assert health["model_problems"]["zhipu:glm-5.3-flash"]["billing"] is True
     prod = create_app(secured(settings, app_env="prod"), router=router)
     async with client_for(prod) as client:
-        assert (await client.get("/healthz")).json() == {"status": "ok"}  # 正式环境不暴露
+        assert (await client.get("/healthz")).json() == {"status": "ok"}

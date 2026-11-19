@@ -4,7 +4,6 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../learning/learning.dart';
 
-/// 固定在画布坐标系的状态图例，不随地图移动，也不占画布的布局高度。
 class GraphLegend extends StatelessWidget {
   const GraphLegend({super.key});
 

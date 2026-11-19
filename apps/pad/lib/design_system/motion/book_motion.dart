@@ -1,11 +1,9 @@
 import 'package:flutter/widgets.dart';
 
-/// 书列专用：保留用户给定的 CSS linear() 节点，不以近似弹簧代替。
 abstract final class AppBookMotion {
   static const duration = Duration(milliseconds: 1500);
   static const velocityBlend = .080;
   static const curve = _BookCurve();
-  // (归一化时间, 位移)，包含超出 1 的过冲与低于 1 的回摆。
   static const samples = <(double, double)>[
     (0, 0),
     (.004, .002),
@@ -82,7 +80,6 @@ class _BookCurve extends Curve {
   }
 }
 
-/// 同一曲线驱动松手吸附；短速度衔接在第一波峰前归零，不改变后续回弹。
 class AppBookSnapSimulation extends Simulation {
   AppBookSnapSimulation({
     required this.start,

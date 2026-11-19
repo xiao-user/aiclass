@@ -11,7 +11,6 @@ import 'function_plot_view.dart';
 import 'interactive_block_view.dart';
 import 'tutor_block_actions.dart';
 
-/// 按类型渲染 AI 回复的内容块。新增块类型时：协议文档 → [TutorBlock] → 这里加一个分支。
 class TutorBlockView extends StatelessWidget {
   const TutorBlockView({
     super.key,
@@ -23,7 +22,6 @@ class TutorBlockView extends StatelessWidget {
   final TutorBlock block;
   final bool streaming;
 
-  /// 这一轮是刚到的：文字逐字显现（[MathText.reveal]）。整块到达的卡片（步骤、总结、互动）不播。
   final bool reveal;
 
   @override
@@ -78,9 +76,7 @@ class TutorBlockView extends StatelessWidget {
         child: ProblemView(problem: problem),
       ),
       final NextStepBlock b => _NextStepView(block: b),
-      // 板书的一拍只由板书讲解页收，不进讲题的对话
       BeatBlock() => const SizedBox.shrink(),
-      // 对错标记画在学生那条作答上（dialogue_view.dart），不在老师的回复里占位置
       VerdictBlock() => const SizedBox.shrink(),
       UnsupportedBlock() => Text(
         context.l10n.tutorUnsupportedBlock,
@@ -91,7 +87,6 @@ class TutorBlockView extends StatelessWidget {
     };
   }
 
-  /// 对错反馈：颜色 + 图标 + 文字。答错是珊瑚橙的"还差一点"，不是红色。
   Widget _feedback(BuildContext context, FeedbackTone tone, String markdown) {
     final appTone = switch (tone) {
       FeedbackTone.positive => AppTone.success,
@@ -195,8 +190,6 @@ class _SummaryView extends StatelessWidget {
   }
 }
 
-/// 「下一步」卡片（答疑）：一句说明 + 一个按钮。文字按动作和本地的知识点名字生成，模型的字进不来。
-/// 按钮的动作由页面接（[TutorBlockActions]）；没接的页面里只显示说明。不认识的动作不显示。
 class _NextStepView extends ConsumerWidget {
   const _NextStepView({required this.block});
 

@@ -23,11 +23,6 @@ import 'capture_flow_controller.dart';
 import 'widgets/page_regions_view.dart';
 import 'widgets/recognition_card.dart';
 
-/// 拍题讲题页（docs/product/features/capture.md「拍题讲题页」）：拍完直接进来的一个页面。
-///
-/// 布局和练习的做题页一样：上面是题号条，左边是矫正后的整页（切好的题用框标出，点框 = 选中这道题），
-/// 右边是识别结果和讲题。选中一道题就开始讲它，不用再确认；每道题的对话、进度、草稿纸各自保留，
-/// 来回切换不丢，切走的题里 AI 还在回复就继续回复完。
 class CaptureSolvePage extends ConsumerStatefulWidget {
   const CaptureSolvePage({super.key});
 
@@ -35,46 +30,33 @@ class CaptureSolvePage extends ConsumerStatefulWidget {
   ConsumerState<CaptureSolvePage> createState() => _CaptureSolvePageState();
 }
 
-/// 一道题讲到哪了：没讲完（含还没开始）/ 讲完了 / 学生结束了。
 enum _Progress { open, done, ended }
 
 class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
-  /// 竖屏 / 窄窗里，整页图最多占窗口高度的多少。
   static const _portraitImageShare = 0.38;
 
-  /// 竖屏 / 窄窗里，整页图上面那一行按钮的高度（字号放大时会更高，这里按放大后的算）。
   static const _pageHeaderHeight = 56.0;
 
-  /// 竖屏 / 窄窗里，对话区至少留多高：进度条一行、能看见几行对话，
-  /// 再加上让开左下角草稿纸按钮的 [AppSizes.fabClearance]。窗口矮的时候整页图让着它。
   static const _talkMinHeight = 260.0;
   static const _pageMinHeight = 120.0;
 
-  /// 当前选中的题（识别出来之前没有题号条，这个值不会被用到）。
   int _selected = 0;
 
-  /// 每道题的讲题会话，选中过才有。切走以后会话还在，对话和进度都保留。
   final _sessionIds = <int, String>{};
 
-  /// 每道题自己的一张草稿纸，和会话同生同灭。
   final _scratches = <int, SessionScratch>{};
 
-  /// 正在建会话的题：同一道题不重复建。
   final _starting = <int>{};
 
-  /// 学生手动存入错题本的题。
   final _saved = <int>{};
 
-  /// 已经让网关备过课的题（后一题）。
   final _prefetched = <int>{};
   final _replied = <int>{};
   int _bindingGeneration = 0;
   bool _pageRetryFailed = false;
 
-  /// 草稿纸弹层开着没有：放在这里，旋转、窗口尺寸切换（页面结构跟着变）时不丢。
   bool _scratchOpen = false;
 
-  /// 学生手动展开 / 收起整页图的结果；为空时用默认值：窄窗默认收起，给讲题腾地方。
   bool? _imageCollapsedByStudent;
   late final VoidCallback _releaseSource;
 
@@ -82,7 +64,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
   void initState() {
     super.initState();
     _releaseSource = ref.read(captureFlowProvider.notifier).retainSource();
-    // 页面打开时识别可能已经结束（模拟服务很快）：第 1 题马上开讲
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _startSelected();
     });
@@ -117,7 +98,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       if (next.recognized.isNotEmpty) unawaited(_ensureSession(0));
       return;
     }
-    // 首题自动开讲；后到的题只追加，不改变当前会话和选中。
     if (next.recognized.isNotEmpty && (previous?.recognized.isEmpty ?? true)) {
       _startSelected();
     }
@@ -145,14 +125,12 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     unawaited(_ensureSession(_selected.clamp(0, count - 1)));
   }
 
-  /// 选中第 [index] 道题（点题号条、点页面上的框、「下一题」）。没讲过就马上开讲。
   void _select(int index, {required String via}) {
     if (index == _selected) return;
     final count = ref.read(captureFlowProvider).recognized.length;
     if (index < 0 || index >= count) return;
     setState(() {
       _selected = index;
-      // 每道题有自己的一张纸：切题时弹层收起
       _scratchOpen = false;
     });
     ref.read(analyticsProvider).track('question_switch', {
@@ -163,16 +141,13 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     unawaited(_ensureSession(index));
   }
 
-  /// 第 [index] 道题还没有讲题会话就建一个（第一次选中，或「重新讲」之后）。
   Future<void> _ensureSession(int index) async {
     if (_sessionIds.containsKey(index) || !_starting.add(index)) return;
-    // await 之后页面可能已关闭，ref 就不能再用了，所以先取好
     final generation = _bindingGeneration;
     final flow = ref.read(captureFlowProvider.notifier);
     final store = ref.read(tutorSessionRepositoryProvider);
     final analytics = ref.read(analyticsProvider);
     try {
-      // 整页第一次选中这道题：从整页里裁出它的图，错题本保存、复习时看
       final chosen = await flow.choose(index);
       if (!mounted || generation != _bindingGeneration || chosen == null) {
         return;
@@ -184,13 +159,11 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
         _sessionIds[index] = session.id;
         _scratches[index] = SessionScratch(store, session.id);
       });
-      // choose/create 等待期间可能刚好完成了补裁。
       final latest = ref.read(captureFlowProvider).recognized;
       final path = index < latest.length
           ? latest[index].problem.imagePath
           : null;
       if (path != null) {
-        // 先让页面订阅新会话，避免仅 read 的 autoDispose 控制器在下一帧前销毁。
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted ||
               generation != _bindingGeneration ||
@@ -207,7 +180,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     }
   }
 
-  /// 仅当前一题首段已到时备下一题；下一题晚到也补一次。
   void _prefetchReady() {
     final flow = ref.read(captureFlowProvider);
     final grade = flow.grade;
@@ -242,7 +214,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     if (mounted) setState(() => _pageRetryFailed = !success);
   }
 
-  /// 改识别出的题干：原来那次讲题标为已结束，用改好的题目重新开讲。
   Future<void> _edit(int index) async {
     final flow = ref.read(captureFlowProvider.notifier);
     final problems = ref.read(captureFlowProvider).recognized;
@@ -253,12 +224,10 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     );
     if (stem == null || !mounted) return;
     flow.editStem(index, stem);
-    // 已经存进错题本的是改之前的文字：改过以后可以再存一次
     _saved.remove(index);
     await _restart(index);
   }
 
-  /// 用现在的题目重新讲第 [index] 道题：原来那次标为已结束（不进「继续上次」），换一张新的草稿纸。
   Future<void> _restart(int index) async {
     final id = _sessionIds[index];
     if (id != null) {
@@ -273,7 +242,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     await _ensureSession(index);
   }
 
-  /// 直接把这道题存入错题本（不等讲完）。
   Future<void> _saveMistake(int index) async {
     if (_saved.contains(index)) return;
     final problems = ref.read(captureFlowProvider).recognized;
@@ -294,7 +262,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     final entry =
         existing ??
         MistakeEntry(
-          // 同一会话的手动收藏与自动入本共用 ID，避免同时完成时重复写入。
           id: sessionId == null ? newId() : 'tutor:$sessionId',
           problem: problem,
           source: MistakeSource.manual,
@@ -316,7 +283,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
   Future<void> _confirmEnd(String sessionId) async {
     if (!await confirmEndTutor(context)) return;
     if (!mounted) return;
-    // 只结束这一道：留在页面上，对话还能翻看，学生可以切到别的题
     await ref.read(tutorControllerProvider(sessionId).notifier).abandon();
   }
 
@@ -328,7 +294,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     }
   }
 
-  /// 重拍：回到相机页（照片丢掉，流程重新开始）。
   void _retake() {
     if (context.canPop()) {
       context.pop();
@@ -337,10 +302,8 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     }
   }
 
-  /// 整页切错了：用同一张照片改成单题模式，手动框出这一道。
   void _recrop() {
     ref.read(captureFlowProvider.notifier).recropAsSingle();
-    // 替换掉自己：框题页确认后又是一个新的拍题讲题页，返回时直接回到相机
     context.pushReplacement(AppRoutes.crop);
   }
 
@@ -355,7 +318,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     return session.abandoned ? _Progress.ended : _Progress.open;
   }
 
-  /// 第 [from] 道题之后，下一道还没讲的题（往后找，到头了从第一道找起）；都讲过了返回 null。
   static int? _nextOpen(int from, int count, Map<int, _Progress> progress) {
     for (var step = 1; step < count; step++) {
       final index = (from + step) % count;
@@ -388,7 +350,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       onPressed: _exit,
       icon: AppIcons.arrowBack,
     );
-    // 没有流程数据（直接打开地址、流程被重置）
     if (bytes == null || size == null) {
       return AppScaffold(
         leading: back,
@@ -408,7 +369,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       for (var i = 0; i < problems.length; i++) _name(l10n, problems[i], i),
     ];
 
-    // 各题讲到哪了。看着每一道讲过的题的会话，它们的回复才不会因为没人看而被停掉
     final progress = <int, _Progress>{
       for (final entry in _sessionIds.entries)
         entry.key: ref.watch(
@@ -475,7 +435,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       );
     }
 
-    // 讲题区：识别出来之前是进度 / 失败说明，之后是每道题各自的对话和输入区
     final Widget talk;
     final Widget footer;
     if (recognized) {
@@ -525,7 +484,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
       controller: recognized ? _scratches[selected]?.controller : null,
       open: _scratchOpen,
       onOpenChanged: (open) => setState(() => _scratchOpen = open),
-      // 内容区自己的页边距
       margin: EdgeInsets.fromLTRB(
         AppSpacing.l,
         AppSpacing.l,
@@ -535,7 +493,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
                 ? AppSizes.minTouchTarget + AppSpacing.s
                 : 0),
       ),
-      // 识别出来的字放进这道题自己的输入框；这道题讲完 / 结束了就没有输入框
       onRead: recognized && activeId != null && activeOpen
           ? (reading) {
               final scratch = _scratches[selected];
@@ -552,7 +509,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
     );
     final Widget body;
     if (wide) {
-      // 照片使用左栏完整高度，输入与提示固定在右栏底部。
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -730,7 +686,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
         if (_scratchOpen) setState(() => _scratchOpen = false);
       },
       child: AppStudyLayout(
-        // 顶栏的标题位置是题号条：识别出几道题就有几个胶囊
         background: const ThinkingBackground(),
         title: context.windowSize.isCompact ? null : questionHeader,
         bottom: context.windowSize.isCompact ? questionHeader : null,
@@ -792,8 +747,6 @@ class _CaptureSolvePageState extends ConsumerState<CaptureSolvePage> {
   }
 }
 
-/// 左边的整页：图片 + 每道题的框；重拍和重新框选在页面顶栏。
-/// 竖屏 / 窄窗里可以收起，只留这一行。
 class _PageImage extends StatelessWidget {
   const _PageImage({
     required this.bytes,
@@ -861,8 +814,6 @@ class _PageImage extends StatelessWidget {
   }
 }
 
-/// 一组「选中哪个就显示哪个」的面板：没选中的留在树里（不画、不响应、动画停掉、焦点收走），
-/// 对话的滚动位置、输入框里没发出去的字、AI 正在进行的回复都不会因为切走而丢。
 class _PaneStack extends StatelessWidget {
   const _PaneStack({
     required this.selected,
@@ -898,7 +849,6 @@ class _PaneStack extends StatelessWidget {
   }
 }
 
-/// 一道题的对话区：上面是讲题的步骤条，下面是对话，第一条是识别结果卡。
 class _DialoguePane extends ConsumerWidget {
   const _DialoguePane({
     super.key,
@@ -914,10 +864,8 @@ class _DialoguePane extends ConsumerWidget {
     required this.onOpenScratchpad,
   });
 
-  /// 会话还没建好（刚选中）时为空：只有识别结果卡。
   final String? sessionId;
 
-  /// 是不是当前选中的题：只有它的作答反馈、提示、讲完才出声。
   final bool active;
   final RecognizedProblem recognized;
   final bool saved;
@@ -925,7 +873,6 @@ class _DialoguePane extends ConsumerWidget {
   final VoidCallback onEdit;
   final VoidCallback onSave;
 
-  /// 这道题的第一条 AI 内容到了。
   final VoidCallback onReply;
   final bool scratchOpen;
   final VoidCallback? onOpenScratchpad;
@@ -950,7 +897,6 @@ class _DialoguePane extends ConsumerWidget {
         provider.select((vm) => vm.session?.phase ?? TutorPhase.understand),
       );
       progress = ref.watch(provider.select((vm) => vm.session?.progress));
-      // 讲完时因为用了提示、答错而自动入了错题本：卡片上也显示已存入
       autoSaved = ref.watch(
         provider.select((vm) => vm.recordedMistake == true),
       );
@@ -1001,7 +947,6 @@ class _DialoguePane extends ConsumerWidget {
   }
 }
 
-/// 一道题对话区底下的提示条和输入区（讲完了是结束卡，学生结束了是"已结束 + 重新讲"）。
 class _FooterPane extends StatelessWidget {
   const _FooterPane({
     super.key,
@@ -1152,7 +1097,6 @@ class _EndedPanel extends StatelessWidget {
   }
 }
 
-/// 识别出来之前右边显示的东西：正在识别，或者识别失败（重试 / 重拍）。
 class _StatePanel extends StatelessWidget {
   const _StatePanel({
     required this.flow,
@@ -1171,7 +1115,6 @@ class _StatePanel extends StatelessWidget {
       return _RecognizingView(page: flow.mode == CaptureMode.page);
     }
     final error = flow.error ?? const RecognitionFailedException('unknown');
-    // 照片还在、错误是网络之类能再试的：重试不用重新拍。认不出题目这类，重试也一样，只能重拍
     final canRetry = error.retryable && flow.processed != null;
     final canRetake = flow.canRetake;
     return EmptyView(
@@ -1190,8 +1133,6 @@ class _StatePanel extends StatelessWidget {
   }
 }
 
-/// "正在识别…"：一本翻页的书；超过 3 秒书页散开成扇形，换成"题目有点长，马上就好…"
-/// （等待超过 3 秒要给具体的话）。
 class _RecognizingView extends StatefulWidget {
   const _RecognizingView({required this.page});
 

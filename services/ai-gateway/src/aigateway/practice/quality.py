@@ -23,7 +23,7 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-REPORTS_TO_SUSPEND = 2  # 不同令牌的举报次数
+REPORTS_TO_SUSPEND = 2
 DISTRACTOR_MIN_RESPONSES = 20
 DISTRACTOR_MAJORITY = 0.5
 
@@ -31,8 +31,8 @@ DISTRACTOR_MAJORITY = 0.5
 @dataclass(frozen=True)
 class ReportResult:
     accepted: bool
-    retry_after_s: float | None = None  # 今天的举报次数用完了：离明天零点的秒数
-    suspended: bool = False  # 这次举报让它下架了
+    retry_after_s: float | None = None
+    suspended: bool = False
 
 
 class PracticeQuality:
@@ -49,11 +49,9 @@ class PracticeQuality:
         self._suspended: dict[str, dict[str, str]] = {}
         self._reporters: dict[str, set[str]] = defaultdict(set)
         self._reports_today: Counter[tuple[str, date]] = Counter()
-        self._choices: dict[str, Counter[str]] = defaultdict(Counter)  # AI 题：选项 → 次数
-        self._answers: Counter[str] = Counter()  # AI 题：选择题作答次数
+        self._choices: dict[str, Counter[str]] = defaultdict(Counter)
+        self._answers: Counter[str] = Counter()
         self._load()
-
-    # ---- 查询
 
     def is_suspended(self, problem_id: str) -> bool:
         return problem_id in self._suspended
@@ -61,8 +59,6 @@ class PracticeQuality:
     @property
     def suspended(self) -> frozenset[str]:
         return frozenset(self._suspended)
-
-    # ---- 举报
 
     def report(self, problem_id: str, reason: str, client: str) -> ReportResult:
         now = self._now()
@@ -90,8 +86,6 @@ class PracticeQuality:
             self._suspend(problem_id, "reports")
             return ReportResult(True, suspended=True)
         return ReportResult(True)
-
-    # ---- 判分记录
 
     def record_check(
         self,
@@ -131,8 +125,6 @@ class PracticeQuality:
         if wrong and max(wrong)[0] / total > DISTRACTOR_MAJORITY:
             self._suspend(problem_id, f"distractor {max(wrong)[1]} chosen by most")
 
-    # ---- 逐题推题
-
     def record_selection(self, row: Mapping[str, object]) -> None:
         """记一次选题（selections.jsonl，ai-protocol.md 4.11「逐题推题」）：不记令牌和个人信息。"""
         self._append("selections.jsonl", dict(row))
@@ -154,8 +146,6 @@ class PracticeQuality:
                 continue
             if isinstance(row, dict):
                 yield row
-
-    # ---- 存取
 
     def _suspend(self, problem_id: str, reason: str) -> None:
         self._suspended[problem_id] = {

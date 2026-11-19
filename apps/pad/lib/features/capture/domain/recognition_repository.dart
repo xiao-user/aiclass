@@ -19,7 +19,6 @@ abstract interface class RecognitionRepository {
   Future<RecognizedPage?> downloadPage(RecognitionPageRef page);
 }
 
-/// 旧接口的唯一事件映射；远程降级和现有假仓库共用。
 Iterable<RecognitionEvent> recognitionEventsFromResult(
   RecognitionResult result, {
   String? recognitionId,
@@ -102,7 +101,6 @@ mixin RecognitionEventsFromResult implements RecognitionRepository {
   Future<RecognizedPage?> downloadPage(RecognitionPageRef page) async => null;
 }
 
-/// 可选的取消能力，用于没有订阅句柄的旧请求和整页图重试；不泄露网络类型。
 abstract interface class RecognitionCancellation {
   void cancelRecognition();
 }

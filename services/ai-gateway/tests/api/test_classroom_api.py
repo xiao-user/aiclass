@@ -51,7 +51,6 @@ async def test_only_board_tokens_may_fetch_keys(settings):
             "/v1/classroom/keys", json={"ids": ids}, headers=bearer(student)
         )
         as_board = await client.post("/v1/classroom/keys", json={"ids": ids}, headers=bearer(board))
-        # 大屏令牌也能调取题接口（课前选题）
         problems = await client.post(
             "/v1/practice/problems", json={"ids": ids}, headers=bearer(board)
         )

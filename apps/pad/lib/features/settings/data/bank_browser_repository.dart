@@ -6,17 +6,14 @@ import '../../../core/network/api_client.dart';
 import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
 
-/// 题库浏览的筛选条件（开发者选项，ai-protocol.md 4.10）。
 class BankFilter {
   const BankFilter({this.grade, this.type, this.figures, this.text = ''});
 
   final Grade? grade;
   final ProblemType? type;
 
-  /// true 只要带配图的题，false 只要不带的，null 不限。
   final bool? figures;
 
-  /// 题号（`cmm-4215`，片段也行）或题干里的文字。
   final String text;
 
   bool get isDefault =>
@@ -46,7 +43,6 @@ class BankFilter {
   int get hashCode => Object.hash(grade, type, figures, text);
 }
 
-/// 题库里符合条件的一页：[total] 是符合条件的总数。
 class BankPage {
   const BankPage({required this.total, required this.problems});
 
@@ -54,7 +50,6 @@ class BankPage {
   final List<Problem> problems;
 }
 
-/// 翻网关的题库（只有开发环境的网关开放）。拿到的题目和识题结果是同一种对象，没有标准答案。
 abstract interface class BankBrowserRepository {
   Future<BankPage> browse(
     BankFilter filter, {

@@ -1,10 +1,7 @@
-// 大屏端调 AI 网关：课前取题（ai-protocol.md 4.11，不含答案）、取答案键（4.14，只认大屏令牌）、取题目配图。
-// 只在主进程里用；界面不联网（内容安全策略 connect-src 'none'）。网关的回复也当半可信数据：形状不对的条目丢掉。
+import type { DiscoveredClass } from '../../shared/ipc-contract';
 
 export interface GatewaySettings {
-  /** 网关地址，例如 http://localhost:8787 或 https://api.example.com */
   readonly url: string;
-  /** 大屏令牌（AUTH_BOARD_TOKENS 里的）；网关是开发模式时可以空着。 */
   readonly token: string;
 }
 
@@ -30,7 +27,6 @@ export interface BankKey {
   readonly text?: string;
   readonly answerLabel: string;
   readonly solution?: string;
-  /** corroborated：数据集的解析印证了；verified：网关核验过；reference：没法印证，要老师确认 */
   readonly answerStatus: 'corroborated' | 'verified' | 'reference';
 }
 
@@ -51,7 +47,6 @@ const str = (value: unknown, max = 8000): string | undefined =>
   typeof value === 'string' && value.length <= max ? value : undefined;
 const num = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
-/** 网关地址只认 http / https，去掉末尾的斜杠；不合法返回 undefined。 */
 export function normalizeGatewayUrl(raw: string): string | undefined {
   try {
     const url = new URL(raw.trim());
@@ -156,7 +151,51 @@ export class GatewayClient {
     return body;
   }
 
-  /** 每个章级知识点有多少道选择题、填空题。 */
+  async classes(): Promise<DiscoveredClass[]> {
+    const body = await this.json('/v1/classroom/discovery/classes');
+    if (!Array.isArray(body['classes'])) throw new GatewayError('班级资料不完整');
+    return body['classes'].flatMap((value) => {
+      if (
+        !isRecord(value) ||
+        typeof value['school'] !== 'string' ||
+        typeof value['className'] !== 'string' ||
+        !['grade7', 'grade8', 'grade9'].includes(String(value['grade'])) ||
+        !Array.isArray(value['students'])
+      )
+        return [];
+      const students = value['students'].flatMap((student) => {
+        if (
+          !isRecord(student) ||
+          typeof student['deviceId'] !== 'string' ||
+          !/^[0-9a-f-]{36}$/i.test(student['deviceId']) ||
+          typeof student['seat'] !== 'string' ||
+          !/^[1-9][0-9]{0,2}$/.test(student['seat']) ||
+          typeof student['name'] !== 'string' ||
+          student['name'].trim() === '' ||
+          student['name'].length > 20
+        )
+          return [];
+        return [{ deviceId: student['deviceId'], seat: student['seat'], name: student['name'] }];
+      });
+      return [{ school: value['school'], grade: String(value['grade']), className: value['className'], students }];
+    });
+  }
+
+  async publishRoom(room: {
+    roomId: string;
+    school: string;
+    grade: string;
+    className: string;
+    link: string;
+    active: boolean;
+  }): Promise<void> {
+    await this.json('/v1/classroom/discovery/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(room),
+    });
+  }
+
   async kps(): Promise<BankKp[]> {
     const body = await this.json('/v1/practice/kps');
     return (Array.isArray(body['kps']) ? body['kps'] : []).flatMap((item) => {
@@ -165,7 +204,6 @@ export class GatewayClient {
     });
   }
 
-  /** 一个知识点的题目（不含答案），翻页。 */
   async problems(
     kp: string,
     type: 'choice' | 'fill',
@@ -181,7 +219,6 @@ export class GatewayClient {
     return { total: num(body['total']), problems };
   }
 
-  /** 按题号取题（每次最多 20 道，不含答案）。 */
   async problemsById(ids: readonly string[]): Promise<BankProblem[]> {
     const body = await this.json('/v1/practice/problems', {
       method: 'POST',
@@ -194,7 +231,6 @@ export class GatewayClient {
     });
   }
 
-  /** 答案键（只认大屏令牌）。 */
   async keys(ids: readonly string[]): Promise<{ keys: BankKey[]; missing: string[] }> {
     const body = await this.json('/v1/classroom/keys', {
       method: 'POST',
@@ -212,7 +248,6 @@ export class GatewayClient {
     return { keys, missing };
   }
 
-  /** 题目配图。只取网关自己的地址（相对路径，或者同一个来源），不跟着回复去取别处的东西。 */
   async file(url: string): Promise<Uint8Array> {
     const resolved = new URL(url, `${this.base}/`);
     if (resolved.origin !== new URL(this.base).origin) throw new GatewayError('配图地址不在网关上');

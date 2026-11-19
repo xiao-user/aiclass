@@ -56,7 +56,6 @@ LICENSE = "BSD-3-Clause"
 GRADES = {"七年级": Grade.grade7, "八年级": Grade.grade8, "九年级": Grade.grade9}
 EVAL_PERCENT = 5
 
-# 题干开头的分值、出处："(本小题 8.0 分)"、"（2021 秋・威宁县校级期末）"、"（2022$\cdot$河北初三其他）"
 _SCORE = re.compile(r"^\s*[\(（]\s*(?:本小?题)?\s*\d+(?:\.\d+)?\s*分\s*[\)）]\s*")
 _ORIGIN = re.compile(r"^\s*[\(（]\s*(20\d\d[^\)）]{0,40})[\)）]\s*")
 _JUNK_TAIL = re.compile(
@@ -68,32 +67,24 @@ _STRIPPED_LATEX = re.compile(
     r"\$[^$]*(?<![\\a-zA-Z])(?:angle|triangle|odot|circ|cdot|times|frac|sqrt|perp|parallel)"
     r"(?![a-z])[^$]*\$"
 )
-# OCR 把公式识成了乱码：全角反斜杠 `＼mathrm{~ 这 9 个 数 字…}`、`\xlongequal{\text { 尺 }}`（原文是 HL）、
-# 分式里套中文 `\frac{\text { 三 }}{…}`，根指数是字母 `\sqrt[m]{…}`（原文是 m√，OCR 认成了 m 次根号）。
-# 这些公式排出来是乱的（有的宽达几千像素），不收
 _GARBLED_MATH = re.compile(
     r"＼|\\x(?:long)?(?:equal|rightarrow|leftarrow)|\\stackrel|\\underset|\\frac\{\\text"
     r"|\\sqrt\s*\[\s*[a-zA-Z]\s*\]"
 )
 _BLANK = re.compile(r"_{2,}|＿{2,}|\\underline|\\qquad|（\s*）|\(\s*\)")
-# 题干问了两个以上的未知数（`$m=$ ____ ，$n=$`）：答案是两个值，数据集常把它们连成一个数（3 和 2 成了 32）
 _UNKNOWN_BLANK = re.compile(r"\$\s*[a-zA-Z]\s*=\s*\$")
 _MULTI_PART = re.compile(r"[\(（]\s*[1-9]\s*[\)）]")
 
 PLACEHOLDER = "<ImageHere>"
-# 占位符后面单独一行的图名："图1"、"图 2"、"图(1)"、"(图 2)"、"(1)"，或者几个视图的名字
 _CAPTION_LINE = re.compile(
     r"[\(（]?\s*图\s*[\(（]?\s*[0-9一二三四五六七八九十甲乙丙丁]+\s*[\)）]?\s*[\)）]?"
     r"|[\(（]\s*[1-9]\s*[\)）]"
     r"|主视图|左视图|右视图|俯视图|正视图|侧视图|从正面看|从上面看|从左面看|从右面看|正面|主视方向"
 )
-# 图下面印的"（第 13 题）"：试卷版式留下的，不是题的内容
 _FIGURE_LABEL = re.compile(r"[ \t]*[\(（]\s*第\s*\d+\s*题\s*[\)）][ \t]*")
-# 单独成行的 ##（夹带的 Markdown 标题符号）、"（第 13 题）"
 _LAYOUT_JUNK = re.compile(r"^[ \t]*#+[ \t]*$|^" + _FIGURE_LABEL.pattern + "$", re.M)
 _FIRST_LINE = re.compile(r"\A\s*([^\n]+)")
 _SENTENCE_END = "。！？.?!:：;；"
-# 配图太小不是图（图标、残图），太大的缩小后再存
 MIN_FIGURE_SIDE = 24
 MAX_FIGURE_SIDE = 900
 
@@ -120,7 +111,7 @@ class ZipImages:
 
 @dataclass(frozen=True)
 class FigureFile:
-    name: str  # 题库里的文件名，例如 cmm-11773.jpg
+    name: str
     data: bytes
 
 
@@ -143,11 +134,10 @@ def convert(row: dict[str, Any], images: ImageSource | None = None) -> Converted
     everything = question + options_text + analysis_text + answer
 
     if PLACEHOLDER in options_text:
-        return Converted(skipped="figure_in_options")  # 每个选项是一张图：选项还不能带图
+        return Converted(skipped="figure_in_options")
     if (
         _STRIPPED_LATEX.search(everything)
         or _GARBLED_MATH.search(question + options_text)
-        # 题干、选项各自的美元符号要成对（合起来成对不够：题干多一个、选项少一个，公式就错位了）
         or _dollars(question) % 2
         or _dollars(options_text) % 2
         or _dollars(everything) % 2
@@ -159,7 +149,6 @@ def convert(row: dict[str, Any], images: ImageSource | None = None) -> Converted
     figures: list[FigureFile] = []
     captions: list[str | None] = []
     if shown:
-        # 题干里的 <ImageHere> 对应 image 列表的前 shown 张；后面的是解析、答案里的图，不要
         if images is None:
             return Converted(skipped="needs_figure")
         taken = _take_figures(_image_names(row)[:shown], shown, images)
@@ -170,7 +159,7 @@ def convert(row: dict[str, Any], images: ImageSource | None = None) -> Converted
 
     stem, origin = _clean_stem(question)
     if not figures and _FIGURE.search(stem):
-        return Converted(skipped="needs_figure")  # 题干说"如图"，数据里却没有这张图
+        return Converted(skipped="needs_figure")
     if len(stem) < 8:
         return Converted(skipped="stem_too_short")
 
@@ -197,8 +186,6 @@ def convert(row: dict[str, Any], images: ImageSource | None = None) -> Converted
             return Converted(skipped="answer_not_judgeable")
         kind, value = final
         if re.fullmatch(r"[A-F]", value):
-            # 没有选项的题，答案却是一个大写的选项字母：原题是选择题，选项在转换时丢了，标准答案和题目对不上
-            # （小写字母是变量、人名的答案，如"先生 A 的妻子是 c"，不算）
             return Converted(skipped="letter_answer_without_options")
         problem_type = ProblemType.fill if _BLANK.search(stem) else ProblemType.solve
 
@@ -304,7 +291,6 @@ def _take_caption(piece: str) -> tuple[str | None, str]:
     return None, piece
 
 
-# 填空的横线：数据里写成 `$\qquad$`、`\$ \qquad \$`（把美元符号也转义了）；统一成识题输出的 `____`
 _BLANK_MARK = re.compile(r"\\?\$\s*\\qquad\s*\\?\$")
 
 
@@ -315,8 +301,8 @@ def _clean_stem(question: str) -> tuple[str, str | None]:
     if found:
         origin = re.sub(r"\s+", " ", re.sub(r"[・·]|\$\\cdot\$", " ", found.group(1))).strip()
         text = text[found.end() :]
-    text = re.sub(r"\s*第\s*\d+\s*题\s*\Z", "", text)  # 图下面印的题号，被带进了题干末尾
-    text = re.sub(r"^[ \t]*#{1,6}[ \t]+", "", text, flags=re.M)  # 行首夹带的 Markdown 标题符号
+    text = re.sub(r"\s*第\s*\d+\s*题\s*\Z", "", text)
+    text = re.sub(r"^[ \t]*#{1,6}[ \t]+", "", text, flags=re.M)
     return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+\n", "\n", text)).strip(), origin
 
 
@@ -352,13 +338,12 @@ def _split_options(text: str) -> list[tuple[str, str]] | None:
             if len(labels) < 2:
                 continue
             if first == "A" and labels[0][1] > 2:
-                continue  # A 的标号前面还有一大段文字：不是选项的开头
+                continue
             if first == "B" and labels[0][1] == 0:
                 continue
             starts = [(key, end) for key, _, end in labels]
             ends = [start for _, start, _ in labels[1:]] + [len(body)]
             if first == "B":
-                # 没有 A 的标号：B 之前的整段就是选项 A
                 starts = [("A", 0), *starts]
                 ends = [labels[0][1], *ends]
             return _slice_options(body, starts, ends)
@@ -380,16 +365,13 @@ def _slice_options(
 def _clean_analysis(text: str) -> str | None:
     """去掉【分析】【解答】【点评】这类栏目标记，留下正文；"略"之类没有内容的不要。"""
     body = re.sub(r"【\s*(?:答案|分析|解答|详解|解析|点评|考点|专题)\s*】", "\n", text)
-    body = re.sub(r"^#+[ \t]*", "", body, flags=re.M)  # 夹带的 Markdown 标题符号
-    body = body.replace(PLACEHOLDER, "（配图略）")  # 解析里的图（辅助线等）不收，只留文字
+    body = re.sub(r"^#+[ \t]*", "", body, flags=re.M)
+    body = body.replace(PLACEHOLDER, "（配图略）")
     body = re.sub(r"\n{3,}", "\n\n", body).strip()
     return body[:1500] if len(body) >= 12 else None
 
 
 _CJK = re.compile(r"[\u4e00-\u9fff]")
-# 看起来是一个值、其实是几个答案挤在一起：序号 "(1)(2)(3)(4)"（算出来是 24）、"-3-4-3"（原文是 -3, -4, -3）、
-# "\frac{1}{4} / 0.25"、"5\sqrt{5}-5 /-5+5\sqrt{5}"（"或"写成了斜杠：前面有空格的斜杠，分数的斜杠前面没有空格）。
-# 程序会当成一个算式算出一个数来，学生怎么答都不对
 _SEVERAL_ANSWERS = re.compile(
     r"^(?:\(\d+\)){2,}$|^-?\d+(?:[-+]\d+){2,}$|\\frac\{[^{}]*\}\{[^{}]*\}\s*/|/\s*\d+\.\d|\s/\s*[-\d\\a-zA-Z]"
 )
@@ -484,7 +466,6 @@ def run(
             if record.id in (excluded or {}):
                 skipped["excluded_by_review"] += 1
                 continue
-            # 文字一样、图不一样是两道题（"如图，求∠1 的度数"）：配图文件名也算进去重的依据
             key = normalize_stem(
                 record.stem
                 + "".join(o.text for o in record.options)
@@ -505,7 +486,6 @@ def run(
     if eval_out is not None:
         dump_records(held_out, eval_out)
     if figures_dir is not None and figures_dir.is_dir():
-        # 上一次导入收了、这一次不收的题，它的配图不留（只清自己的 cmm- 前缀，别的数据集的图不动）
         used = {f.file for r in bank + held_out for f in r.figures}
         for stale in figures_dir.glob("cmm-*"):
             if stale.name not in used:
@@ -514,7 +494,7 @@ def run(
 
 
 def main(argv: list[str] | None = None) -> None:
-    here = Path(__file__).resolve().parents[4]  # services/ai-gateway
+    here = Path(__file__).resolve().parents[4]
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )

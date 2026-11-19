@@ -12,8 +12,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/design_harness.dart' show disableAnimationsFor;
 
-/// 讲题页里的 AI 动效（docs/product/features/tutor.md「2026-10-16 讲解前的全屏 AI 过程页、思考行动画与逐字显示」）：
-/// 思考行是一行星光 + 扫光文字、换一句逐字显示，AI 回复的文字逐字显现。
 void main() {
   const solving = TutorActivity(
     id: 'a1',
@@ -60,7 +58,6 @@ void main() {
     );
   }
 
-  /// 每个字此刻的不透明度（从画出来的文字里读，逐字显示的字用 foreground 画笔或透明色）。
   List<double> alphas(WidgetTester tester, Finder within) {
     final rich = tester.widget<RichText>(
       find.descendant(of: within, matching: find.byType(RichText)).first,
@@ -113,7 +110,6 @@ void main() {
       expect(find.byType(AppIconButton), findsNothing);
       expect(find.byIcon(AppIcons.arrowDown), findsNothing);
       expect(find.byIcon(AppIcons.arrowUp), findsNothing);
-      // 已经做完的步骤不再列出来（完整的过程只在开场的全屏过程页里看）
       expect(find.text('准备当前题的讲解', findRichText: true), findsNothing);
       expect(find.text('独立核对题目', findRichText: true), findsOneWidget);
     });
@@ -310,7 +306,6 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       expect(find.byType(GraphemeRevealText), findsOneWidget);
 
-      // 滚到最上面，再滚回来：最新的一轮被销毁、重新建出来
       await tester.drag(find.byType(ListView), const Offset(0, 40000));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('最新的一轮讲解。', findRichText: true), findsNothing);

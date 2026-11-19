@@ -145,7 +145,6 @@ void main() {
       for (final delay in [0, 16, 80, 300]) {
         await tester.tap(nodeName(chapters, second));
         await tester.pump();
-        // 建立动画的首个时钟帧，随后推进的时间才真正落在镜头移动过程中。
         await tester.pump();
         await tester.pump(Duration(milliseconds: delay));
         expect(h.container.read(graphSelectionProvider), isNotNull);

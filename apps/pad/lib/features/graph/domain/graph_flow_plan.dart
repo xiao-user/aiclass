@@ -1,4 +1,3 @@
-/// 一条真实可见连接的弧长，单位与画布一致。
 class GraphFlowEdge {
   const GraphFlowEdge(this.from, this.to, this.length);
   final String from, to;
@@ -11,8 +10,6 @@ class GraphFlowLeg {
   final double start, end;
 }
 
-/// 从前置根节点到选中目标的传播时间表，分支并行、汇合等待。
-/// 不把教材编号相邻项当成边；遇到环返回空计划，避免无限遍历。
 class GraphFlowPlan {
   const GraphFlowPlan(this.legs, this.travelSeconds);
   final List<GraphFlowLeg> legs;

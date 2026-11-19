@@ -21,8 +21,6 @@ final parentGateProvider =
       ParentGateController.new,
     );
 
-/// 家长模式的访问控制：验证通过后 5 分钟内有效；App 切到后台立即失效；
-/// 连续输错 5 次锁定 1 分钟。
 class ParentGateController extends Notifier<ParentGateState> {
   static const validFor = Duration(minutes: 5);
   static const maxFailures = 5;
@@ -60,7 +58,6 @@ class ParentGateController extends Notifier<ParentGateState> {
     return false;
   }
 
-  /// 首次进入时还没有 PIN（例如家长跳过了设置）：设置后直接解锁。
   Future<void> setPinAndUnlock(String pin) async {
     await ref.read(parentPinServiceProvider).setPin(pin);
     state = ParentGateState(unlockedUntil: _now.add(validFor));

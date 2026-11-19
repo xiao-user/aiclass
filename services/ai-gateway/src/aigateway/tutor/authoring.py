@@ -59,11 +59,8 @@ from .solution_check import solution_problem
 
 log = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------- 模型的输出结构
-
 
 class _ModelOutput(BaseModel):
-    # 模型常把该写成字符串的数写成 JSON 数字（"value": 6）：照收，免得为这个重写一遍（多等 15～25 秒）
     model_config = ConfigDict(coerce_numbers_to_str=True)
 
 
@@ -90,10 +87,8 @@ class PlannedAnswer(_ModelOutput):
 
     @model_validator(mode="after")
     def _judgeable(self) -> PlannedAnswer:
-        # 模型常把带字母的答案（22-x、n）标成 number：其实是式子，按式子判，不用为这个重写一遍
         if self.kind == "number" and _is_expression(self.value):
             self.kind = "expression"
-        # 程序要能判对错（数值算得出来、正确选项在选项里）；不能判时 Harness 带着错误让模型改一次
         _accept(self)
         return self
 
@@ -124,7 +119,6 @@ class PlannedStep(_ModelOutput):
     @field_validator("mistakes", mode="before")
     @classmethod
     def _first_mistakes(cls, value: object) -> object:
-        # 常见错答写多了：留前几条，不为这个重写一遍
         return _first(value, 3)
 
 
@@ -241,7 +235,6 @@ class LessonPlan(_ModelOutput):
     @field_validator("method_points", mode="before")
     @classmethod
     def _first_points(cls, value: object) -> object:
-        # 方法要点写多了（实测写了 5 条）：留前 4 条，不为这个重写一遍
         return _first(value, 4)
 
     @field_validator("misconceptions", mode="before")
@@ -266,14 +259,11 @@ def _first(value: object, limit: int) -> object:
     return value[:limit] if isinstance(value, list) else value
 
 
-# ---------------------------------------------------------------- 备课与独立解题技能
-
-
 @dataclass(frozen=True)
 class ReferenceInfo:
     """题库里的标准答案和解析：只给备课模型看，最终答案必须与它一致。"""
 
-    answer: str  # 选择题是正确选项的 key，其他是数值或式子
+    answer: str
     analysis: str | None = None
 
 
@@ -281,11 +271,9 @@ class ReferenceInfo:
 class PlanInput:
     problem: Problem
     grade: str
-    knowledge_catalog: str  # "id：名称" 每行一个
+    knowledge_catalog: str
     reference: ReferenceInfo | None = None
-    # 上一版备课被程序挑出的问题（例如正确选项不在选项里），请模型重新写时改掉
     feedback: str | None = None
-    # 题目配图（data URL），随消息一起发给能看图的模型；题目有配图而这里是空的，说明图片没能提供
     figures: tuple[str, ...] = ()
     context: TutorContext | None = None
 
@@ -320,7 +308,6 @@ def _plan_messages(data: PlanInput) -> list[ChatMessage]:
     problem = data.problem
     reference = ""
     if data.reference is not None:
-        # 题库里的参考解答是我们自己审过的内容，不是学生写的
         analysis = f"参考解析：{data.reference.analysis}\n" if data.reference.analysis else ""
         reference = (
             f"\n[参考解答开始]\n参考答案：{data.reference.answer}\n{analysis}[参考解答结束]\n"
@@ -351,14 +338,9 @@ PLAN_SKILL = Skill[PlanInput, LessonPlan](
     instructions=PLAN_INSTRUCTIONS,
     build_messages=_plan_messages,
     output=LessonPlan,
-    # 不挂工具（2026-10-18）：带工具时模型要先走一轮"要不要调工具"，首个正文从约 1 秒拖到 4 秒、
-    # 总耗时 26～30 秒；不挂工具后同一道题 12～17 秒。最终答案仍由参考解答核对，题库题和现场题
-    # 另有带工具的独立求解（SOLVE_SKILL）交叉确认；中间步骤的算式改为由模型自己算。
     tools=(),
     temperature=0.2,
-    # 教研分析两三千个 token；会"思考"的模型还要先想一阵，留够余量
     max_tokens=8000,
-    # 验算几轮 + 最后作答；JSON 偶尔有引号没转义之类的语法错误，最多让模型改两次
     max_steps=8,
     max_repairs=2,
 )
@@ -388,19 +370,12 @@ SOLVE_SKILL = Skill[PlanInput, SolveResult](
     output=SolveResult,
     tools=("calc", "solve"),
     temperature=0.0,
-    # 推理程度高时，思考也占用这个额度。带配图的几何题要先看图再想，4000 不够：
-    # 60 道带配图的评测题里有 3 道思考用完了 4000 个 token、一个字的答案都没写出来
     max_tokens=8000,
     max_steps=6,
-    # 模型偶尔不写 JSON、改写成一大段解题过程（带图的题更常见）：多让它改一次
     max_repairs=2,
 )
 
 
-# ---------------------------------------------------------------- 备课后独立核验教学检查点
-
-# 教学检查点的答案键是备课模型写的（备课不挂计算工具）。备课交付以后，另起一次调用把每个检查点独立做一遍，
-# 不给答案键；用判学生作答的同一套规则（answers.py）去和答案键比（docs/tech/ai-gateway.md 5.6）。
 STEP_SOLVER_SOURCE = "independent_step_solver"
 NO_CORRECT_OPTION = "none"
 
@@ -417,7 +392,7 @@ class StepSolveInput:
 
     problem: Problem
     grade: str
-    question: str  # 提问文字，不含选项
+    question: str
     kind: Literal["choice", "number", "expression"]
     choices: tuple[InputChoice, ...] = ()
     unit: str | None = None
@@ -465,7 +440,6 @@ STEP_SOLVE_SKILL = Skill[StepSolveInput, StepSolution](
     output=StepSolution,
     tools=("calc", "solve"),
     temperature=0.0,
-    # 推理程度高时思考也占这个额度（和 problem.solve 一样留够）
     max_tokens=8000,
     max_steps=4,
     max_repairs=1,
@@ -516,7 +490,6 @@ def step_solution_assessment(step: ScriptStep, answer: str) -> AnswerAssessment 
         if key == NO_CORRECT_OPTION:
             return AnswerAssessment(status="conflict", source=STEP_SOLVER_SOURCE)
         if key not in {c.key.lower() for c in step.awaiting.choices}:
-            # 写的是选项的内容，不是字母
             key = next(
                 (c.key.lower() for c in step.awaiting.choices if _bare(c.text) == _bare(text)), ""
             )
@@ -540,9 +513,6 @@ def _bare(text: str) -> str:
     return re.sub(r"[\s$]", "", text)
 
 
-# ---------------------------------------------------------------- 教研分析 → 检查点
-
-
 class PlanError(ValueError):
     pass
 
@@ -551,7 +521,6 @@ FINAL_ON_CORRECT = "对了！"
 
 
 def subquestion_count(problem: Problem) -> int:
-    # 选择题选项里带编号的陈述不是小问
     if problem.type == ProblemType.choice or problem.options:
         return 1
     markers = {int(n) for n in re.findall(r"[（(]\s*([1-8])\s*[)）](?=\s*[^+*/=])", problem.stem)}
@@ -602,8 +571,6 @@ def plan_to_script(
             if found is not None:
                 step = replace(step, assessment=found)
         if step.assessment.status == "conflict" or i in leaks or repeats_final(step, finals):
-            # 底线：提问里写出了这一步（或最终）的答案，或者它就是换了说法的原题（答案就是原题答案）。
-            # 这一问不用；Agent 还有别的检查点，也能现出小问题，做到这一步就直接请学生交原题答案
             log.warning("drop checkpoint %d of %s: %s", i, problem.id, planned.question[:80])
             continue
         steps.append(step)
@@ -855,7 +822,7 @@ def variant_problem(plan: LessonPlan) -> str | None:
     v = plan.variant
     if v is None:
         return None
-    answer = v.planned_answer()  # 选择题的 value 一定是选项的字母（_accept 已经核对过）
+    answer = v.planned_answer()
     return solution_problem(answer.kind, answer.value, v.solution_steps)
 
 
@@ -927,8 +894,6 @@ def _awaiting(answer: PlannedAnswer) -> AwaitingInput:
             return AwaitingInput(kind=AwaitingKind.text)
 
 
-# ---------------------------------------------------------------- 提问里有没有说漏答案
-
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 
 
@@ -939,7 +904,7 @@ def _numbers(text: str) -> set[str]:
 
 @dataclass(frozen=True)
 class Leak:
-    step: int  # 第几个检查点（从 1 起）
+    step: int
     numbers: tuple[str, ...]
     question: str
 

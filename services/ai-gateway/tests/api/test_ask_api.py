@@ -123,9 +123,6 @@ def last_prompt(model: ScriptedModel) -> str:
     return model.requests[-1].messages[-1].content
 
 
-# ---------------------------------------------------------------- 追问、小题、收尾
-
-
 async def test_a_clarifying_question_offers_choices_that_are_not_graded(settings):
     app, model = gateway(
         settings,
@@ -145,7 +142,7 @@ async def test_a_clarifying_question_offers_choices_that_are_not_graded(settings
         assert [c["text"] for c in done["awaiting"]["choices"]] == CLARIFY["choices"]
         assert [b["type"] for b in blocks(events)] == ["text", "question"]
         chose = await send(client, {"type": "choice", "key": "b"})
-    assert all(b["type"] != "feedback" for b in blocks(chose))  # 追问没有对错，不发反馈块、不响
+    assert all(b["type"] != "feedback" for b in blocks(chose))
     assert "学生回答了追问 q1" in last_prompt(model) and "做加减法时也这么用" in last_prompt(model)
     assert completed(chose)["awaiting"]["kind"] == "text"
 
@@ -172,14 +169,12 @@ async def test_a_check_is_graded_by_the_program_with_feedback_before_the_ai_spea
     async with client_for(app) as client:
         first = await start(client)
         assert completed(first)["awaiting"]["kind"] == "number"
-        # 小题等着的时候，讲解不说出它的答案（-8）
         assert "-8" not in texts(first).replace("$(-3)+(-5)=$", "")
         wrong = await send(client, {"type": "number", "value": "8"})
         kinds = [b["type"] for b in blocks(wrong)]
         assert kinds[0] == "feedback" and blocks(wrong)[0]["tone"] == "corrective"
         assert blocks(wrong)[0]["markdown"] == wrong_feedback
         assert "答题模块判定：incorrect" in last_prompt(model)
-        # 答过之后这道小题就不再保护：讲解可以讲它
         assert "$-8$" in texts(wrong)
         right = await send(client, {"type": "text", "text": "我懂了"})
     assert all(b["type"] != "feedback" for b in blocks(right))
@@ -203,9 +198,6 @@ async def test_the_agent_reads_a_typed_answer_the_program_cannot_grade(settings)
     assert "需要你读学生的话：是" in last_prompt(model)
 
 
-# ---------------------------------------------------------------- 转讲题
-
-
 async def test_handing_off_a_typed_problem_only_shows_the_fixed_line_and_a_tutor_card(settings):
     app, _ = gateway(
         settings,
@@ -217,7 +209,7 @@ async def test_handing_off_a_typed_problem_only_shows_the_fixed_line_and_a_tutor
                     "kind": "handoff",
                     "problem": {"stem": "3x+5=20", "options": [], "type": "solve"},
                 },
-                message="移项得 3x=15，所以 x=5。",  # 模型写了做法：这一轮的话不发
+                message="移项得 3x=15，所以 x=5。",
                 focus={"kp": "m7a-linear-eq"},
             )
         ],
@@ -276,7 +268,6 @@ async def test_a_rejected_first_attempt_leaves_no_trace_of_its_diagnosis(setting
     app, model = gateway(
         settings,
         [
-            # 第一次：转讲题却没写 ask，没过底线；带着诊断重新决定
             decision(move="handoff", message="把题拍给我。", diagnosis=diag),
             decision(move="explain", message="先看看你卡在哪一步。", ask=CLARIFY, diagnosis=diag),
             decision(move="wrap_up", message="记住这一次弄懂了什么。", diagnosis=diag),
@@ -301,7 +292,7 @@ async def test_the_results_of_the_students_own_math_never_reach_the_screen(setti
     async with client_for(app) as client:
         events = await start(client, ask_body(question="3x+5=20 为什么要移项"))
     said = texts(events)
-    assert "x=5" not in said  # 受保护的结果整句去掉
+    assert "x=5" not in said
     assert "这就是移项的意思。" in said
 
 
@@ -317,9 +308,6 @@ async def test_a_check_whose_answer_is_the_students_result_is_decided_again(sett
         events = await start(client, ask_body(question="3x+5=20 为什么要移项"))
     assert "替他做了作业" in last_prompt(model)
     assert completed(events)["awaiting"]["kind"] == "number"
-
-
-# ---------------------------------------------------------------- 下一步卡片
 
 
 async def test_next_step_cards_are_checked_against_the_catalog_bank_and_mistakes(settings):
@@ -348,9 +336,9 @@ async def test_next_step_cards_are_checked_against_the_catalog_bank_and_mistakes
     )
     async with client_for(app) as client:
         first = await start(client, ask_body(question="分式方程我总错怎么办", mistakes=mistakes))
-        assert all(b["type"] != "next_step" for b in blocks(first))  # 目录里没有这一章
+        assert all(b["type"] != "next_step" for b in blocks(first))
         second = await send(client, {"type": "text", "text": "嗯"})
-        assert all(b["type"] != "next_step" for b in blocks(second))  # 他这一章没有错题
+        assert all(b["type"] != "next_step" for b in blocks(second))
         third = await send(client, {"type": "text", "text": "嗯"})
     assert blocks(third)[-1]["type"] == "next_step"
     assert blocks(third)[-1]["skillId"] == "m8a-fraction.fraction-equation"
@@ -386,9 +374,6 @@ async def test_next_step_only_rides_on_the_closing_turn(settings):
     assert completed(second)["phase"] == "completed"
 
 
-# ---------------------------------------------------------------- 上限、降级、没有模型
-
-
 async def test_wrap_up_closes_the_session_after_showing_the_card(settings):
     mistakes = [{"knowledgePointId": "m8a-fraction", "count": 3, "causes": {"calculation": 2}}]
     app, model = gateway(
@@ -412,7 +397,7 @@ async def test_wrap_up_closes_the_session_after_showing_the_card(settings):
         after = await send(client, {"type": "text", "text": "再讲一道"})
     assert completed(after)["phase"] == "completed"
     assert "问新问题" in texts(after)
-    assert len(model.requests) == calls  # 收住以后不再调模型
+    assert len(model.requests) == calls
 
 
 async def test_the_session_closes_after_twenty_student_inputs(settings):
@@ -430,7 +415,7 @@ async def test_the_session_closes_after_twenty_student_inputs(settings):
         after = await send(client, {"type": "text", "text": "还有呢"})
     assert completed(after)["phase"] == "completed"
     assert "问新问题" in texts(after)
-    assert len(model.requests) == MAX_TURNS  # 第一个问题也算一次输入；收住以后不再调模型
+    assert len(model.requests) == MAX_TURNS
 
 
 async def test_two_unusable_decisions_in_a_row_close_the_session_with_a_practice_card(settings):
@@ -473,9 +458,6 @@ async def test_blocked_questions_are_refused_before_any_model_call(settings):
     assert model.requests == []
 
 
-# ---------------------------------------------------------------- 运行时接法
-
-
 async def test_the_same_event_replays_without_calling_the_model_again(settings):
     app, model = gateway(
         settings,
@@ -504,7 +486,6 @@ async def test_selection_and_pending_check_survive_gateway_restart_without_regra
     )
     async with client_for(app) as client:
         opening = await start(client, ask_body(selection=selection))
-    # Check the stored data independently from the in-memory Agent.
     path = app.state.container.ask.manager.tasks.path
     with sqlite3.connect(path) as db:
         agent_id, raw = db.execute(
@@ -519,7 +500,6 @@ async def test_selection_and_pending_check_survive_gateway_restart_without_regra
 
     restarted, model = gateway(settings, [decision(move="explain", message="对，继续看数的含义。")])
     async with client_for(restarted) as client:
-        # An already committed opening replays, preserving the displayed content.
         replay = await start(client, ask_body(selection=selection))
         assert durable(replay) == durable(opening)
         assert len(model.requests) == 0
@@ -534,7 +514,6 @@ async def test_selection_and_pending_check_survive_gateway_restart_without_regra
             "SELECT event_id, state FROM runs WHERE task_id='a1' ORDER BY event_id"
         ).fetchall()
     assert committed == [("input:answer-1", "committed"), ("start", "committed")]
-    # Public replay is a different representation from the private checkpoint.
     assert all("checkpoint" not in event and "protected" not in event for _, event in replay)
 
 
@@ -562,7 +541,6 @@ async def test_checkpoint_context_and_replay_are_not_a_complete_student_transcri
         for index in range(8):
             question = marker if index == 0 else "请再解释这个概念。" * 90
             await send(client, {"type": "text", "text": question}, event_id=f"follow-{index}")
-    # The runtime stores a bounded context and input fingerprints, not full input events.
     path = app.state.container.ask.manager.tasks.path
     with sqlite3.connect(path) as db:
         raw = db.execute("SELECT checkpoint FROM tasks WHERE task_id='a1'").fetchone()[0]

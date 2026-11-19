@@ -7,11 +7,9 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../classroom_controller.dart';
 
-/// 投屏：大屏画布的截图跟到平板上，两指可以放大看（D 的 US-14）。
 class ClassroomSceneView extends ConsumerStatefulWidget {
   const ClassroomSceneView({super.key, required this.url});
 
-  /// 中枢上的图片地址。
   final String url;
 
   @override

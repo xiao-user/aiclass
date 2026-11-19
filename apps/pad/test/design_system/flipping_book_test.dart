@@ -7,10 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'design_harness.dart';
 
-/// 翻页的书（等 AI 的加载动画）：自绘的动画看不到内部状态，所以这里把画面真的画出来，
-/// 比较像素：出现时是从小到大、时间在走、展开以后画面不一样、"减少动态效果"时是静止的。
 void main() {
-  // 底色用中灰：薄荷青的页片与底色分开，白色透光页和暗投影也能被检查出来。
   const background = Color(0xFF808080);
   final key = GlobalKey();
 
@@ -50,7 +47,6 @@ void main() {
     );
   }
 
-  /// 当前画面的 RGBA 像素。
   Future<Uint8List> pixels(WidgetTester tester) async {
     final bytes = await tester.runAsync(() async {
       final boundary =
@@ -64,8 +60,6 @@ void main() {
     return bytes!;
   }
 
-  /// 画面里"不是底色"的像素的外框宽度。[threshold] 是和底色的最小色差：默认 48，忽略很淡的抗锯齿；
-  /// 要看淡入中的画面时调小。
   Future<int> paintedWidth(WidgetTester tester, {int threshold = 48}) async {
     final data = await pixels(tester);
     const width = 400;
@@ -84,7 +78,6 @@ void main() {
     return right < left ? 0 : right - left + 1;
   }
 
-  /// 检查最终画出的颜色：前后两段都有渐变青绿封面和白色透光页，不能再出现暗投影。
   Future<({int mint, int dark, int light, int outside, int shades})>
   palettePixels(WidgetTester tester) async {
     final data = await pixels(tester);
@@ -107,7 +100,6 @@ void main() {
         mint++;
         shades.add((r ~/ 16) * 256 + (g ~/ 16) * 16 + b ~/ 16);
       }
-      // 白色页片会提亮底色；只有向暗处变化的中性色才是投影或灰色字迹。
       if ((r - g).abs() <= 2 && (g - b).abs() <= 2) {
         if (r < 108) dark++;
         if (r > 148) light++;
@@ -168,7 +160,6 @@ void main() {
     await pumpBook(tester);
     await run(tester, 1000);
     final rect = tester.getRect(find.byType(FlippingBook));
-    // 封面上沿的上方：书整体上下浮动只有几个像素，所以只数这一带里翻起来的页子
     final band = Rect.fromLTRB(
       rect.left,
       rect.top,
@@ -192,7 +183,6 @@ void main() {
       return count;
     }
 
-    // 两个周期里每 0.1 秒量一次，再过一阵（第 20 秒附近）又量一次：每个窗口里都在变
     for (final startAt in [0, 18000]) {
       if (startAt > 0) await run(tester, startAt);
       final counts = <int>[];
@@ -248,7 +238,6 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       final b = await pixels(tester);
       expect(a, b);
-      // 是一本书，不是空白：有内容、一页翻到半空
       expect(
         await paintedWidth(tester),
         greaterThan(AppSizes.loadingBook * 0.8),
@@ -300,7 +289,6 @@ void main() {
 
       await pump(deep: true, message: '马上就好…');
       await tester.pump(const Duration(milliseconds: 1));
-      // 旧的一句先淡出：这时候还不显示新的一句，不能两句叠在一起
       expect(find.text('正在识别…'), findsOneWidget);
       expect(find.text('马上就好…'), findsNothing);
 

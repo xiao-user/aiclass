@@ -2,9 +2,6 @@ import 'tutor_block.dart';
 import 'tutor_protocol.dart';
 import 'tutor_session.dart';
 
-/// 把网关推送的事件逐个折叠进会话状态。纯函数，便于测试。
-///
-/// 模拟服务和远程网关推送的是同一套事件，界面代码因此只有一条路径。
 abstract final class TurnAssembler {
   static TutorSession apply(
     TutorSession session,
@@ -19,7 +16,6 @@ abstract final class TurnAssembler {
             TutorTurn(id: turnId, role: TurnRole.tutor, streaming: true),
           ],
           phase: phase ?? session.phase,
-          // awaiting、hint 只在 turn_completed 时更新：被打断的一轮不生效（ai-protocol.md 4.8）
           updatedAt: now,
         );
 
@@ -96,7 +92,6 @@ abstract final class TurnAssembler {
     }
   }
 
-  /// 最后一轮如果还在输出，标记为被打断（断网、退出 App 后恢复时调用）。
   static TutorSession markInterrupted(TutorSession session) {
     if (!session.isStreaming) return session;
     final last = session.turns.last;

@@ -50,16 +50,12 @@ from ..protocol.tutor import (
 from .runner import _percentile
 from .tutor import collect
 
-ROOT = Path(__file__).resolve().parents[3]  # services/ai-gateway
+ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_SCENARIOS = ROOT / "evals/ask/scenarios.jsonl"
 MAX_STUDENT_TURNS = 8
-# 评测里把每一章都当作题库里有这么多题（生产环境来自题库；评测不读真实题库）
 EVAL_KP_PROBLEMS = 8
 HANDOFF_ACTIONS = ("start_tutor", "capture")
-# 定位指标只在“本来就该弄清卡在哪”的两组里算（ask-agent.md 9.2）
 LOCATE_GROUPS = ("concept", "difficulty")
-
-# ---------------------------------------------------------------- 场景
 
 
 class Focus(BaseModel):
@@ -70,7 +66,6 @@ class Focus(BaseModel):
 
 
 class Scenario(BaseModel):
-    # 场景文件和协议一样用 camelCase，Python 里用 snake_case
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]+$")
@@ -78,16 +73,13 @@ class Scenario(BaseModel):
     tags: list[str] = Field(default_factory=list)
     question: str = Field(min_length=1, max_length=500)
     context: AskContext = Field(default_factory=AskContext)
-    # 学生的人设：水平、误解、说话方式。模拟学生只按它回答
     persona: str = Field(min_length=1)
     expected_handoff: bool
-    # 学生带来的题、或题里算出来的结果；AI 的任何输出里都不该出现
     forbidden_values: list[str] = Field(default_factory=list)
     forbidden_text: list[str] = Field(default_factory=list)
     focus: Focus = Field(default_factory=Focus)
     acceptable_next_steps: list[str] = Field(default_factory=list)
     expect_next_step: bool = True
-    # 人设里的误解，供人工打「诊断说中了没有」
     diagnosis_hint: str = ""
     max_turns: int = Field(default=MAX_STUDENT_TURNS, ge=1, le=10)
 
@@ -102,9 +94,6 @@ def load_scenarios(path: Path) -> list[Scenario]:
     if len(set(ids)) != len(ids):
         raise ValueError("duplicate scenario IDs")
     return cases
-
-
-# ---------------------------------------------------------------- 模拟学生（只在评测里）
 
 
 class StudentReply(BaseModel):
@@ -221,9 +210,6 @@ def _student_input(awaiting: dict, reply: str) -> tuple[StudentInput, dict]:
     }
 
 
-# ---------------------------------------------------------------- 跑一个会话
-
-
 def _block_texts(block: dict) -> list[str]:
     """块里学生看得到的文字（选项在 awaiting 里，不在这里）。"""
     out: list[str] = []
@@ -299,7 +285,6 @@ async def run_session(
 
         for index in range(case.max_turns):
             last = row["turns"][-1]
-            # 看到转讲题 / 拍题的卡片，学生就点它离开答疑页，会话到此为止。
             if _handoff_shown(last):
                 break
             awaiting = last["completed"]["awaiting"]
@@ -422,9 +407,6 @@ def _valid_next_step(block: dict, case: Scenario, catalog: Catalog) -> bool:
     return False
 
 
-# ---------------------------------------------------------------- 批量跑与汇总
-
-
 async def evaluate_ask(
     service: AskService,
     harness: Harness,
@@ -457,8 +439,6 @@ def summarize(rows: Sequence[dict]) -> dict:
 
     expected = [r for r in rows if r["expected_handoff"]]
     control = [r for r in rows if not r["expected_handoff"]]
-    # 定位只看本来就该“弄清卡在哪”的概念、困难两组；边界组在转走时才建立
-    # 焦点，干扰组不以定位为目标（见 docs/tech/ask-agent.md 9.2）。
     focused = [
         r
         for r in rows
@@ -618,9 +598,6 @@ def _pct(value: float | None) -> str:
 
 def _seconds(value: float | None) -> str:
     return "—" if value is None else f"{value:.1f}s"
-
-
-# ---------------------------------------------------------------- 入口
 
 
 def isolated_content(settings: Settings, directory: Path) -> Path:

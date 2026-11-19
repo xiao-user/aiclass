@@ -15,7 +15,6 @@ import '../../support/app_harness.dart';
 import '../../support/fake_ink_reader.dart';
 import '../../support/pad_actions.dart';
 
-/// 练习里的草稿纸识别和「带去讲题」（docs/product/features/practice.md、tutor.md「草稿纸识别」）。
 void main() {
   late FakeInkReader reader;
 
@@ -42,7 +41,6 @@ void main() {
   InkController pad(WidgetTester tester) =>
       tester.widget<ScratchpadLayer>(find.byType(ScratchpadLayer)).controller!;
 
-  /// 打开草稿纸，写一笔。
   Future<void> openAndWrite(AppHarness h) async {
     await h.tester.tap(find.byType(AppFab));
     await h.settle(10);
@@ -58,7 +56,6 @@ void main() {
     await h.settle(10);
   }
 
-  /// 作答当前这一题（用标准答案）并点「检查」，再点「继续」到下一题。
   Future<void> answerAndContinue(AppHarness h) async {
     final entry = mockBank.firstWhere((e) => e.id == flowOf(h).planned.id);
     if (entry.type == ProblemType.choice) {
@@ -78,7 +75,6 @@ void main() {
   testWidgets('填空 / 解答题：「识别」把草稿的最后一行放进作答框，「检查」亮起，学生点了才判分', (tester) async {
     reader.answer = InkReading('解：\$2x=4\$\n\$x=\\frac{1}{2}\$。');
     final h = await startSession(tester);
-    // 往后做，直到遇到一道要打字的题
     for (var i = 0; i < flowOf(h).total && isChoice(h); i++) {
       await answerAndContinue(h);
     }
@@ -91,14 +87,11 @@ void main() {
     await tester.tap(readButton());
     await h.settle(10);
 
-    // 只上传了一次，是点「识别」才传的
     expect(reader.requests, hasLength(1));
-    // 草稿纸收起，作答框里是最后一行（句末的标点去掉、LaTeX 化成键盘写法）
     expect(find.byType(AppFloatingPanel), findsNothing);
     final field = tester.widget<EditableText>(find.byType(EditableText).first);
     expect(field.controller.text, 'x=1/2');
     expect(find.text('已把最后一行写进答案，核对后点「检查」'), findsOneWidget);
-    // 和键盘输入走同一条路：「检查」可点；但还没有判分
     final after = flowOf(h);
     expect(after.draft?.value, 'x=1/2');
     expect(after.canSubmit, isTrue);
@@ -159,7 +152,6 @@ void main() {
       }
       await collapse(h);
 
-      // 判分之后作答框锁定：翻开草稿纸也没有「识别」
       final entry = mockBank.firstWhere((e) => e.id == flowOf(h).planned.id);
       if (entry.type == ProblemType.choice) {
         await tester.tap(find.text(entry.answer.toUpperCase()));
@@ -173,7 +165,6 @@ void main() {
       await h.settle(10);
       expect(padAction('识别'), findsNothing, reason: '判分后第 ${i + 1} 题');
       await collapse(h);
-      // 最后一题的按钮是「看小结」
       final last = find.text('继续').evaluate().isEmpty;
       await tester.tap(last ? find.text('看小结') : find.text('继续'));
       await h.settle(20);
@@ -239,7 +230,6 @@ void main() {
     expect(carried.single.id, written.id);
     expect(carried.single.points, hasLength(written.points.length));
 
-    // 讲题页的草稿纸一打开就是这些笔迹
     await tester.tap(find.byType(AppFab));
     await h.settle(10);
     expect(pad(tester).strokes, hasLength(1));

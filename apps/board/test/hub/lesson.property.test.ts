@@ -1,5 +1,3 @@
-// 性质测试：随机生成老师和学生的操作序列，验证 F 第 6 节的不变量。
-// I4 用一个简化的"学生端归并器"验证：任意时刻的快照 + 之后的事件 ≡ 最后的快照。
 import type { AnswerSubmitBody, HubEventFrame, Snapshot } from '@aiclass/classroom-protocol';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -84,7 +82,6 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 1, arbitrary: fc.constant({ a: 'end' as const }) },
 );
 
-/** 学生端看得见的状态（只取可比较的部分）。 */
 interface ClientView {
   focus: string;
   open: string[];
@@ -130,7 +127,6 @@ function applyFrame(view: ClientView, frame: HubEventFrame): void {
       view.correct[frame.body.itemId] = frame.body.yours.correct;
       return;
     case 'item.voided':
-      // 作废的题不再保留结果（学生端同时删掉错题本里那条）
       view.open = view.open.filter((id) => id !== frame.body.itemId);
       view.states[frame.body.itemId] = 'voided';
       delete view.correct[frame.body.itemId];
@@ -227,7 +223,6 @@ function runActions(actions: readonly Action[]) {
         const target = [...d.lesson.items.values()].at(-1);
         if (target === undefined) break;
         const previous = lastSubmission.get(ref);
-        // 重发：学生端原样重发发件箱里的帧（submissionId、内容都不变）
         const resend = action.resend && previous !== undefined && previous.itemId === target.itemId;
         let body: AnswerSubmitBody;
         if (resend) {
@@ -248,7 +243,6 @@ function runActions(actions: readonly Action[]) {
         const before = d.events.length;
         const result = d.lesson.submit(ref, body, 1, now);
         for (const event of result.events) d.commit(event);
-        // I5：原样重发不改状态
         if (resend) expect(d.events.length).toBe(before);
         lastSubmission.set(ref, body);
         break;
@@ -257,7 +251,6 @@ function runActions(actions: readonly Action[]) {
         attempt(d.lesson.closeItems(undefined, now));
         break;
       case 'reveal': {
-        // 任何状态的题都试着揭晓：没收卷的必须被拒（I1）
         const item = [...d.lesson.items.values()].at(-1);
         if (item !== undefined)
           attempt(d.lesson.reveal(item.itemId, action.countLate ? { countLate: new Set(refs) } : {}, now));
@@ -364,7 +357,6 @@ describe('性质测试（F 第 6 节的不变量）', () => {
       fc.property(fc.array(actionArb, { maxLength: 70 }), (actions) => {
         const { d, refs, checkpoints } = runActions(actions);
 
-        // I4：每个学生的 rev 从 1 起连续；任意时刻的快照 + 之后的事件 ≡ 最后的快照
         for (const ref of refs) {
           const frames = d.framesOf(ref);
           expect(frames.map((f) => f.rev)).toEqual(frames.map((_, i) => i + 1));
@@ -376,7 +368,6 @@ describe('性质测试（F 第 6 节的不变量）', () => {
           }
         }
 
-        // I1：揭晓之前一定收过卷；I6：下课后没有新事件；I9：题和抢答互斥；I8：每次抢答最多一个赢家，且不早于亮起
         const closed = new Set<string>();
         let ended = false;
         const openItems = new Set<string>();
@@ -408,7 +399,6 @@ describe('性质测试（F 第 6 节的不变量）', () => {
         }
         for (const count of winners.values()) expect(count).toBe(1);
 
-        // I3：不许改答案的题，每人最多一次 answer.accepted
         for (const item of d.lesson.items.values()) {
           if (item.allowChange) continue;
           const counts = new Map<string, number>();
@@ -419,7 +409,6 @@ describe('性质测试（F 第 6 节的不变量）', () => {
           for (const count of counts.values()) expect(count).toBeLessThanOrEqual(1);
         }
 
-        // 回放：同一串事件回放出同样的快照
         const replayed = Lesson.replay(d.events);
         for (const ref of refs) {
           expect(snapshotFor(replayed, ref, 0, d.now)).toEqual(snapshotFor(d.lesson, ref, 0, d.now));

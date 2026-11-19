@@ -8,7 +8,6 @@ import '../domain/tutor_protocol.dart';
 import '../domain/tutor_repositories.dart';
 import '../domain/tutor_session.dart';
 
-/// 连接 AI 网关的讲题服务。接口定义见 docs/tech/ai-protocol.md。
 class RemoteTutorRepository implements TutorRepository {
   RemoteTutorRepository({required this._sse, required this._dio, this.headers});
 
@@ -51,8 +50,6 @@ class RemoteTutorRepository implements TutorRepository {
     'eventId': ?eventId,
   });
 
-  /// 确认网关保留的原检查点仍可接管；缺失时拒绝续聊，不重建。
-  /// （ai-protocol.md 4.8）。恢复失败由控制器展示并隔离后续输入。
   @override
   Future<void> restore({
     required String sessionId,
@@ -94,7 +91,7 @@ class RemoteTutorRepository implements TutorRepository {
         options: Options(headers: await headers?.call()),
       );
     } on DioException {
-      // 取消是尽力而为，失败不影响学生继续操作
+      // The learner can continue even if the cancellation request fails.
     }
   }
 
@@ -114,7 +111,7 @@ class RemoteTutorRepository implements TutorRepository {
         },
       );
     } on DioException {
-      // 预热是锦上添花：被限流、断网都不用管，开始讲题时网关会自己备课
+      // The gateway can prepare the lesson on demand.
     }
   }
 

@@ -4,13 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'design_harness.dart';
 
-/// 字幕里每一段文字的颜色（按出现顺序），公式那一段看它的数学组件。
 List<(String, Color?)> _runs(WidgetTester tester) {
   final rich = tester.widget<RichText>(
-    find.descendant(
-      of: find.byType(AppLessonCaption),
-      matching: find.byType(RichText),
-    ).first,
+    find
+        .descendant(
+          of: find.byType(AppLessonCaption),
+          matching: find.byType(RichText),
+        )
+        .first,
   );
   final out = <(String, Color?)>[];
   rich.text.visitChildren((span) {
@@ -31,7 +32,10 @@ void main() {
         Builder(
           builder: (context) {
             colors = context.colors;
-            return AppLessonCaption(text: '另一方面，售价也是标价的八折。', spokenUpTo: spoken);
+            return AppLessonCaption(
+              text: '另一方面，售价也是标价的八折。',
+              spokenUpTo: spoken,
+            );
           },
         ),
         width: 600,
@@ -62,10 +66,7 @@ void main() {
     testWidgets('至少留两行正文的高度；一句很长就长高，不截断', (tester) async {
       await pumpDesign(
         tester,
-        const AppLessonDock(
-          caption: Text('短'),
-          controls: SizedBox(height: 48),
-        ),
+        const AppLessonDock(caption: Text('短'), controls: SizedBox(height: 48)),
         width: 600,
       );
       final short = tester.getSize(find.byType(AppLessonDock)).height;
@@ -100,10 +101,12 @@ void main() {
         ),
       );
       final box = tester.widget<DecoratedBox>(
-        find.descendant(
-          of: find.byType(AppLessonDock),
-          matching: find.byType(DecoratedBox),
-        ).first,
+        find
+            .descendant(
+              of: find.byType(AppLessonDock),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
       );
       expect((box.decoration as ShapeDecoration).color, inset);
     });
@@ -121,7 +124,11 @@ void main() {
             runSpacing: AppSpacing.s,
             children: [
               AppButton.text(label: '重听这一句', onPressed: () {}),
-              AppIconButton(icon: AppIcons.play, tooltip: '播放', onPressed: () {}),
+              AppIconButton(
+                icon: AppIcons.play,
+                tooltip: '播放',
+                onPressed: () {},
+              ),
               const AppChip(label: '标准语速', compact: true),
             ],
           ),
@@ -223,7 +230,9 @@ void main() {
           find.byType(Image),
           brightness == Brightness.light ? findsOneWidget : findsNothing,
         );
-        final paper = tester.widgetList<ColoredBox>(find.byType(ColoredBox)).map((b) => b.color);
+        final paper = tester
+            .widgetList<ColoredBox>(find.byType(ColoredBox))
+            .map((b) => b.color);
         expect(paper, contains(block));
       });
     }

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/parent/presentation/parent_gate_controller.dart';
 import '../shared/eye_care/eye_care_controller.dart';
 
-/// 监听 App 前后台切换：暂停 / 恢复护眼计时；切到后台时立即锁上家长模式。
 class AppLifecycleHost extends ConsumerStatefulWidget {
   const AppLifecycleHost({super.key, required this.child});
 

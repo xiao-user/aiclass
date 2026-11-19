@@ -7,13 +7,6 @@ import '../forui/forui_overlays.dart';
 import '../tokens.dart';
 import 'app_button.dart';
 
-/// 悬浮操作按钮：品牌蓝实心、大圆角、有一层轻阴影（悬浮元素 elevation 2～3）。
-///
-/// - [AppFab.extended]：图标 + 文字，默认 M（48）
-/// - [AppFab.large]：只有图标的方块，[AppSizes.fabLarge] 见方
-/// - [AppFab.small]：只有图标的方块，S（40），触控补足 48（"回到最新"这类附属操作）
-/// - [AppFab.quiet]：图标 + 文字，默认 M，**浅品牌底 + 品牌色字**，默认带轻阴影（草稿纸入口关闭）。随时可以点开、
-///   但不是这一屏要做的事（草稿纸）：不抢主按钮；和其他悬浮按钮一样不出声、没有触感
 class AppFab extends StatelessWidget {
   const AppFab.extended({
     super.key,
@@ -66,7 +59,6 @@ class AppFab extends StatelessWidget {
   final _FabKind _kind;
   final bool _quiet;
 
-  /// 是否带阴影。侧边栏里的按钮贴着导航栏，不需要。
   final bool elevated;
   final AppButtonSize size;
 

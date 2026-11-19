@@ -1510,12 +1510,7 @@ as String,
 /// @nodoc
 mixin _$BoardAct {
 
-@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) BoardActKind get act; int get at;/// card：卡片编号。
- String? get card;/// card：given / method / step / result；write：text / formula。
- String? get kind; String? get title;/// write：新行的编号；highlight / underline / circle：要标的行。
- String? get line; String? get content;/// mark：题目里的一段原文（网关保证在题干或 [option] 选项里只出现一次，原样写法，含 `$…$`）。
- String? get quote;/// mark：原文在哪个选项里（选项的 key）；没有就是题干。
- String? get option;
+@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) BoardActKind get act; int get at; String? get card; String? get kind; String? get title; String? get line; String? get content; String? get quote; String? get option;
 /// Create a copy of BoardAct
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1727,17 +1722,12 @@ class _BoardAct implements BoardAct {
 
 @override@JsonKey(name: 'do', unknownEnumValue: BoardActKind.unknown) final  BoardActKind act;
 @override@JsonKey() final  int at;
-/// card：卡片编号。
 @override final  String? card;
-/// card：given / method / step / result；write：text / formula。
 @override final  String? kind;
 @override final  String? title;
-/// write：新行的编号；highlight / underline / circle：要标的行。
 @override final  String? line;
 @override final  String? content;
-/// mark：题目里的一段原文（网关保证在题干或 [option] 选项里只出现一次，原样写法，含 `$…$`）。
 @override final  String? quote;
-/// mark：原文在哪个选项里（选项的 key）；没有就是题干。
 @override final  String? option;
 
 /// Create a copy of BoardAct
@@ -1814,7 +1804,6 @@ as String?,
 /// @nodoc
 mixin _$PlotSeries {
 
-/// 以 x 为自变量的表达式，例如 `x^2 - 4*x + 3`。
  String get expression; String? get label;
 /// Create a copy of PlotSeries
 /// with the given fields replaced by the non-null parameter values.
@@ -2018,7 +2007,6 @@ class _PlotSeries implements PlotSeries {
   const _PlotSeries({required this.expression, this.label});
   factory _PlotSeries.fromJson(Map<String, dynamic> json) => _$PlotSeriesFromJson(json);
 
-/// 以 x 为自变量的表达式，例如 `x^2 - 4*x + 3`。
 @override final  String expression;
 @override final  String? label;
 

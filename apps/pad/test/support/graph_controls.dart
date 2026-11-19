@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'app_harness.dart';
 
-/// 手动节点交互的测试先关闭已验证的默认详情，再执行各自的点击场景。
 Future<void> clearGraphSelection(AppHarness h) async {
   final overview = find.byType(GraphMasteryOverview);
   final overlay = find.byWidgetPredicate(
@@ -22,7 +21,6 @@ Future<void> clearGraphSelection(AppHarness h) async {
   await h.settle(16);
 }
 
-/// 通过真实下拉菜单切换年级或显示方式，不绕过页面的交互。
 Future<void> selectGraphOption(
   WidgetTester tester,
   AppHarness harness,
@@ -40,7 +38,6 @@ Future<void> selectGraphOption(
   await harness.settle(12);
 }
 
-/// 再点当前选中的节点收起详情，浮层不再单独提供关闭按钮。
 Future<void> dismissGraphDetails(WidgetTester tester) async {
   final chapters = find.byType(GraphMap);
   if (chapters.evaluate().isNotEmpty) {
@@ -67,9 +64,6 @@ Future<void> dismissGraphDetails(WidgetTester tester) async {
   }
 }
 
-/// 地图上一个节点的不透明度。变淡在绘制时乘进颜色（球的 `opacity`、名称字的透明度），不再有
-/// `AnimatedOpacity` 这样的离屏层，所以用名称字的颜色透明度换算（没变淡就是 1）。
-/// [name] 是节点名称的 `Finder`（取第一个）。
 double nodeOpacity(WidgetTester tester, Finder name) {
   final color = tester.widget<Text>(name.first).style!.color!;
   return color.a / HubPalette.onHub.a;

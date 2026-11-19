@@ -1,4 +1,3 @@
-// 端到端：起一个真的 wss 中枢，用 ws 当学生端连上去走完一节课的主要流程。
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:https';
@@ -11,7 +10,7 @@ import WebSocket from 'ws';
 import { seededRandom, uuid } from '../../src/main/hub/core/ids';
 import { ProtocolValidator } from '../../src/main/hub/protocol-validator';
 import { HubService, bindingProof } from '../../src/main/hub/service';
-import { plainSecretBox } from '../../src/main/hub/store/secure-file';
+import { plainSecretBox } from '../../scripts/plain-secret-box';
 import { choiceItem } from './driver';
 
 const PNG = Buffer.from(
@@ -149,15 +148,36 @@ async function joinedStudent(hub: HubService, seat: string) {
   student.send(joinRequest(hub, student, { seat }));
   await student.next('join.pending');
   const pending = hub.pendingJoins().find((p) => p.seat === String(Number(seat)))!;
-  expect(hub.confirmJoin(pending.pendingId, true)).toEqual({ ok: true });
+  expect(await hub.confirmJoin(pending.pendingId, true)).toEqual({ ok: true });
   const accepted = await student.next('join.accepted');
   return { student, accepted };
 }
 
 describe('中枢端到端', () => {
+  it('无名册也能开课，云端发现的本班设备自动准入，其他设备仍需确认', async () => {
+    const { hub } = await startHub();
+    expect(hub.startLesson()).toEqual({ ok: true });
+    const student = await Student.connect(hub.port);
+    cleanups.push(() => student.close());
+    await hub.setRoster({
+      school: '一中',
+      grade: 'grade7',
+      className: '1班',
+      students: [
+        { seat: '1', name: '甲', deviceId: student.installId },
+        { seat: '2', name: '乙' },
+      ],
+    });
+    student.send(joinRequest(hub, student, { seat: '1' }));
+    const accepted = await student.next('join.accepted');
+    expect(accepted.body.bindingKey).toBeDefined();
+    expect(hub.pendingJoins()).toHaveLength(0);
+    await joinedStudent(hub, '2');
+  });
+
   it('第一次报座号要老师确认，之后用 bindingProof 自动加入；学生端能核对证书指纹', async () => {
     const { hub } = await startHub();
-    hub.setRoster({
+    await hub.setRoster({
       className: '初二（3）班',
       students: [
         { seat: '1', name: '张三' },
@@ -184,7 +204,7 @@ describe('中枢端到端', () => {
 
   it('口令不对、座号不在名册、证明不对都被拒', async () => {
     const { hub } = await startHub();
-    hub.setRoster({ className: '', students: [{ seat: '1', name: '张三' }] });
+    await hub.setRoster({ className: '', students: [{ seat: '1', name: '张三' }] });
     hub.startLesson();
     const student = await Student.connect(hub.port);
     cleanups.push(() => student.close());
@@ -203,7 +223,7 @@ describe('中枢端到端', () => {
 
   it('发题、提交、重复提交、收卷、揭晓', async () => {
     const { hub } = await startHub();
-    hub.setRoster({ className: '', students: [{ seat: '1', name: '张三' }] });
+    await hub.setRoster({ className: '', students: [{ seat: '1', name: '张三' }] });
     hub.startLesson();
     const { student } = await joinedStudent(hub, '1');
     const draft = choiceItem('itm_ignored');
@@ -236,7 +256,7 @@ describe('中枢端到端', () => {
 
   it('照片上传和取文件都要这条连接的口令', async () => {
     const { hub } = await startHub();
-    hub.setRoster({ className: '', students: [{ seat: '1', name: '张三' }] });
+    await hub.setRoster({ className: '', students: [{ seat: '1', name: '张三' }] });
     hub.startLesson();
     const { accepted } = await joinedStudent(hub, '1');
     const token = accepted.body.httpToken!;
@@ -254,7 +274,7 @@ describe('中枢端到端', () => {
 
   it('抢答：亮起后第一个按下的抢到；到点没人抢自动结束', async () => {
     const { hub } = await startHub();
-    hub.setRoster({
+    await hub.setRoster({
       className: '',
       students: [
         { seat: '1', name: '张三' },
@@ -279,7 +299,7 @@ describe('中枢端到端', () => {
 
   it('坏帧回 error；没加入就发数据帧回 not_joined', async () => {
     const { hub } = await startHub();
-    hub.setRoster({ className: '', students: [{ seat: '1', name: '张三' }] });
+    await hub.setRoster({ className: '', students: [{ seat: '1', name: '张三' }] });
     hub.startLesson();
     const student = await Student.connect(hub.port);
     cleanups.push(() => student.close());
@@ -290,9 +310,28 @@ describe('中枢端到端', () => {
     expect((await student.next('error', n)).body.code).toBe('not_joined');
   });
 
+  it('运行中的课堂拒绝恢复，重建后恢复截止时间，再开课不继承旧任务', async () => {
+    const { hub, root } = await startHub();
+    hub.startLesson('闭环');
+    const id = hub.lesson!.lessonId;
+    hub.setTimer(120000);
+    const endsAt = hub.lesson!.timer!.endsAt;
+    expect(hub.resumeUnfinished()).toBe(false);
+    expect(hub.lesson!.lessonId).toBe(id);
+    await hub.close();
+    const { hub: restored } = await startHub(root);
+    expect(restored.resumeUnfinished()).toBe(true);
+    expect(restored.lesson!.timer!.endsAt).toBe(endsAt);
+    expect(restored.endLesson().ok).toBe(true);
+    expect(restored.startLesson('下一节').ok).toBe(true);
+    expect(restored.lesson!.timer).toBeUndefined();
+    expect(restored.lesson!.items.size).toBe(0);
+    expect(restored.lesson!.lessonId).not.toBe(id);
+  });
+
   it('中枢崩溃后重启：从日志接着上，已收的作答还在，rev 接着往下走', async () => {
     const { hub, root } = await startHub();
-    hub.setRoster({ className: '', students: [{ seat: '1', name: '张三' }] });
+    await hub.setRoster({ className: '', students: [{ seat: '1', name: '张三' }] });
     hub.startLesson();
     const { student, accepted } = await joinedStudent(hub, '1');
     const draft = choiceItem('itm_ignored');

@@ -1,7 +1,6 @@
 import Flutter
 import UIKit
 
-/// 注册原生手写画布（docs/tech/native-ink.md）。
 public class NativeInkPlugin: NSObject, FlutterPlugin {
   private weak var registrar: FlutterPluginRegistrar?
 
@@ -33,7 +32,6 @@ public class NativeInkPlugin: NSObject, FlutterPlugin {
       }
       result(FlutterStandardTypedData(bytes: data))
     case "isAvailable":
-      // 用笔迹数据重建 PencilKit 笔画（PKStroke / PKStrokePath）需要 iOS 14
       if #available(iOS 14.0, *) {
         result(true)
       } else {

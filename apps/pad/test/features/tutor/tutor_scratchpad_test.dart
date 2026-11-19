@@ -17,7 +17,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 由测试手动推送事件的讲题服务：这里只关心页面，AI 不回话。
 class _ScriptedTutor implements TutorRepository {
   @override
   Stream<TutorEvent> explainProblem({
@@ -68,11 +67,9 @@ class _ScriptedTutor implements TutorRepository {
   }) async {}
 }
 
-/// 讲题页的草稿纸：内容区左下角的悬浮按钮 + 盖住内容区的半透明弹层（docs/product/features/tutor.md「草稿纸」）。
 void main() {
   const wideSize = Size(1180, 820);
   const portraitSize = Size(800, 1100);
-  // 讲题页的内容区自己留 16（题目卡、对话区）
   const margin = AppSpacing.l;
 
   Future<AppHarness> open(WidgetTester tester, {required Size size}) async {
@@ -89,7 +86,6 @@ void main() {
     );
     h.go(AppRoutes.tutor(session!.id));
     await h.settle(10);
-    // 第一段讲解到了：等它的时候全屏的过程页盖着整个讲题页（点不到草稿纸），到了才露出讲题页
     tutor.events
       ..add(const TutorEvent.turnStarted(turnId: 't0'))
       ..add(
@@ -131,7 +127,6 @@ void main() {
       expect(fab.bottom, layer.bottom - margin);
       expect(find.byType(InkSurface), findsNothing);
       expect(find.byType(AppFloatingPanel), findsNothing);
-      // 题目卡贴着左栏顶部，没有被草稿纸挤到别处
       expect(
         tester.getRect(find.byType(ProblemCard)).top,
         lessThan(layer.top + 2 * margin),
@@ -184,7 +179,6 @@ void main() {
       final fab = tester.getRect(find.byType(AppFab));
       expect(fab.left, layer.left + margin);
       expect(fab.bottom, layer.bottom - margin);
-      // 输入区在这一层的下面，不被弹层盖住
       final input = tester.getRect(find.byType(EditableText).first);
       expect(input.top, greaterThanOrEqualTo(layer.bottom));
 

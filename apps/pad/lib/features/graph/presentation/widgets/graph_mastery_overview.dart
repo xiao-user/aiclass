@@ -4,7 +4,6 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../learning/learning.dart';
 
-/// 两类节点详情共用：上方真实统计，下方完整蓝色内容与操作一起滚动。
 class GraphMasteryOverview extends StatelessWidget {
   const GraphMasteryOverview({
     super.key,
@@ -28,7 +27,6 @@ class GraphMasteryOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final snap = snapshot;
-    // 只数这一科的（学情是九科一张表）
     final counts = snap?.countByStatus(
       where: (id) => snap.graph.subjectOf(id) == snap.graph.subjectOf(kpId),
     );

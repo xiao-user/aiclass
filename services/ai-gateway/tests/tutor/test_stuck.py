@@ -27,15 +27,12 @@ def stuck_ledger(wrong: int, *, objective: bool = False) -> Ledger:
     return ledger
 
 
-# ---------------------------------------------------------------- 连续答错的记法
-
-
 def test_a_correct_answer_anywhere_clears_the_streak_but_not_the_total():
     p1, p2, _final = lesson().steps
     ledger = Ledger()
     ledger.answered(p1, "incorrect")
-    ledger.answered(p2, "partial")  # 部分正确也算没做对
-    ledger.answered(p2, "unsure")  # 没把握不记
+    ledger.answered(p2, "partial")
+    ledger.answered(p2, "unsure")
     assert (ledger.consecutive_wrong, ledger.wrong_attempts) == (2, 2)
     ledger.answered(p1, "correct")
     assert (ledger.consecutive_wrong, ledger.wrong_attempts) == (0, 2)
@@ -63,9 +60,6 @@ def test_an_old_checkpoint_without_the_new_fields_loads_with_defaults():
     ledger = Ledger.model_validate(saved)
     assert (ledger.consecutive_wrong, ledger.check_ins, ledger.wrong_at_check_in) == (0, 0, 0)
     assert ledger.checkin is False
-
-
-# ---------------------------------------------------------------- 什么时候必须停下来问
 
 
 @pytest.mark.parametrize(("wrong", "expected"), [(4, False), (5, True), (9, True)])
@@ -117,9 +111,6 @@ def test_the_agent_needs_two_more_wrong_answers_after_its_last_question():
     assert stuck.allowed(ledger) is True
 
 
-# ---------------------------------------------------------------- 询问有哪些选项
-
-
 def test_the_question_is_a_plain_three_way_choice_outside_the_lesson():
     step = stuck.checkin_step(TutorPhase.solve, explain=True)
     assert [(c.key, c.text) for c in step.awaiting.choices] == [
@@ -160,16 +151,13 @@ def test_a_full_solution_already_seen_is_not_offered_again():
     assert ledger.record("final").hint_level == 4
 
 
-# ---------------------------------------------------------------- 证据资格
-
-
 @pytest.mark.parametrize(
     ("solved", "wrong", "uncertain", "objective", "expected"),
     [
         (True, 0, False, False, True),
         (True, 3, False, False, True),
-        (False, 5, False, True, True),  # 有依据的错答可以支持“没做出来”
-        (False, 5, False, False, False),  # 模型参考下尝试过，不等于客观错误
+        (False, 5, False, True, True),
+        (False, 5, False, False, False),
         (False, 0, False, False, False),
         (True, 0, True, False, False),
         (False, 5, True, True, False),

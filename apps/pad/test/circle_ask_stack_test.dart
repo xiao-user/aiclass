@@ -1,5 +1,3 @@
-// 圈选与路由栈（docs/product/features/circle-ask.md「正确性约束」）：
-// 被盖住的页面不进背景、讲题压在练习页上仍续接原会话、内容换了主人时旧识别结果不再发起答疑。
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -117,8 +115,6 @@ Widget _page(String id, String text, {double left = 200, double top = 200}) =>
     );
 
 void main() {
-  // 页面 B 压在页面 A 上：A 还挂在树里，位置是上次布局的旧位置。圈在 B 的上面，或者圈在 A 原来的位置，
-  // 看不见的 A 都不能进背景。
   for (final sameSpot in [true, false]) {
     testWidgets(
       'a covered page never becomes background, B overlaps A=$sameSpot',
@@ -171,7 +167,6 @@ void main() {
     );
   }
 
-  // 真实的入口都是 push：练习页 → 讲题页，练习页留在栈里。讲题里圈选仍要续接原讲题会话。
   testWidgets('tutor pushed over practice still continues the tutor session', (
     tester,
   ) async {
@@ -242,7 +237,6 @@ void main() {
     }
   });
 
-  // 识别进行中内容换了主人（同一页面、登记的内容 id 变了）：旧识别结果不能再发起答疑。
   testWidgets('a content owner change while reading starts no ask', (
     tester,
   ) async {

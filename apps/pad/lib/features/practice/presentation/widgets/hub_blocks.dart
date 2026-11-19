@@ -11,11 +11,6 @@ import '../next_step.dart';
 import '../practice_labels.dart';
 import '../start_practice.dart';
 
-/// 主推块：首页和练习页的"AI 为你选好的下一步"。
-///
-/// 四种样子（见 [NextStep]）：继续没做完的一组、今天约定的组数做满了、推荐的一组、
-/// 别的科目还没有题时从当前这一章开始。
-/// 整块可点；[extra] 仅放用途不同的次要操作（练习页的"换一组"）。
 class NextStepBlock extends ConsumerWidget {
   const NextStepBlock({super.key, required this.step, this.extra});
 
@@ -97,7 +92,6 @@ class NextStepBlock extends ConsumerWidget {
         final meta = l10n.practiceCardMeta(plan.size, plan.estimatedMinutes);
         return HubHeroBlock(
           art: const HubIllustration(asset: HubAssets.practice),
-          // "AI 为你选好的下一步"是 AI 推荐的标识（最上面一行小字），标签是这一组的种类
           caption: l10n.homeNextStepTitle,
           tag: diagnostic
               ? null
@@ -125,7 +119,6 @@ class NextStepBlock extends ConsumerWidget {
   }
 }
 
-/// 小块里的一组练习（挑战、没做完时的"为你精选"）：知识点名 + 一行说明 + 种类胶囊，点整块开始。
 class PlanBlock extends ConsumerWidget {
   const PlanBlock({super.key, required this.plan, required this.hue});
 
@@ -161,7 +154,6 @@ class PlanBlock extends ConsumerWidget {
 bool _isDiagnosisPlan(PracticeSetPlan plan) =>
     plan.reasons.firstOrNull?.code == ReasonCode.diagnosis;
 
-/// 针对误解的一组用细则名当标题（"销售盈亏问题"），拿不到时退回章名。
 String _planTitle(
   WidgetRef ref,
   PracticeSetPlan plan,
@@ -174,7 +166,6 @@ String _planTitle(
   return name ?? nameOf(plan.focusKp);
 }
 
-/// 今天到期的错题复习：本地的，不需要网络。
 class ReviewBlock extends StatelessWidget {
   const ReviewBlock({super.key, required this.count, required this.onStart});
 
@@ -196,7 +187,6 @@ class ReviewBlock extends StatelessWidget {
   }
 }
 
-/// 「按章节练」：切到章节页签。
 class ChaptersBlock extends StatelessWidget {
   const ChaptersBlock({super.key, required this.onOpen});
 

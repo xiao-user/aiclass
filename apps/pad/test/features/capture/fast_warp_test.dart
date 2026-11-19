@@ -5,10 +5,7 @@ import 'package:aiclass_pad/features/capture/domain/homography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-/// 快速的透视矫正和 90° 旋转（capture.md「设备端处理」）。
 void main() {
-  /// 一张渐变的灰度图：每个像素的值是 `0.7x + 0.5y`，是 x、y 的线性函数，
-  /// 双线性取样在任何位置都应当还原出这个函数（只差字节取整的误差）。
   Uint8List ramp(int width, int height) {
     final bytes = Uint8List(width * height);
     for (var y = 0; y < height; y++) {
@@ -213,7 +210,6 @@ void main() {
     test('取图里的一块、拉成别的大小：每个像素取到对应位置的值', () {
       const width = 200, height = 150;
       final source = ramp(width, height);
-      // 取 (40,30)～(140,110) 这一块，拉成 50×40
       final out = FastWarp.warp(
         source,
         width,
@@ -225,7 +221,6 @@ void main() {
       )!;
       expect(out.length, 50 * 40);
       for (final (x, y) in [(0, 0), (49, 0), (0, 39), (49, 39), (25, 20)]) {
-        // 输出像素中心 (x+0.5, y+0.5) 映射到原图的位置，再减去半个像素是像素下标
         final sx = 40 + (x + 0.5) * 100 / 50 - 0.5;
         final sy = 30 + (y + 0.5) * 80 / 40 - 0.5;
         expect(
@@ -237,7 +232,6 @@ void main() {
     });
 
     test('歪着的四边形：四个角取到四个角上的颜色，中间是它们之间的透视', () {
-      // 四个 6×6 的色块；四边形的四个角在色块中心，是一个歪斜的梯形
       const width = 120, height = 90;
       final source = Uint8List(width * height * 3);
       void block(int cx, int cy, List<int> rgb) {
@@ -278,7 +272,6 @@ void main() {
         }
       }
 
-      // 输出的四个角像素的中心离四边形的角半个像素：颜色基本还是色块的颜色
       expectColor(at(0, 0), red, '左上');
       expectColor(at(79, 0), green, '右上');
       expectColor(at(79, 59), blue, '右下');
@@ -335,8 +328,6 @@ void main() {
     });
 
     test('歪得厉害的透视：还原出平放时的样子（比对已知的平面图案，不是比对另一个实现）', () {
-      // 平放时的图案：值随位置线性变化 255·(0.6u + 0.4v)，(u,v) 是纸上的位置（0～1）。
-      // 拍下来的照片就是把这个图案按下面这个梯形（上窄下宽，近大远小）投影出来
       const width = 240, height = 180;
       const quad = [
         Offset(70, 20),
@@ -383,9 +374,6 @@ void main() {
   });
 
   group('rotate', () {
-    // 3 宽 2 高，每个像素两个通道（值：行号×10 + 列号，通道 1 是通道 0 + 100）：
-    //   00 01 02
-    //   10 11 12
     final source = Uint8List.fromList([
       for (var y = 0; y < 2; y++)
         for (var x = 0; x < 3; x++) ...[y * 10 + x, y * 10 + x + 100],
@@ -402,10 +390,6 @@ void main() {
 
     test('顺时针 90°：宽高互换，左边一列变成上边一行（从下往上读）', () {
       final out = FastWarp.rotate(source, 3, 2, 2, 1);
-      // 2 宽 3 高：
-      //   10 00
-      //   11 01
-      //   12 02
       expect(firstChannel(out), [10, 0, 11, 1, 12, 2]);
       for (var i = 0; i < out.length; i += 2) {
         expect(out[i + 1], out[i] + 100, reason: '两个通道没拆开');
@@ -419,10 +403,6 @@ void main() {
 
     test('顺时针 270°（逆时针 90°）', () {
       final out = FastWarp.rotate(source, 3, 2, 2, 3);
-      // 2 宽 3 高：
-      //   02 12
-      //   01 11
-      //   00 10
       expect(firstChannel(out), [2, 12, 1, 11, 0, 10]);
     });
 

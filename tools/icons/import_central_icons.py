@@ -61,7 +61,6 @@ def svg_from_module(module, symbol, package):
         pairs = re.findall(r'(\w+):"([^"\\]*)"', attributes)
         if not pairs:
             raise ValueError(f'Unsupported geometry: {symbol}')
-        # Ignore React reconciliation keys; preserve every SVG geometry attribute.
         attrs = ' '.join(f'{attr_names.get(k,k)}="{html.escape(v.replace("currentColor","#000"),quote=True)}"'
                          for k,v in pairs if k != 'key')
         shapes.append(f'<{kind} {attrs}/>')
@@ -81,7 +80,6 @@ def generate(archive, metadata, mapping, filled_archive, filled_metadata):
         for symbol in unique:
             module = tar.extractfile(f'package/{symbol}/index.mjs').read()
             svg = svg_from_module(module.decode(), symbol, PACKAGE)
-            # Expand official strokes and resolve overlaps/holes before converting curves.
             normalized = SVG.fromstring(svg).topicosvg().tostring()
             pen = TTGlyphPen(None)
             quadratic = Cu2QuPen(pen, max_err=0.5, reverse_direction=True)

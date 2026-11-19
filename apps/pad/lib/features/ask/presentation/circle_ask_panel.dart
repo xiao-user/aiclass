@@ -6,7 +6,6 @@ import '../domain/ask_models.dart';
 import 'ask_controller.dart';
 import 'ask_page.dart';
 
-/// 原页面上方的独立答疑，不读写学情。
 class CircleAskPanel extends StatelessWidget {
   const CircleAskPanel({
     super.key,

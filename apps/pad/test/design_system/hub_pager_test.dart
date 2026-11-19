@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'design_harness.dart';
 
-/// 枢纽页的翻页容器（docs/product/06-hub-style.md 第 6.1 节）：手指带着页面走，松手翻到相邻页，
-/// 两头有橡皮筋，登记过的区域（图谱画布）里的拖动不翻页，点坞隔着几页时中间的页不闪过。
 class _Recorded implements FeedbackSink {
   final events = <FeedbackEvent>[];
 
@@ -13,7 +11,6 @@ class _Recorded implements FeedbackSink {
   void fire(FeedbackEvent event) => events.add(event);
 }
 
-/// 五页的外壳：路由由自己的 [index] 代替，翻页松手时和真的路由一样被通知。
 class _Host extends StatefulWidget {
   const _Host({
     required this.controller,
@@ -26,7 +23,6 @@ class _Host extends StatefulWidget {
   final List<int> changes;
   final int initial;
 
-  /// 第一页的上半屏放一块 [HubSwipeLock]。
   final bool lockTopOfFirst;
 
   @override
@@ -36,7 +32,6 @@ class _Host extends StatefulWidget {
 class _HostState extends State<_Host> {
   late int index = widget.initial;
 
-  /// 路由从外面变了（点坞）。
   void jumpTo(int i) => setState(() => index = i);
 
   Widget _page(int i) {
@@ -191,9 +186,7 @@ void main() {
       await gesture.moveBy(const Offset(-600, 0));
       await tester.pump();
       expect(changes, isEmpty);
-      // 手指走了 630，页宽 1180
       expect(controller.position.value, closeTo(630 / 1180, 0.05));
-      // 两页同时露出来
       expect(find.text('页 0'), findsOneWidget);
       expect(find.text('页 1'), findsOneWidget);
       await gesture.up();

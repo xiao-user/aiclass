@@ -15,7 +15,6 @@ TextRange _range(String quote) {
   return TextRange(start: at, end: at + quote.length);
 }
 
-// allRenderObjects 里同一个渲染对象会出现多次（组件元素也报它下面的渲染对象）
 RenderMarkedParagraph _render(WidgetTester tester) =>
     tester.allRenderObjects.whereType<RenderMarkedParagraph>().toSet().single;
 
@@ -24,7 +23,6 @@ List<Rect> _rects(WidgetTester tester) => _render(tester).paintedRects;
 double _width(List<Rect> rects) =>
     rects.fold<double>(0, (sum, r) => sum + r.width);
 
-/// 这段原文在排好的段落里的字形框总宽（不含标注的外扩）。
 double _glyphWidth(WidgetTester tester, int start, int end) {
   final paragraph = tester.allRenderObjects.whereType<RenderParagraph>().first;
   return paragraph
@@ -59,10 +57,7 @@ void main() {
   testWidgets('没有标注时和 MathText 排得一样，什么也不画', (tester) async {
     await _pump(tester, const []);
     expect(_rects(tester), isEmpty);
-    expect(
-      find.textContaining('按标价的八折出售', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.textContaining('按标价的八折出售', findRichText: true), findsOneWidget);
   });
 
   testWidgets('一开始就在的标注直接画全：马克笔底盖住那几个字', (tester) async {
@@ -71,7 +66,6 @@ void main() {
     final rects = _rects(tester);
     expect(rects, isNotEmpty);
     final glyphs = _glyphWidth(tester, mark.start, mark.end);
-    // 每个框左右各外扩半个 xs
     expect(_width(rects), closeTo(glyphs + rects.length * AppSpacing.xs, 0.5));
   });
 
@@ -79,22 +73,25 @@ void main() {
     await _pump(tester, const []);
     final mark = _range('进价为 80 元');
     await _pump(tester, [mark]);
-    expect(_rects(tester), isEmpty); // 刚出现：还没开始划
+    expect(_rects(tester), isEmpty);
     await tester.pump(AppMotion.slow ~/ 2);
     final half = _width(_rects(tester));
     expect(half, greaterThan(0));
     await tester.pump(AppMotion.slow);
     final full = _width(_rects(tester));
     expect(full, greaterThan(half));
-    expect(full, closeTo(_glyphWidth(tester, mark.start, mark.end) + AppSpacing.xs, 0.5));
-    expect(tester.binding.hasScheduledFrame, isFalse); // 不白占帧
+    expect(
+      full,
+      closeTo(_glyphWidth(tester, mark.start, mark.end) + AppSpacing.xs, 0.5),
+    );
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   testWidgets('去掉的标注淡出（AppMotion.fast），淡完就不画了', (tester) async {
     final mark = _range('进价为 80 元');
     await _pump(tester, [mark]);
     await _pump(tester, const []);
-    expect(_rects(tester), isNotEmpty); // 还在淡
+    expect(_rects(tester), isNotEmpty);
     await tester.pump(AppMotion.fast + const Duration(milliseconds: 20));
     await tester.pump();
     expect(_rects(tester), isEmpty);
@@ -102,8 +99,9 @@ void main() {
 
   testWidgets('标注碰到公式：整个公式一起亮', (tester) async {
     final quote = _range(r'$20\%$');
-    // 只标公式里的一个字：也要扩到整个公式
-    await _pump(tester, [TextRange(start: quote.start + 1, end: quote.start + 2)]);
+    await _pump(tester, [
+      TextRange(start: quote.start + 1, end: quote.start + 2),
+    ]);
     final partial = _width(_rects(tester));
     await _pump(tester, [quote]);
     await tester.pump(AppMotion.slow * 2);
@@ -125,11 +123,19 @@ void main() {
 
   testWidgets('标注变了只重画，不重排', (tester) async {
     await _pump(tester, const []);
-    final paragraph = tester.allRenderObjects.whereType<RenderParagraph>().first;
+    final paragraph = tester.allRenderObjects
+        .whereType<RenderParagraph>()
+        .first;
     final size = paragraph.size;
     await _pump(tester, [_range('进价为 80 元')]);
     await tester.pump(AppMotion.slow);
-    expect(identical(paragraph, tester.allRenderObjects.whereType<RenderParagraph>().first), isTrue);
+    expect(
+      identical(
+        paragraph,
+        tester.allRenderObjects.whereType<RenderParagraph>().first,
+      ),
+      isTrue,
+    );
     expect(paragraph.size, size);
   });
 
@@ -146,9 +152,7 @@ void main() {
             marker = context
                 .tone(AppTone.hint)
                 .marker
-                .withValues(
-                  alpha: AppBoardLine.highlightAlphaFor(brightness),
-                );
+                .withValues(alpha: AppBoardLine.highlightAlphaFor(brightness));
             ink = context.colors.onSurface;
             return const SizedBox();
           },

@@ -110,10 +110,10 @@ def test_rewording_must_keep_every_formula_and_number():
     c = fill()
     template = c.template_stem
     assert check_faithful(template, "在一个凸 " + template.split("一个 ")[1], FILL_BLANK) == []
-    assert check_faithful(template, template.replace("$", "", 2), FILL_BLANK)  # 公式改了
+    assert check_faithful(template, template.replace("$", "", 2), FILL_BLANK)
     n = c.draft.params["n"]
     assert check_faithful(template, template.replace(f"${n}$", f"${n + 1}$"), FILL_BLANK)
-    assert check_faithful(template + "，其中 3 条是边", template, FILL_BLANK)  # 公式外的数少了
+    assert check_faithful(template + "，其中 3 条是边", template, FILL_BLANK)
     assert check_faithful(template, template.replace(FILL_BLANK, CHOICE_BLANK), FILL_BLANK)
 
 

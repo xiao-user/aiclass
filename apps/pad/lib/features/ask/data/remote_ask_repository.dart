@@ -6,7 +6,6 @@ import '../../tutor/domain/tutor_protocol.dart';
 import '../domain/ask_models.dart';
 import '../domain/ask_repository.dart';
 
-/// 连接 AI 网关的答疑服务（docs/tech/ai-protocol.md 4.12）。事件和讲题相同。
 class RemoteAskRepository implements AskRepository {
   RemoteAskRepository({required this._sse, required this._dio, this.headers});
 
@@ -61,7 +60,7 @@ class RemoteAskRepository implements AskRepository {
         options: Options(headers: await headers?.call()),
       );
     } on DioException {
-      // 取消是尽力而为，失败不影响学生继续操作
+      // The learner can continue even if the cancellation request fails.
     }
   }
 

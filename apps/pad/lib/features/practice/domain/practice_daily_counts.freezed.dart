@@ -16,10 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PracticeDailyCounts {
 
-/// 这些数是哪一天的（`yyyy-MM-dd`）。
- String get day;/// 今天换了几次「换一组」。
- int get rerolls;/// 今天做完了几组。
- int get sets;
+ String get day; int get rerolls; int get sets;
 /// Create a copy of PracticeDailyCounts
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -223,11 +220,8 @@ class _PracticeDailyCounts extends PracticeDailyCounts {
   const _PracticeDailyCounts({this.day = '', this.rerolls = 0, this.sets = 0}): super._();
   factory _PracticeDailyCounts.fromJson(Map<String, dynamic> json) => _$PracticeDailyCountsFromJson(json);
 
-/// 这些数是哪一天的（`yyyy-MM-dd`）。
 @override@JsonKey() final  String day;
-/// 今天换了几次「换一组」。
 @override@JsonKey() final  int rerolls;
-/// 今天做完了几组。
 @override@JsonKey() final  int sets;
 
 /// Create a copy of PracticeDailyCounts

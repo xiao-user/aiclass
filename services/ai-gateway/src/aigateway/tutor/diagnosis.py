@@ -43,7 +43,6 @@ def migrate(history: list[dict]) -> list[dict]:
             "hypothesis_id", f"library:{key}" if key and key != "new" else f"legacy:{i}"
         )
         prior = lineage.get(identity, {})
-        # 反证与纠正的时序是事实；降为 suspected 或历史裁剪都不能让它们消失。
         resolved = note.get("legacy_status", note.get("status")) in ("repaired", "ruled_out")
         note["counterevidence_ids"] = list(
             dict.fromkeys(
@@ -213,7 +212,7 @@ def attributed(script: TutorScript, history: list[dict], evidence: list[Evidence
         if found is not None:
             return found
     excluded = {note.get("misconception") for note in notes if note["status"] == "ruled_out"}
-    hits: dict[str, int] = {}  # 按第一次出现的顺序
+    hits: dict[str, int] = {}
     for item in evidence:
         key = item.misconception
         if (

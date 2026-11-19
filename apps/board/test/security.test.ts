@@ -162,6 +162,11 @@ describe('会话', () => {
       [[APP], 'https://api.example/v1', true],
       [[APP], 'wss://relay.example/classroom', true],
       [[APP, DEV], `${DEV}/@vite/client`, false],
+      [[APP, DEV], 'ws://localhost:5173/?token=dev', false],
+      [[APP], 'ws://localhost:5173/', true],
+      [[APP, DEV], 'ws://localhost:5174/', true],
+      [[APP, DEV], 'ws://evil.example:5173/', true],
+      [[APP, DEV], 'ws://user:pass@localhost:5173/', true],
       [[APP, DEV], 'https://cdn.example/react.js', true],
     ] as const) {
       const { session, calls } = fakeSession();

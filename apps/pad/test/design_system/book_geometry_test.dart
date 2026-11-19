@@ -110,7 +110,6 @@ void main() {
       expect(point.dy, lessThan(0));
       reference ??= point;
       expect((point - reference).distance, lessThan(.001));
-      // 相同镜头下，离中央越远，顶部向中央的收拢自然更明显。
       expect((p[0].dx + p[1].dx).abs(), lessThan((p[2].dx + p[3].dx).abs()));
     }
   });
@@ -151,7 +150,6 @@ void main() {
   });
 
   test('两侧前后封皮及页块的下角贴合原始连续曲线，不因尺寸或位置跳变', () {
-    // 密采样的弦偏差 + 简化偏差（肉眼不可见：2× 屏上不到 0.25 物理像素）
     const bound =
         AppBookMetrics.contourTolerance + AppBookMetrics.contourSimplify + .01;
     double distanceToPolygon(Offset point, List<Offset> polygon) {
@@ -230,8 +228,6 @@ void main() {
   });
 
   test('轮廓点数有上限：滚动时每帧要对每本侧书投影、求凸包，点数多了就是主要的 CPU 开销', () {
-    // 未简化时前封面约 295 点、侧面最多 246 点、阴影约 240 点；现在约 40 / 41 / 52 点。
-    // 上限留出余量，只防"又退回密采样"。
     for (final width in [160.0, 220.0, 320.0]) {
       final book = AppBookGeometry(
         size: Size(width, width / AppBookMetrics.aspectRatio),

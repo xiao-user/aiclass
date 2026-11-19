@@ -2,17 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum AppEnvironment { dev, staging, prod }
 
-/// 编译期配置，通过 `--dart-define` 传入：
-///
-/// - `APP_ENV`：dev | staging | prod，默认 dev
-/// - `API_BASE_URL`：AI 网关地址
-/// - `API_TOKEN`：网关的访问令牌（网关 AUTH_MODE=token 时需要；不是模型密钥）。
-///   开发者选项里也能改网关地址和令牌，不用重新打包
-/// - `USE_MOCK`：是否使用模拟服务，默认 dev 为 true，其余为 false
-/// - `SEED_DEMO`：首次启动是否填充示例数据，默认 dev 为 true
-/// - `APP_VERSION`：随请求上报的版本号
-/// - `NATIVE_INK`：是否使用原生低延迟手写，默认 true；设为 false 可以对比、排查问题
-///   （docs/tech/native-ink.md）
 class AppConfig {
   const AppConfig({
     required this.environment,
@@ -59,12 +48,10 @@ class AppConfig {
   final String appVersion;
   final bool nativeInk;
 
-  /// 网关的访问令牌（编译期配置，可以为空）。
   final String? apiToken;
 
   bool get isProduction => environment == AppEnvironment.prod;
 
-  /// 开发者选项（切换模拟服务、重置数据等）只在非正式环境出现。
   bool get showDeveloperOptions => !isProduction;
 }
 
@@ -74,7 +61,6 @@ final appConfigProvider = Provider<AppConfig>(
 
 enum ServiceMode { mock, remote }
 
-/// 当前使用模拟服务还是远程 AI 网关。各仓库实现据此切换，开发环境可在设置页修改。
 final serviceModeProvider =
     NotifierProvider<ServiceModeController, ServiceMode>(
       ServiceModeController.new,

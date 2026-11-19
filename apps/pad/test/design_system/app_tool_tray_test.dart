@@ -7,10 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'design_harness.dart';
 
-/// 手写工具托盘（docs/product/features/tutor.md「手写工具托盘」）：药丸形浮条、工具探出头、选中的抬高、
-/// 放不下时横向滚动、触摸不穿过去。
 void main() {
-  // 1×1 的透明 PNG：只要有个图可摆，尺寸由 AppTrayTool 自己定
   final image = MemoryImage(
     base64Decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -100,7 +97,6 @@ void main() {
       final color = tester.getRect(find.byKey(const Key('color')));
       expect(undo.right, lessThanOrEqualTo(tool.left));
       expect(tool.right, lessThanOrEqualTo(color.left));
-      // 三件工具紧挨着
       expect(tester.getRect(find.byKey(const Key('tool1'))).left, tool.right);
     });
   });
@@ -253,7 +249,6 @@ void main() {
       expect(tester.getSize(find.byType(AppToolTray)).width, 300);
       final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
       expect(scrollable.position.maxScrollExtent, greaterThan(0));
-      // 工具没被缩小
       expect(
         tester.getSize(find.byKey(const Key('tool0'))),
         const Size(AppSizes.toolTrayToolWidth, AppSizes.toolTrayHeight),
@@ -288,7 +283,6 @@ void main() {
       ),
     );
     final rect = tester.getRect(find.byType(AppToolTray));
-    // 浮条上没有按钮的地方：左端内边距里（圆角内侧）
     await tester.tapAt(rect.centerLeft + const Offset(8, 0));
     await tester.pump(const Duration(milliseconds: 300));
     expect(downs, 0, reason: '手指或笔落在浮条上，下面的原生画布不该收到');

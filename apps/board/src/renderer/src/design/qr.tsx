@@ -1,4 +1,3 @@
-/** 二维码：主进程算好的矩阵（每行一个 '0'/'1' 字符串），画成 SVG（不用图片，内容安全策略不用放行 data:）。 */
 export function QrCode(props: { readonly rows: readonly string[]; readonly label: string }) {
   const size = props.rows.length;
   const quiet = 2;

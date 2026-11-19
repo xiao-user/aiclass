@@ -43,10 +43,8 @@ void main() {
       const say = r'先算 $80\times0.8$，就是售价。';
       final spoken = SpokenText.of(say);
       final runes = say.runes.length;
-      // 公式前的字一一对应
       expect(spoken.sourceAt(0), 0);
       expect(spoken.sourceAt(2), 2);
-      // 公式念的字都落在公式的源码里（含两边的 $）
       final formulaStart = say.indexOf(r'$');
       final formulaEnd = say.lastIndexOf(r'$') + 1;
       final inside = spoken.text.indexOf('乘');
@@ -54,9 +52,7 @@ void main() {
         spoken.sourceAt(inside),
         inInclusiveRange(formulaStart, formulaEnd - 1),
       );
-      // 公式后面接着对
       expect(spoken.sourceAt(spoken.text.indexOf('就')), say.indexOf('就'));
-      // 念完了就是整句的字数
       expect(spoken.sourceAt(spoken.text.length), runes);
     });
 
@@ -71,7 +67,7 @@ void main() {
     test('码点：一个字占两个 UTF-16 单元也对得上', () {
       const say = '𠀋是一个字，然后';
       final spoken = SpokenText.of(say);
-      expect(spoken.sourceAt(2), 1); // 第一个字占了 0、1 两个单元
+      expect(spoken.sourceAt(2), 1);
       expect(spoken.sourceAt(spoken.text.length), say.runes.length);
     });
 

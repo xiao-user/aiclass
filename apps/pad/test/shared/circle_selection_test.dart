@@ -43,7 +43,6 @@ void main() {
       final recorder = PictureRecorder();
       final canvas = Canvas(recorder);
       canvas.drawColor(const Color(0xff20c020), BlendMode.src);
-      // Logical rectangle [180,120,220,180], independently mapped at 2x / 3x.
       canvas.drawRect(
         const Rect.fromLTRB(360, 360, 440, 540),
         Paint()..color = const Color(0xffc02020),

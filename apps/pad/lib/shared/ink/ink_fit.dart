@@ -2,10 +2,6 @@ import 'dart:ui';
 
 import 'ink_models.dart';
 
-/// 把 [strokes] 放进 [size] 大的画布：放得下（四周留 [margin]）就原样返回；放不下就等比缩小、
-/// 平移到左上角（只缩小不放大，相对位置不变）。草稿纸里的笔迹带去「手写提问」页时用
-/// （docs/product/features/tutor.md「当新题问」）：两处画布大小不一样，不处理的话落在画布外面的笔迹
-/// 既看不见、也不会被导出去识别。
 List<InkStroke> fitStrokesInto(
   List<InkStroke> strokes,
   Size size, {

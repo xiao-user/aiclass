@@ -19,7 +19,6 @@ final mistakeByIdProvider = StreamProvider.family<MistakeEntry?, String>(
   (ref, id) => ref.watch(mistakeRepositoryProvider).watchById(id),
 );
 
-/// 来源讲题会话的草稿笔迹（讲题页按会话存的，没写过是空）：错题详情、复习里的「你当时的草稿」读它。
 final mistakeDraftProvider = FutureProvider.autoDispose
     .family<List<InkStroke>, String>(
       (ref, sessionId) =>

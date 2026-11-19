@@ -13,8 +13,11 @@ analyzer:
     strict-raw-types: true
     strict-inference: true
   errors:
-    # freezed 工厂参数上的 @JsonKey 等注解会触发这个提示，属于预期用法
     invalid_annotation_target: ignore
+    empty_catches: error
+    todo: error
+    unused_import: error
+    unused_local_variable: error
 
 linter:
   rules:
@@ -24,6 +27,7 @@ linter:
     - avoid_redundant_argument_values
     - avoid_slow_async_io
     - avoid_type_to_string
+    - avoid_void_async
     - cancel_subscriptions
     - directives_ordering
     - prefer_const_constructors

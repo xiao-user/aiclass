@@ -129,7 +129,6 @@ void main() {
     });
 
     test('一个知识点下的列表，可以按题型和难度筛', () async {
-      // 这一章多了 4 道「解简单的一元一次方程」（mock-eq-4～7），逐题推题的演示用
       final all = await repository.listProblems(kp: 'm7a-linear-eq');
       expect(all.total, 7);
       final fill = await repository.listProblems(
@@ -298,7 +297,6 @@ void main() {
     });
   });
 
-  // 模拟题池：和网关一样，AI 出的题只在题库这一格不够时出现（ai-protocol.md 4.11「AI 补的题」）
   group('模拟题池', () {
     test('题号以 ai- 开头、来源是 AI，答案在选项里；考的细则题库里一道都没有', () {
       final bankSkills = {for (final e in mockBank) e.skill};
@@ -329,12 +327,10 @@ void main() {
             ),
           )).single.problems;
       final bankCount = mockBank.where((e) => e.kp == 'm8a-triangle').length;
-      // 题库的题够：一道 AI 题都没有
       expect(
         (await chapter(bankCount)).map((p) => p.origin),
         everyElement(ProblemOrigin.bank),
       );
-      // 不够：题库的题全用上，剩下的位置才是 AI 题
       final more = await chapter(bankCount + 2);
       expect(
         more.where((p) => p.origin == ProblemOrigin.bank),
@@ -466,7 +462,6 @@ void main() {
         final item = step as AdaptiveItem;
         expect(item.reason.code, ReasonCode.confirm);
         expect(item.problem.role, PlanRole.challenge);
-        // 最难的（预计答对率最低的）先出
         expect(item.problem.predicted, greaterThanOrEqualTo(last));
         last = item.problem.predicted;
         done.add(item.problem.id);

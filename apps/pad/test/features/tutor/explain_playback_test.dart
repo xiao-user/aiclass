@@ -8,7 +8,6 @@ BeatBlock beat(int length, {String id = 'b'}) =>
 Duration ms(int value) => Duration(milliseconds: value);
 
 void main() {
-  // 三拍：10 字、20 字、10 字。倍速 1× 时分别要 1 秒、2 秒、1 秒，拍间停 0.4 秒
   final beats = [beat(10), beat(20), beat(10)];
 
   test('跳段只使用已收到的分组，流尾等待后可接着播放', () {
@@ -52,7 +51,7 @@ void main() {
 
     test('倍速按比例', () {
       final p = const ExplainPlayback(speed: 1.5).advance(ms(1000), beats);
-      expect(p.chars, 10); // 15 个字，但这一拍只有 10 个
+      expect(p.chars, 10);
       final q = const ExplainPlayback(speed: 1.5).advance(ms(400), beats);
       expect(q.chars, 6);
       final r = const ExplainPlayback(speed: 1.25).advance(ms(800), beats);
@@ -78,10 +77,9 @@ void main() {
       expect(next.beat, 1);
       expect(next.hold, Duration.zero);
 
-      // 一路走到最后一拍：它说完以后同样要停满 0.4 秒才算等 / 播完
       final last = const ExplainPlayback()
-          .advance(ms(3700), beats) // 第二拍说完，停了 0.3 秒
-          .advance(ms(100), beats); // 进第三拍
+          .advance(ms(3700), beats)
+          .advance(ms(100), beats);
       expect(last.beat, 2);
       final shown = last.advance(ms(1000), beats);
       expect(shown.atEnd(beats), isTrue);
@@ -99,7 +97,6 @@ void main() {
       final p = const ExplainPlayback().advance(ms(1900), beats);
       expect(p.beat, 1);
       expect(p.chars, 5);
-      // 1 + 0.4 + 2 + 0.4 + 1 = 4.8 秒走完
       final end = const ExplainPlayback().advance(ms(4800), beats);
       expect(end.beat, 2);
       expect(end.chars, 10);
@@ -155,7 +152,6 @@ void main() {
     });
 
     test('最后一拍的字显示完了，还要停 0.4 秒让它读完，才算等 / 播完', () {
-      // 1 + 0.4 + 2 + 0.4 + 1 = 4.8 秒，最后一拍的字显示完
       final shown = const ExplainPlayback().advance(ms(4800), beats);
       expect(shown.atEnd(beats), isTrue);
       expect(shown.status(beats, complete: true), ExplainStatus.playing);
@@ -195,7 +191,6 @@ void main() {
       final last = const ExplainPlayback(beat: 2).next(beats);
       expect(last.beat, 2);
       expect(last.atEnd(beats), isTrue);
-      // 跳到末尾就是说完了，不再多停 0.4 秒
       expect(last.status(beats, complete: true), ExplainStatus.finished);
       expect(last.status(beats, complete: false), ExplainStatus.waiting);
     });
@@ -291,17 +286,14 @@ void main() {
   });
 
   group('语音当时钟（explain.md「语音讲解」）', () {
-    // 一拍 10 个字
     final two = [beat(10, id: 'a'), beat(10)];
 
     test('报得出进度：字数等于念到的字，不按时间走；只进不退', () {
       const heard = Narration(beat: 0, spoken: 4, tracking: true);
       var p = const ExplainPlayback().advance(ms(100), two, narration: heard);
       expect(p.position, 4);
-      // 时间过去很多，语音没报新的进度：字数不动
       p = p.advance(ms(3000), two, narration: heard);
       expect(p.position, 4);
-      // 语音报得比画面少（暂停后从标点处重念）：画面不往回退
       p = p.advance(ms(100), two, narration: heard.copyWith(spoken: 2));
       expect(p.position, 4);
       p = p.advance(ms(100), two, narration: heard.copyWith(spoken: 7));
@@ -319,15 +311,18 @@ void main() {
 
     test('念完了才停 0.4 秒进下一拍；下一拍还没开口就停在开头', () {
       const tracking = Narration(beat: 0, spoken: 10, tracking: true);
-      var p = const ExplainPlayback().advance(ms(100), two, narration: tracking);
+      var p = const ExplainPlayback().advance(
+        ms(100),
+        two,
+        narration: tracking,
+      );
       expect(p.position, 10);
       p = p.advance(ms(1000), two, narration: tracking);
-      expect((p.beat, p.hold), (0, Duration.zero)); // 字幕走完了，语音还在念
+      expect((p.beat, p.hold), (0, Duration.zero));
       final done = tracking.copyWith(done: true);
       p = p.advance(ms(399), two, narration: done);
       expect((p.beat, p.hold), (0, ms(399)));
       p = p.advance(ms(500), two, narration: done);
-      // 进了下一拍；语音说的还是上一拍，当作这一拍还没开口：报得出进度的引擎停在开头
       expect((p.beat, p.position), (1, 0.0));
     });
 
@@ -341,20 +336,15 @@ void main() {
     });
 
     test('最后一拍念完也要停满 0.4 秒才算播完', () {
-      final p = const ExplainPlayback(beat: 1).advance(
-        ms(1000),
-        two,
-        narration: const Narration(beat: 1, done: true),
-      );
+      final p = const ExplainPlayback(
+        beat: 1,
+      ).advance(ms(1000), two, narration: const Narration(beat: 1, done: true));
       expect(p.status(two, complete: true), ExplainStatus.finished);
     });
 
     test('倍速同时作用在估算的语速上', () {
-      final p = const ExplainPlayback(speed: 1.5).advance(
-        ms(1000),
-        two,
-        narration: const Narration(beat: 0),
-      );
+      final p = const ExplainPlayback(speed: 1.5)
+          .advance(ms(1000), two, narration: const Narration(beat: 0));
       expect(p.position, closeTo(explainVoiceCharsPerSecond * 1.5, 1e-6));
     });
 
@@ -387,7 +377,13 @@ void main() {
 
     test('在第一组（或第一组之前）：回到最开头，从这句的开头讲', () {
       const p = ExplainPlayback(beat: 2, position: 2);
-      expect((p.previousSection(sections).beat, p.previousSection(sections).position), (0, 0.0));
+      expect(
+        (
+          p.previousSection(sections).beat,
+          p.previousSection(sections).position,
+        ),
+        (0, 0.0),
+      );
       expect(const ExplainPlayback().previousSection(sections).beat, 0);
     });
   });

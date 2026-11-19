@@ -30,7 +30,6 @@ final weeklyReportProvider = FutureProvider.autoDispose<WeeklyReport>((
       .startedSince(now.startOfWeek.addDays(-7));
   final mistakes = await ref.read(mistakeRepositoryProvider).getAll();
   final usage = await ref.read(usageRepositoryProvider).since(now.startOfWeek);
-  // 练习和掌握：作答记录（最近的 2000 条够覆盖一周）和现在的学情
   final practice = await ref
       .read(learningRepositoryProvider)
       .recentRecords(limit: 2000);
@@ -46,7 +45,6 @@ final weeklyReportProvider = FutureProvider.autoDispose<WeeklyReport>((
   );
 });
 
-/// 家长模式：周报 + 设置（docs/product/features/parent.md）。
 class ParentDashboardPage extends ConsumerStatefulWidget {
   const ParentDashboardPage({super.key});
 
@@ -308,7 +306,6 @@ class _SettingLabel extends StatelessWidget {
   );
 }
 
-/// 一行：图标 + "标题：知识点 A、知识点 B"。
 class _PointsLine extends StatelessWidget {
   const _PointsLine({
     required this.icon,
@@ -383,7 +380,6 @@ class _ReportView extends ConsumerWidget {
         value: '${report.reviewsDone}',
         label: l10n.parentStatReviews,
       ),
-      // 知识点掌握与错题巩固分别统计。
       StatTile(
         icon: AppIcons.trophy,
         value: '${report.newlyMastered}',

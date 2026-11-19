@@ -13,8 +13,6 @@ import '../../tutor/tutor.dart';
 import '../data/bank_browser_repository.dart';
 import 'bank_browser_controller.dart';
 
-/// 题库浏览（开发者选项，docs/product/features/settings.md）：翻网关的题库，
-/// 在真机上检查题怎么显示、怎么作答。点一道题，就像拍题识别出来一样开始讲题。
 class BankBrowserPage extends ConsumerStatefulWidget {
   const BankBrowserPage({super.key});
 
@@ -36,7 +34,6 @@ class _BankBrowserPageState extends ConsumerState<BankBrowserPage> {
       .read(bankFilterProvider.notifier)
       .update((filter) => filter.withText(_search.text.trim()));
 
-  /// 做一件要等一会儿的事（开始讲题、取随机题）：期间盖住页面，出错弹提示。
   Future<void> _guarded(Future<void> Function() action) async {
     if (_opening) return;
     setState(() => _opening = true);
@@ -111,7 +108,6 @@ class _BankBrowserPageState extends ConsumerState<BankBrowserPage> {
   Widget _failure(BuildContext context, Object error) {
     final l10n = context.l10n;
     final exception = AppException.from(error);
-    // 生产环境的网关不开放这个接口（404）：不是出错，是这里没有题库可翻
     if (exception is ServerException && exception.statusCode == 404) {
       return EmptyView(icon: AppIcons.gateway, title: l10n.devBankClosed);
     }

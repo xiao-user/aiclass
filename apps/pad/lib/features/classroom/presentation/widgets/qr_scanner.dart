@@ -9,8 +9,6 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../data/qr_decoder.dart';
 
-/// 扫大屏上的加入二维码：后置相机取帧，后台 isolate 里解码，每 250 ms 最多解一帧。
-/// 相机不能用（没有权限、模拟器）时只显示一句提示，页面上还有"粘贴链接"可以用。
 class ClassroomQrScanner extends StatefulWidget {
   const ClassroomQrScanner({super.key, required this.onLink});
 

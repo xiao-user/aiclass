@@ -39,9 +39,6 @@ def decode_image(encoded: str) -> str:
     except ValueError:
         raise
     except Exception as error:
-        # 损坏的文件在 Pillow 里什么异常都可能抛（校验和错是 SyntaxError，缺数据块是 IndexError，
-        # 还有 EOFError、struct.error、zlib.error、OSError、DecompressionBombError……）：
-        # 来自客户端的图，解不开就一律当作无效图片（422），不能漏成 500
         raise ValueError("invalid selection image") from error
     return f"data:{mime};base64,{encoded}"
 

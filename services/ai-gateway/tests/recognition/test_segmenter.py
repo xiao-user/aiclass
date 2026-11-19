@@ -40,7 +40,6 @@ def test_merged_options_are_split_and_choice_paren_normalized(drafts):
     assert q1.stem == "下列各数中，最小的数是（　　）"
     assert [k for k, _ in q1.options] == ["a", "b", "c", "d"]
     assert q1.options[0] == ("a", "-2")
-    # 引擎把选项字母包进了公式、分数也认错了：拆出来，但置信度降低，交给学生核对
     assert q1.options[2][1].startswith("$")
     assert q1.confidence <= 0.6
     assert q2.options == [("a", "-9"), ("b", "-6"), ("c", "6"), ("d", "9")]
@@ -62,7 +61,6 @@ def test_fill_blank_artifact_restored(drafts):
 
 
 def test_figure_goes_to_question_that_mentions_it(drafts):
-    # 三角形在第 7 题旁边，但第 6 题写了"如图"
     assert len(drafts["6"].figure_boxes) == 1
     assert drafts["7"].figure_boxes == []
     assert drafts["6"].type == ProblemType.solve
@@ -102,7 +100,6 @@ def _single(text: str, section: str | None = None):
 
 
 def test_repeated_formula_from_photo_is_collapsed():
-    # 实测：倾斜照片上 PP-StructureV3 会把同一个行内公式输出两次
     draft = _single("2.计算$(-3)^{2}$ $(-3)^{2}$ 的结果是（\nA.$x=-2$ $x=-2$B.$x=2$")
     assert draft.stem == "计算$(-3)^{2}$ 的结果是（　　）"
     assert draft.options[0] == ("a", "$x=-2$")

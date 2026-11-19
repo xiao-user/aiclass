@@ -1,5 +1,3 @@
-// 中枢的领域事件：一节课的全部状态都由这串事件回放出来，先写进日志再生效（F 第 4 节"先落盘再发出"）。
-// 事件里记的是"决定"（比如揭晓时每个人的对错），不是"怎么算"：判分规则以后变了，回放结果也不变。
 import type {
   Answer,
   AnswerKey,
@@ -19,7 +17,6 @@ import type { Verdict } from './judge';
 export type StudentRef = string;
 
 interface At {
-  /** 中枢的时钟（毫秒）。设备时间不可信，只用中枢的。 */
   readonly at: number;
 }
 
@@ -72,7 +69,6 @@ export type DomainEvent = At &
         readonly itemId: string;
         readonly verdicts: Readonly<Record<StudentRef, Verdict>>;
         readonly evidence: EvidenceKind;
-        /** 收卷后才到的离线作答里，老师决定不算的（对错记 null）。改判时沿用。 */
         readonly excludedLate: readonly StudentRef[];
       }
     | {

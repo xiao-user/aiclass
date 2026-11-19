@@ -89,7 +89,6 @@ async def frame(messages):
 
 
 def streaming_app(settings, model=None, lines=None):
-    # 明确注入假文字行/朝向引擎，不让新测试探测并加载真实 PaddleOCR。
     return create_app(
         settings.model_copy(update={"ocr_engine": "vlm"}),
         router=ModelRouter({Tier.vision: [model]} if model else {}),
@@ -195,7 +194,7 @@ async def test_disabled_stream_answers_404_before_limits_and_budget(settings, ca
     )
     if case == "budget":
         app.state.container.usage.record(tier="light", model="test:m", prompt=1, completion=1, ms=1)
-    for _ in range(2):  # 第二次也要是 404：第一次没有占掉重度限流的名额
+    for _ in range(2):
         async with asgi_stream(app) as (start, messages):
             assert start["status"] == 404
             assert json.loads(await frame(messages))["error"]["code"] == "not_found"

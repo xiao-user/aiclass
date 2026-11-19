@@ -24,7 +24,6 @@ from .policy import GRADE_RANK, Graph, Item
 from .skill_tags import chapter_of
 
 POLICY_VERSION = "v2.0"
-# 细则够不够开逐题模式：去掉重复和只换了数字的，至少 10 组（练到掌握的 90% 分位约 8 道 + 复习 2 道）
 MIN_GROUPS = 10
 DEFAULT_SIZE = 6
 TOP_K = 3
@@ -66,9 +65,9 @@ class NextQuery:
 @dataclass(frozen=True)
 class Candidate:
     item: Item
-    p: float  # 预计答对率
-    b: float  # 题目难度（校准过的，没校准过是 3 档的初值）
-    theta: float  # θ̄：这道题各细则能力值的平均
+    p: float
+    b: float
+    theta: float
 
 
 @dataclass(frozen=True)
@@ -77,8 +76,8 @@ class Decision:
     candidate: Candidate | None = None
     reason: PickReason | None = None
     stop: StopReason | None = None
-    probability: float | None = None  # 这道题被抽中的概率（以后做离策略评估用）
-    ranked: tuple[Candidate, ...] = ()  # 排在前面的几道候选（记日志用）
+    probability: float | None = None
+    ranked: tuple[Candidate, ...] = ()
 
 
 def skills_of(item: Item) -> tuple[str, ...]:
@@ -101,7 +100,7 @@ class AdaptivePolicy:
         self.graph = graph
         self.groups = dict(groups)
         self.difficulty = difficulty
-        by_skill: dict[str, dict[str, Item]] = {}  # 细则 -> 题（core 在前，uses 在后，不重复）
+        by_skill: dict[str, dict[str, Item]] = {}
         for item in items:
             if item.core and not item.mistagged:
                 by_skill.setdefault(item.core, {})[item.id] = item
@@ -198,7 +197,7 @@ class AdaptivePolicy:
                 ranked=tuple(ranked[:5]),
             )
         easy = [c for c in candidates if c.p > high]
-        if easy:  # 剩下的对他都太容易，还没有把握：出最难的一道确认一下（不是凑数）
+        if easy:
             ranked = sorted(easy, key=lambda c: (c.p, c.item.type == "choice", c.item.id))
             return Decision(
                 "item",

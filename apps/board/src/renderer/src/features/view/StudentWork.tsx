@@ -1,12 +1,10 @@
-// 看学生作答（M2，D 的 US-9）：只看这个学生当前的题、作答和草稿纸矢量笔迹，不是截屏；不落盘，关掉就停。
-// 也可以把这份作答投到大屏（默认匿名，US-10），或者放到画布上批注。
-import { Button } from '@heroui/react';
+import { Button } from '@/components/ui/button';
+
 import { useEffect, useState } from 'react';
 import type { LessonView, StudentTile, StudentWorkFrame } from '../../../../shared/board-view';
-import { board, run } from '../../api';
+import { board, run, toast } from '../../api';
 import { Sheet } from '../../design/components';
 import { strings } from '../../strings';
-import { sendToCanvas } from '../canvas/inbox';
 import { inkBounds, inkToSvg, strokeColor, strokePath } from '../canvas/teaching/ink';
 
 export function InkView({ frame }: { readonly frame: StudentWorkFrame | null }) {
@@ -39,7 +37,6 @@ export function StudentWorkSheet(props: {
   readonly lesson: LessonView;
   readonly student: StudentTile;
   readonly onClose: () => void;
-  /** 把这份笔迹放到画布上（画布页接着打开）。 */
   readonly onToCanvas: () => void;
 }) {
   const [frame, setFrame] = useState<StudentWorkFrame | null>(null);
@@ -57,35 +54,51 @@ export function StudentWorkSheet(props: {
   }, [ref]);
   const sharing = props.lesson.share?.seats.includes(props.student.seat) ?? false;
   return (
-    <Sheet title={`${props.student.seat} ${props.student.name}`} onClose={props.onClose}>
+    <Sheet
+      title={`${props.student.seat} ${props.student.name}`}
+      onClose={props.onClose}
+      footer={
+        <div className="row grow">
+          <Button variant="secondary" onClick={props.onClose}>
+            关闭
+          </Button>
+          <span className="grow" />
+          {(frame?.strokes.length ?? 0) > 0 && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void board.canvasSend(props.lesson.lessonId, inkToSvg(frame?.strokes ?? [])).then(
+                  (result) => {
+                    if (result.ok) props.onToCanvas();
+                    else toast(result.error);
+                  },
+                  (error: unknown) => {
+                    console.error('[student work to canvas]', error);
+                    toast('无法把学生作答放到画布，请重试');
+                  },
+                );
+              }}
+            >
+              {strings.toCanvas}
+            </Button>
+          )}
+          {sharing ? (
+            <Button variant="secondary" onClick={() => void run({ c: 'share.stop' })}>
+              {strings.stopShare}
+            </Button>
+          ) : (
+            ref !== null && (
+              <Button variant="default" onClick={() => void run({ c: 'share.start', refs: [ref], anonymous: true })}>
+                {strings.share}（{strings.anonymous}）
+              </Button>
+            )
+          )}
+        </div>
+      }
+    >
       <div className="muted">{strings.viewingHint}</div>
       {frame?.draft !== null && frame?.draft !== undefined && <div className="class-text">{frame.draft}</div>}
       <InkView frame={frame} />
-      <div className="row">
-        <span className="grow" />
-        {(frame?.strokes.length ?? 0) > 0 && (
-          <Button
-            onPress={() => {
-              sendToCanvas(inkToSvg(frame?.strokes ?? []));
-              props.onToCanvas();
-            }}
-            variant="tertiary"
-          >
-            {strings.toCanvas}
-          </Button>
-        )}
-        {sharing ? (
-          <Button onPress={() => void run({ c: 'share.stop' })} variant="tertiary">
-            {strings.stopShare}
-          </Button>
-        ) : (
-          ref !== null && (
-            <Button variant="primary" onPress={() => void run({ c: 'share.start', refs: [ref], anonymous: true })}>
-              {strings.share}（{strings.anonymous}）
-            </Button>
-          )
-        )}
-      </div>
     </Sheet>
   );
 }

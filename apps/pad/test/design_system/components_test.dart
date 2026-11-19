@@ -226,7 +226,6 @@ void main() {
         ),
       );
       final card = find.byType(AppCard);
-      // 满铺的红色底在裁切之内
       expect(
         find.descendant(of: card, matching: find.byType(ClipPath)),
         findsWidgets,
@@ -592,8 +591,6 @@ void main() {
   });
 
   group('输入框', () {
-    // forui 的输入框把边框、底色交给 Material 的 InputDecorator 画；
-    // 边框随状态（聚焦、错误）变化，要按状态解析
     InputDecoration decorationOfField(WidgetTester tester) =>
         tester.widget<InputDecorator>(find.byType(InputDecorator)).decoration;
 
@@ -619,8 +616,6 @@ void main() {
             ? AppColors.light
             : AppColors.dark;
         final decoration = decorationOfField(tester);
-        // 曾经的问题：输入框填充色和面板同色、又没有边框，完全看不出往哪儿输入。
-        // 现在输入框取"面板这一层的下一层"，永远和面板错开一档，不需要边框
         expect(decoration.filled, isTrue);
         expect(decoration.fillColor, isNot(colors.block));
         expect(decoration.fillColor, colors.inset);
@@ -651,7 +646,6 @@ void main() {
       });
       expect(errorFocused.borderSide.color, theme.colorScheme.error);
 
-      // 点一下输入框，焦点真的落进去
       await tester.tap(find.byType(AppTextField));
       await tester.pumpAndSettle();
       final editable = tester.widget<EditableText>(find.byType(EditableText));
@@ -726,10 +720,10 @@ void main() {
       for (final digit in ['1', '2', '3']) {
         await tester.tap(find.text(digit));
       }
-      await tester.tap(find.byIcon(AppIcons.backspace)); // 12
-      await tester.tap(find.text('4')); // 124
+      await tester.tap(find.byIcon(AppIcons.backspace));
+      await tester.tap(find.text('4'));
       expect(entered, isEmpty);
-      await tester.tap(find.text('5')); // 1245
+      await tester.tap(find.text('5'));
       await tester.pumpAndSettle();
       expect(entered, ['1245']);
 

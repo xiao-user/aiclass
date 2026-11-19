@@ -12,9 +12,6 @@ import '../features/tutor/tutor.dart';
 import '../shared/demo/demo_content.dart';
 import '../shared/eye_care/usage_repository.dart';
 
-/// 开发环境首次启动时填充示例数据，让错题本、复习、家长周报一打开就有内容可看。
-///
-/// 属于组合层（app），所以可以直接使用各功能的数据实现。
 class DemoSeeder {
   DemoSeeder(this._database, {AssetBundle? bundle, this._clock = const Clock()})
     : _bundle = bundle ?? rootBundle;
@@ -41,7 +38,6 @@ class DemoSeeder {
     final now = _clock.now();
     const scheduler = ReviewScheduler();
 
-    // 三道错题：两道今天到期（一道刚加入、一道复习过一次），一道三天后到期
     final states = [
       ReviewState(dueAt: now.startOfDay),
       ReviewState(
@@ -76,8 +72,6 @@ class DemoSeeder {
       );
     }
 
-    // 一次已完成的讲题，让周报和首页"本周进步"有数据。
-    // 周一时"昨天 20:00"还落在上一周，首页就看不到这块示例：推到本周里。
     if (demo.problems.length > 1) {
       var startedAt = now.addDays(-1).add(const Duration(hours: 20));
       if (startedAt.isBefore(now.startOfWeek)) startedAt = now.startOfWeek;
@@ -100,7 +94,6 @@ class DemoSeeder {
       );
     }
 
-    // 最近几天的学习时长
     for (var day = 1; day <= 3; day++) {
       await usage.addSeconds(now.addDays(-day), (25 + day * 5) * 60);
     }

@@ -1,5 +1,3 @@
-// 圈选的指针规则（docs/product/features/circle-ask.md）：笔优先于触摸，手指也能圈，
-// 系统取消不提交；手掌先落下并一直按着，或者笔圈到一半才取消手掌，都不能让笔圈不出来。
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -34,7 +32,6 @@ Future<ui.Image> _snapshot() async {
   return image;
 }
 
-/// 画一个整圈但不抬笔，返回这支笔 / 这根手指。
 Future<TestGesture> _circle(
   WidgetTester tester,
   PointerDeviceKind kind,
@@ -58,7 +55,6 @@ Future<TestGesture> _circle(
   return stroke;
 }
 
-/// 打开圈选，执行 [body]，返回识别请求的次数。
 Future<int> _reads(
   WidgetTester tester,
   Future<void> Function(AppHarness h) body,

@@ -4,8 +4,6 @@
 
 **2026-11-04 AI 输出的分类块用更浅的底（`subtle`）**：讲解（讲题对话里的提问 / 提示 / 反馈 / 方法总结 / 变式题 / 下一步、练习里的提示卡、板书讲解的分组卡）和诊断（错题详情的错因 / 状态标签、讲题结束卡的标签）里，按类型着色的块底色比以前淡一档：语气新增 `AppToneColors.subtle`，取自色彩变量里新增的 `AppColors.brandSubtle / confidentSubtle / successSubtle / hintSubtle / correctiveSubtle / summarySubtle`（Radix 2 阶；原来的 `container` 是 3 阶）；底色上的文字和图标仍用 `onContainer`（12 阶）。`AppCard`、`AppCallout`、`TagChip` 用 `subtle: true` 选用淡底，`AppBoardCard` 一律用淡底。`neutral` 的底本来就是三层底色里的 `inset`、没有更淡的一档，`danger` 是不可恢复操作，两者保持原样；其余用到语气底色的地方（选项块的对错底色、横幅、提示条、别处的标签）不变。见第 2.1 节「淡底」。
 
-**2026-11-04 用块和间距分层，不用线；少用次要说明**：功能区（所有 `AppScaffold` 页面）不再用描边、分隔线、下划线、描边按钮区分层级，层级只靠间距、块和逐层交替的底色（第 2.7 节）。底色分三层——画布 `canvas`、块 `block`、嵌入 `inset`（Radix 灰阶，`AppColors` 新增，浅深各一套）；`AppSurfaceScope` 记着"当前在哪一层"，块里再套块时自动取下一层，所以卡片、输入框、筛选块、分段、选项块在任何底上都比周围深（或浅）一档，不再靠边框"看出来"。**删除**：`AppButton.outline`、`AppDivider`、`AppCard.flat`、`AppChip.flat`、`AppSegmented.quiet`、`AppSoftSurfaceScope`（并入 `AppSurfaceScope`）、`AppContentScaffold`（并入 `AppScaffold`：默认底就是画布，所有功能区页面直接用 `AppScaffold`）。`AppCard`、`AppChip`、`AppSegmented`、`AppTextField`、`AppOptionTile`、`ChoiceTile`、`PinPad`、`AppBottomPanel`、`AppFloatingPanel`、`AppToast` 去掉描边 / 顶线。保留的线只有三类（都不是"用线分层级"）：焦点环和选中指示环（可达性）、内容本身的线（表格线、函数图、取景框、板书圈划）、按钮和选项块的"底边"（按压下沉的厚度）。同时加入原则 **Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.**：标题说清了的，不再配副标题和一行解释（第 4 节列出可以留的几类）。`design_rules_test` 新增"页面不画线"和"页面不用 AppDivider / 描边按钮"两条检查。下面更早的条目里提到描边、`flat`、`quiet`、`AppSoftSurfaceScope` 的地方，以本条为准。
-
 **2026-10-28 学生身份组件**：AppAvatar 支持插画图片并按显示尺寸解码、圆形裁切，保留首字兜底。AppAvatarChoice 复用头像显示，选中用品牌轮廓，触控至少 48 dp，读屏包含头像名称与选中态。HubTopBar.subtitle 支持姓名下方的年级班级；顶带高度随两行文字缩放，特大字号不裁切。
 
 **2026-10-28 性能与环境动画**：新增 `design_system/perf/`（`PerfTier` 三档、`FrameBudgetMonitor` 按最近 90 帧的卡顿比例自动升降档、`PerfScope` 把档位和时钟交给整棵树）和 `design_system/motion/ambient_clock.dart`（`AmbientClock`：定时器驱动的低帧率环境时钟，只在有订阅者时运行，隐藏页、"减少动态效果"、30 秒无触摸都停）。装饰性的持续动画（星空）一律走它，不自己 `repeat()`；选中反馈（球的流光、连线的光带）是有限圈数。枢纽页和图谱里不再使用离屏层（见 `design_rules_test` 的性能规则）。规则与预算见 [tech/performance.md](../tech/performance.md)。
@@ -72,7 +70,7 @@
 
 `AppCallout.hub` 用于枢纽页内的提示（图谱小测入口）：冷蓝底、白色说明与主题蓝文字行动，沿用提示组件的布局与按钮交互，避免把普通 hint 的棕黄大底带进枢纽页。
 
-本文件规定所有界面共用的**色彩、字号、圆角、间距、动效、组件和激励方式**。代码在 `apps/pad/lib/design_system/`；页面代码只使用这里定义的令牌和组件，不自己写颜色、数字和动画参数，也不直接引入 Material / forui（组件的底层是 forui，见第 8 节）。`test/design_system/design_rules_test.dart` 会自动检查，违规时测试失败并提示该用什么。
+本文件记录学生端的设计令牌和组件，实现在 `apps/pad/lib/design_system/`。
 
 全局交互规则（布局分级、输入、页面状态、护眼）见 [02-pad-experience.md](02-pad-experience.md)，本文件是它在视觉和组件上的落地。
 
@@ -208,14 +206,10 @@
 | `hub` | 28 | 枢纽页的功能块（只在深色枢纽页用；里面的胶囊、图标底不大于它） |
 | `pill` | 999 | 标签、筛选块、进度条、页码点 |
 
-规则：内层圆角不大于外层；同一层级的同类元素圆角必须相同。
-
 **形状：超椭圆（2026-10-10 起）**：上面的圆角半径画出来是苹果那种**连续曲率的圆角**（超椭圆，Flutter 的 `RoundedSuperellipseBorder` / `ClipRSuperellipse`），不是普通的圆弧圆角——曲线从直边到弧顶是渐变的，大块的面看上去更柔和。令牌的数值不变（12、16、24、28），只是画法变了。
 
-- 形状只经 `tokens/shapes.dart` 的 `AppShapes` 取：`AppShapes.button` / `control` / `card` / `panel` / `hubBlock` / `image` / `sheet`（按上表令牌），自己带半径的用 `AppShapes.of(radius)`（`side:` 只给焦点环和选中指示环用，第 2.7 节）。**画底**用 `ShapeDecoration(color: …, shape: AppShapes.card)`；**裁内容**用 `ClipRSuperellipse(borderRadius: AppRadii.card, child: …)`（胶囊形的裁剪用 `ClipPath.shape(shape: AppShapes.pill, …)`）。`BoxDecoration` 画不了超椭圆（它只有圆弧圆角），所以页面和组件里的圆角面一律用 `ShapeDecoration`；输入框的边框用 `SuperellipseInputBorder`（`design_system/forui/`，`AppTextField` 已经接好）
-- 胶囊（`AppShapes.pill`，也就是 `StadiumBorder`，两端本来就是连续的半圆）和正圆（`CircleBorder`）保持原样
-- 页面和设计系统里不再出现 `ClipRRect` / `RoundedRectangleBorder` / 带 `borderRadius` 的 `BoxDecoration`；`design_rules_test` 对 `lib/` 下所有文件检查（页面和设计系统一视同仁）。**例外**只有 `lib/design_system/forui/`：forui 的样式表（按钮、卡片、输入框……）只收 `BoxDecoration` 和 `BorderRadius`，forui 自己画的浮层（菜单 `FPopoverMenu`、`FTooltip`）和主题里的 `FBorderRadius` 也不接受自定义形状，保持普通圆角（我们没有用到菜单和提示气泡的地方，后面用到再换自己画的）；焦点框的圆角（`FFocusedOutlineStyle`）同理
-- 单一圆角半径是用在四个角上的；对话气泡"尾巴角"（`xs`）这种四角不同的，用 `AppShapes.of` 传 `BorderRadius.only(...)`（`AppRadii.studentBubble`），一样是超椭圆
+- 形状只经 `AppShapes` 取：画底用 `ShapeDecoration`，裁内容用 `ClipRSuperellipse`；胶囊 `StadiumBorder`、正圆 `CircleBorder` 照旧。
+- `lib/` 下不写 `ClipRRect`、`RoundedRectangleBorder`、带 `borderRadius` 的 `BoxDecoration`；只有 `lib/design_system/forui/` 例外（forui 的样式表只收 `BoxDecoration`）。
 
 ### 2.4 间距
 
@@ -338,21 +332,7 @@
 
 **`AppSurfaceScope`** 记着"当前在哪一层"：`AppScaffold` 从画布开始；`AppCard`、`AppDialogPanel`、`AppSheet`、`AppBottomPanel`、`AppFloatingPanel`、学习工作区的主面板和 `AppTutorResponseDock` 进入下一层（画布 → 块 → 嵌入 → 块，交替下去）。`AppCard`、`AppChip`、`AppTextField`、`AppSegmented`、`AppOptionTile`、`ChoiceTile` 按所在层自己取底色，页面不传颜色，也不判断"我在哪个底上"。
 
-规则：
-
-- 页面和组件里不自行画描边、分隔线、下划线：`BorderSide`、`Border.all`、`AppDivider` 被 `design_rules_test` 拦下；恢复的 `AppButton.outline` 统一在设计系统内部绘制描边（2026-11-05 修订）
-- 选中靠底色（品牌浅底）+ 对勾；出错靠纠正浅底 + 文字 + 图标；按下靠底色变深一档，都不靠描边
-- 一组列表行放进一个卡片，行与行之间不画线，只靠行高（最小 56）和行内间距；组与组之间留 `AppSpacing.l`
-- **例外**只有三类，都不是"用线分层级"：
-  1. **焦点环和选中指示环**（可达性）：输入框聚焦的 2 dp 品牌环；头像、笔色、里程碑徽章选中的圈
-  2. **内容本身的线**：数据表格线、函数图的坐标和曲线、取景框和框题四边形、页面区域框、板书的圈划和下划线（`AppBoardLine`）、讲题纸张的书脊接缝
-  3. **按钮和选项块的"底边"**：按压下沉的厚度（`pressDepth`），是实体感，不是分隔
-
-**悬浮层**（弹窗、菜单、提示条、悬浮按钮）不描边：弹窗和面板用 `AppColors.scrim` 遮罩（只压暗，不做模糊：背景的光影不抢注意力）；菜单、提示条、悬浮按钮用 2～3 的轻阴影。**草稿纸弹层**用半透明的纸色底（`scratchPaper`）+ 轻阴影，**不加遮罩**：学生要一边写一边看见下面的题（`AppFloatingPanel`）。
-
-**枢纽页**（深色，`Hub*` 组件）本来就不描边，靠渐变、底色深浅和光晕分层（06 第 3.2 节），不使用这三层底色。
-
-**2026-11-05 按钮描边恢复**：恢复 `AppButton.outline` 及原使用处，按钮作为“用块和间距分层”规则的明确例外；本条覆盖前文与历史条目中删除、禁止描边按钮的描述。保留原 2 dp 超椭圆描边、底边和按压下沉，边框使用当前 `ColorScheme.outlineVariant`，背景与文字使用当前主题变量，不回退色板。彩色枢纽块内沿用原来的浅白底白字且无描边。实心按钮原本没有四周描边，继续保留当前语义色及底边按压效果。卡片、输入框等其他组件的分层规则不变。
+页面和组件不画描边、分隔线、下划线（`BorderSide`、`Border.all`、`Divider`、下划线）；选中靠底色加对勾，出错靠纠正浅底加文字。例外四类：焦点环和选中指示环；内容本身的线（表格线、函数图、取景框和框题四边形、板书圈划），文件登记在 `design_rules_test` 的 `_contentLines`；按钮和选项块按压的底边；`AppButton.outline`（描边由设计系统内部画）。弹窗和面板沿用 `AppColors.scrim`，草稿纸沿用半透明纸色，方便同时阅读题面。
 
 ## 3. 组件目录
 
@@ -513,17 +493,9 @@
 | `HubEdgeFade` | 让子内容的某几条边往里渐隐（`left` / `top` / `right` / `bottom`，渐隐宽度 `extent` 默认 32），提示"这个方向还有内容，可以继续拖"。用遮罩（`BlendMode.dstIn`），玻璃、渐变背景上都能用；是一个自己的渲染对象（结构固定，边在拖动中亮起、熄灭不会重建里面的画布，`InteractiveViewer` 的手势不断），**只给要渐隐的方向各推一层遮罩，没有渐隐的边零成本**（原先常驻两层整块遮罩）。图谱的局部细则图装不下时用 |
 | `AssetSlot` / `ArtSlots` | 插图位：素材没到位时是透明浅占位块（白 8% 底、白 24% 细线、素材名），`ArtSlots` 里 `ready` 的素材显示 `assets/art/<名字>.png`；读屏跳过 |
 
-## 4. 页面搭建规则
+## 4. 页面布局
 
-- **用块和间距分层，不用线**（2.7）：东西和东西的分开，先靠间距，再靠块（不同底色的面）；不画描边、分隔线、下划线，不用描边按钮。一组列表行放进一个卡片，行与行之间只靠行高和间距。选中靠底色加对勾，不靠描边
-- **少用次要标签和说明**（Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.）：标题已经说清的，就不再配副标题、一行解释或"这是什么"的提示；让位置、分组、图标、状态和真实数据自己说话。开关行的标题就是开关的名字，不用一句话重述"打开会怎样"；两三个词能拼成的信息（"数学 · 3 天前"）只在它是真实数据且有用时才放。**可以留的次要文字只有四类**：①真实数据（数量、日期、进度、"由家长设置"这类状态）；②操作后果看不出来、又不可恢复或涉及隐私的说明（"清除后无法恢复""关闭后只保存识别出的文字"）；③合规要求的文字（"AI 生成"标识、监护人同意）；④空状态和出错时的解释。新增 `subtitle` / `…Desc` 文案之前先问一句：去掉它，学生会卡住或做错吗？不会，就不加
-- **一屏一个主按钮**。如果有两个都很重要的动作，一个用 `primary`，另一个用 `secondary`
-- 按钮位置：全屏流程的页面，操作放在底部 `AppActionBar`，右侧为前进；返回和关闭在左上角，都是 `AppIconButton`
-- 图标：全部用 `AppIcons`（线性图标，见 8.4）；状态靠颜色加勾选标记表达，不靠"实心 / 线性"切换
-- 并排的两个按钮，在窄窗或字号放大后放不下时改成上下排（否则标签会被挤成两行）
-- 窄窗下讲题页的题目卡默认折叠成一行，给对话区腾地方
-- 五种页面状态（加载、空、错误、离线、内容被拦截）按 02 第 7 节，使用统一的状态组件
-- 所有可点元素至少 48 × 48 dp，相邻间距至少 8 dp；不靠颜色区分状态
+用表面和间距建立信息层次，保留读题和操作所需的标签、状态与反馈。用组件变体区分操作优先级，适配窄窗与字号放大。交互元素保持足够的触控面积，用文字或图标辅助表达状态。
 
 ## 5. 激励设计
 
@@ -575,11 +547,7 @@
 
 ## 6. 扩展设计系统
 
-- **新增颜色**：先想清楚它属于哪个语气；确实需要新语气时，在 `AppColors` 里同时加浅色和深色，并让 `color_contrast_test` 覆盖
-- **新增组件**：放进 `design_system/widgets/`，从 `design_system.dart` 导出；只用令牌；写组件测试；在本文件第 3 节登记。底层用 forui 或自己画都行，但页面只看得到 `AppXxx`
-- **新增图标**：在 `tokens/icons.dart` 加一行，名字取用途、不取图形（见 8.4）
-- **页面里发现需要一次性的特殊值**：先想是不是该补一个令牌，而不是在页面里写数字
-- 令牌数值变了，同步改本文件对应表格
+通用组件放在 `design_system/widgets/`，由 `design_system.dart` 导出。页面里的圆角、图标尺寸、间距和内边距用令牌（`AppRadii`、`AppIconSizes`、`AppSpacing` / `AppInsets`），不写数字；缺了先补令牌。主题配色覆盖深浅色和可读性。
 
 ## 7. 自动检查
 
@@ -587,7 +555,7 @@
 
 | 测试 | 检查什么 |
 |---|---|
-| `design_rules_test.dart` | 页面代码不引入 Material / Cupertino / forui（只有 `app/app.dart` 例外）、没有原生按钮和弹窗、没有原始颜色 / 曲线 / 字号 / 圆角 / 间距数字、不直接用播放器和触感（只有 `shared/feedback/audioplayers_sound_player.dart` 例外）；页面和设计系统里的圆角面一律是超椭圆（没有 `ClipRRect`、`RoundedRectangleBorder`、`BoxDecoration` 配 `borderRadius`；只有 `forui/` 目录和 `tokens/shapes.dart` 例外）；**页面不画线**（`features/`、`shared/`、`app/` 里没有 `BorderSide`、`Border.all`、`AppDivider`、`AppButton.outline`，内容本身的线登记在测试里并写明理由，2.7）；`AppButton.outline`、`AppDivider` 不再存在 |
+| `design_rules_test.dart` | 设计系统依赖边界、共用控件与语义颜色、文字缩放和动效设置、系统反馈入口，以及枢纽页和图谱的性能守卫；圆角面一律是超椭圆、页面不画线、圆角 / 图标尺寸 / 间距不写数字 |
 | `color_contrast_test.dart` | 每一组语气配色在浅色和深色下都满足对比度要求；每个语气的淡底 `subtle` 上的文字也 ≥ 4.5:1，淡底取自 Radix 2 阶；画布 / 块 / 嵌入相邻两层的明度比 ≥ 1.1:1（没有线，层要靠底色分得开）；三种笔迹颜色在最不利的底下（半透明的纸 `scratchPaper` 盖在最暗 / 最亮的内容上）仍 ≥ 3:1 |
 | `tokens_test.dart` | 间距在 4 dp 格上、圆角递增、时长在 02 规定范围、触控尺寸达标、字号表、页面过渡 |
 | `forui_theme_test.dart` | forui 主题是令牌的忠实翻译：颜色、字号、圆角、尺寸档、按压反馈；浅色 / 深色切换、`AppDarkScope`、提示条宿主在导航器之上 |

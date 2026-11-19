@@ -16,9 +16,7 @@ import '../../../l10n/l10n.dart';
 import '../../../shared/data/settings_providers.dart';
 import '../../../shared/domain/problem.dart';
 import '../../../shared/widgets/problem_view.dart';
-import '../../ask/domain/ask_models.dart';
-import '../../ask/presentation/ask_controller.dart';
-import '../../ask/presentation/ask_page.dart';
+import '../../ask/ask.dart';
 import '../domain/explain_board.dart';
 import '../domain/explain_playback.dart';
 import '../domain/explain_speech.dart';
@@ -27,10 +25,6 @@ import 'explain_controller.dart';
 import 'explain_narrator.dart';
 import 'tutor_controller.dart';
 
-/// 板书讲解（docs/product/features/explain.md「页面」）：宽窗三区——左边题目（讲到的条件在原话上
-/// 同步标出来）、右边解题步骤、底部固定的字幕区（这句话 + 播放控制）；窄窗上中下。
-/// 有语音时语音的进度就是时钟（「语音讲解」）。教学内容与动作由 ExplainController 接收；
-/// 布局、播放、语音与求助都不改学情。
 class ExplainPage extends ConsumerStatefulWidget {
   const ExplainPage({
     super.key,
@@ -51,10 +45,8 @@ class ExplainPage extends ConsumerStatefulWidget {
 
 class _ExplainPageState extends ConsumerState<ExplainPage>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  /// 一帧最多往前走这么久：切走 App 回来、页面卡了一下，不能一下子跳过好几句。
   static const _maxStep = Duration(milliseconds: 100);
 
-  /// 板自动滚到正在讲的地方时，那一行落在窗口的什么位置（0 顶、1 底）。
   static const _scrollAlignment = 0.35;
 
   late final _ticker = createTicker(_onTick);
@@ -66,17 +58,13 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
   ExplainPlayback _playback = const ExplainPlayback();
   Duration _tickedAt = Duration.zero;
 
-  /// 切走 App 时替学生按下的暂停；回来自动继续。学生自己按的暂停不动它。
   bool _pausedByLifecycle = false;
 
-  /// 播完了：下次进来从头看。
   bool _finished = false;
 
-  /// 收到过拍：重试把拍清空以后，要从头看新的一块，不是接着旧的位置。
   bool _hadBeats = false;
   bool _notifiedShown = false;
 
-  /// 结构只在动作触发时重建；逐帧书写进度仅重绘，避免重新排版数学公式。
   Widget? _board;
   (int, int)? _boardKey;
   final _writing = <String, ValueNotifier<BoardWriteProgress>>{};
@@ -86,21 +74,14 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
   bool _following = true;
   ({String id, GlobalKey key, BoardLine line, AskSelection selection})? _help;
 
-  // ---------------------------------------------------------------- 语音
-
-  /// 这次观看开不开语音：进来时按规则定（[explainVoiceOnEntry]），学生点喇叭改。null：还没定。
   bool? _voiceOn;
 
-  /// 进来时是安静时段 / 读屏关掉的：这次手动开关只管这一次，不记住。
   bool _voiceForcedOff = false;
 
-  /// 设备能不能念中文（null：还在问）。
   bool? _voiceAvailable;
 
-  /// 这次观看里念出过错：转成静音，不再试。
   bool _voiceBroken = false;
 
-  /// 语音念到哪了：开着语音时它就是时钟。
   Narration? _narration;
 
   bool get _voiceMode =>
@@ -112,7 +93,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // 主题、字号与窗口变化后重排，缓存不能保留旧字体或旧宽度。
     _board = null;
     _boardKey = null;
     _scrolledTo = null;
@@ -159,7 +139,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
         _syncSpeech();
       }),
     );
-    // 再进来时拍已经在了，不会有“新的一拍到了”来叫醒播放
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncTicker();
@@ -193,8 +172,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     }
   }
 
-  // ---------------------------------------------------------------- 播放
-
   void _onTick(Duration elapsed) {
     final step = elapsed - _tickedAt;
     _tickedAt = elapsed;
@@ -215,20 +192,17 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     if (changed) {
       setState(() => _playback = after);
     } else {
-      _playback = after; // 不满一个字的进度攒着，不用重画
+      _playback = after;
     }
     _syncTicker();
     if (changed) _syncSpeech();
   }
 
-  /// 给时钟的语音进度。开着语音时总要给一个：这一拍还没开口时给上一拍的，状态机当作这一拍还没念，
-  /// 不会自己走到下一句。
   Narration? get _clockNarration {
     if (!_voiceMode) return null;
     return _narration ?? Narration(beat: -1, tracking: _narrator.tracking);
   }
 
-  /// 学生按了控制：换位置、换倍速、暂停 / 继续。换了位置，上一句的语音作废；换了语速，按新语速重念。
   void _update(ExplainPlayback next) {
     if (!mounted) return;
     if (next.beat != _playback.beat || next.position < _playback.position) {
@@ -259,7 +233,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     }
   }
 
-  /// 在播才需要每帧推进；停下来（暂停、等生成、播完）就关掉，不白白占帧。
   void _syncTicker() {
     final view = _view;
     final status = _playback.status(view.beats, complete: view.complete);
@@ -273,8 +246,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     }
   }
 
-  /// 该念的时候念：开着语音、正在播、没在求助。正在念这一拍或这一拍念完了就不动；
-  /// 否则从这句里最近的标点处念起（暂停后继续、换语速、打开语音都走这里）。
   void _syncSpeech() {
     if (!mounted) return;
     final view = _view;
@@ -308,7 +279,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     _syncTicker();
   }
 
-  /// 念不了（没有中文语音、合成出错、没有回音）：这次转成静音接着播，提示一次。
   void _onVoiceFailed() {
     if (!mounted) return;
     final wasOn = _voiceMode;
@@ -364,7 +334,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     _syncSpeech();
   }
 
-  /// 跳到别处：跳过去就接着播，不停在一拍的开头。
   void _jump(ExplainPlayback target) {
     if (_help != null) return;
     _pausedByLifecycle = false;
@@ -389,8 +358,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     _pausedByLifecycle = false;
     _update(finished ? _playback.restart() : _playback.togglePaused());
   }
-
-  // ---------------------------------------------------------------- 界面
 
   @override
   Widget build(BuildContext context) {
@@ -447,7 +414,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
   BeatBlock _currentBeat(ExplainViewState view) =>
       view.beats[math.min(_playback.beat, view.beats.length - 1)];
 
-  /// 顶栏：返回；右边「解释这一行」和「⋯」（查看原题、再看一遍）。播放控制都在字幕区。
   Widget _toolbar(
     BuildContext context,
     ExplainViewState view,
@@ -541,7 +507,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     );
   }
 
-  /// 还没有拍：等第一拍、网关说没有板、或者出错了。
   Widget _waitingBody(BuildContext context, ExplainViewState view) {
     final l10n = context.l10n;
     if (view.error != null) {
@@ -586,7 +551,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
       _board = _boardOf(context, _boardState);
       _scrollTo(_boardState.focus);
     }
-    // 题目上的标注：只有正在讲的这一句里、已经讲到的（讲完一句就淡出）；播完了不留
     final marks = [
       if (status != ExplainStatus.finished)
         for (final mark in ExplainBoard.problemMarks(
@@ -874,7 +838,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     );
   }
 
-  /// 只在跟随模式滚动；学生翻看前文时留在原处。窗口重排后重新解析当前锚点。
   void _scrollTo(String? focus, {bool force = false}) {
     if (focus == null || (!force && (!_following || focus == _scrolledTo))) {
       return;
@@ -897,8 +860,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
     });
   }
 
-  /// 底部的字幕区：正在讲的这一整句（讲到的正文色，没讲到的次要色）+ 播放控制。
-  /// [compact]：窄窗，控制收成一行（重听只留图标、语速只写倍数）；[maxCaption]：这句话最多占多高。
   Widget _dock(
     BuildContext context,
     ExplainViewState view,
@@ -1115,7 +1076,6 @@ class _ExplainPageState extends ConsumerState<ExplainPage>
   Widget _helpPane(BuildContext context) {
     final help = _help!;
     return ProviderScope(
-      // 横竖屏和键盘重排时保留答疑面板、输入草稿及同一条事件流。
       key: help.key,
       overrides: [
         askSelectionProvider(help.id).overrideWithValue(help.selection),

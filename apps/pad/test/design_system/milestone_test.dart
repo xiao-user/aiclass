@@ -16,7 +16,6 @@ Future<void> pumpIn(
   );
 }
 
-/// 徽章里的两层：外圈（第一个 Transform / Opacity）和徽章本体（第二个）。
 ({double ringScale, double ringOpacity, double scale, double opacity})
 _badgeState(WidgetTester tester) {
   final transforms = tester
@@ -60,7 +59,6 @@ void main() {
       expect(middle.ringOpacity, greaterThan(0));
       expect(middle.ringScale, greaterThan(1));
 
-      // 不循环：pumpAndSettle 能在有限时间内结束，而不是超时
       await tester.pumpAndSettle();
       final end = _badgeState(tester);
       expect(end.scale, closeTo(1, 1e-9));

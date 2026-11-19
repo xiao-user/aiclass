@@ -71,8 +71,6 @@ class _QuietTutor implements TutorRepository {
   }) async {}
 }
 
-/// 讲题页里的草稿纸识别（docs/product/features/tutor.md「草稿纸识别」）：文字放进输入框，
-/// 学生看过再发；发出去和手打的一样；讲完以后没有输入框也就没有「识别」。
 void main() {
   late FakeInkReader reader;
   late _QuietTutor tutor;
@@ -162,7 +160,6 @@ void main() {
       expect(find.text('已写进输入框，核对后再发送'), findsOneWidget);
       expect(tutor.inputs, isEmpty, reason: '识别不会替学生发送');
 
-      // 学生看过，点发送按钮，走原来的路
       await tester.tap(
         find.byWidgetPredicate((w) => w is AppTutorComposerButton && w.primary),
       );
@@ -196,7 +193,6 @@ void main() {
 
     expect(find.text('没认出来，字写大一点、清楚一点再试一次'), findsOneWidget);
     expect(find.byType(AppFloatingPanel), findsOneWidget);
-    // 横屏草稿纸盖着输入区：收起后看，原来的字还在
     await tester.tap(find.text('收起'));
     await h.settle(10);
     expect(inputText(tester), '先打了一半');

@@ -30,7 +30,6 @@ void main() {
       await h.settle(12);
       expect(find.text(label).hitTestable(), findsOneWidget);
     }
-    // 点文字之外的卡内区域也能进入，主操作不依赖单独按钮。
     final handwrite = find.ancestor(
       of: find.text('手写提问'),
       matching: find.byType(HubBlock),
@@ -75,7 +74,6 @@ void main() {
     await h.settle(20);
     await tester.tap(find.byType(HubHeroBlock).first);
     await h.settle(40);
-    // 做完第一题再退出，留下一组没做完的
     await tester.tap(find.text('A'));
     await h.settle(5);
     await tester.tap(find.text('检查'));
@@ -182,7 +180,6 @@ void main() {
       final h = AppHarness(tester);
       await h.start();
       await h.settle(20);
-      // 示例数据里有 2 道今天到期的错题
       final task = find.ancestor(
         of: find.text('今日任务'),
         matching: find.byType(HubBlock),
@@ -283,7 +280,6 @@ void main() {
       final repository = h.container.read(tutorSessionRepositoryProvider);
       final session = await tester.runAsync(() async {
         final created = await repository.create(problem);
-        // 有了第一轮回复才算"可以继续"
         final started = created.copyWith(
           turns: [TutorTurn(id: 't1', role: TurnRole.values.first)],
         );

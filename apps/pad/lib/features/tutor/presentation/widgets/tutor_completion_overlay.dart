@@ -5,7 +5,6 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../tutor_controller.dart';
 
-/// 从互动答题浮层直接复制：只替换结束内容，原互动答题实现保持独立。
 class TutorCompletionOverlay extends ConsumerWidget {
   const TutorCompletionOverlay({
     super.key,
@@ -18,7 +17,6 @@ class TutorCompletionOverlay extends ConsumerWidget {
   final Widget child;
   final Widget completion;
 
-  /// 草稿纸开着：作答面板先不出现，免得盖住学生正在写的画布，收纸后再出现。
   final bool held;
   @override
   Widget build(BuildContext context, WidgetRef ref) {

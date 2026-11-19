@@ -25,10 +25,6 @@ import '../../tutor/domain/tutor_protocol.dart';
 import '../../tutor/tutor.dart';
 import 'ask_controller.dart';
 
-/// 答疑页（功能区，`/home/ask`；docs/product/features/ask.md）。
-///
-/// 学生主动提问，不针对正在讲的某一道题。对话区、输入区和作答模块复用讲题；
-/// 「下一步」卡片上的按钮接到练习、错题本、讲题和拍题。
 class AskPage extends ConsumerStatefulWidget {
   const AskPage({
     super.key,
@@ -44,18 +40,15 @@ class AskPage extends ConsumerStatefulWidget {
     this.onDragBy,
   });
 
-  /// 从别的入口带着问题进来；为空时显示说明和示例。
   final String? initialQuestion;
   final String? sessionId;
   final Widget? preview;
   final VoidCallback? onClose;
 
-  /// 嵌入业务页面时的面板标题；为空时沿用圈选答疑标题与控件顺序。
   final String? panelTitle;
   final VoidCallback? onReselect;
   final ValueChanged<NextStepBlock>? onNextStep;
 
-  /// 非空 AI 内容已进入显示帧；不代表判分或学生已经掌握。
   final VoidCallback? onResponseShown;
   final bool responseVisible;
   final ValueChanged<Offset>? onDragBy;
@@ -65,7 +58,6 @@ class AskPage extends ConsumerStatefulWidget {
 }
 
 class _AskPageState extends ConsumerState<AskPage> {
-  /// 当前会话：换一个问题创建新会话，旧的对话留在统一历史中。
   ({String sessionId, String question})? _start;
   late final InkController _ink = InkController();
   bool _scratchOpen = false;
@@ -110,10 +102,8 @@ class _AskPageState extends ConsumerState<AskPage> {
       _scratchOpen = false;
     });
     _input.clear();
-    // ask_start 由 AskController 在会话真正开始时记一次（这里再记会重复）。
   }
 
-  /// 内容块上的「下一步」：去练、看错题、开始讲题、拍题。
   void _onNextStep(NextStepBlock block) {
     if (widget.onNextStep != null) {
       widget.onNextStep!(block);
@@ -231,7 +221,6 @@ class _AskPageState extends ConsumerState<AskPage> {
           responding: vm.responding,
           onStop: ref.read(provider.notifier).stop,
           showHint: false,
-          // 业务内嵌面板在键盘打开时优先留给输入；快捷回复在收起键盘后恢复。
           quickReplies:
               completed ||
                   (widget.panelTitle != null &&
@@ -335,7 +324,6 @@ class _AskPageState extends ConsumerState<AskPage> {
         open: _scratchOpen,
         onOpenChanged: (open) => setState(() => _scratchOpen = open),
         margin: const EdgeInsets.all(AppSpacing.l),
-        // 识别出来的字放进底部输入框（对话结束后它是「问新问题」的框）
         onRead: (reading) => readIntoInput(context, _input, reading),
         child: AppScaffold(
           title: Text(l10n.askTitle),
@@ -376,7 +364,6 @@ class _AskPageState extends ConsumerState<AskPage> {
     );
   }
 
-  /// 小题的反馈卡响（答对 / 需要纠正，和讲题一样）；追问的选项、讲解是安静的。
   void _react(AskViewState? previous, AskViewState next) {
     _reportResponse(next);
     final feedback = context.feedback;
@@ -403,7 +390,6 @@ class _AskPageState extends ConsumerState<AskPage> {
           break;
       }
     }
-    // 新出现的「下一步」卡片
     final cards = after.turns
         .expand((t) => t.blocks)
         .whereType<NextStepBlock>();
@@ -489,7 +475,6 @@ class _AskPageState extends ConsumerState<AskPage> {
   }
 }
 
-/// 刚进来：一句说明、三个示例，输入框在下面。
 class _Intro extends StatelessWidget {
   const _Intro({required this.input, required this.focus, required this.onAsk});
 
@@ -547,7 +532,6 @@ class _Intro extends StatelessWidget {
   }
 }
 
-/// 输入框 + 发送（刚进来，和会话收住之后用）。
 class _NewQuestionBar extends StatelessWidget {
   const _NewQuestionBar({
     required this.input,

@@ -7,7 +7,6 @@ part 'mistake_filter.freezed.dart';
 
 enum MistakeStatusFilter { all, due, mastered }
 
-/// 错题本筛选条件。1000 道以内在内存中过滤即可满足 < 100 ms 的要求。
 @freezed
 abstract class MistakeFilter with _$MistakeFilter {
   const factory MistakeFilter({
@@ -23,7 +22,6 @@ abstract class MistakeFilter with _$MistakeFilter {
       cause == null &&
       knowledgePointId == null;
 
-  /// 错因、知识点这两项（状态不算）。
   bool _inScope(MistakeEntry entry) =>
       (cause == null || entry.errorCause == cause) &&
       (knowledgePointId == null ||
@@ -41,8 +39,6 @@ abstract class MistakeFilter with _$MistakeFilter {
   List<MistakeEntry> apply(Iterable<MistakeEntry> entries, DateTime now) =>
       entries.where((e) => matches(e, now)).toList(growable: false);
 
-  /// 三个状态块上的数量：按当前的错因、知识点算（状态不参与），一遍扫完。
-  /// 点了某个状态之后列表里就是这么多——和分别用三个状态调 [apply] 的结果一致。
   ({int all, int due, int mastered}) statusCounts(
     Iterable<MistakeEntry> entries,
     DateTime now,

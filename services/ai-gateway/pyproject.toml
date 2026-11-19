@@ -65,7 +65,7 @@ target-version = "py312"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "ERA", "TD", "S110", "S112", "PGH004"]
 ignore = [
     "RUF001", # 中文全角标点是有意为之
     "RUF002",

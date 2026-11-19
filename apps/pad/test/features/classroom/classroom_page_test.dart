@@ -1,5 +1,3 @@
-// 课堂页走一遍：扫码（粘贴链接）→ 报座号、家长确认 → 老师确认 → 作答 → 收卷 → 揭晓写学情和错题本 → 下课。
-// 大屏用内存里的假中枢代替，中枢发的帧取自契约样例（packages/classroom-protocol/contract）。
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -27,7 +25,6 @@ final Json samples = jsonDecode(
       .readAsStringSync(),
 ) as Json;
 
-/// 契约样例里某个场景中枢发的帧（JSON），可以先改再解析。
 List<Json> hubJson(String scenario) => [
   for (final item
       in ((samples['scenarios']! as List<Object?>).cast<Json>().firstWhere(
@@ -42,7 +39,6 @@ List<Json> hubJson(String scenario) => [
 Json frameOf(String scenario, String type) =>
     hubJson(scenario).firstWhere((f) => f['type'] == type);
 
-/// 内存里的假中枢：记下平板发的帧，测试按需推帧。
 final class FakeHub implements cp.HubLink {
   final _frames = StreamController<cp.HubFrame>.broadcast();
   final _closed = StreamController<void>.broadcast();
@@ -100,8 +96,9 @@ void main() {
     return h;
   }
 
-  /// 粘贴链接 → 报座号 07 → 家长输 PIN → 老师确认。
   Future<void> join(AppHarness h, WidgetTester tester) async {
+    await tester.tap(find.text('扫码或链接加入'));
+    await h.settle();
     await tester.enterText(find.byType(EditableText), link);
     await tester.tap(find.text('加入'));
     await h.settle();
@@ -131,7 +128,6 @@ void main() {
     expect(find.text('请看大屏'), findsOneWidget);
   }
 
-  /// 发题 → 选一个选项交卷 → 中枢确认 → 收卷。返回交上去的帧。
   Future<cp.AnswerSubmitFrame> answer(
     AppHarness h,
     WidgetTester tester,
@@ -212,7 +208,6 @@ void main() {
     expect(h.feedback.player.sounds, isEmpty);
     expect(h.feedback.haptics.performed, isNotEmpty);
 
-    // 揭晓之后样例里还有一帧 focus.set（rev 5），再下课（rev 6）
     hub.push(
       hubJson('single_choice_happy_path')
           .lastWhere((f) => f['type'] == 'focus.set'),
@@ -251,6 +246,61 @@ void main() {
     );
     expect(mistake?.source, MistakeSource.classroom);
     expect(mistake?.finalAnswer, r'B. $4$');
+    await h.finish();
+  });
+
+  testWidgets('整组备课 100 题快照完整恢复，末题可切换并提交', (tester) async {
+    final h = await open(tester);
+    await join(h, tester);
+    final snapshot = frameOf(
+      'practice_set_two_items_with_reconnect',
+      'snapshot',
+    );
+    final body = snapshot['body']! as Json;
+    final template =
+        ((body['openItems']! as List<Object?>).first! as Json)['opened']!
+            as Json;
+    final item = template['item']! as Json;
+    final problem = item['problem']! as Json;
+    final opened = <Json>[
+      for (var i = 1; i <= 100; i++)
+        {
+          'opened': {
+            ...template,
+            'position': i,
+            'item': {
+              ...item,
+              'itemId': 'itm_prepared$i',
+              'problem': {...problem, 'id': 'prepared-$i', 'stem': '备课题目 $i'},
+            },
+          },
+        },
+    ];
+    hub.push({
+      ...snapshot,
+      'body': {
+        ...body,
+        'openItems': opened,
+        'items': [
+          for (var i = 1; i <= 100; i++)
+            {'itemId': 'itm_prepared$i', 'state': 'open'},
+        ],
+      },
+    });
+    await h.settle();
+    expect(find.text('已交 0 / 100'), findsOneWidget);
+    expect(find.text('备课题目 1'), findsOneWidget);
+    await tester.ensureVisible(find.text('100'));
+    await tester.tap(find.text('100'));
+    await h.settle();
+    expect(find.text('备课题目 100'), findsOneWidget);
+    await tester.tap(find.text('B'));
+    await tester.pump();
+    await tester.tap(find.text('交卷'));
+    await h.settle();
+    final submit = hub.sent.whereType<cp.AnswerSubmitFrame>().single;
+    expect(submit.body.itemId, 'itm_prepared100');
+    expect(submit.body.answer, const cp.AnswerChoice(option: 'b'));
     await h.finish();
   });
 

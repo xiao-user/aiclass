@@ -32,10 +32,8 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 WRAPUP_TIMEOUT_S = 12.0
-# 明显吃力才允许"今天先到这里"：答错这么多次，或者看过 L4 完整讲解
 HEAVY_WRONG_ATTEMPTS = 3
 HEAVY_HINT_LEVEL = 4
-# 收尾的话里不能出现的说法：掌握度和错题本、复习计划是别的模块的事（LearningService），AI 不能替它们宣布
 _CLAIMS = re.compile(r"已掌握|掌握了|学会了|错题本|复习计划|加入复习|已记录")
 SKIP_NOTICE = "这次花了不少力气，今天先到这里。这道同类题之后再练。"
 
@@ -95,9 +93,8 @@ class WrapUpInput:
     final_answer: str
     method_title: str
     method_points: tuple[str, ...]
-    # 学生的每次作答：(问的是什么, 学生写的, 判定, 命中的误解)
     attempts: tuple[tuple[str, str, str, str], ...]
-    detours: tuple[str, ...]  # 讲题中途做过的事，按先后
+    detours: tuple[str, ...]
     diagnosis: str
     wrong_attempts: int
     hints_used: int
@@ -182,7 +179,7 @@ async def close_out(agent: TutorAgent, turn: Turn) -> CloseOut:
         return CloseOut()
     try:
         result = await _decide(agent)
-    except Exception as error:  # 收尾出什么岔子都不能让学生看到报错：用备课的
+    except Exception as error:
         log.warning("tutor.wrapup fell back for %s: %r", agent.id, error)
         agent.wrapup = {"source": "fallback", "reason": f"error: {type(error).__name__}"}
         return CloseOut()

@@ -8,11 +8,9 @@ import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/student_profile.dart';
 import '../../../shared/widgets/student_avatar.dart';
 
-/// 修改档案：昵称、年级、教材。保存后立即生效（首页的问候、练习的年级都跟着变）。
 Future<void> showEditProfileDialog(BuildContext context, WidgetRef ref) async {
   final profile = ref.read(currentProfileProvider);
   if (profile == null) return;
-  // 弹窗关闭之后才用：先取好
   final notifier = ref.read(currentProfileProvider.notifier);
   final edited = await showAppDialog<StudentProfile>(
     context: context,
@@ -21,8 +19,6 @@ Future<void> showEditProfileDialog(BuildContext context, WidgetRef ref) async {
   if (edited != null) await notifier.save(edited);
 }
 
-/// 输入框的控制器归这个弹窗自己管：弹窗关闭有退出动画，动画没走完时输入框还在用它，
-/// 所以要等弹窗真的消失（`dispose`）再释放。
 class _EditProfileDialog extends StatefulWidget {
   const _EditProfileDialog({required this.profile});
 
@@ -40,6 +36,9 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   late final TextEditingController _className = TextEditingController(
     text: widget.profile.className,
   );
+  late final _school = TextEditingController(text: widget.profile.schoolName);
+  late final _seat = TextEditingController(text: widget.profile.classroomSeat);
+  late bool _autoJoin = widget.profile.autoJoinClassroom;
   late StudentAvatar _avatar = widget.profile.avatar;
   late TextbookEdition _textbook = widget.profile.textbook;
 
@@ -47,6 +46,8 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   void dispose() {
     _nickname.dispose();
     _className.dispose();
+    _school.dispose();
+    _seat.dispose();
     super.dispose();
   }
 
@@ -58,6 +59,9 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
         nickname: name.isEmpty ? widget.profile.nickname : name,
         grade: _grade,
         className: _className.text.trim(),
+        schoolName: _school.text.trim(),
+        classroomSeat: _seat.text.trim(),
+        autoJoinClassroom: _autoJoin,
         avatar: _avatar,
         textbook: _textbook,
       ),
@@ -86,6 +90,24 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
               controller: _nickname,
               maxLength: 12,
               label: l10n.onboardingNickname,
+            ),
+            const SizedBox(height: AppSpacing.l),
+            AppTextField(
+              controller: _school,
+              maxLength: 80,
+              label: l10n.studentSchoolName,
+            ),
+            const SizedBox(height: AppSpacing.l),
+            AppTextField(
+              controller: _seat,
+              maxLength: 3,
+              label: l10n.studentClassroomSeat,
+            ),
+            const SizedBox(height: AppSpacing.l),
+            AppSwitchTile(
+              title: Text(l10n.classroomAutoJoin),
+              value: _autoJoin,
+              onChanged: (value) => setState(() => _autoJoin = value),
             ),
             const SizedBox(height: AppSpacing.l),
             AppTextField(

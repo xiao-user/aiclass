@@ -11,11 +11,9 @@ import 'buzz_panel.dart';
 import 'reveal_view.dart';
 import 'scene_view.dart';
 
-/// 上课中：常驻提示（断线、老师在看、作答在投屏）+ 此刻的内容（[stageOf]）+ 举手 / 我卡住了。
 class ClassroomLessonView extends ConsumerWidget {
   const ClassroomLessonView({super.key, required this.buzzResult});
 
-  /// 刚出的抢答结果（页面显示几秒）。
   final cp.BuzzResult? buzzResult;
 
   @override
@@ -57,8 +55,9 @@ class ClassroomLessonView extends ConsumerWidget {
 
     final buzzResult = this.buzzResult;
     final Widget content = switch (stage) {
-      AnsweringStage(:final items) => _Scrolling(
-        child: ClassroomAnswering(items: items, offline: state.reconnecting),
+      AnsweringStage(:final items) => ClassroomAnswering(
+        items: items,
+        offline: state.reconnecting,
       ),
       _ when buzzResult != null => _BuzzResultView(result: buzzResult),
       BuzzStage(:final buzz) => ClassroomBuzzPanel(
@@ -138,7 +137,6 @@ class ClassroomLessonView extends ConsumerWidget {
   }
 }
 
-/// 老师格子里显示的"在哪一页"。
 cp.PresencePage presencePageOf(ClassroomStage stage) => switch (stage) {
   AnsweringStage() => cp.PresencePage.item,
   RevealStage() => cp.PresencePage.result,

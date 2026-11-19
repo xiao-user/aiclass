@@ -43,9 +43,7 @@ Out = TypeVar("Out", bound=BaseModel)
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
-# stream_object(settle_usage=True) 关流以后，在后台读完剩下的流最多等多久（拿到用量）
 SETTLE_USAGE_S = 15.0
-# 还在后台读的流：留着引用，免得任务被垃圾回收；测试可以等它们读完
 _settling: set[asyncio.Task] = set()
 
 
@@ -60,8 +58,6 @@ class Harness:
 
     def available(self, tier: Tier) -> bool:
         return self.router.available(tier)
-
-    # ------------------------------------------------------------ 结构化输出
 
     async def run(self, skill: Skill[In, Out], data: In, *, trace: Trace | None = None) -> Out:
         token = skill_name.set(skill.name)
@@ -81,8 +77,6 @@ class Harness:
                         and step == skill.max_steps - 1
                         and any(m.role == "tool" for m in messages)
                     ):
-                        # 工具轮数用完了（实测模型会一直验算下去，到上限也没给出结果）：
-                        # 把工具结果并进对话，不再提供工具，让它直接给出最终的 JSON
                         messages = _without_tools(messages)
                         step_tools = None
                     text, calls = await self._complete(
@@ -121,7 +115,6 @@ class Harness:
                 raise SkillError(f"{skill.name}: exceeded {skill.max_steps} steps")
             except Exception as error:
                 trace.finish(f"error: {error}")
-                # Policy refusals keep their type so callers can tell "out of budget" from "model failed".
                 if isinstance(error, SkillError | RuntimePolicyError):
                     raise
                 raise SkillError(f"{skill.name}: {error}") from error
@@ -189,8 +182,6 @@ class Harness:
                         elif isinstance(chunk, Usage):
                             record_usage(span, chunk)
                 except GeneratorExit:
-                    # 调用方不要后面的字段了（例如只差一个记账用的字段，等得太久）：不是失败，
-                    # 只是不再读下去；模型那一头当场断开，或者（settle_usage）在后台读完再断开
                     closed = True
                     settling = settle_usage and _settle_in_background(upstream, skill.name)
             trace.finish("closed" if closed else "ok")
@@ -200,8 +191,6 @@ class Harness:
         finally:
             if not settling:
                 await upstream.aclose()
-
-    # ------------------------------------------------------------ 内部
 
     def _model(self, skill: Skill, trace: Trace) -> ChatModel:
         try:
@@ -356,6 +345,5 @@ def _strip_fence(text: str) -> str:
     try:
         _, end = json.JSONDecoder().raw_decode(stripped, start)
     except json.JSONDecodeError:
-        # 本身就不是合法 JSON：原样交给校验，错误信息告诉模型错在哪
         end = stripped.rfind("}") + 1
     return stripped[start:end] if end > start else stripped

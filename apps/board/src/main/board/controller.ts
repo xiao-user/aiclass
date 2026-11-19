@@ -1,16 +1,31 @@
-// 大屏端主进程的控制层：界面的命令 → 中枢；中枢的变化 → 推给界面。
-// 只做翻译和校验，课堂规则都在中枢的状态机里。
-import { clipboard, desktopCapturer, screen, type IpcMain } from 'electron';
+import { app, clipboard, desktopCapturer, nativeImage, screen, shell, systemPreferences, type IpcMain } from 'electron';
+import { capturePixels, type CaptureSelection } from '../../shared/capture';
+import { join } from 'node:path';
+import { captureRegionForPlatform } from './region-capture-backend';
+import { requestRegionCaptureAccess } from './region-capture';
+import { assertCapturePlatform } from '../../shared/capture-platform';
+import { PreparedStore } from './prepared-store';
 import type { ItemPublic, ViewFrameBody } from '@aiclass/classroom-protocol';
 import type { BoardView, StudentWorkFrame } from '../../shared/board-view';
+import { parseCanvasImage } from '../../shared/canvas-inbox';
+import { CanvasInbox } from './canvas-inbox';
+import { ScreenProjection } from './screen-projection';
+import { SystemTimer } from './system-timer';
 import { parseCommand, type BoardCommand, type CommandResult, type ItemDraftInput } from '../../shared/commands';
-import { IPC, IPC_EVENTS, parseBankQuery, type BankAnswer, type CaptureResult } from '../../shared/ipc-contract';
+import {
+  IPC,
+  IPC_EVENTS,
+  parseBankQuery,
+  type BankAnswer,
+  type CaptureAnswer,
+  type CaptureResult,
+} from '../../shared/ipc-contract';
 import { prepareBankItems } from '../gateway/bank';
-import { GatewayClient, GatewayError, normalizeGatewayUrl, type GatewaySettings } from '../gateway/client';
+import { GatewayClient, GatewayError, normalizeGatewayUrl } from '../gateway/client';
 import { GatewaySettingsStore } from '../gateway/settings';
 import { handleTrusted } from '../ipc';
 import { EventLog } from '../hub/store/event-log';
-import { parseRosterText } from '../hub/store/roster';
+import { planRosterAddition } from '../../shared/roster-input';
 import { HubService, type HubResult, type ItemDraft, type OnlineJudge } from '../hub/service';
 import { ProtocolValidator } from '../hub/protocol-validator';
 import type { SecretBox } from '../hub/store/secure-file';
@@ -18,6 +33,12 @@ import { buildBoardView, buildReport } from '../hub/view-model';
 import type { BoardWindows } from './windows';
 
 const VIEW_PUSH_MS = 100;
+
+function macCaptureHelper(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'native/screen-capture')
+    : join(__dirname, '../native/screen-capture');
+}
 
 const ERROR_TEXT: Readonly<Record<string, string>> = {
   no_lesson: '还没上课',
@@ -37,6 +58,7 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
   bad_image: '图片不能用',
   student_not_joined: '这个学生不在课上',
   pending_not_found: '这个请求已经失效',
+  storage_unavailable: '暂时无法保存设备绑定，请重试',
 };
 
 function result(value: HubResult): CommandResult {
@@ -75,23 +97,62 @@ export interface ControllerOptions {
 export class BoardController {
   readonly hub: HubService;
   private readonly options: ControllerOptions;
+  private readonly timer: SystemTimer;
+  private readonly prepared: PreparedStore;
+  private readonly gatewayStore: GatewaySettingsStore;
+  private readonly canvasInbox = new CanvasInbox();
+  private readonly projection: ScreenProjection;
+  private projectionError: string | null = null;
   private resumable: boolean;
   private lastCapture: BoardView['lastCapture'] = null;
+  private captureEditor: NonNullable<BoardView['captureEditor']> | null = null;
+  private captureEditorSequence = 0;
+  private captureKind: import('@aiclass/classroom-protocol').ItemKind = 'choice';
+  private capturing = false;
+  private requestingCaptureAccess = false;
+  private captureDisplayId: number | undefined;
+  private captureAbort: AbortController | undefined;
+  private readonly preparedValidator = new ProtocolValidator();
+  private captureSelected: ((result: CaptureResult | null) => void) | undefined;
+  private discoveryTimer: NodeJS.Timeout | undefined;
+  private discoveryBusy = false;
   private viewTimer: NodeJS.Timeout | undefined;
-  private readonly gatewayStore: GatewaySettingsStore;
-  private gatewaySettings: GatewaySettings | undefined;
+  private closing = false;
+  private readonly commandsInFlight = new Set<Promise<CommandResult>>();
   private readonly strokes = new Map<string, Map<string, { color: number; width: number; points: number[] }>>();
 
-  private constructor(hub: HubService, options: ControllerOptions) {
+  private constructor(
+    hub: HubService,
+    options: ControllerOptions,
+    timer: SystemTimer,
+    prepared: PreparedStore,
+    gatewayStore: GatewaySettingsStore,
+  ) {
     this.hub = hub;
     this.options = options;
+    this.timer = timer;
+    this.prepared = prepared;
+    this.gatewayStore = gatewayStore;
     this.resumable = EventLog.unfinished(options.dataDir).length > 0;
-    this.gatewayStore = new GatewaySettingsStore(options.dataDir, options.box);
-    this.gatewaySettings = this.gatewayStore.read();
+    this.projection = new ScreenProjection({
+      lesson: () => (this.hub.lesson?.ended === false ? this.hub.lesson.lessonId : undefined),
+      capture: (displayId) => this.captureScreen(displayId),
+      publish: (frame) => result(this.hub.setScene(frame.bytes, true, frame)),
+      failed: (message) => {
+        if (this.hub.lesson !== undefined && !this.hub.lesson.ended) this.hub.clearScene();
+        this.projectionError = message;
+        this.scheduleView();
+        console.error('[screen projection]', message);
+      },
+    });
   }
 
   static async create(options: ControllerOptions): Promise<BoardController> {
-    // 中枢的回调要找到控制器，而控制器要等中枢起来才能建：用一个盒子接一下
+    const [timer, prepared, gatewayStore] = await Promise.all([
+      SystemTimer.open(options.dataDir, options.box),
+      PreparedStore.open(options.dataDir, options.box),
+      GatewaySettingsStore.open(options.dataDir, options.box),
+    ]);
     const holder: { controller?: BoardController } = {};
     const hub = await HubService.start({
       paths: { root: options.dataDir },
@@ -105,62 +166,404 @@ export class BoardController {
       onChange: () => holder.controller?.scheduleView(),
       onViewFrame: (ref, body) => holder.controller?.pushStudentWork(ref, body),
     });
-    holder.controller = new BoardController(hub, options);
+    const controller = new BoardController(hub, options, timer, prepared, gatewayStore);
+    holder.controller = controller;
+    try {
+      await controller.enterDefaultLesson();
+    } catch (error) {
+      await controller.close();
+      throw error;
+    }
+    options.windows.onChange((immediate) => {
+      if (controller.lastCapture && !options.windows.selectingScreen) controller.cancelCapture();
+      if (controller.captureEditor && !options.windows.captureEditorVisible) controller.closeCaptureEditor();
+      if (immediate) controller.publishView();
+      else controller.scheduleView();
+    });
+    controller.discoveryTimer = setInterval(() => {
+      void controller.refreshClass();
+    }, 15_000);
+    controller.discoveryTimer.unref();
     return holder.controller;
   }
 
-  view(): BoardView {
-    const gateway = this.gatewaySettings === undefined ? null : { url: this.gatewaySettings.url };
-    return buildBoardView(this.hub, Date.now(), this.resumable, this.lastCapture, gateway);
+  view(senderId?: number): BoardView {
+    const settings = this.gatewayStore.settings;
+    const gateway = settings === undefined ? null : { url: settings.url };
+    return {
+      ...buildBoardView(this.hub, Date.now(), this.resumable, this.lastCapture, gateway),
+      window: this.options.windows.state(senderId),
+      captureEditor: this.captureEditor,
+      projection: { displayId: this.projection.displayId ?? null, error: this.projectionError },
+      timer: this.timer.state,
+      prepared:
+        ['capture', 'capture-editor'].includes(this.options.windows.kindFor(senderId)) && this.lastCapture?.folderId
+          ? this.prepared.folder(this.lastCapture.folderId)
+          : this.prepared.state,
+      preparation: this.prepared.index,
+    };
   }
 
   register(ipcMain: Pick<IpcMain, 'handle'>, allowedOrigins: readonly string[]): void {
-    handleTrusted(ipcMain, IPC.getView, allowedOrigins, () => this.view());
-    handleTrusted(ipcMain, IPC.command, allowedOrigins, async ([value]) => {
+    handleTrusted(ipcMain, IPC.getView, allowedOrigins, (_args, event) => this.view(event.sender.id));
+    handleTrusted(ipcMain, IPC.command, allowedOrigins, async ([value], event) => {
       const command = parseCommand(value);
-      return command === undefined ? { ok: false, error: '命令格式不对' } : this.run(command);
+      if (command === undefined) return { ok: false, error: '命令格式不对' };
+      if (this.closing) return { ok: false, error: '大屏端正在关闭' };
+      const operation = this.run(command, event.sender.id);
+      this.commandsInFlight.add(operation);
+      try {
+        return await operation;
+      } finally {
+        this.commandsInFlight.delete(operation);
+      }
     });
-    handleTrusted(ipcMain, IPC.capture, allowedOrigins, () => this.capture());
+    handleTrusted(ipcMain, IPC.capture, allowedOrigins, ([quick], event) =>
+      this.capture(event.sender.id, quick !== false),
+    );
+    handleTrusted(ipcMain, IPC.imagePreview, allowedOrigins, async ([url]) => {
+      const file = typeof url === 'string' ? await this.hub.files.getAsync(url) : undefined;
+      if (!file || file.bytes.length > 32 * 1024 * 1024) throw new Error('图片无法读取');
+      return `data:${file.mime};base64,${file.bytes.toString('base64')}`;
+    });
+    handleTrusted(ipcMain, IPC.captureCrop, allowedOrigins, async ([source, selection], event) => {
+      if (
+        this.options.windows.kindFor(event.sender.id) !== 'capture' ||
+        typeof source !== 'object' ||
+        source === null ||
+        !this.lastCapture ||
+        (source as { at?: unknown }).at !== this.lastCapture.at ||
+        this.captureDisplayId === undefined
+      )
+        throw new Error('选区已失效，请重新截题');
+      if (this.capturing || this.captureEditor) throw new Error('正在截取选区');
+      const session = this.lastCapture;
+      const displayId = this.captureDisplayId;
+      const display = screen.getAllDisplays().find((item) => item.id === displayId);
+      if (
+        !display ||
+        !capturePixels(selection, display.size.width * display.scaleFactor, display.size.height * display.scaleFactor)
+      )
+        throw new Error('选区太小或超出屏幕，请重新框选');
+      this.capturing = true;
+      const pixels = capturePixels(
+        selection,
+        display.size.width * display.scaleFactor,
+        display.size.height * display.scaleFactor,
+      )!;
+      const editor =
+        session.purpose === 'quick'
+          ? {
+              at: (this.captureEditorSequence = Math.max(Date.now(), this.captureEditorSequence + 1)),
+              kind: this.captureKind,
+              width: pixels.width,
+              height: pixels.height,
+              image: null,
+              error: null,
+            }
+          : null;
+      if (editor) {
+        this.captureEditor = editor;
+        this.options.windows.openCaptureEditor(selection as CaptureSelection);
+        this.publishView();
+      }
+      const abort = new AbortController();
+      this.captureAbort = abort;
+      const collect = async () => {
+        try {
+          const bytes = await captureRegionForPlatform({
+            platform: process.platform,
+            systemVersion: process.getSystemVersion(),
+            display,
+            region: selection as CaptureSelection,
+            signal: abort.signal,
+            helper: macCaptureHelper(),
+            excludedPid: process.pid,
+            windows: {
+              excluded: () => this.options.windows.captureExcluded,
+              sources: (options) => desktopCapturer.getSources(options),
+            },
+          });
+          if (this.lastCapture !== session || (editor && this.captureEditor !== editor))
+            throw new Error('选区已失效，请重新截题');
+          const image = nativeImage.createFromBuffer(bytes);
+          if (image.isEmpty()) throw new Error('截屏结果无法读取，请重新框选');
+          const url = await this.hub.files.putAsync(bytes, 'png');
+          if (this.lastCapture !== session || (editor && this.captureEditor !== editor))
+            throw new Error('选区已失效，请重新截题');
+          const result = { url, ...image.getSize() };
+          if (editor) {
+            this.captureEditor = { ...editor, image: result };
+            this.publishView();
+          }
+          this.captureSelected?.(result);
+          this.captureSelected = undefined;
+          return result;
+        } catch (error) {
+          if (editor && this.captureEditor === editor) {
+            this.captureEditor = {
+              ...editor,
+              error: error instanceof Error ? error.message : '截图未能读取，请重新框选',
+            };
+            this.publishView();
+          }
+          throw error;
+        } finally {
+          if (this.captureAbort === abort) {
+            this.captureAbort = undefined;
+            this.capturing = false;
+          }
+        }
+      };
+      if (editor) {
+        void collect().catch((error: unknown) => console.warn('[capture editor]', error));
+        return null;
+      }
+      return collect();
+    });
     handleTrusted(ipcMain, IPC.report, allowedOrigins, () => buildReport(this.hub));
     handleTrusted(ipcMain, IPC.bank, allowedOrigins, ([value]) => this.bank(value));
-    handleTrusted(ipcMain, IPC.setScene, allowedOrigins, ([png, width, height, follow]) => {
+    handleTrusted(ipcMain, IPC.canvasSend, allowedOrigins, ([scope, value]) => {
+      this.canvasInbox.sync(this.hub.lesson?.lessonId ?? 'scratch');
+      const image = parseCanvasImage(value);
+      if (typeof scope !== 'string' || image === undefined || !this.canvasInbox.send(scope, image))
+        return { ok: false, error: '画布投递失败：课堂已切换或待处理内容过多' };
+      this.options.windows.open('canvas');
+      for (const window of this.options.windows.all()) window.webContents.send(IPC_EVENTS.canvasInbox, scope);
+      return { ok: true };
+    });
+    handleTrusted(ipcMain, IPC.canvasInbox, allowedOrigins, ([scope], event) => {
+      this.canvasInbox.sync(this.hub.lesson?.lessonId ?? 'scratch');
+      return this.options.windows.kindFor(event.sender.id) === 'canvas' && typeof scope === 'string'
+        ? this.canvasInbox.read(scope)
+        : [];
+    });
+    handleTrusted(ipcMain, IPC.canvasAck, allowedOrigins, ([scope, ids], event) => {
       if (
-        !(png instanceof Uint8Array) ||
-        typeof width !== 'number' ||
-        typeof height !== 'number' ||
-        typeof follow !== 'boolean'
-      ) {
-        return { ok: false, error: '图片格式不对' };
-      }
-      return result(this.hub.setScene(png, follow, { width, height }));
+        this.options.windows.kindFor(event.sender.id) === 'canvas' &&
+        typeof scope === 'string' &&
+        Array.isArray(ids) &&
+        ids.length <= 16 &&
+        ids.every((id) => typeof id === 'string')
+      )
+        this.canvasInbox.ack(scope, ids);
     });
   }
 
-  private async run(command: BoardCommand): Promise<CommandResult> {
+  private async run(command: BoardCommand, senderId?: number): Promise<CommandResult> {
     const hub = this.hub;
     switch (command.c) {
-      case 'roster.set': {
-        const parsed = parseRosterText(command.text);
-        if (parsed.students.length === 0) return { ok: false, error: '名册里没有能用的行（每行"座号 姓名"）' };
+      case 'prepared.review':
+        this.cancelCapture();
+        this.options.windows.open('prepared');
+        return { ok: true };
+      case 'prepared.create':
+      case 'prepared.select':
+      case 'prepared.rename':
+      case 'prepared.delete': {
         try {
-          hub.setRoster({ className: command.className, students: parsed.students });
+          if (command.c === 'prepared.create') await this.prepared.create(command.name);
+          if (command.c === 'prepared.select') {
+            const capture = this.options.windows.kindFor(senderId) === 'capture' ? this.lastCapture : null;
+            await this.prepared.select(command.folderId);
+            if (capture && this.lastCapture === capture) {
+              this.captureAbort?.abort();
+              this.lastCapture = {
+                ...this.lastCapture,
+                folderId: command.folderId,
+                at: Math.max(Date.now(), this.lastCapture.at + 1),
+              };
+            }
+          }
+          if (command.c === 'prepared.rename') await this.prepared.rename(command.folderId, command.name);
+          if (command.c === 'prepared.delete') {
+            await this.prepared.delete(command.folderId);
+            if (this.lastCapture?.folderId === command.folderId) this.cancelCapture();
+          }
+          this.publishView();
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : '文件夹操作失败' };
+        }
+      }
+      case 'prepared.save': {
+        const editingCapture = this.options.windows.kindFor(senderId) === 'capture-editor' ? this.captureEditor : null;
+        if (
+          command.at !== undefined &&
+          (!['capture', 'capture-editor'].includes(this.options.windows.kindFor(senderId)) ||
+            (this.options.windows.kindFor(senderId) === 'capture-editor' && !this.captureEditor?.image) ||
+            this.lastCapture?.at !== command.at ||
+            this.lastCapture.purpose !== 'quick')
+        )
+          return { ok: false, error: '备题窗口已更新，请重新打开' };
+        for (const input of command.value.drafts) {
+          const draft = toItemDraft(input);
+          if (
+            this.preparedValidator.checkDefinition('ItemPublic', { ...draft.item, itemId: 'itm_prepared' }) !==
+              undefined ||
+            this.preparedValidator.checkDefinition('AnswerKey', input.key) !== undefined
+          )
+            return { ok: false, error: '题目或答案格式有误' };
+          for (const url of input.figureUrls)
+            if (!(await this.hub.files.hasAsync(url))) return { ok: false, error: '备题图片已丢失，请重新截题' };
+        }
+        if (
+          (command.at !== undefined && this.lastCapture?.at !== command.at) ||
+          (editingCapture && this.captureEditor !== editingCapture)
+        )
+          return { ok: false, error: '备题窗口已更新，请重新打开' };
+        try {
+          await this.prepared.save(command.value, command.folderId ?? this.lastCapture?.folderId, command.revision);
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : '备课未能保存，请重试' };
+        }
+        if (this.options.windows.kindFor(senderId) === 'capture-editor')
+          this.captureKind = command.value.drafts.at(-1)?.kind ?? this.captureKind;
+        this.publishView();
+        return { ok: true };
+      }
+      case 'prepared.publish': {
+        if (
+          command.at !== undefined &&
+          (this.options.windows.kindFor(senderId) !== 'capture' || this.lastCapture?.at !== command.at)
+        )
+          return { ok: false, error: '备题窗口已更新，请重新打开' };
+        let prepared: ReturnType<PreparedStore['folder']>;
+        try {
+          prepared = this.prepared.folder(
+            command.folderId ?? this.lastCapture?.folderId ?? this.prepared.index.activeId,
+          );
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : '备课文件夹无法读取' };
+        }
+        if (!prepared.drafts.length) return { ok: false, error: '请先添加题目' };
+        if (!hub.lesson || hub.lesson.ended) {
+          if (!command.startLesson) return { ok: false, error: '当前不在课堂，请确认进入课堂后发送' };
+          await this.enterDefaultLesson();
+        }
+        const sent = result(
+          hub.openItems(prepared.drafts.map(toItemDraft), {
+            allowChange: prepared.allowChange,
+            ...(prepared.timerSeconds === null ? {} : { timerMs: prepared.timerSeconds * 1000 }),
+          }),
+        );
+        if (sent.ok) this.options.windows.open('practice');
+        return sent;
+      }
+      case 'capture.editor.size':
+        if (this.options.windows.kindFor(senderId) !== 'capture-editor' || this.captureEditor?.at !== command.at)
+          return { ok: false, error: '截图设置已更新' };
+        return this.options.windows.sizeCaptureEditor(command.width, command.height)
+          ? { ok: true }
+          : { ok: false, error: '截图设置尺寸已更新' };
+      case 'capture.editor.close':
+        if (this.options.windows.kindFor(senderId) !== 'capture-editor' || this.captureEditor?.at !== command.at)
+          return { ok: false, error: '截图设置已更新' };
+        this.closeCaptureEditor();
+        return { ok: true };
+      case 'capture.ready':
+        if (this.options.windows.kindFor(senderId) !== 'capture' || this.lastCapture?.at !== command.at)
+          return { ok: false, error: '截图已更新' };
+        this.options.windows.revealCapture();
+        return { ok: true };
+      case 'capture.finish':
+        if (this.options.windows.kindFor(senderId) !== 'capture') return { ok: false, error: '请从截题窗口操作' };
+        this.cancelCapture();
+        return { ok: true };
+      case 'class.select': {
+        try {
+          const found = (await this.gatewayClient().classes()).find(
+            (group) =>
+              group.school === command.school && group.grade === command.grade && group.className === command.className,
+          );
+          if (found === undefined) return { ok: false, error: '这个班暂时没有在线学生' };
+          await hub.setRoster(() => {
+            const lesson = hub.lesson;
+            if (lesson !== undefined && !lesson.ended && (lesson.students.size > 0 || lesson.items.size > 0))
+              throw new Error('当前课堂已有学生或练习，下课后再切换班级');
+            return {
+              school: found.school,
+              grade: found.grade,
+              className: found.className,
+              students: found.students,
+            };
+          });
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : '发现班级失败' };
+        }
+      }
+      case 'roster.set': {
+        try {
+          await hub.setRoster((roster) => {
+            const addition = planRosterAddition(command.text, roster.students);
+            if ('error' in addition) throw new Error(addition.error);
+            if (addition.students.length === 0) return undefined;
+            return {
+              ...roster,
+              className: command.className ?? roster.className,
+              students: [...roster.students, ...addition.students].sort((a, b) => Number(a.seat) - Number(b.seat)),
+            };
+          });
         } catch (error) {
           return { ok: false, error: (error as Error).message };
         }
-        return parsed.errors.length === 0
-          ? { ok: true }
-          : { ok: false, error: `第 ${parsed.errors.map((e) => e.line).join('、')} 行没认出来，其余已保存` };
+        return { ok: true };
       }
-      case 'lesson.start':
+      case 'lesson.start': {
+        const started = result(hub.startLesson(command.title));
+        if (started.ok) {
+          this.resumable = false;
+          this.syncTimerToLesson();
+          this.cancelCapture();
+          this.canvasInbox.sync(hub.lesson!.lessonId);
+          void this.refreshClass();
+        }
+        return started;
+      }
+      case 'lesson.resume': {
+        if (hub.lesson !== undefined && !hub.lesson.ended) return result({ ok: false, error: 'lesson_running' });
+        if (!hub.resumeUnfinished()) return { ok: false, error: '没有可以接着上的课' };
+        if (!this.timer.hasSaved && hub.lesson?.timer)
+          await this.timer.adopt({ endsAt: hub.lesson.timer.endsAt, label: hub.lesson.timer.label ?? null });
+        this.syncTimerToLesson();
         this.resumable = false;
-        return result(hub.startLesson(command.title));
-      case 'lesson.resume':
-        this.resumable = false;
-        return hub.resumeUnfinished() ? { ok: true } : { ok: false, error: '没有可以接着上的课' };
-      case 'lesson.end':
-        return result(hub.endLesson());
+        return { ok: true };
+      }
+      case 'lesson.end': {
+        this.cancelCapture();
+        this.projection.stop();
+        this.projectionError = null;
+        const link = hub.joinLink();
+        const lesson = hub.lesson;
+        const roster = hub.classStore.roster;
+        const ended = result(hub.endLesson());
+        if (
+          ended.ok &&
+          link !== undefined &&
+          lesson !== undefined &&
+          roster.school !== undefined &&
+          roster.grade !== undefined
+        ) {
+          try {
+            void this.gatewayClient()
+              .publishRoom({
+                roomId: lesson.lessonId,
+                school: roster.school,
+                grade: roster.grade,
+                className: roster.className,
+                link,
+                active: false,
+              })
+              .catch((error: unknown) => console.warn('[classroom discovery]', error));
+          } catch {
+            // Classroom discovery is optional when the gateway is unavailable.
+          }
+        }
+        return ended;
+      }
       case 'join.confirm':
-        return result(hub.confirmJoin(command.pendingId, command.accept));
+        return result(await hub.confirmJoin(command.pendingId, command.accept));
       case 'join.copyLink': {
         const link = hub.joinLink();
         if (link === undefined) return { ok: false, error: '还没上课' };
@@ -184,10 +587,12 @@ export class BoardController {
         return result(hub.voidItem(command.itemId, command.reason));
       case 'focus.set':
         return result(hub.setFocus(command.mode, command.message ?? undefined));
-      case 'timer.set':
-        return result(
-          hub.setTimer(command.seconds === null ? null : command.seconds * 1000, command.label ?? undefined),
-        );
+      case 'timer.set': {
+        await this.timer.set(command.seconds, command.label);
+        if (hub.lesson !== undefined && !hub.lesson.ended) this.syncTimerToLesson();
+        this.publishView();
+        return { ok: true };
+      }
       case 'pick':
         return result(hub.pickRandom(command.fromHands));
       case 'buzz.open':
@@ -206,31 +611,81 @@ export class BoardController {
         return result(hub.stopShare());
       case 'practice.suggest':
         return result(hub.suggestPractice(command.kp));
+      case 'screen.start': {
+        if (!['toolbar', 'toolbar-panel'].includes(this.options.windows.kindFor(senderId)))
+          return { ok: false, error: '请从系统控制条启动投屏' };
+        this.projectionError = null;
+        return this.projection.start(this.options.windows.displayFor(senderId).id);
+      }
       case 'scene.clear':
+        this.projection.stop();
+        this.projectionError = null;
         return result(hub.clearScene());
       case 'gateway.set': {
         const url = normalizeGatewayUrl(command.url);
         if (url === undefined) return { ok: false, error: '网关地址不对（要 http:// 或 https:// 开头）' };
-        this.gatewaySettings = { url, token: command.token.trim() };
-        this.gatewayStore.write(this.gatewaySettings);
+        await this.gatewayStore.write({ url, token: command.token.trim() });
         this.scheduleView();
         return { ok: true };
       }
+      case 'app.quit':
+        if (hub.lesson !== undefined && !hub.lesson.ended) return { ok: false, error: '先下课再退出' };
+        this.options.windows.prepareToQuit();
+        setImmediate(() => app.quit());
+        return { ok: true };
+      case 'window.toggle':
+        this.options.windows.toggle(command.kind);
+        return { ok: true };
+      case 'window.open':
+        this.options.windows.open(command.kind);
+        return { ok: true };
+      case 'window.hide':
+        this.options.windows.hide(senderId);
+        return { ok: true };
+      case 'window.return':
+        this.options.windows.returnToCourseware();
+        return { ok: true };
+      case 'window.arrange':
+        this.options.windows.arrange();
+        return { ok: true };
+      case 'window.place':
+        this.options.windows.place(command.side, senderId);
+        return { ok: true };
+      case 'window.toolbar':
+        this.options.windows.foldToolbar(command.folded);
+        return { ok: true };
+      case 'window.toolbar.orientation':
+        this.options.windows.orientToolbar(command.orientation);
+        return { ok: true };
+      case 'window.anchor':
+        this.options.windows.anchorToolbar(command.anchor);
+        return { ok: true };
+      case 'window.panel':
+        if (['toolbar', 'toolbar-panel'].includes(this.options.windows.kindFor(senderId)))
+          this.options.windows.expandToolbar(command.open, command.panel, command.anchor);
+        return { ok: true };
+      case 'window.panel.size':
+        return this.options.windows.sizeToolbarPanel(command.panel, command.width, command.height, senderId)
+          ? { ok: true }
+          : { ok: false, error: '窗口布局已更新' };
+      case 'window.move':
+        return this.options.windows.moveToDisplay(command.displayId, senderId)
+          ? { ok: true }
+          : { ok: false, error: '这块屏幕已断开' };
       case 'window.mode':
-        this.options.windows.setMode(command.mode);
+        this.options.windows.setMode(command.mode, senderId);
         return { ok: true };
     }
   }
 
-  /** 题库（课前备好的题）：替界面问网关。网关的错误变成一句给老师看的话。 */
   private async bank(value: unknown): Promise<BankAnswer> {
     const query = parseBankQuery(value);
     if (query === undefined) return { ok: false, error: '查询格式不对' };
-    const settings = this.gatewaySettings;
-    if (settings === undefined) return { ok: false, error: '先在开课页设置题库（网关地址和大屏令牌）' };
     try {
-      const client = new GatewayClient(settings);
+      const client = this.gatewayClient();
       switch (query.q) {
+        case 'classes':
+          return { ok: true, q: 'classes', classes: await client.classes() };
         case 'kps':
           return { ok: true, q: 'kps', kps: await client.kps() };
         case 'list': {
@@ -242,7 +697,8 @@ export class BoardController {
             problems: problems.map((problem) => ({
               id: problem.id,
               type: problem.type,
-              stem: problem.stem.length > 120 ? `${problem.stem.slice(0, 119)}…` : problem.stem,
+              stem: problem.stem,
+              options: problem.options,
               figures: problem.figures.length,
             })),
           };
@@ -259,33 +715,192 @@ export class BoardController {
     }
   }
 
-  /** 截屏题：截下面那一页（希沃白板、PPT），存进中枢，学生端按地址取图。 */
-  private async capture(): Promise<CaptureResult | null> {
-    const display = screen.getPrimaryDisplay();
-    const width = Math.round(display.size.width * display.scaleFactor);
-    const height = Math.round(display.size.height * display.scaleFactor);
-    const png = await this.options.windows.hiddenWhile(async () => {
-      const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } });
-      const source = sources.find((candidate) => candidate.display_id === String(display.id)) ?? sources[0];
-      return source?.thumbnail.isEmpty() === false ? source.thumbnail.toPNG() : undefined;
+  private async captureScreen(displayId: number) {
+    if (
+      process.platform === 'darwin' &&
+      ['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('screen'))
+    )
+      throw new Error('请在系统设置中允许屏幕录制，然后重新打开大屏端');
+    const display = screen.getAllDisplays().find((item) => item.id === displayId);
+    if (display === undefined) throw new Error('来源显示器已断开');
+    const width = 1600;
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: { width, height: Math.round((width * display.size.height) / display.size.width) },
     });
-    if (png === undefined) return null;
-    const url = this.hub.files.put(png, 'png');
-    this.lastCapture = { url, at: Date.now() };
-    this.scheduleView();
-    return { url, width, height };
+    const image = sources.find((source) => source.display_id === String(displayId))?.thumbnail;
+    if (image === undefined || image.isEmpty()) throw new Error('无法读取当前屏幕，请检查屏幕录制权限');
+    return { bytes: new Uint8Array(image.toPNG()), ...image.getSize() };
+  }
+
+  private closeCaptureEditor(): void {
+    this.captureEditor = null;
+    const abort = this.captureAbort;
+    this.captureAbort = undefined;
+    this.capturing = false;
+    abort?.abort();
+    this.options.windows.hideCaptureEditor();
+    this.publishView();
+  }
+  private cancelCapture(): void {
+    const abort = this.captureAbort;
+    this.captureAbort = undefined;
+    this.capturing = false;
+    abort?.abort();
+    this.lastCapture = null;
+    this.captureEditor = null;
+    this.captureDisplayId = undefined;
+    this.captureSelected?.(null);
+    this.captureSelected = undefined;
+    this.options.windows.finishCapture();
+    this.publishView();
+  }
+  private async enterDefaultLesson(): Promise<void> {
+    if (this.hub.lesson && !this.hub.lesson.ended) return;
+    if (!this.hub.resumeUnfinished()) this.hub.startLesson();
+    if (!this.timer.hasSaved && this.hub.lesson?.timer)
+      await this.timer.adopt({ endsAt: this.hub.lesson.timer.endsAt, label: this.hub.lesson.timer.label ?? null });
+    this.resumable = false;
+    this.syncTimerToLesson();
+    this.canvasInbox.sync(this.hub.lesson!.lessonId);
+  }
+
+  private async capture(senderId: number, quick: boolean): Promise<CaptureAnswer> {
+    if (this.capturing || this.requestingCaptureAccess || this.closing) return { ok: true, image: null };
+    try {
+      assertCapturePlatform(process.platform, process.getSystemVersion());
+      if (process.platform === 'darwin') {
+        this.requestingCaptureAccess = true;
+        const granted = await requestRegionCaptureAccess(macCaptureHelper());
+        if (this.closing) return { ok: true, image: null };
+        if (!granted) {
+          try {
+            await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+            return { ok: true, image: null };
+          } catch {
+            return {
+              ok: false,
+              error: '无法打开系统设置。请在「隐私与安全性 → 屏幕与系统音频录制」中允许截图。',
+            };
+          }
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      return { ok: false, error: error.message };
+    } finally {
+      this.requestingCaptureAccess = false;
+    }
+    const display = this.options.windows.displayFor(senderId);
+    this.captureSelected?.(null);
+    const selection = new Promise<CaptureResult | null>((resolve) => {
+      this.captureSelected = resolve;
+    });
+    this.captureDisplayId = display.id;
+    this.lastCapture = {
+      at: Math.max(Date.now(), (this.lastCapture?.at ?? 0) + 1),
+      purpose: quick ? 'quick' : 'image',
+      review: false,
+      folderId: this.prepared.index.activeId,
+    };
+    try {
+      this.options.windows.beginCapture(display.id);
+      this.publishView();
+    } catch (error) {
+      this.cancelCapture();
+      throw error;
+    }
+    return { ok: true, image: await selection };
+  }
+
+  private gatewayClient(): GatewayClient {
+    const settings =
+      this.gatewayStore.settings ?? (this.options.selfCheck ? { url: 'http://localhost:8787', token: '' } : undefined);
+    if (settings === undefined) throw new GatewayError('先连接课堂网关');
+    return new GatewayClient(settings);
+  }
+
+  private async refreshClass(): Promise<void> {
+    if (this.closing || this.discoveryBusy) return;
+    const roster = this.hub.classStore.roster;
+    const lesson = this.hub.lesson;
+    if (roster.school === undefined || roster.grade === undefined) return;
+    this.discoveryBusy = true;
+    try {
+      const client = this.gatewayClient();
+      const groups = await client.classes();
+      if (this.closing) return;
+      const found = groups.find(
+        (group) =>
+          group.school === roster.school && group.grade === roster.grade && group.className === roster.className,
+      );
+      if (found !== undefined) {
+        await this.hub.setRoster((current) => {
+          if (
+            current.school !== roster.school ||
+            current.grade !== roster.grade ||
+            current.className !== roster.className
+          )
+            return undefined;
+          const members = new Map(current.students.map((student) => [student.seat, student]));
+          for (const student of found.students) {
+            const bound = this.hub.classStore.bindingBySeat(student.seat);
+            if (bound === undefined || bound.installId === student.deviceId) members.set(student.seat, student);
+          }
+          return { ...current, students: [...members.values()].sort((a, b) => Number(a.seat) - Number(b.seat)) };
+        });
+      }
+      const current = this.hub.classStore.roster;
+      if (
+        !this.closing &&
+        lesson !== undefined &&
+        this.hub.lesson === lesson &&
+        current.school === roster.school &&
+        current.grade === roster.grade &&
+        current.className === roster.className
+      ) {
+        const link = this.hub.joinLink();
+        if (link !== undefined)
+          await client.publishRoom({
+            roomId: lesson.lessonId,
+            school: roster.school,
+            grade: roster.grade,
+            className: roster.className,
+            link,
+            active: !lesson.ended,
+          });
+      }
+    } catch {
+      // The next discovery poll retries without interrupting the local lesson.
+    } finally {
+      this.discoveryBusy = false;
+    }
+  }
+
+  private syncTimerToLesson(): void {
+    const remaining = this.timer.remaining();
+    this.hub.setTimer(remaining !== null && remaining > 0 ? remaining : null, this.timer.state.label ?? undefined);
   }
 
   private scheduleView(): void {
-    if (this.viewTimer !== undefined) return;
-    this.viewTimer = setTimeout(() => {
-      this.viewTimer = undefined;
-      const view = this.view();
-      for (const window of this.options.windows.all()) window.webContents.send(IPC_EVENTS.view, view);
-    }, VIEW_PUSH_MS);
+    if (this.closing || this.viewTimer !== undefined) return;
+    this.viewTimer = setTimeout(() => this.publishView(), VIEW_PUSH_MS);
   }
 
-  /** 学生端的 view.frame：笔迹按 add / remove / clear 合并成当前的全部笔画，只在内存里（ADR-3）。 */
+  private publishView(): void {
+    if (this.closing) return;
+    clearTimeout(this.viewTimer);
+    this.viewTimer = undefined;
+    this.canvasInbox.sync(this.hub.lesson?.lessonId ?? 'scratch');
+    const view = this.view();
+    if (view.lesson === null || view.lesson.ended) this.projection.stop();
+    for (const window of this.options.windows.all())
+      window.webContents.send(IPC_EVENTS.view, {
+        ...view,
+        window: this.options.windows.state(window.webContents.id),
+      });
+  }
+
   private pushStudentWork(ref: string, body: ViewFrameBody): void {
     const lesson = this.hub.lesson;
     const student = lesson?.students.get(ref);
@@ -324,7 +939,13 @@ export class BoardController {
   }
 
   async close(): Promise<void> {
+    if (this.closing) return;
+    this.closing = true;
+    this.captureAbort?.abort();
+    this.projection.stop();
+    if (this.discoveryTimer !== undefined) clearInterval(this.discoveryTimer);
     if (this.viewTimer !== undefined) clearTimeout(this.viewTimer);
+    await Promise.allSettled(this.commandsInFlight);
     await this.hub.close();
   }
 }

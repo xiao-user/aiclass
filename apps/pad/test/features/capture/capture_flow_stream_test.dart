@@ -426,7 +426,6 @@ void main() {
     expect(await future, isTrue);
     controller.reset();
     (controller as SeededCapture).ready(image);
-    // 同一次流程失败后的旧接口；新拍一张才恢复第一次流读取。
     await start();
     controller.reset();
     await flush();
@@ -670,7 +669,6 @@ void main() {
     feed(f.regionsJson(1));
     await flush();
     expect(pipeline.crops, isEmpty);
-    // 用新容器避免修改生产偏好存储。
   });
   test('补裁途中 reset，旧裁图不保存、不写入新流程', () async {
     await start();

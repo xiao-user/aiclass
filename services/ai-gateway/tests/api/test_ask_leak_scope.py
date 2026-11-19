@@ -18,27 +18,22 @@ LEAKS = ["所以 x 等于 3。", "正确选项是 3。"]
 
 CIRCLE = {"source": "/practice/session"}
 SCENES = {
-    # 题目直接写在问题里：本来就拦（对照，证明脚本和守卫是通的）
     "typed-question": dict(question=STEM),
     "circle-stem-only": dict(
         question="请帮我理解圈选的内容。", selection={"text": STEM, "contextText": "", **CIRCLE}
     ),
-    # 圈选整题：背景里有选项，答案 3 就在选项里
     "circle-stem-and-options": dict(
         question="请帮我理解圈选的内容。",
         selection={"text": STEM, "contextText": f"{STEM}\n{OPTIONS}", **CIRCLE},
     ),
-    # 选项被转写成一行："A. 1  B. 3  C. 5  D. 7"
     "circle-options-on-one-line": dict(
         question="请帮我理解圈选的内容。",
         selection={"text": f"{STEM}\nA. 1  B. 3  C. 5  D. 7", "contextText": "", **CIRCLE},
     ),
-    # 历史续聊：原题在 material 里，问题里没有式子
     "history-material": dict(question="这道题的答案是多少？", material=STEM),
     "history-material-with-options": dict(
         question="这道题选哪个选项？", material=f"{STEM}\n{OPTIONS}"
     ),
-    # 历史续聊：原题只出现在他之前说过的话里
     "history-student-turn": dict(
         question="那 x 到底是多少？",
         conversation=[
@@ -87,8 +82,6 @@ async def test_a_result_that_was_already_shown_is_public(settings):
     assert "3" in shown
 
 
-# ---------------------------------------------------------------- 内容审核覆盖每一个会进模型的地方
-
 WORD = "赌博"
 PLACES = {
     "question": dict(question=f"{WORD} 是什么"),
@@ -121,20 +114,17 @@ async def test_blocked_words_are_caught_wherever_they_hide(settings, where):
     assert not model.requests, "违禁内容不能到达模型"
 
 
-# ---------------------------------------------------------------- without_options
-
-
 @pytest.mark.parametrize(
     "text,expected",
     [
-        (f"{STEM}\n{OPTIONS}", STEM + "\n\n\n\n"),  # 一行一个
-        (f"{STEM}\nA. 1  B. 3  C. 5  D. 7", STEM + "\n"),  # 挤在一行
-        (f"{STEM}\na. 1\nb. 3", STEM + "\n\n"),  # 小写（客户端的圈选背景用的是 key 原样）
-        ("(A) 2\n(B) 4", "\n"),  # 括号写法
-        ("A．甲  B．乙", ""),  # 全角句点
-        ("甲：A、5  B、6", "甲："),  # 前面还有字，同一行两个标记
-        ("先看 f(A) 的值，是 3", "先看 f(A) 的值，是 3"),  # 函数调用不是选项
-        ("他选 A. 因为 3 比 2 大", "他选 A. 因为 3 比 2 大"),  # 一行只有一个标记，不在行首
+        (f"{STEM}\n{OPTIONS}", STEM + "\n\n\n\n"),
+        (f"{STEM}\nA. 1  B. 3  C. 5  D. 7", STEM + "\n"),
+        (f"{STEM}\na. 1\nb. 3", STEM + "\n\n"),
+        ("(A) 2\n(B) 4", "\n"),
+        ("A．甲  B．乙", ""),
+        ("甲：A、5  B、6", "甲："),
+        ("先看 f(A) 的值，是 3", "先看 f(A) 的值，是 3"),
+        ("他选 A. 因为 3 比 2 大", "他选 A. 因为 3 比 2 大"),
         ("题干里的数 7 和 3", "题干里的数 7 和 3"),
         ("", ""),
     ],

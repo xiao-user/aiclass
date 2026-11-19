@@ -18,36 +18,22 @@ import '../domain/practice_models.dart';
 import '../domain/practice_repository.dart';
 import '../domain/practice_session.dart';
 
-/// 一道题所处的阶段。
-enum QuestionPhase {
-  /// 学生在作答。
-  answering,
+enum QuestionPhase { answering, checking, feedback }
 
-  /// 已提交，等网关判分。
-  checking,
-
-  /// 判完了，底部反馈条在显示。
-  feedback,
-}
-
-/// 一组练习的界面状态。
 sealed class PracticeFlow {
   const PracticeFlow();
 }
 
-/// 没有进行中的一组。
 final class FlowIdle extends PracticeFlow {
   const FlowIdle();
 }
 
-/// 正在取这一组的题。
 final class FlowLoading extends PracticeFlow {
   const FlowLoading(this.plan);
 
   final PracticeSetPlan plan;
 }
 
-/// 取题失败：可以重试。
 final class FlowFailed extends PracticeFlow {
   const FlowFailed(this.plan, this.error);
 
@@ -55,7 +41,6 @@ final class FlowFailed extends PracticeFlow {
   final AppException error;
 }
 
-/// 做题中。
 final class FlowActive extends PracticeFlow {
   const FlowActive({
     required this.session,
@@ -75,33 +60,25 @@ final class FlowActive extends PracticeFlow {
 
   final PracticeSession session;
 
-  /// 题目内容（没有答案），按题号。
   final Map<String, Problem> bodies;
   final int index;
   final QuestionPhase phase;
   final DateTime shownAt;
 
-  /// 学生选的 / 填的，还没提交。
   final PlayerAnswer? draft;
 
-  /// 判分结果（反馈阶段才有）。
   final CheckResult? check;
 
-  /// 判分没成功（断网了之类）：输入还在，可以再点「检查」。
   final AppException? error;
 
-  /// 这一题已经要过的提示（按级别顺序，最多两条）。换题之后清空。
   final List<PracticeHint> hints;
 
-  /// 正在向网关要下一条提示。
   final bool hintLoading;
 
-  /// 提示没取到（断网了之类）：这一级不算用过，可以再点。
   final AppException? hintError;
   final bool circleHelpReceived;
   final bool explanationHelpReceived;
 
-  /// 这一题用过几级提示（0 没用）。
   int get hintLevel => explanationHelpReceived
       ? 4
       : hints.isEmpty && circleHelpReceived
@@ -112,7 +89,6 @@ final class FlowActive extends PracticeFlow {
 
   Problem get problem => bodies[planned.id]!;
 
-  /// 进度条画几格：逐题模式按这一组最多几题画，提前结束就停在那里。
   int get total => session.total;
 
   bool get isLast => index + 1 >= total;
@@ -122,7 +98,6 @@ final class FlowActive extends PracticeFlow {
       draft != null &&
       draft!.value.trim().isNotEmpty;
 
-  /// 最近连续答错 3 题：该换个思路了（降低难度、先补前置）。
   bool get struggling {
     final answers = session.answers;
     if (answers.length < 3) return false;
@@ -162,7 +137,6 @@ final class FlowActive extends PracticeFlow {
   );
 }
 
-/// 做完了：小结。
 final class FlowDone extends PracticeFlow {
   const FlowDone(this.result);
 
@@ -174,41 +148,31 @@ final practiceFlowProvider =
       PracticeFlowController.new,
     );
 
-/// 一组练习的状态机：取题 → 逐题"作答 → 判分 → 反馈" → 小结。
-///
-/// 每答完一题立即保存（杀进程也能接着做）；掌握度在每题判分后马上更新。
 class PracticeFlowController extends Notifier<PracticeFlow> {
   static const _maxDurationMs = 30 * 60 * 1000;
 
   bool _busy = false;
 
-  /// 逐题模式（AI 精准学第一版）：下一步。答完一题就在后台取（连题目正文），点「继续」时接上。
-  /// 键是「这一组:已经答了几题」，换了组或又答了一题就作废。
   Future<_Upcoming>? _upcoming;
   String? _upcomingKey;
 
-  /// 逐题模式：选这道题时这个细则是不是第一次做（判分时告诉网关），按选题编号。只留最近几十个。
   final _firstBySelection = <String, bool>{};
   static const _firstMemory = 64;
 
   @override
   PracticeFlow build() => const FlowIdle();
 
-  /// 开始一组新的练习。
   Future<void> start(PracticeSetPlan plan) => _begin(plan);
 
-  /// 接着做没做完的那一组。
   Future<void> resume(PracticeSession session) =>
       _begin(session.plan, resume: session);
 
-  /// 取题失败之后重试。
   Future<void> retry() async {
     final s = state;
     if (s is FlowFailed) await _begin(s.plan);
   }
 
   Future<void> _begin(PracticeSetPlan plan, {PracticeSession? resume}) async {
-    // await 之后页面可能已经关了，依赖都先取好
     final repository = ref.read(practiceRepositoryProvider);
     final sessions = ref.read(practiceSessionRepositoryProvider);
     final servicePromise = ref.read(learningServiceProvider.future);
@@ -220,7 +184,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       final service = await servicePromise;
       final snapshot = await service.snapshot();
       final answered = resume?.answers.length ?? 0;
-      // 逐题模式接着做：已有的题都答完了、下一题还没取到——先补问一次（adaptive-practice.md 12.4）
       if (resume != null && plan.adaptive && answered >= plan.problems.length) {
         analytics.track('practice_resume', {
           'kind': plan.kind.name,
@@ -238,7 +201,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       if (!ref.mounted) return;
 
       final byId = {for (final p in bodies) p.id: p};
-      // 取不到的题（网关屏蔽或下线了）直接去掉，不占位置
       final playable = [
         for (final p in remaining)
           if (byId.containsKey(p.id)) p,
@@ -283,14 +245,12 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     }
   }
 
-  /// 选了 / 填了答案（还没提交）。传 null 表示清空。
   void select(PlayerAnswer? answer) {
     final s = state;
     if (s is! FlowActive || s.phase != QuestionPhase.answering) return;
     state = s.copyWith(draft: () => answer, error: () => null);
   }
 
-  /// 只记录本题确实显示过 AI 帮助；不产生作答记录或直接更新掌握度。
   void recordCircleHelp({required String sessionId, required int index}) {
     if (!ref.mounted) return;
     final s = state;
@@ -304,7 +264,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     state = s.copyWith(circleHelpReceived: true);
   }
 
-  /// 完整板书实际到达后才记帮助；打开失败不计，观看本身不写入答题结果。
   void recordExplanationHelp({required String sessionId, required int index}) {
     if (!ref.mounted) return;
     final s = state;
@@ -318,8 +277,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     state = s.copyWith(explanationHelpReceived: true);
   }
 
-  /// 「给我一个提示」：向网关要这一题的下一级提示（L1 方向 → L2 关键一步）。
-  /// 只在作答阶段；家长设成"严格"时只有 L1；没取到（断网了之类）这一级不算用过。
   Future<void> requestHint() async {
     final s = state;
     if (s is! FlowActive || s.phase != QuestionPhase.answering) return;
@@ -335,7 +292,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     try {
       final hint = await repository.hint(problemId, level);
       final now = state;
-      // 学生已经答完或换了题：这条提示作废
       if (!_isCurrent(s) ||
           now is! FlowActive ||
           now.planned.id != problemId ||
@@ -358,7 +314,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     }
   }
 
-  /// 提交当前答案，等网关判分。
   Future<void> submit() async {
     final s = state;
     if (s is! FlowActive || !s.canSubmit || _busy) return;
@@ -372,7 +327,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     final planned = s.planned;
     final problem = s.problem;
     final draft = s.draft!;
-    // 逐题模式的题（有选题编号）：判分时多带提示、太快、第一次、用时（ai-protocol.md 4.11「逐题推题」）
     final selection = planned.selection;
     final answerMs = clock
         .now()
@@ -385,7 +339,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     try {
       final CheckResult result;
       try {
-        // 预计答对率一起发过去，网关按作答校准难度（ai-protocol.md 4.11）
         result = await repository.check(
           planned.id,
           draft,
@@ -402,7 +355,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         );
         if (selection != null) _firstBySelection.remove(selection);
       } catch (error) {
-        // 保留输入，学生可以再点一次「检查」
         if (_isCurrent(s)) {
           state = s.copyWith(
             phase: QuestionPhase.answering,
@@ -413,7 +365,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       }
 
       final now = clock.now();
-      // 用了提示再做对是"带提示答对"（证据 0.6）；答错仍是答错
       final hintLevel = s.hintLevel;
       final outcome = PracticeOutcome.fromTutor(
         solved: result.correct,
@@ -429,8 +380,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
           .inMilliseconds
           .clamp(0, _maxDurationMs);
 
-      // 答错的题进错题本（同一道题已经在本子里就不重复加）。这道题已下架（evidence 为 false：
-      // 多半是答案有问题）时不算错，也不进错题本
       final addedMistake =
           !result.correct &&
           result.evidence &&
@@ -449,7 +398,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       final session = s.session.copyWith(
         answers: [...s.session.answers, answer],
       );
-      // 先存：马上退出，这一题的结果也不会丢
       await sessions.save(session);
       final service = await servicePromise;
       await service.record(
@@ -465,11 +413,9 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
           setId: session.id,
           durationMs: durationMs,
           hintLevel: hintLevel,
-          // 已下架的题：只记活动，不更新掌握度
           evidenceKind: result.evidence
               ? EvidenceKind.objective
               : EvidenceKind.activityOnly,
-          // 逐题模式的题才有：细则的学情由这些记录重放出来（LearningService.skillStates）
           skills: planned.skills,
           itemB: planned.b,
           selectionId: selection,
@@ -500,7 +446,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     }
   }
 
-  /// 这道题没法做（题目显示不出来之类）或学生选择跳过：不计入掌握度，也不会再推给他。
   Future<void> skip() async {
     final s = state;
     if (s is! FlowActive || s.phase == QuestionPhase.checking || _busy) return;
@@ -547,8 +492,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     }
   }
 
-  /// 「AI 带我做」回来了。证据由讲题那边记（讲完就记），这里只把这道题标成已做，
-  /// 进度条上按讲题的结果上色；没讲完就退出的，算跳过。
   Future<void> tutorReturned({
     required bool completed,
     bool solved = false,
@@ -560,7 +503,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
   }) async {
     final s = state;
     if (s is! FlowActive || s.phase == QuestionPhase.checking || _busy) return;
-    // 已判分后去补讲：当前题已经有作答，回来仍看这次反馈，不重复追加或跳题。
     if (problemId != null && s.planned.id != problemId) return;
     if (s.phase == QuestionPhase.feedback) {
       if (!completed) return;
@@ -638,7 +580,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     }
   }
 
-  /// 反馈条上的「继续」。
   Future<void> next() async {
     final s = state;
     if (s is! FlowActive || s.phase != QuestionPhase.feedback || _busy) return;
@@ -660,7 +601,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
             : null,
       );
     }
-    // 逐题模式：这一组已有的题都答完了，接上下一题
     if (session.answers.length >= session.plan.problems.length) {
       return _extend(session, s.bodies);
     }
@@ -674,8 +614,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     );
   }
 
-  /// 逐题模式（AI 精准学第一版）：按现在的学情问网关这个细则的下一题。
-  /// 「练这个细则」开始时（`startSkillPractice`）和这一组每答完一题都走这里。
   Future<AdaptiveStep> nextAdaptive({
     required String kp,
     required String skill,
@@ -710,7 +648,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
   String _upcomingKeyOf(PracticeSession session) =>
       '${session.id}:${session.answers.length}';
 
-  /// 逐题模式：开始在后台取这一组的下一步（已经在取就不重复取）。
   void _prepareNext(PracticeSession session) {
     final skill = session.plan.skill;
     if (!session.plan.adaptive || skill == null || session.isComplete) return;
@@ -729,7 +666,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     return upcoming;
   }
 
-  /// 判分以后马上取下一题。这一组该停了的话，反馈条上的按钮先换成「看小结」。
   void _prefetchAfterCheck(PracticeSession session) {
     final upcoming = _upcomingFor(session);
     unawaited(
@@ -767,14 +703,12 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         case AdaptiveItem(:final problem):
           final bodies = await repository.problems([problem.id]);
           final body = bodies.where((b) => b.id == problem.id).firstOrNull;
-          // 正文取不到（网关刚屏蔽了这道题之类）：和断网一样，这一组先到这里
           return body == null
               ? const _UpcomingStop(AdaptiveStopReason.offline)
               : _UpcomingItem(problem, body);
         case AdaptiveStopped(:final reason):
           return _UpcomingStop(reason);
         case AdaptiveUnsupported():
-          // 做到一半网关关了逐题模式，或者这个细则的题被下架到不够了
           return const _UpcomingStop(AdaptiveStopReason.exhausted);
       }
     } on Object {
@@ -782,8 +716,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     }
   }
 
-  /// 逐题模式：接上下一题（判分之后已经在后台取了），或者结束这一组、记下原因。
-  /// 下一题没取到（断网）时再试一次，还不行就结束这一组，做过的题照常记。
   Future<void> _extend(
     PracticeSession session,
     Map<String, Problem> bodies,
@@ -810,7 +742,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
             skillMatched: plan.skillMatched + 1,
           ),
         );
-        // 先存：杀进程以后接着做，从这道题开始
         await sessions.save(extended);
         if (!_stillOn(session)) return;
         state = FlowActive(
@@ -823,7 +754,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     }
   }
 
-  /// await 回来以后状态还停在这一组上（接着做时是加载中，做题时是这一组）。
   bool _stillOn(PracticeSession session) {
     if (!ref.mounted) return false;
     return switch (state) {
@@ -859,7 +789,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         if (a.outcome.counts) ...a.kpIds,
     ])..sort(_byImportance);
 
-    // 暴露出的最薄弱的点：有答错的知识点里，做完之后掌握度最低的
     final missed = {
       for (final a in answers)
         if (a.outcome == PracticeOutcome.wrong) ...a.kpIds.take(1),
@@ -879,7 +808,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
       finishedAt: now,
       stop: stop ?? current.stop,
     );
-    // 今天做完的第几组：存盘的，中途退出 App 也接着数，做到第 3 组提醒休息
     final setsToday = (await dailyCounts.countSet()).sets;
     await sessions.clear();
     analytics.track('practice_set_complete', {
@@ -898,12 +826,9 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         setsToday: setsToday,
       ),
     );
-    // 学情变了：首页的推荐要重新算
     ref.invalidate(recommendationsProvider);
   }
 
-  /// 别的科目：这一组有错题，就不等结果地请网关照着这些错题把这一章的题出上（出好以后下一组就用得上，
-  /// docs/tech/multi-subject.md 6.5）。失败了不提示：开始下一组时还会再请。
   static Future<void> _generateAfterMistakes(
     PracticeRepository repository,
     LearningService service,
@@ -930,17 +855,15 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
         );
       }
     } on Object {
-      // 只是为了下一组少等一会儿
+      // The next set can be requested when the learner needs it.
     }
   }
 
-  /// 状态变化大的在前，其次是变化量大的。
   static int _byImportance(MasteryChange a, MasteryChange b) {
     if (a.statusChanged != b.statusChanged) return a.statusChanged ? -1 : 1;
     return b.delta.abs().compareTo(a.delta.abs());
   }
 
-  /// 点 × 退出：已经做完的题保留，下次可以接着做。
   Future<void> exit() async {
     final s = state;
     final sessions = ref.read(practiceSessionRepositoryProvider);
@@ -955,7 +878,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     ref.invalidate(resumableSessionProvider);
   }
 
-  /// 做完之后回到首页：清掉小结。
   void dismissResult() {
     if (state is FlowDone) state = const FlowIdle();
   }
@@ -992,7 +914,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
     return true;
   }
 
-  /// 解析按行拆开，最多取前几行作为"方法要点"（错题本里一条一条显示）。
   static List<String> _solutionLines(String? solution) {
     if (solution == null) return const [];
     return [
@@ -1002,7 +923,6 @@ class PracticeFlowController extends Notifier<PracticeFlow> {
   }
 }
 
-/// 逐题模式的下一步：下一题（连正文），或者这一组该停了。
 sealed class _Upcoming {
   const _Upcoming();
 }

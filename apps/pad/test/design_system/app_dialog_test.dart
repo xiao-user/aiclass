@@ -5,7 +5,6 @@ import 'package:forui/forui.dart';
 
 import 'design_harness.dart';
 
-/// 一个带"打开"按钮的宿主页面：点它触发 [onOpen]，方便在测试里弹出各种浮层。
 Future<void> pumpHost(
   WidgetTester tester,
   Future<void> Function(BuildContext context) onOpen, {
@@ -26,8 +25,6 @@ Future<void> pumpHost(
   );
 }
 
-/// 弹窗当前的缩放（取 x 轴；Transform.scale 的 z 轴恒为 1，不能用 getMaxScaleOnAxis）。
-/// 没有缩放动画（"减少动态效果"）时里面没有 Transform，就是 100%。
 double _scaleOf(WidgetTester tester) {
   final transforms = find.descendant(
     of: find.byType(AppDialogPanel),
@@ -37,11 +34,9 @@ double _scaleOf(WidgetTester tester) {
   return tester.widget<Transform>(transforms.first).transform.entry(0, 0);
 }
 
-/// 遮罩：压暗背景的颜色滤镜，颜色是 [AppColors.scrim]。
 Matcher _dimmedBy(Color scrim) =>
     contains(ColorFilter.mode(scrim, BlendMode.srcOver));
 
-/// 提示条本体（`_AppToast` 是私有类，按类名找）。
 final _toast = find.byWidgetPredicate(
   (w) => w.runtimeType.toString() == '_AppToast',
 );
@@ -444,7 +439,6 @@ void main() {
       });
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      // 第一页已经被替换掉了（模拟 context.go 之后原页面被销毁）
       expect(find.text('第二页'), findsOneWidget);
       expect(find.text('open'), findsNothing);
 
@@ -498,7 +492,6 @@ void main() {
 
       await toastIn(Brightness.light, '旧宿主的消息');
       expect(find.text('旧宿主的消息'), findsOneWidget);
-      // 整棵树换掉：新的宿主，旧条目随旧宿主一起销毁
       await tester.pumpWidget(const SizedBox());
       await toastIn(Brightness.dark, '新宿主的消息');
       expect(tester.takeException(), isNull);

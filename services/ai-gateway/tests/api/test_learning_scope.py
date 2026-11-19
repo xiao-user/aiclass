@@ -37,7 +37,6 @@ async def test_clearing_learning_data_erases_only_that_scope(settings):
         for key, sid in ((mine, "a"), (theirs, "b")):
             started = await client.post("/v1/tutor/sessions", json=body(sid), headers=key)
             assert completed(parse_sse(started.text))["awaiting"]["kind"] == "choice"
-        # 别人的凭据看不到我的会话
         assert (await turn(client, "a", theirs, {"type": "choice", "key": "b"}))[0][1][
             "code"
         ] == "session_not_found"

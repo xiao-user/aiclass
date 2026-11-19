@@ -11,23 +11,14 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
 
-/**
- * 板书讲解的语音（docs/tech/explain-agent.md 第 7 节「语音」）：系统的 TextToSpeech 念中文，
- * 念到哪用 `onRangeStart`（安卓 8.0 起，看语音引擎支不支持）报给 Dart（lib/core/platform/speech_engine.dart）。
- *
- * 同一时刻只念一段（QUEUE_FLUSH）；被掐掉的那一段不再回调。引擎初始化是异步的：好之前来的请求排队，
- * 好了按顺序处理。规则（编号、语速、能不能念）在 [SpeechRules]，有单元测试。
- */
 class SpeechChannel(context: Context, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, NAME)
     private val main = Handler(Looper.getMainLooper())
     private val pending = mutableListOf<() -> Unit>()
 
-    /** 引擎初始化的结果；null 表示还没好。 */
     private var status: Int? = null
 
-    /** 允许回调 Dart 的那一段（最近一次 speak 的编号）。 */
     private var current: Int? = null
     private lateinit var tts: TextToSpeech
 
@@ -76,7 +67,7 @@ class SpeechChannel(context: Context, messenger: BinaryMessenger) :
                 }
                 val rate = call.argument<Double>("rate") ?: 1.0
                 val locale = localeOf(call)
-                current = id // 后来的请求先占住，排队中被新的请求顶掉的不再念
+                current = id
                 whenReady {
                     if (current == id) speak(id, text, rate, locale)
                     result.success(null)
@@ -91,7 +82,6 @@ class SpeechChannel(context: Context, messenger: BinaryMessenger) :
         }
     }
 
-    /** 引擎拆掉时调用。 */
     fun dispose() {
         channel.setMethodCallHandler(null)
         pending.clear()
@@ -120,7 +110,6 @@ class SpeechChannel(context: Context, messenger: BinaryMessenger) :
     private fun localeOf(call: MethodCall): Locale =
         Locale.forLanguageTag(call.argument<String>("language") ?: "zh-CN")
 
-    /** 语音引擎的回调在它自己的线程上：回到主线程，只把最近一段的事件交给 Dart。 */
     private fun report(method: String, utteranceId: String?, extra: Map<String, Any> = emptyMap()) {
         val id = SpeechRules.idOf(utteranceId) ?: return
         main.post {
@@ -135,9 +124,7 @@ class SpeechChannel(context: Context, messenger: BinaryMessenger) :
     }
 }
 
-/** [SpeechChannel] 里不碰安卓接口的规则，单独测试（SpeechRulesTest）。 */
 object SpeechRules {
-    /** TextToSpeech.SUCCESS / LANG_AVAILABLE / LANG_NOT_SUPPORTED 的值（照抄，测试里不用加载安卓类）。 */
     const val SUCCESS = 0
     const val LANG_AVAILABLE = 0
     const val LANG_NOT_SUPPORTED = -2
@@ -146,15 +133,12 @@ object SpeechRules {
 
     fun utteranceId(id: Int) = "$PREFIX$id"
 
-    /** 回调里的 utteranceId 换回 Dart 给的编号；不是我们发的就是 null。 */
     fun idOf(utteranceId: String?): Int? =
         if (utteranceId == null || !utteranceId.startsWith(PREFIX)) null
         else utteranceId.substring(PREFIX.length).toIntOrNull()
 
-    /** Dart 的语速倍数（1 是正常）换成 TextToSpeech 的语速，夹在 0.5～2。 */
     fun rate(speed: Double): Float = speed.coerceIn(0.5, 2.0).toFloat()
 
-    /** isLanguageAvailable / setLanguage 的返回值：能不能念（缺数据、不支持都不行）。 */
     fun languageOk(code: Int): Boolean = code >= LANG_AVAILABLE
 
     fun usable(initStatus: Int?, languageCode: Int): Boolean =

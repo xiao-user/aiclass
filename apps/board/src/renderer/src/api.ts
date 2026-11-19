@@ -1,7 +1,7 @@
-// 界面和主进程之间的唯一出入口：读状态用 useBoardView，做事用 run（失败时弹提示）。
 import { useSyncExternalStore } from 'react';
 import type { BoardView } from '../../shared/board-view';
 import type { BoardCommand, CommandResult } from '../../shared/commands';
+import type { CaptureResult } from '../../shared/ipc-contract';
 
 export const board = window.board;
 
@@ -9,6 +9,8 @@ let current: BoardView | null = null;
 const listeners = new Set<() => void>();
 
 function publish(view: BoardView): void {
+  const mm = view.window?.mm;
+  if (mm !== undefined && mm !== current?.window?.mm) document.documentElement.style.setProperty('--mm', `${mm}px`);
   current = view;
   for (const listener of listeners) listener();
 }
@@ -38,13 +40,25 @@ export function toast(message: string): void {
   for (const listener of toastListeners) listener(message);
 }
 
-/** 发命令；失败时弹提示，返回是否成功。 */
+export async function captureScreen(quick = true): Promise<CaptureResult | null> {
+  try {
+    const result = await board.captureScreen(quick);
+    if (result.ok) return result.image;
+    toast(result.error);
+  } catch (error) {
+    console.error('[screen capture]', error);
+    toast('无法开始截图，请重试');
+  }
+  return null;
+}
+
 export async function run(command: BoardCommand): Promise<boolean> {
   let result: CommandResult;
   try {
     result = await board.command(command);
   } catch (error) {
-    toast(String(error));
+    console.error('[board command]', command.c, error);
+    toast('操作未完成，请重试');
     return false;
   }
   if (!result.ok) toast(result.error);

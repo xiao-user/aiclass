@@ -21,8 +21,6 @@ from .execution import DeadlineExceeded, ExecutionScope, execution_scope
 from .progress import RunActivity, observe_progress
 from .tasks import TaskStore
 
-# ---------------------------------------------------------------- 定义
-
 
 @dataclass(frozen=True)
 class BudgetLimits:
@@ -41,10 +39,8 @@ class BudgetLimits:
 class AgentDefinition:
     id: str
     version: str
-    # 能用的技能（Harness 在调用时检查）
     skills: tuple[str, ...] = ()
     budget: BudgetLimits = field(default_factory=BudgetLimits)
-    # 一次运行（处理一个输入）最长多久
     run_seconds: float = 180
 
     def __post_init__(self):
@@ -66,9 +62,6 @@ class RunContext:
     @property
     def cancelled(self) -> bool:
         return self.stop.is_set()
-
-
-# ---------------------------------------------------------------- Agent 产出的信号
 
 
 @dataclass(frozen=True)
@@ -132,9 +125,6 @@ class Agent(Protocol):
         ...
 
 
-# ---------------------------------------------------------------- Runner
-
-
 class AgentRunner:
     def __init__(self, tasks: TaskStore) -> None:
         self.tasks = tasks
@@ -183,7 +173,6 @@ class AgentRunner:
                             records.append(event.record())
                         yield event
                     elif isinstance(signal, Finish):
-                        # 可选领域转移核验；起点不随 Reserve 推进，旧 Agent 继续沿用 verify。
                         verify_transition = getattr(agent, "verify_transition", None)
                         valid = (
                             verify_transition(

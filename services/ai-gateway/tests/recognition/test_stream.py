@@ -201,7 +201,7 @@ async def test_read_classification_prefetch_and_order_are_independently_gated(tm
         await prepared.wait()
 
     def prefetch(problem, grade, textbook):
-        assert not gate.releases  # 第一题分类还没开始
+        assert not gate.releases
         prefetched.append((problem, grade, textbook))
         background.append(asyncio.create_task(prepare()))
 
@@ -226,7 +226,7 @@ async def test_read_classification_prefetch_and_order_are_independently_gated(tm
         fifth = await take(gate.calls)
         gate.releases[fifth].set()
         await asyncio.wait_for(gate.completed[fifth].wait(), 2)
-        assert output.empty()  # 后四题完成也不能越过第一题
+        assert output.empty()
         gate.releases[first].set()
         problems = [await take(output) for _ in qs]
         assert [p.index for p in problems] == list(range(5))
@@ -236,12 +236,12 @@ async def test_read_classification_prefetch_and_order_are_independently_gated(tm
         assert gate.maximum == 2 and gate.calls.empty()
         model.release.set()
         await asyncio.wait_for(model.closed.wait(), 2)
-        assert output.empty()  # 文字行没完成，只能等 regions
+        assert output.empty()
         lines.release.set()
         assert (await take(output)).event == "regions"
         assert (await take(output)).event == "done"
         await asyncio.wait_for(runner, 2)
-        assert not background[0].done()  # done 也不能取消共享预热
+        assert not background[0].done()
         prepared.set()
         await background[0]
     finally:
@@ -281,11 +281,11 @@ async def test_a_later_problem_finishing_classification_first_never_overtakes(tm
         await asyncio.wait_for(model.waiting.wait(), 2)
         gate.releases[second].set()
         await asyncio.wait_for(gate.completed[second].wait(), 2)
-        model.release.set()  # 读题流还有后续片段：每个片段都会让主循环再检查一次能发哪几题
+        model.release.set()
         await asyncio.wait_for(model.closed.wait(), 2)
         for _ in range(10):
             await asyncio.sleep(0)
-        assert output.empty()  # 第二题先分类完，也要等第一题
+        assert output.empty()
         gate.releases[first].set()
         events = [await take(output) for _ in range(4)]
         assert [e.event for e in events] == ["problem", "problem", "regions", "done"]
@@ -304,7 +304,7 @@ async def test_non_positive_classification_concurrency_still_classifies(tmp_path
     async def run():
         return [e async for e in service.recognize_stream(decode(photo()))]
 
-    events = await asyncio.wait_for(run(), 5)  # 并发数 0 若直接给信号量，分类会永远排不上
+    events = await asyncio.wait_for(run(), 5)
     assert [e.event for e in events] == ["page", "problem", "regions", "done"]
 
 
@@ -319,7 +319,6 @@ class StagedReadGate(ReadGate):
         try:
             yield TextDelta('{"questions":[' + json.dumps(self.questions[0], ensure_ascii=False))
             await self.after_first.wait()
-            # 末尾的逗号让 null / 数字这类标量项也能在这里判定完成（对象项闭合就判定了）
             yield TextDelta("," + json.dumps(self.questions[1], ensure_ascii=False) + ",")
             self.waiting.set()
             await self.release.wait()
@@ -338,7 +337,7 @@ async def test_bad_item_errors_without_waiting_for_the_rest_of_the_model_output(
         assert (await take(output)).event == "page"
         assert (await take(output)).event == "problem"
         model.after_first.set()
-        error = await take(output)  # 模型还没收尾（release 没放行）：坏项一到就报错，不跳过它继续等
+        error = await take(output)
         assert error.event == "error" and error.code == "invalid_output" and error.count == 1
         await asyncio.wait_for(runner, 2)
         assert model.closed.is_set() and not model.release.is_set() and output.empty()
@@ -419,7 +418,7 @@ async def test_stream_classification_uses_existing_fallback_and_catalog_filter(
             return ClassifyResult(items=[])
 
     if failure == "timeout":
-        # 等待任务已启动后取消，精确验证传入的 10 秒，不实际等 10 秒。
+
         async def expire_started(awaitable, *, timeout):  # noqa: ASYNC109
             assert timeout == 10
             task = asyncio.create_task(awaitable)
@@ -690,7 +689,6 @@ async def test_total_deadline_cleans_all_owned_tasks(tmp_path):
     await take(output)
     stem = await take(gate.calls)
     await asyncio.wait_for(model.waiting.wait(), 2)
-    # 推进事件循环时钟到同一绝对截止时间以后；不等待 90 秒。
     loop = asyncio.get_running_loop()
     original = loop.time
     try:

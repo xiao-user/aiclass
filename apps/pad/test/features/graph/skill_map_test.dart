@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/app_harness.dart';
 import '../../support/graph_controls.dart';
 
-/// 「展开细则」：31 个章级节点展开成 285 个细分知识点。
 void main() {
   testWidgets('默认局部图无标题占位，七个细则可点；筛选不变，全部保留全目录', (tester) async {
     final h = AppHarness(tester);
@@ -54,7 +53,6 @@ void main() {
       reason: '图例和章节导航不占用画布高度',
     );
     final toolbar = find.byKey(const ValueKey('graph-filters'));
-    // 科目下拉排第一个，年级下拉跟在它后面同一行
     final firstControl = tester.getRect(
       find.byKey(const ValueKey('subject-select')),
     );
@@ -125,7 +123,6 @@ void main() {
       ),
     );
     expect(selected.right, lessThan(front.left));
-    // 图例悬浮在画布上，不再为它压缩地图和详情面板。
     expect(tester.getRect(viewer), area);
     expect(front.bottom, closeTo(area.bottom - GraphNodeArea.panelInset, 0.1));
     final controller = tester
@@ -187,7 +184,6 @@ void main() {
     await h.finish();
   });
 
-  /// 九年级学生：二次函数卡点，前置「一元二次方程」「整式的乘法与因式分解」也弱。
   const stuck = {
     'm8a-polynomial-mult': [
       PracticeOutcome.wrong,
@@ -225,7 +221,6 @@ void main() {
 
     await tester.tap(find.text('找卡点'));
     await h.settle(30);
-    // 学情和补学链都按章记：切到章级图，细则图让位，「展开细则」暂时关掉
     expect(find.byType(SkillMap), findsNothing);
     final map = tester.widget<GraphMap>(find.byType(GraphMap));
     expect(map.chain.first, 'm8a-polynomial-mult');
@@ -236,12 +231,10 @@ void main() {
     expect(pill('展开细则').selected, isFalse);
     expect(pill('找卡点').selected, isTrue);
 
-    // 年级筛选是九年级，补学链上八年级的章不被压暗；不在链上的章淡出
     expect(opacityOfChapter(tester, '整式的乘法与因式分解'), 1);
     expect(opacityOfChapter(tester, '二次函数'), 1);
     expect(opacityOfChapter(tester, '有理数'), lessThan(1));
 
-    // 镜头：整条链（含画出来的中间章）都在没被详情面板盖住的可见区里，缩放不小于 0.55
     final viewer = tester.widget<InteractiveViewer>(
       find.byType(InteractiveViewer),
     );
@@ -269,7 +262,6 @@ void main() {
       expect(visible.contains(at), isTrue, reason: '$id 在可见区外：$at / $visible');
     }
 
-    // 再点一次：路径结束，回到原来的局部细则图
     await tester.tap(find.text('找卡点').first);
     await h.settle(30);
     expect(find.byType(SkillMap), findsOneWidget);
@@ -310,20 +302,19 @@ void main() {
     await clearGraphSelection(h);
     await tester.tap(find.text('找卡点'));
     await h.settle(30);
-    await tester.tap(find.text('展开细则')); // 手动切回展开细则：路径结束
+    await tester.tap(find.text('展开细则'));
     await h.settle(30);
     expect(find.byType(SkillMap), findsOneWidget);
-    await tester.tap(find.text('展开细则')); // 再手动切到章级图
+    await tester.tap(find.text('展开细则'));
     await h.settle(30);
     expect(find.byType(GraphMap), findsOneWidget);
-    // 找卡点从选中的章追起：先关掉详情，从最近出错的卡点追
     await dismissGraphDetails(tester);
     await h.settle(30);
 
     await tester.tap(find.text('找卡点'));
     await h.settle(30);
     expect(tester.widget<GraphMap>(find.byType(GraphMap)).chain, isNotEmpty);
-    await tester.tap(find.text('找卡点')); // 关掉路径
+    await tester.tap(find.text('找卡点'));
     await h.settle(30);
     expect(find.byType(GraphMap), findsOneWidget, reason: '找卡点之前就是章级图');
     expect(find.byType(SkillMap), findsNothing);
@@ -337,7 +328,6 @@ void main() {
     h.go(AppRoutes.graph);
     await h.settle(24);
     await clearGraphSelection(h);
-    // 首次进入直接是局部细则图。
     expect(find.text('正数与负数'), findsOneWidget);
     expect(find.text('正数与负数'), findsOneWidget);
     expect(find.text('用字母表示数'), findsNothing);
@@ -345,7 +335,6 @@ void main() {
 
     await tester.tap(find.text('正数与负数'));
     await h.settle(24);
-    // 详情：说明、易错、例子、后学、所在章、按钮
     expect(find.textContaining('能用正数、负数表示具有相反意义的量'), findsOneWidget);
     expect(find.text('常见易错'), findsOneWidget);
     expect(find.textContaining('· 把 0 当成正数'), findsOneWidget);
@@ -357,7 +346,6 @@ void main() {
     expect(find.text('练这一章'), findsOneWidget);
     expect(find.text('看这一章的题'), findsOneWidget);
 
-    // 点后学的那个，详情换成它
     await tester.ensureVisible(find.text('有理数的分类').last);
     await tester.tap(find.text('有理数的分类').last);
     await h.settle(24);
@@ -421,7 +409,6 @@ void main() {
 
       final zoomed = controller.value;
       expect(zoomed.storage[0], greaterThan(fit.storage[0] * 1.02));
-      // 画布中心下面的那个点，放大后还在中心附近（弹到左上角的话差上百像素）
       final scene =
           (local - Offset(fit.storage[12], fit.storage[13])) / fit.storage[0];
       final went =
@@ -444,11 +431,9 @@ void main() {
     await tester.ensureVisible(find.text('所在章：有理数'));
     await tester.tap(find.text('所在章：有理数'));
     await h.settle(24);
-    // 章级详情：状态说明和这一章的细则列表
     expect(find.text('为什么'), findsOneWidget);
     expect(find.text('本章的知识点（7）'), findsOneWidget);
 
-    // 选中一个细则之后关掉展开：改成选中它所在的章（详情里的细则列表里也有同名的，点地图上的那个）
     await tester.tap(find.text('正数与负数').first);
     await h.settle(24);
     await tester.tap(find.text('展开细则'));
@@ -467,7 +452,6 @@ void main() {
     await h.settle(24);
     await clearGraphSelection(h);
 
-    // 列表里：章级知识点的标题行 + 它下面的细则
     expect(find.textContaining('有理数 · 第一章'), findsOneWidget);
     expect(find.text('正数与负数'), findsOneWidget);
     expect(find.textContaining('能用正数、负数表示'), findsOneWidget);

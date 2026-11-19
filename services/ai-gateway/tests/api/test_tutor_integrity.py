@@ -17,7 +17,6 @@ from ..tutor_kit import SHIRT, body, decision, gateway, plan
 from .helpers import blocks, client_for, completed
 from .test_tutor_agent import agent_of, decide_requests, send, start
 
-# 不命中真实题库，让独立求解是否可用完全由本用例控制。
 PROBLEM = {**SHIRT, "id": "integrity-discount", "stem": SHIRT["stem"] + "（请用元作答）"}
 ENTRY = {"kind": "number", "value": "102.4", "reportedCorrect": False}
 
@@ -56,7 +55,6 @@ async def test_unreviewed_probe_cannot_confirm_or_exclude_diagnosis(settings):
     assert [n["status"] for n in agent.diagnosis] == ["suspected"]
     assert agent.diagnosis_admissions[-1]["reason"] == "reviewed_probe_required"
     assert completed(done)["outcome"]["solved"]
-    # 模型的 ruled_out 没被接纳；结果按练习入口的客观错答（102.4 命中 m1）归因，不是确认
     assert completed(done)["outcome"]["diagnosis"] == "把八折用在了售价上，用 128×0.8 去算标价"
     assert agent.current_diagnosis()[0]["status"] == "suspected"
 
@@ -155,9 +153,6 @@ async def test_new_question_requires_independent_arithmetic(settings, value, acc
         assert "conflict" in agent.decisions[0]["reason"]
 
 
-# 2026-11-03～04 网关存档里，被“新问题只认四则运算”拦下的 7 个真实提议
-# （docs/reviews/2026-11-05-agent-harness-official/）。前 5 个答案键是对的；后 2 个跟着那道题备课里
-# 错误的答案键一起错了。放行后都只是未核验的教学参考：判定不进客观错答，反馈不断言对错。
 ARCHIVED_PROPOSALS = [
     {
         "phase": "solve",
@@ -279,7 +274,6 @@ async def test_answers_to_an_unverified_new_question_never_assert_or_count_objec
         await start(client, body(problem=PROBLEM))
         wrong = await send(client, {"type": "number", "value": "-2"})
         right = await send(client, {"type": "number", "value": "2"})
-    # 不标对错（不响对错的声音），也没有程序写的固定话：Agent 这里没写回应，只摆出下一问
     for events in (wrong, right):
         assert [b["type"] for b in blocks(events)] == ["question"]
     agent = agent_of(app)
@@ -338,7 +332,6 @@ async def test_cancelled_hint_survives_recovery_and_committed_replay(settings):
     assert snapshot["ledger"]["hints_used"] == 1
     assert len(snapshot["help_history"]["blocks"]) == 1
     assert snapshot["evidence"] == [] and snapshot["ledger"]["current"] == "final"
-    # 新服务/Agent 从同一隔离 SQLite 接管；不借用旧对象里的暴露记录。
     recovered, model, _ = gateway(settings)
     async with client_for(recovered) as client:
         done = await send(client, {"type": "number", "value": "160"}, event_id="answer")
@@ -455,8 +448,6 @@ async def test_variant_does_not_inherit_original_answer_trust(settings):
 async def test_cancelled_corrective_feedback_is_help_without_unlocking_hint_ladder(settings):
     from aigateway.protocol.tutor import ChoiceInput
 
-    # 独立可核验的小问保留原有“帮助已可能送达”的取消边界。2026-11-05 起纠错的话不再是反馈卡片：
-    # Agent 没写回应时补上的备课反馈是一段老师的话（文字块），同样按帮助记账。
     lesson = plan(variant=None)
     lesson["steps"][0].update(
         question="计算 2+3 的值。",
@@ -618,7 +609,7 @@ async def test_hint_projection_uses_reply_time_and_old_checkpoints_can_recover(
     checkpoint = agent.snapshot()
     assert result["hint"]["unlockAfterSeconds"] == 1
     clock.advance(1)
-    assert agent.hint_state.available  # 时钟越过解锁边界，不应误拒刚产出的合法回复。
+    assert agent.hint_state.available
     assert agent.verify(result, checkpoint, False)
     result["hint"]["available"] = True
     assert not agent.verify(result, checkpoint, False)

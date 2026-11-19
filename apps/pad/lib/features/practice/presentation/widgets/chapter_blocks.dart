@@ -9,9 +9,6 @@ import '../../../../shared/domain/enums.dart';
 import '../../../../shared/domain/knowledge_point.dart';
 import '../../../learning/learning.dart';
 
-/// 年级胶囊（这一科有的年级，数学是七 / 八 / 九年级）：「按章节」用它切年级。
-/// expanded 及以上放在顶带右边（竖向让给块），更窄的窗口放在舞台上面一行（[ChapterBlocks.showGradePills]）。
-/// 只有一个年级的科目（化学）不放。
 class ChapterGradePills extends StatelessWidget {
   const ChapterGradePills({
     super.key,
@@ -42,8 +39,6 @@ class ChapterGradePills extends StatelessWidget {
   }
 }
 
-/// 「按教材目录」胶囊：进入按教材的册、章、节找知识点的页面（功能区，`/practice/textbook`）。
-/// 放在年级胶囊旁边：expanded 及以上在顶带里，更窄的窗口和年级胶囊同一行。
 class TextbookPill extends StatelessWidget {
   const TextbookPill({super.key});
 
@@ -58,9 +53,6 @@ class TextbookPill extends StatelessWidget {
   }
 }
 
-/// 「按章节」：当前科目、当前年级的每一章（别的科目是单元）都是一个块（掌握度环 + 章名 + 状态）；点进去是
-/// 这一章的练习和细则。一屏装得下（数学七年级 12 章；最多的是英语七年级 18 个单元），不滚动。
-/// 年级由练习页管（切页签再回来还在）。
 class ChapterBlocks extends ConsumerWidget {
   const ChapterBlocks({
     super.key,
@@ -73,10 +65,8 @@ class ChapterBlocks extends ConsumerWidget {
   final Grade grade;
   final ValueChanged<Grade> onGradeChanged;
 
-  /// 当前科目有的年级（年级胶囊列这些）。
   final List<Grade> grades;
 
-  /// 年级胶囊和「按教材目录」要不要在舞台上面单独放一行（窗口窄于 expanded）；否则它们在顶带里，这里不放。
   final bool showGradePills;
 
   @override
@@ -166,8 +156,6 @@ class _ChapterBlock extends StatelessWidget {
         final subStyle = context.textStyles.bodyMedium?.copyWith(
           color: HubPalette.onHubSecondary,
         );
-        // 按块的高度取舍，放不下的先去章号、再去环，不会溢出（文字占多高是量出来的，不是估的）：
-        // 环 + 章名放得下才放环；再放得下一行小字才放章号
         final nameHeight = _textHeight(
           context,
           point.name,
@@ -193,7 +181,6 @@ class _ChapterBlock extends StatelessWidget {
                     value: mastery,
                     emptyLabel: l10n.kpStatusNotStarted,
                   ),
-                // 状态胶囊拿环以外的全部宽度、靠右（没有环时靠左），不会被截成"有…"
                 Expanded(
                   child: Align(
                     alignment: ring
@@ -227,7 +214,6 @@ class _ChapterBlock extends StatelessWidget {
     );
   }
 
-  /// 一段文字在 [maxWidth] 宽里排成最多 [maxLines] 行有多高（样式和字号缩放与下面的 `Text` 一致）。
   static double _textHeight(
     BuildContext context,
     String text,

@@ -1,5 +1,3 @@
-// 中枢状态 → 界面看的 BoardView 和本节报告（纯读取）。
-// 名字在这里才由名册换算出来，只在本机进程之间传（ADR-7）。
 import type { Answer, AnswerKey } from '@aiclass/classroom-protocol';
 import QRCode from 'qrcode';
 import type { BoardView, ItemView, LessonReport, StudentTile } from '../../shared/board-view';
@@ -7,8 +5,8 @@ import type { StudentRef } from './core/events';
 import { answerText } from './core/judge';
 import type { ItemState, Lesson } from './core/lesson';
 import type { HubService } from './service';
+import { buildExerciseStatistics } from './exercise-statistics';
 
-/** 本节平板亮屏的提醒线（D 第 3 节：电子产品教学原则上不超过总时长 30%，45 分钟的 30% = 13.5 分钟）。 */
 export const SCREEN_LIMIT_MS = 13.5 * 60 * 1000;
 const DISTRIBUTION_ROWS = 6;
 
@@ -87,7 +85,7 @@ function distributionOf(item: ItemState): ItemView['distribution'] {
     const key = answerText(submission.answer) ?? answerLabel(submission.answer);
     const entry = counts.get(key) ?? { label: answerLabel(submission.answer), count: 0, correct: null };
     entry.count += 1;
-    if (item.status === 'revealed') {
+    if (item.status === 'revealed' && item.evidence === 'objective') {
       const verdict = item.verdicts?.get(ref);
       if (verdict !== undefined && verdict !== null) entry.correct = verdict;
     }
@@ -103,11 +101,13 @@ function distributionOf(item: ItemState): ItemView['distribution'] {
 
 function itemView(item: ItemState, lesson: Lesson, label: (ref: StudentRef) => string): ItemView {
   const verdicts = item.verdicts;
-  const joined = [...lesson.students.keys()];
+  const joined = [...lesson.students.values()]
+    .filter((student) => item.submissions.has(student.ref) || student.joinedAt <= (item.closedAt ?? Infinity))
+    .map((student) => student.ref);
   let right = 0;
   let wrong = 0;
   for (const ref of joined) {
-    const verdict = verdicts?.get(ref);
+    const verdict = item.evidence === 'objective' ? verdicts?.get(ref) : null;
     if (verdict === true) right += 1;
     else if (verdict === false) wrong += 1;
   }
@@ -126,15 +126,19 @@ function itemView(item: ItemState, lesson: Lesson, label: (ref: StudentRef) => s
     timerEndsAt: item.timerEndsAt ?? null,
     submitted: item.submissions.size,
     late: [...item.submissions.values()].filter((submission) => submission.lateAfterClose).length,
+    excludedLate:
+      item.status === 'revealed'
+        ? item.excludedLate.size
+        : [...item.submissions.values()].filter((submission) => submission.lateAfterClose).length,
     distribution: distributionOf(item),
-    result: item.status === 'revealed' ? { right, wrong, ungraded: joined.length - right - wrong } : null,
+    result: item.status === 'revealed' ? { right, wrong, ungraded: item.submissions.size - right - wrong } : null,
     evidence: item.evidence ?? null,
     key: { label: keyLabel(item.key), status: item.key.keyStatus },
     corrections: item.corrections,
     aiGenerated: item.item.aiGenerated,
     privateLists: {
       missing: joined.filter((ref) => !item.submissions.has(ref)).map(label),
-      wrong: joined.filter((ref) => verdicts?.get(ref) === false).map(label),
+      wrong: joined.filter((ref) => item.evidence === 'objective' && verdicts?.get(ref) === false).map(label),
       late: [...item.submissions.entries()]
         .filter(([, submission]) => submission.lateAfterClose)
         .map(([ref]) => ({ ref, label: label(ref) })),
@@ -156,6 +160,8 @@ export function buildBoardView(
     gateway,
     hub: { port: hub.port, addresses: hub.addresses(), fingerprint: hub.fingerprint },
     roster: {
+      ...(hub.classStore.roster.school === undefined ? {} : { school: hub.classStore.roster.school }),
+      ...(hub.classStore.roster.grade === undefined ? {} : { grade: hub.classStore.roster.grade }),
       className: roster.className,
       students: roster.students.map((student) => ({
         ...student,
@@ -205,6 +211,7 @@ export function buildBoardView(
   return {
     ...base,
     lesson: {
+      statisticsRevision: lesson.statisticsRevision,
       lessonId: lesson.lessonId,
       title: lesson.title ?? null,
       startedAt: lesson.startedAt,
@@ -259,11 +266,12 @@ export function buildBoardView(
   };
 }
 
-/** 本节报告：每题正确率、未交，学生 × 知识点热力图（D 的 US-7）。 */
 export function buildReport(hub: HubService): LessonReport | null {
   const lesson = hub.lesson;
   if (lesson === undefined) return null;
-  const graded = [...lesson.items.values()].filter((item) => item.status === 'revealed');
+  const graded = [...lesson.items.values()].filter(
+    (item) => item.status === 'revealed' && item.evidence === 'objective',
+  );
   const kps = [...new Set(graded.flatMap((item) => item.item.kp))].sort();
   const students = [...lesson.students.values()].sort((a, b) => Number(a.seat) - Number(b.seat));
   const kpTotals = new Map<string, [number, number]>();
@@ -290,6 +298,7 @@ export function buildReport(hub: HubService): LessonReport | null {
     .map(([kp, [right, total]]) => ({ kp, rate: right / total }))
     .sort((a, b) => a.rate - b.rate)[0];
   return {
+    exercises: buildExerciseStatistics(lesson, hub.classStore.roster.students),
     title: lesson.title ?? null,
     startedAt: lesson.startedAt,
     endedAt: lesson.endedAt ?? null,
@@ -299,7 +308,7 @@ export function buildReport(hub: HubService): LessonReport | null {
       .map((item) => {
         let right = 0;
         let wrong = 0;
-        for (const verdict of item.verdicts?.values() ?? []) {
+        for (const verdict of item.evidence === 'objective' ? (item.verdicts?.values() ?? []) : []) {
           if (verdict === true) right += 1;
           else if (verdict === false) wrong += 1;
         }

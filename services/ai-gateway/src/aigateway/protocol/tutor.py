@@ -23,8 +23,6 @@ from .base import (
 from .blocks import TutorBlock
 from .problem import Problem
 
-# ---------------------------------------------------------------- 学生输入
-
 
 class TextInput(Wire):
     type: Literal["text"] = "text"
@@ -57,8 +55,6 @@ StudentInput = Annotated[
     Field(discriminator="type"),
 ]
 STUDENT_INPUT = TypeAdapter(StudentInput)
-
-# ---------------------------------------------------------------- 讲题状态
 
 
 class InputChoice(Wire):
@@ -99,13 +95,8 @@ class SessionOutcome(Wire):
     method_points: list[str] = []
     knowledge_point_ids: list[str] = []
     suggested_error_cause: ErrorCause | None = None
-    # 讲题里确认的具体误解（一句话，例如“把绝对值最小当成数最小”）；只有答错过或看过 L3 以上提示时才有
     diagnosis: str | None = None
-    # 这条误解落在哪个细分知识点上（skill_graph.json 的 id，收尾时模型从本题所属知识点下的细则里选、程序核对）；
-    # 客户端用它推一组针对这个误解的题（ai-protocol.md 4.7）
     focus_skill: str | None = None
-    # 讲完时学生看到的那段收尾的话（tutor.wrapup 写的、过了检查的那两三句）：只有解出原题、收尾不是降级时才有，
-    # 客户端随错题存下、揭开答案后展示（ai-protocol.md 4.7）；变式结果不带
     recap: str | None = None
     evidence_eligible: bool = True
     independence_eligible: bool = False
@@ -131,7 +122,6 @@ class KnowledgeState(Wire):
     knowledge_point_id: str
     mastery: float = Field(ge=0, le=1)
     evidence_count: float = Field(ge=0)
-    # 客户端算的状态（答疑的学情快照带它，讲题不带；ai-protocol.md 4.12）
     status: KpStatus | None = None
 
 
@@ -159,9 +149,6 @@ class TutorContext(Wire):
     recent_error_causes: list[ErrorCause] = Field(default_factory=list, max_length=5)
 
 
-# ---------------------------------------------------------------- 请求体
-
-
 class StartSessionRequest(Wire):
     session_id: str
     problem: Problem
@@ -179,9 +166,6 @@ class RestoreSessionRequest(Wire):
     context: TutorContext = TutorContext()
     history: list[StudentInput] = []
     conversation: list[ConversationMessage] = Field(default_factory=list, max_length=12)
-
-
-# ---------------------------------------------------------------- SSE 事件
 
 
 class TurnStarted(Wire):

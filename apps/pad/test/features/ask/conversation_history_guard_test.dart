@@ -1,6 +1,3 @@
-// 历史续聊的边界（docs/product/features/conversation-history.md）：
-// 不能证明属于当前服务的记录只读、对话页常驻 AI 标识、原题选项跟着公开材料走、
-// 等 restore 时清除学习数据后不再外发、首轮被打断仍从开场重试、停止后紧接着发送要等停止请求返回。
 import 'dart:async';
 
 import 'package:aiclass_pad/app/router/app_routes.dart';
@@ -24,7 +21,6 @@ import 'package:sembast/sembast.dart' hide Finder;
 
 import '../../support/app_harness.dart';
 
-/// 记录每一次对服务的调用；可以卡住 restore / 取消，也可以让第一轮一直不结束。
 class _Ask extends MockAskRepository {
   int starts = 0, restores = 0, sends = 0;
   AskContext? startedContext;
@@ -100,7 +96,6 @@ TutorTurn _answer(String id, String text) => TutorTurn(
   blocks: [TutorBlock.text(id: '$id-b', markdown: text)],
 );
 
-/// 存一条答疑记录。[unbound] 为真时没有服务归属；否则 [binding] 缺省为当前服务。
 Future<void> _seed(
   AppHarness h,
   String id, {
@@ -163,7 +158,6 @@ Future<AppHarness> _start(WidgetTester tester, _Ask ask) async {
   return h;
 }
 
-/// 只读：没有输入框、有说明、AI 标识还在、什么都没有发给服务。
 void _expectReadOnly(WidgetTester tester, _Ask ask, String id) {
   expect(find.byType(EditableText), findsNothing, reason: '输入框不该出现');
   expect(find.byKey(ValueKey('read-only-$id')), findsOneWidget);
@@ -447,7 +441,6 @@ void main() {
   });
 
   group('停止后紧接着发送', () {
-    // 第一轮的回复一直没结束，停止请求也卡着；再发第二问。
     Future<void> firstQuestionPending(
       AppHarness h,
       WidgetTester tester,

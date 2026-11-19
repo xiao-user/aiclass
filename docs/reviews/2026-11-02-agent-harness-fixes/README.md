@@ -65,4 +65,4 @@ PYTHONPATH=src:. .venv/bin/python -m pytest ../../docs/reviews/2026-11-02-agent-
 
 ## 后续部署（2026-11-02）
 
-编码阶段之后的后端启动、客户端验收、构建及 iPad 安装状态见 [部署记录](deployment.md) 与 [机器可读状态](deployment-state.json)。当前后端已启动；iPad 构建 3 已通过 Wi-Fi 覆盖安装并核对版本，启动被设备签名/信任检查拒绝，待设备端信任或验证后重试。此前实施验证记录保持原样。
+编码阶段之后的后端启动、客户端验收、构建及 iPad 安装状态见[部署状态](deployment-state.json)。当前后端已启动；iPad 构建 3 已通过 Wi-Fi 覆盖安装并核对版本，启动被设备签名/信任检查拒绝，待设备端信任或验证后重试。此前实施验证记录保持原样。

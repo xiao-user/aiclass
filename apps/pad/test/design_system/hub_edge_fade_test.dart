@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'design_harness.dart';
 
-/// `HubEdgeFade`：某几条边往里渐隐，提示这个方向还有内容可以拖。用实际像素的透明度检查。
 void main() {
   final boundaryKey = GlobalKey();
   const side = 200.0;
@@ -24,7 +23,6 @@ void main() {
         ),
       );
 
-  /// 每个像素的透明度（0～255）。
   Future<int Function(int x, int y)> alphas(WidgetTester tester) async {
     final bytes = await tester.runAsync(() async {
       final boundary =
@@ -111,7 +109,6 @@ void main() {
     expect(identical(key.currentContext, element), isTrue);
   });
 
-  /// 当前画面的合成层里有几层遮罩（离屏的 saveLayer）。
   int maskLayers(WidgetTester tester) {
     var count = 0;
     void visit(Layer layer) {
@@ -163,7 +160,6 @@ void main() {
     );
     await tester.pump();
     final before = paints;
-    // 同样的边再来很多次（拖动的每一帧都会重建一次 HubEdgeFade）
     for (var i = 0; i < 10; i++) {
       await render(
         tester,

@@ -1,5 +1,3 @@
-/// 学情（掌握度）模块的公开接口：知识图谱、掌握度模型、作答记录。
-/// 其他功能只能通过这个文件使用学情模块。
 library;
 
 export 'data/learning_providers.dart';

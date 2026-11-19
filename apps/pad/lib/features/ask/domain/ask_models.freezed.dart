@@ -16,9 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AskContext {
 
- Grade get grade; TextbookEdition get textbook;/// 有作答证据的章级知识点，最多 31 个。
- List<AskKnowledgeState> get knowledgeStates;/// 错题本里每个章级知识点还没掌握的错题，最多 31 个。
- List<AskMistakeSummary> get mistakes; AskSelection? get selection; List<TutorConversationMessage> get conversation; String get material;
+ Grade get grade; TextbookEdition get textbook; List<AskKnowledgeState> get knowledgeStates; List<AskMistakeSummary> get mistakes; AskSelection? get selection; List<TutorConversationMessage> get conversation; String get material;
 /// Create a copy of AskContext
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -240,18 +238,14 @@ class _AskContext implements AskContext {
 
 @override final  Grade grade;
 @override final  TextbookEdition textbook;
-/// 有作答证据的章级知识点，最多 31 个。
  final  List<AskKnowledgeState> _knowledgeStates;
-/// 有作答证据的章级知识点，最多 31 个。
 @override@JsonKey() List<AskKnowledgeState> get knowledgeStates {
   if (_knowledgeStates is EqualUnmodifiableListView) return _knowledgeStates;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_knowledgeStates);
 }
 
-/// 错题本里每个章级知识点还没掌握的错题，最多 31 个。
  final  List<AskMistakeSummary> _mistakes;
-/// 错题本里每个章级知识点还没掌握的错题，最多 31 个。
 @override@JsonKey() List<AskMistakeSummary> get mistakes {
   if (_mistakes is EqualUnmodifiableListView) return _mistakes;
   // ignore: implicit_dynamic_type
@@ -628,8 +622,7 @@ as String,
 /// @nodoc
 mixin _$AskKnowledgeState {
 
- String get knowledgePointId; double get mastery; double get evidenceCount;/// 客户端算的状态（和图谱的颜色一致），写成协议里的 snake_case：learning、due_review……
- String? get status;
+ String get knowledgePointId; double get mastery; double get evidenceCount; String? get status;
 /// Create a copy of AskKnowledgeState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -837,7 +830,6 @@ class _AskKnowledgeState implements AskKnowledgeState {
 @override final  String knowledgePointId;
 @override final  double mastery;
 @override final  double evidenceCount;
-/// 客户端算的状态（和图谱的颜色一致），写成协议里的 snake_case：learning、due_review……
 @override final  String? status;
 
 /// Create a copy of AskKnowledgeState
@@ -909,8 +901,7 @@ as String?,
 /// @nodoc
 mixin _$AskMistakeSummary {
 
- String get knowledgePointId; int get count;/// 错因 → 道数（键是 ErrorCause 的名字）。
- Map<String, int> get causes;
+ String get knowledgePointId; int get count; Map<String, int> get causes;
 /// Create a copy of AskMistakeSummary
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1116,9 +1107,7 @@ class _AskMistakeSummary implements AskMistakeSummary {
 
 @override final  String knowledgePointId;
 @override final  int count;
-/// 错因 → 道数（键是 ErrorCause 的名字）。
  final  Map<String, int> _causes;
-/// 错因 → 道数（键是 ErrorCause 的名字）。
 @override@JsonKey() Map<String, int> get causes {
   if (_causes is EqualUnmodifiableMapView) return _causes;
   // ignore: implicit_dynamic_type

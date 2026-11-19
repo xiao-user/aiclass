@@ -294,7 +294,6 @@ class _MistakeAnalysisPanelState extends State<_MistakeAnalysisPanel> {
                           ),
                         ),
                       ),
-                      // Figma 的目录分隔资产，保持原 SVG 根尺寸，以旋转方式竖排。
                       SizedBox(
                         width: AppSizes.borderThin,
                         child: ClipRect(
@@ -365,7 +364,6 @@ class _MistakeAnalysisPanelState extends State<_MistakeAnalysisPanel> {
   Widget _answer() {
     final entry = widget.entry;
     if (entry.finalAnswer?.trim().isNotEmpty != true) {
-      // 空态里直接给出路：重做讲完才会补上答案和方法（和「编辑」菜单里的是同一个动作）
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -374,7 +372,6 @@ class _MistakeAnalysisPanelState extends State<_MistakeAnalysisPanel> {
             message: context.l10n.mistakesNoAnswerYet,
           ),
           const SizedBox(height: AppSpacing.m),
-          // 白底的解析面板上，默认的白色胶囊会隐形，这里是这一步唯一该点的按钮，用主色
           AppMistakeButton(
             label: context.l10n.mistakesRedo,
             primary: true,

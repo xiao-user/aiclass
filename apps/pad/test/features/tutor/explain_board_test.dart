@@ -480,7 +480,6 @@ void main() {
     });
 
     test('字数按 Unicode 码点算，不是 UTF-16 长度', () {
-      // 😀 一个码点、两个 UTF-16 单元：话一共 3 个码点
       final block = beat('😀你好', [write('l1', 'a', at: 99)]);
       expect(ExplainBoard.timeline(block).single.at, 3);
     });
@@ -500,12 +499,8 @@ void main() {
   });
 
   group('题目上的标注（mark，explain.md「题目协同标注」）', () {
-    BoardAct quote(String text, {int at = 0, String? option}) => BoardAct(
-      act: BoardActKind.mark,
-      quote: text,
-      option: option,
-      at: at,
-    );
+    BoardAct quote(String text, {int at = 0, String? option}) =>
+        BoardAct(act: BoardActKind.mark, quote: text, option: option, at: at);
     final beats = [
       BeatBlock(
         id: 'b1',
@@ -513,13 +508,16 @@ void main() {
         acts: [
           quote('进价为 80 元'),
           quote('按标价的八折出售', at: 8),
-          quote('进价为 80 元', at: 9), // 同一处标两次只算一处
+          quote('进价为 80 元', at: 9),
         ],
       ),
       BeatBlock(
         id: 'b2',
         say: '先设标价。',
-        acts: [card('c1', title: '设未知数'), write('l1', r'设标价是 $x$ 元', at: 2)],
+        acts: [
+          card('c1', title: '设未知数'),
+          write('l1', r'设标价是 $x$ 元', at: 2),
+        ],
       ),
       BeatBlock(
         id: 'b3',

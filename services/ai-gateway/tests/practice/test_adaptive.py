@@ -62,13 +62,9 @@ def ask(p: AdaptivePolicy, *, theta: float | None = None, recent=(), grade="grad
     return p.next(NextQuery(grade=grade, kp="m7a-eq", skill=SKILL, skills=skills, **fields))
 
 
-# ---------------------------------------------------------------- 开不开逐题模式
-
-
 def test_a_skill_needs_ten_groups_of_problems():
     assert ask(policy(bank(MIN_GROUPS))).action == "item"
     assert ask(policy(bank(MIN_GROUPS - 1))).action == "unsupported"
-    # 只换了数字的题算一组：14 道题只有 5 组就不够
     items = bank(14)
     assert (
         ask(policy(items, {it.id: f"g{i % 5}" for i, it in enumerate(items)})).action
@@ -86,17 +82,14 @@ def test_unknown_skills_and_skills_of_another_chapter_are_unsupported():
 
 def test_problems_above_the_grade_do_not_count_and_are_never_served():
     items = bank(12)
-    hard = [replace(it, required=2) for it in items[:4]]  # 解答要九年级的知识
+    hard = [replace(it, required=2) for it in items[:4]]
     p = policy(hard + items[4:])
-    assert ask(p).action == "unsupported"  # 七年级只剩 8 组
-    assert ask(p, grade="grade9").action == "item"  # 九年级学生练七年级的章：都能出
+    assert ask(p).action == "unsupported"
+    assert ask(p, grade="grade9").action == "item"
     p = policy(hard + bank(14)[4:] + [item(20 + i) for i in range(4)])
     for _ in range(30):
         decision = ask(p, seed=_)
         assert decision.candidate is None or decision.candidate.item.required <= 0
-
-
-# ---------------------------------------------------------------- 选题
 
 
 def test_it_picks_a_problem_in_the_band_closest_to_the_target_and_prefers_non_choice():
@@ -108,12 +101,10 @@ def test_it_picks_a_problem_in_the_band_closest_to_the_target_and_prefers_non_ch
     assert low <= c.p <= high
     assert c.p == pytest.approx(elo.predict(0.4, c.b, c.item.type))
     assert 0 < decision.probability <= 1
-    # 被抽中的在前 3 名里，前 3 名按分数排
     ranked = decision.ranked
     assert c in ranked[:3] and [score(x) for x in ranked] == sorted(
         map(score, ranked), reverse=True
     )
-    # 同样的预计答对率，填空题比选择题分高
     fill, choice = item(0, kind="fill"), item(1, kind="choice")
     assert score(Candidate(fill, 0.7, 0.0, 0.0)) > score(Candidate(choice, 0.7, 0.0, 0.0))
 
@@ -129,7 +120,7 @@ def test_the_same_request_gives_the_same_problem_and_a_new_seed_can_differ():
 def test_seen_problems_and_their_group_are_never_served_again():
     items = bank(14)
     groups = {it.id: f"g-{it.id}" for it in items}
-    groups["q13"] = groups["q1"]  # q13 和 q1 只差数字
+    groups["q13"] = groups["q1"]
     p = policy(items, groups)
     for seed in range(50):
         decision = ask(p, theta=0.4, seen=frozenset({"q1", "q4"}), done=("q4",), seed=seed)
@@ -175,7 +166,6 @@ def test_mastery_and_spinning_stop_the_set():
     wrong = Observation(False, True, 1.0)
     spinning = ask(policy(bank()), theta=0.0, recent=[wrong] * 10)
     assert spinning.action == "stop" and spinning.stop == "spinning"
-    # 3 天以前的不算：过几天再来又能练
     old = Observation(False, True, 5.0)
     assert ask(policy(bank()), theta=0.0, recent=[old] * 10).action == "item"
 
@@ -194,32 +184,29 @@ def test_a_problem_with_several_skills_is_predicted_from_their_average():
 
 def test_skills_without_state_start_from_the_grade_prior():
     p = policy(bank())
-    decision = ask(p)  # 七年级学生、七年级的细则：−0.4
+    decision = ask(p)
     assert decision.candidate.theta == pytest.approx(elo.prior(0, 0))
-    decision = ask(p, grade="grade9")  # 九年级学生练七年级的细则：0.8
+    decision = ask(p, grade="grade9")
     assert decision.candidate.theta == pytest.approx(elo.prior(2, 0))
 
 
 def test_calibrated_difficulty_changes_the_prediction():
     items = bank(12)
     p = policy(items)
-    for _ in range(30):  # q0 谁做都错：越来越难
+    for _ in range(30):
         p.difficulty.update("q0", 1, "fill", correct=False, theta=0.4)
     assert p.difficulty.b("q0", 1) > elo.BAND[1]
     decision = ask(p, theta=0.4, seen=frozenset(f"q{i}" for i in range(1, 12)))
     assert decision.stop == "too_hard"
 
 
-# ---------------------------------------------------------------- 分组、校准
-
-
 def test_group_key_puts_number_swaps_and_duplicates_together_but_keeps_options_apart():
     assert group_key("解方程 2x + 3 = 11") == group_key("解方程 5x+7=12")
-    assert group_key("解方程：2x + 3 = 11") == group_key("解方程 2x + 3 = 11")  # 标点、空白不算
+    assert group_key("解方程：2x + 3 = 11") == group_key("解方程 2x + 3 = 11")
     assert group_key("下列计算正确的是", ["a²·a³=a⁵", "a+a=a²"]) != group_key(
         "下列计算正确的是", ["(a²)³=a⁶", "a÷a=0"]
     )
-    assert group_key("ｘ＋１") == group_key("x+2")  # 全角半角一样
+    assert group_key("ｘ＋１") == group_key("x+2")
 
 
 def test_calibration_moves_difficulty_the_right_way_and_replays_to_the_same_values():
@@ -232,8 +219,8 @@ def test_calibration_moves_difficulty_the_right_way_and_replays_to_the_same_valu
         theta = round(rng.uniform(-2, 2), 4)
         live.update(item_id, 2, "fill", correct=correct, theta=theta)
         rows.append({"id": item_id, "correct": correct, "theta": theta, "cal": True})
-    rows.append({"id": "q1", "correct": True, "theta": 0.5})  # 没有 cal 的行不算
-    rows.append({"id": "gone", "correct": True, "theta": 0.5, "cal": True})  # 题已经不在了
+    rows.append({"id": "q1", "correct": True, "theta": 0.5})
+    rows.append({"id": "gone", "correct": True, "theta": 0.5, "cal": True})
     replayed = ItemDifficulty()
     assert replayed.replay(rows, lambda i: None if i == "gone" else (2, "fill")) == 200
     for i in range(7):
@@ -241,9 +228,6 @@ def test_calibration_moves_difficulty_the_right_way_and_replays_to_the_same_valu
     easy = ItemDifficulty()
     easy.update("x", 2, "fill", correct=True, theta=0.0)
     assert easy.b("x", 2) < 0 < ItemDifficulty().b("y", 3)
-
-
-# ---------------------------------------------------------------- 性质：随机练一万次
 
 
 def test_random_practice_never_repeats_never_serves_outside_the_band_and_stays_bounded():

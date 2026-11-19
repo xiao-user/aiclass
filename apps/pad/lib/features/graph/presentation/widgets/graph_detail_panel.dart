@@ -12,8 +12,6 @@ import '../graph_labels.dart';
 import 'graph_mastery_overview.dart';
 import 'skill_section.dart';
 
-/// 一个知识点的详情：状态和原因、最近 5 次、前置和后续、本章的细分知识点、「练这个」。
-/// 横屏在右侧，竖屏在底部面板里。
 class GraphDetailPanel extends ConsumerWidget {
   const GraphDetailPanel({
     super.key,
@@ -27,7 +25,6 @@ class GraphDetailPanel extends ConsumerWidget {
   final LearningSnapshot? snapshot;
   final ValueChanged<String> onSelect;
 
-  /// true：统计固定，蓝色内容与按钮一起滚动；false：由外层底部面板承载滚动。
   final bool bounded;
 
   @override
@@ -42,7 +39,6 @@ class GraphDetailPanel extends ConsumerWidget {
     final successors = graph?.successors(point.id) ?? const <String>[];
     final recent = snap?.mastery[point.id]?.recent ?? const <bool>[];
 
-    // 前置里最弱的那个标"先补这个"
     final prerequisites = graph?.prerequisites(point.id) ?? const <String>[];
 
     final details = Column(
@@ -147,7 +143,6 @@ class GraphDetailPanel extends ConsumerWidget {
   }
 }
 
-/// 最近一次作答的对错小点：对是绿的，错是珊瑚橙的（颜色之外位置也有顺序：最新的在右边）。
 class _Dot extends StatelessWidget {
   const _Dot({required this.right});
 

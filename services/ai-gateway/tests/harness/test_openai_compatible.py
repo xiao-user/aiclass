@@ -50,7 +50,6 @@ async def test_light_tier_turns_off_thinking_on_zhipu(monkeypatch):
     )
     light = await _request_kwargs(router._tiers[Tier.light][0])
     assert light["extra_body"] == {"thinking": {"type": "disabled"}}
-    # 备课、解题要想清楚：按模型默认（开着）
     reasoning = await _request_kwargs(router._tiers[Tier.reasoning][0])
     assert "extra_body" not in reasoning
 
@@ -68,10 +67,8 @@ async def test_reasoning_effort_only_for_reasoning_tier_on_zhipu(monkeypatch):
     assert reasoning["extra_body"] == {"reasoning_effort": "low"}
     light = await _request_kwargs(router._tiers[Tier.light][0])
     assert light["extra_body"] == {"thinking": {"type": "disabled"}}
-    # 读图照着抄，不用想：关掉思考（GLM-4.6V 读一页从 38 秒变成 7 秒），推理程度不传
     vision = await _request_kwargs(router._tiers[Tier.vision][0])
     assert vision["extra_body"] == {"thinking": {"type": "disabled"}}
-    # 别的服务商没有这个参数
     deepseek = _router(
         monkeypatch,
         "deepseek",
@@ -82,7 +79,6 @@ async def test_reasoning_effort_only_for_reasoning_tier_on_zhipu(monkeypatch):
 
 
 async def test_models_that_always_think_get_the_lowest_effort(monkeypatch):
-    # GLM-5.3 系列关不掉思考，传 thinking.type=disabled 会报错：改为推理程度最低
     router = _router(
         monkeypatch,
         "zhipu",
@@ -94,11 +90,9 @@ async def test_models_that_always_think_get_the_lowest_effort(monkeypatch):
     flash, flashx, glm52 = [await _request_kwargs(m) for m in router._tiers[Tier.light]]
     assert flash["extra_body"] == {"reasoning_effort": "low"}
     assert flashx["extra_body"] == {"reasoning_effort": "low"}
-    # GLM-5.2 关得掉，照常关
     assert glm52["extra_body"] == {"thinking": {"type": "disabled"}}
     vision = await _request_kwargs(router._tiers[Tier.vision][0])
     assert vision["extra_body"] == {"reasoning_effort": "low"}
-    # reasoning 档按配置
     reasoning = await _request_kwargs(router._tiers[Tier.reasoning][0])
     assert reasoning["extra_body"] == {"reasoning_effort": "high"}
 
@@ -107,7 +101,6 @@ async def test_each_provider_has_its_own_switch(monkeypatch):
     dashscope = _router(monkeypatch, "dashscope", model_light="dashscope:qwen-plus")
     kwargs = await _request_kwargs(dashscope._tiers[Tier.light][0])
     assert kwargs["extra_body"] == {"enable_thinking": False}
-    # 没有这个开关的服务商不传，免得请求被拒
     deepseek = _router(monkeypatch, "deepseek", model_light="deepseek:deepseek-chat")
     assert "extra_body" not in await _request_kwargs(deepseek._tiers[Tier.light][0])
 
@@ -119,7 +112,6 @@ async def test_request_effort_override_is_isolated_and_unsupported_provider_igno
     model = router._tiers[Tier.verify][0]
     request = ChatRequest([ChatMessage.user("核验一个微问题")], reasoning_effort="low")
     assert (await _request_kwargs(model, request))["extra_body"]["reasoning_effort"] == "low"
-    # 后续整题复核仍使用 high；请求去图后的备用路径也保留当前请求策略。
     assert (await _request_kwargs(model))["extra_body"]["reasoning_effort"] == "high"
     assert request.without_images("无图").reasoning_effort == "low"
     other = _router(monkeypatch, "deepseek", model_verify="deepseek:deepseek-reasoner")
@@ -173,8 +165,8 @@ async def test_usage_reports_thinking_cache_and_when_the_first_chunk_came(monkey
     chunks = await _run(
         model,
         [
-            (0.05, _chunk(thinking="先想一想")),  # 先想（不展示）
-            (0.10, _chunk(content="好")),  # 再写
+            (0.05, _chunk(thinking="先想一想")),
+            (0.10, _chunk(content="好")),
             (0.0, _chunk(finish="stop")),
             (0.0, _chunk(usage=usage, empty=True)),
         ],
@@ -182,16 +174,13 @@ async def test_usage_reports_thinking_cache_and_when_the_first_chunk_came(monkey
     assert [c.text for c in chunks if isinstance(c, TextDelta)] == ["好"]
     reported = next(c for c in chunks if isinstance(c, Usage))
     assert (reported.prompt_tokens, reported.completion_tokens) == (2900, 160)
-    # 思考 token 和缓存命中单独列出来（0 = 服务商报告了、但没命中）
     assert (reported.reasoning_tokens, reported.cached_tokens) == (120, 0)
-    # 思考片段就算"收到第一个片段"；正文片段更晚：等待里有多少是在想，靠这两个数看出来
     assert reported.first_chunk_ms is not None and reported.first_content_ms is not None
     assert reported.first_chunk_ms >= 40
     assert reported.first_content_ms - reported.first_chunk_ms >= 80
 
 
 async def test_usage_without_details_leaves_them_unknown(monkeypatch):
-    # 别的服务商（或旧接口）不报告思考 / 缓存：是 None，不是 0——"没报告"和"报告了 0"不能混
     model = _router(monkeypatch, "deepseek", model_light="deepseek:deepseek-chat")._tiers[
         Tier.light
     ][0]

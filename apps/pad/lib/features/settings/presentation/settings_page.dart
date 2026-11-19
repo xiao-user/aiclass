@@ -17,7 +17,6 @@ import '../../../shared/data/settings_providers.dart';
 import '../../../shared/domain/app_preferences.dart';
 import 'gateway_dialog.dart';
 
-/// 我的与设置（docs/product/features/settings.md）。
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
@@ -86,7 +85,6 @@ class SettingsPage extends ConsumerWidget {
                   index: 1,
                   title: l10n.settingsSoundAndPrivacy,
                   children: [
-                    // 家长在家长模式里关了音效：这里变灰，写明是谁关的
                     AppSwitchTile(
                       leading: const Icon(AppIcons.sound),
                       value: prefs.soundEnabled && parent.soundAllowed,
@@ -103,7 +101,6 @@ class SettingsPage extends ConsumerWidget {
                     ),
                     if (prefs.soundEnabled && parent.soundAllowed)
                       AppListTile(
-                        // 和上一行的标题对齐（那一行有图标）
                         leading: const SizedBox(width: AppIconSizes.m),
                         title: Text(l10n.settingsSoundVolume),
                         trailing: AppSegmented<SoundVolume>(
@@ -184,7 +181,6 @@ class _Section extends StatelessWidget {
     required this.children,
   });
 
-  /// 第几个分组：依次错开升起。
   final int index;
   final String title;
   final List<Widget> children;
@@ -216,7 +212,6 @@ class _Section extends StatelessWidget {
   }
 }
 
-/// 开发者选项：切换模拟 / 远程服务、重新填充示例数据、清空数据、查看日志。
 class _DeveloperSection extends ConsumerWidget {
   const _DeveloperSection({required this.index});
 

@@ -10,14 +10,6 @@ import 'ink_canvas.dart';
 import 'ink_controller.dart';
 import 'ink_models.dart';
 
-/// 原生低延迟手写画布（docs/tech/native-ink.md）。
-///
-/// 笔迹数据、撤销重做、橡皮命中仍然由 [InkController] 管理；这里把两边同步起来：
-/// - 原生写完一笔 → 记入控制器
-/// - 控制器里的笔迹变了（撤销、重做、橡皮、清空、载入）→ 同步到原生画布
-/// - 工具、颜色、粗细、只用笔书写 → 同步到原生画布
-///
-/// 纸张颜色和网格由 Flutter 画在原生画布下面（原生画布背景透明）。
 class NativeInkCanvas extends StatefulWidget {
   const NativeInkCanvas({
     super.key,
@@ -30,11 +22,8 @@ class NativeInkCanvas extends StatefulWidget {
   final InkController controller;
   final bool showGrid;
 
-  /// 是否在画布下面铺一层不透明的纸。false 时只画网格，底色由外面的容器给
-  /// （半透明的草稿纸弹层）；笔迹是原生视图，永远在底色和下面的内容上面。
   final bool showPaper;
 
-  /// 原生画布出错（创建失败、命令执行失败），只回调一次。使用方应改用 Flutter 版画布。
   final ValueChanged<Object>? onError;
 
   @override
@@ -45,13 +34,11 @@ class _NativeInkCanvasState extends State<NativeInkCanvas> {
   late final NativeInkController _native = NativeInkController(
     onStrokeFinished: _onStrokeFinished,
     onEraseAt: (position) => widget.controller.eraseAt(position),
-    // 与 Flutter 版一致：第一次检测到笔，自动开启"只用笔书写"
     onStylusDetected: () => widget.controller.accepts(PointerDeviceKind.stylus),
     onError: _onError,
   );
   bool _failed = false;
 
-  /// 原生画布上现有的笔迹 ID。
   final Set<String> _onCanvas = {};
   InkPalette? _palette;
   InkTool? _tool;
@@ -78,7 +65,6 @@ class _NativeInkCanvasState extends State<NativeInkCanvas> {
         _palette!.red != palette.red ||
         _palette!.paper != palette.paper;
     if (changed) {
-      // 第一次显示，或深浅色主题切换：按新配色重新下发全部笔迹
       _palette = palette;
       _pushAll();
       _syncTool(force: true);
@@ -122,7 +108,6 @@ class _NativeInkCanvasState extends State<NativeInkCanvas> {
       unawaited(_native.addStroke(_toData(added.single)));
       _onCanvas.add(added.single.id);
     } else {
-      // 撤销清空、撤销橡皮等：笔迹要回到原来的顺序，整体重新下发
       _pushAll();
     }
   }

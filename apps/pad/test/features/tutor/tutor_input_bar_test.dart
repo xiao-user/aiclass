@@ -5,8 +5,6 @@ import 'package:aiclass_pad/l10n/generated/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 讲题输入区：AI 在等什么，输入区就变成什么（docs/product/features/tutor.md）。
-/// 选项都是真题（题库里导入的）里的写法：公式、整句话、很长的式子。
 void main() {
   final sent = <(StudentInput, String)>[];
 
@@ -54,7 +52,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// 某个字母的选项块（字母徽章里的那个字）。
   Finder option(String letter) => find.widgetWithText(AppOptionTile, letter);
 
   AwaitingInput choices(List<String> texts) => AwaitingInput(
@@ -65,7 +62,6 @@ void main() {
     ],
   );
 
-  // 真题里的选项（CMM-Math，已导入题库）
   const shortOptions = [
     r'$45^{\circ}$',
     r'$40^{\circ}$',
@@ -116,7 +112,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(sent, hasLength(1));
       expect(sent.single.$1, const StudentInput.choice(key: 'b'));
-      expect(sent.single.$2, r'B. $40^{\circ}$'); // 对话里显示学生选了什么
+      expect(sent.single.$2, r'B. $40^{\circ}$');
       expect(tester.takeException(), isNull);
     });
 
@@ -240,7 +236,6 @@ void main() {
       );
       expect(find.byType(AppOptionTile), findsNothing);
       expect(find.text('元'), findsOneWidget);
-      // 单位离输入框的右边框留一格，不贴边
       final gap =
           tester.getRect(find.byType(AppTextField)).right -
           tester.getRect(find.text('元')).right;

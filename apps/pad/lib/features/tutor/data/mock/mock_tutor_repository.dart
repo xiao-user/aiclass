@@ -9,7 +9,6 @@ import '../../domain/tutor_session.dart';
 import 'mock_tutor_engine.dart';
 import 'tutor_script.dart';
 
-/// 模拟讲题服务：示例题按脚本讲解，其他题目使用通用脚本。
 class MockTutorRepository implements TutorRepository {
   MockTutorRepository({
     required this._loadDemo,
@@ -40,7 +39,6 @@ class MockTutorRepository implements TutorRepository {
     );
   }
 
-  /// 每个会话还没完整发出的一轮，以及丢弃它的方法（ai-protocol.md 4.8）。
   final Map<String, ({String turnId, void Function() discard})> _pending = {};
 
   @override
@@ -90,7 +88,6 @@ class MockTutorRepository implements TutorRepository {
       );
       return;
     }
-    // 上一轮没发完就来了新输入：上一轮不生效
     _discardPending(sessionId);
     final discard = engine.checkpoint();
     final plan = engine.plan(input);
@@ -98,7 +95,6 @@ class MockTutorRepository implements TutorRepository {
     final events = <TutorEvent>[];
     await for (final event in engine.stream(plan)) {
       events.add(event);
-      // 发出 turn_completed，这一轮才生效
       if (event is TurnCompleted &&
           _pending[sessionId]?.turnId == plan.turnId) {
         _pending.remove(sessionId);
@@ -130,7 +126,6 @@ class MockTutorRepository implements TutorRepository {
   @override
   Future<void> cancel(String sessionId) async => _discardPending(sessionId);
 
-  /// 模拟服务不需要备课：示例题有现成脚本，其他题用通用脚本。
   @override
   Future<void> prepare({
     required Problem problem,

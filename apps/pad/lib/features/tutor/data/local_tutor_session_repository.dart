@@ -10,7 +10,6 @@ import '../../../shared/ink/ink_models.dart';
 import '../domain/tutor_repositories.dart';
 import '../domain/tutor_session.dart';
 
-/// 讲题会话保存在本地 sembast。额外写入 `_startedAtMs` 字段用于排序和按时间查询。
 class LocalTutorSessionRepository implements TutorSessionRepository {
   LocalTutorSessionRepository(this._database, this._clock, {this.binding});
   final String? binding;

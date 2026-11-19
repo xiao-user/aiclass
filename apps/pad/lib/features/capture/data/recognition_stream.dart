@@ -1,6 +1,5 @@
 part of 'recognition_repositories.dart';
 
-/// 下载与 wire 读取并行，输出队列只负责保持 wire 的题序。
 Stream<RecognitionEvent> _remotePageEvents(
   RemoteRecognitionRepository repository,
   ProcessedImage image, {
@@ -25,7 +24,6 @@ Stream<RecognitionEvent> _remotePageEvents(
   }
 
   Future<void> enqueue(Future<RecognitionEvent> ready) {
-    // 立即挂错误处理，避免后题先失败时产生未处理的异步错误。
     final safe = ready.then<RecognitionEvent?>(
       (e) => e,
       onError: (Object error, StackTrace stack) {
@@ -129,7 +127,6 @@ Stream<RecognitionEvent> _remotePageEvents(
         final snapshot = assembler.apply(event);
         if (identical(previous, snapshot)) continue;
         if (event is RecognitionPage) {
-          // page 也保留 wire 顺序；下载立即开始，但完成通知等 page 发出。
           final published = enqueue(Future.value(event));
           startPage(event, published);
         } else if (event is RecognitionProblem) {

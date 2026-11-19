@@ -10,9 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/app_harness.dart';
 import '../../support/graph_controls.dart';
 
-/// 展开细则的局部图：一章的细则 + 别的章的先学（左边的「先要会」）、跳转后的「返回」、「学完之后」。
 void main() {
-  /// 练习返回图谱：局部图换到这一章（年级、学期也跟着换）。
   Future<void> focusChapter(AppHarness h, String kpId) async {
     h.container
         .read(graphReturnFocusProvider.notifier)
@@ -52,7 +50,6 @@ void main() {
   double opacityOf(WidgetTester tester, String name) =>
       nodeOpacity(tester, inMap(name));
 
-  /// 标题那一行里的某个按钮（上一章 / 下一章）。
   AppIconButton arrow(WidgetTester tester, String tooltip) =>
       tester.widget<AppIconButton>(
         find.byWidgetPredicate(
@@ -88,7 +85,6 @@ void main() {
     expect(find.text('一元二次方程 · 9 个细则'), findsOneWidget);
     expect(find.text('先要会'), findsOneWidget);
 
-    // 五章、七个细则
     for (final chapter in ['一元一次方程', '一元一次方程的应用', '实数', '整式的乘法与因式分解', '二次根式']) {
       expect(inMap(chapter), findsOneWidget, reason: chapter);
     }
@@ -104,7 +100,6 @@ void main() {
       expect(inMap(name).hitTestable(), findsOneWidget, reason: name);
     }
 
-    // 章名读出状态；细则读出所在章
     expect(find.bySemanticsLabel('一元一次方程，未学'), findsOneWidget);
     expect(
       find.bySemanticsLabel(RegExp(r'^整式的乘法与因式分解，(卡点|学习中)$')),
@@ -116,7 +111,6 @@ void main() {
     );
     handle.dispose();
 
-    // 球形节点只有本章的九个细则；别章的先学是紧凑的行，没有球
     expect(
       find.descendant(
         of: find.byType(SkillMap),
@@ -125,7 +119,6 @@ void main() {
       findsNWidgets(9),
     );
 
-    // 「先要会」在本章细则的左边；七年级、八年级的先学不因为年级筛选是九年级而压暗
     expect(
       tester.getRect(inMap('一元一次方程的概念')).right,
       lessThan(tester.getRect(inMap('一元二次方程的概念')).left),
@@ -134,7 +127,6 @@ void main() {
       expect(opacityOf(tester, name), 1, reason: name);
     }
 
-    // 整块「先要会」都在可视区域里：不需要拖，四边也没有渐隐
     final zone = skillMap(tester).layout.zones.single;
     final viewer = tester.getRect(find.byType(InteractiveViewer));
     final shown = screenRectOf(tester, zone.bounds);
@@ -157,23 +149,21 @@ void main() {
     expect(opacityOf(tester, '最简二次根式'), 1);
     expect(opacityOf(tester, '直接开平方法'), 1);
 
-    // 直接开平方法：先学是「一元二次方程的概念」和「利用开方解方程」（别的章），再往前是别的章的先学
     await tester.tap(inMap('直接开平方法'));
     await h.settle(30);
     for (final name in [
-      '直接开平方法', // 它自己
+      '直接开平方法',
       '一元二次方程的概念',
       '利用开方解方程',
-      '一元一次方程的概念', // 先学的先学
+      '一元一次方程的概念',
       '多项式乘多项式',
-      '配方法', // 后学（一直往后）
+      '配方法',
       '公式法',
       '根的判别式',
       '一元二次方程的应用',
     ]) {
       expect(opacityOf(tester, name), 1, reason: name);
     }
-    // 别的分支：因式分解法、最简二次根式、审题设元列方程既不是它的先学也不是后学
     for (final name in ['最简二次根式', '因式分解法', '审题设元列方程']) {
       expect(opacityOf(tester, name), lessThan(1), reason: name);
     }
@@ -202,7 +192,6 @@ void main() {
       reason: '选中的细则就在新的局部图里',
     );
     expect(find.text('练这个细则'), findsOneWidget);
-    // 八年级的章不在九年级上学期的筛选范围里：上一章、下一章按全部目录的顺序走
     expect(arrow(tester, '上一个知识点').onPressed, isNotNull);
     expect(arrow(tester, '下一个知识点').onPressed, isNotNull);
 
@@ -220,7 +209,6 @@ void main() {
     final h = await open(tester);
     await tester.tap(inMap('多项式乘多项式'));
     await h.settle(30);
-    // 在新的章里再点本章的细则：还是从一元二次方程来的
     await tester.tap(inMap('单项式乘多项式'));
     await h.settle(30);
     expect(find.text('返回 一元二次方程'), findsOneWidget);
@@ -229,7 +217,6 @@ void main() {
     expect(find.text('练这个细则'), findsNothing);
     expect(find.text('返回 一元二次方程'), findsOneWidget, reason: '关详情不结束这趟跳转');
 
-    // 目录里整式的乘法与因式分解的下一章是分式
     await tester.tap(
       find.byWidgetPredicate(
         (w) => w is AppIconButton && w.tooltip == '下一个知识点',
@@ -254,7 +241,6 @@ void main() {
     ];
     expect(titles, [...titles]..sort(), reason: '先学 → 后学 → 易错 → 例子');
     expect(titles.toSet(), hasLength(4));
-    // 后学里别的章的细则写上章名
     expect(find.text('角平分线的性质与判定 · 全等三角形'), findsOneWidget);
     expect(find.text('直线与圆的位置关系 · 圆'), findsOneWidget);
 
@@ -274,7 +260,6 @@ void main() {
     final h = await open(tester, grade: Grade.grade7);
     await focusChapter(h, 'm7b-parallel-lines');
     expect(find.text('学完之后'), findsOneWidget);
-    // 全部后置章节在同一行，超出横向滚动，不再换行或收成 +N。
     final afterY = tester.getCenter(find.text('学完之后')).dy;
     for (final chapter in ['平面直角坐标系', '三角形', '全等三角形', '平行四边形', '圆', '相似']) {
       expect(find.text(chapter), findsOneWidget, reason: chapter);
@@ -285,7 +270,6 @@ void main() {
     await h.settle(12);
     expect(find.text('相似').hitTestable(), findsOneWidget);
 
-    // 后学入口已移到工具栏，详情面板打开时仍可操作，不占画布高度。
     final toolbar = find.byKey(const ValueKey('graph-filters'));
     expect(
       find.descendant(of: toolbar, matching: find.text('三角形')),
@@ -354,14 +338,12 @@ void main() {
       grade: Grade.grade7,
       size: const Size(1176, 706),
     );
-    // 七个细则、没有先学：装得下
     var edges = fade(tester);
     expect(
       [edges.left, edges.top, edges.right, edges.bottom],
       [false, false, false, false],
     );
 
-    // 圆：七个别章的先学加十五个细则，比可视区域高
     await focusChapter(h, 'm9a-circle');
     expect(find.text('圆 · 15 个细则'), findsOneWidget);
     edges = fade(tester);
@@ -369,8 +351,6 @@ void main() {
     expect(edges.top, isFalse, reason: '一开始从最上面看起');
 
     final viewer = find.byType(InteractiveViewer);
-    // 画布回收了标题和底部条带的高度，先用 1 倍显示制造足够的纵向溢出，
-    // 再验证两端渐隐随拖动切换，不依赖默认适配恰好剩多少像素。
     tester.widget<InteractiveViewer>(viewer).transformationController!.value =
         Matrix4.identity();
     await h.settle(8);

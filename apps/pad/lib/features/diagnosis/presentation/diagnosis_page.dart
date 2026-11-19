@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 
-/// 知识诊断（M2）。M1 只展示功能说明，方案见 docs/product/features/diagnosis.md。
 class DiagnosisPage extends StatelessWidget {
   const DiagnosisPage({super.key});
 

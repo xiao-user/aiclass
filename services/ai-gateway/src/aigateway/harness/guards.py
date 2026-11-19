@@ -10,7 +10,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-# 句末：中文句号、问号、叹号、分号，英文句末标点后跟空白，或换行
 _SENTENCE_END = re.compile(r"[。！？；!?;]|\n|[.](?=\s)")
 
 

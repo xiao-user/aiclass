@@ -12,6 +12,5 @@ router = APIRouter(prefix="/v1/learning", dependencies=[Depends(require_auth), D
 async def forget_memory(request: Request) -> Response:
     owner = learning_owner.get()
     if owner is not None:
-        # 讲题和答疑共用一个 TaskManager：清掉这个作用域下的全部任务
         get_container(request).tasks.erase(owner)
     return Response(status_code=204)

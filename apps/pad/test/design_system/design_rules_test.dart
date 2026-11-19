@@ -1,7 +1,3 @@
-// 设计系统的守卫：页面代码不能绕过设计系统。
-//
-// 规范见 docs/product/03-design-system.md。违规时测试失败，并说明该用什么代替。
-// 确实需要例外的文件写在各条规则的 allowed 里，并说明理由；先想清楚是不是该补令牌或组件。
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,28 +9,19 @@ class _Rule {
   final RegExp pattern;
   final String hint;
 
-  /// 豁免的文件（相对工程根目录，用 / 分隔）。
   final Set<String> allowed;
 }
 
-/// 合成"示例照片"：画的是真实世界里的纸张和墨水，不是界面。
 const _photoFactory = 'lib/features/capture/data/sample_photo_factory.dart';
 
-/// 手写画布：画布本身是"纸"，导出识别图有固定的黑白配色，与主题无关。
 const _inkCanvas = 'lib/shared/ink/ink_canvas.dart';
 
-/// 音效播放：唯一直接用 `audioplayers` 的地方（放在 `SoundPlayer` 接口后面，可以整体换掉）。
 const _soundPlayer = 'lib/shared/feedback/audioplayers_sound_player.dart';
 
-/// 应用根：`MaterialApp` 在这里创建（路由、主题、本地化），所以要引入 Material。
 const _appRoot = 'lib/app/app.dart';
 
-/// forui 的适配层：forui 的样式表（`FButtonStyle`、`FCardStyle`……）只收 `BoxDecoration` 和
-/// `BorderRadius`，这些组件内部的面画不成超椭圆；只有这个目录可以写圆弧圆角（03-design-system 第 2.3 节）。
 const _foruiAdapters = 'lib/design_system/forui/';
 
-/// 圆角面一律是超椭圆（苹果的连续圆角）：不用圆弧圆角的 `ClipRRect`、`RoundedRectangleBorder`、
-/// 带 `borderRadius` 的 `BoxDecoration`。设计系统和页面都受限，只有 [_foruiAdapters] 例外。
 List<String> _shapeViolations(String path, String code) {
   if (path.startsWith(_foruiAdapters)) return const [];
   const hint =
@@ -58,15 +45,12 @@ List<String> _shapeViolations(String path, String code) {
   return found;
 }
 
-/// 性能守卫管的目录：枢纽页的组件、图谱、坞的外壳——低配安卓平板上最容易掉帧的地方。
-/// 规则与理由见 docs/tech/performance.md 第 2 节。
 const _perfScopes = [
   'lib/design_system/hub/',
   'lib/features/graph/',
   'lib/app/shell/',
 ];
 
-/// 唯一允许开离屏遮罩层的地方：只有装不下的方向才有遮罩，没有渐隐的边零成本。
 const _edgeFade = 'lib/design_system/hub/hub_edge_fade.dart';
 
 final _perfRules = <_Rule>[
@@ -117,9 +101,6 @@ List<String> _perfViolations(String path, String code) {
   return found;
 }
 
-/// 内容本身的线——不是"用线分层级"，所以可以画（03 第 2.7 节的例外 2）：
-/// 取景界面的快门圆环、整页识别里每道题的框、四边形编辑的拖动手柄、函数图的坐标框、
-/// 题目里数据表的表格线。别的地方要分层级，用间距和块。
 const _contentLines = {
   'lib/features/capture/presentation/camera_capture_page.dart',
   'lib/features/capture/presentation/widgets/page_regions_view.dart',
@@ -128,8 +109,6 @@ const _contentLines = {
   'lib/shared/widgets/problem_table_view.dart',
 };
 
-/// 不描边的组件（03 第 2.7 节）：这些设计系统组件的文件里不能再出现描边 / 分隔线。
-/// 焦点环和选中指示环在别的文件里（输入框的焦点环在 AppTextField 的样式里、头像 / 笔色 / 徽章的选中圈）。
 const _borderlessComponents = [
   'lib/design_system/widgets/app_card.dart',
   'lib/design_system/widgets/app_chip.dart',
@@ -259,7 +238,6 @@ final _rules = <_Rule>[
   ),
 ];
 
-/// 去掉注释（保留换行，行号不变）。
 String _stripComments(String source) {
   final out = StringBuffer();
   var i = 0;
@@ -286,7 +264,6 @@ String _stripComments(String source) {
 int _lineOf(String text, int offset) =>
     '\n'.allMatches(text.substring(0, offset)).length + 1;
 
-/// 括号配对，取出调用的参数文本。
 String? _arguments(String text, int openParen) {
   var depth = 0;
   for (var i = openParen; i < text.length; i++) {
@@ -299,7 +276,6 @@ String? _arguments(String text, int openParen) {
   return null;
 }
 
-/// 扫描一个文件，返回违规说明。[path] 相对工程根目录，用 / 分隔。
 List<String> findViolations(String path, String source) {
   final code = _stripComments(source);
   final found = <String>[
@@ -308,7 +284,6 @@ List<String> findViolations(String path, String source) {
   ];
 
   if (path.startsWith('lib/design_system/')) {
-    // 设计系统只能依赖 Flutter 和自己：分层是 app → features → shared → design_system / core
     for (final m in RegExp(
       r'''import\s+['"](?:\.\./)+(?:features|shared|app|l10n)/''',
     ).allMatches(code)) {
@@ -328,7 +303,6 @@ List<String> findViolations(String path, String source) {
     }
   }
 
-  // EdgeInsets 里不能出现非零的数字
   for (final m in RegExp(
     r'EdgeInsets\.(?:all|symmetric|only|fromLTRB)\(',
   ).allMatches(code)) {
@@ -371,8 +345,8 @@ void main() {
       isEmpty,
       reason:
           '\n${violations.join('\n')}\n\n'
-          '规范见 docs/product/03-design-system.md。确实需要例外时，先想是不是该补令牌或组件；'
-          '实在要例外，写进 test/design_system/design_rules_test.dart 对应规则的 allowed 并说明理由。',
+          '设计系统和性能说明见 docs/product/03-design-system.md 和 docs/tech/performance.md。'
+          '确实需要例外时，先想是不是该补令牌或组件；实在要例外，写进本测试对应规则的 allowed。',
     );
   });
 
@@ -473,7 +447,6 @@ void main() {
         findViolations(other, 'Opacity(opacity: .5, child: a); c.repeat();'),
         isEmpty,
       );
-      // 设计系统别的目录（widgets）也不在范围内：它们是按需用的通用组件
       expect(
         findViolations(
           'lib/design_system/widgets/app_toast.dart',
@@ -695,7 +668,6 @@ final ok = 1;
     });
 
     test('豁免文件只豁免对应的规则', () {
-      // 示例照片合成可以用原始颜色和字号，但不能用原生按钮
       expect(
         findViolations(_photoFactory, 'Colors.white; TextStyle(fontSize: 40)'),
         isEmpty,

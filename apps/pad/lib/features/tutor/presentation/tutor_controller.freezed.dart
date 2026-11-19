@@ -15,13 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$TutorViewState {
 
- TutorSession? get session; bool get loading;/// 已发出请求、这一轮回复还没结束。
- bool get responding;/// AI 正在做什么（"正在看题…"），收到第一块内容后清空。
- String? get statusText; List<TutorActivity> get activities; AppException? get error;/// 用于「重试」。
- StudentInput? get lastInput;/// 学生 3 分钟没有操作时的轻提示。
- bool get idleNudge;/// 讲题结束时是否加入了错题本。
- bool? get recordedMistake;/// 恢复会话时，上次的回复没有完整收到，界面提供「重试」。
- bool get resumeInterrupted;
+ TutorSession? get session; bool get loading; bool get responding; String? get statusText; List<TutorActivity> get activities; AppException? get error; StudentInput? get lastInput; bool get idleNudge; bool? get recordedMistake; bool get resumeInterrupted;
 /// Create a copy of TutorViewState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -256,9 +250,7 @@ class _TutorViewState implements TutorViewState {
 
 @override final  TutorSession? session;
 @override@JsonKey() final  bool loading;
-/// 已发出请求、这一轮回复还没结束。
 @override@JsonKey() final  bool responding;
-/// AI 正在做什么（"正在看题…"），收到第一块内容后清空。
 @override final  String? statusText;
  final  List<TutorActivity> _activities;
 @override@JsonKey() List<TutorActivity> get activities {
@@ -268,13 +260,9 @@ class _TutorViewState implements TutorViewState {
 }
 
 @override final  AppException? error;
-/// 用于「重试」。
 @override final  StudentInput? lastInput;
-/// 学生 3 分钟没有操作时的轻提示。
 @override@JsonKey() final  bool idleNudge;
-/// 讲题结束时是否加入了错题本。
 @override final  bool? recordedMistake;
-/// 恢复会话时，上次的回复没有完整收到，界面提供「重试」。
 @override@JsonKey() final  bool resumeInterrupted;
 
 /// Create a copy of TutorViewState

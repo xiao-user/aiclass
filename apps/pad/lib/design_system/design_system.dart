@@ -1,5 +1,3 @@
-/// 设计系统统一出口：页面代码只需 import 这一个文件。
-/// 规范见 docs/product/03-design-system.md。
 library;
 
 export 'app_colors.dart';

@@ -3,7 +3,6 @@ import 'package:aiclass_pad/features/graph/presentation/widgets/map_reveal.dart'
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 选中的节点被前层面板盖住时，画布平移把它带出来（只平移，不动缩放）。
 void main() {
   group('revealShift：把节点带进可见区需要平移多少', () {
     const visible = Rect.fromLTRB(0, 0, 600, 400);
@@ -42,12 +41,10 @@ void main() {
     });
 
     test('比可见区还大：放不下整个，起点（左上角）对准可见区的起点，不居中', () {
-      // 宽 950 > 600：左边在 150，移到 0；头看得见，剩下的拖着看
       expect(
         revealShift(const Rect.fromLTRB(150, 100, 1100, 140), visible),
         const Offset(-150, 0),
       );
-      // 已经起点对齐的就不动；起点在视口外的拉回来
       expect(
         revealShift(const Rect.fromLTRB(0, 100, 800, 140), visible),
         Offset.zero,
@@ -56,7 +53,6 @@ void main() {
         revealShift(const Rect.fromLTRB(-80, 100, 900, 140), visible),
         const Offset(80, 0),
       );
-      // 竖向同理（一章下面的细则比可见区还高）
       expect(
         revealShift(const Rect.fromLTRB(100, -100, 200, 700), visible),
         const Offset(0, 100),
@@ -100,7 +96,6 @@ void main() {
     });
 
     test('放得下的方向居中', () {
-      // 区域 (100, 100)～(300, 200)，缩放 1，可见区中心 (258, 208)，区域中心 (200, 150)
       expect(
         fitOffset(
           region: const Rect.fromLTRB(100, 100, 300, 200),
@@ -112,7 +107,6 @@ void main() {
     });
 
     test('放不下的方向起点对齐，另一个方向仍居中', () {
-      // 宽 1000 × 0.5 = 500 刚好放下，居中；高 1600 × 0.5 = 800 > 400，顶对齐可见区顶
       expect(
         fitOffset(
           region: const Rect.fromLTRB(100, 200, 1100, 1800),
@@ -125,7 +119,6 @@ void main() {
 
     test('keep（链的起点）在放不下的方向上一定看得见', () {
       const region = Rect.fromLTRB(0, 0, 200, 2000);
-      // 起点在区域最下面：先顶对齐，起点落在可见区外，再把它带进来
       const keep = Rect.fromLTRB(0, 1900, 200, 2000);
       final offset = fitOffset(
         region: region,
@@ -135,7 +128,6 @@ void main() {
       );
       expect(offset.dy + keep.bottom * 0.5, lessThanOrEqualTo(visible.bottom));
       expect(offset.dy + keep.top * 0.5, greaterThanOrEqualTo(visible.top));
-      // 起点本来就在顶部：不用动，仍是顶对齐
       expect(
         fitOffset(
           region: region,
@@ -148,7 +140,6 @@ void main() {
     });
 
     test('keep 自己就比可见区大：宁可终点出去，起点也要看得见', () {
-      // 缩放 0.5 后 keep 高 500，可见区只有 400：对齐终点会把起点带出可见区
       const keep = Rect.fromLTRB(0, 1000, 200, 2000);
       final offset = fitOffset(
         region: const Rect.fromLTRB(0, 0, 200, 2000),
@@ -163,7 +154,6 @@ void main() {
   group('MapReveal', () {
     const visible = Rect.fromLTRB(0, 0, 600, 400);
 
-    /// 平移 (100, 50)、缩小到 0.5 的画布：缩小的画布最容易把缩放弄丢（z 轴的 1 会盖过去）。
     TransformationController shrunk() => TransformationController(
       Matrix4.identity()
         ..translateByDouble(100, 50, 0, 1)
@@ -178,7 +168,6 @@ void main() {
         transform.dispose();
       });
 
-      // 节点在画布 (1000, 100)，缩放后在视口 x = 100 + 1000 × 0.5 = 600 … 650：右边出了 50
       reveal.reveal(
         node: const Rect.fromLTWH(1000, 100, 100, 40),
         visible: visible,
@@ -267,7 +256,6 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      // 换一个更靠右的节点：目标是让它露出来
       reveal.reveal(
         node: const Rect.fromLTWH(1200, 100, 100, 40),
         visible: visible,
@@ -275,7 +263,6 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      // 缩放后节点右边 = dx + 1300 × 0.5 = 600 → dx = -50
       expect(transform.value.storage[12], closeTo(-50, 1e-6));
       expect(transform.value.storage[0], 0.5);
     });
@@ -346,7 +333,6 @@ void main() {
         bounds.dispose();
         transform.dispose();
       });
-      // 区域在地图最右边 200 宽：缩放 1（小区域不放大），居中需要平移 −792，但地图只能拖到 616 − 1200 − 空白
       reveal.fit(
         region: const Rect.fromLTRB(1000, 0, 1200, 400),
         visible: visible,
@@ -364,8 +350,6 @@ void main() {
     const m = MapBounds.margin;
     const scale = 0.5;
 
-    /// 地图 2000 × 1000，视口 600 × 400，缩放 0.5：地图（连空白）比视口大，
-    /// 平移的范围是 x ∈ [600 − 1000 − m × 0.5, m × 0.5]、y ∈ [400 − 500 − m × 0.5, m × 0.5]。
     const lowX = 600 - 2000 * scale - m * scale;
 
     ({TransformationController transform, MapBounds bounds, MapReveal reveal})
@@ -394,7 +378,6 @@ void main() {
 
     testWidgets('目标位置先夹进范围：节点再靠右，画布也只走到范围的边上', (tester) async {
       final t = setUp(tester);
-      // 节点在画布最右边 (1950, 100)，要带进一个只有 100 宽的可见区：需要的平移远超范围
       t.reveal.reveal(
         node: const Rect.fromLTWH(1950, 100, 50, 40),
         visible: const Rect.fromLTRB(0, 0, 100, 400),
@@ -429,7 +412,6 @@ void main() {
     });
 
     testWidgets('settle：面板收起后，范围外的位置平滑回到范围里（不是第一帧就跳）', (tester) async {
-      // 面板在时画布被带到 lowX − 412；收起（obscuredRight 归零）后这个位置在范围外
       final t = setUp(tester, obscuredRight: 412);
       t.transform.value = Matrix4.identity()
         ..translateByDouble(lowX - 412, 0, 0, 1)
@@ -447,7 +429,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(t.transform.value.storage[12], closeTo(lowX, 1e-6));
       expect(t.transform.value.storage[0], scale);
-      // 回到范围里之后，范围照常起作用
       t.transform.value = Matrix4.identity()
         ..translateByDouble(lowX - 100, 0, 0, 1)
         ..scaleByDouble(scale, scale, 1, 1);

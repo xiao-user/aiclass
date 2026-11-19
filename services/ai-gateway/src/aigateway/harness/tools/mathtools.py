@@ -47,7 +47,6 @@ def normalize_math(text: str) -> str:
     for full, half in (("（", "("), ("）", ")"), ("，", ","), ("＝", "=")):
         s = s.replace(full, half)
     s = "".join(chr(ord(c) - 0xFEE0) if 0xFF01 <= ord(c) <= 0xFF5E else c for c in s)
-    # 学生用符号键输入的 √6、4√6、√x（根号后面不带括号）：补上括号，免得读成 "sqrt6" 这个名字
     s = re.sub(r"√\s*(\d+(?:\.\d+)?|[A-Za-z])", r"sqrt(\1)", s)
     replacements = {
         "×": "*",
@@ -69,7 +68,6 @@ def normalize_math(text: str) -> str:
     }
     for old, new in replacements.items():
         s = s.replace(old, new)
-    # \frac{a}{b} → (a)/(b)，可以嵌套，所以反复替换
     frac = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
     while frac.search(s):
         s = frac.sub(r"((\1)/(\2))", s)
@@ -90,7 +88,6 @@ def to_expr(text: str) -> sympy.Expr:
     if re.search(r"\^\s*\(?\s*\d{3,}", s) or re.search(r"\d{16,}", s):
         raise MathError("number too large")
     for word in _IDENTIFIER.findall(s):
-        # 隐式乘法：xy 视为 x*y；超过 3 个字母又不是函数名的，不是数学式
         if len(word) > 3 and word not in _FUNCTIONS:
             raise MathError(f"unknown name {word!r}")
     local = dict(_FUNCTIONS)
@@ -103,14 +100,10 @@ def to_expr(text: str) -> sympy.Expr:
         else:
             expr = parse_expr(s, local_dict=local, transformations=_TRANSFORMS)
     except Exception as error:
-        # SymPy 的解析器遇到括号不成对之类的输入，会抛 IndexError、AttributeError 等五花八门的异常：
-        # 学生和模型写的式子什么都有，统一当作"算不出来"
         raise MathError(f"cannot parse {text!r}") from error
     if isinstance(expr, tuple | sympy.Tuple):
-        # "10, 12" 这样几个答案并列，会解析成元组：不是一个式子，后面没法算、没法比
         raise MathError(f"several values in {text!r}")
     if not isinstance(expr, sympy.Basic):
-        # 只写了个函数名（"sqrt"、学生只按了根号键）：解析出来是函数，不是式子
         raise MathError(f"not an expression: {text!r}")
     return expr
 
@@ -127,7 +120,6 @@ def evaluate(text: str) -> tuple[str, float | None]:
 
 def solve(equation: str, variable: str = "x") -> list[str]:
     symbol = sympy.Symbol(variable)
-    # 小数转成精确分数再解：0.8x = 96 的解是 120，而不是 120.000000000000
     exact = sympy.nsimplify(to_expr(equation), rational=True)
     return [str(s) for s in sympy.solve(exact, symbol)]
 

@@ -9,11 +9,6 @@ import '../../../../shared/widgets/problem_view.dart';
 import '../../domain/tutor_protocol.dart';
 import '../tutor_labels.dart';
 
-/// 讲解前的全屏 AI 过程页盖在讲题页上面（docs/product/features/tutor.md「讲解前的全屏 AI 过程页」）。
-///
-/// [active] 为 true 时盖住整个讲题页；变成 false（第一段讲解到了、出错、被中断）时淡出并轻微放大，
-/// 露出下面已经就位的讲题页，淡出期间不挡点击。"减少动态效果"时直接撤掉。
-/// 不额外多等，也不按定时器演一段假的进度。
 class TutorPreparingOverlay extends StatefulWidget {
   const TutorPreparingOverlay({
     super.key,
@@ -36,10 +31,8 @@ class TutorPreparingOverlay extends StatefulWidget {
 
 class _TutorPreparingOverlayState extends State<TutorPreparingOverlay>
     with SingleTickerProviderStateMixin {
-  /// 淡出时放大到这个倍数。
   static const double _leaveScale = 1.04;
 
-  /// 0：全屏页完整盖着；1：已经淡出。
   late final AnimationController _leave = AnimationController(
     vsync: this,
     duration: AppMotion.normal,
@@ -54,7 +47,6 @@ class _TutorPreparingOverlayState extends State<TutorPreparingOverlay>
     ).chain(CurveTween(curve: AppMotion.standard)),
   );
 
-  /// 全屏页还在屏幕上（含淡出的这一小段）。
   late bool _shown = widget.active;
 
   @override
@@ -72,7 +64,6 @@ class _TutorPreparingOverlayState extends State<TutorPreparingOverlay>
     super.didUpdateWidget(oldWidget);
     if (widget.active == oldWidget.active) return;
     if (widget.active) {
-      // 重试之后又在等第一段讲解：重新盖上
       _leave.value = 0;
       _shown = true;
     } else if (_shown) {
@@ -111,11 +102,6 @@ class _TutorPreparingOverlayState extends State<TutorPreparingOverlay>
   }
 }
 
-/// 全屏过程页（共用的 [AiProcessPage]，和练习的「正在出题」同一套样子）：左边（窄窗在上面）是书本动画、
-/// "正在理解你的问题"和 AI 做到哪一步，右边（窄窗在下面）是题目（有原图用原图，没有就是题干、配图和选项）。
-///
-/// 步骤是真实的运行活动（和讲题页的思考行同一份 [TutorActivity]、同一套标签）；
-/// 网关还没有发出任何活动时不编造步骤：有一句状态说明（"正在看题…"）就显示它，没有就只有标题。
 class TutorPreparingView extends StatelessWidget {
   const TutorPreparingView({
     super.key,
@@ -153,7 +139,6 @@ class TutorPreparingView extends StatelessWidget {
           : l10n.tutorPreparingAnnounce(current.label),
       steps: steps,
       onBack: onBack,
-      // 题目：这页是"看"的，不是"读"的——原图整张缩进来，题干放不下的往下渐隐
       content: AiProcessCard(
         title: l10n.tutorProblemTitle,
         fade: path == null,

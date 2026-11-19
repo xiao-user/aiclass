@@ -11,8 +11,6 @@ import 'package:aiclass_pad/l10n/generated/app_localizations_zh.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 「练这个细则」：模拟题库的细则标签、模拟服务的分层选题、请求和响应的格式。
-/// 网关那边的同一套规则在 services/ai-gateway/tests/practice/test_policy.py。
 void main() {
   final repository = MockPracticeRepository(latency: Duration.zero);
 
@@ -35,7 +33,6 @@ void main() {
     seed: seed,
   );
 
-  /// 练 [skill]：它所在的章是点号前面那一段。
   Future<PracticeSetPlan?> practice(
     String skill, {
     Set<String> seen = const {},
@@ -91,7 +88,6 @@ void main() {
 
   group('练这个细则（模拟服务）', () {
     test('先主要考它的，再解答里用到它的，最后用这一章别的题补', () async {
-      // 乘方：ops-1 主要考它；ops-3 的解答里用到它；ops-2 和它不相干，只是这一章的题
       final plan = (await practice('m7a-rational-ops.power'))!;
       expect(plan.kind, PracticeSetKind.chapter);
       expect(plan.focusKp, 'm7a-rational-ops');
@@ -104,7 +100,6 @@ void main() {
       final plan = (await practice('m7a-rational-ops.mixed-ops'))!;
       expect(plan.skillMatched, 2);
       expect(ids(plan), ['mock-ops-2', 'mock-ops-3', 'mock-ops-1']);
-      // 这一组里最简单的一道在最后：标着细则的先出，所以不是从易到难
       expect(plan.problems.last.difficulty, 1);
     });
 
@@ -148,7 +143,6 @@ void main() {
       expect(plan.focusKp, 'm7a-rational-ops');
       expect(ids(plan).toSet(), {'mock-ops-1', 'mock-ops-2', 'mock-ops-3'});
       expect(plan.reasons.single.code, isNot(ReasonCode.skill));
-      // 和不带细则的整章一样：从易到难
       final plain = (await repository.recommend(query(kp: 'm7a-rational-ops')))
           .single;
       expect(ids(plan), ids(plain));
@@ -165,7 +159,6 @@ void main() {
     });
 
     test('别章的细则，就算这一章有题的解答里用到它，也不算：给整章的题', () async {
-      // 解答里用到别的章的知识是常有的事；它不能让别章的细则变成这一章的「练这个细则」
       final custom = MockPracticeRepository(
         latency: Duration.zero,
         bank: [
@@ -248,7 +241,6 @@ void main() {
     test('模拟题库里每个有题的细则都能练：标记、顺序、数量对得上', () async {
       for (final skill in {for (final e in mockBank) e.skill!}) {
         final plan = (await practice(skill))!;
-        // 这一章的题：题库的题 + 模拟题池里 AI 出的题（题库的题不够一组时补在后面，和网关一样）
         final chapter = [
           ...mockBank,
           ...mockGeneratedItems,
@@ -270,7 +262,6 @@ void main() {
         );
         expect(plan.skillMatched, greaterThanOrEqualTo(1), reason: skill);
         expect(tiers, [...tiers]..sort(), reason: skill);
-        // 一组最多 6 题：这一章的题不到 6 道就全出（「解一元一次方程」有 7 道，逐题推题的演示用）
         final all = chapter.map((e) => e.id).toSet();
         expect(all.containsAll(ids(plan)), isTrue, reason: skill);
         expect(ids(plan).toSet(), hasLength(ids(plan).length), reason: skill);
@@ -313,8 +304,6 @@ void main() {
       expect(request.toJson()['skill'], 'm7a-rational-ops.power');
     });
 
-    // 下面的 JSON 和 docs/tech/ai-protocol.md 4.11 里的例子是一个格式：
-    // 没有细则时响应里没有 skill 字段，skillMatched 一直在
     final skillSet = <String, dynamic>{
       'id': 'set_9',
       'kind': 'chapter',

@@ -53,27 +53,24 @@ from .service import PracticeService
 
 log = logging.getLogger(__name__)
 
-NEED = 3  # 开始一组至少要几道没做过的题（客户端的 minGeneratedSet）
-TARGET = 6  # 每个细则补到几道没做过的题
-WEAK_TARGET = 9  # 学生在这个细则上有错题：补到几道（docs/tech/multi-subject.md 6.5）
-MAX_EXAMPLES = 3  # 一个细则出题时最多带几道错题给模型
-MAX_FOCUS = 3  # 响应里最多列几道照着出的错题
-CONCURRENCY = 3  # 同时最多几个细则在出
-ATTEMPTS = 12  # 一个细则一次最多写几道
-BATCH = 3  # 一次出题写几道
-SOLVER_RUNS = 3  # 独立做几遍：都要和答案一样
-# 整个网关同时最多几个求解调用：一道题的 3 遍一起做，别的题排队。2026-11-15 一批 3 道的 9 个求解同时发出，
-# 被智谱拒过几次（429 / 1302「已达到速率限制」）；求解只回一个字母（P50 1.2 秒），排队只多几秒
+NEED = 3
+TARGET = 6
+WEAK_TARGET = 9
+MAX_EXAMPLES = 3
+MAX_FOCUS = 3
+CONCURRENCY = 3
+ATTEMPTS = 12
+BATCH = 3
+SOLVER_RUNS = 3
 SOLVE_CALLS = 3
-RETRY_DELAYS = (2.0, 5.0)  # 求解时模型不可用：隔这么久各重试一次（等的时候不占名额）
-COOLDOWN = timedelta(minutes=30)  # 一个细则一道也没出成：歇这么久再排
-GENERATE_LOG_FILE = Path("practice") / "generate_log.jsonl"  # 出题记录，相对于 settings.data_dir
+RETRY_DELAYS = (2.0, 5.0)
+COOLDOWN = timedelta(minutes=30)
+GENERATE_LOG_FILE = Path("practice") / "generate_log.jsonl"
 
 OPTION_KEYS = ("a", "b", "c", "d")
 LETTERS = "ABCD"
 _GRADE_NAMES = {"grade7": "七年级", "grade8": "八年级", "grade9": "九年级"}
 _MODERATION = KeywordModeration()
-# 题目要自足：要看图、表、听录音的题出不了（客户端没有配图，模型也给不了真的图）
 _NEEDS_MEDIA = (
     "如图",
     "下图",
@@ -88,7 +85,6 @@ _NEEDS_MEDIA = (
     "听录音",
     "听力",
 )
-# 这类选项让"恰好一个正确"说不清
 _CATCH_ALL = (
     "以上都",
     "以上均",
@@ -102,9 +98,6 @@ _CATCH_ALL = (
 )
 _PUNCTUATION = re.compile(r"[\s\W_]+")
 _DIGITS = re.compile(r"\d+")
-
-
-# ---------------------------------------------------------------- 出题
 
 
 class WrittenItem(BaseModel):
@@ -130,23 +123,23 @@ class Mistake:
 
     id: str
     skill: str
-    point: str  # 考点；旧题没有是空的
+    point: str
     stem: str
     options: tuple[str, ...]
-    answer: str  # 正确选项的字母
+    answer: str
 
 
 @dataclass(frozen=True)
 class WriteInput:
-    subject: str  # 「语文」
-    edition: str  # 「统编版」
-    book: str  # 「初中语文统编版七年级上册」
-    chapter: str  # 「七上 第一单元 春、济南的冬天等」
-    skill: str  # 「春」
-    group: str | None  # 语文的栏目（阅读、课外古诗词诵读……）
-    plan: tuple[tuple[int, str], ...]  # 每道题的（难度，正确答案的字母）
-    existing: tuple[str, ...]  # 这个细则已有的题干：别重复
-    mistakes: tuple[Mistake, ...] = ()  # 学生在这个细则上做错过的题：照着考点出（6.5）
+    subject: str
+    edition: str
+    book: str
+    chapter: str
+    skill: str
+    group: str | None
+    plan: tuple[tuple[int, str], ...]
+    existing: tuple[str, ...]
+    mistakes: tuple[Mistake, ...] = ()
 
 
 WRITE_INSTRUCTIONS = """\
@@ -206,9 +199,6 @@ WRITE_SKILL = Skill[WriteInput, WriteResult](
 )
 
 
-# ---------------------------------------------------------------- 独立求解
-
-
 class AnswerResult(BaseModel):
     answer: str = Field(
         description="正确选项的字母：A、B、C 或 D；没有正确选项或不止一个正确时写 X"
@@ -218,7 +208,7 @@ class AnswerResult(BaseModel):
 @dataclass(frozen=True)
 class AnswerInput:
     subject: str
-    grade: str  # 「七年级」
+    grade: str
     stem: str
     options: tuple[str, ...]
 
@@ -241,14 +231,10 @@ ANSWER_SKILL = Skill[AnswerInput, AnswerResult](
     policies=(LEARNING_RULES,),
     build_messages=_answer_messages,
     output=AnswerResult,
-    # 同一个模型温度 0 做 3 遍几乎一样，等于只做了一遍（ai-item-generation.md 3.2 L5）
     temperature=0.7,
     max_tokens=4000,
     max_steps=2,
 )
-
-
-# ---------------------------------------------------------------- 程序检查
 
 
 @dataclass(frozen=True)
@@ -260,7 +246,7 @@ class Draft:
     solution: str
     key: str | None
     difficulty: int
-    point: str = ""  # 考点：记进出题记录和题池记录（照着错题出题时用），不给学生
+    point: str = ""
 
 
 def answer_key(answer: str) -> str | None:
@@ -338,17 +324,14 @@ def _chapter_label(point: KnowledgePoint) -> str:
     return chapter if point.name in chapter else f"{chapter} {point.name}".strip()
 
 
-# ---------------------------------------------------------------- 排队、出题、收题
-
-
 @dataclass
 class _Job:
     subject: Subject
     kp: str
     skill: str
-    want: int  # 还想收几道
-    examples: tuple[Mistake, ...] = ()  # 照着出的错题（6.5）
-    level: int | None = None  # 学生在这一章的目标难度；None 是没有作答证据
+    want: int
+    examples: tuple[Mistake, ...] = ()
+    level: int | None = None
 
 
 class ItemGenerator:
@@ -382,7 +365,7 @@ class ItemGenerator:
         self._catalogs: dict[Subject, SubjectCatalog] = {}
         self._points: dict[str, tuple[Subject, KnowledgePoint]] = {}
         self._skills: dict[str, SubjectSkill] = {}
-        self._practicable: dict[str, list[SubjectSkill]] = {}  # 章 → 能出题的细则（目录顺序）
+        self._practicable: dict[str, list[SubjectSkill]] = {}
         for catalog in catalogs:
             try:
                 subject = Subject(catalog.subject)
@@ -398,12 +381,12 @@ class ItemGenerator:
                 if skill.practice:
                     self._practicable.setdefault(skill.kp, []).append(skill)
         self._ids: set[str] = set()
-        self._mistakes: dict[str, Mistake] = {}  # 题号 → 学生做错时照着出题要用的内容
-        self._stems: dict[str, list[str]] = {}  # 细则 → 已有的题干（出题时给模型看）
-        self._keys: dict[str, set[str]] = {}  # 细则 → 去重键
+        self._mistakes: dict[str, Mistake] = {}
+        self._stems: dict[str, list[str]] = {}
+        self._keys: dict[str, set[str]] = {}
         for record in records:
             self._remember(record)
-        self._pending: dict[str, _Job] = {}  # 细则 → 排着或正在出
+        self._pending: dict[str, _Job] = {}
         self._cooldown: dict[str, datetime] = {}
         self._tasks: set[asyncio.Task[None]] = set()
         self._semaphore = asyncio.Semaphore(CONCURRENCY)
@@ -415,8 +398,6 @@ class ItemGenerator:
             if r.template == MODEL_TEMPLATE and r.verification.at.startswith(self._day.isoformat())
         )
         self._attempts = self._attempts_logged(self._day)
-
-    # ---- 对外
 
     @property
     def enabled(self) -> bool:
@@ -441,7 +422,6 @@ class ItemGenerator:
         要在事件循环里调（排队是起后台任务）。不返回题目内容。"""
         located = self._points.get(request.kp)
         if located is None or located[0] is not request.subject:
-            # 数学（不按需出题）、不认识的科目或知识点、科目和知识点对不上
             return GenerateResponse(state="unavailable", need=NEED, reason="unknown")
         subject = located[0]
         if request.skill is not None:
@@ -454,7 +434,7 @@ class ItemGenerator:
         seen = frozenset(request.seen)
         ready = self._practice.unseen(subject, request.kp, request.skill, seen)
         missed = self._missed(request.kp, request.skill, request.wrong)
-        skills = sorted(skills, key=lambda s: -len(missed.get(s.id, ())))  # 错题多的细则先出
+        skills = sorted(skills, key=lambda s: -len(missed.get(s.id, ())))
         blocker = self._blocker()
         if blocker is None:
             self._enqueue(subject, request.kp, skills, seen, missed, self._level(request))
@@ -463,11 +443,11 @@ class ItemGenerator:
             return GenerateResponse(state="ready", ready=ready, need=NEED, focus=focus)
         reason: GenerateBlocker | None = None
         if not skills:
-            reason = "none"  # 只有写作、综合性学习这类不出题的栏目
+            reason = "none"
         elif blocker is not None:
             reason = blocker
         elif not any(s.id in self._pending for s in skills):
-            reason = "model"  # 这几个细则刚出过、一道也没成：先歇一会儿
+            reason = "model"
         if reason is not None:
             return GenerateResponse(
                 state="unavailable", ready=ready, need=NEED, reason=reason, focus=focus
@@ -478,8 +458,6 @@ class ItemGenerator:
         """等排着的都出完（测试用）。"""
         while self._tasks:
             await asyncio.gather(*list(self._tasks), return_exceptions=True)
-
-    # ---- 排队
 
     def _blocker(self) -> GenerateBlocker | None:
         if not self.enabled:
@@ -494,8 +472,6 @@ class ItemGenerator:
 
     def _capped(self) -> bool:
         return self._accepted >= self._daily or self._attempts >= 2 * self._daily
-
-    # ---- 跟着薄弱点出（docs/tech/multi-subject.md 6.5）
 
     def _missed(self, kp: str, skill: str | None, wrong: Sequence[str]) -> dict[str, list[Mistake]]:
         """学生在这一章（给了细则只看这个细则）做错过的题，按细则分，每个细则里最新的在前。
@@ -562,7 +538,6 @@ class ItemGenerator:
                     self._roll()
                     if self._capped():
                         break
-                    # 不多写超过今天还能写的、还能收的道数
                     count = min(
                         BATCH,
                         job.want - accepted,
@@ -574,16 +549,14 @@ class ItemGenerator:
                     self._attempts += count
                     got, stop = await self._batch(job, count)
                     accepted += got
-                    if stop:  # 出题或做题的模型不可用：这次别再试了
+                    if stop:
                         break
-        except Exception:  # 后台任务出什么岔子都不能拖垮网关
+        except Exception:
             log.exception("generating for %s failed", job.skill)
         finally:
             self._pending.pop(job.skill, None)
             if accepted == 0 and tried > 0:
                 self._cooldown[job.skill] = self._now() + COOLDOWN
-
-    # ---- 出一批、查一道
 
     async def _batch(self, job: _Job, count: int) -> tuple[int, bool]:
         """写 count 道、逐道核验；返回收了几道、要不要停下（出题或做题的模型不可用）。"""
@@ -651,7 +624,7 @@ class ItemGenerator:
                 self._record(job, "rejected", layer=layer, reasons=problems, **_about(draft))
                 return 0
         solved = await self._solve(job, point, draft)
-        if solved is None:  # 不是题的问题：记出错，不算丢掉
+        if solved is None:
             self._record(
                 job, "error", layer="solver", reasons=["做题的模型暂时不可用"], **_about(draft)
             )
@@ -668,7 +641,6 @@ class ItemGenerator:
                 **_about(draft),
             )
             return 0
-        # 做题的这段时间里，同一批的另一道可能已经收了一样的；几个细则同时在出，今天也可能已经收满了
         problems = self._duplicate(job.skill, draft)
         if problems:
             self._record(job, "rejected", layer="dedupe", reasons=problems, **_about(draft))
@@ -702,7 +674,7 @@ class ItemGenerator:
                         result = await self._harness.run(ANSWER_SKILL, data, trace=trace)
                 except (SkillError, ModelUnavailableError, TimeoutError) as error:
                     if not _unavailable(error):
-                        return None, []  # 输出不合格这类：算这一遍没做出来
+                        return None, []
                     delay = next(delays, None)
                     if delay is None:
                         return None
@@ -773,8 +745,6 @@ class ItemGenerator:
             point=draft.point[:80],
             **extra,
         )
-
-    # ---- 记录
 
     def _remember(self, record: GeneratedRecord) -> None:
         self._ids.add(record.id)

@@ -6,7 +6,6 @@ import 'package:flutter/painting.dart';
 
 import '../../../shared/domain/problem.dart';
 
-/// 生成一张"拍歪了的练习册照片"，用于模拟器演示和测试框题流程（模拟器没有相机）。
 abstract final class SamplePhotoFactory {
   static Future<Uint8List> render(
     Problem problem, {
@@ -16,7 +15,6 @@ abstract final class SamplePhotoFactory {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
 
-    // 桌面
     canvas.drawRect(
       Offset.zero & size,
       Paint()..color = const Color(0xFF7D6E5D),
@@ -74,7 +72,6 @@ abstract final class SamplePhotoFactory {
         ink,
       );
     }
-    // 作答区横线
     final line = Paint()
       ..color = const Color(0xFFD9D2C3)
       ..strokeWidth = 2;
@@ -115,7 +112,6 @@ abstract final class SamplePhotoFactory {
     return painter.height;
   }
 
-  /// 把题干里的 LaTeX 粗略转成可直接印刷的文字（只用于生成演示图片）。
   static String plainText(String source) {
     var s = source;
     const replacements = {

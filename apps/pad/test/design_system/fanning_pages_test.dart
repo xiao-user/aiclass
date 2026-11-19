@@ -94,8 +94,6 @@ void main() {
     await advance(tester, 400);
     final middle = await pixels(tester);
     expect(difference(start, middle), greaterThan(0.5));
-    // 首个 tick 建立时间基准；实际相位归零发生在 1620 ms。
-    // 接缝处的变化应与两侧正常相邻帧相当，而不是用旧扇动的运动幅度设阈值。
     await advance(tester, 540);
     final before = await pixels(tester);
     await advance(tester, 20);
@@ -114,7 +112,6 @@ void main() {
     await pumpPages(tester);
     await advance(tester, 480);
 
-    // 跟踪中线右侧最近页片的可见边缘，短时间内它应向左移动。
     int nearestRightEdge(Uint8List data) {
       for (var x = 160; x < 320; x++) {
         if (data[(120 * 320 + x) * 4 + 1] > 180) return x;

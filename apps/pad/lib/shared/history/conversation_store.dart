@@ -66,7 +66,6 @@ class ConversationStore {
     return tutor == null ? null : ConversationEntry.legacyTutor(tutor);
   }
 
-  /// 租约在控制器创建时固定；全量清除和单条墓碑都使旧写入失效。
   Future<bool> save(ConversationEntry entry, {required int epoch}) =>
       database.db.transaction((txn) async {
         if (epoch != database.learningEpoch) return false;
@@ -169,8 +168,6 @@ class ConversationStore {
   };
 
   Future<void> delete(ConversationEntry entry) async {
-    // 确认弹窗是用打开时的记录问的；聊天可能在这之后又接通了新的后台运行。
-    // 真正删除以这一刻存下来的记录为准，再并上传进来的那份。
     var imagePath = entry.origin['imagePath'] as String?;
     await database.db.transaction((txn) async {
       final record = AppDatabase.conversations.record(entry.id);
@@ -207,7 +204,6 @@ class ConversationStore {
     try {
       await discardImage(imagePath);
     } on Object {
-      // 保留附件清理路径，稍后重试；本机墓碑已生效。
       await AppDatabase.conversations.record(entry.id).update(database.db, {
         'pendingImage': imagePath,
       });
@@ -227,7 +223,7 @@ class ConversationStore {
             'pendingImage': null,
           });
         } on Object {
-          /* 下次进入历史或网络恢复时再清理。 */
+          // The pending image stays queued for cleanup.
         }
       }
       if (!remote || dio == null) continue;
@@ -262,15 +258,11 @@ class ConversationStore {
           }
         });
       } on Object {
-        /* 离线保留清除意图；绝不撤销本机删除。 */
+        // The pending deletion stays queued for the next sync.
       }
     }
   }
 
-  /// 能不能在这条记录上接着问：只有能证明属于当前服务（binding 一致）的记录才可以。
-  /// 没有服务归属的旧记录（这个功能之前的讲题）和归属不同的记录只读：
-  /// 不能把旧材料发给不知道是谁的服务（docs/product/features/conversation-history.md）。
-  /// 运行还在不在是另一回事，发送时由 `restore` 判断，不在就带原题和对话承接新的运行。
   bool canResume(ConversationEntry entry) =>
       entry.binding != null && entry.binding == binding;
 }

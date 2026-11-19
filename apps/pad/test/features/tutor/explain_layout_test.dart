@@ -117,7 +117,6 @@ Future<(AppHarness, FakeTutor, String)> _open(
     ],
   );
   if (const bool.fromEnvironment('BOARD_NATIVE_PROOF')) {
-    // 图像比较只捕获应用内容；宿主 iPad 的物理安全区不能套进 DPR=1 的合成窗口。
     tester.view
       ..padding = const FakeViewPadding()
       ..viewPadding = const FakeViewPadding();
@@ -138,7 +137,6 @@ Future<(AppHarness, FakeTutor, String)> _open(
     await tester.tap(playback.tooltip('暂停'));
     await tester.pump();
   }
-  // 暂停操作会展开控制区并重算板书视口；等待重排后的跟随滚动完成再验证。
   await tester.pump(const Duration(milliseconds: 400));
   if (pause) await tester.pumpAndSettle();
   return (h, fake, session.id);
@@ -316,7 +314,6 @@ void main() {
     );
     expect(find.text('思路分析'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    // 字幕尚在未闭合公式内，板上公式已按动作出现；与参考图同一书写状态。
     await _proof(tester, 'reference-landscape');
     await tester.tap(playback.tooltip('暂停'));
     tester.view.physicalSize = const Size(820, 1180);
@@ -324,7 +321,6 @@ void main() {
     expect(find.byKey(const ValueKey('explain-stacked')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _proof(tester, 'reference-portrait');
-    // 同一原生场景重复切换语速（字幕区的菜单），验证菜单关闭后的播放位置与暂停状态。
     await tester.tap(find.text('标准语速'));
     await tester.pumpAndSettle();
     await _proof(tester, 'speed-picker');
@@ -378,7 +374,6 @@ void main() {
     );
     expect(h.container.read(explainControllerProvider(_openId(h))), state);
     await _proof(tester, 'portrait-paused');
-    // iPad 底部 Home 指示区：纸面可以延伸，交互区域必须留在安全区内。
     tester.view
       ..physicalSize = const Size(1180, 820)
       ..padding = const FakeViewPadding(bottom: 24)
@@ -426,7 +421,6 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       await _proof(tester, 'help-${size.width.toInt()}');
-      // 追问时键盘占据下方空间，关闭入口、输入草稿和请求仍须保留。
       final input = tester.widget<EditableText>(find.byType(EditableText));
       input.controller.text = '为什么是 0.8 倍？';
       tester.view.viewInsets = const FakeViewPadding(bottom: 280);
@@ -486,7 +480,6 @@ void main() {
       expect(playback.tooltip('继续讲解'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await h.finish();
-      // 取消后清理事件流；在假时钟中 pump 排空 close 的微任务。
       unawaited(help.events.close());
       await tester.pump();
     });

@@ -10,21 +10,16 @@ import '../domain/capture_models.dart';
 import 'document_detector.dart';
 import 'frame_sampler.dart';
 
-/// 相机预览里实时找纸张（capture.md「实时找边」）：在后台 isolate 里把预览帧缩成
-/// 长边 256 的小图、找边。和拍照后找边是同一个算法，只是图小、快。
 class LiveDocumentDetector {
   const LiveDocumentDetector();
 
   static const int workingSize = 256;
 
-  /// [quarterTurns]：帧要顺时针转几个 90° 才和屏幕上的预览方向一致。
-  /// 这一帧的数据和格式对不上时返回 null；没找到纸时 [LiveDetection.quad] 为 null。
   Future<LiveDetection?> detect(
     CameraFrame frame, {
     required int quarterTurns,
   }) => _detectInBackground(frame, quarterTurns);
 
-  // 单独一个函数：送进 isolate 的闭包只带着这一帧，不会带上别的东西
   static Future<LiveDetection?> _detectInBackground(
     CameraFrame frame,
     int quarterTurns,
@@ -43,21 +38,10 @@ class LiveDocumentDetector {
       bytes: small.rgb.buffer,
       numChannels: 3,
     );
-    // 纸没拍全时也标出拍到的部分（画面外的角贴着画面边缘），提示仍是"把整页拍进来"
     final quad = const DocumentDetector(workingSize: workingSize).detect(image);
     return LiveDetection(quad, aspectRatio: small.aspectRatio);
   }
 
-  /// 预览帧要顺时针转几个 90° 才和屏幕上的预览方向一致；不支持时返回 null。
-  ///
-  /// - iOS：相机插件已经按界面方向转好（预览和取帧是同一路画面），不用转
-  /// - 安卓：帧是传感器方向。后置摄像头要转 (传感器方向 − 界面相对自然方向转过的角度)，
-  ///   这是安卓文档里摆正预览的公式。前置摄像头的预览是镜像的，对不上，不支持
-  ///
-  /// 界面转过的角度要从界面方向（[orientation]，相机插件报告的，和预览用的同一个）
-  /// 推出来，推法取决于设备的自然方向：手机、这台华为平板竖着是自然方向，很多安卓平板
-  /// 横着是。后置摄像头的传感器沿设备长边装，所以传感器方向是 90° / 270° 的设备，
-  /// 自然方向是竖的。
   static int? quarterTurns({
     required TargetPlatform platform,
     required CameraDescription camera,
@@ -79,7 +63,6 @@ class LiveDocumentDetector {
     return (sensor - displayRotation + 360) % 360 ~/ 90;
   }
 
-  /// 相机插件的帧转成 [CameraFrame]；不认识的格式返回 null。
   static CameraFrame? frameOf(CameraImage image) {
     final format = switch (image.format.group) {
       ImageFormatGroup.yuv420 when image.planes.length >= 3 =>
@@ -105,14 +88,11 @@ class LiveDocumentDetector {
   }
 }
 
-/// 一帧的检测结果。
 class LiveDetection {
   const LiveDetection(this.quad, {required this.aspectRatio});
 
-  /// 纸张四角（按转正后的帧归一化）；没找到时为 null。
   final Quad? quad;
 
-  /// 转正后的帧的宽高比。
   final double aspectRatio;
 }
 

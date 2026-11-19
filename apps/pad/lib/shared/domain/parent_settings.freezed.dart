@@ -16,10 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ParentSettings {
 
-/// 每日使用上限（分钟），0 表示不限。
- int get dailyLimitMinutes; int get breakIntervalMinutes; HintStrictness get hintStrictness;/// 允许播放音效。家长关掉就是总开关：孩子自己的音效开关不再起作用（触感不受影响）。
- bool get soundAllowed;/// 每天最多练几组（只管练习，不管错题复习），0 表示不限。
- int get dailySetLimit;
+ int get dailyLimitMinutes; int get breakIntervalMinutes; HintStrictness get hintStrictness; bool get soundAllowed; int get dailySetLimit;
 /// Create a copy of ParentSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -225,13 +222,10 @@ class _ParentSettings implements ParentSettings {
   const _ParentSettings({this.dailyLimitMinutes = 90, this.breakIntervalMinutes = 30, this.hintStrictness = HintStrictness.standard, this.soundAllowed = true, this.dailySetLimit = 0});
   factory _ParentSettings.fromJson(Map<String, dynamic> json) => _$ParentSettingsFromJson(json);
 
-/// 每日使用上限（分钟），0 表示不限。
 @override@JsonKey() final  int dailyLimitMinutes;
 @override@JsonKey() final  int breakIntervalMinutes;
 @override@JsonKey() final  HintStrictness hintStrictness;
-/// 允许播放音效。家长关掉就是总开关：孩子自己的音效开关不再起作用（触感不受影响）。
 @override@JsonKey() final  bool soundAllowed;
-/// 每天最多练几组（只管练习，不管错题复习），0 表示不限。
 @override@JsonKey() final  int dailySetLimit;
 
 /// Create a copy of ParentSettings

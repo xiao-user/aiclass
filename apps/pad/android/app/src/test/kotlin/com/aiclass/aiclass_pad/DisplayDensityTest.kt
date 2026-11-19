@@ -7,30 +7,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DisplayDensityTest {
-    /** 1 dp 的实际大小（毫米）：density 倍数 × 每像素的毫米数。 */
     private fun mmPerDp(ppi: Float, densityDpi: Int) = densityDpi / 160f * 25.4f / ppi
 
     private fun diagonalPpi(longPx: Int, shortPx: Int, inches: Float) = hypot(longPx.toFloat(), shortPx.toFloat()) / inches
 
-    private val ipadMmPerDp = 25.4f / 132f // 0.1924
+    private val ipadMmPerDp = 25.4f / 132f
 
     @Test
     fun huaweiMediaPadC5_isShrunkToMatchIpad() {
-        // 真机实测（adb dumpsys display）：224.117 × 224.778 dpi，出厂 320 dpi
         val d = DisplayDensity.decide(224.117f, 224.778f, 320)
 
         assertEquals(Reason.Applied, d.reason)
         assertTrue(d.applied)
         assertEquals(272, d.densityDpi)
         assertEquals(0.85f, d.ratio, 0.005f)
-        // 横屏 2000 × 1200 px：逻辑尺寸约 1176 × 706，1 dp 和 iPad 一样大
         assertEquals(1176f, 2000f / (d.densityDpi / 160f), 1f)
         assertEquals(ipadMmPerDp, mmPerDp(224.45f, d.densityDpi), 0.002f)
     }
 
     @Test
     fun smallTablet_largerThanIpad_isShrunk() {
-        // 8.7 寸 1340 × 800，厂商按 240 dpi 上报
         val ppi = diagonalPpi(1340, 800, 8.7f)
         val d = DisplayDensity.decide(ppi, ppi, 240)
 
@@ -41,7 +37,6 @@ class DisplayDensityTest {
 
     @Test
     fun tabletsNotLargerThanIpad_areLeftAlone() {
-        // 11 寸 2560 × 1600 按 320 dpi：1 dp = 0.185 mm，已经比 iPad 小
         val ppi11 = diagonalPpi(2560, 1600, 11f)
         val d11 = DisplayDensity.decide(ppi11, ppi11, 320)
         assertEquals(Reason.NotNeeded, d11.reason)
@@ -49,7 +44,6 @@ class DisplayDensityTest {
         assertEquals(1f, d11.ratio, 0f)
         assertTrue(!d11.applied)
 
-        // 12.6 寸 2560 × 1600 按 280 dpi
         val ppi126 = diagonalPpi(2560, 1600, 12.6f)
         val d126 = DisplayDensity.decide(ppi126, ppi126, 280)
         assertEquals(Reason.NotNeeded, d126.reason)
@@ -58,7 +52,6 @@ class DisplayDensityTest {
 
     @Test
     fun ratioHasAFloor() {
-        // 面板只有 120 ppi 却按 320 dpi 上报：按公式要缩到 0.45，但最多缩到 0.8
         val d = DisplayDensity.decide(120f, 120f, 320)
 
         assertEquals(Reason.Applied, d.reason)
@@ -109,7 +102,6 @@ class DisplayDensityTest {
 
     @Test
     fun axisDifference_boundary() {
-        // 相差 8.7%：可信；相差 11.1%：不可信
         assertEquals(Reason.Applied, DisplayDensity.decide(200f, 219f, 320).reason)
         assertEquals(Reason.Untrusted, DisplayDensity.decide(200f, 225f, 320).reason)
     }

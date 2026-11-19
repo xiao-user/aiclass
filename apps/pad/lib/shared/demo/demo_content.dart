@@ -6,10 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/enums.dart';
 import '../domain/problem.dart';
 
-/// 演示内容：示例题目及其讲题脚本（assets/data/demo_tutor_scripts.json）。
-///
-/// 只被模拟服务使用（模拟识别、模拟讲题、示例数据填充）。脚本格式由讲题功能的
-/// 模拟引擎解释，这里只负责加载，因此脚本以原始 JSON 形式保存。
 class DemoContent {
   DemoContent(this.problems);
 

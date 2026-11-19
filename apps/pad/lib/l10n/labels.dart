@@ -3,7 +3,6 @@ import '../shared/domain/enums.dart';
 import '../shared/domain/student_profile.dart';
 import 'generated/app_localizations.dart';
 
-/// 枚举、异常到界面文案的映射，集中在这里，页面代码不写 switch。
 extension L10nLabels on AppLocalizations {
   String studentAvatarLabel(StudentAvatar avatar) => switch (avatar) {
     StudentAvatar.boyBlue || StudentAvatar.boySand => studentAvatarBoyBlue,
@@ -68,7 +67,6 @@ extension L10nLabels on AppLocalizations {
   String dailyLimitLabel(int minutes) =>
       minutes == 0 ? parentDailyLimitUnlimited : minutesValue(minutes);
 
-  /// 复习到期时间：今天 / 明天 / N 天后 / M月D日。
   String dueLabel(DateTime due, DateTime now) {
     final days = DateTime(
       due.year,
@@ -83,7 +81,6 @@ extension L10nLabels on AppLocalizations {
 
   String shortDate(DateTime date) => monthDay(date.month, date.day);
 
-  /// 复习预测图的横轴：今天、明天，之后显示星期。
   String forecastDayLabel(int offset, DateTime date) => switch (offset) {
     0 => dueToday,
     1 => dueTomorrow,
@@ -100,14 +97,12 @@ extension L10nLabels on AppLocalizations {
     _ => weekdaySun,
   };
 
-  /// 给学生看的错误说明：说清楚发生了什么，不暴露技术细节。
   String errorMessage(Object error) {
     final e = AppException.from(error);
     return switch (e) {
       NetworkException() => errorNetwork,
       RequestTimeoutException() => errorTimeout,
       ContentBlockedException() => errorContentBlocked,
-      // 离解除限制还有一个多小时，说明是"今天的量用完了"，不是"稍等一下"
       RateLimitedException(:final retryAfter)
           when retryAfter != null && retryAfter >= const Duration(hours: 1) =>
         errorDailyLimit,

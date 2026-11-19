@@ -59,7 +59,6 @@ def bank_settings(settings, tmp_path):
 
 
 async def browse(app, **params):
-    # 只看测试题库里的（题号都带 cmm-）：默认题库里还有几道教研脚本题
     params.setdefault("q", "cmm-")
     async with client_for(app) as client:
         response = await client.get("/v1/problems/bank", params=params)
@@ -92,7 +91,6 @@ async def test_browse_gives_problems_in_the_recognition_shape_without_answers(ba
     ]
     choice = (await browse(app, q="cmm-1"))["problems"][0]
     assert [o["key"] for o in choice["options"]] == ["a", "b", "c", "d"]
-    # 产品底线：标准答案和解析不下发
     text = json.dumps(page, ensure_ascii=False) + json.dumps(choice, ensure_ascii=False)
     assert "answer" not in text and "analysis" not in text and "参考解析" not in text
 
@@ -112,9 +110,7 @@ async def test_browse_searches_ids_and_words_ignoring_case(bank_settings):
     app = create_app(bank_settings, router=ModelRouter({}))
     assert ids(await browse(app, q="CMM-4")) == ["cmm-4"]
     assert ids(await browse(app, q="三角形")) == ["cmm-3", "cmm-5"]
-    assert ids(await browse(app, q="triangle 的面积")) == [
-        "cmm-4"
-    ]  # 题干里写的是 Triangle：不区分大小写
+    assert ids(await browse(app, q="triangle 的面积")) == ["cmm-4"]
     assert ids(await browse(app, q="  相反数 ")) == ["cmm-1"]
     assert (await browse(app, q="没有这个词"))["total"] == 0
 
@@ -136,7 +132,6 @@ async def test_browse_is_closed_in_production(bank_settings):
         token = TOKENS.split(":")[1].split(",")[0]
         response = await client.get("/v1/problems/bank", headers=bearer(token))
         assert response.status_code == 404
-        # 配图接口不受影响（识题命中题库时客户端要用）
         figure = await client.get("/v1/problems/figures/cmm-103.jpg", headers=bearer(token))
         assert figure.status_code == 200
 

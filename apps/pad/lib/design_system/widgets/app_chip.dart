@@ -6,12 +6,6 @@ import '../hub/hub_block_scope.dart';
 import '../layout/surface_scope.dart';
 import '../tokens.dart';
 
-/// 胶囊形的筛选块 / 选项 / 快捷回复。**不描边**：没选中取所在层的下一层底色
-/// （画布上是块层，块里是嵌入层，03 第 2.7 节）。
-///
-/// - [selected]：选中态，品牌浅底，前面带对勾
-/// - [onPressed] 为空：只是展示（例如放在 `AppMenuButton` 里，点击由菜单处理）
-/// - [icon]：前面的图标（选中时换成对勾）；[trailing]：后面的内容（例如下拉箭头）
 class AppChip extends StatelessWidget {
   const AppChip({
     super.key,
@@ -101,7 +95,6 @@ class AppChip extends StatelessWidget {
   }
 }
 
-/// 把子元素的触控高度补足到 [AppSizes.minTouchTarget]（视觉不变）。
 class AppTouchHeight extends StatelessWidget {
   const AppTouchHeight({super.key, required this.child});
 

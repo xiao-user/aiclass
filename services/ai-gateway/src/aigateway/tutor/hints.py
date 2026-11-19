@@ -22,7 +22,6 @@ from ..harness import Trace
 from ..harness.guards import run_output_guards
 from ..harness.models.base import ChatMessage, Tier
 from ..harness.skill import Skill
-from ..harness.tools.mathtools import normalize_math
 from ..protocol.problem import Problem
 from ..protocol.tutor import STUDENT_INPUT, ConversationMessage, TutorContext
 from .answers import ChoiceAnswer
@@ -37,7 +36,6 @@ log = logging.getLogger(__name__)
 HINT_TIMEOUT_S = 8.0
 MAX_ATTEMPTS_SHOWN = 3
 MAX_RECORDS = 24
-# L4 是"这一步的完整解答"，含这一步的答案：留给备课时写好的那一条，不让模型现写
 LEVELS = {
     1: (
         "L1 方向",
@@ -81,9 +79,9 @@ class HintInput:
     problem: Problem
     step: ScriptStep
     level: int
-    ladder: tuple[str, ...]  # 备课时写好的这一步的提示，从浅到深
-    attempts: tuple[tuple[str, str, str], ...]  # (输入, 判定, 命中的常见错误的反馈)
-    shown: tuple[str, ...]  # 这一步已经给学生看过的提示
+    ladder: tuple[str, ...]
+    attempts: tuple[tuple[str, str, str], ...]
+    shown: tuple[str, ...]
     conversation: tuple[ConversationMessage, ...]
     context: TutorContext
     final_answer: str | None
@@ -160,7 +158,7 @@ async def hint_text(agent: TutorAgent, turn: Turn, step: ScriptStep, level: int)
             else:
                 source, rejected = "fallback", generated
                 log.info("tutor.hint rejected for %s (%s): %r", agent.id, reason, generated)
-        except Exception as error:  # 提示出什么岔子都不能让学生看到报错：用写好的
+        except Exception as error:
             log.warning("tutor.hint fell back for %s: %r", agent.id, error)
             source, reason = "fallback", f"error: {type(error).__name__}"
     record: dict[str, Any] = {
@@ -171,7 +169,7 @@ async def hint_text(agent: TutorAgent, turn: Turn, step: ScriptStep, level: int)
         "text": text[:300],
     }
     if rejected:
-        record["rejected"] = rejected[:300]  # 只供评测和人工复核，不给学生，也不进模型输入
+        record["rejected"] = rejected[:300]
     if source == "model":
         record["written"] = written[:300]
     agent.hints = [*agent.hints, record][-MAX_RECORDS:]
@@ -189,7 +187,7 @@ def _skip_reason(agent: TutorAgent, step: ScriptStep, level: int) -> str | None:
     if not agent.deps.harness.available(Tier.light):
         return "model_unavailable"
     if not _attempts(agent, step):
-        return "no_attempts"  # 学生还没做任何作答：没有可贴合的，备课的提示立刻就能给
+        return "no_attempts"
     return None
 
 
@@ -255,24 +253,25 @@ async def _write(
     return text, None
 
 
-_FRACTION = re.compile(r"(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)")
-
-
 def visible_text(problem: Problem, step: ScriptStep) -> str:
     """学生此刻已经看得到的文字：题目、选项、这一步的提问。提示里重复这里的数不算泄露答案；
     分数里的分子、分母各算一个数（题里写着 1/6，提示里提到 6 不是泄露）。"""
     text = "\n".join([problem.stem, *(o.text for o in problem.options), text_of(step.ask)])
-    parts = " ".join(part for m in _FRACTION.finditer(normalize_math(text)) for part in m.groups())
-    return f"{text}\n{parts}"
+    return f"{text}\n{' '.join(sorted(_fraction_parts(numbers_in(text))))}"
 
 
-# 前面紧挨着字母、数字或右括号的减号是运算符（x^2-4x、80-16），不是后面那个数的负号
-_BINARY_MINUS = re.compile(r"(?<=[A-Za-z0-9)}\]])\s*[-−–]\s*(?=\d)")
+def _fraction_parts(numbers: set[str]) -> set[str]:
+    return {part for number in numbers if "/" in number for part in number.lstrip("-").split("/")}
+
+
+_BINARY_MINUS = re.compile(r"(?<=[A-Za-z0-9)}\]])\s*[-−–]\s*(?=\d|\\[dt]?frac)")
 
 
 def _numbers(text: str) -> set[str]:
-    """文字里的数。`x^2-4x` 里的 4 不是 -4：减号先拆成运算符，免得题面写成 `x^2 - 4x` 时被当成新数。"""
-    return numbers_in(_BINARY_MINUS.sub(" - ", text))
+    """文字里的数，分数的分子、分母也各算一个。`x^2-4x` 里的 4 不是 -4：减号先拆成运算符，
+    免得题面写成 `x^2 - 4x` 时被当成新数。"""
+    numbers = numbers_in(_BINARY_MINUS.sub(" - ", text))
+    return numbers | _fraction_parts(numbers)
 
 
 def unknown_numbers(text: str, allowed: set[str]) -> set[str]:

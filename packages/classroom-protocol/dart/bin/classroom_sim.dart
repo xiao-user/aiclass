@@ -1,7 +1,3 @@
-// 命令行模拟学生端：N 个学生扫同一个加入链接，第一次报座号加入，看到题就随机作答，抢答亮起后随机按下。
-// 量的是学生端看到的"提交 → 确认"延迟（D 第 4 节：56 台 1 秒内同时提交，确认 P95 ≤ 0.3 秒）。
-//
-// 用法：dart run bin/classroom_sim.dart --link '<加入链接>' --students 56 [--seat-start 1] [--think-ms 1000]
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -11,15 +7,15 @@ import 'package:classroom_protocol/classroom_protocol.dart';
 
 final class Simulated {
   Simulated(this.seat, this.link, this.random)
-      : session = ClientSession(
-          lessonId: link.lessonId,
-          installId: uuidV4(random),
-          appVersion: 'sim-1.0',
-          platform: DevicePlatform.android,
-          focusCapability: FocusCapability.none,
-          random: random,
-        ),
-        connection = HubConnection(link);
+    : session = ClientSession(
+        lessonId: link.lessonId,
+        installId: uuidV4(random),
+        appVersion: 'sim-1.0',
+        platform: DevicePlatform.android,
+        focusCapability: FocusCapability.none,
+        random: random,
+      ),
+      connection = HubConnection(link);
 
   final String seat;
   final JoinLink link;
@@ -60,7 +56,10 @@ final class Simulated {
         case AnswerAckEffect(:final ack):
           final sent = _sentAt.remove(ack.submissionId);
           if (sent != null) ackLatencies.add(clock.elapsedMilliseconds - sent);
-          if (ack.status != AnswerAckStatus.accepted && ack.status != AnswerAckStatus.duplicate) errors++;
+          if (ack.status != AnswerAckStatus.accepted &&
+              ack.status != AnswerAckStatus.duplicate) {
+            errors++;
+          }
         case BuzzResultEffect(:final result):
           if (result == BuzzResult.won) buzzWins++;
         case LessonEndedEffect():
@@ -79,23 +78,41 @@ final class Simulated {
         Timer(Duration(milliseconds: random.nextInt(thinkMs + 1)), () {
           final options = item.problem.options;
           final option = options[random.nextInt(options.length)].key;
-          final submit = session.submit(item.itemId, AnswerChoice(option: option), elapsedMs: thinkMs);
+          final submit = session.submit(
+            item.itemId,
+            AnswerChoice(option: option),
+            elapsedMs: thinkMs,
+          );
           _sentAt[submit.body.submissionId] = clock.elapsedMilliseconds;
           _send(submit);
         });
       }
     }
-    // 投屏：像学生端一样按地址把图取下来（带 httpToken、只认大屏证书），证明整条路通
     final token = session.httpToken;
-    if (frame is SceneChangedFrame && frame.body.image != null && token != null) {
-      HubHttp(hosts: link.hosts, port: link.port, fingerprint: link.fingerprint, httpToken: token)
+    if (frame is SceneChangedFrame &&
+        frame.body.image != null &&
+        token != null) {
+      HubHttp(
+            hosts: link.hosts,
+            port: link.port,
+            fingerprint: link.fingerprint,
+            httpToken: token,
+          )
           .fetch(frame.body.image!.url)
-          .then((bytes) => bytes.isNotEmpty ? sceneImages++ : errors++, onError: (Object _) => errors++);
+          .then(
+            (bytes) => bytes.isNotEmpty ? sceneImages++ : errors++,
+            onError: (Object _) => errors++,
+          );
     }
     final buzz = session.buzz;
     if (frame is BuzzOpenedFrame && buzz != null && buzz.eligible) {
-      final wait = max(0, buzz.armAtMs - clock.elapsedMilliseconds) + random.nextInt(200);
-      Timer(Duration(milliseconds: wait), () => _send(session.buzzPress(buzz.buzzId)));
+      final wait =
+          max(0, buzz.armAtMs - clock.elapsedMilliseconds) +
+          random.nextInt(200);
+      Timer(
+        Duration(milliseconds: wait),
+        () => _send(session.buzzPress(buzz.buzzId)),
+      );
     }
   }
 }
@@ -122,9 +139,13 @@ Future<void> main(List<String> args) async {
   final seatStart = int.parse(arg('seat-start') ?? '1');
   final thinkMs = int.parse(arg('think-ms') ?? '1000');
   final random = Random(42);
-  final students = [for (var i = 0; i < count; i++) Simulated('${seatStart + i}', link, Random(random.nextInt(1 << 30)))];
+  final students = [
+    for (var i = 0; i < count; i++)
+      Simulated('${seatStart + i}', link, Random(random.nextInt(1 << 30))),
+  ];
   await Future.wait(students.map((student) => student.run(thinkMs: thinkMs)));
-  await Future.wait(students.map((student) => student.done.future)).timeout(const Duration(minutes: 5));
+  await Future.wait(students.map((student) => student.done.future))
+      .timeout(const Duration(minutes: 5));
   final latencies = [for (final student in students) ...student.ackLatencies];
   final summary = {
     'students': count,

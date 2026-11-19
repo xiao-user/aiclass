@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 import sympy
 
-BLANK = "{blank}"  # 题干里答题的位置：填空换成 ____，选择题换成（　　）
+BLANK = "{blank}"
 FILL_BLANK = "____"
 CHOICE_BLANK = "（　　）"
 OPTION_KEYS = ("a", "b", "c", "d")
@@ -40,15 +40,15 @@ class Option:
 class Draft:
     """模板按一组参数出的一道题（还没定是填空还是选择）。"""
 
-    stem: str  # 题干，答题的位置写 {blank}；不含选项
-    solution: tuple[str, ...]  # 解析的步骤（程序写的，作答后随判分下发）
+    stem: str
+    solution: tuple[str, ...]
     params: Mapping[str, Any]
-    answer: sympy.Expr | None = None  # 值类：答案（数或式子）
+    answer: sympy.Expr | None = None
     answer_kind: Literal["number", "expression"] = "number"
-    distractors: Mapping[str, sympy.Expr] = field(default_factory=dict)  # 值类：易错 → 错的值
-    options: tuple[Option, ...] = ()  # 选项类
-    context: str | None = None  # 应用题的情境（必须在模板的白名单里）
-    decimals: int | None = None  # 值类的数要写成几位小数（取近似数）；不写就按分数写
+    distractors: Mapping[str, sympy.Expr] = field(default_factory=dict)
+    options: tuple[Option, ...] = ()
+    context: str | None = None
+    decimals: int | None = None
 
     def show(self, value: sympy.Expr) -> str:
         """一个值的写法：答案、选项都用它。"""
@@ -60,13 +60,13 @@ class Draft:
 @dataclass(frozen=True)
 class ItemModel:
     id: str
-    skill: str  # 主要考的细则（skill_graph.json 的 id）
-    band: int  # 设计的难度档 1～3；上线后按作答校准
+    skill: str
+    band: int
     make: Callable[[random.Random], Draft]
-    uses: tuple[str, ...] = ()  # 解答里还用到的细则，必须在 skill 的先学闭包里
+    uses: tuple[str, ...] = ()
     kinds: tuple[Kind, ...] = ("fill", "choice")
-    contexts: tuple[str, ...] = ()  # 应用题情境白名单（空 = 不是应用题）
-    check: Callable[[Mapping[str, Any], str], bool] | None = None  # 选项类：程序判断一个选项对不对
+    contexts: tuple[str, ...] = ()
+    check: Callable[[Mapping[str, Any], str], bool] | None = None
 
     def draft(self, seed: int) -> Draft:
         """同一个种子永远出同一道题。"""
@@ -94,9 +94,6 @@ def item_model(
         return model
 
     return register
-
-
-# ---------------------------------------------------------------- 数和式子怎么写
 
 
 def latex(expr: sympy.Expr) -> str:

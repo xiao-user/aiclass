@@ -1,11 +1,3 @@
-// 课堂协议代码生成器：spec/classroom-v1.asyncapi.yaml → TypeScript 类型、JSON Schema、Dart 模型。
-//
-// 用法（在 packages/classroom-protocol/ts 下）：
-//   node scripts/generate.ts           重新生成并写文件
-//   node scripts/generate.ts --check   只比较；生成结果和仓库里的文件不同就失败（CI 用）
-//
-// 只认 schema 的一个子集（见 README 的"生成器认什么"）。遇到不认识的写法直接报错，
-// 免得两种语言各自猜出不一样的模型。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -104,7 +96,6 @@ const DERIVED_ENVELOPES: Readonly<Record<string, { role: Role; extra: Json }>> =
   HubReplyEnvelope: { role: 'hubReply', extra: { not: { required: ['rev'] } } },
 };
 
-// Dart 不能当名字用的词，以及枚举 / 类自带的成员名。
 const DART_RESERVED = new Set([
   'assert', 'break', 'case', 'catch', 'class', 'const', 'continue', 'default', 'do', 'else',
   'enum', 'extends', 'false', 'final', 'finally', 'for', 'if', 'in', 'is', 'new', 'null',
@@ -164,9 +155,6 @@ function resolvePointer(root: JsonObject, ref: string, path: string): JsonObject
   return asObject(node, path);
 }
 
-// ---------------------------------------------------------------------------
-// 读 schema → 模型
-// ---------------------------------------------------------------------------
 
 function propertyType(schema: JsonObject, path: string): { type: TypeRef; nullable: boolean } {
   if ('$ref' in schema) {
@@ -363,7 +351,6 @@ function buildModel(spec: JsonObject): Model {
     if (!(name in schemas)) fail('components.schemas', `missing ${name}`);
   }
 
-  // 引用都要指向能生成代码的定义。
   const checkRef = (type: TypeRef, path: string): void => {
     if (type.kind === 'list') return checkRef(type.item, path);
     if (type.kind !== 'named') return;
@@ -379,7 +366,6 @@ function buildModel(spec: JsonObject): Model {
     }
   }
 
-  // 联合：找出区分字段（每个变体都有、值是常量），公共字段给 Dart 的基类用。
   for (const def of defs.values()) {
     if (def.kind !== 'union') continue;
     const variants = def.variants.map((variantName) => {
@@ -410,7 +396,6 @@ function buildModel(spec: JsonObject): Model {
     }
   }
 
-  // AsyncAPI 的 messages / operations 要和帧一一对上。
   const messages = asObject(components['messages'], 'components.messages');
   for (const [key, value] of Object.entries(messages)) {
     const message = asObject(value, `components.messages.${key}`);
@@ -446,9 +431,6 @@ function buildModel(spec: JsonObject): Model {
   return { specVersion, defs, order, envelope, schemas };
 }
 
-// ---------------------------------------------------------------------------
-// 公共小工具
-// ---------------------------------------------------------------------------
 
 function camel(snake: string): string {
   return snake.replace(/_([a-z0-9])/g, (_, char: string) => char.toUpperCase());
@@ -473,9 +455,6 @@ function envelopeDoc(model: Model, name: string): string | undefined {
   return model.envelope.find((field) => field.name === name)?.doc;
 }
 
-// ---------------------------------------------------------------------------
-// TypeScript
-// ---------------------------------------------------------------------------
 
 function tsDoc(doc: string | undefined, indent: string): string[] {
   const lines = docLines(doc).map((line) => line.replaceAll('*/', '*\\/'));
@@ -637,8 +616,6 @@ function rewriteRefs(value: Json): Json {
 
 function emitSchema(model: Model): string {
   const definitions = rewriteRefs(model.schemas) as JsonObject;
-  // 联合加上 Ajv 的 discriminator：只校验 kind 对得上的那一支。
-  // 不加的话，Ajv 剥多余字段（removeAdditional）时会在试错的分支里误删字段。
   for (const def of model.defs.values()) {
     if (def.kind === 'union') definitions[def.name] = { ...(definitions[def.name] as JsonObject), discriminator: { propertyName: def.discriminator } };
   }
@@ -666,9 +643,6 @@ function emitSchema(model: Model): string {
   ].join('\n');
 }
 
-// ---------------------------------------------------------------------------
-// Dart
-// ---------------------------------------------------------------------------
 
 function dartDoc(doc: string | undefined, indent: string): string[] {
   return docLines(doc).map((line) => `${indent}/// ${line}`.trimEnd());
@@ -691,7 +665,6 @@ function dartType(type: TypeRef): string {
   }
 }
 
-/** 把 JSON 值解析成 [type] 的函数（tear-off），签名都是 `T Function(Object?, String)`。 */
 function dartDecoder(model: Model, type: TypeRef): string {
   switch (type.kind) {
     case 'string':
@@ -718,7 +691,6 @@ function isPrimitive(model: Model, type: TypeRef): boolean {
   return type.kind !== 'list';
 }
 
-/** 把值编码成 JSON 的表达式。 */
 function dartEncode(model: Model, type: TypeRef, value: string): string {
   if (isPrimitive(model, type)) return value;
   if (type.kind === 'list') {
@@ -747,7 +719,6 @@ function dartFieldRead(model: Model, field: Field): string {
 
 function dartFieldWrite(model: Model, field: Field): string {
   if (!field.required) {
-    // Dart 3.8 的空感知元素：值为 null 时整项不写。
     const encoded = dartEncode(model, field.type, 'v');
     if (encoded === 'v') return `'${field.name}': ?${field.name},`;
     if (encoded === 'v.wire' || encoded === 'v.toJson()') return `'${field.name}': ?${field.name}?${encoded.slice(1)},`;
@@ -1095,7 +1066,6 @@ function emitDart(model: Model): string {
   body.push('', '// ---------- 帧 ----------', ...emitDartFrameBases(model));
   for (const frame of framesOf(model, ['client', 'hubEvent', 'hubReply'])) body.push(...emitDartFrame(model, frame));
 
-  // 只带用到的辅助函数，免得分析器报"没用到"。
   const text = body.join('\n');
   const used = new Set<string>();
   const visit = (name: string): void => {
@@ -1126,13 +1096,9 @@ function emitDart(model: Model): string {
   ].join('\n');
 }
 
-// ---------------------------------------------------------------------------
-// 入口
-// ---------------------------------------------------------------------------
 
 export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-/** 生成全部文件：键是相对 packages/classroom-protocol 的路径。 */
 export function generateAll(root: string = PACKAGE_ROOT): Map<string, string> {
   const spec = parse(readFileSync(resolve(root, SPEC_FILE), 'utf8')) as Json;
   const model = buildModel(asObject(spec, SPEC_FILE));
@@ -1143,7 +1109,6 @@ export function generateAll(root: string = PACKAGE_ROOT): Map<string, string> {
   ]);
 }
 
-/** 和仓库里的文件比，返回不一样的文件。 */
 export function staleFiles(root: string = PACKAGE_ROOT): string[] {
   const stale: string[] = [];
   for (const [file, content] of generateAll(root)) {

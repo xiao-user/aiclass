@@ -11,8 +11,6 @@ import '../tokens.dart';
 import 'app_button.dart';
 import 'app_progress.dart';
 
-/// 页面五种状态中的"加载中"。超过 3 秒的等待应传入具体的 [message]；
-/// 等 AI（识别整页、备课）这类要等好几秒的，用 [ThinkingView]。
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key, this.message});
 
@@ -35,15 +33,8 @@ class LoadingView extends StatelessWidget {
   }
 }
 
-/// 等 AI 时的视觉形态；构思页片是独立动画，原翻页书的展开行为仍由 deep 控制。
 enum ThinkingVisual { book, pages }
 
-/// 等 AI 的整页等待（识别整页、备课）：动画 + 一句说明。
-///
-/// 等了一阵还没好（约 3 秒）把 [deep] 改成 true：同一本书的书页散开成扇形继续翻，
-/// 说明文字换成新的一句（"题目有点长，马上就好…"）。不要在每次重建时换 `key`，否则书会重新弹出来。
-/// 换说明是先把旧的一句淡出、再淡入新的一句：交叉淡入会让两句在同一位置叠着，看起来像两行字。
-/// [message] 要说清楚在做什么，不要写"加载中"。
 class ThinkingView extends StatelessWidget {
   const ThinkingView({
     super.key,
@@ -57,17 +48,14 @@ class ThinkingView extends StatelessWidget {
   final ThinkingVisual visual;
   final bool playing;
 
-  /// false：书本翻页；true：展开成扇形（见 [FlippingBook.expanded]）。
   final bool deep;
 
-  /// 说明文字加上它和书之间的间距，大约占多高：书在高度不够时按这个留出文字的位置。
   static const double _captionHeight = 96;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 书随窗口缩小：窄窗、字号放大、上面还有别的内容时，先让书小一点，再让文字占地方
         final room = constraints.maxHeight - context.scaled(_captionHeight);
         final pages = visual == ThinkingVisual.pages;
         final aspect = pages ? RotatingPages.aspect : FlippingBook.aspect;
@@ -105,10 +93,6 @@ class ThinkingView extends StatelessWidget {
   }
 }
 
-/// 一句说明换内容：旧的一句先淡出，新的一句再淡入。
-///
-/// 不用 `AnimatedSwitcher`：它默认交叉淡入，换的那一小会儿新旧两句同时留在屏幕上，
-/// 看上去像两行字叠在一起。两句从不叠着出现。
 class _SwitchingText extends StatefulWidget {
   const _SwitchingText(this.text, {required this.style});
 
@@ -126,7 +110,6 @@ class _SwitchingTextState extends State<_SwitchingText>
     value: 1,
   );
 
-  /// 屏幕上正在显示的一句；淡出结束后换成 [_pending]。
   late String _shown = widget.text;
   String? _pending;
 
@@ -143,7 +126,6 @@ class _SwitchingTextState extends State<_SwitchingText>
     _fade.duration = context.motion(AppMotion.normal);
     _fade.reverseDuration = context.motion(AppMotion.fast);
     if (reduce && _pending != null) {
-      // 刚打开"减少动态效果"：直接落到最新的一句，不再演淡入淡出
       _fade.stop();
       _fade.value = 1;
       _shown = _pending!;
@@ -165,13 +147,12 @@ class _SwitchingTextState extends State<_SwitchingText>
       return;
     }
     if (widget.text == _shown) {
-      // 还没换过去就改回来了：停在原句上，不再闪一下
       _pending = null;
       if (_fade.isAnimating) _fade.forward();
       return;
     }
     _pending = widget.text;
-    if (_fade.isAnimating) return; // 动画结束时按最新的一句继续
+    if (_fade.isAnimating) return;
     if (_fade.value <= 0) {
       _swap();
     } else {
@@ -188,7 +169,6 @@ class _SwitchingTextState extends State<_SwitchingText>
     }
   }
 
-  /// 旧句已经完全隐去：换成新的一句，再淡入。
   void _swap() {
     setState(() {
       _shown = _pending!;
@@ -212,7 +192,6 @@ class _SwitchingTextState extends State<_SwitchingText>
   }
 }
 
-/// 空状态：语气色圆底图标、一句说明、一个行动按钮。
 class EmptyView extends StatelessWidget {
   const EmptyView({
     super.key,
@@ -232,11 +211,9 @@ class EmptyView extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
-  /// 主按钮下面的次要操作（文字按钮），例如「重试」旁边的「重拍」。
   final String? secondaryLabel;
   final VoidCallback? onSecondary;
 
-  /// 图标圆底的语气：默认品牌蓝；出错用 hint，全部完成用 success。
   final AppTone tone;
 
   @override
@@ -289,7 +266,6 @@ class EmptyView extends StatelessWidget {
   }
 }
 
-/// 错误状态：说清楚发生了什么，并给出能做的事。
 class ErrorView extends StatelessWidget {
   const ErrorView({
     super.key,

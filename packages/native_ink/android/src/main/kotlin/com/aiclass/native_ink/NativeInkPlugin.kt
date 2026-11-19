@@ -23,7 +23,6 @@ import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 
-/** 注册原生手写画布（docs/tech/native-ink.md）。 */
 class NativeInkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware {
     private var channel: MethodChannel? = null
     private var activity: Activity? = null
@@ -90,7 +89,6 @@ class NativeInkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activity
         when (call.method) {
             "canCaptureWindow" -> result.success(Build.VERSION.SDK_INT >= 26)
             "captureWindow" -> captureWindow(result)
-            // Jetpack Ink 支持 API 23 及以上（App 的 minSdk 是 24）
             "isAvailable" -> result.success(true)
             else -> result.notImplemented()
         }

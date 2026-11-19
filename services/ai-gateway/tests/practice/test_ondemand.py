@@ -48,7 +48,6 @@ from aigateway.protocol.practice import (
 
 from ..api.helpers import client_for
 
-# 《春》（七上第一单元第一课）的六道题：题干各不相同（去掉数字和标点也不同），正确答案都是 B
 SPRING = [
     (
         "朱自清《春》中“小草偷偷地从土里钻出来”一句，主要运用了哪种修辞手法？",
@@ -83,7 +82,6 @@ SPRING = [
 ]
 
 
-# 《济南的冬天》（第一单元第二课）里学生做错过的题：题干、选项、解析、考点；正确答案都是 B
 JINAN = [
     (
         "《济南的冬天》开头拿济南和北平、伦敦、热带作比较，是为了突出济南的冬天怎么样？",
@@ -225,17 +223,14 @@ def log_rows(settings):
     )
 
 
-# ---------------------------------------------------------------- 进度怎么答
-
-
 async def test_requests_it_cannot_serve_are_unknown(settings):
     generator, *_ = make(settings)
     cases = [
-        ask(kp="m7a-rational", skill=None, subject=Subject.math),  # 数学不按需出题
-        ask(kp="cn7a-1", skill=None, subject=Subject.history),  # 科目和章对不上
-        ask(kp="cn7a-1", skill="cn7a-2.1"),  # 细则不在这一章
-        ask(kp="cn7a-1", skill="cn7a-1.99"),  # 没有这个细则
-        ask(kp="cn7a-99", skill=None),  # 没有这一章
+        ask(kp="m7a-rational", skill=None, subject=Subject.math),
+        ask(kp="cn7a-1", skill=None, subject=Subject.history),
+        ask(kp="cn7a-1", skill="cn7a-2.1"),
+        ask(kp="cn7a-1", skill="cn7a-1.99"),
+        ask(kp="cn7a-99", skill=None),
     ]
     for request in cases:
         response = generator.status(request)
@@ -245,7 +240,6 @@ async def test_requests_it_cannot_serve_are_unknown(settings):
 
 async def test_display_only_lessons_have_nothing_to_generate(settings):
     generator, _, writer, _ = make(settings)
-    # 「热爱写作，学会观察」是写作栏目：只显示、不出题
     response = generator.status(ask(skill="cn7a-1.6"))
     assert (response.state, response.reason) == ("unavailable", "none")
     await generator.drain()
@@ -262,9 +256,6 @@ async def test_without_a_model_or_budget_it_says_so_and_queues_nothing(settings,
     response = generator.status(ask())
     assert (response.state, response.reason, response.need) == ("unavailable", "model", 3)
     assert generator.stats()["pending"] == 0
-
-
-# ---------------------------------------------------------------- 主流程
 
 
 async def test_generates_verifies_stores_and_serves_a_lesson(settings):
@@ -284,7 +275,6 @@ async def test_generates_verifies_stores_and_serves_a_lesson(settings):
     assert (done.state, done.ready) == ("ready", 6)
     assert generator.stats() == {"accepted_today": 6, "attempts_today": 6, "pending": 0}
 
-    # 出题：一次写三道，第二次看得到第一次收下的题；先定考点再出题（2026-11-15 用户补充的出题原则）
     assert len(writer.requests) == 2
     rules = system_text(writer.requests[0])
     assert "先定考点再出题" in rules and "考点 → 题干 → 选项 → 解析 → 答案" in rules
@@ -301,14 +291,12 @@ async def test_generates_verifies_stores_and_serves_a_lesson(settings):
     again = user_text(writer.requests[1])
     assert "已有的题" in again and all(q[0] in again for q in first)
 
-    # 求解：每道独立做 3 遍，只看题干和选项，看不到解析和答案
     assert len(solver.requests) == 18
     for request in solver.requests:
         text = user_text(request)
         assert "题目：" in text and "A. " in text and "D. " in text
         assert not any(q[2] in text for q in SPRING)
 
-    # 题池：一行一道，核验记录齐全；出题记录每道一行
     records = load_pool(settings.data_dir / RUNTIME_POOL_FILE)
     assert len(records) == 6
     for record in records:
@@ -326,7 +314,6 @@ async def test_generates_verifies_stores_and_serves_a_lesson(settings):
     )
     assert not any("student" in r or "client" in r for r in rows)
 
-    # 马上能推、能取、能判分；判分之后才有答案和解析
     plan = practice.recommend(
         RecommendRequest(
             grade=Grade.grade7,
@@ -352,11 +339,9 @@ async def test_generates_verifies_stores_and_serves_a_lesson(settings):
     assert right.correct and right.solution == SPRING[0][2]
     assert (right.kp, right.origin) == (["cn7a-1"], "ai")
 
-    # 做过的题不算：这一课六道都做过了，又要出
     seen = [r.id for r in records]
     assert practice.unseen(Subject.chinese, "cn7a-1", "cn7a-1.1", frozenset(seen)) == 0
 
-    # 一点作答证据都没有也不摸底（客户端进别的科目要的是混合 + 挑战）
     first_sets = practice.recommend(
         RecommendRequest(grade=Grade.grade7, subject=Subject.chinese, kinds=["mixed", "challenge"])
     )
@@ -376,13 +361,11 @@ async def test_a_restart_keeps_the_pool_and_the_tutor_finds_runtime_items(settin
     generator.status(ask())
     await generator.drain()
 
-    # 重启：没配模型也照样推已经出好的题
     restarted, practice, *_ = make(settings, tiers={})
     response = restarted.status(ask())
     assert (response.state, response.ready) == ("ready", 6)
     assert practice.unseen(Subject.chinese, "cn7a-1", None, frozenset()) == 6
 
-    # 讲题按题号找题：题库里没有，找运行时出的题（拿得到核验过的答案）
     record = load_pool(settings.data_dir / RUNTIME_POOL_FILE)[0]
     lookup = PoolLookup(LocalQuestionBank([]), (), practice.entry)
     found = lookup.by_id(record.id)
@@ -391,12 +374,9 @@ async def test_a_restart_keeps_the_pool_and_the_tutor_finds_runtime_items(settin
     assert lookup.by_id("ai-000000000000") is None
 
 
-# ---------------------------------------------------------------- 跟着薄弱点出（6.5）
-
-
 async def test_a_chapter_starts_with_the_lesson_the_student_got_wrong(settings, monkeypatch):
     path = settings.data_dir / RUNTIME_POOL_FILE
-    old = [stored(*q) for q in JINAN]  # 济南的冬天的三道题，学生都做错了；第三道后来下架了
+    old = [stored(*q) for q in JINAN]
     for record in old:
         append_pool(record, path)
     generator, practice, writer, _ = make(settings, writes=[DOWN] * 4)
@@ -404,7 +384,6 @@ async def test_a_chapter_starts_with_the_lesson_the_student_got_wrong(settings, 
     request = ask(
         skill=None,
         seen=[r.id for r in old],
-        # 最新的在前；不认识的、别的章的、下架的都不算
         wrong=[old[1].id, "ai-000000000000", old[2].id, old[0].id],
         mastery=[MasteryItem(kp="cn7a-2", theta=2, n=9), MasteryItem(kp="cn7a-1", theta=-1.5, n=4)],
     )
@@ -413,30 +392,27 @@ async def test_a_chapter_starts_with_the_lesson_the_student_got_wrong(settings, 
     assert (response.state, response.focus) == ("generating", [old[1].id, old[0].id])
     await generator.drain()
 
-    # 错题所在的课先出，四课都排了；只有它带着错题
     lessons = [lesson_of(r) for r in writer.requests]
     assert lessons[0] == "济南的冬天"
     assert sorted(lessons) == sorted(["春", "济南的冬天", "雨的四季", "古代诗歌四首"])
     weak = user_text(writer.requests[0])
     mistakes = weak.split("学生答错过的题")[1]
-    assert mistakes.index(JINAN[1][0]) < mistakes.index(JINAN[0][0])  # 最新的错题在前
+    assert mistakes.index(JINAN[1][0]) < mistakes.index(JINAN[0][0])
     assert "考点：比喻句的辨析" in mistakes and "正确答案：B" in mistakes and "B. 比喻" in mistakes
     assert JINAN[2][0] not in mistakes, "下架的题不拿来照着出"
     assert all("学生答错过的题" not in user_text(r) for r in writer.requests[1:])
     assert "跟着学生的薄弱点出" in system_text(writer.requests[0])
-    # 这一章掌握度低（目标难度是 1）：两道在这一档、一道在相邻一档
     for line in ("第 1 道：难度 1", "第 2 道：难度 1", "第 3 道：难度 2"):
         assert line in weak, line
 
-    # 出不成就不再说"照着错题出"：focus 只列正在出的
     after = generator.status(request)
     assert (after.reason, after.focus) == ("model", None)
 
 
 async def test_a_lesson_with_mistakes_gets_more_items_written_after_them(settings):
     path = settings.data_dir / RUNTIME_POOL_FILE
-    old = [stored(*q) for q in JINAN[:2]]  # 学生做过的两道
-    extra = stored(*JINAN[2])  # 这一课还有一道没做过的（难度 1）
+    old = [stored(*q) for q in JINAN[:2]]
+    extra = stored(*JINAN[2])
     for record in (*old, extra):
         append_pool(record, path)
     topics = ["阳光", "小山", "薄雪", "水藻", "树尖", "山坡", "村庄", "河水", "天空"]
@@ -461,7 +437,6 @@ async def test_a_lesson_with_mistakes_gets_more_items_written_after_them(setting
     assert (response.state, response.focus) == ("generating", [old[0].id])
     await generator.drain()
 
-    # 没做过的补到 9 道（没有错题的课补到 6 道），新题都记着照着哪道错题出的和考点
     assert len(writer.requests) == 3
     new = [r for r in load_pool(path) if r.id not in {*seen, extra.id}]
     assert len(new) == 8
@@ -470,11 +445,9 @@ async def test_a_lesson_with_mistakes_gets_more_items_written_after_them(setting
     assert practice.unseen(Subject.chinese, "cn7a-1", "cn7a-1.2", frozenset(seen)) == 9
     rows = [r for r in log_rows(settings) if r["result"] == "accepted"]
     assert len(rows) == 8 and all(r["targets"] == [old[0].id] for r in rows)
-    # 没带掌握度：一批三道还是 1、2、3 各一道
     plan = [line for line in user_text(writer.requests[0]).splitlines() if line.startswith("第 ")]
     assert sorted(int(line.split("难度 ")[1][0]) for line in plan) == [1, 2, 3]
 
-    # 推题：照着错题出的题马上能推，排在这一课别的题前面（那道难度 1 的更贴近他的目标难度，也排在后面）
     request = RecommendRequest(
         grade=Grade.grade7,
         subject=Subject.chinese,
@@ -505,7 +478,7 @@ def subject_item(number, core="cn7a-1.1", difficulty=2, targets=()):
 
 def test_the_recommender_gives_items_written_after_mistakes_first():
     graph = Graph([KnowledgePoint("cn7a-1", "第一单元", "grade7", "七上 第一单元")])
-    missed = subject_item(0, core="cn7a-1.2")  # 学生做错的题
+    missed = subject_item(0, core="cn7a-1.2")
     targeted = [
         subject_item(n, core="cn7a-1.2", difficulty=d, targets=(missed.id,))
         for n, d in ((1, 3), (2, 1), (3, 2))
@@ -514,7 +487,7 @@ def test_the_recommender_gives_items_written_after_mistakes_first():
     others = [subject_item(n) for n in range(6, 14)]
     items = [missed, *targeted, *same_lesson, *others]
     recommender = Recommender(graph, items, diagnostic=False)
-    mastery = {"cn7a-1": (0.85, 4.0)}  # 目标难度正好是 2
+    mastery = {"cn7a-1": (0.85, 4.0)}
     student = Student(
         grade="grade7",
         mastery=mastery,
@@ -528,11 +501,9 @@ def test_the_recommender_gives_items_written_after_mistakes_first():
     assert set(ids[3:5]) == {it.id for it in same_lesson}
     assert ids[0] == targeted[2].id, "同一层里仍按目标难度挑"
     assert missed.id not in ids
-    # 混合组里这一章的题也是照着错题出的在前
     mixed = recommender.recommend(student, ["mixed"], size=6)[0]
     assert {p.id for p in mixed.problems[:3]} == {it.id for it in targeted}
 
-    # 没带错题：targets 不起作用，和没有这个字段时完全一样
     plain = Student(grade="grade7", mastery=mastery, seen=frozenset({missed.id}))
     bare = Recommender(graph, [replace(it, targets=()) for it in items], diagnostic=False)
     for kinds in (["chapter"], ["mixed", "challenge"]):
@@ -556,9 +527,6 @@ async def test_only_other_subjects_follow_mistakes(settings, monkeypatch):
             RecommendRequest(grade=Grade.grade7, subject=subject, wrong=["ai-000000000001"])
         )
     assert [s.wrong for s in students] == [frozenset(), frozenset({"ai-000000000001"})]
-
-
-# ---------------------------------------------------------------- 丢题
 
 
 async def test_bad_items_are_dropped_with_reasons_and_the_lesson_cools_down(
@@ -592,7 +560,6 @@ async def test_bad_items_are_dropped_with_reasons_and_the_lesson_cools_down(
     assert sorted(rows[2]["answers"]) == ["b", "b", "c"]
     assert not (settings.data_dir / RUNTIME_POOL_FILE).exists()
 
-    # 这一课一道也没出成：歇一会儿，这段时间里说"出不了"，不再排队
     cooling = generator.status(ask())
     assert (cooling.state, cooling.reason) == ("unavailable", "model")
     assert generator.stats()["pending"] == 0
@@ -607,7 +574,6 @@ async def test_bad_items_are_dropped_with_reasons_and_the_lesson_cools_down(
 
 async def test_duplicates_are_dropped_before_and_after_solving(settings, clock, monkeypatch):
     monkeypatch.setattr(ondemand, "ATTEMPTS", 3)
-    # 同一批里两道只差数字：都做了题，先做完的收下，另一道再查一次时丢掉
     twin_a = item("《春》第3段写了什么景物？", ["春花", "春草", "春雨", "春风"], "第三段写春草。")
     twin_b = item("《春》第4段写了什么景物？", ["春花", "春草", "春雨", "春风"], "第四段写春草。")
     generator, practice, _, solver = make(
@@ -622,7 +588,6 @@ async def test_duplicates_are_dropped_before_and_after_solving(settings, clock, 
     dropped = [r for r in log_rows(settings) if r["result"] == "rejected"]
     assert [(r["layer"], r["reasons"]) for r in dropped] == [("dedupe", ["和这个细则已有的题重复"])]
 
-    # 下一次写出来的和已经收下的只差数字：不用做题就丢掉
     clock.advance(31 * 60)
     twin_c = item("《春》第5段写了什么景物？", ["春风", "春雨", "春草", "春花"], "第五段写春草。")
     again, _, _, solver = make(settings, writes=[written(twin_c)], now=clock)
@@ -633,9 +598,6 @@ async def test_duplicates_are_dropped_before_and_after_solving(settings, clock, 
     assert solver.requests == []
     last = log_rows(settings)[-1]
     assert (last["result"], last["layer"]) == ("rejected", "dedupe")
-
-
-# ---------------------------------------------------------------- 做题的模型限流
 
 
 class Counting(ScriptedModel):
@@ -658,8 +620,6 @@ class Counting(ScriptedModel):
 
 
 async def test_solving_is_paced_across_lessons_generating_at_once(settings, monkeypatch):
-    # 2026-11-15：一批 3 道的 9 个求解同时发出，被智谱限流（429 / 1302）。现在一章几课一起出，
-    # 整个网关同时在做的求解也不超过 SOLVE_CALLS 个；一道题的 3 遍一起做
     monkeypatch.setattr(ondemand, "ATTEMPTS", 3)
     reworded = [item("读课文后回答：" + q[0], q[1], q[2]) for q in SPRING[:3]]
     writer = ScriptedModel(
@@ -681,7 +641,6 @@ async def test_solving_is_paced_across_lessons_generating_at_once(settings, monk
 
 
 async def test_a_rate_limited_solve_is_retried_and_the_item_still_counts(settings, monkeypatch):
-    # 被限流的那一遍隔一会儿重做，不当成"没做对"把题丢掉
     monkeypatch.setattr(ondemand, "ATTEMPTS", 3)
     naps = []
     generator, practice, _, solver = make(
@@ -701,7 +660,6 @@ async def test_a_rate_limited_solve_is_retried_and_the_item_still_counts(setting
 
 
 async def test_a_solver_that_stays_down_is_an_error_not_a_dropped_item(settings, clock):
-    # 重试过了还是不可用：这几道记出错（不是题的问题），这一课这次停下、不再写，一道没收下就歇一会儿
     naps = []
     generator, practice, writer, solver = make(
         settings,
@@ -728,9 +686,6 @@ async def test_a_solver_that_stays_down_is_an_error_not_a_dropped_item(settings,
     assert restarted.stats()["attempts_today"] == 3
 
 
-# ---------------------------------------------------------------- 排队和每天的上限
-
-
 async def test_a_chapter_queues_every_lesson_that_can_have_items(settings):
     generator, _, writer, _ = make(settings, writes=[DOWN] * 4)
     response = generator.status(ask(skill=None))
@@ -744,7 +699,6 @@ async def test_a_chapter_queues_every_lesson_that_can_have_items(settings):
     assert lessons == sorted(["春", "济南的冬天", "雨的四季", "古代诗歌四首"])
     rows = log_rows(settings)
     assert [(r["result"], r["count"]) for r in rows] == [("error", 3)] * 4
-    # 模型出不来：每课这次只试一次，写了的道数照样算进今天
     assert generator.stats() == {"accepted_today": 0, "attempts_today": 12, "pending": 0}
     assert generator.status(ask(skill=None)).reason == "model"
 
@@ -776,7 +730,6 @@ async def test_the_daily_accept_cap_holds_across_restarts_and_resets_tomorrow(se
 
 
 async def test_the_daily_write_cap_bounds_cost_even_when_nothing_passes(settings, clock):
-    # 每天收 1 道、写 2 道：两道都没过，就不再写了（重启后从出题记录数回来）
     generator, _, writer, _ = make(
         settings,
         writes=[written(item(*SPRING[0])), written(item(*SPRING[1]))],
@@ -788,7 +741,7 @@ async def test_the_daily_write_cap_bounds_cost_even_when_nothing_passes(settings
     await generator.drain()
     assert len(writer.requests) == 2
     assert generator.stats() == {"accepted_today": 0, "attempts_today": 2, "pending": 0}
-    clock.advance(31 * 60)  # 冷却过了也不行：今天写满了
+    clock.advance(31 * 60)
     assert generator.status(ask()).reason == "cap"
 
     restarted, *_ = make(settings, daily=1, now=clock)
@@ -797,8 +750,6 @@ async def test_the_daily_write_cap_bounds_cost_even_when_nothing_passes(settings
 
 
 async def test_lessons_generating_at_once_never_accept_past_the_daily_cap(settings):
-    # 每天收 2 道：一章四课一起排，前两课各写 2 道（写满今天的 4 道），后两课不写；
-    # 四道都做对了，也只收 2 道，另外两道因为今天收满了丢掉
     generator, practice, writer, _ = make(
         settings,
         writes=[
@@ -816,9 +767,6 @@ async def test_lessons_generating_at_once_never_accept_past_the_daily_cap(settin
     assert sorted(r["result"] for r in rows) == ["accepted", "accepted", "rejected", "rejected"]
     assert {r.get("layer") for r in rows if r["result"] == "rejected"} == {"cap"}
     assert generator.stats() == {"accepted_today": 2, "attempts_today": 4, "pending": 0}
-
-
-# ---------------------------------------------------------------- 推题：别的科目不摸底
 
 
 def test_subjects_skip_the_diagnostic_quiz():
@@ -853,9 +801,6 @@ async def test_subjects_without_items_recommend_nothing(settings):
         assert practice.recommend(RecommendRequest(grade=Grade.grade8, subject=subject)) == []
     assert practice.subject_graph(Subject.math) is None
     assert "his8a-1" in practice.subject_graph(Subject.history)
-
-
-# ---------------------------------------------------------------- 题池记录
 
 
 def model_record(**changes):
@@ -894,12 +839,10 @@ def test_model_records_need_their_own_layers_and_carry_the_subject():
     assert entry.problem.subject is Subject.chinese
     assert entry.reference.value == "b"
     assert (record.point, record.targets) == ("", []), "旧记录没有考点和错题也照样能读"
-    # 考点、照着哪些错题出的：不进题号（题号还是那个），也不进发给客户端的题目
     rich = GeneratedRecord.model_validate(model_record(point="拟人", targets=["ai-000000000001"]))
     assert rich.id == record.id and rich.targets == ["ai-000000000001"]
     shown = rich.to_entry().problem.model_dump()
     assert "point" not in shown and "targets" not in shown
-    # 模板题（数学）还是要全部六层
     with pytest.raises(ValueError, match="not verified"):
         GeneratedRecord.model_validate(model_record(template="linear-equation"))
     assert set(MODEL_LAYERS) < set(REQUIRED_LAYERS)
@@ -907,9 +850,6 @@ def test_model_records_need_their_own_layers_and_carry_the_subject():
         GeneratedRecord.model_validate(
             model_record(verification={**model_record()["verification"], "layers": ["structure"]})
         )
-
-
-# ---------------------------------------------------------------- 程序检查
 
 
 def draft(stem="《春》的作者是谁？", options=("鲁迅", "朱自清", "老舍", "冰心"), key="b", **kw):
@@ -969,9 +909,6 @@ def test_dedupe_ignores_digits_punctuation_spacing_and_option_order():
     assert a != dedupe_key("《春》第3段写了谁？", ["甲", "乙", "丙", "丁"])
 
 
-# ---------------------------------------------------------------- 接口
-
-
 async def test_the_generate_endpoint(settings):
     app = create_app(settings, router=ModelRouter({}))
     async with client_for(app) as client:
@@ -1007,17 +944,12 @@ async def test_the_generate_endpoint(settings):
             json={"grade": "grade8", "subject": "history", "wrong": ["ai-000000000001"]},
         )
     assert math.json() == {"state": "unavailable", "ready": 0, "need": 3, "reason": "unknown"}
-    # 没配模型：说出不了题，不排队
     assert chinese.json() == {"state": "unavailable", "ready": 0, "need": 3, "reason": "model"}
     assert bad.status_code == 422
     assert sets.json() == {"sets": []}
-    # 带错题和掌握度（6.5）：没有在出的就没有 focus
     assert mistakes.json() == {"state": "unavailable", "ready": 0, "need": 3, "reason": "model"}
     assert too_many.status_code == 422
     assert weak_sets.json() == {"sets": []}
-
-
-# ---------------------------------------------------------------- 求解档位
 
 
 def test_the_solve_tier_falls_back_to_verify_then_reasoning():
@@ -1049,9 +981,6 @@ def test_the_solve_tier_comes_from_settings(monkeypatch):
     assert router.get(Tier.solve).name != router.get(Tier.reasoning).name
     assert "glm-5.3" in router.get(Tier.solve).name
     assert "flash" not in router.get(Tier.solve).name
-
-
-# ---------------------------------------------------------------- 别的科目的提示
 
 
 def test_hints_name_the_subject_teacher_and_math_is_unchanged():

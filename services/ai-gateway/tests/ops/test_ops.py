@@ -23,7 +23,7 @@ def test_rate_limiter_blocks_after_the_limit_and_says_how_long_to_wait():
     assert limiter.hit("ipad", "heavy", 3) == pytest.approx(60.0)
     clock.now = 59
     assert limiter.hit("ipad", "heavy", 3) == pytest.approx(1.0)
-    clock.now = 60.5  # 最早的那次已滑出窗口
+    clock.now = 60.5
     assert limiter.hit("ipad", "heavy", 3) is None
 
 
@@ -31,8 +31,8 @@ def test_rate_limits_are_per_client_and_per_bucket():
     limiter = RateLimiter(clock=Clock())
     assert limiter.hit("a", "heavy", 1) is None
     assert limiter.hit("a", "heavy", 1) is not None
-    assert limiter.hit("b", "heavy", 1) is None  # 别的客户端不受影响
-    assert limiter.hit("a", "normal", 1) is None  # 别的接口类别也不受影响
+    assert limiter.hit("b", "heavy", 1) is None
+    assert limiter.hit("a", "normal", 1) is None
 
 
 def test_rate_limiter_forgets_idle_clients():
@@ -41,7 +41,7 @@ def test_rate_limiter_forgets_idle_clients():
     for i in range(999):
         limiter.hit(f"c{i}", "x", 5)
     clock.now = 120
-    limiter.hit("late", "x", 5)  # 第 1000 次调用触发清理
+    limiter.hit("late", "x", 5)
     assert list(limiter._hits) == [("late", "x")]
 
 
@@ -120,11 +120,11 @@ def test_budget_is_checked_for_everyone_and_for_each_client():
     now = Now()
     meter = UsageMeter(now=now)
     record(meter, "ipad-liu", 100, 50)
-    meter.check("ipad-liu", total_limit=0, client_limit=0)  # 0 = 不限
+    meter.check("ipad-liu", total_limit=0, client_limit=0)
     with pytest.raises(BudgetExceeded) as everyone:
         meter.check("pad-test", total_limit=150, client_limit=0)
     assert everyone.value.scope == "all"
-    assert everyone.value.retry_after_s == pytest.approx(3600)  # 离明天零点还有一小时
+    assert everyone.value.retry_after_s == pytest.approx(3600)
     with pytest.raises(BudgetExceeded) as one:
         meter.check("ipad-liu", total_limit=0, client_limit=100)
     assert one.value.scope == "ipad-liu"

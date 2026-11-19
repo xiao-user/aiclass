@@ -16,7 +16,6 @@ from ..protocol.tutor import HintState
 @dataclass(frozen=True)
 class HintPolicy:
     strictness: HintStrictness
-    # 看完上一级提示后停留这么久，下一级（L2/L3）自动解锁
     idle_unlock: timedelta = timedelta(seconds=60)
 
     MAX_LEVEL: ClassVar[int] = 4

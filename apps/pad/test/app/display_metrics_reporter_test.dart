@@ -27,7 +27,6 @@ class _FakeSource implements DisplayInfoSource {
   }
 }
 
-/// 华为 BZT3-AL00：出厂 320 dpi，调整到 272 dpi 后像素比 1.7，横屏逻辑尺寸约 1176 × 706。
 const _huawei = NativeDisplayInfo(
   model: 'BZT3-AL00',
   xdpi: 224.117,
@@ -59,8 +58,8 @@ Future<void> _pump(
       child: MaterialApp(home: DisplayMetricsReporter(child: child)),
     ),
   );
-  await tester.pump(); // 第一帧之后才上报
-  await tester.idle(); // 等 await 之后的代码跑完
+  await tester.pump();
+  await tester.idle();
 }
 
 void main() {

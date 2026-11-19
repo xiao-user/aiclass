@@ -11,9 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 家长设的"每天最多练几组"做满之后，各个页面怎么表现：推荐和「开始」先停一停，错题复习不受限制。
 void main() {
-  /// [limit] 组为上限，今天已经做完 [done] 组。
   Future<AppHarness> start(
     WidgetTester tester, {
     required int limit,
@@ -29,7 +27,6 @@ void main() {
         ),
       ],
     );
-    // 页面还没打开时先把今天做完的组数写好（页面开着时写库会让测试卡住）
     await tester.runAsync(() async {
       await h.container.read(practiceDailyCountsProvider.future);
       for (var i = 0; i < done; i++) {
@@ -64,7 +61,6 @@ void main() {
       expect(find.text('开始'), findsNothing);
       expect(find.text('换一组'), findsNothing);
       expect(find.text('挑战一下'), findsNothing);
-      // 错题复习本来就不受限制；章节是自己挑着练的入口，也还在
       expect(find.text('按章节练'), findsOneWidget);
       expect(find.text('错题复习'), findsWidgets);
       await h.finish();

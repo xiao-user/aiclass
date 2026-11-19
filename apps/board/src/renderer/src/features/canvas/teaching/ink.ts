@@ -1,6 +1,3 @@
-// 学生草稿纸的矢量笔迹 → SVG（看作答时直接显示；放到画布上时当图片，老师在上面批注）。
-// 笔画的点是 [x, y, 压力, x, y, 压力, …]，单位同学生端画布。
-
 export interface InkStroke {
   readonly id: string;
   readonly color: number;
@@ -20,7 +17,6 @@ export function strokeColor(color: number): string {
   return `#${(color & 0xffffff).toString(16).padStart(6, '0')}`;
 }
 
-/** 笔迹的外框（留 10 的边），没有笔画时给一块 100 × 100 的空白。 */
 export function inkBounds(strokes: readonly InkStroke[]): {
   readonly x: number;
   readonly y: number;
@@ -39,7 +35,6 @@ export function inkBounds(strokes: readonly InkStroke[]): {
   };
 }
 
-/** 一张独立的 SVG（米色纸底），可以当图片用。 */
 export function inkToSvg(strokes: readonly InkStroke[]): { svg: string; width: number; height: number } {
   const box = inkBounds(strokes);
   const paths = strokes

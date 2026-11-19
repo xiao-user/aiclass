@@ -16,12 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PlanReason {
 
-@JsonKey(unknownEnumValue: ReasonCode.weak) ReasonCode get code;/// 主要涉及的知识点。
- String? get kp;/// `skill` 时：练的是哪个细分知识点（细则）；它所在的章是 [kp]，[mastery] 是这一章的掌握度。
- String? get skill;/// 它当前的掌握度（百分比）。
- int? get mastery;/// `prerequisite` 时：被这个前置拖累的下游知识点和它的掌握度。
- String? get otherKp; int? get otherMastery;/// `diagnosis` 时：讲题确认的那句误解（客户端从错题本带来，网关不会下发）。
- String? get text;
+@JsonKey(unknownEnumValue: ReasonCode.weak) ReasonCode get code; String? get kp; String? get skill; int? get mastery; String? get otherKp; int? get otherMastery; String? get text;
 /// Create a copy of PlanReason
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -230,16 +225,11 @@ class _PlanReason implements PlanReason {
   factory _PlanReason.fromJson(Map<String, dynamic> json) => _$PlanReasonFromJson(json);
 
 @override@JsonKey(unknownEnumValue: ReasonCode.weak) final  ReasonCode code;
-/// 主要涉及的知识点。
 @override final  String? kp;
-/// `skill` 时：练的是哪个细分知识点（细则）；它所在的章是 [kp]，[mastery] 是这一章的掌握度。
 @override final  String? skill;
-/// 它当前的掌握度（百分比）。
 @override final  int? mastery;
-/// `prerequisite` 时：被这个前置拖累的下游知识点和它的掌握度。
 @override final  String? otherKp;
 @override final  int? otherMastery;
-/// `diagnosis` 时：讲题确认的那句误解（客户端从错题本带来，网关不会下发）。
 @override final  String? text;
 
 /// Create a copy of PlanReason
@@ -314,12 +304,7 @@ as String?,
 /// @nodoc
 mixin _$PlannedProblem {
 
- String get id;@JsonKey(name: 'kp') List<String> get kpIds;/// 这道题为哪个知识点而选（掌握度主要记在它头上）。
- String get focusKp; int get difficulty; ProblemType get type; bool get figures;@JsonKey(unknownEnumValue: PlanRole.focus) PlanRole get role;/// 预计答对率（含选择题的猜测成分）。
- double get predicted;/// 题池里 AI 出的题是 ai（题库题优先，AI 题只补缺口）。
-@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin get origin;/// 逐题模式（`POST /v1/practice/next`）才有：网关估的题目难度（Elo 的 b）、这道题标签的细则、
-/// 这次选题的编号（判分时带回去）。
- double? get b; List<String> get skills; String? get selection;
+ String get id;@JsonKey(name: 'kp') List<String> get kpIds; String get focusKp; int get difficulty; ProblemType get type; bool get figures;@JsonKey(unknownEnumValue: PlanRole.focus) PlanRole get role; double get predicted;@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin get origin; double? get b; List<String> get skills; String? get selection;
 /// Create a copy of PlannedProblem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -540,18 +525,13 @@ class _PlannedProblem implements PlannedProblem {
   return EqualUnmodifiableListView(_kpIds);
 }
 
-/// 这道题为哪个知识点而选（掌握度主要记在它头上）。
 @override final  String focusKp;
 @override final  int difficulty;
 @override final  ProblemType type;
 @override@JsonKey() final  bool figures;
 @override@JsonKey(unknownEnumValue: PlanRole.focus) final  PlanRole role;
-/// 预计答对率（含选择题的猜测成分）。
 @override final  double predicted;
-/// 题池里 AI 出的题是 ai（题库题优先，AI 题只补缺口）。
 @override@JsonKey(unknownEnumValue: ProblemOrigin.bank) final  ProblemOrigin origin;
-/// 逐题模式（`POST /v1/practice/next`）才有：网关估的题目难度（Elo 的 b）、这道题标签的细则、
-/// 这次选题的编号（判分时带回去）。
 @override final  double? b;
  final  List<String> _skills;
 @override@JsonKey() List<String> get skills {
@@ -639,9 +619,7 @@ as String?,
 /// @nodoc
 mixin _$PracticeSetPlan {
 
- String get id;@JsonKey(unknownEnumValue: PracticeSetKind.mixed) PracticeSetKind get kind; String get focusKp; double get predictedSuccess; List<PlanReason> get reasons; List<PlannedProblem> get problems;/// 「练这个细则」的组：细则的 id，和这一组前面有几题标着它；别的组（和找不到标着它的题时）是 null 和 0。
- String? get skill; int get skillMatched;/// 逐题模式（AI 精准学第一版）：题是一道一道加进来的，[limit] 是这一组最多几题。
- bool get adaptive; int? get limit;
+ String get id;@JsonKey(unknownEnumValue: PracticeSetKind.mixed) PracticeSetKind get kind; String get focusKp; double get predictedSuccess; List<PlanReason> get reasons; List<PlannedProblem> get problems; String? get skill; int get skillMatched; bool get adaptive; int? get limit;
 /// Create a copy of PracticeSetPlan
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -870,10 +848,8 @@ class _PracticeSetPlan extends PracticeSetPlan {
   return EqualUnmodifiableListView(_problems);
 }
 
-/// 「练这个细则」的组：细则的 id，和这一组前面有几题标着它；别的组（和找不到标着它的题时）是 null 和 0。
 @override final  String? skill;
 @override@JsonKey() final  int skillMatched;
-/// 逐题模式（AI 精准学第一版）：题是一道一道加进来的，[limit] 是这一组最多几题。
 @override@JsonKey() final  bool adaptive;
 @override final  int? limit;
 
@@ -1225,9 +1201,7 @@ as String,
 /// @nodoc
 mixin _$CheckResult {
 
- bool get correct;/// 可以直接显示的标准答案（选择题是"选项字母. 内容"，其他是带 `$…$` 的式子）。
- String get answerLabel; String? get solution;@JsonKey(name: 'kp') List<String> get kpIds; int get difficulty;/// false：这道题已下架（举报、作答数据异常），这次作答不计学情，只记活动。
- bool get evidence;@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin get origin;
+ bool get correct; String get answerLabel; String? get solution;@JsonKey(name: 'kp') List<String> get kpIds; int get difficulty; bool get evidence;@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin get origin;
 /// Create a copy of CheckResult
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1436,7 +1410,6 @@ class _CheckResult implements CheckResult {
   factory _CheckResult.fromJson(Map<String, dynamic> json) => _$CheckResultFromJson(json);
 
 @override final  bool correct;
-/// 可以直接显示的标准答案（选择题是"选项字母. 内容"，其他是带 `$…$` 的式子）。
 @override final  String answerLabel;
 @override final  String? solution;
  final  List<String> _kpIds;
@@ -1447,7 +1420,6 @@ class _CheckResult implements CheckResult {
 }
 
 @override@JsonKey() final  int difficulty;
-/// false：这道题已下架（举报、作答数据异常），这次作答不计学情，只记活动。
 @override@JsonKey() final  bool evidence;
 @override@JsonKey(unknownEnumValue: ProblemOrigin.bank) final  ProblemOrigin origin;
 
@@ -1523,9 +1495,7 @@ as ProblemOrigin,
 /// @nodoc
 mixin _$PracticeHint {
 
-/// 1 方向（往哪里想）；2 关键一步（先求什么、设什么）。
- int get level; String get hint;/// 模型根据这道题生成的（显示"AI 生成"）；false 是通用提示（没连上模型、出错、没过检查时）。
- bool get ai;
+ int get level; String get hint; bool get ai;
 /// Create a copy of PracticeHint
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1729,10 +1699,8 @@ class _PracticeHint implements PracticeHint {
   const _PracticeHint({required this.level, required this.hint, this.ai = true});
   factory _PracticeHint.fromJson(Map<String, dynamic> json) => _$PracticeHintFromJson(json);
 
-/// 1 方向（往哪里想）；2 关键一步（先求什么、设什么）。
 @override final  int level;
 @override final  String hint;
-/// 模型根据这道题生成的（显示"AI 生成"）；false 是通用提示（没连上模型、出错、没过检查时）。
 @override@JsonKey() final  bool ai;
 
 /// Create a copy of PracticeHint

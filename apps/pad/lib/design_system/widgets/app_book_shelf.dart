@@ -26,12 +26,9 @@ class AppShelfBook {
   final String id, title, subtitle;
   final AppBookColor color;
 
-  /// 封面上题数下面的一行小字（例如"2 道待复习"）；没有就不显示，封面保持最简。
   final String? note;
 }
 
-/// 单一滚动位置驱动书列。手势、惯性、吸附和打断由 PageView 处理。
-/// 仅管理布局、选择与导航，实体与材质交给 AppBookObject。
 class AppBookShelf extends StatefulWidget {
   const AppBookShelf({
     super.key,
@@ -46,10 +43,8 @@ class AppBookShelf extends StatefulWidget {
   final Future<void> Function(int index) onOpen;
   final String Function(int current, int total) positionLabel;
 
-  /// 第一次显示时在中央的那本（之后由用户滑动和返回位置决定）。
   final int initialIndex;
 
-  /// 读屏朗读给"还没在中央的书"的提示（点一下是移到中间，再点一下才进入）；null 不朗读。
   final String? focusHint;
 
   @override
@@ -64,12 +59,10 @@ class _AppBookShelfState extends State<AppBookShelf> {
     math.max(0, widget.books.length - 1),
   );
 
-  /// 正在按住的那本。只通知对应那本的重绘，不重建整排书。
   final _pressed = ValueNotifier<int?>(null);
   int? _focusTarget;
   bool _opening = false;
 
-  /// 每本书的布局盒子（找"手指落在哪本书上"用）和书槽宽度（最近一次布局）。
   final _volumeKeys = <int, GlobalKey>{};
   double _slot = 0;
 
@@ -91,7 +84,6 @@ class _AppBookShelfState extends State<AppBookShelf> {
       keepPage: false,
     );
     _fraction = fraction;
-    // PageView 先卸载旧位置，随后释放旧控制器；旋转时以科目索引恢复。
     if (old != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     }
@@ -124,7 +116,6 @@ class _AppBookShelfState extends State<AppBookShelf> {
     if (notification is ScrollUpdateNotification &&
         notification.dragDetails != null &&
         (notification.scrollDelta ?? 0).abs() > 0) {
-      // 真正拖动可接管镜头；聚焦期间的轻点不会取消聚焦或误进页面。
       _focusTarget = null;
     } else if (notification is ScrollEndNotification && _focusTarget != null) {
       final target = _focusTarget!;
@@ -139,11 +130,6 @@ class _AppBookShelfState extends State<AppBookShelf> {
     return false;
   }
 
-  /// 点一本书：在中央（或刚滑到中央、还在回弹）就进入，否则先聚焦过去。
-  ///
-  /// 聚焦的书一到位就能点进去，不必等 1.5 s 的回弹和尾段走完（那段时间肉眼已经静止）；
-  /// 但它还在飞的时候不进入（先看它到位），聚焦途中点别的书也不理（连点同一个位置不会把书追着滑走）。
-  /// 书在动的时候触摸到不了书自己（见 [_tapThroughMotion]），点击从那里转进来。
   Future<void> _enter(int index) async {
     if (_opening) return;
     final page = _controller?.page ?? _index.toDouble();
@@ -153,7 +139,6 @@ class _AppBookShelfState extends State<AppBookShelf> {
         page.round() == index &&
         (page - index).abs() < AppBookMetrics.enterReach;
     if (!reachable) {
-      // 目标书还在飞：等它到位；惯性滑行中：不改目标
       if (target == index ||
           _controller?.position.isScrollingNotifier.value == true) {
         return;
@@ -169,7 +154,6 @@ class _AppBookShelfState extends State<AppBookShelf> {
       await widget.onOpen(index);
     } finally {
       if (mounted) {
-        // 在返回过渡期间直接恢复被点击科目，不播放书本的独立过场。
         setState(() {
           _index = index;
           _opening = false;
@@ -179,10 +163,6 @@ class _AppBookShelfState extends State<AppBookShelf> {
     }
   }
 
-  /// Scrollable 在书飞行（点击聚焦）或滑行（拖动松手）时不让里面的东西接收触摸：
-  /// 手指按下只会"按住"滚动，书自己的点击到不了。而"追着飞来的那本书再点一下就进去"
-  /// 正是要在这时候生效，所以在 Scrollable 外面再接一次点按，用和绘制同一份几何
-  /// 找手指下的那一本。书能自己接收时（静止、空隙）它们先赢，这里不会重复触发。
   void _tapThroughMotion(TapUpDetails details) {
     final controller = _controller;
     if (_opening || controller == null || !controller.hasClients) return;
@@ -222,7 +202,6 @@ class _AppBookShelfState extends State<AppBookShelf> {
                 : minimum,
           ),
           child: Focus(
-            // 书列是这一页唯一的主操作区：进来就能用方向键（外接键盘）
             autofocus: true,
             onKeyEvent: (_, event) {
               if (event is KeyDownEvent || event is KeyRepeatEvent) {
@@ -295,7 +274,6 @@ class _AppBookShelfState extends State<AppBookShelf> {
                         allowImplicitScrolling: true,
                         onPageChanged: (index) {
                           setState(() => _index = index);
-                          // 书滑过中点就"嗒"一下（和图谱选点、选项块同一个选中反馈）
                           context.feedback.fire(FeedbackEvent.select);
                         },
                         itemCount: widget.books.length,
@@ -316,7 +294,6 @@ class _AppBookShelfState extends State<AppBookShelf> {
                                     book.subtitle,
                                     ?book.note,
                                   ].join('，'),
-                                  // 还没在中央的书：点一下只是移到中间，读屏要先说一声
                                   semanticsHint: index == _index
                                       ? null
                                       : widget.focusHint,
@@ -399,7 +376,6 @@ class _AppBookShelfState extends State<AppBookShelf> {
   }
 }
 
-/// 沿用分页的目标规则，手指释放后用指定曲线吸附。
 class _BookScrollPhysics extends PageScrollPhysics {
   const _BookScrollPhysics({super.parent});
 

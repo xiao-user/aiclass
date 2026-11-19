@@ -16,10 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SessionAnswer {
 
- String get problemId; PracticeOutcome get outcome; List<String> get kpIds; int get difficulty; int get durationMs;/// 这一题作答前用了几级提示（0 没用，1 方向，2 关键一步）。
- int get hintLevel;/// 判分后拿到的标准答案（结果页回看、错题本用）。
- String? get answerLabel;/// 这次答错，新加入了错题本。
- bool get addedToMistakes; bool get viaTutor; bool get remedialCompleted;
+ String get problemId; PracticeOutcome get outcome; List<String> get kpIds; int get difficulty; int get durationMs; int get hintLevel; String? get answerLabel; bool get addedToMistakes; bool get viaTutor; bool get remedialCompleted;
 /// Create a copy of SessionAnswer
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -241,11 +238,8 @@ class _SessionAnswer implements SessionAnswer {
 
 @override@JsonKey() final  int difficulty;
 @override@JsonKey() final  int durationMs;
-/// 这一题作答前用了几级提示（0 没用，1 方向，2 关键一步）。
 @override@JsonKey() final  int hintLevel;
-/// 判分后拿到的标准答案（结果页回看、错题本用）。
 @override final  String? answerLabel;
-/// 这次答错，新加入了错题本。
 @override@JsonKey() final  bool addedToMistakes;
 @override@JsonKey() final  bool viaTutor;
 @override@JsonKey() final  bool remedialCompleted;
@@ -325,9 +319,7 @@ as bool,
 /// @nodoc
 mixin _$PracticeSession {
 
- String get id; PracticeSetPlan get plan; DateTime get startedAt; List<SessionAnswer> get answers;/// 开始时的学情：结果页据此算"这一组让哪些知识点变了多少"。
- List<KpMastery> get before; DateTime? get finishedAt;/// 逐题模式的一组提前结束的原因（做满了是 [AdaptiveStopReason.size]）；别的组是 null。
- AdaptiveStopReason? get stop;
+ String get id; PracticeSetPlan get plan; DateTime get startedAt; List<SessionAnswer> get answers; List<KpMastery> get before; DateTime? get finishedAt; AdaptiveStopReason? get stop;
 /// Create a copy of PracticeSession
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -554,9 +546,7 @@ class _PracticeSession extends PracticeSession {
   return EqualUnmodifiableListView(_answers);
 }
 
-/// 开始时的学情：结果页据此算"这一组让哪些知识点变了多少"。
  final  List<KpMastery> _before;
-/// 开始时的学情：结果页据此算"这一组让哪些知识点变了多少"。
 @override@JsonKey() List<KpMastery> get before {
   if (_before is EqualUnmodifiableListView) return _before;
   // ignore: implicit_dynamic_type
@@ -564,7 +554,6 @@ class _PracticeSession extends PracticeSession {
 }
 
 @override final  DateTime? finishedAt;
-/// 逐题模式的一组提前结束的原因（做满了是 [AdaptiveStopReason.size]）；别的组是 null。
 @override final  AdaptiveStopReason? stop;
 
 /// Create a copy of PracticeSession

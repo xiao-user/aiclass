@@ -1,9 +1,5 @@
 import '../../../../shared/domain/enums.dart';
 
-/// 模拟服务"按需出题"用的示例题：数学之外每科三道原创的通用选择题，只用于没有网关时演示和测试。
-///
-/// 它们不对应具体的课：模拟服务给哪一章、哪个细则出题，都是把这三道题换上那一章 / 细则的编号
-/// （见 `MockPracticeRepository.generate`）。真正的题由网关按课出（docs/tech/multi-subject.md 第 6.3 节）。
 class MockSubjectItem {
   const MockSubjectItem({
     required this.stem,
@@ -14,10 +10,8 @@ class MockSubjectItem {
 
   final String stem;
 
-  /// 选项文字，按 a、b、c、d 的顺序。
   final List<String> options;
 
-  /// 正确选项的 key（`a`～`d`）。
   final String answer;
   final String solution;
 }

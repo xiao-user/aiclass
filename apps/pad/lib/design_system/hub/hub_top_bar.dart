@@ -6,8 +6,6 @@ import '../feedback/app_feedback.dart';
 import '../tokens.dart';
 import 'hub_layout.dart';
 
-/// 枢纽页的顶带：左边是页面标题或一排文字页签，右边是状态胶囊、头像之类。
-/// 没有标题栏和返回键（它是一级页）。高 72，不含顶部安全区。
 class HubTopBar extends StatelessWidget {
   const HubTopBar({
     super.key,
@@ -18,17 +16,13 @@ class HubTopBar extends StatelessWidget {
     this.trailing = const [],
   }) : assert(title != null || tabs != null, '标题和页签至少要有一个');
 
-  /// 页面标题。传了 [tabs] 时不显示标题（页签就是标题）。
   final String? title;
   final String? subtitle;
 
-  /// 一排文字页签（`HubTabs`）。
   final Widget? tabs;
 
-  /// 最左边的东西（头像）。
   final Widget? leading;
 
-  /// 右边的东西，从左到右排。
   final List<Widget> trailing;
 
   @override
@@ -91,7 +85,6 @@ class HubTopBar extends StatelessWidget {
   }
 }
 
-/// 一个文字页签。
 class HubTab<T> {
   const HubTab({required this.value, required this.label});
 
@@ -99,8 +92,6 @@ class HubTab<T> {
   final String label;
 }
 
-/// 文字页签：当前页是加粗的白字，下面一条短线；其余是 64% 白。每个页签触控 ≥ 48。
-/// 切换时有 `tab` 的声音和触感。
 class HubTabs<T> extends StatelessWidget {
   const HubTabs({
     super.key,

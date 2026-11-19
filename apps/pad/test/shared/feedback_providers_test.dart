@@ -11,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers.dart';
 import '../support/recording_feedback.dart';
 
-/// 学生的音效开关 × 家长的音效总开关：两个都开才响；触感只看学生自己的。
 void main() {
   late AppDatabase database;
   late FakeClock clock;
@@ -24,7 +23,7 @@ void main() {
     ParentSettings parent = const ParentSettings(),
   }) async {
     database = await AppDatabase.inMemory();
-    clock = FakeClock(DateTime(2026, 10, 9, 16)); // 白天，不在安静时段
+    clock = FakeClock(DateTime(2026, 10, 9, 16));
     player = RecordingSoundPlayer();
     haptics = RecordingHaptics();
     container = ProviderContainer(
@@ -43,7 +42,6 @@ void main() {
     });
   }
 
-  /// 触发一次答对（声音 + 触感）。每次隔 1 秒，不触发"80 ms 内不重复"。
   void fireCorrect() {
     clock.advance(const Duration(seconds: 1));
     container.read(appFeedbackProvider).fire(FeedbackEvent.correct);

@@ -10,10 +10,6 @@ import '../tokens.dart';
 import 'math_text.dart';
 import 'rich_text_parser.dart';
 
-/// 用户提供的桌面背景与连续纸面。只承载讲解页的视觉，不参与播放决策。
-///
-/// 跟随系统深浅色：浅色是白纸放在桌面背景图上；深色是深色纸面（`block`）放在画布底色上，
-/// 不放浅色的桌面图。纸面是"块"这一层（[AppSurfaceScope]），放在上面的字幕区取嵌入层底色。
 class AppLessonSheet extends StatelessWidget {
   const AppLessonSheet({super.key, required this.toolbar, required this.child});
 
@@ -71,7 +67,6 @@ class AppLessonSheet extends StatelessWidget {
   );
 }
 
-/// 顶部语速胶囊：视觉轻量，触控区域由 AppButton 保障。
 class AppLessonPill extends StatelessWidget {
   const AppLessonPill({super.key, required this.child});
   final Widget child;
@@ -92,7 +87,6 @@ class AppLessonPill extends StatelessWidget {
   );
 }
 
-/// 双页的轻微书脊阴影，避免把题目和解析做成两张独立卡片。
 class AppLessonSeam extends StatelessWidget {
   const AppLessonSeam({super.key, this.vertical = true});
   final bool vertical;
@@ -115,9 +109,6 @@ class AppLessonSeam extends StatelessWidget {
   );
 }
 
-/// 板书讲解底部的字幕区（explain.md「页面」「字幕」）：纸面上的一个块（嵌入层底色、超椭圆圆角），
-/// 上面是正在讲的这句话（[caption]，至少留两行正文的高度，字号放大跟着放大，一句超过两行就长高），
-/// 下面是播放控制（[controls]）。固定在纸面底部，不随两栏滚动；和两栏靠留白和底色分开，不画线。
 class AppLessonDock extends StatefulWidget {
   const AppLessonDock({
     super.key,
@@ -130,11 +121,8 @@ class AppLessonDock extends StatefulWidget {
   final Widget caption;
   final Widget controls;
 
-  /// 这句话最多占多高（窄窗、特大字号时由页面按可用高度给）；超出就在字幕区里滚动。
-  /// 不会小于两行正文的高度。
   final double? maxCaptionHeight;
 
-  /// 这句话讲到哪了（0～1）：放不下时字幕区跟着滚，讲到的地方一直看得见。
   final double captionProgress;
 
   @override
@@ -236,9 +224,6 @@ class _AppLessonDockState extends State<AppLessonDock> {
   }
 }
 
-/// 字幕的一句话：讲到 [spokenUpTo]（[text] 的 UTF-16 下标）之前的是正文色，后面的是次要文字色，
-/// 像卡拉 OK（explain.md「字幕」）。文字和行内公式的排法同 [MathText]；公式整个算一边（调用方
-/// 保证切分点不落在公式里面）。只改颜色，不改排版，所以讲到哪里变色时这一句不会跳动换行。
 class AppLessonCaption extends StatelessWidget {
   const AppLessonCaption({
     super.key,

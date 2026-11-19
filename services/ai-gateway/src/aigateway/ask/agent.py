@@ -82,19 +82,17 @@ ASK_AGENT = AgentDefinition(
     "ask",
     "1",
     skills=("ask.turn",),
-    # 每轮最多两次调用（一次决定 + 一次重新决定），20 轮 = 40 次，留一点余量
     budget=BudgetLimits(model_calls=48, tool_calls=0, output_tokens=48 * 1800),
-    # 一轮最坏：第一次决定 12 秒内没过底线 + 重新决定最多 20 秒 + 讲解和卡片
     run_seconds=90,
 )
 
-MAX_TURNS = 20  # 一个会话最多几次学生输入（第一个问题也算）
-MAX_PROTECTED = 8  # 学生带来的式子，最多保护几个
+MAX_TURNS = 20
+MAX_PROTECTED = 8
 MAX_DIAGNOSIS = 16
 MAX_DECISION_RECORDS = 32
 MAX_CONVERSATION = 12
 MAX_STUDENT_TEXT = 4000
-RETRY_WITHIN_S = 12.0  # 被底线拒掉的提议，这么久以内才让 Agent 重新决定一次（同带练）
+RETRY_WITHIN_S = 12.0
 PROTECT_TIMEOUT_S = 2.0
 MIN_STEM = 4
 
@@ -112,9 +110,7 @@ class AskDeps:
     harness: Harness
     catalog: Catalog
     moderation: KeywordModeration
-    # 题库里每章有几道题：练不了的章不给「练这个」的卡片；None 表示不知道，不拦
     kp_counts: Callable[[], dict[str, int]] | None = None
-    # 转讲题时顺手预热这道题的备课（ai-protocol.md 4.9）
     prepare: Callable[[Problem, Grade], object] | None = None
 
     def blocked(self, text: str) -> bool:
@@ -126,8 +122,7 @@ class AskTurn:
     """一次运行的临时状态，运行结束就丢掉。"""
 
     run: RunContext | None = None
-    input: StudentInput | None = None  # None 表示开场（第一个问题）
-    # 提交时写进对话记录、计入输入次数的输入；said 是记进对话的样子（选项写成"B. 内容"）
+    input: StudentInput | None = None
     record: StudentInput | None = None
     said: str = ""
 
@@ -137,7 +132,7 @@ class AskTurn:
 
     @classmethod
     def of(cls, run: RunContext) -> AskTurn:
-        if "sessionId" in run.payload:  # StartAskRequest：开场
+        if "sessionId" in run.payload:
             return cls(run)
         return cls(run, input=STUDENT_INPUT.validate_python(run.payload))
 
@@ -157,23 +152,20 @@ class AskAgent:
         selection = context.selection
         self.student_text = question + (
             "\n" + selection.text + "\n" + selection.context_text if selection else ""
-        )  # 仅客户端公开的材料；不含未展示的标准答案
-        # 已经显示给学生看的：历史续聊带来的原题和之前的对话（两边说的都算）。它们不是学生这一轮打的字，
-        # 所以不并进 student_text（那里的数还决定"带走的题"，打字之后还会被截）；防泄露守卫把其中的数当作公开的
+        )
         self.background_text = "\n".join(
             [context.material, *(m.content for m in context.conversation)]
         )
         self.focus_kp: str | None = None
         self.focus_skill: str | None = None
         self.diagnosis: list[dict] = []
-        # 出过的追问（q1……）和小题（c1……）：问了什么、他怎么答的、判定
         self.asks: dict[str, dict] = {}
-        self.pending: str | None = None  # 正在等他回答的那一问
+        self.pending: str | None = None
         self.conversation: list[ConversationMessage] = list(context.conversation)
         self.decisions: list[dict] = []
         self.turns = 0
         self.checks_used = 0
-        self.fallbacks = 0  # 连续降级了几轮
+        self.fallbacks = 0
         self.closed = False
         self.turn_counter = 0
         self.block_counter = 0
@@ -183,8 +175,6 @@ class AskAgent:
         """防泄露守卫认作"题里本来就有的数"的文字：学生说过的话和已经显示给他看的，去掉选择题的选项。
         选项不算：答案一定在选项里，放过就等于没有这道防线（ask-agent.md 第 5 节）。"""
         return protect.without_options(self.student_text + "\n" + self.background_text)
-
-    # ------------------------------------------------------------ 创建与检查点
 
     @classmethod
     def create(cls, deps: AskDeps, request: StartAskRequest) -> AskAgent:
@@ -262,8 +252,6 @@ class AskAgent:
             and turn.progress is None
         )
 
-    # ------------------------------------------------------------ 状态的视图
-
     @property
     def phase(self) -> TutorPhase:
         return TutorPhase.completed if self.closed else TutorPhase.strategy
@@ -315,11 +303,9 @@ class AskAgent:
                 out.append(ProtectedAnswer(f"check:{step.id}", values))
         return out
 
-    # ------------------------------------------------------------ Agent 的提议：程序底线
-
     def set_focus(self, value: Any) -> None:
         if value is None:
-            return  # 不确定时不改已经定下的焦点
+            return
         try:
             focus = AskFocus.model_validate(value)
         except ValidationError:
@@ -478,8 +464,6 @@ class AskAgent:
             return None
         return {"type": "next_step", "action": "open_mistakes", "knowledgePointId": kp}
 
-    # ------------------------------------------------------------ 下发和记录
-
     def pose(self, reply: AskReply, ask: PlannedAsk) -> list[TutorEvent]:
         """讲解说完，摆出这一问：记下来，作为正在等他回答的那一问。没有新的一问时，正在等的小题接着等。"""
         if ask.kind == "clarify":
@@ -576,8 +560,6 @@ class AskAgent:
             self.pending = None
         return reply.complete()
 
-    # ------------------------------------------------------------ 回合
-
     async def execute(self, run: RunContext):
         before = self.snapshot()
         turn = AskTurn.of(run)
@@ -585,7 +567,6 @@ class AskAgent:
             async for event in source:
                 payload = {"event": event.event, **event.to_wire()}
                 if isinstance(event, TurnStarted):
-                    # 被打断的回复用过的轮次号、块号不再复用
                     for name in ("turn_counter", "block_counter"):
                         before[name] = max(before[name], getattr(self, name))
                     yield Reserve(before)
@@ -639,7 +620,6 @@ class AskAgent:
         if self.context.selection is not None:
             await self._protect(self.context.selection.text)
             await self._protect(self.context.selection.context_text)
-        # 历史续聊把原题放在 material、之前的对话里：问题里没有式子也一样要保护它的结果
         if self.context.material:
             await self._protect(self.context.material)
         earlier = "\n".join(m.content for m in self.context.conversation if m.role == "student")
@@ -753,7 +733,7 @@ class AskAgent:
                 reason, retry = str(error)[:400], error.retry
             except Exception as error:
                 if stream.committed:
-                    raise  # 模型的话已经给学生看到了：不能再换成降级，让 Runner 按检查点回滚这一轮
+                    raise
                 log.warning("ask.turn fell back for %s: %r", self.id, error)
                 reason = str(error)[:400] or type(error).__name__
             proposal = stream.partial()

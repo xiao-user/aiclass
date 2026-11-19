@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../design_system/design_harness.dart' show shapeOf;
 import '../../support/app_harness.dart';
 
-/// 错题详情里的"讲题时发现的误解"（mistakes.md「讲题时发现的误解」）。
 void main() {
   const diagnosis = '把“绝对值最小”当成“数本身最小”';
   const label = '讲题时发现的误解';
@@ -77,7 +76,6 @@ void main() {
       findsNothing,
     );
 
-    // 位置：错因标签之后、掌握进度之前
     double top(Finder f) => tester.getTopLeft(f).dy;
     expect(top(find.text(label)), greaterThan(top(find.text('概念不清'))));
     expect(find.text('查看解析'), findsOneWidget);
@@ -159,8 +157,6 @@ void main() {
     await h.finish();
   });
 
-  // ---------------------------------------------------------------- 当时的草稿
-
   group('你当时的草稿（mistakes.md「当时的草稿」）', () {
     const title = '你当时的草稿';
 
@@ -171,7 +167,6 @@ void main() {
       width: 3,
     );
 
-    /// 把一份草稿存成某次讲题的草稿纸（和讲题页存的是同一个地方）。
     Future<void> saveDraft(
       AppHarness h,
       String sessionId,
@@ -224,14 +219,11 @@ void main() {
       await reveal(h);
       expect(find.text(title), findsOneWidget);
       expect(find.byType(InkThumbnail), findsOneWidget);
-      // 读屏读到标题和"共 N 笔"（笔迹是图，读不出内容）
       expect(find.bySemanticsLabel(RegExp('手写草稿，共 2 笔')), findsOneWidget);
-      // 位置：答案卡下面
       expect(
         tester.getTopLeft(find.text(title)).dy,
         greaterThan(tester.getBottomLeft(find.text('参考答案').last).dy),
       );
-      // 笔迹 160×60 → 外框 208×108：比卡片窄，按原来的大小
       expect(
         tester.getSize(find.byType(InkThumbnail)),
         const Size(208, 108),

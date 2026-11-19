@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-/// 一次真实落笔形成的套索。预测点不进入此模型。
 class CircleSelection {
   const CircleSelection._(this.points, this.bounds);
   final List<Offset> points;
@@ -39,7 +38,6 @@ class CircleSelection {
 
   Path get path => Path()..addPolygon(points, true);
 
-  /// 外接矩形只用于快速排除，背景必须与真实圈内区域相交。
   bool overlaps(Rect rect) =>
       bounds.overlaps(rect) &&
       !Path.combine(
@@ -48,7 +46,6 @@ class CircleSelection {
         Path()..addRect(rect),
       ).getBounds().isEmpty;
 
-  /// 图片像素和逻辑坐标分别映射，不能直接使用设备 DPR。
   Rect imageRect(Size viewport, Size image) => Rect.fromLTRB(
     bounds.left / viewport.width * image.width,
     bounds.top / viewport.height * image.height,

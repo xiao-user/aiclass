@@ -20,7 +20,6 @@ BlockKind = Literal["title", "text", "formula", "figure", "table", "other"]
 class LayoutBlock:
     kind: BlockKind
     bbox: Box
-    # 文字 + 行内公式 $...$；图形区域可能带图里的字母标注
     text: str = ""
     score: float = 1.0
 
@@ -49,7 +48,7 @@ class TextLine:
 class PageLayout:
     """一页的版面。blocks 按阅读顺序排列（引擎负责分栏）。"""
 
-    image: np.ndarray  # 坐标所在的图（引擎可能做过矫正）
+    image: np.ndarray
     blocks: list[LayoutBlock]
     engine: str
     rectified: bool = False

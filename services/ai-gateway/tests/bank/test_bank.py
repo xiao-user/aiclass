@@ -45,14 +45,12 @@ def test_ocr_differences_still_find_the_same_problem():
 
 
 def test_problem_with_different_numbers_is_not_the_same_problem():
-    # "计算 3-5" 与 "计算 3+5" 文字相似度很高，但是两道题：宁可不命中，也不能讲错
     bank = LocalQuestionBank([entry("p1", "计算下列各式的值：$(-3)+5-2\\times 4$ 的结果是多少？")])
     assert bank.search("计算下列各式的值：$(-3)-5-2\\times 4$ 的结果是多少？") is None
     assert bank.search("计算下列各式的值：$(-3)+5-2\\times 4$ 的结果是多少？") is not None
 
 
 def test_same_numbers_but_different_words_is_a_different_problem():
-    # 甲乙对调：数字一样，文字相似度 0.895。讲错的代价比多备一次课大得多
     bank = LocalQuestionBank([entry("p1", "甲比乙多 5 本书，两人共有 25 本，求甲有几本？")])
     assert bank.search("乙比甲多 5 本书，两人共有 25 本，求甲有几本？") is None
     assert bank.search("甲比乙多 5 本书，两人共有 25 本，求甲有几本？") is not None
@@ -94,7 +92,6 @@ def test_search_stays_fast_with_thousands_of_problems():
     ]
     bank = LocalQuestionBank(entries)
     started = time.perf_counter()
-    # 1234 % 7 + 1 = 3
     match = bank.search("某班有 1234 名学生，其中男生比女生多 3 人，求男生和女生各有多少人？")
     assert time.perf_counter() - started < 0.5
     assert match is not None and match.entry.problem.id == "p1234"
@@ -141,9 +138,6 @@ def test_merge_keeps_the_first_entry_for_an_id():
     assert [e.problem.stem[:4] for e in merged] == ["教研脚本", "另一道导"]
 
 
-# ---------------------------------------------------------------- 带配图的题
-
-
 def figure_entry(problem_id: str, stem: str, figure: str = "cmm-1.jpg") -> BankEntry:
     base = entry(problem_id, stem)
     problem = base.problem.model_copy(
@@ -163,13 +157,11 @@ def test_figure_problems_are_found_by_text_only_when_the_text_is_distinctive():
             figure_entry("f1", distinctive),
             figure_entry("f2", vague),
             figure_entry("f3", twin, "cmm-3.jpg"),
-            figure_entry("f4", twin, "cmm-4.jpg"),  # 文字一样、图不一样：是两道题
+            figure_entry("f4", twin, "cmm-4.jpg"),
         ]
     )
     assert bank.search(distinctive).entry.problem.id == "f1"
-    # 没有具体数字的、文字重复的：只凭文字认不出是哪一道，宁可不命中
     assert bank.search(vague) is None and bank.search(twin) is None
-    # 仍然可以按题号取（客户端已经拿到这道题时）
     assert bank.by_id("f2").problem.figures and bank.by_id("f4") is not None
     assert bank.stats()["with_figures"] == 4
     assert bank.stats()["figure_problems_not_searchable"] == 3

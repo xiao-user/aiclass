@@ -4,7 +4,6 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
-  /// 板书讲解的语音（要留着引用：它是语音合成器的代理）。
   private var speech: SpeechChannel?
 
   override func application(
@@ -22,12 +21,6 @@ import UIKit
   }
 }
 
-/// 向 Dart 报告界面（不是机身）此刻的朝向，拍题的相机用来决定取景方向。
-///
-/// 相机插件在 iOS 上读的是 `UIDevice.orientation`（机身的物理朝向）：平板平放在桌上拍纸时它是
-/// faceUp / faceDown，插件一律当竖屏，界面明明是横屏、取景却是竖的。这里读界面方向，Dart 那边
-/// （lib/core/platform/interface_orientation.dart）再换成相机插件认的方向。
-/// 返回 UIKit 的名字：portrait、portraitUpsideDown、landscapeLeft、landscapeRight；读不到时返回 nil。
 enum InterfaceOrientationChannel {
   static let name = "aiclass/interface_orientation"
 
@@ -55,18 +48,11 @@ enum InterfaceOrientationChannel {
   }
 }
 
-/// 板书讲解的语音（docs/tech/explain-agent.md 第 7 节「语音」）：系统的 AVSpeechSynthesizer 念中文，
-/// 念到哪用 willSpeakRange 报给 Dart（lib/core/platform/speech_engine.dart）。
-///
-/// 同一时刻只念一段：新的 speak 先停掉上一段，被停掉的那一段不再回调。音频会话和音效一样用环境音类别
-/// （遵守静音键，不打断别的 App 的音乐）。选已装的质量最好的中文语音（系统设置里下载的增强语音更自然）。
-/// 方法通道和语音合成器的代理回调都在主线程上，所以标成 `@unchecked Sendable`。
 final class SpeechChannel: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   static let name = "aiclass/speech"
 
   private let channel: FlutterMethodChannel
   private let synthesizer = AVSpeechSynthesizer()
-  /// 每一段话对应 Dart 给的编号；不在这里的（被停掉的）不回调。
   private var ids: [ObjectIdentifier: Int] = [:]
 
   init(messenger: FlutterBinaryMessenger) {
@@ -118,14 +104,12 @@ final class SpeechChannel: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sen
     }
   }
 
-  /// 已装的这种语言的语音里质量最好的（高级 > 增强 > 默认）；一个都没有就是 nil。
   static func voice(for language: String) -> AVSpeechSynthesisVoice? {
     let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == language }
     return voices.max { $0.quality.rawValue < $1.quality.rawValue }
       ?? AVSpeechSynthesisVoice(language: language)
   }
 
-  /// Dart 的语速倍数（1 是正常）换成 AVSpeechUtterance 的语速（默认 0.5，范围 0～1，不是线性的）。
   static func rate(for speed: Double) -> Float {
     let value = Double(AVSpeechUtteranceDefaultSpeechRate) + (speed - 1) * 0.2
     let low = Double(AVSpeechUtteranceMinimumSpeechRate)

@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 首次引导：进度条、每一步的样式和选择的回应（docs/product/features/onboarding.md）。
 void main() {
   Future<AppHarness> open(WidgetTester tester, {Size? size}) async {
     final h = AppHarness(tester);
@@ -123,8 +122,8 @@ void main() {
   testWidgets('换一步：新的一步从头来一遍入场动画，前面的先出来、后面的晚一点', (tester) async {
     final h = await open(tester);
     await tester.tap(find.text('开始'));
-    await tester.pump(const Duration(milliseconds: 1)); // 换到下一步
-    await tester.pump(const Duration(milliseconds: 1)); // 延迟到点，开始动画
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 1));
     await tester.pump(const Duration(milliseconds: 150));
     final title = alphaOf(tester, find.text('先认识一下你'));
     final grade = alphaOf(tester, find.text('年级'));

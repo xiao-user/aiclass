@@ -16,9 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$TutorTurn {
 
- String get id; TurnRole get role; List<TutorBlock> get blocks; StudentInput? get input;/// 学生这一轮在界面上显示的文字（例如选项的完整内容）。
- String? get displayText; bool get streaming;/// 回复中途被打断（断网、退出 App）。
- bool get interrupted;
+ String get id; TurnRole get role; List<TutorBlock> get blocks; StudentInput? get input; String? get displayText; bool get streaming; bool get interrupted;
 /// Create a copy of TutorTurn
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -248,10 +246,8 @@ class _TutorTurn implements TutorTurn {
 }
 
 @override final  StudentInput? input;
-/// 学生这一轮在界面上显示的文字（例如选项的完整内容）。
 @override final  String? displayText;
 @override@JsonKey() final  bool streaming;
-/// 回复中途被打断（断网、退出 App）。
 @override@JsonKey() final  bool interrupted;
 
 /// Create a copy of TutorTurn
@@ -338,9 +334,7 @@ $StudentInputCopyWith<$Res>? get input {
 /// @nodoc
 mixin _$TutorSession {
 
- String get id; Problem get problem; List<TutorTurn> get turns; TutorPhase get phase; AwaitingInput get awaiting; HintState get hint;/// 网关报告的讲题进度；旧版网关和旧会话没有，顶栏退回按阶段显示。
- TutorProgress? get progress; SessionOutcome? get outcome;/// 从错题详情重做时关联原收藏；仅本地使用，不参与网关协议。
- String? get mistakeId; bool get fromPractice; DateTime get startedAt; DateTime? get updatedAt; DateTime? get completedAt; bool get abandoned; TutorContext? get context; bool get completionRecorded;
+ String get id; Problem get problem; List<TutorTurn> get turns; TutorPhase get phase; AwaitingInput get awaiting; HintState get hint; TutorProgress? get progress; SessionOutcome? get outcome; String? get mistakeId; bool get fromPractice; DateTime get startedAt; DateTime? get updatedAt; DateTime? get completedAt; bool get abandoned; TutorContext? get context; bool get completionRecorded;
 /// Create a copy of TutorSession
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -632,10 +626,8 @@ class _TutorSession extends TutorSession {
 @override@JsonKey() final  TutorPhase phase;
 @override@JsonKey() final  AwaitingInput awaiting;
 @override@JsonKey() final  HintState hint;
-/// 网关报告的讲题进度；旧版网关和旧会话没有，顶栏退回按阶段显示。
 @override final  TutorProgress? progress;
 @override final  SessionOutcome? outcome;
-/// 从错题详情重做时关联原收藏；仅本地使用，不参与网关协议。
 @override final  String? mistakeId;
 @override@JsonKey() final  bool fromPractice;
 @override final  DateTime startedAt;

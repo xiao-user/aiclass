@@ -1,5 +1,3 @@
-// 中枢服务：把状态机、日志、名册、网络串起来。这里是唯一会同时碰业务和 IO 的地方。
-// 不引入 electron：加密（SecretBox）、时钟、随机数都从外面传进来，所以在普通 Node 里也能跑（测试、命令行模拟）。
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type {
   Answer,
@@ -13,6 +11,7 @@ import type {
   ViewFrameBody,
   VoidReason,
 } from '@aiclass/classroom-protocol';
+import { SerialQueue } from '../serial-queue';
 import type { DomainEvent, StudentRef } from './core/events';
 import { cryptoRandom, newId, token, ulid, type Random } from './core/ids';
 import { answerText, judgeAnswer } from './core/judge';
@@ -22,7 +21,8 @@ import { identityFile, type HubPaths } from './paths';
 import type { ProtocolValidator } from './protocol-validator';
 import { EventLog } from './store/event-log';
 import { FileStore, sniffImage } from './store/file-store';
-import { ClassStore, normalizeSeat, type Roster } from './store/roster';
+import { ClassStore, type Roster } from './store/roster';
+import { normalizeSeat } from '../../shared/roster-input';
 import type { SecretBox } from './store/secure-file';
 import { loadOrCreateIdentity, type TlsIdentity } from './net/identity';
 import { DEFAULT_PORT, buildJoinLink, lanAddresses } from './net/join-link';
@@ -30,22 +30,26 @@ import { HubServer, type Connection, type FileResult, type UploadResult } from '
 
 export type HubResult = { readonly ok: true } | { readonly ok: false; readonly error: LessonError | HubError };
 export type HubError =
-  'no_lesson' | 'lesson_running' | 'bad_item' | 'no_candidates' | 'pending_not_found' | 'bad_image' | 'roster_empty';
+  | 'no_lesson'
+  | 'lesson_running'
+  | 'bad_item'
+  | 'no_candidates'
+  | 'pending_not_found'
+  | 'bad_image'
+  | 'roster_empty'
+  | 'storage_unavailable';
 
-/** 一道待发的题：itemId 由中枢分配。 */
 export interface ItemDraft {
   readonly item: Omit<ItemPublic, 'itemId'>;
   readonly key: AnswerKey;
   readonly solution?: string;
 }
 
-/** 联网判式子：拿答案键和一批作答文字，回每种写法对不对（判不了的不放进结果）。 */
 export type OnlineJudge = (key: AnswerKey, answers: readonly string[]) => Promise<ReadonlyMap<string, boolean>>;
 
 export interface PendingJoin {
   readonly pendingId: string;
   readonly seat: string;
-  /** 这个座号之前绑过别的设备：老师确认就换绑。 */
   readonly rebind: boolean;
   readonly at: number;
 }
@@ -58,16 +62,11 @@ export interface HubOptions {
   readonly random?: Random;
   readonly port?: number;
   readonly host?: string;
-  /** 二维码里写哪些地址（默认取本机的局域网地址）。 */
   readonly addresses?: () => string[];
   readonly onlineJudge?: OnlineJudge;
-  /** 状态变了（界面据此刷新，调用方自己节流）。 */
   readonly onChange?: () => void;
-  /** 老师在看的那个学生发来的作答和笔迹（只在内存里转给界面，不落盘，ADR-3）。 */
   readonly onViewFrame?: (ref: StudentRef, body: ViewFrameBody) => void;
-  /** 发出前严格校验每一帧（开发和测试打开）。 */
   readonly selfCheck?: boolean;
-  /** 抢答：等多久亮起（随机，毫秒）、亮起后多久没人抢就结束。 */
   readonly buzz?: { readonly armMinMs: number; readonly armMaxMs: number; readonly windowMs: number };
 }
 
@@ -90,9 +89,11 @@ function sameText(a: string, b: string): boolean {
 }
 
 export class HubService {
-  readonly classStore: ClassStore;
   readonly files: FileStore;
   private readonly options: HubOptions;
+  private readonly classData: ClassStore;
+  private readonly classOperations = new SerialQueue();
+  private closing = false;
   private readonly clock: () => number;
   private readonly random: Random;
   private server: HubServer | undefined;
@@ -106,23 +107,25 @@ export class HubService {
   private readonly pending = new Map<string, PendingEntry>();
   private readonly itemTimers = new Map<string, NodeJS.Timeout>();
   private buzzTimer: NodeJS.Timeout | undefined;
-  /** 组提交：已经生效、还没 fsync 的事件，和要等落盘后才发的帧。 */
   private unflushed: DomainEvent[] = [];
   private outgoing: { readonly connection: Connection; readonly frame: HubFrame }[] = [];
   private flushScheduled = false;
 
-  private constructor(options: HubOptions) {
+  private constructor(options: HubOptions, classData: ClassStore) {
     this.options = options;
+    this.classData = classData;
     this.clock = options.clock ?? Date.now;
     this.random = options.random ?? cryptoRandom;
-    this.classStore = new ClassStore(options.paths.root, options.box);
     this.files = new FileStore(options.paths.root);
   }
 
-  /** 准备好证书并开始监听（没上课时有人连上来会被拒）。 */
   static async start(options: HubOptions): Promise<HubService> {
-    const service = new HubService(options);
-    service.identity = await loadOrCreateIdentity(identityFile(options.paths, options.box));
+    const [classData, identity] = await Promise.all([
+      ClassStore.open(options.paths.root, options.box),
+      loadOrCreateIdentity(identityFile(options.paths, options.box)),
+    ]);
+    const service = new HubService(options, classData);
+    service.identity = identity;
     service.server = await HubServer.listen({
       identity: service.identity,
       port: options.port ?? DEFAULT_PORT,
@@ -143,6 +146,10 @@ export class HubService {
 
   get lesson(): Lesson | undefined {
     return this.lessonValue;
+  }
+
+  get classStore(): Readonly<Pick<ClassStore, 'roster' | 'bindings' | 'nameOf' | 'bindingBySeat'>> {
+    return this.classData;
   }
 
   get port(): number {
@@ -182,6 +189,8 @@ export class HubService {
   }
 
   async close(): Promise<void> {
+    this.closing = true;
+    await this.classOperations.drain();
     this.flush();
     for (const timer of this.itemTimers.values()) clearTimeout(timer);
     if (this.buzzTimer !== undefined) clearTimeout(this.buzzTimer);
@@ -189,18 +198,18 @@ export class HubService {
     await this.server?.close();
   }
 
-  // ---------------------------------------------------------------------------
-  // 上课、下课、崩溃后接着上
-  // ---------------------------------------------------------------------------
-
-  setRoster(roster: Roster): void {
-    this.classStore.setRoster(roster);
-    this.changed();
+  setRoster(update: Roster | ((current: Roster) => Roster | undefined)): Promise<void> {
+    return this.classOperations.run(async () => {
+      if (this.closing) throw new Error('课堂正在关闭');
+      const roster = typeof update === 'function' ? update(this.classData.roster) : update;
+      if (roster === undefined) return;
+      await this.classData.setRoster(roster);
+      this.changed();
+    });
   }
 
   startLesson(title?: string): HubResult {
     if (this.lessonValue !== undefined && !this.lessonValue.ended) return { ok: false, error: 'lesson_running' };
-    if (this.classStore.roster.students.length === 0) return { ok: false, error: 'roster_empty' };
     const lessonId = newId('les', this.random);
     const { lesson, event } = Lesson.start(
       { lessonId, joinToken: token(this.random), ...(title === undefined || title === '' ? {} : { title }) },
@@ -214,8 +223,8 @@ export class HubService {
     return { ok: true };
   }
 
-  /** 大屏端重启后接着上没下课的那节（D：重启 ≤ 20 秒回到本节课，已收作答不丢）。 */
   resumeUnfinished(): boolean {
+    if (this.lessonValue !== undefined && !this.lessonValue.ended) return false;
     const [path] = EventLog.unfinished(this.options.paths.root);
     if (path === undefined) return false;
     const { log, events } = EventLog.open(path);
@@ -259,11 +268,6 @@ export class HubService {
     this.buzzTimer = undefined;
   }
 
-  // ---------------------------------------------------------------------------
-  // 老师的操作
-  // ---------------------------------------------------------------------------
-
-  /** 检查全班 / 随堂练：发一道或一组题（学生端切到作答）。 */
   openItems(drafts: readonly ItemDraft[], options: { allowChange: boolean; timerMs?: number }): HubResult {
     const specs: ItemSpec[] = [];
     for (const draft of drafts) {
@@ -297,7 +301,6 @@ export class HubService {
     return this.decide((lesson, now) => lesson.closeItems(itemIds, now));
   }
 
-  /** 揭晓：式子题先联网判（判不了的记 null，老师可以之后改判）。 */
   async reveal(itemId: string, countLate: readonly StudentRef[] = []): Promise<HubResult> {
     const lesson = this.lessonValue;
     const item = lesson?.items.get(itemId);
@@ -336,7 +339,6 @@ export class HubService {
     return this.decide((lesson, now) => lesson.setTimer(remainingMs, label, now));
   }
 
-  /** 随机点名：只从在线的学生里抽；fromHands = 只从举手的人里抽。 */
   pickRandom(fromHands: boolean): HubResult {
     const lesson = this.lessonValue;
     if (lesson === undefined) return { ok: false, error: 'no_lesson' };
@@ -378,7 +380,6 @@ export class HubService {
     return this.decide((lesson, now) => lesson.stopShare(now));
   }
 
-  /** 投屏：把画布页面（或截屏）存成文件，学生端按地址取图。宽高是图片的像素（学生端只用来定比例）。 */
   setScene(image: Uint8Array, follow: boolean, size: { width: number; height: number }): HubResult {
     const extension = sniffImage(image);
     if (extension === undefined || size.width <= 0 || size.height <= 0) return { ok: false, error: 'bad_image' };
@@ -389,7 +390,6 @@ export class HubService {
     );
   }
 
-  /** 停止投屏：学生端回到原来的页面。 */
   clearScene(): HubResult {
     const sceneId = newId('scn', this.random);
     return this.decide((lesson, now) =>
@@ -401,38 +401,60 @@ export class HubService {
     return this.decide((lesson, now) => lesson.suggestPractice(kp, skill, refs, now));
   }
 
-  /** 老师确认第一次加入的学生（或同一座号换了设备）。 */
-  confirmJoin(pendingId: string, accept: boolean): HubResult {
+  confirmJoin(pendingId: string, accept: boolean): Promise<HubResult> {
+    return this.classOperations.run(() => this.resolvePendingJoin(pendingId, accept));
+  }
+
+  private async resolvePendingJoin(pendingId: string, accept: boolean): Promise<HubResult> {
     const entry = this.pending.get(pendingId);
-    if (entry === undefined) return { ok: false, error: 'pending_not_found' };
-    this.pending.delete(pendingId);
-    if (!entry.connection.open) {
-      this.changed();
-      return { ok: true };
-    }
-    if (!accept) {
+    const lesson = this.lessonValue;
+    if (this.closing || entry === undefined || lesson === undefined || lesson.ended)
+      return { ok: false, error: 'pending_not_found' };
+    if (accept && entry.connection.open) {
+      try {
+        await this.bindAndAdmit(lesson, entry.connection, entry.request, entry.seat);
+      } catch (error) {
+        console.error('[class binding save]', error);
+        return { ok: false, error: 'storage_unavailable' };
+      }
+    } else if (entry.connection.open) {
       this.reply(entry.connection, entry.request, 'join.rejected', { reason: 'teacher_declined' });
-      this.changed();
-      return { ok: true };
     }
-    const bindingKey = token(this.random, 32);
-    this.classStore.bind({
-      seat: entry.seat,
-      installId: entry.request.body.installId,
-      bindingKey,
-      boundAt: this.clock(),
-    });
-    this.admit(entry.connection, entry.request, entry.seat, bindingKey);
+    this.pending.delete(pendingId);
+    this.changed();
     return { ok: true };
   }
 
-  // ---------------------------------------------------------------------------
-  // 学生端的帧
-  // ---------------------------------------------------------------------------
+  private async bindAndAdmit(
+    lesson: Lesson,
+    connection: Connection,
+    request: JoinRequestFrame,
+    seat: string,
+  ): Promise<void> {
+    const bindingKey = token(this.random, 32);
+    await this.classData.bind({
+      seat,
+      installId: request.body.installId,
+      bindingKey,
+      boundAt: this.clock(),
+    });
+    if (this.closing || !connection.open) return;
+    if (this.lessonValue !== lesson || lesson.ended) {
+      connection.close(1000, 'lesson ended');
+      return;
+    }
+    this.admit(connection, request, seat, bindingKey);
+  }
 
   private onFrame(connection: Connection, frame: ClientFrame): void {
+    if (this.closing) return;
     if (frame.type === 'join.request') {
-      this.handleJoin(connection, frame);
+      void this.classOperations
+        .run(() => this.handleJoin(connection, frame))
+        .catch((error: unknown) => {
+          console.error('[class join]', error);
+          connection.close(1011, 'class storage unavailable');
+        });
       return;
     }
     const lesson = this.lessonValue;
@@ -442,14 +464,12 @@ export class HubService {
       return;
     }
     const now = this.clock();
-    // 控制帧（resume、ack）不进有序流；数据帧按 seq 去重：已处理过的不再改状态
     if (frame.type === 'resume') {
       this.reply(connection, frame, 'snapshot', snapshotFor(lesson, ref, this.streams.current(ref), now));
       return;
     }
     if (frame.type === 'ack') return;
     if (frame.type === 'answer.submit') {
-      // 作答按 submissionId 幂等，重发也要回 answer.ack（结果同第一次）
       const result = lesson.submit(ref, frame.body, frame.seq, now);
       this.markProcessed(ref, frame.seq);
       this.commit(result.events);
@@ -483,7 +503,8 @@ export class HubService {
     this.processedSeq.set(ref, Math.max(this.processedSeq.get(ref) ?? 0, seq));
   }
 
-  private handleJoin(connection: Connection, request: JoinRequestFrame): void {
+  private async handleJoin(connection: Connection, request: JoinRequestFrame): Promise<void> {
+    if (this.closing || !connection.open) return;
     const lesson = this.lessonValue;
     const reject = (
       reason: 'token_invalid' | 'lesson_ended' | 'seat_taken' | 'seat_unknown' | 'version_unsupported' | 'room_full',
@@ -494,8 +515,7 @@ export class HubService {
     if (!request.body.protocols.includes(1)) return reject('version_unsupported');
 
     if (request.body.bindingProof !== undefined) {
-      const binding = this.classStore.bindingByInstall(request.body.installId);
-      // 绑定丢了（名册改过、换了大屏）：让学生端重新报座号
+      const binding = this.classData.bindingByInstall(request.body.installId);
       if (
         binding === undefined ||
         !sameText(bindingProof(binding.bindingKey, lesson.lessonId), request.body.bindingProof)
@@ -517,7 +537,13 @@ export class HubService {
       return reject('seat_taken');
     }
     if (lesson.students.size >= MAX_STUDENTS && joinedHere === undefined) return reject('room_full');
-    // 同一台设备之前的等待作废，只留最新的
+    const discovered = this.classStore.roster.students.find(
+      (student) => student.seat === seat && student.deviceId === request.body.installId,
+    );
+    if (discovered !== undefined) {
+      await this.bindAndAdmit(lesson, connection, request, seat);
+      return;
+    }
     for (const [id, entry] of this.pending)
       if (entry.request.body.installId === request.body.installId) this.pending.delete(id);
     const existing = this.classStore.bindingBySeat(seat);
@@ -534,7 +560,6 @@ export class HubService {
     this.changed();
   }
 
-  /** 加入成功：分配（或沿用）本节的匿名代号，回快照。 */
   private admit(
     connection: Connection,
     request: JoinRequestFrame,
@@ -603,11 +628,6 @@ export class HubService {
     return { url: this.files.put(bytes, extension) };
   }
 
-  // ---------------------------------------------------------------------------
-  // 落盘、生效、发出
-  // ---------------------------------------------------------------------------
-
-  /** 依次做几个决定；任何一个失败就停下（前面成功的已经生效）。 */
   private decide(...steps: ((lesson: Lesson, now: number) => Decision)[]): HubResult {
     const lesson = this.lessonValue;
     if (lesson === undefined) return { ok: false, error: 'no_lesson' };
@@ -619,11 +639,6 @@ export class HubService {
     return { ok: true };
   }
 
-  /**
-   * 事件马上在内存里生效（后面的决定才能看见，比如同一批里的重复提交照样去重），
-   * 但要等 fsync 之后才发给学生（F 第 4 节"先落盘再发出"）。
-   * 同一轮事件循环里的事件攒成一批，只 fsync 一次（组提交）：56 份作答同时到时不至于排队等 56 次 fsync。
-   */
   private commit(events: readonly DomainEvent[]): void {
     const lesson = this.lessonValue;
     if (events.length === 0 || lesson === undefined) return;
@@ -643,7 +658,6 @@ export class HubService {
     setImmediate(() => this.flush());
   }
 
-  /** 落盘，再按顺序发出这一批的帧。 */
   private flush(): void {
     this.flushScheduled = false;
     if (this.unflushed.length > 0) {
@@ -741,7 +755,12 @@ export class HubService {
         this.scheduleBuzzTimer(event.closesAt);
         return;
       case 'buzz.closed':
+        if (this.buzzTimer !== undefined) clearTimeout(this.buzzTimer);
+        this.buzzTimer = undefined;
+        return;
       case 'lesson.ended':
+        for (const timer of this.itemTimers.values()) clearTimeout(timer);
+        this.itemTimers.clear();
         if (this.buzzTimer !== undefined) clearTimeout(this.buzzTimer);
         this.buzzTimer = undefined;
         return;
@@ -750,7 +769,6 @@ export class HubService {
     }
   }
 
-  /** 倒计时到点自动收卷（D 的 US-5）。 */
   private scheduleItemTimer(itemId: string, endsAt: number | undefined): void {
     if (endsAt === undefined) return;
     const timer = setTimeout(
@@ -764,7 +782,6 @@ export class HubService {
     this.itemTimers.set(itemId, timer);
   }
 
-  /** 亮起后 windowMs 没人抢就结束（D 的 US-16）。 */
   private scheduleBuzzTimer(closesAt: number): void {
     if (this.buzzTimer !== undefined) clearTimeout(this.buzzTimer);
     this.buzzTimer = setTimeout(
@@ -790,7 +807,6 @@ export class HubService {
     try {
       return await judge(key, [...texts]);
     } catch {
-      // 断网或网关出错：判不了的记 null，老师之后可以改判（D 第 6 节）
       return new Map();
     }
   }

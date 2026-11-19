@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 我的（枢纽页）：档案（主推）+ 设置 / 家长模式 / 关于 / 开发者。
 void main() {
   Future<AppHarness> open(WidgetTester tester) async {
     final h = AppHarness(tester);
@@ -46,9 +45,11 @@ void main() {
 
     await tester.enterText(find.byType(EditableText).first, '小红');
     await tester.enterText(find.byType(EditableText).last, '3班');
-    await tester.tap(
-      find.byWidgetPredicate((w) => w is AppAvatarChoice && w.label == '女生头像'),
+    final avatarChoice = find.byWidgetPredicate(
+      (w) => w is AppAvatarChoice && w.label == '女生头像',
     );
+    await tester.ensureVisible(avatarChoice);
+    await tester.tap(avatarChoice);
     await h.settle(4);
     await tester.tap(find.text('保存'));
     await h.settle(30);

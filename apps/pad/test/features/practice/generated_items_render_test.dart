@@ -6,10 +6,6 @@ import 'package:aiclass_pad/design_system/widgets/rich_text_parser.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 网关出题模板写出的公式，客户端都要能解析（docs/tech/ai-item-generation.md 3.2 的 L2）。
-///
-/// `test/fixtures/generated_items_preview.jsonl` 是网关按每个模板前 10 个种子排好的题
-/// （`python -m aigateway.practice.generation preview`），网关那边有测试守着它和模板同步。
 void main() {
   final rows = File('test/fixtures/generated_items_preview.jsonl')
       .readAsLinesSync()

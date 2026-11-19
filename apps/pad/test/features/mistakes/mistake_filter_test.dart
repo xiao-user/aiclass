@@ -5,7 +5,6 @@ import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 错题本筛选：状态块上的数量必须等于点了之后列表里的数量。
 void main() {
   final now = DateTime(2026, 10, 27, 9);
 

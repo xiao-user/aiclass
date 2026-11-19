@@ -15,8 +15,6 @@ import '../../../practice/practice.dart';
 import '../graph_labels.dart';
 import 'graph_mastery_overview.dart';
 
-/// 一个细分知识点的详情：名称、一句话说明、先学、学了它之后能学（别的章的标章名）、常见易错、例子、容易混淆、所在章。
-/// 横屏在右侧，竖屏在底部面板里。内容是 AI 整理的，带「AI 生成」标识；掌握度按章记，这里只显示所在章的状态。
 class SkillDetailPanel extends ConsumerWidget {
   const SkillDetailPanel({
     super.key,
@@ -31,10 +29,8 @@ class SkillDetailPanel extends ConsumerWidget {
   final SkillCatalog catalog;
   final LearningSnapshot? snapshot;
 
-  /// 点先学、后学、易混、所在章：选中那个（细则 id 或章级知识点 id）。
   final ValueChanged<String> onSelect;
 
-  /// true：上方统计固定，下方蓝色内容与按钮一起滚动；false：外层底部面板承载滚动。
   final bool bounded;
 
   @override
@@ -60,7 +56,6 @@ class SkillDetailPanel extends ConsumerWidget {
       ),
     );
 
-    // 别的章里的细则，写上是哪一章
     String? foreignChapter(String id) {
       final kpId = catalog.byId(id)?.kpId;
       return kpId == null || kpId == skill.kpId ? null : kpName(kpId);
@@ -86,7 +81,6 @@ class SkillDetailPanel extends ConsumerWidget {
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 别的科目的细则是教材目录里的标题，没有 AI 写的说明，也就没有「AI 生成」
         if (skill.definition.isNotEmpty) ...[
           Row(
             children: [
@@ -156,7 +150,6 @@ class SkillDetailPanel extends ConsumerWidget {
         if (confused.isNotEmpty)
           section(l10n.graphSkillSectionConfused, chips(confused)),
         const SizedBox(height: AppSpacing.xl),
-        // 所在章：掌握度按章记，点一下回到章级详情
         AppCard(
           onTap: () => onSelect(skill.kpId),
           padding: AppInsets.callout,
@@ -182,8 +175,6 @@ class SkillDetailPanel extends ConsumerWidget {
     final actions = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 主按钮练这个细则（题库按细则打了标：先练标着它的题，不够用这一章的题补）；次按钮是整章。
-        // 只显示的条目（写作、口语交际这类栏目）不出题，没有这个按钮
         if (skill.practice) ...[
           AppButton.primary(
             onColor: true,

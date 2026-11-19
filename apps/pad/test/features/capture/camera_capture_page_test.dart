@@ -26,14 +26,9 @@ import 'package:image/image.dart' as img;
 import '../../design_system/design_harness.dart';
 import '../../support/app_harness.dart';
 
-/// 相机页（capture.md「方向与画面」「自动扫描」）：用假相机和假的实时找边顶替真的，
-/// 从打开相机一直点到拍题讲题页，看页面自己的那部分逻辑：方向跟着界面、满屏取景、
-/// 拿稳自动拍、扫描动画、不重复拍。
 void main() {
-  /// 默认的相机平台（第一次要用时才取：创建它要先有 binding）。
   CameraPlatform? originalPlatform;
 
-  /// 纸在预览里的位置：整张在满屏取景里，占画面约三分之一。
   const paper = Quad(
     Offset(0.30, 0.10),
     Offset(0.70, 0.13),
@@ -41,7 +36,6 @@ void main() {
     Offset(0.28, 0.87),
   );
 
-  /// 纸的上边两个角在整帧内，但落在 4:3 满屏预览裁掉的上沿里。
   const cutOff = Quad(
     Offset(0.30, 0.02),
     Offset(0.70, 0.03),
@@ -72,8 +66,6 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  /// 假时钟和界面时间一起走，每一步 50 毫秒；每一步之后让真的 isolate、文件读写有时间干活
-  /// （[real]：等多久。等 isolate 算图的时候放长一点，免得界面的计时先到了）。
   Future<void> run(
     WidgetTester tester,
     int steps, {
@@ -88,7 +80,6 @@ void main() {
     }
   }
 
-  /// 打开相机页，等相机和实时找边就绪。
   Future<void> open(
     WidgetTester tester, {
     Size size = const Size(1180, 820),
@@ -135,18 +126,15 @@ void main() {
     await open(tester);
     expect(camera.locked, [DeviceOrientation.landscapeRight]);
 
-    // 横屏翻转 180°：屏幕尺寸没变，靠定时检查发现
     interface.current = DeviceOrientation.landscapeLeft;
     await run(tester, 14);
     expect(camera.locked.last, DeviceOrientation.landscapeLeft);
 
-    // 转成竖屏
     interface.current = DeviceOrientation.portraitUp;
     tester.view.physicalSize = const Size(820, 1180);
     await run(tester, 14);
     expect(camera.locked.last, DeviceOrientation.portraitUp);
 
-    // 没转就不重复锁
     final count = camera.locked.length;
     await run(tester, 20);
     expect(camera.locked.length, count);
@@ -230,7 +218,6 @@ void main() {
     );
 
     final prepared = h.container.read(captureFlowProvider).prepared!;
-    // 从拍题讲题页退回来，纸还在原处：不会又拍一次
     h.container.read(appRouterProvider).pop();
     await run(tester, 80, until: onCamera);
     expect(onCamera(), isTrue);
@@ -246,8 +233,6 @@ void main() {
       );
     });
 
-    // 纸拿走再放回来：重新准备好，又拍一次。框要先消失（QuadTracker 还留 0.5 秒），
-    // 再缺席 0.6 秒才算拿走，所以要移开 1.1 秒以上
     detector.quad = null;
     await run(tester, 30);
     detector.quad = paper;
@@ -283,7 +268,6 @@ void main() {
 
   testWidgets('纸晃动：计时重来，不拍', (tester) async {
     await open(tester);
-    // 每 0.3 秒挪一下，每次挪动都超过 2.5%
     for (var i = 0; i < 12; i++) {
       detector.quad = i.isEven ? paper : _shifted(paper, 0.04);
       await run(tester, 6);
@@ -400,7 +384,6 @@ void main() {
     final scan = tester.widget<ScanResultAnimation>(
       find.byType(ScanResultAnimation),
     );
-    // 以前预览里的纸不完整就等照片，照片上又只找四个角都拍到的纸，找不到就矫正整张照片
     expect(scan.quad.farthestFrom(half), lessThan(0.01));
     await run(tester, 120, until: () => !onCamera(), real: slow);
     expect(h.location, AppRoutes.solve);
@@ -467,7 +450,6 @@ void main() {
     expect(find.text(aimed), findsOneWidget);
 
     await tester.tap(shutter);
-    // 拍照被拦着，动画的素材直接从取景帧算：很快就开始播
     await run(tester, 60, until: animating, real: slow);
     expect(camera.pictures, 1);
     expect(gate.isCompleted, isFalse, reason: '照片还没拍下来');
@@ -509,7 +491,6 @@ void main() {
     expect(events.named('scan_result'), isEmpty, reason: '没拍成，不记结果');
     expect(find.text('出了点问题，再试一次吧'), findsOneWidget);
 
-    // 提示条走了以后能再拍一次
     await run(
       tester,
       100,
@@ -533,7 +514,6 @@ void main() {
     await run(tester, 2);
     expect(h.container.read(preferencesProvider).autoScan, isFalse);
     expect(find.text('自动扫描已关：对准以后按快门拍照'), findsOneWidget);
-    // 过一会儿提示条换回原来的话
     await run(tester, 60);
     expect(find.text('自动扫描已关：对准以后按快门拍照'), findsNothing);
     expect(find.text(aimed), findsOneWidget);
@@ -558,7 +538,6 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }
 
-/// 把纸挪一点。
 Quad _shifted(Quad q, double dx) => Quad(
   q.topLeft + Offset(dx, 0),
   q.topRight + Offset(dx, 0),
@@ -566,10 +545,8 @@ Quad _shifted(Quad q, double dx) => Quad(
   q.bottomLeft + Offset(dx, 0),
 );
 
-/// 一张 4:3 的照片：深色桌面上斜放着一张纸，纸上有几行字。
 Uint8List _photograph(Quad paper) => img.encodeJpg(_scene(paper));
 
-/// 预览帧（iOS 的 32BGRA）：和拍下来的照片是同一个画面。
 CameraImageData _frameOf(Quad paper) {
   final scene = _scene(paper);
   final bytes = Uint8List(scene.width * scene.height * 4);
@@ -655,7 +632,6 @@ class _FakeInterface implements InterfaceOrientationSource {
   Future<DeviceOrientation?> read() async => current;
 }
 
-/// 不去找边，直接说纸在哪（[quad] 为 null 表示这一帧没有纸）。
 class _FakeDetector extends LiveDocumentDetector {
   Quad? quad;
 
@@ -666,24 +642,18 @@ class _FakeDetector extends LiveDocumentDetector {
   }) async => LiveDetection(quad, aspectRatio: 4 / 3);
 }
 
-/// 假相机：不碰硬件，记下页面对它做了什么。预览 4032×3024，预览帧是一小块 BGRA，
-/// 拍照给出一张 4:3 的照片（写在临时目录里，和真的相机插件一样）。
 class _FakeCamera extends CameraPlatform {
   _FakeCamera(this.directory, this.photo, this.frame);
 
   final Directory directory;
   final Uint8List photo;
 
-  /// 实时找边取到的预览帧。
   final CameraImageData frame;
 
-  /// 不为 null 时，拍照要等它：测试"按下的一瞬间动画就开始，照片还没拍下来"。
   Completer<void>? pictureGate;
 
-  /// 拍照失败。
   bool pictureFails = false;
 
-  /// 页面让相机锁定过的方向，按先后。
   final locked = <DeviceOrientation>[];
   var pictures = 0;
   bool previewPaused = false;
@@ -692,7 +662,6 @@ class _FakeCamera extends CameraPlatform {
   ResolutionPreset? resolution;
   final zoomLevels = <double>[];
 
-  /// 最近一张照片写在哪。
   String? lastPath;
   final _initialized = StreamController<CameraInitializedEvent>.broadcast();
   final _errors = StreamController<CameraErrorEvent>.broadcast();
@@ -771,7 +740,6 @@ class _FakeCamera extends CameraPlatform {
     pictures++;
     await pictureGate?.future;
     if (pictureFails) {
-      // 和真的相机平台一样抛 PlatformException，由 CameraController 转成 CameraException
       throw PlatformException(
         code: 'captureFailed',
         message: 'test: takePicture failed',
@@ -786,7 +754,6 @@ class _FakeCamera extends CameraPlatform {
   @override
   bool supportsImageStreaming() => true;
 
-  /// 一订阅就来一帧（页面一次只取一帧，取到就停）。
   @override
   Stream<CameraImageData> onStreamedFrameAvailable(
     int cameraId, {
@@ -829,7 +796,6 @@ class _HeldPreparePipeline extends ImagePipeline {
   }
 }
 
-/// 控制动画素材的到达时间，实际识别处理仍使用真实图片管线。
 class _HeldScanPipeline extends ImagePipeline {
   final release = Completer<void>();
   bool prepareFails = false;
@@ -855,7 +821,6 @@ class _HeldScanPipeline extends ImagePipeline {
     return preview;
   }
 
-  /// 从取景帧算动画时传进来的焦距（焦距 ÷ 画面长边），按先后。
   final focalRatios = <double?>[];
 
   @override

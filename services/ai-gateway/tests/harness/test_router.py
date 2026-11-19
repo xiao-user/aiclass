@@ -76,7 +76,7 @@ async def test_model_that_already_started_is_not_replaced():
     with pytest.raises(ConnectionError):
         async for chunk in router.get(Tier.light).stream(REQUEST):
             seen.append(chunk)
-    assert [c.text for c in seen] == ["你好，"]  # 学生已经看到的内容，不能再换一个模型接着说
+    assert [c.text for c in seen] == ["你好，"]
 
 
 async def test_all_models_failing_is_reported():
@@ -96,10 +96,10 @@ async def test_model_failing_repeatedly_rests_for_a_while():
         await text_of(router.get(Tier.light))
     assert bad.calls == 2
     await text_of(router.get(Tier.light))
-    assert bad.calls == 2  # 在歇着：不再先等它出错
+    assert bad.calls == 2
     now[0] = 31
     await text_of(router.get(Tier.light))
-    assert bad.calls == 3  # 冷却结束，再给它一次机会
+    assert bad.calls == 3
 
 
 async def test_when_every_model_is_resting_they_are_all_tried_anyway():
@@ -147,7 +147,7 @@ async def test_verify_tier_uses_its_own_models_or_falls_back_to_reasoning():
     only_reasoning = ModelRouter(
         {Tier.reasoning: [ScriptedModel(["推理档"], name="test:reasoning")]}
     )
-    assert only_reasoning.available(Tier.verify)  # 没单独配：用 reasoning 档
+    assert only_reasoning.available(Tier.verify)
     assert await text_of(only_reasoning.get(Tier.verify)) == "推理档"
 
     nothing = ModelRouter({Tier.light: [ScriptedModel([], name="test:light")]})
@@ -155,8 +155,6 @@ async def test_verify_tier_uses_its_own_models_or_falls_back_to_reasoning():
     with pytest.raises(ModelUnavailableError):
         nothing.get(Tier.verify)
 
-
-# ---------------------------------------------------------------- 题目配图：只有能看图的模型才收到图片
 
 IMAGE = "data:image/jpeg;base64,AAAA"
 
@@ -183,7 +181,7 @@ async def drain(model, request) -> str:
 async def test_requests_with_figures_try_the_models_that_can_see_them_first():
     blind = RecordingModel("text:only", accepts_images=False)
     seeing = RecordingModel("vision:ok", accepts_images=True)
-    router = ModelRouter({Tier.reasoning: [blind, seeing]})  # 配置里文字模型排在前面
+    router = ModelRouter({Tier.reasoning: [blind, seeing]})
     assert await drain(router.get(Tier.reasoning), figure_request()) == "vision:ok 的回答"
     assert blind.requests == [] and seeing.requests[0].has_images
 
@@ -218,7 +216,6 @@ def test_models_in_the_vision_tier_or_listed_as_image_capable_can_see(monkeypatc
         )
     )
     sees = {m.name: m.accepts_images for m in router._tiers[Tier.reasoning]}
-    # glm-5.3-flash 在 vision 档里配过 → 能看图；glm-5.3 没配 → 当文字模型用；glm-x 手动声明
     assert sees == {
         "zhipu:glm-5.3-flash": True,
         "zhipu:glm-5.3": False,
@@ -226,8 +223,6 @@ def test_models_in_the_vision_tier_or_listed_as_image_capable_can_see(monkeypatc
     }
     assert all(m.accepts_images for m in router._tiers[Tier.vision])
 
-
-# ---------------------------------------------------------------- 模型报错的记录：余额用完要看得出来
 
 BILLING = (
     "Error code: 429 - {'error': {'code': '1113', 'message': '余额不足或无可用资源包,请充值。'}}"
@@ -249,7 +244,7 @@ async def test_an_exhausted_account_is_logged_loudly_and_reported(caplog):
         with pytest.raises(ModelUnavailableError):
             await drain(router.get(Tier.light), REQUEST)
     errors = [r for r in caplog.records if r.levelname == "ERROR"]
-    assert len(errors) == 1 and "zhipu:glm-5.3-flash" in errors[0].getMessage()  # 不刷屏
+    assert len(errors) == 1 and "zhipu:glm-5.3-flash" in errors[0].getMessage()
     problem = router.health.report()["zhipu:glm-5.3-flash"]
     assert problem["billing"] is True and "余额不足" in problem["last_error"]
     assert problem["failures_in_a_row"] == 2 and problem["last_error_at"]

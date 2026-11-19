@@ -32,8 +32,6 @@ class SpeechRulesTest {
 
     @Test
     fun onlyAnAvailableLanguageOnAReadyEngineIsUsable() {
-        // TextToSpeech：LANG_COUNTRY_VAR_AVAILABLE 2、LANG_COUNTRY_AVAILABLE 1、LANG_AVAILABLE 0、
-        // LANG_MISSING_DATA -1、LANG_NOT_SUPPORTED -2；初始化 SUCCESS 0、ERROR -1
         assertTrue(SpeechRules.usable(0, 1))
         assertTrue(SpeechRules.usable(0, 0))
         assertFalse(SpeechRules.usable(0, -1))

@@ -52,7 +52,7 @@ from .skill_tags import SkillTag, chapter_of
 
 log = logging.getLogger(__name__)
 
-SELECTION_MEMORY = 20_000  # 记住最近多少次选题（判分时校准难度用）
+SELECTION_MEMORY = 20_000
 
 
 def practice_kps(problem_kps: Sequence[str], tag: SkillTag | None, graph: Graph) -> tuple[str, ...]:
@@ -127,7 +127,6 @@ class PracticeService:
 
         _, entries = bank.browse(limit=max(len(bank), 1))
         self._entries: dict[str, BankEntry] = {}
-        # 练习里和题库文件不一样的地方：按标签归了章的题的 kp、练习用的难度（见 practice_kps / practice_difficulty）
         self._rehomed: dict[str, tuple[str, ...]] = {}
         self._difficulty: dict[str, int] = {}
         items: list[Item] = []
@@ -146,7 +145,6 @@ class PracticeService:
             if kps != tuple(k for k in entry.problem.knowledge_point_ids if k in self._graph):
                 self._rehomed[entry.problem.id] = kps
             self._difficulty[entry.problem.id] = practice_difficulty(entry)
-            # 归章以后标签的 core 仍不在 kp 里（标签的章不在图谱里）：不参与「练这个细则」
             mistagged = tag is not None and tag.chapter not in kps
             items.append(
                 Item(
@@ -163,12 +161,11 @@ class PracticeService:
                     required=required_grade(kps, tag, self._graph),
                 )
             )
-        self._items = items  # 题库题：题库概况、翻页列表只用它们
+        self._items = items
         self._by_kp: dict[str, list[Item]] = {}
         for item in items:
             for kp in item.kps:
                 self._by_kp.setdefault(kp, []).append(item)
-        # 题池里 AI 出的、核验过的题（pool.py）：只参加推题，题库题优先（policy._pick）
         self._ai: set[str] = set()
         ai_items: list[Item] = []
         for record in pool:
@@ -197,7 +194,6 @@ class PracticeService:
                 )
             )
         self._recommender = Recommender(self._graph, [*items, *ai_items], self._blocked)
-        # 逐题推题（AI 精准学第一版，ai-protocol.md 4.11「逐题推题」）：题目分组、难度校准（从判分记录重放）、选题
         self._calibration = ItemDifficulty()
         self._calibration.replay(self._quality.responses(), self._item_meta)
         groups = {
@@ -205,11 +201,8 @@ class PracticeService:
             for pid, e in self._entries.items()
         }
         self._adaptive = AdaptivePolicy(self._graph, [*items, *ai_items], groups, self._calibration)
-        # 选题编号 -> (题号, 选题时的 θ̄)：判分时据此校准难度；只留最近的 SELECTION_MEMORY 个，重启就忘
         self._selections: OrderedDict[str, tuple[str, float]] = OrderedDict()
 
-        # 别的科目（docs/tech/multi-subject.md 6.3）：每科一张图（章之间没有先后依赖）、一个推题器；
-        # 题只来自运行时出的题池（generated），新出的题经 add_generated 马上能推
         self._subject_graphs: dict[Subject, Graph] = {}
         self._subject_items: dict[Subject, list[Item]] = {}
         self._subject_recommenders: dict[Subject, Recommender] = {}
@@ -234,8 +227,6 @@ class PracticeService:
     @property
     def ai_count(self) -> int:
         return len(self._ai)
-
-    # ---- 别的科目：按需出的题
 
     def subject_graph(self, subject: Subject) -> Graph | None:
         """这一科的图（数学和不认识的科目是 None）。"""
@@ -280,8 +271,6 @@ class PracticeService:
                 difficulty=self._difficulty[record.id],
                 type=record.type.value,
                 figures=False,
-                # 模型出的题开头常常一样（「下列对……理解不正确的一项是」），出题时已经去过重：
-                # 不按题干前缀再去一次，免得一组里只剩一两道
                 stem_key=record.id,
                 grade=record.grade.value,
                 core=record.skill,
@@ -293,7 +282,6 @@ class PracticeService:
         return True
 
     def _rebuild(self, subject: Subject) -> None:
-        # 一科几百道题，重建一次不到 1 毫秒；推题和出题都在事件循环里跑，不会同时改
         self._subject_recommenders[subject] = Recommender(
             self._subject_graphs[subject],
             self._subject_items[subject],
@@ -304,8 +292,6 @@ class PracticeService:
     def entry(self, problem_id: str) -> BankEntry | None:
         """练习里能用的题（有标准答案、没被屏蔽）；给网关内部用（判分、提示），不要原样发给客户端。"""
         return self._entries.get(problem_id)
-
-    # ---- 题库概况
 
     def kp_stats(self) -> list[KpStat]:
         stats: list[KpStat] = []
@@ -346,8 +332,6 @@ class PracticeService:
         page = rows[offset : offset + limit]
         return len(rows), [self._problem(r.id) for r in page]
 
-    # ---- 取题（有每日上限）
-
     def answer_keys(self, ids: Sequence[str]) -> tuple[list[AnswerKey], list[str]]:
         """课堂大屏取答案键（ai-protocol.md 4.14）。返回（答案键，取不到的题号）；只给大屏令牌调。"""
         keys: list[AnswerKey] = []
@@ -379,7 +363,6 @@ class PracticeService:
             tomorrow = datetime.combine(now.date() + timedelta(days=1), datetime.min.time())
             return max(1.0, (tomorrow - now).total_seconds())
         self._fetched[key] += count
-        # 只留今天的计数，别让字典一直长
         for old in [k for k in self._fetched if k[1] != key[1]]:
             del self._fetched[old]
         return None
@@ -398,13 +381,10 @@ class PracticeService:
             return list(self._rehomed[problem_id])
         return list(self._entries[problem_id].problem.knowledge_point_ids)
 
-    # ---- 推题
-
     def recommend(self, request: RecommendRequest) -> list[PracticeSet]:
         if request.subject is Subject.math:
             graph, recommender = self._graph, self._recommender
         else:
-            # 别的科目：只从这一科按需出的题里选；题池还是空的就是空数组，客户端去请网关出题
             subject_graph = self._subject_graphs.get(request.subject)
             if subject_graph is None:
                 return []
@@ -413,9 +393,7 @@ class PracticeService:
             grade=request.grade.value,
             mastery={m.kp: (m.theta, m.n) for m in request.mastery if m.kp in graph},
             due=frozenset(k for k in request.due if k in graph),
-            # 已下架的题和做过的题一样不再推
             seen=frozenset(request.seen) | self._quality.suspended,
-            # 跟着错题推只给别的科目（docs/tech/multi-subject.md 6.5）：数学的题来自题库，按掌握度推
             wrong=frozenset(request.wrong) if request.subject is not Subject.math else frozenset(),
         )
         sets = recommender.recommend(
@@ -463,8 +441,6 @@ class PracticeService:
             "missing": len(request.kinds) - len(sets),
         }
         log.info("practice_gaps %s", json.dumps(record, ensure_ascii=False, separators=(",", ":")))
-
-    # ---- 逐题推题
 
     def next(self, request: NextRequest) -> NextResponse:
         """下一题，或者这一组该停了（ai-protocol.md 4.11「逐题推题」）。不调模型，每次记一行选题日志。"""
@@ -519,7 +495,7 @@ class PracticeService:
             return NextResponse(action=decision.action, stop=decision.stop)
         item = candidate.item
         selection = f"s-{secrets.token_hex(8)}"
-        theta = round(candidate.theta, 4)  # 判分时按这个 θ̄ 校准、记进判分记录，重放得到同样的难度
+        theta = round(candidate.theta, 4)
         self._selections[selection] = (item.id, theta)
         while len(self._selections) > SELECTION_MEMORY:
             self._selections.popitem(last=False)
@@ -574,12 +550,10 @@ class PracticeService:
             or self._quality.is_suspended(problem_id)
         ):
             return extra
-        del self._selections[request.selection]  # 同一次选题只校准一次（判分重试不重复算）
+        del self._selections[request.selection]
         self._calibration.update(problem_id, meta[0], meta[1], correct=correct, theta=chosen[1])
         extra.update(cal=True, theta=chosen[1])
         return extra
-
-    # ---- 判分
 
     def check(self, request: CheckRequest) -> CheckResponse:
         entry = self._entries.get(request.problem_id)
@@ -590,7 +564,6 @@ class PracticeService:
         problem_id = request.problem_id
         correct = judge(entry.reference, request.answer.value)
         is_choice = entry.reference.kind == "choice"
-        # 记下这次作答（校准难度、看错的选项是不是被多数人选）；可能因此下架这道题，下架了这次就不计学情
         self._quality.record_check(
             problem_id,
             ai=problem_id in self._ai,
@@ -609,8 +582,6 @@ class PracticeService:
             evidence=not self._quality.is_suspended(problem_id),
             origin="ai" if problem_id in self._ai else None,
         )
-
-    # ---- 举报
 
     def report(self, problem_id: str, reason: str) -> ReportResult:
         """学生觉得这道题有问题（ai-protocol.md 4.11）。不同的令牌报两次就下架（quality.py）。"""

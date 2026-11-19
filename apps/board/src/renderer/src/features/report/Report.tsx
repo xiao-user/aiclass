@@ -1,21 +1,45 @@
-// 本节报告（D 的 US-7）：每题正确率；学生 × 知识点热力图在私密区；全班最弱的知识点可以一键推荐课后练（US-11）。
-import { Button } from '@heroui/react';
-import { useEffect, useState } from 'react';
-import type { LessonReport } from '../../../../shared/board-view';
-import { board, run } from '../../api';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+
+import { run, useBoardView } from '../../api';
 import { HoldToReveal, Sheet } from '../../design/components';
 import { kpName } from '../../data/knowledge-points';
 import { strings } from '../../strings';
+import { MathText } from '../../design/MathText';
+import { useLessonReport } from './useLessonReport';
 
 export function ReportSheet({ onClose }: { readonly onClose: () => void }) {
-  const [report, setReport] = useState<LessonReport | null>(null);
-  useEffect(() => {
-    void board.report().then(setReport);
-  }, []);
-  const graded = report?.items.filter((item) => item.rate !== null) ?? [];
+  const view = useBoardView();
+  const { report, error, loading, retry } = useLessonReport(view);
   return (
-    <Sheet title={strings.reportTitle} onClose={onClose}>
-      {report === null || graded.length === 0 ? (
+    <Sheet
+      title={strings.reportTitle}
+      className="dialog-surface"
+      onClose={onClose}
+      footer={
+        <>
+          {report?.weakest && view?.lesson?.ended === false && (
+            <Button variant="default" onClick={() => void run({ c: 'practice.suggest', kp: report.weakest!.kp })}>
+              {strings.suggestPractice(kpName(report.weakest.kp))}
+            </Button>
+          )}
+
+          <Button variant="secondary" onClick={onClose}>
+            关闭
+          </Button>
+        </>
+      }
+    >
+      {loading ? (
+        <div>正在读取统计…</div>
+      ) : error ? (
+        <div className="row">
+          <span>{error}</span>
+          <Button variant="secondary" onClick={retry}>
+            重试
+          </Button>
+        </div>
+      ) : report === null || report.items.length === 0 ? (
         <div className="muted">{strings.noReport}</div>
       ) : (
         <>
@@ -24,30 +48,33 @@ export function ReportSheet({ onClose }: { readonly onClose: () => void }) {
             {report.items.map((item, index) => (
               <div key={item.itemId} className="row report-row">
                 <span className="report-index">{index + 1}</span>
-                <span className="grow report-stem">{item.stem === '' ? strings.kinds[item.kind] : item.stem}</span>
+                <span className="grow report-stem">
+                  <MathText text={item.stem === '' ? strings.kinds[item.kind] : item.stem} />
+                </span>
                 <span className="report-rate">{item.rate === null ? '—' : `${Math.round(item.rate * 100)}%`}</span>
               </div>
             ))}
           </div>
+
           {report.heatmap.kps.length > 0 && (
             <HoldToReveal label={strings.reportHeatmap}>
-              <table className="heatmap teacher-text">
-                <thead>
-                  <tr>
-                    <th />
+              <Table className="heatmap teacher-text">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead />
                     {report.heatmap.kps.map((kp) => (
-                      <th key={kp}>{kpName(kp)}</th>
+                      <TableHead key={kp}>{kpName(kp)}</TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {report.heatmap.rows.map((row) => (
-                    <tr key={row.seat}>
-                      <th>
+                    <TableRow key={row.seat}>
+                      <TableHead>
                         {row.seat} {row.name}
-                      </th>
+                      </TableHead>
                       {row.cells.map((cell, index) => (
-                        <td
+                        <TableCell
                           key={index}
                           className={
                             cell === null
@@ -60,21 +87,13 @@ export function ReportSheet({ onClose }: { readonly onClose: () => void }) {
                           }
                         >
                           {cell === null ? '' : `${cell[0]}/${cell[1]}`}
-                        </td>
+                        </TableCell>
                       ))}
-                    </tr>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </HoldToReveal>
-          )}
-          {report.weakest !== null && (
-            <div className="row">
-              <span className="grow" />
-              <Button variant="primary" onPress={() => void run({ c: 'practice.suggest', kp: report.weakest!.kp })}>
-                {strings.suggestPractice(kpName(report.weakest.kp))}
-              </Button>
-            </div>
           )}
         </>
       )}

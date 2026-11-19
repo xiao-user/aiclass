@@ -4,9 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 预览铺满屏幕、不留黑边（capture.md「方向与画面」）。
 void main() {
-  // iPad 的屏幕大约 1.44:1，相机预览是 16:9
   const ipad = Size(1180, 820);
   const wide = 16 / 9;
 
@@ -15,14 +13,12 @@ void main() {
       final rect = coverRect(ipad, wide);
       expect(rect.height, closeTo(ipad.height, 1e-9));
       expect(rect.width, closeTo(ipad.height * wide, 1e-9));
-      // 居中：左右各多出来的一样多
       expect(rect.left, closeTo(ipad.width - rect.right, 1e-9));
       expect(rect.left, lessThan(0));
 
       final visible = coverVisible(ipad, wide);
       expect(visible.top, closeTo(0, 1e-9));
       expect(visible.bottom, closeTo(1, 1e-9));
-      // 总共裁掉约 19%，两边各 9% 多
       expect(visible.left, closeTo(0.0945, 0.002));
       expect(1 - visible.right, closeTo(visible.left, 1e-9));
       expect(visible.width, closeTo(0.811, 0.003));
@@ -47,7 +43,6 @@ void main() {
       final visible = coverVisible(ipad, 9 / 16);
       expect(visible.left, closeTo(0, 1e-9));
       expect(visible.right, closeTo(1, 1e-9));
-      // 屏幕高 820，放大后画面高 1180 / (9/16) ≈ 2098：只看得到 39%
       expect(visible.height, closeTo(0.391, 0.002));
       expect(visible.top, closeTo(1 - visible.bottom, 1e-9));
     });
@@ -64,7 +59,6 @@ void main() {
       final visible = coverVisible(phone, 3 / 4);
       expect(visible.top, closeTo(0, 1e-9));
       expect(visible.bottom, closeTo(1, 1e-9));
-      // 屏幕宽高比 0.462，画面 0.75：左右只看得到 62%
       expect(visible.width, closeTo(0.616, 0.002));
     });
   });
@@ -96,9 +90,7 @@ void main() {
       );
       expect(seen!.height, closeTo(ipad.height, 1e-6));
       expect(seen!.width, closeTo(ipad.height * wide, 1e-6));
-      // 自己占满屏幕那么大（不是孩子那么大）
       expect(tester.getSize(find.byType(CoverFit)), ipad);
-      // 裁剪：画不出屏幕
       expect(find.byType(ClipRect), findsOneWidget);
     });
   });
@@ -109,7 +101,6 @@ void main() {
       lensDirection: CameraLensDirection.back,
       sensorOrientation: 90,
     );
-    // 插件给的预览大小是传感器的方向：横着的 1920×1080
     final base = const CameraValue.uninitialized(description)
         .copyWith(isInitialized: true, previewSize: const Size(1920, 1080));
 

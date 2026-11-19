@@ -9,10 +9,6 @@ import '../motion/spring.dart';
 import '../perf/perf_scope.dart';
 import '../tokens.dart';
 
-/// 图谱星空：图集与缓冲复用，每次节拍一次批量绘制，不参与地图手势。
-///
-/// 时间来自 [AmbientClock]（定时器驱动的低帧率时钟，帧率随性能档位，空闲 30 秒停）：不自己 `repeat()`，
-/// 所以静止时不排帧。隐藏（`TickerMode` 关）或"减少动态效果"时退出订阅，画面停在当前相位，恢复后接着走。
 class HubGraphStars extends StatefulWidget {
   const HubGraphStars({super.key});
 
@@ -25,7 +21,6 @@ class _HubGraphStarsState extends State<HubGraphStars> {
   final _repaint = _Ping();
   late final ui.Image _atlas;
 
-  /// 没有 [PerfScope] 时自带的时钟（测试、预览）。
   AmbientClock? _local;
   AmbientClock? _clock;
   var _subscribed = false;
@@ -90,13 +85,10 @@ class _HubGraphStarsState extends State<HubGraphStars> {
   );
 }
 
-/// 把时钟的节拍转给画笔的 `repaint`：只有订阅着的星空才会收到，隐藏的页面不会让时钟一直走。
 class _Ping extends ChangeNotifier {
   void ping() => notifyListeners();
 }
 
-/// 两个白色精灵：远点、带弱光晕的近点。颜色/透明度由顶点颜色批量调制。
-/// 图集 64×32，约 8 KiB；只创建一次，不在帧循环里创建渐变或离屏图层。
 abstract final class _StarAtlas {
   static const cell = 32.0;
   static const core = 4.0;
@@ -125,7 +117,6 @@ abstract final class _StarAtlas {
     }
     final picture = recorder.endRecording();
     try {
-      // GPU 存在时直接生成驻留纹理，不回读像素到 Dart。
       return picture.toImageSync((cell * 2).toInt(), cell.toInt());
     } finally {
       picture.dispose();
@@ -150,14 +141,12 @@ class _Star {
   final bool fast;
 }
 
-/// 几何、相位及 TypedData 只随视口尺寸创建。稳态帧不创建星点/颜色/坐标对象。
 class _StarGeometry {
   Size? _size;
   List<_Star> stars = const [];
   Float32List transforms = Float32List(0);
   Float32List rects = Float32List(0);
   Int32List colors = Int32List(0);
-  // 小星点缩到亚像素时使用 mipmap，避免双线性采样导致亮度跳闪。
   final paint = Paint()..filterQuality = FilterQuality.medium;
 
   void prepare(Size size) {
@@ -214,7 +203,6 @@ class _StarGeometry {
   }
 
   void update(double phase) {
-    // 两次三角函数，合成 1/2/4/8 倍频；每颗星只做乘加。
     final s1 = math.sin(phase), c1 = math.cos(phase);
     final s2 = 2 * s1 * c1, c2 = c1 * c1 - s1 * s1;
     final s4 = 2 * s2 * c2, c4 = c2 * c2 - s2 * s2;

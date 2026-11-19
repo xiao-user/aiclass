@@ -2,7 +2,6 @@ import 'package:aiclass_pad/core/platform/speech_engine.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 原生层回调 Dart（`onStart` / `onProgress` / `onDone` / `onError`）。
 Future<void> nativeCalls(String method, Map<String, Object?> arguments) async {
   const codec = StandardMethodCodec();
   await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -52,9 +51,7 @@ void main() {
     final engine = ChannelSpeechEngine();
     final events = <SpeechEvent>[];
     var closed = false;
-    engine
-        .speak('进价八十元')
-        .listen(events.add, onDone: () => closed = true);
+    engine.speak('进价八十元').listen(events.add, onDone: () => closed = true);
     await pumpEventQueue();
     await nativeCalls('onStart', {'id': 1});
     await nativeCalls('onProgress', {'id': 1, 'start': 0, 'end': 2});

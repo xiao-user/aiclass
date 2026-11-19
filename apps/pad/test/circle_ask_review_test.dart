@@ -136,7 +136,6 @@ void main() {
         ),
       );
       final h = AppHarness(tester);
-      // 测试默认按 Android 跑：Android 的入口在真机验证前默认关着（circle_android_gate_test.dart），这里打开它
       await h.start(
         overrides: [circleAndroidCaptureProvider.overrideWithValue(true)],
       );
@@ -271,9 +270,9 @@ void main() {
   }
 
   for (final neighbour in [
-    const Rect.fromLTWH(203, 203, 12, 12), // 外接矩形内、多边形外。
-    const Rect.fromLTWH(330, 260, 12, 12), // 多边形内，但属于另一题。
-    const Rect.fromLTWH(295, 295, 12, 12), // 两道题争用焦点，不能猜背景归属。
+    const Rect.fromLTWH(203, 203, 12, 12),
+    const Rect.fromLTWH(330, 260, 12, 12),
+    const Rect.fromLTWH(295, 295, 12, 12),
   ]) {
     testWidgets('circle excludes unrelated background at $neighbour', (
       tester,
@@ -306,7 +305,6 @@ void main() {
                         child: Text('SELECTED'),
                       ),
                     ),
-                    // In the lasso bounding box, entirely outside a radius-100 circle.
                     Positioned(
                       left: neighbour.left,
                       top: neighbour.top,
@@ -423,8 +421,6 @@ void main() {
             reason: 'background generation and the morph are not visible teaching yet',
           );
           await h.settle(10);
-          // 图片编码和流交付使用真实异步任务；并行回归时不以固定 pump 次数
-          // 代替“回复已经显示”。有界等待这个可观察事件，再核对帮助账本。
           for (
             var frame = 0;
             frame < 80 && find.text(ask.reply).evaluate().isEmpty;

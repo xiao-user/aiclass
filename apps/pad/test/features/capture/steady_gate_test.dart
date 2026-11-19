@@ -4,7 +4,6 @@ import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
 import 'package:aiclass_pad/features/capture/domain/steady_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 什么时候算"拿稳了、该自动拍了"（capture.md「自动扫描」）。
 void main() {
   final start = DateTime(2026, 10, 10, 9);
   DateTime ms(int milliseconds) =>
@@ -27,7 +26,6 @@ void main() {
     aspectRatio: 1.5,
   );
 
-  /// 每 100 毫秒喂一次，直到 [until] 毫秒（含）；返回第一次触发的时刻，没触发为 null。
   int? run(SteadyGate gate, LiveDocument? Function(int t) at, int until) {
     for (var t = 0; t <= until; t += 100) {
       if (gate.update(at(t), ms(t))) return t;
@@ -35,7 +33,6 @@ void main() {
     return null;
   }
 
-  /// 同 [run]，可以指定看得见的范围和起始时刻。
   int? run2(
     SteadyGate gate,
     LiveDocument? Function(int t) at,
@@ -53,13 +50,11 @@ void main() {
     final gate = SteadyGate();
     expect(run(gate, (_) => paper(), 800), isNull);
     expect(gate.update(paper(), ms(900)), isTrue);
-    // 触发后纸还在原处：不再触发
     expect(run(gate, (t) => paper(), 3000), isNull);
     expect(gate.armed, isFalse);
   });
 
   test('只看屏幕上看得见的那一块：纸的角落在被裁掉的一条里，不算拍全，不触发', () {
-    // 预览铺满屏幕，左右各裁掉约 9.5%
     const visible = Rect.fromLTRB(0.095, 0, 0.905, 1);
     final gate = SteadyGate();
     final cut = paper(left: 0.05, right: 0.7);
@@ -68,7 +63,6 @@ void main() {
       fired |= gate.update(cut, ms(t), area: visible);
     }
     expect(fired, isFalse, reason: '整帧里是全的，但左边的角学生看不见');
-    // 同样的纸往里挪一点，进了看得见的范围：照常触发
     final inside = paper();
     expect(
       run2(gate, (t) => inside, 3000, area: visible, from: 3100),
@@ -88,7 +82,6 @@ void main() {
 
   test('手抖在容许范围内不重新计时：照样 0.9 秒触发', () {
     final gate = SteadyGate();
-    // 在原位置和偏 1% 之间来回抖（离开始位置不超过 2.5%）
     expect(
       run(gate, (t) => paper(dx: (t ~/ 100).isEven ? 0 : 0.01), 2000),
       900,
@@ -97,20 +90,17 @@ void main() {
 
   test('挪动超过容许范围就从头计时', () {
     final gate = SteadyGate();
-    // 500 毫秒时挪了 5%：计时从那里重新开始，要到 1400 毫秒才触发
     expect(run(gate, (t) => paper(dx: t >= 500 ? 0.05 : 0), 2000), 1400);
   });
 
   test('慢慢往一个方向挪：按开始位置算，累计超过容许范围就重新计时', () {
     final gate = SteadyGate();
-    // 每次只挪 0.5%，但 600 毫秒就累计 3%（每次都在上一次的容许范围之内）
     expect(run(gate, (t) => paper(dx: t / 100 * 0.005), 3000), isNull);
   });
 
   test('纸没拍全（有角贴着画面边缘）不触发，计时重来', () {
     final gate = SteadyGate();
     expect(run(gate, (_) => paper(left: 0), 2000), isNull);
-    // 补全以后重新计时
     for (var t = 0; t <= 800; t += 100) {
       expect(gate.update(paper(), ms(3000 + t)), isFalse);
     }
@@ -126,24 +116,20 @@ void main() {
 
   test('中间有一帧没找到纸：计时重来', () {
     final gate = SteadyGate();
-    // 500 毫秒那一帧没有纸，从 600 毫秒重新计时，1500 毫秒才触发
     expect(run(gate, (t) => t == 500 ? null : paper(), 2000), 1500);
   });
 
   test('拍过之后纸还在原处不会再拍；纸移开 0.6 秒后重新准备好', () {
     final gate = SteadyGate();
     expect(run(gate, (_) => paper(), 900), 900);
-    // 纸移开不到 0.6 秒又回来：还不算
     expect(gate.update(null, ms(1000)), isFalse);
     expect(gate.update(null, ms(1500)), isFalse);
     expect(gate.armed, isFalse);
     expect(gate.update(paper(), ms(1590)), isFalse);
     expect(gate.armed, isFalse);
-    // 移开满 0.6 秒
     gate.update(null, ms(2000));
     gate.update(null, ms(2600));
     expect(gate.armed, isTrue);
-    // 重新对准、拿稳 0.9 秒后又触发
     expect(gate.update(paper(), ms(2700)), isFalse);
     expect(gate.update(paper(), ms(3600)), isTrue);
   });
@@ -175,7 +161,6 @@ void main() {
     gate.reset();
     expect(gate.progress, 0);
     expect(gate.armed, isTrue);
-    // 从头计时
     expect(gate.update(paper(), ms(600)), isFalse);
     expect(gate.update(paper(), ms(1400)), isFalse);
     expect(gate.update(paper(), ms(1500)), isTrue);

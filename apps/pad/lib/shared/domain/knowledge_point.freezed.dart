@@ -16,8 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$KnowledgePoint {
 
- String get id; String get name; Grade get grade; String get chapter; List<String> get prerequisiteIds;/// 哪一科。数学的目录文件里不写（默认数学）；别的科目来自 assets/data/subjects/<科目>.json。
-@JsonKey(unknownEnumValue: Subject.math) Subject get subject;
+ String get id; String get name; Grade get grade; String get chapter; List<String> get prerequisiteIds;@JsonKey(unknownEnumValue: Subject.math) Subject get subject;
 /// Create a copy of KnowledgePoint
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -235,7 +234,6 @@ class _KnowledgePoint implements KnowledgePoint {
   return EqualUnmodifiableListView(_prerequisiteIds);
 }
 
-/// 哪一科。数学的目录文件里不写（默认数学）；别的科目来自 assets/data/subjects/<科目>.json。
 @override@JsonKey(unknownEnumValue: Subject.math) final  Subject subject;
 
 /// Create a copy of KnowledgePoint

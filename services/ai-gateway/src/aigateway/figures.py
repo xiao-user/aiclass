@@ -21,9 +21,7 @@ from .recognition.imaging import InvalidImageError, data_url, decode
 
 FILE_PREFIX = "/v1/files/"
 
-# 一道题最多给模型看几张图（题库里最多的有 9 张，多数是 1～2 张）
 MAX_FIGURES_FOR_MODEL = 4
-# 小图原样发送；大图（识题裁出的整页截图之类）压到这个边长内，控制 token 用量
 RAW_LIMIT_BYTES = 400_000
 MAX_SIDE = 1280
 

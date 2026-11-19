@@ -2,10 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
 
-/// 输入框的超椭圆边框：和 [OutlineInputBorder] 一样画一圈描边，只是圆角是连续曲率的超椭圆
-/// （[AppShapes] 那一族，见 docs/product/03-design-system.md 第 2.3 节）。
-///
-/// 输入框的标签不浮在边框上（没有"缺口"），所以不处理 gap 参数。
 class SuperellipseInputBorder extends InputBorder {
   const SuperellipseInputBorder({
     super.borderSide = const BorderSide(),
@@ -96,7 +92,6 @@ class SuperellipseInputBorder extends InputBorder {
     TextDirection? textDirection,
   }) {
     if (borderSide.style == BorderStyle.none) return;
-    // 描边的中心线：线宽画在边界里面，所以往里缩半个线宽
     canvas.drawRSuperellipse(
       borderRadius
           .resolve(textDirection)

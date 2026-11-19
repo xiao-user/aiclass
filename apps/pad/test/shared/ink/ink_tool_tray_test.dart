@@ -11,7 +11,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/recording_feedback.dart';
 
-/// 手写工具托盘接在 InkController 上（docs/product/features/tutor.md「手写工具托盘」）。
 void main() {
   late RecordingFeedback recording;
   late InkController controller;
@@ -271,7 +270,7 @@ void main() {
         reason: '后面的笔点没有改变托盘显示的任何东西，不该重建',
       );
 
-      controller.end(); // 写完一笔：撤销变成能用
+      controller.end();
       await tester.pump();
       expect(button(tester, '撤销').onPressed, isNotNull);
     });
@@ -286,7 +285,7 @@ void main() {
       expect(toolWidget(tester, '铅笔').selected, isTrue);
       expect(button(tester, '撤销').onPressed, isNotNull);
 
-      controller.selectTool(InkTool.eraser); // 旧的变了，托盘不理
+      controller.selectTool(InkTool.eraser);
       await tester.pump();
       expect(toolWidget(tester, '橡皮').selected, isFalse);
       expect(toolWidget(tester, '铅笔').selected, isTrue);

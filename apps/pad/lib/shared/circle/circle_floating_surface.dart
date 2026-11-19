@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../design_system/design_system.dart';
 
-/// 同一张浮面由胶囊变成面板；隐藏内容仍挂载，网络会话不会随动画重建。
 class CircleFloatingSurface extends StatefulWidget {
   const CircleFloatingSurface({
     super.key,
@@ -69,7 +68,6 @@ class _CircleFloatingSurfaceState extends State<CircleFloatingSurface>
     animation: _animation,
     builder: (context, _) {
       final t = _animation.value;
-      // 回弹仅用于几何；交互、淡入与可见通知仍按完整的 400ms 时间线推进。
       final geometry = AppSprings.gentle.transform(t);
       return Positioned.fromRect(
         rect: Rect.lerp(widget.capsuleRect, widget.panelRect, geometry)!,

@@ -61,7 +61,6 @@ void main() {
       await pumpTabs(tester, tabs: _tabs(3, done: {2}), selected: 0);
       final check = find.byIcon(AppIcons.check);
       expect(check, findsOneWidget);
-      // 对勾在第 3 个胶囊里
       expect(
         find.descendant(of: find.byType(AppQuestionTabs), matching: check),
         findsOneWidget,
@@ -98,7 +97,6 @@ void main() {
     testWidgets('放不下时能横向滚动，选中的自动滚到看得见', (tester) async {
       await pumpTabs(tester, tabs: _tabs(30), selected: 0, width: 320);
       await tester.pumpAndSettle();
-      // 第 25 个在视口右边之外
       expect(tester.getCenter(find.text('25')).dx, greaterThan(320));
 
       await pumpTabs(tester, tabs: _tabs(30), selected: 24, width: 320);

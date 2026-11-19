@@ -14,7 +14,7 @@ log = logging.getLogger("aigateway.trace")
 
 @dataclass
 class Span:
-    kind: str  # model / tool / guard / step
+    kind: str
     name: str
     started_ms: float
     duration_ms: float = 0.0

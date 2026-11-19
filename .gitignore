@@ -1,14 +1,14 @@
 .DS_Store
+__pycache__/
+*.py[cod]
 .idea/
 .vscode/*
 !.vscode/extensions.json
 *.iml
 
-# 本地密钥与环境配置：只提交 .env.example
 .env
 .env.*
 !.env.example
 
-# CI download caches and failure artifacts; never source inputs.
 .cache/
 .ci-artifacts/

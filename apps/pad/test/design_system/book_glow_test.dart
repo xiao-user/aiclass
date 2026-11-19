@@ -7,10 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'design_harness.dart';
 
-/// 书页里的光（讲题过程页的主视觉）：自绘的光看不到内部状态，所以这里把画面真的画出来、
-/// 比较像素——光是不是从没有到有、是不是一直在动、"减少动态效果"和暂停时是不是完整的静止画。
 void main() {
-  // 深色底：白 / 薄荷青的光与底色分开，光点也看得见。
   const background = Color(0xFF101418);
   const backgroundSum = 0x10 + 0x14 + 0x18;
   final key = GlobalKey();
@@ -51,7 +48,6 @@ void main() {
     );
   }
 
-  /// 当前画面的 RGBA 像素。
   Future<Uint8List> pixels(WidgetTester tester) async {
     final bytes = await tester.runAsync(() async {
       final boundary =
@@ -65,7 +61,6 @@ void main() {
     return bytes!;
   }
 
-  /// 书的上方（书顶以上）比底色亮的像素数：只有光会画到这一带。
   Future<int> lightAboveBook(WidgetTester tester, {int threshold = 12}) async {
     final data = await pixels(tester);
     final book = tester.getRect(find.byType(BookGlow));
@@ -84,7 +79,6 @@ void main() {
     return count;
   }
 
-  /// 书顶以上那一带的像素（只看光，不看翻动的书）。
   Future<Uint8List> lightBand(WidgetTester tester) async {
     final data = await pixels(tester);
     final book = tester.getRect(find.byType(BookGlow));
@@ -111,7 +105,7 @@ void main() {
 
   testWidgets('光从书页缝里升起来：一开始没有，一两秒后书的上方有光，之后一直亮着', (tester) async {
     await pumpGlow(tester);
-    await tester.pump(); // 第一帧：光的时钟还没有走
+    await tester.pump();
     expect(await lightAboveBook(tester), lessThan(40), reason: '一开始不该有光');
 
     await run(tester, 2200);

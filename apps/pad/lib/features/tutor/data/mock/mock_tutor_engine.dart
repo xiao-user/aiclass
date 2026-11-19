@@ -11,7 +11,6 @@ import '../../domain/tutor_session.dart';
 import 'answer_matcher.dart';
 import 'tutor_script.dart';
 
-/// 模拟流式输出的节奏。测试中使用 [MockTiming.instant]。
 class MockTiming {
   const MockTiming({
     this.thinking = const Duration(milliseconds: 650),
@@ -33,9 +32,6 @@ class MockTiming {
   final Duration blockGap;
 }
 
-/// 一轮回复的计划：先同步算出要说什么（并推进状态），再按节奏流式发出。
-///
-/// 这样恢复会话时可以只"重放"学生输入来还原状态，而不必真的等待输出。
 class TurnPlan {
   const TurnPlan({
     required this.turnId,
@@ -58,9 +54,6 @@ class TurnPlan {
   final SessionOutcome? outcome;
 }
 
-/// 按脚本模拟"只引导、不给答案"的 AI 老师，行为与网关约定一致：
-/// 提示阶梯按 [HintPolicy] 解锁；学生要答案时拒绝并给下一级提示；
-/// 常见错误给针对性反馈；讲完给方法总结和变式题。
 class MockTutorEngine {
   MockTutorEngine({
     required this.sessionId,
@@ -84,7 +77,6 @@ class MockTutorEngine {
   int _turnCounter = 0;
   int _blockCounter = 0;
 
-  /// 不算帮助的老师的话（[_say]）：建块前按 Map 对象记，建块后按块 id 记，记帮助时跳过。
   final _quiet = Expando<bool>();
   final _quietIds = <String>{};
 
@@ -104,7 +96,6 @@ class MockTutorEngine {
   int _variantHintsUsed = 0;
   bool _mainSolved = false;
 
-  /// 解出原题时拼的那句收尾的话（方法卡前的文字块 + 结果的 recap，同一句）。
   String? _recap;
   bool _adaptiveTeaching = false;
   bool _helpKnown = true;
@@ -131,20 +122,15 @@ class MockTutorEngine {
     }
   }
 
-  /// 卡住了怎么办（与网关一致，docs/product/features/tutor.md）：连续答错几次（答对清零）、
-  /// 上次询问时累计答错几次、现在摆着的是不是那道询问、完整讲解是不是已经给过。
   int _consecutiveWrong = 0;
   int _wrongAtCheckIn = 0;
   bool _checkInPending = false;
   bool _fullSolutionShown = false;
 
-  /// 做对过的脚本步骤（按先后）；讲题进度只看它，不看当前在哪个阶段。
   List<String> _passed = const [];
 
-  /// 错答命中过的误解（误解库的编号，按先后，可重复）；结束时的诊断从这里来。
   List<String> _misconceptionHits = const [];
 
-  /// 学生做对了几个脚本步骤（与网关一致，ai-protocol.md 4.3）；原题做对就是全部，哪怕中间没逐步做。
   TutorProgress get progress {
     final total = math.max(script.steps.length, 1);
     if (_mainSolved) return TutorProgress(done: total, total: total);
@@ -155,7 +141,6 @@ class MockTutorEngine {
   ScriptStep get _step =>
       _inVariant ? script.variant!.step : script.steps[_stepIndex];
 
-  /// 模拟模式只能选择已有审核资源；不声称运行模型策略或生成新题。
   void configureTeaching(TutorContext context) {
     _adaptiveTeaching = context.teachingPolicyVersion > 0;
     if (!_adaptiveTeaching || !script.canSolve) return;
@@ -183,7 +168,6 @@ class MockTutorEngine {
           _wrongAttempts = 1;
           _consecutiveWrong = 1;
         }
-        // 与网关一致：练习里的错答按原题最终一问的常见错误找误解
         _noteMisconception(_mistakeFor(last, input));
       }
     }
@@ -206,12 +190,10 @@ class MockTutorEngine {
       _plan(status: '正在看题…', blocks: [...script.intro, ..._step.ask]);
 
   TurnPlan plan(StudentInput input, {OpenAnswerJudgment? judgment}) {
-    // 看板书不是讲题里的一次输入：不改任何教学状态，也不受“询问中”“已完成”的影响
     if (input case CommandInput(command: TutorCommand.showExplanation)) {
       return _onShowExplanation();
     }
     if (_completed) {
-      // 结束之后再收到输入：阶段保持"已完成"，没有新的结果（与网关一致）。
       return _plan(
         status: '正在思考…',
         blocks: [_say('这道题已经讲完啦。可以回到首页，再拍一道题试试。')],
@@ -223,7 +205,7 @@ class MockTutorEngine {
       if (input case ChoiceInput(:final key) when offered.contains(key)) {
         return _onCheckIn(key);
       }
-      _checkInPending = false; // 没选询问的选项而是继续做：当作「我再试试」，这个输入照常处理
+      _checkInPending = false;
     }
     return switch (input) {
       HintRequestInput() => _onHintRequest(),
@@ -324,8 +306,6 @@ class MockTutorEngine {
     );
   }
 
-  // ---------------------------------------------------------------- 各类输入
-
   TurnPlan _onAnswer(StudentInput input, OpenAnswerJudgment? judgment) {
     final step = _step;
     if (_inVariant && script.variantAnswerStatus != 'verified') {
@@ -366,7 +346,6 @@ class MockTutorEngine {
           ],
         );
       }
-      // 读出来的判定（相当于网关里 Agent 读学生的话）：不标对错，只回应
       if (judgment.verdict == OpenAnswerVerdict.correct) {
         return _onCorrect(asserted: false);
       }
@@ -396,7 +375,6 @@ class MockTutorEngine {
 
     final targeted = _mistakeFor(step, input);
     _noteMisconception(targeted);
-    // 和网关一样：程序判出的错标在作答上（读出来的判定不标），针对这个错法的话是老师的话
     final blocks = <Object>[
       if (judgment == null) _verdict(AnswerVerdict.incorrect),
       if (judgment != null && judgment.feedback.isNotEmpty)
@@ -425,19 +403,15 @@ class MockTutorEngine {
     return _plan(status: '正在检查你的这一步…', blocks: blocks);
   }
 
-  // ---------------------------------------------------------------- 卡住了怎么办
-
   static const _stuckLimit = 5;
   static const _retry = 'retry';
   static const _explain = 'explain';
   static const _stop = 'stop';
 
-  /// 连续答错到了上限，而且距上次询问又答错了这么多次：停下来问他。
   bool get _stuck =>
       _consecutiveWrong >= _stuckLimit &&
       _wrongAttempts - _wrongAtCheckIn >= _stuckLimit;
 
-  /// 完整讲解（第 4 级提示）进选项的条件：连续答错数达到家长设的"先试几次"，没给过。
   bool get _canExplain =>
       !_fullSolutionShown &&
       _consecutiveWrong >= policy.attemptsRequiredForFullSolution;
@@ -478,7 +452,6 @@ class MockTutorEngine {
           {'type': 'summary', 'title': summary.title, 'points': summary.points},
         ]);
       case _explain:
-        // 直接给原题最终核对的完整讲解（第 4 级提示），回到最终核对，答案仍要他自己写
         _stepIndex = script.steps.length - 1;
         _resetStep();
         _hintLevel = HintPolicy.maxLevel;
@@ -506,10 +479,8 @@ class MockTutorEngine {
     }
   }
 
-  /// [asserted]：程序判出来的（标对勾、放声音）；读出来的判定（开放回答）不标，只回应。
   TurnPlan _onCorrect({bool asserted = true}) {
     final step = _step;
-    // 和网关一样：对勾标在作答上，回应答对的话是老师的话，不算帮助
     final blocks = <Object>[
       if (asserted) _verdict(AnswerVerdict.correct),
       if (step.onCorrect.isNotEmpty)
@@ -532,7 +503,6 @@ class MockTutorEngine {
     }
 
     _mainSolved = script.canSolve && step.phase == TutorPhase.answer;
-    // 和网关一样：收尾的话在方法卡前面，同一句随结果进错题本（ai-protocol.md 4.7 recap）
     _recap = _mainSolved ? _closingWords() : null;
     blocks
       ..addAll([
@@ -640,8 +610,6 @@ class MockTutorEngine {
     }
   }
 
-  /// 可从题目直接看板书，不把观看行为算作作答或完成。
-  /// 模拟服务没有模型：脚本里写了板就照着放，没写就用和网关降级一样的朴素板。
   TurnPlan _onShowExplanation() {
     const status = '正在备课板书…';
     final beats = script.explanation ?? _explanationBeats();
@@ -656,10 +624,8 @@ class MockTutorEngine {
     );
   }
 
-  /// 降级的板（和网关 `fallback_beats` 一样）：每一问一张解题卡，完整解答按句拆成拍，最后是结论。
   List<Map<String, dynamic>> _explanationBeats() {
     if (!script.canSolve) return const [];
-    // 自适应教学补的核对问（verify-original）是 answer 阶段，但没有解答可讲，不进板
     final finals = script.steps.where(
       (s) => s.phase == TutorPhase.answer && s.id != 'verify-original',
     );
@@ -722,7 +688,6 @@ class MockTutorEngine {
       .join('\n')
       .trim();
 
-  /// 一段解答拆成一拍一句；太长的句子在逗号处再拆，实在没有逗号就整句留着（和网关 `_pieces` 一样）。
   static List<String> _pieces(String text) {
     final out = <String>[];
     for (final found in _sentence.allMatches(text)) {
@@ -741,8 +706,6 @@ class MockTutorEngine {
     return out;
   }
 
-  /// 记下当前的教学状态，返回把状态恢复到此刻的函数。
-  /// 用于丢弃没有完整发出的一轮（ai-protocol.md 4.8）；轮次和内容块的编号不回退，保证不重复。
   void Function() checkpoint() {
     final stepIndex = _stepIndex;
     final inVariant = _inVariant;
@@ -797,8 +760,6 @@ class MockTutorEngine {
     };
   }
 
-  // ---------------------------------------------------------------- 内部工具
-
   HintState _hintState() => policy.evaluate(
     usedLevel: _hintLevel,
     attemptsInStep: _attemptsInStep,
@@ -831,8 +792,6 @@ class MockTutorEngine {
     _misconceptionHits = [..._misconceptionHits, id!];
   }
 
-  /// 这次讲题里有证据的误解（与网关 `misconception_found` 一致，模拟服务没有 Agent 的确认）：
-  /// 错答命中次数最多的那条，一样多取先出现的。
   ScriptMisconception? _foundMisconception() {
     String? best;
     var bestCount = 0;
@@ -849,7 +808,6 @@ class MockTutorEngine {
   TurnPlan _complete(List<Object> blocks) {
     _completed = true;
     final struggled = _wrongAttempts > 0 || _maxHintLevel >= 3;
-    // 只有答错过或看过 L3 以上提示才给诊断；错因用它的类别（ai-protocol.md 4.7）
     final found = struggled ? _foundMisconception() : null;
     return _plan(
       status: '正在总结…',
@@ -858,7 +816,6 @@ class MockTutorEngine {
       awaiting: const AwaitingInput(),
       outcome: SessionOutcome(
         solved: _mainSolved,
-        // 与网关一致：解出了，或答错过（没解出来又一次都没试的说明不了什么）
         evidenceEligible:
             script.answerStatus == 'verified' &&
             (_mainSolved || _wrongAttempts > 0),
@@ -884,15 +841,12 @@ class MockTutorEngine {
                 ? script.summary.suggestedErrorCause
                 : null),
         diagnosis: found?.description,
-        // 网关收尾时从这道题的章级知识点里选；模拟服务按脚本里写好的代表细则给
         focusSkill: found == null ? null : script.focusSkill,
         recap: _mainSolved ? _recap : null,
       ),
     );
   }
 
-  /// 收尾的话：网关由模型按这次真实的作答写；模拟服务不调用模型，按固定模板拼一句——
-  /// 做成了什么、在哪里绕了一下（命中的误解）、下次能用的一个做法（方法卡第一条）。
   String _closingWords() {
     final found = _foundMisconception();
     final struggled = _wrongAttempts > 0 || _maxHintLevel >= 3;
@@ -947,7 +901,6 @@ class MockTutorEngine {
     );
   }
 
-  /// [blocks] 中可以是脚本里的 JSON，也可以是已构造好的 [TutorBlock]。
   TurnPlan _plan({
     required String status,
     required List<Object> blocks,
@@ -985,34 +938,28 @@ class MockTutorEngine {
     );
   }
 
-  /// 反馈卡片：讲题对话里不再用（和网关一样，2026-11-05），只留给板书页的提示。
   Map<String, dynamic> _feedback(FeedbackTone tone, String markdown) => {
     'type': 'feedback',
     'tone': tone.name,
     'markdown': markdown,
   };
 
-  /// 程序写的一句固定话，或回应答对的话：老师的话（不画成卡片），和网关一样不算帮助
-  /// （原来是中性 / 答对的反馈卡片，也不算）。按 Map 对象记下，建块时换成块 id。
   Map<String, dynamic> _say(String markdown) {
     final json = <String, dynamic>{'type': 'text', 'markdown': markdown};
     _quiet[json] = true;
     return json;
   }
 
-  /// 纠错的话（针对这个错法的那句）：老师的话，和网关一样按帮助记账（原来的纠错反馈卡片也算）。
   Map<String, dynamic> _correction(String markdown) => {
     'type': 'text',
     'markdown': markdown,
   };
 
-  /// 程序判出的对错：画在学生这次作答上、放声音，不进对话。示例脚本是写好的，算能断言。
   Map<String, dynamic> _verdict(AnswerVerdict verdict) => {
     'type': 'verdict',
     'verdict': verdict.name,
   };
 
-  /// 脚本里写好的话（on_correct / on_wrong 存成反馈块）作为老师的话说出来。
   List<Map<String, dynamic>> _spoken(
     List<Map<String, dynamic>> blocks, {
     required bool corrective,

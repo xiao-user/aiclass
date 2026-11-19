@@ -5,7 +5,6 @@ import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// `PerfHost`：把帧耗时监视和环境时钟交给整棵树。规则见 docs/tech/performance.md 第 3 节。
 void main() {
   ui.FrameTiming timing(int build, int raster) => ui.FrameTiming(
     vsyncStart: 0,
@@ -16,7 +15,6 @@ void main() {
     rasterFinishWallTime: (build + raster) * 1000,
   );
 
-  /// 引擎一次报来的一批帧耗时（和真机上 `SchedulerBinding` 收到的是同一条路）。
   void report(WidgetTester tester, int frames, {required int raster}) {
     tester.binding.platformDispatcher.onReportTimings!([
       for (var i = 0; i < frames; i++) timing(4, raster),
@@ -69,7 +67,6 @@ void main() {
   testWidgets('不听帧耗时（debug 包、测试）：档位一直是 full', (tester) async {
     final seen = <PerfTier>[];
     await tester.pumpWidget(PerfHost(child: probe(seen)));
-    // 没有人注册，引擎的回调也没有被占用
     final callback = tester.binding.platformDispatcher.onReportTimings;
     if (callback != null) {
       callback([for (var i = 0; i < 400; i++) timing(4, 40)]);

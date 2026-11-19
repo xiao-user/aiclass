@@ -20,16 +20,12 @@ from ..harness.tools.mathtools import evaluate, normalize_math, solve, to_expr
 
 log = logging.getLogger(__name__)
 
-# 学生原话里式子能用的字符（含全角、×÷−、LaTeX、$）；中文和中文标点把式子隔开
 _SPAN = re.compile(r"[0-9０-９a-zA-Z+\-*/^().,=%\s×÷−·（）＝＋－√π²³\\{}$]+")
 _DIGIT = re.compile(r"[0-9０-９]")
-# 真的在算：运算符或等号的左边有东西（"-5" 是一个数，"20%" 是一个百分数，都不是算式）。
-# 在原话上判断：规范化会把 20% 写成 (20/100)，看起来就像在算了
 _OPERATION = re.compile(r"[0-9０-９a-zA-Z)）}²³%]\s*[+\-*/^=×÷−·＝＋－]")
 MAX_SPANS = 6
 MAX_ROOTS = 4
 
-# 选择题的选项标记："A. 1"、"b．3"、"C、x=2"、"(D) 4"、"A) 5"。要在行首、空白或冒号逗号分号后面，免得把 f(A) 当成选项
 _OPTION_MARK = re.compile(r"(?:^|(?<=[\s：:，,；;。]))[（(]?[A-Fa-f][）).．、]\s*")
 
 
@@ -54,7 +50,7 @@ def results(text: str) -> list[ProtectedAnswer]:
     for span in _spans(text)[:MAX_SPANS]:
         try:
             values = _values(span)
-        except Exception as error:  # 学生写什么都有，SymPy 遇到怪输入什么异常都可能抛：当作算不出来
+        except Exception as error:
             log.debug("cannot compute %r: %r", span, error)
             continue
         if values:
@@ -74,16 +70,15 @@ def _spans(text: str) -> list[str]:
 def _values(span: str) -> list[str]:
     left, equals, right = span.partition("=")
     if equals and not right.strip():
-        span, equals = left, ""  # "3+5×2=" "3+5×2=？"：问的是左边的值
+        span, equals = left, ""
     expr = to_expr(span)
     symbols = sorted(expr.free_symbols, key=str)
     if not equals:
         if symbols:
-            return []  # "2x+3"：没说要求什么
+            return []
         exact, decimal = evaluate(span)
         return _number_forms(exact, decimal)
     if len(symbols) != 1 or sympy.simplify(expr) == 0:
-        # 没有未知数（"3+5=8"、"(-1)×(-1)=1"）、好几个未知数、恒等式（"(a+b)²=a²+2ab+b²"）：不是要解的方程
         return []
     name = str(symbols[0])
     roots = solve(span, name)

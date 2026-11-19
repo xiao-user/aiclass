@@ -6,14 +6,6 @@ import '../forui/superellipse_input_border.dart';
 import '../layout/surface_scope.dart';
 import '../tokens.dart';
 
-/// 统一的输入框：填充式，**不描边**（03 第 2.7 节）。
-///
-/// 底色取所在层的下一层——放在块里是嵌入层，直接放在画布上是块层——所以永远比周围
-/// 深（或浅）一档，一眼看得出来；聚焦时是 2 dp 品牌蓝焦点环（可达性例外），
-/// 出错时是纠正浅底加红色提示文字。
-/// [composer]：放在带练输入条的胶囊里，自己不画底。
-///
-/// 多行输入用 [maxLines] / [minLines]。页面里不直接用 `TextField` / `FTextField`。
 class AppTextField extends StatelessWidget {
   const AppTextField({
     super.key,
@@ -45,7 +37,6 @@ class AppTextField extends StatelessWidget {
   final String? label;
   final String? hint;
 
-  /// 输入框下面的说明文字。
   final String? helper;
   final String? errorText;
   final int? maxLength;
@@ -156,7 +147,6 @@ class AppTextField extends StatelessWidget {
       suffixBuilder: suffix == null
           ? null
           : (context, style, variants) => suffix!,
-      // 清除按钮：输入框里的字少时不需要，学生用的是触控
       clearable: (_) => false,
     );
   }

@@ -25,7 +25,7 @@ class KnowledgePoint:
     name: str
     grade: str | None = None
     chapter: str | None = None
-    prerequisites: tuple[str, ...] = ()  # 前置知识点的 id（练习的推题要沿着它往回追）
+    prerequisites: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -82,8 +82,6 @@ def load_knowledge_points(content_dir: Path) -> tuple[KnowledgePoint, ...]:
     )
 
 
-# ---------------------------------------------------------------- 别的科目（docs/tech/multi-subject.md）
-
 SUBJECTS_DIR = "subjects"
 
 
@@ -95,14 +93,14 @@ class SubjectSkill:
     kp: str
     name: str
     practice: bool = True
-    group: str | None = None  # 语文的栏目（阅读、课外古诗词诵读……）；别的科目没有
+    group: str | None = None
 
 
 @dataclass(frozen=True)
 class SubjectBook:
     grade: str
-    term: str  # a 上册、b 下册、f 全一册
-    title: str  # 「初中语文统编版七年级上册」
+    term: str
+    title: str
 
 
 @dataclass(frozen=True)
@@ -110,7 +108,7 @@ class SubjectCatalog:
     """一科的目录（apps/pad/assets/data/subjects/<科目>.json）：章 = 章级知识点，节 / 课 = 细则；章之间没有先后依赖。"""
 
     subject: str
-    edition: str  # 人教版、统编版
+    edition: str
     books: tuple[SubjectBook, ...]
     points: tuple[KnowledgePoint, ...]
     skills: tuple[SubjectSkill, ...]

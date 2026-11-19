@@ -9,7 +9,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 拍下之后的扫描动画（capture.md「自动扫描」）：矫正 → 文稿滤镜自上而下扫过 → 缩到相册入口。
 void main() {
   const screen = Size(800, 600);
   const thumbnail = Rect.fromLTWH(24, 500, 56, 56);
@@ -30,7 +29,6 @@ void main() {
     height: height,
   );
 
-  /// 照片是一整片红色（纸还没处理），处理后的纸是一整片灰色，两种颜色一看就分得开。
   Future<({ui.Image photo, ui.Image paper})> images(WidgetTester tester) async {
     final photo = await tester.runAsync(
       () => decodeRawPixels(solid(160, 90, red)),
@@ -68,7 +66,6 @@ void main() {
     onDone: onDone,
   );
 
-  /// 当前画面上 (x, y) 的像素（红绿蓝透明度）；没画的地方是全透明。
   Future<List<int>> pixel(WidgetTester tester, Offset at) async {
     final boundary = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(const ValueKey('frame')),
@@ -83,7 +80,6 @@ void main() {
     return [for (var k = 0; k < 4; k++) bytes!.getUint8(i + k)];
   }
 
-  /// 动画各段的时长，和组件里的取法一致。
   final flatten = AppSprings.gentle.duration;
   const wipe = AppMotion.slow;
   const hold = AppMotion.fast;
@@ -94,7 +90,7 @@ void main() {
     final pictures = await images(tester);
     var done = 0;
     await tester.pumpWidget(host(animation(pictures, () => done++)));
-    await tester.pump(); // 计时从第一帧开始
+    await tester.pump();
     await tester.pump(total - const Duration(milliseconds: 200));
     expect(done, 0);
     await tester.pump(const Duration(milliseconds: 300));
@@ -108,8 +104,6 @@ void main() {
     const blue = [0, 0, 255, 255];
     const white = [255, 255, 255, 255];
 
-    /// 照片里纸的四块（按纸自己的左上、右上、右下、左下）分别是红、绿、蓝、白，纸外面是深灰。
-    /// 转正以后纸的哪一块在哪个角，就是在检查它转对了没有。
     Future<ui.Image> quadrants(WidgetTester tester) async {
       const width = 160, height = 90;
       final toPaper = Homography.fromQuads(
@@ -141,7 +135,6 @@ void main() {
     for (final turns in [0, 1, 2, 3]) {
       testWidgets('转 $turns 次：拉平以后，纸的每一块落在转正后该在的角上', (tester) async {
         final photo = await quadrants(tester);
-        // 转了奇数次的纸，转正以后宽高对调
         final paper = await tester.runAsync(
           () => decodeRawPixels(
             turns.isOdd ? solid(80, 60, gray) : solid(60, 80, gray),
@@ -162,7 +155,6 @@ void main() {
           ),
         );
         await tester.pump();
-        // 拉平刚完成、亮线才刚开始扫：每一块的中心还是照片
         await tester.pump(flatten + const Duration(milliseconds: 30));
 
         final flat = ScanResultAnimation.flatRect(
@@ -171,16 +163,15 @@ void main() {
         );
         const colors = [red, green, blue, white];
         for (final (index, (fx, fy)) in [
-          (0.25, 0.25), // 转正后的左上
-          (0.75, 0.25), // 右上
-          (0.75, 0.75), // 右下
-          (0.25, 0.75), // 左下
+          (0.25, 0.25),
+          (0.75, 0.25),
+          (0.75, 0.75),
+          (0.25, 0.75),
         ].indexed) {
           final at = Offset(
             flat.left + flat.width * fx,
             flat.top + flat.height * fy,
           );
-          // 照片里第 i 个角的那一块，转完落在第 (i + turns) % 4 个角
           final expected = colors[(index - turns + 4) % 4];
           expect(
             await pixel(tester, at),
@@ -213,7 +204,6 @@ void main() {
     final pictures = await images(tester);
     await tester.pumpWidget(host(animation(pictures, () {})));
     await tester.pump();
-    // 矫正完了，亮线扫到一半多一点
     await tester.pump(flatten + wipe * 0.5);
 
     final flat = ScanResultAnimation.flatRect(screen, 60 / 80);
@@ -221,7 +211,6 @@ void main() {
     final bottom = flat.bottomCenter - Offset(0, flat.height * 0.05);
     expect(await pixel(tester, top), _near(gray));
     expect(await pixel(tester, bottom), _near(red));
-    // 周围的画面压暗了
     final corner = await pixel(tester, const Offset(10, 10));
     expect(corner.take(3).every((v) => v < 60), isTrue);
   });
@@ -233,7 +222,6 @@ void main() {
     await tester.pump(total + const Duration(milliseconds: 50));
 
     expect(await pixel(tester, thumbnail.center), _near(gray));
-    // 屏幕中央、四个角都是透明的（动画那一层不再盖住预览）
     expect((await pixel(tester, screen.center(Offset.zero)))[3], 0);
     expect((await pixel(tester, const Offset(10, 10)))[3], 0);
     expect((await pixel(tester, const Offset(790, 590)))[3], 0);
@@ -254,7 +242,6 @@ void main() {
   });
 }
 
-/// 红绿蓝透明度每一项相差不超过 3（不同的绘制后端取样略有出入）。
 Matcher _near(List<int> expected) => predicate<List<int>>(
   (actual) =>
       [for (var i = 0; i < 4; i++) (actual[i] - expected[i]).abs() <= 3]

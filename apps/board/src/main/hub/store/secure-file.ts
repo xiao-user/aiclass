@@ -1,19 +1,11 @@
-// 加密存一个 JSON 文件（名册、设备绑定、证书私钥）。
-// 加密由 SecretBox 做：正式环境是 Electron 的 safeStorage（Windows 上是 DPAPI，A 的 P21）；
-// 它防不住同一个 Windows 用户下的其他程序，所以文件只放在应用自己的数据目录里（G 第 6 节）。
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 export interface SecretBox {
-  encrypt(plain: string): Buffer;
-  decrypt(data: Buffer): string;
+  encrypt(plain: string): Promise<Buffer>;
+  decrypt(data: Buffer): Promise<{ result: string; shouldReEncrypt: boolean }>;
 }
-
-/** 不加密的实现：只给测试和命令行模拟用。 */
-export const plainSecretBox: SecretBox = {
-  encrypt: (plain) => Buffer.from(plain, 'utf8'),
-  decrypt: (data) => data.toString('utf8'),
-};
 
 export class SecureJsonFile<T> {
   private readonly path: string;
@@ -24,16 +16,35 @@ export class SecureJsonFile<T> {
     this.box = box;
   }
 
-  read(): T | undefined {
-    if (!existsSync(this.path)) return undefined;
-    return JSON.parse(this.box.decrypt(readFileSync(this.path))) as T;
+  async read(): Promise<T | undefined> {
+    let encrypted: Buffer;
+    try {
+      encrypted = await readFile(this.path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw error;
+    }
+    const { result, shouldReEncrypt } = await this.box.decrypt(encrypted);
+    const value = JSON.parse(result) as T;
+    if (shouldReEncrypt) {
+      try {
+        await this.write(value);
+      } catch (error) {
+        console.warn('[secure storage key rotation]', error);
+      }
+    }
+    return value;
   }
 
-  /** 先写临时文件再改名，写到一半断电也不会留下坏文件。 */
-  write(value: T): void {
-    mkdirSync(dirname(this.path), { recursive: true });
-    const temp = `${this.path}.tmp`;
-    writeFileSync(temp, this.box.encrypt(JSON.stringify(value)), { mode: 0o600 });
-    renameSync(temp, this.path);
+  async write(value: T): Promise<void> {
+    const encrypted = await this.box.encrypt(JSON.stringify(value));
+    await mkdir(dirname(this.path), { recursive: true });
+    const temp = `${this.path}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(temp, encrypted, { mode: 0o600, flag: 'wx' });
+      await rename(temp, this.path);
+    } finally {
+      await rm(temp, { force: true });
+    }
   }
 }

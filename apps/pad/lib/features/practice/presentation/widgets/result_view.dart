@@ -6,9 +6,6 @@ import '../../../learning/learning.dart';
 import '../../domain/practice_session.dart';
 import '../practice_labels.dart';
 
-/// 一组做完的小结：成绩、掌握度变化（进度环弹簧式填充）、最需要加油的、下一步。
-///
-/// 彩纸只在这一组大体做对了、或者有知识点真正稳下来的时候出现；0 分也放彩纸是敷衍。
 class PracticeResultView extends StatelessWidget {
   const PracticeResultView({
     super.key,
@@ -25,15 +22,12 @@ class PracticeResultView extends StatelessWidget {
   final PracticeResult result;
   final String Function(String id) nameOf;
 
-  /// 「练这个细则」的组里细则的名字（小结里多一行说明这一组有几题直接练它）；别的组是 null。
   final String? skillName;
   final VoidCallback onAgain;
   final VoidCallback onGraph;
   final VoidCallback onPracticeWeak;
   final VoidCallback onDone;
 
-  /// 家长设的"每天最多练几组"，并且今天已经做满了：不再给「再来一组」「练这个」，「完成」是主按钮。
-  /// 没做满（或不限）时为 null。
   final int? quotaLimit;
 
   bool get _quotaReached => quotaLimit != null;
@@ -51,10 +45,8 @@ class PracticeResultView extends StatelessWidget {
         if (c.notable) c,
     ].take(5).toList();
     final weak = result.weakKp;
-    // 逐题模式的一组提前结束了：说一句为什么（做满了不用说）
     final stopLine = l10n.practiceStopLabel(result.stop);
 
-    // 成绩：环 + 标题 + 副标题
     final headline = <Widget>[
       Center(
         child: PopIn(
@@ -112,7 +104,6 @@ class PracticeResultView extends StatelessWidget {
       ],
     ];
 
-    // 细节：掌握度变化、最需要加油的、错题、休息提醒
     final details = <Widget>[
       if (changes.isNotEmpty) ...[
         SectionHeader(title: l10n.practiceResultChanges),
@@ -198,7 +189,6 @@ class PracticeResultView extends StatelessWidget {
       ],
     ];
 
-    // 下一步固定在底部，最后一个始终是主行动。
     final actions = <Widget>[
       if (!_quotaReached)
         AppButton.text(label: l10n.practiceResultDone, onPressed: onDone),
@@ -244,7 +234,6 @@ class PracticeResultView extends StatelessWidget {
 
     final Widget content;
     if (context.windowSize.atLeastExpanded) {
-      // 横屏：左边成绩和下一步（按钮始终看得见），右边掌握度变化
       content = Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -1,6 +1,3 @@
-// 一节课的状态机（纯逻辑，不碰网络和文件）。
-// 用法：指令方法（openItems、submit……）只做判断、返回事件，不改状态；调用方把事件写进日志后再 apply。
-// 回放：Lesson.replay(事件) 得到完全相同的状态（决定都记在事件里）。
 import type {
   Answer,
   AnswerAckBody,
@@ -56,11 +53,9 @@ export interface StudentState {
   presence: PresenceState;
   page: PresencePage;
   presenceSince: number;
-  /** 本节里平板亮着、停在课堂页的累计毫秒（D：亮屏计时）。 */
   activeMs: number;
   hand: boolean;
   stuck: boolean;
-  /** 已处理过的学生端数据帧的最大 seq（重连后去重）。 */
   lastSeq: number;
 }
 
@@ -88,9 +83,7 @@ export interface ItemState {
   status: ItemStatus;
   closedAt: number | undefined;
   revealedAt: number | undefined;
-  /** 每个学生的有效作答（allowChange 时以最后一份为准，否则第一份）。 */
   readonly submissions: Map<StudentRef, Submission>;
-  /** 收过的每个 submissionId 是谁的，重发时回 duplicate。 */
   readonly submissionIds: Map<string, StudentRef>;
   readonly shownAt: Map<StudentRef, number>;
   verdicts: Map<StudentRef, Verdict> | undefined;
@@ -126,10 +119,8 @@ export interface JoinInput {
   readonly focus: FocusCapability;
 }
 
-/** 答案键可信才按客观作答记学情（D 第 6 节）。 */
 const TRUSTED_KEYS = new Set(['corroborated', 'verified', 'teacher_confirmed']);
 
-/** 这种答案键能不能配这道题。 */
 export function keyFits(item: ItemPublic, key: AnswerKey): boolean {
   if (key.kind === 'none') return true;
   if (key.kind !== item.kind) return false;
@@ -140,7 +131,6 @@ export function keyFits(item: ItemPublic, key: AnswerKey): boolean {
   return true;
 }
 
-/** 这份作答的形状和题对不对得上（选项要在题目的选项里）。 */
 export function answerFits(item: ItemPublic, answer: Answer): boolean {
   const optionKeys = new Set(item.problem.options.map((option) => option.key));
   switch (item.kind) {
@@ -160,9 +150,7 @@ export function answerFits(item: ItemPublic, answer: Answer): boolean {
 }
 
 export interface RevealOptions {
-  /** 联网判出来的结果：键是作答的文字（answerText），给式子题用。 */
   readonly online?: ReadonlyMap<string, boolean>;
-  /** 收卷后才到的离线作答里，老师决定算的学生。 */
   readonly countLate?: ReadonlySet<StudentRef>;
 }
 
@@ -176,10 +164,10 @@ export class Lesson {
   timer: { readonly endsAt: number | null; readonly label: string | undefined; readonly setAt: number } | undefined;
   readonly students = new Map<StudentRef, StudentState>();
   readonly items = new Map<string, ItemState>();
+  statisticsRevision = 0;
   buzz: BuzzState | undefined;
   readonly buzzHistory: BuzzState[] = [];
   readonly picks: { readonly ref: StudentRef; readonly at: number }[] = [];
-  /** 正在看的作答：viewId → 学生。 */
   readonly views = new Map<string, StudentRef>();
   share:
     | { readonly refs: readonly StudentRef[]; readonly anonymous: boolean; readonly itemId: string | undefined }
@@ -221,10 +209,6 @@ export class Lesson {
     return this.buzz !== undefined && this.buzz.outcome === undefined ? this.buzz : undefined;
   }
 
-  // ---------------------------------------------------------------------------
-  // 学生端的帧
-  // ---------------------------------------------------------------------------
-
   join(input: JoinInput, now: number): Decision {
     if (this.ended) return fail('lesson_ended');
     if (this.students.has(input.ref)) return ok();
@@ -256,7 +240,6 @@ export class Lesson {
     if (this.ended || item.status === 'revealed' || item.status === 'voided') return reply('rejected_closed');
     let lateAfterClose = false;
     if (item.status === 'closed') {
-      // 收卷后才到：只有断网时就生成好的作答才收，标出来由老师决定算不算（F 第 4 节）
       if (!body.createdOffline) return reply('rejected_closed');
       lateAfterClose = true;
     }
@@ -299,7 +282,6 @@ export class Lesson {
     return current === on ? [] : [{ t: 'student.signal', at: now, ref, signal, on }];
   }
 
-  /** 抢答：亮起之前到的、不在名单里的、已经结束的都不算（F 的 I8）。 */
   buzzPress(
     ref: StudentRef,
     buzzId: string,
@@ -313,10 +295,6 @@ export class Lesson {
     return { events: [{ t: 'buzz.closed', at: now, buzzId, outcome: 'won', winner: ref }], outcome: 'won' };
   }
 
-  // ---------------------------------------------------------------------------
-  // 老师的操作
-  // ---------------------------------------------------------------------------
-
   openItems(
     specs: readonly ItemSpec[],
     options: { readonly allowChange: boolean; readonly timerMs?: number; readonly setId?: string },
@@ -325,7 +303,7 @@ export class Lesson {
     if (this.ended) return fail('lesson_ended');
     if (this.activeBuzz() !== undefined) return fail('buzz_active');
     if (this.openItemList().length > 0) return fail('item_open');
-    if (specs.length === 0 || specs.length > 8 || (specs.length > 1 && options.setId === undefined)) {
+    if (specs.length === 0 || specs.length > 100 || (specs.length > 1 && options.setId === undefined)) {
       return fail('bad_item_count');
     }
     const ids = new Set<string>();
@@ -348,7 +326,6 @@ export class Lesson {
     );
   }
 
-  /** 收卷：不给 itemIds 就收所有开着的题。 */
   closeItems(itemIds: readonly string[] | undefined, now: number): Decision {
     if (this.ended) return fail('lesson_ended');
     const targets = itemIds === undefined ? this.openItemList() : itemIds.map((id) => this.items.get(id));
@@ -360,7 +337,6 @@ export class Lesson {
     return ok(...targets.map((item): DomainEvent => ({ t: 'item.closed', at: now, itemId: item!.itemId })));
   }
 
-  /** 每个已加入的学生这道题的对错：本地能判的本地判，式子题用联网结果，判不了的记 null。 */
   verdictsFor(
     item: ItemState,
     key: AnswerKey,
@@ -391,7 +367,6 @@ export class Lesson {
       : 'activity_only';
   }
 
-  /** 揭晓只能在收卷之后（F 的 I1）。 */
   reveal(itemId: string, options: RevealOptions, now: number): Decision {
     if (this.ended) return fail('lesson_ended');
     const item = this.items.get(itemId);
@@ -410,7 +385,6 @@ export class Lesson {
     });
   }
 
-  /** 揭晓后发现答案键错了：改判。已经计入的掌握度不回滚（D 第 6 节）。 */
   correct(
     itemId: string,
     key: AnswerKey,
@@ -459,7 +433,6 @@ export class Lesson {
     return ok({ t: 'student.picked', at: now, ref });
   }
 
-  /** 开抢答：有题开着时不行（F 的 I9）。excludeWinners = 本节抢到过的这次不参加。 */
   openBuzz(
     input: {
       readonly buzzId: string;
@@ -479,7 +452,6 @@ export class Lesson {
     return ok({ t: 'buzz.opened', at: now, buzzId: input.buzzId, armAt, closesAt: armAt + input.windowMs, eligible });
   }
 
-  /** 没人抢（到点）或老师取消。 */
   closeBuzz(outcome: 'none' | 'cancelled', now: number): Decision {
     const buzz = this.activeBuzz();
     if (buzz === undefined) return fail('no_buzz');
@@ -509,7 +481,6 @@ export class Lesson {
     if (refs.length === 0 || refs.length > 4 || new Set(refs).size !== refs.length) return fail('bad_share');
     if (refs.some((ref) => !this.students.has(ref))) return fail('student_not_joined');
     if (itemId !== undefined && !this.items.has(itemId)) return fail('item_not_found');
-    // 改投别人之前先让原来的人收到"停止展示"，不然他们的平板会一直显示在大屏上（性质测试 I4 抓到的）
     const stop: DomainEvent[] =
       this.share === undefined ? [] : [{ t: 'share.stopped', at: now, refs: this.share.refs }];
     return ok(...stop, { t: 'share.started', at: now, refs, anonymous, ...(itemId === undefined ? {} : { itemId }) });
@@ -521,7 +492,6 @@ export class Lesson {
 
   setScene(scene: Scene, now: number): Decision {
     if (this.ended) return fail('lesson_ended');
-    // 本来就没在投：再清一次不发事件
     if (scene.kind === 'blank' && (this.scene === undefined || this.scene.kind === 'blank')) return ok();
     return ok({ t: 'scene.changed', at: now, scene });
   }
@@ -543,11 +513,20 @@ export class Lesson {
     return ok({ t: 'lesson.ended', at: now });
   }
 
-  // ---------------------------------------------------------------------------
-  // 事件生效
-  // ---------------------------------------------------------------------------
-
   apply(event: DomainEvent): void {
+    if (
+      [
+        'student.joined',
+        'item.opened',
+        'answer.accepted',
+        'item.closed',
+        'item.revealed',
+        'item.corrected',
+        'item.voided',
+        'lesson.ended',
+      ].includes(event.t)
+    )
+      this.statisticsRevision += 1;
     switch (event.t) {
       case 'lesson.started':
         throw new Error('lesson.started 只能是第一条');
@@ -662,6 +641,7 @@ export class Lesson {
       case 'item.voided': {
         const item = this.requireItem(event.itemId);
         item.status = 'voided';
+        item.closedAt ??= event.at;
         item.voidReason = event.reason;
         return;
       }

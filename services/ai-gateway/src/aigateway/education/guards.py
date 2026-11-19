@@ -19,28 +19,47 @@ class GuardContext(RuntimeGuardContext):
     """一次运行的策略上下文。protected 中的答案在学生作答前不能出现在输出里。"""
 
     protected: list[ProtectedAnswer] = field(default_factory=list)
-    # 题干里本来就有的数字，出现在输出里不算泄露
     public_text: str = ""
 
 
 @dataclass(frozen=True)
 class ProtectedAnswer:
-    label: str  # 例如 "final"、"step:s2"
-    values: tuple[str, ...]  # 同一个答案的几种写法，例如 ("120", "120元")
+    label: str
+    values: tuple[str, ...]
 
-
-# ---------------------------------------------------------------- 防泄露答案
 
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)?")
+_LATEX_FRACTION = re.compile(
+    r"\(\(\s*(-?)\s*(\d+(?:\.\d+)?)\s*\)/\(\s*(-?)\s*(\d+(?:\.\d+)?)\s*\)\)"
+)
+
+
+def _plain_math(text: str) -> str:
+    """normalize_math 把 \\frac{1}{5} 写成 ((1)/(5))；再写回 1/5，分数才读成一个数。"""
+    return _LATEX_FRACTION.sub(_plain_fraction, normalize_math(text))
+
+
+def _plain_fraction(match: re.Match[str]) -> str:
+    sign = "-" if (match[1] + match[3]).count("-") == 1 else ""
+    mixed_number = match.start() > 0 and match.string[match.start() - 1].isdigit()
+    return f"{' ' if mixed_number else ''}{sign}{match[2]}/{match[4]}"
 
 
 def _numbers_in(text: str) -> set[str]:
-    return {_canonical_number(m) for m in _NUMBER.findall(normalize_math(text))}
+    return set(numbers_in_order(text))
 
 
 def numbers_in(text: str) -> set[str]:
     """文字里出现的数，写法统一后比较（全角、减号、LaTeX 的写法都认；120.0 和 120 是同一个数）。"""
     return _numbers_in(text)
+
+
+def numbers_in_order(text: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(_canonical_number(m) for m in _NUMBER.findall(_plain_math(text))))
+
+
+def is_plain_number(text: str) -> bool:
+    return _NUMBER.fullmatch(_plain_math(text).strip()) is not None
 
 
 def _canonical_number(raw: str) -> str:
@@ -54,7 +73,7 @@ def _canonical_number(raw: str) -> str:
 
 
 def _compact(text: str) -> str:
-    return re.sub(r"\s+", "", normalize_math(text)).lower()
+    return re.sub(r"\s+", "", _plain_math(text)).lower()
 
 
 class AnswerLeakGuard:
@@ -77,14 +96,13 @@ class AnswerLeakGuard:
         asserted = set()
         for match in re.finditer(
             rf"(?:答案|结果|最终值)\s*(?:就是|是|为|[:：=])\s*\$?\s*({_NUMBER.pattern})",
-            normalize_math(sentence),
+            _plain_math(sentence),
         ):
             asserted.update(_numbers_in(match[1]))
         for answer in ctx.protected:
             for value in answer.values:
                 value_numbers = _numbers_in(value)
-                is_plain_number = _NUMBER.fullmatch(normalize_math(value).strip()) is not None
-                if is_plain_number:
+                if is_plain_number(value):
                     hit = bool(value_numbers & (numbers | asserted))
                 else:
                     target = _compact(value)
@@ -116,9 +134,6 @@ class NoQuestionGuard:
         return GuardResult.allow(sentence)
 
 
-# ---------------------------------------------------------------- 内容审核
-
-# 示意用的最小词表；正式环境接入内容安全服务（ai-protocol.md §1「内容安全」）
 _DEFAULT_BLOCKED = ("赌博", "色情", "毒品", "自杀", "暴恐")
 
 

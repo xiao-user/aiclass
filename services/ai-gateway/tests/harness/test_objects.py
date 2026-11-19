@@ -55,7 +55,6 @@ def done(events):
     return {e.key: e.value for e in events if isinstance(e, FieldDone)}
 
 
-# 在旧实现上逐份采集并核对过；期望值手写，不能用新解析器生成。
 @pytest.mark.parametrize("size", [1, 2, 3, 5, 7, None])
 @pytest.mark.parametrize(
     ("text", "expected"),
@@ -194,7 +193,6 @@ def test_only_listed_fields_are_streamed():
 
 @pytest.mark.parametrize("size", [1, 2, 3, 100])
 def test_latex_with_single_backslashes_is_kept_in_streamed_and_plain_strings(size):
-    # 真实模型常把 \frac 写成单个反斜杠：\f \t \r \b 是合法的 JSON 转义，不能当成控制字符
     text = (
         r'{"message": "$\frac{1}{3}$ 乘 $2\times3$，$\right$，$\sqrt{2}$，$\div$，\(x\)\nx = 3\t结束", '
         r'"reason": "$\frac{1}{3}\triangle$"}'
@@ -282,7 +280,7 @@ def test_malformed_structure_raises(bad):
         (r'"\\frac"', "\\frac"),
         (r'"a\nb"', "a\nb"),
         (r'"a\t结束"', "a\t结束"),
-        (r'"a\tb"', "a\\tb"),  # 制表符后面接字母，更像 \tb 这样的 LaTeX（\times、\triangle）
+        (r'"a\tb"', "a\\tb"),
         (r'"\times"', "\\times"),
         (r'"\right"', "\\right"),
         (r'"\sqrt{2}"', "\\sqrt{2}"),
@@ -304,7 +302,6 @@ def test_a_missing_comma_between_fields_is_tolerated():
 
 
 def test_a_trailing_comma_inside_a_field_value_does_not_break_the_field():
-    # 新问题里的提示数组写成 ["a", "b",]：以前整轮决策解析失败、退回降级路线
     parser = ObjectStreamParser(("message",))
     events = parser.feed('{"question": {"hints": ["a", "b",], "on_correct": "对",}, "reason": "x"}')
     done = [e for e in events if isinstance(e, FieldDone) and e.key == "question"]
@@ -424,7 +421,6 @@ def test_random_item_chunking_has_exact_values_order_and_delivery_time(seed, ens
     prefix = '{"a":1,"questions":['
     raw_items = [json.dumps(v, ensure_ascii=ensure_ascii) for v in values]
     text = prefix + ",".join(raw_items) + '],"b":2}'
-    # 完成位置来自输入的已知边界；标量需要收到后面的分隔符。
     boundaries = []
     offset = len(prefix)
     for raw in raw_items:

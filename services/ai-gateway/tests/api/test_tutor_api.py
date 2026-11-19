@@ -54,13 +54,11 @@ async def test_unverified_references_get_no_verdict_mark_before_continuing(offli
     async with client_for(offline_app) as client:
         await client.post("/v1/tutor/sessions", json=start_body())
         wrong = await turn(client, "s1", {"type": "choice", "key": "a"})
-        # 答案键没核验：不标对错（不响），也不发反馈卡片；降级路线只用老师的话请他再看看
         assert [b["type"] for b in blocks(wrong)] == ["text"]
-        assert completed(wrong)["awaiting"]["kind"] == "choice"  # 还在这一问
+        assert completed(wrong)["awaiting"]["kind"] == "choice"
         right = await turn(client, "s1", {"type": "choice", "key": "b"})
         assert all(b["type"] not in ("verdict", "feedback") for b in blocks(right))
         assert completed(right)["progress"] == {"done": 1, "total": 4}
-        # 没有模型：降级路线问下一个没做过的检查点
         assert completed(right)["awaiting"]["kind"] == "number"
 
 
@@ -68,13 +66,12 @@ async def test_a_whole_lesson_to_the_variant_and_its_outcome(offline_app):
     async with client_for(offline_app) as client:
         await client.post("/v1/tutor/sessions", json=start_body())
         await turn(client, "s1", {"type": "choice", "key": "b"})
-        await turn(client, "s1", {"type": "number", "value": "64"})  # 用错了基准量
+        await turn(client, "s1", {"type": "number", "value": "64"})
         solved_it = await turn(client, "s1", {"type": "command", "command": "i_solved_it"})
         assert completed(solved_it)["phase"] == "answer"
         assert "最终答案" in blocks(solved_it)[0]["markdown"]
         final = await turn(client, "s1", {"type": "number", "value": "120元"})
         kinds = [b["type"] for b in blocks(final)]
-        # 原题答案可信：对勾标在作答上；没有模型写收尾，用备课写好的那句话（老师的话）
         assert blocks(final)[0] == {
             "type": "verdict",
             "id": blocks(final)[0]["id"],
@@ -102,7 +99,7 @@ async def test_a_variant_answered_wrong_twice_shows_its_solution_and_ends(offlin
         await turn(client, "s1", {"type": "number", "value": "120"})
         first = await turn(client, "s1", {"type": "number", "value": "1"})
         assert blocks(first)[0]["verdict"] == "incorrect" and "outcome" not in completed(first)
-        assert blocks(first)[1]["type"] == "text"  # 纠错的话是老师的话，不是卡片
+        assert blocks(first)[1]["type"] == "text"
         second = await turn(client, "s1", {"type": "number", "value": "2"})
         assert any(b["type"] == "steps" for b in blocks(second))
         outcome = completed(second)["outcome"]
@@ -126,7 +123,7 @@ async def test_hints_follow_the_unlock_rules_and_asking_for_the_answer_gets_a_hi
         await client.post("/v1/tutor/sessions", json=start_body())
         hint = await turn(client, "s1", {"type": "hint_request", "level": 1})
         assert blocks(hint)[0]["type"] == "hint" and blocks(hint)[0]["level"] == 1
-        assert completed(hint)["hint"]["available"] is False  # L2 要先试一次或等 60 秒
+        assert completed(hint)["hint"]["available"] is False
         locked = await turn(client, "s1", {"type": "hint_request", "level": 2})
         assert "先按刚才的提示试一试" in blocks(locked)[0]["markdown"]
         await turn(client, "s1", {"type": "choice", "key": "a"})
@@ -140,8 +137,6 @@ async def test_the_same_event_is_replayed_and_a_different_input_conflicts(offlin
         await client.post("/v1/tutor/sessions", json=start_body())
         first = await turn(client, "s1", {"type": "choice", "key": "b"}, "e1")
         again = await turn(client, "s1", {"type": "choice", "key": "b"}, "e1")
-        # 重放的是可重放的事件（turn_started、block_completed、turn_completed），内容一样
-        # （答案键没核验：不标对错，降级路线只摆出下一问）
         assert blocks(again) == blocks(first) and completed(again) == completed(first)
         assert [n for n, _ in again] == ["turn_started", "block_completed", "turn_completed"]
         conflict = await turn(client, "s1", {"type": "choice", "key": "a"}, "e1")
@@ -163,7 +158,7 @@ async def test_a_cancelled_turn_does_not_take_effect(offline_app):
                     await service.cancel("s1")
         assert not any(e.event == "turn_completed" for e in events)
         agent = service.session("s1")
-        assert agent.ledger.hints_used == 2  # 发送边界已过，取消不能证明没看到。
+        assert agent.ledger.hints_used == 2
         retry = [e async for e in service.send("s1", HintRequestInput(level=2), "h2")]
         assert retry[-1].event == "turn_completed" and service.session("s1").ledger.hints_used == 3
     finally:
@@ -182,7 +177,6 @@ async def test_a_restarted_gateway_takes_over_from_the_checkpoint(settings):
             await client.post("/v1/tutor/sessions/s1/restore", json={"problem": DISCOUNT})
         ).status_code == 204
         replay = await turn(client, "s1", {"type": "number", "value": "96"}, "e2")
-        # 已提交的事件原样重放，不用模型
         assert blocks(replay) == blocks(answered) and completed(replay) == completed(answered)
         following = await turn(client, "s1", {"type": "choice", "key": "a"})
         assert completed(following)["phase"] in ("solve", "answer")
@@ -210,7 +204,7 @@ async def test_busy_and_blocked_content(offline_app, monkeypatch):
     async with client_for(offline_app) as client:
         await client.post("/v1/tutor/sessions", json=start_body())
         live = service.manager.get("dev", "s1")
-        await live.acquire()  # 上一轮还在跑
+        await live.acquire()
         original = manager.LiveTask.acquire
 
         async def quick(self, wait_s=None):
@@ -270,7 +264,6 @@ async def test_two_sessions_run_side_by_side(offline_app):
             turn(client, "a", {"type": "choice", "key": "b"}),
             turn(client, "b", {"type": "choice", "key": "a"}),
         )
-    # 示例题的教学小问没有逐题核验：不标对错；对上答案键的往下走，没对上的留在这一问
     assert all(x["type"] not in ("verdict", "feedback") for x in [*blocks(a), *blocks(b)])
     assert completed(a)["progress"]["done"] == 1 and completed(b)["progress"]["done"] == 0
     assert NumberInput(value="1").type == "number"

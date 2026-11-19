@@ -197,7 +197,6 @@ void main() {
     );
     final opened = chat(const {});
     await remote.save(opened, epoch: 0);
-    // 弹窗开着的时候，聊天又接通了新的后台运行
     await remote.save(
       chat(const {
         'chatSessionId': 'run-new',

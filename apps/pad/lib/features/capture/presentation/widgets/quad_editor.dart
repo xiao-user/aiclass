@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/design_system.dart';
 import '../../domain/capture_models.dart';
 
-/// 框题编辑器：四个角都能单独拖动（任意四边形），拖动时在手指上方显示 2 倍放大镜。
 class QuadEditor extends StatefulWidget {
   const QuadEditor({
     super.key,
@@ -19,7 +18,6 @@ class QuadEditor extends StatefulWidget {
   final Quad quad;
   final ValueChanged<Quad> onChanged;
 
-  /// 每次拖动结束时回调（埋点统计调整次数）。
   final VoidCallback? onCornerMoved;
 
   @override

@@ -9,6 +9,10 @@ import 'package:aiclass_pad/core/storage/app_database.dart';
 import 'package:aiclass_pad/core/storage/secure_store.dart';
 import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/design_system/design_system.dart';
+import 'package:aiclass_pad/features/graph/presentation/widgets/graph_detail_panel.dart';
+import 'package:aiclass_pad/features/graph/presentation/widgets/graph_legend.dart';
+import 'package:aiclass_pad/features/graph/presentation/widgets/graph_map.dart';
+import 'package:aiclass_pad/features/graph/presentation/widgets/skill_detail_panel.dart';
 import 'package:aiclass_pad/features/graph/presentation/widgets/skill_map.dart';
 import 'package:aiclass_pad/features/learning/data/local_learning_repository.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
@@ -23,7 +27,6 @@ import 'package:native_ink/native_ink.dart';
 
 import '../test/support/graph_mastery_fixture.dart';
 
-// Real iOS rendering, synthetic mastery fixture data. No inference or learning updates.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('graph orbs, branch layout and selected detail remain usable', (
@@ -92,7 +95,25 @@ void main() {
       isTrue,
     );
     await capture('local');
-    await tester.tap(find.text('正数与负数'));
+    Future<void> dismissDetails(Finder panel) async {
+      if (panel.evaluate().isEmpty) return;
+      final page = tester.element(panel);
+      if (ModalRoute.of(page) is PopupRoute) {
+        await tester.tapAt(const Offset(20, 20));
+      } else {
+        await tester.tap(
+          find.descendant(of: panel, matching: find.byIcon(AppIcons.close)),
+        );
+      }
+      await settle();
+    }
+
+    Finder node(Type mapType, String title) => find
+        .descendant(of: find.byType(mapType), matching: find.text(title))
+        .hitTestable();
+    await dismissDetails(find.byType(GraphDetailPanel));
+    await dismissDetails(find.byType(SkillDetailPanel));
+    await tester.tap(node(SkillMap, '正数与负数'));
     await settle();
     expect(find.text('练这个细则'), findsOneWidget);
     expect(
@@ -100,8 +121,7 @@ void main() {
       hasLength(1),
     );
     await capture('selected');
-    await tester.tap(find.byIcon(AppIcons.close));
-    await settle();
+    await dismissDetails(find.byType(SkillDetailPanel));
     await tester.tap(find.text('展开细则'));
     await settle();
     expect(
@@ -115,10 +135,20 @@ void main() {
     expect(states.statusOf('m7a-linear-eq'), KpStatus.mastered);
     expect(states.statusOf('m7a-linear-eq-app'), KpStatus.dueReview);
     expect(states.statusOf('m7a-geometry-basic'), KpStatus.notStarted);
-    await tester.tap(find.text('图例'));
-    await settle();
+    final legend = find.byType(GraphLegend);
+    final legendScroll = find.ancestor(
+      of: legend,
+      matching: find.byType(Scrollable),
+    );
+    if (legendScroll.evaluate().isNotEmpty) {
+      await tester.dragUntilVisible(
+        legend,
+        legendScroll.first,
+        const Offset(0, -250),
+      );
+    }
     await capture('chapters');
-    await tester.tap(find.text('有理数的运算'));
+    await tester.tap(node(GraphMap, '有理数的运算'));
     await settle();
     expect(
       tester
@@ -129,7 +159,6 @@ void main() {
     );
     await capture('selected-coral');
     expect(tester.takeException(), isNull);
-    // Hold only on explicit visual-QA runs so the host can preserve native screenshots.
     if (const bool.fromEnvironment('GRAPH_VISUAL_HOLD')) {
       await Future<void>.delayed(const Duration(seconds: 45));
     }

@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens.dart';
 
-/// 主块与普通深色块的内容前景，避免每个子组件重复判断背景。
 class HubBlockScope extends InheritedWidget {
   const HubBlockScope({
     super.key,

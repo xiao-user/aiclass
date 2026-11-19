@@ -8,10 +8,6 @@ import 'ink_canvas.dart';
 import 'ink_controller.dart';
 import 'native_ink_canvas.dart';
 
-/// 这次运行用不用原生手写组件（docs/tech/native-ink.md「降级」）。
-///
-/// iPad（iOS 14 以上）和安卓平板用原生的；其他平台、测试环境、启动参数 `NATIVE_INK=false`
-/// 时用 Flutter 版；原生画布出错后，本次运行都改用 Flutter 版。
 final nativeInkProvider = AsyncNotifierProvider<NativeInkSupport, bool>(
   NativeInkSupport.new,
 );
@@ -30,7 +26,6 @@ class NativeInkSupport extends AsyncNotifier<bool> {
     return available;
   }
 
-  /// 原生画布出错：记录日志，本次运行改用 Flutter 版。
   void disable(Object error) {
     if (state.value == false) return;
     _log.warning('native ink failed, using Flutter canvas', error);
@@ -38,10 +33,6 @@ class NativeInkSupport extends AsyncNotifier<bool> {
   }
 }
 
-/// 手写画布（草稿纸、手写提问）：能用原生低延迟组件就用原生的，否则用 Flutter 绘制的 [InkCanvas]。
-///
-/// 两种实现共用同一个 [InkController]，业务代码不需要关心底下是哪一种；原生画布出错时
-/// 当场换成 Flutter 版，已写的笔迹都在控制器里，不会丢（docs/tech/native-ink.md）。
 class InkSurface extends ConsumerWidget {
   const InkSurface({
     super.key,
@@ -53,12 +44,10 @@ class InkSurface extends ConsumerWidget {
   final InkController controller;
   final bool showGrid;
 
-  /// 是否铺一层不透明的纸；false 时只画网格，底色由外面的容器给（半透明的草稿纸弹层）。
   final bool showPaper;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // 还没确认完（只有第一次，几毫秒）时先用 Flutter 版
     final native = ref.watch(nativeInkProvider).value ?? false;
     return native
         ? NativeInkCanvas(

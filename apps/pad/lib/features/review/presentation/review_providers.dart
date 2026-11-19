@@ -6,7 +6,6 @@ import '../domain/review_scheduler.dart';
 
 const reviewQueueBuilder = ReviewQueueBuilder();
 
-/// 今天要复习的题（已排序、限量、交错）。
 final todayReviewQueueProvider = Provider<List<MistakeEntry>>((ref) {
   final all = ref.watch(allMistakesProvider).value ?? const [];
   return reviewQueueBuilder.build(
@@ -18,7 +17,6 @@ final todayReviewQueueProvider = Provider<List<MistakeEntry>>((ref) {
   );
 });
 
-/// 未来 7 天每天到期的题数。
 final reviewForecastProvider = Provider<List<int>>((ref) {
   final all = ref.watch(allMistakesProvider).value ?? const [];
   return reviewQueueBuilder.forecast(
@@ -30,5 +28,4 @@ final reviewForecastProvider = Provider<List<int>>((ref) {
   );
 });
 
-/// 每道题的预计用时（秒），用于"约 N 分钟"。
 const secondsPerReviewItem = 50;

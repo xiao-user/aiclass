@@ -34,10 +34,10 @@ ABS_OPTIONS = [
         ("（1）周长是20厘米；（2）面积是21平方厘米。", True),
         ("我算出来是 20", True),
         ("x=20", True),
-        ("（20）", False),  # 小问编号不是答案
+        ("（20）", False),
         ("第20题我不会", False),
         ("周长是 21 厘米", False),
-        ("周长是-20", False),  # 正负号要一致
+        ("周长是-20", False),
     ],
 )
 def test_numbers_are_found_by_value_not_by_digits(text, seen):
@@ -48,9 +48,9 @@ def test_numbers_are_found_by_value_not_by_digits(text, seen):
     ("text", "seen"),
     [
         ("相反数是-5", True),
-        ("x=−5", True),  # 全角 / 数学负号
+        ("x=−5", True),
         ("是 －5", True),
-        ("3-5", False),  # 减法里的 5 不是 -5
+        ("3-5", False),
         ("是 5", False),
     ],
 )
@@ -68,7 +68,7 @@ def test_fractions_and_decimals_are_the_same_number(text):
     [
         ("选B", True),
         ("答案是 b", True),
-        ("1/2 的绝对值最小", True),  # 最近一次真实会话里学生打的
+        ("1/2 的绝对值最小", True),
         ("$\\frac{1}{2}$ 最小", True),
         ("-1/2 最小", False),
         ("是 -5 吧", False),

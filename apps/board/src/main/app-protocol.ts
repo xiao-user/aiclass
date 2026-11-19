@@ -1,4 +1,3 @@
-// 界面从 app://board/ 加载打包进来的文件，不用 file://（安全清单第 18 条）。
 import { readFile } from 'node:fs/promises';
 import nodePath from 'node:path';
 import type { CustomScheme, Protocol } from 'electron';
@@ -9,11 +8,6 @@ export const APP_HOST = 'board';
 export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 export const APP_ENTRY = `${APP_ORIGIN}/index.html`;
 
-/**
- * 要在 app ready 之前登记：standard 让页面有正常的 origin，secure 让它算安全上下文；
- * Vite 打出来的 <script type="module" crossorigin> 按 CORS 方式取文件，所以开 corsEnabled
- * （响应里不带 Access-Control-Allow-Origin，别的来源照样读不到）。第一次真机运行时确认能加载。
- */
 export const APP_SCHEME_PRIVILEGES: CustomScheme = {
   scheme: APP_SCHEME,
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, codeCache: true },
@@ -36,10 +30,6 @@ export interface AppFile {
   readonly mime: string;
 }
 
-/**
- * app://board/<路径> → 打包目录里的文件。别的 host、越出目录、不认识的文件类型都返回 undefined。
- * pathImpl 可换成 path.win32，好在 macOS 上测 Windows 的路径规则。
- */
 export function resolveAppFile(rootDir: string, requestUrl: string, pathImpl = nodePath): AppFile | undefined {
   let url: URL;
   try {
@@ -75,7 +65,6 @@ export function appResponseHeaders(mime: string): Record<string, string> {
   };
 }
 
-/** 中枢存的图片（截屏题的配图、学生的照片）：app://board/files/<sha256>.<扩展名>。 */
 export type HubFileResolver = (path: string) => { readonly bytes: Buffer; readonly mime: string } | undefined;
 
 export function registerAppProtocol(

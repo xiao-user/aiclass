@@ -5,20 +5,12 @@ import 'package:flutter/widgets.dart';
 import '../../design_system/design_system.dart';
 import '../domain/problem_text.dart';
 
-/// 题干里的数据表（统计题、函数题常见）：表头有底色，格子里的公式照常排版。
-///
-/// 列宽按内容的多少分（汉字多的列宽一些，数字的列窄一些），铺满卡片，格子里的文字换行；
-/// 列太多、每列不到 [AppSizes.tableColumnMinWidth] 时，表格改成横向滑动。
-/// （不用 `IntrinsicColumnWidth`：它要每个格子报告"自然宽度"，而公式组件里有些写法
-/// `\left(\frac{1}{3}\right)^{-1}` 做不到，整张表会布局失败。）
 class ProblemTableView extends StatelessWidget {
   const ProblemTableView({super.key, required this.table, this.style});
 
   final ProblemTableBlock table;
   final TextStyle? style;
 
-  /// 每列分到的份额：这一列里最宽的格子（估算）占几个汉字宽，最少 [_minWeight]（窄数字也要放得下
-  /// "−2" 这样的带符号数，不能折行）、最多 [_maxWeight]。
   static const _minWeight = 2.0;
   static const _maxWeight = 8.0;
 

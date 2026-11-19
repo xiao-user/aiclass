@@ -53,8 +53,6 @@ def _choice_letter(value: str, options: Sequence[ProblemOption]) -> str:
     return matched[1].lower() if matched else value
 
 
-# 独立求解：和讲题的第二意见同一个技能（verify 档、挂 calc / solve、不看答案），换个名字好在用量日志里分开；
-# 同一个模型温度 0 跑 k 次几乎一样，等于跑一次，所以用 0.7（第 3.2 节 L5）
 SOLVE_ITEM_SKILL = replace(SOLVE_SKILL, name="practice.item_solve", temperature=0.7)
 
 
@@ -77,7 +75,7 @@ class GenerationReport:
     rejected: list[Rejection] = field(default_factory=list)
     tried: Counter[str] = field(default_factory=Counter)
     reworded: int = 0
-    reworded_fallback: int = 0  # 改写没过"措辞忠实"、退回模板原句的次数
+    reworded_fallback: int = 0
 
     def summary(self) -> dict[str, Any]:
         layers = Counter(r.layer for r in self.rejected)
@@ -160,8 +158,6 @@ class Generator:
         self._write_report(report)
         return report
 
-    # ---- 一道题过完整条链
-
     async def _verify(self, c: Candidate, report: GenerationReport) -> GeneratedRecord | None:
         blank = FILL_BLANK if c.kind == "fill" else CHOICE_BLANK
 
@@ -222,7 +218,7 @@ class Generator:
         trace = Trace(WORDING_SKILL.name, session_id=f"{self._run}:{c.model.id}:{c.seed}")
         try:
             output = await self._harness.run(WORDING_SKILL, data, trace=trace)
-        except Exception as error:  # 改写失败就用模板原句，不影响这道题
+        except Exception as error:
             self._log_call(
                 c, WORDING_SKILL.name, WORDING_SKILL.build_messages(data), None, trace, error
             )
@@ -290,8 +286,6 @@ class Generator:
 
         results = await asyncio.gather(*(once(i) for i in range(self._solver_runs)))
         return [r[0] for r in results], sorted({m for r in results for m in r[1]})
-
-    # ---- 记录
 
     def _grade(self, model: ItemModel) -> str:
         point = self._points.get(chapter_of(model.skill))

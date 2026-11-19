@@ -10,8 +10,6 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../classroom_controller.dart';
 
-/// 揭晓：自己的对错、标准答案、解析。答错的题进了错题本；老师放开平板后（或下课后）才能让 AI 带着订正。
-/// 只给自己看，不给全班看（D 的 US-3）。
 class ClassroomRevealView extends ConsumerStatefulWidget {
   const ClassroomRevealView({
     super.key,
@@ -21,7 +19,6 @@ class ClassroomRevealView extends ConsumerStatefulWidget {
 
   final List<({cp.ItemRevealedBody body, cp.ItemPublic? item})> results;
 
-  /// 老师放开了平板：可以开讲题。
   final bool aiAllowed;
 
   @override
@@ -45,7 +42,6 @@ class _ClassroomRevealViewState extends ConsumerState<ClassroomRevealView> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _feel());
   }
 
-  /// 新揭晓的题震一下：有答错的按答错，全对按答对（课堂模式只有触感）。
   void _feel() {
     if (!mounted) return;
     final fresh = widget.results
@@ -113,7 +109,6 @@ class _ResultCard extends StatelessWidget {
   final String? title;
   final cp.ItemRevealedBody body;
 
-  /// 答错且答案键可信：进了错题本，可以订正。
   final bool fixable;
   final bool aiAllowed;
   final bool opening;

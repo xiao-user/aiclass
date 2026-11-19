@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_chip.dart';
 
-/// 菜单里的一项。
 class AppMenuItem<T> {
   const AppMenuItem({required this.value, required this.label, this.icon});
 
@@ -12,8 +11,6 @@ class AppMenuItem<T> {
   final IconData? icon;
 }
 
-/// 弹出菜单按钮（筛选、修改错因）。[child] 是被点的东西（筛选块 [AppChip] 等）；
-/// 触控区域补足到 48 dp；菜单的外观和动画来自主题。
 class AppMenuButton<T> extends StatelessWidget {
   const AppMenuButton({
     super.key,

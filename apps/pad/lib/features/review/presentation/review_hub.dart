@@ -9,12 +9,9 @@ import '../../../l10n/l10n.dart';
 import '../../mistakes/mistakes.dart';
 import 'review_providers.dart';
 
-/// 错题复习的枢纽页内容（练习页的「错题复习」页签）：今天待复习的数量、未来 7 天的安排、
-/// 累计掌握数。一屏装得下，不滚动；点「开始复习」进入复习（功能区）。
 class ReviewHub extends ConsumerWidget {
   const ReviewHub({super.key, this.sessionRoute = AppRoutes.reviewSession});
 
-  /// 「开始复习」去哪里。
   final String sessionRoute;
 
   @override
@@ -91,7 +88,6 @@ class ReviewHub extends ConsumerWidget {
   }
 }
 
-/// 一个数字的块：图标 + 说明 + 大数字。
 class _StatBlock extends StatelessWidget {
   const _StatBlock({
     required this.hue,
@@ -127,7 +123,6 @@ class _StatBlock extends StatelessWidget {
   }
 }
 
-/// 未来 7 天每天有多少道要复习：今天是白色柱，其余是半透明白。
 class _Forecast extends StatelessWidget {
   const _Forecast({
     required this.counts,
@@ -146,7 +141,6 @@ class _Forecast extends StatelessWidget {
     final maxCount = counts.fold<int>(1, (m, c) => c > m ? c : m);
     final styles = context.textStyles;
     final scaler = MediaQuery.textScalerOf(context);
-    // 数字和日期各占一行：柱子用剩下的高度
     final labels =
         scaler.scale(AppFontSizes.labelLarge) * 1.5 +
         scaler.scale(AppFontSizes.labelMedium) * 1.5 +

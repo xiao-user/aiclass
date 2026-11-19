@@ -1,5 +1,3 @@
-// 领域事件 → 发给每个学生的状态事件（带 rev 的那一类），以及某个学生的快照。
-// 纯函数，只看事件生效之后的状态：回放日志时重新跑一遍，就能算回每个学生的 rev。
 import type {
   HubEventFrame,
   ItemOpenedBody,
@@ -14,7 +12,6 @@ import type { ItemState, Lesson } from './lesson';
 export type HubEventType = HubEventFrame['type'];
 type BodyOf<T extends HubEventType> = Extract<HubEventFrame, { type: T }>['body'];
 
-/** 发给一个学生的一条状态事件（rev 由调用方按学生分配）。 */
 export type Outbound = {
   [T in HubEventType]: { readonly to: StudentRef; readonly type: T; readonly body: BodyOf<T> };
 }[HubEventType];
@@ -31,7 +28,6 @@ export function itemOpenedBody(item: ItemState, now: number): ItemOpenedBody {
   };
 }
 
-/** 揭晓：答案键 + 这个学生自己的结果，不带别人的（F 第 5 节）。 */
 export function itemRevealedBody(item: ItemState, ref: StudentRef): ItemRevealedBody {
   const submission = item.submissions.get(ref);
   return {
@@ -133,7 +129,6 @@ export function project(lesson: Lesson, event: DomainEvent): Outbound[] {
   }
 }
 
-/** 某个学生（重新）连上时的完整状态：学生端按它对账，不靠补发漏掉的事件（F 第 4 节）。 */
 export function snapshotFor(lesson: Lesson, ref: StudentRef, rev: number, now: number): Snapshot {
   const items = [...lesson.items.values()];
   const timer = lesson.timer;
@@ -177,7 +172,6 @@ export function snapshotFor(lesson: Lesson, ref: StudentRef, rev: number, now: n
   };
 }
 
-/** 按学生分配 rev：每个学生一条流，从 1 起连续（F 的 I4）。 */
 export class Streams {
   private readonly revs = new Map<StudentRef, number>();
 

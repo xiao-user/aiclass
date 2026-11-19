@@ -13,8 +13,8 @@ from .helpers import blocks, client_for, completed
 from .test_tutor_agent import agent_of, send, start
 
 SHOW = {"type": "command", "command": "show_explanation"}
-WRONG = {"type": "number", "value": "7"}  # ABS_PLAN 的 p2 答案是 5
-MISTAKE = {"type": "number", "value": "-5"}  # 命中误解 m2：以为负数的绝对值还是负数
+WRONG = {"type": "number", "value": "7"}
+MISTAKE = {"type": "number", "value": "-5"}
 
 
 def add(card_id, kind, title=None, at=0):
@@ -88,9 +88,6 @@ def beats_of(events):
     return [b for b in blocks(events) if b["type"] == "beat"]
 
 
-# ---------------------------------------------------------------- 什么时候可用
-
-
 async def test_board_is_available_before_completion_and_retains_help_exposure(settings):
     app, model, _ = lesson_gateway(settings, [GOOD], wrong=0)
     async with client_for(app) as client:
@@ -157,12 +154,9 @@ async def test_answering_after_viewing_board_is_not_independent_completion(setti
 async def test_a_lesson_without_a_solution_has_nothing_to_show(settings):
     app, _, _ = gateway(settings, decide=[], explains=[GOOD], light=True)
     async with client_for(app) as client:
-        await start(client, body(problem=ABS))  # 没有备课：课没备好，开场就如实说明并结束
+        await start(client, body(problem=ABS))
         events = await send(client, SHOW)
     assert blocks(events)[-1]["markdown"] == explain.GATE_NO_LESSON
-
-
-# ---------------------------------------------------------------- 一拍一拍地发
 
 
 async def test_the_beats_arrive_one_by_one_and_leave_the_lesson_result_alone(settings):
@@ -196,7 +190,7 @@ async def test_the_beats_arrive_one_by_one_and_leave_the_lesson_result_alone(set
     assert final["phase"] == "completed" and final["awaiting"]["kind"] == "none"
     assert "outcome" not in final
     agent = agent_of(app)
-    assert _result_of(agent) == before  # 讲题的结果没动：没解出来、答错次数、帮助次数都照旧
+    assert _result_of(agent) == before
     assert agent.input_count == inputs
     assert completed(done)["outcome"]["solved"] is False
     assert len(explain_requests(model)) == 1
@@ -212,8 +206,8 @@ async def test_the_model_is_given_the_verified_solution_and_the_misconceptions_h
     assert ABS_PLAN["final_answer"] in text
     assert "想想绝对值的定义" not in text and ABS_PLAN["steps"][0]["hints"][-1] in text
     assert ABS_PLAN["final_hints"][-1] in text
-    assert "以为负数的绝对值还是负数" in text  # 他答错时命中的误解
-    assert "把“绝对值最小”当成“数最小”" not in text  # 没命中的不提
+    assert "以为负数的绝对值还是负数" in text
+    assert "把“绝对值最小”当成“数最小”" not in text
     assert "不要另找方法" in explain_requests(model)[0].messages[0].content
 
 
@@ -235,9 +229,6 @@ async def test_after_solving_the_problem_the_board_is_available_too(settings):
     assert completed(done)["outcome"]["solved"] is True
     assert len(beats_of(events)) == 3 and "outcome" not in completed(events)
     assert agent_of(app).ledger.solved
-
-
-# ---------------------------------------------------------------- 底线
 
 
 async def test_a_beat_with_a_wrong_calculation_is_dropped_and_the_rest_stay(settings):
@@ -268,7 +259,7 @@ async def test_marks_on_the_problem_come_out_in_its_own_words_or_not_at_all(sett
         "acts": [
             {"do": "mark", "at": 3, "quote": "绝对值最小的数"},
             {"do": "mark", "at": 14, "quote": "B. $\\frac{1}{2}$"},
-            {"do": "mark", "at": 14, "quote": "绝对值最大的数"},  # 题目里没有：只丢这个
+            {"do": "mark", "at": 14, "quote": "绝对值最大的数"},
         ],
     }
     app, _, _ = lesson_gateway(settings, [{"beats": [marked, STEP, CONCLUSION]}], wrong=0)
@@ -281,7 +272,7 @@ async def test_marks_on_the_problem_come_out_in_its_own_words_or_not_at_all(sett
         {"do": "mark", "at": 3, "quote": "绝对值最小的数"},
         {"do": "mark", "at": 14, "quote": "$\\frac{1}{2}$", "option": "b"},
     ]
-    assert beats_of(replayed)[0]["acts"] == first["acts"]  # 存下来的拍原样重放
+    assert beats_of(replayed)[0]["acts"] == first["acts"]
 
 
 async def test_the_model_is_told_to_mark_the_problem_instead_of_copying_it(settings):
@@ -293,6 +284,15 @@ async def test_the_model_is_told_to_mark_the_problem_instead_of_copying_it(setti
     assert "mark" in system and "不要把已知条件抄到板上" in system
 
 
+async def test_the_model_is_told_to_answer_its_own_question_in_the_same_beat(settings):
+    app, model, _ = lesson_gateway(settings, [GOOD], wrong=0)
+    async with client_for(app) as client:
+        await start(client, body(problem=ABS))
+        await send(client, SHOW)
+    system = explain_requests(model)[0].messages[0].content
+    assert "问了马上在同一拍里答" in system and "say 不以问号结尾" in system
+
+
 async def test_the_board_starts_from_its_purpose_and_the_purpose_stays_in_the_gateway(settings):
     goal = "讲清：负数的绝对值等于它的相反数"
     app, model, _ = lesson_gateway(settings, [{"goal": goal, **GOOD}], wrong=0)
@@ -301,9 +301,9 @@ async def test_the_board_starts_from_its_purpose_and_the_purpose_stays_in_the_ga
         events = await send(client, SHOW)
     system = explain_requests(model)[0].messages[0].content
     assert "先定讲解的目的" in system and "先写 goal" in system
-    assert list(explain.ExplainScript.model_fields)[:2] == ["goal", "beats"]  # 先想目的再写板
+    assert list(explain.ExplainScript.model_fields)[:2] == ["goal", "beats"]
     assert [b["say"] for b in beats_of(events)] == [b["say"] for b in GOOD["beats"]]
-    assert goal not in json.dumps(events, ensure_ascii=False)  # 目的只让模型先想清楚，不下发
+    assert goal not in json.dumps(events, ensure_ascii=False)
 
 
 async def test_a_beat_that_corrects_itself_never_reaches_the_student(settings):
@@ -353,11 +353,8 @@ async def test_the_board_stops_at_the_limit_and_still_ends_with_the_answer(setti
         await finished_lesson(client)
         events = await send(client, SHOW)
     shown = beats_of(events)
-    assert len(shown) == 25  # 24 拍 + 程序补的结论
+    assert len(shown) == 25
     assert shown[-1]["acts"][1]["content"] == ABS_PLAN["final_answer"]
-
-
-# ---------------------------------------------------------------- 重放和检查点
 
 
 async def test_asking_again_replays_the_stored_beats_without_the_model(settings):
@@ -399,9 +396,6 @@ async def test_an_old_checkpoint_without_the_board_still_loads(settings):
     assert agent.explanation == [] and agent.explained is False
 
 
-# ---------------------------------------------------------------- 写不出来：降级的板
-
-
 def solution_sentences():
     return [h for step in ABS_PLAN["steps"] for h in step["hints"][-1:]] + ABS_PLAN["final_hints"][
         -1:
@@ -419,7 +413,7 @@ async def test_when_the_model_fails_the_board_is_built_from_the_verified_solutio
     assert shown[0]["acts"][0]["title"] == "第 1 步"
     assert shown[-1]["acts"][1]["content"] == ABS_PLAN["final_answer"]
     assert completed(events)["phase"] == "completed"
-    assert not agent_of(app).explained  # 降级的板不算讲过，下次再点重新试
+    assert not agent_of(app).explained
 
 
 async def test_after_a_failure_the_next_try_asks_the_model_again(settings):
@@ -435,7 +429,6 @@ async def test_after_a_failure_the_next_try_asks_the_model_again(settings):
 async def test_without_a_light_model_the_fallback_board_is_shown(settings):
     app, _, _ = gateway(settings, plans=[ABS_PLAN], solve="b", light=False)
     async with client_for(app) as client:
-        # 没有教学模型也能走完：降级路线从第一问（选择题）问起，连续答错到上限时程序兜底的询问不调模型
         await finished_lesson(client, answer={"type": "choice", "key": "b"})
         events = await send(client, SHOW)
     shown = beats_of(events)

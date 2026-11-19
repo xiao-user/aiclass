@@ -131,7 +131,6 @@ void main() {
       r.advance(const Duration(milliseconds: 100));
       r.feedback.fire(FeedbackEvent.select);
       expect(r.player.sounds, [AppSound.correct]);
-      // 过了一会儿就可以了
       r.advance(const Duration(milliseconds: 500));
       r.feedback.fire(FeedbackEvent.select);
       expect(r.player.sounds, [AppSound.correct, AppSound.select]);
@@ -199,7 +198,6 @@ void main() {
         );
         expect(data.getUint32(24, Endian.little), 22050, reason: sound.name);
         expect(data.getUint16(34, Endian.little), 16, reason: sound.name);
-        // 找 data 块
         var offset = 12;
         while (offset < bytes.length - 8) {
           final id = String.fromCharCodes(bytes.sublist(offset, offset + 4));
@@ -210,7 +208,6 @@ void main() {
               final v = data.getInt16(offset + 8 + i, Endian.little).abs();
               if (v > peak) peak = v;
             }
-            // -1 dBFS ≈ 0.891
             expect(peak / 32768, lessThanOrEqualTo(0.8913), reason: sound.name);
             break;
           }

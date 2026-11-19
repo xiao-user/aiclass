@@ -5,7 +5,6 @@ import '../app_colors.dart';
 import '../layout/surface_scope.dart';
 import '../tokens.dart';
 
-/// 分段选择的一段。
 class AppSegment<T> {
   const AppSegment({required this.value, required this.label});
 
@@ -13,9 +12,6 @@ class AppSegment<T> {
   final String label;
 }
 
-/// 分段选择（几个互斥的选项排成一排）：字号档位、服务模式等。
-/// 高度 [AppSizes.buttonMedium]。整条是一个"轨道"，底色取所在层的下一层（03 第 2.7 节），
-/// 没有外框，也没有段间竖线；选中的一段是品牌浅底并带对勾。
 class AppSegmented<T> extends StatelessWidget {
   const AppSegmented({
     super.key,
@@ -28,7 +24,6 @@ class AppSegmented<T> extends StatelessWidget {
   final T selected;
   final ValueChanged<T> onChanged;
 
-  /// 弹性系数里给内边距和对勾留的"字数"。
   static const _flexPadding = 4;
 
   @override
@@ -44,9 +39,7 @@ class AppSegmented<T> extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < segments.length; i++)
-                // 窄窗口、字号放大时每一段可以收窄（文字省略），不把整条撑出屏幕
                 Flexible(
-                  // 按文字多少分配：放得下时各段是自然宽度，放不下时文字多的段多分一点
                   flex: segments[i].label.length + _flexPadding,
                   child: _Segment(
                     label: segments[i].label,

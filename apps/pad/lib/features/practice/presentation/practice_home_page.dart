@@ -23,8 +23,6 @@ import 'widgets/hub_blocks.dart';
 
 enum PracticeTab { recommend, chapters, review }
 
-/// 练习（枢纽页）：顶上三个页签「为你推荐 / 按章节 / 错题复习」，每个页签是一屏装得下的功能块。
-/// 点块进入做题、章节、复习（功能区）。设计见 docs/product/06-hub-style.md 第 4.2 节。
 class PracticeHomePage extends ConsumerStatefulWidget {
   const PracticeHomePage({super.key, this.initialTab = PracticeTab.recommend});
 
@@ -37,8 +35,6 @@ class PracticeHomePage extends ConsumerStatefulWidget {
 class _PracticeHomePageState extends ConsumerState<PracticeHomePage> {
   late PracticeTab _tab = widget.initialTab;
 
-  /// 「按章节」里选的年级；没选过就是自己的年级。放在页面里：切页签再回来还在，顶带里的胶囊也读它。
-  /// 当前科目没有这个年级时用最近的一个（[nearestGrade]），选的值不丢，切回来还是它。
   Grade? _grade;
 
   @override
@@ -61,8 +57,6 @@ class _PracticeHomePageState extends ConsumerState<PracticeHomePage> {
           ref.watch(currentProfileProvider.select((p) => p?.grade)) ??
           Grade.grade7,
     );
-    // 年级胶囊和「按教材目录」：expanded 及以上放进顶带（竖向让给块）；窄一些的窗口里顶带要给三个页签留宽，
-    // 它们在舞台上面单独一行。科目胶囊每个页签都在（推荐、章节、复习都跟着科目）
     final pillsInBar = context.windowSize.atLeastExpanded;
 
     return Column(
@@ -189,9 +183,7 @@ class _RecommendStage extends ConsumerWidget {
       ),
       data: (sets) {
         final step = ref.watch(nextStepProvider);
-        // 今天约定的组数做满了：不再推新的一组（错题复习仍然在）
         final reached = ref.watch(practiceQuotaProvider).reached;
-        // 主推块：上次的误解优先，其次是混合的一组或摸底
         final main = reached
             ? null
             : sets
@@ -215,7 +207,6 @@ class _RecommendStage extends ConsumerWidget {
         final dueCount = ref.watch(todayReviewQueueProvider).length;
         final now = ref.watch(clockProvider).now();
 
-        // "换一组"放在主推块的行动胶囊旁边（只有主推的是推荐的一组时）
         Widget? extra;
         if (step is PlanStep) {
           extra = controller.canReroll(now)
@@ -230,7 +221,6 @@ class _RecommendStage extends ConsumerWidget {
         return stage(
           hero: step == null ? null : NextStepBlock(step: step, extra: extra),
           blocks: [
-            // 有没做完的一组时，"为你精选"退到小块里
             if (step is ResumeStep && main != null)
               PlanBlock(plan: main, hue: HubHue.blue),
             if (challenge != null)

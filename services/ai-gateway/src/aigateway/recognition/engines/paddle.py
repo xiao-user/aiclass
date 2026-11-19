@@ -19,8 +19,6 @@ from .base import EngineUnavailableError, blocks_from_paddle
 
 log = logging.getLogger(__name__)
 
-# mobile：CPU 上也能用；server：更准，适合 GPU 或 x86 服务器。
-# 公式模型是最慢的一环：实测 plus-S 整页 30 秒、plus-L 83 秒（M1 Pro CPU），识别结果基本相同
 _MODELS = {
     "mobile": {
         "text_detection_model_name": "PP-OCRv5_mobile_det",
@@ -34,8 +32,6 @@ _MODELS = {
     },
 }
 
-# 进程里所有 Paddle 推理（版面引擎、文字行引擎）排队用同一把锁：
-# 两个产线对象同时在不同线程里跑，Paddle 的全局状态不保证安全
 PADDLE_LOCK = threading.Lock()
 
 

@@ -28,13 +28,9 @@ class Skill[In, Out: BaseModel]:
     policies: tuple[str, ...] = ()
     temperature: float = 0.3
     max_tokens: int = 1500
-    # 模型 ↔ 工具最多来回几轮（含最后一次作答）。最后一轮不再提供工具，模型必须直接作答
     max_steps: int = 4
-    # 输出不合格时，最多带着错误让模型改几次（每次多等 15～25 秒，所以默认只改一次）
     max_repairs: int = 1
-    # None 继承档位配置；仅本次调用覆盖首字等待，不修改路由的全局配置。
     first_chunk_timeout_s: float | None = None
-    # 仅支持该参数的服务商使用；None 沿用模型档位配置。
     reasoning_effort: str | None = None
 
     def system_prompt(self) -> str:

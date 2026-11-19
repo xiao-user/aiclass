@@ -17,7 +17,6 @@ AppConfig _config() => const AppConfig(
   nativeInk: false,
 );
 
-/// 弹出网关设置弹窗的宿主页；[check] 是假的"测试连接"。
 Future<ProviderContainer> _open(
   WidgetTester tester,
   GatewayChecker check,
@@ -80,7 +79,6 @@ void main() {
     await tester.enterText(_field(1), ' tok-1 ');
     await tester.tap(find.text('测试连接'));
     await tester.pumpAndSettle();
-    // 测试的是整理过的地址、去掉空白的令牌；还没保存
     expect(asked, [('http://10.0.0.8:8787', 'tok-1')]);
     expect(find.text('连接成功：ipad-liu'), findsOneWidget);
     expect(
@@ -97,7 +95,6 @@ void main() {
   });
 
   testWidgets('横屏点地址框弹出键盘：输入框不丢焦点，键盘不会刚升起就被收回', (tester) async {
-    // iPad Air 横屏，系统键盘约 400 高：弹窗可用高度变小，会换成整体滚动的排法
     tester.view.physicalSize = const Size(1180, 820);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

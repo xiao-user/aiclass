@@ -10,12 +10,6 @@ import '../widgets/mastery_ring.dart';
 import 'art_slot.dart';
 import 'hub_block_scope.dart';
 
-/// 功能块：枢纽页上的一个入口。纯色、超椭圆大圆角，**没有描边**，整块可点
-/// （按压时轻微缩小并提亮）。规范见 docs/product/06-hub-style.md 第 3.2 节。
-///
-/// 块里的东西很少：一个图标、一个标题（1 行）、一句说明（最多 2 行）、至多一个胶囊、一块插图位。
-/// 说明和插图按块的大小自己取舍：块窄就不放插图，块矮就少一行说明。
-/// 特别的内容用 [child] 或 [builder] 自己排（builder 能拿到块里面可用的大小）。
 class HubBlock extends StatelessWidget {
   const HubBlock({
     super.key,
@@ -43,61 +37,42 @@ class HubBlock extends StatelessWidget {
   final String? title;
   final String? subtitle;
 
-  /// 真实内容摘要（例如题干）；和 subtitle 二选一，按剩余空间显示。
   final Widget? detail;
   final int detailMaxLines;
 
-  /// 数据入口的真实数量，作为内容区的视觉重点。
   final String? value;
 
-  /// 标题旁或上方的白色图标。
   final IconData? icon;
 
-  /// 数据块的图标和标题始终同排，窄窗保留紧凑布局。
   final bool inlineHeader;
 
-  /// 插图位（`AssetSlot`）：块够宽（≥ [artMinBlockWidth]）才放，占右边约 4 成，靠下。
   final Widget? art;
 
-  /// 原图铺在内容后方，不占用内容高度，裁切沿用卡片形状。
   final ArtSlot? backgroundArt;
 
-  /// 钉在块底部的胶囊（`HubPill` / `HubActionPill`）。
   final Widget? footer;
 
-  /// 点整块。为空时只是展示。
   final VoidCallback? onTap;
 
-  /// 主推块：内边距和字号都大一档。
   final bool featured;
 
-  /// 信息面板使用中性纯色，减少装饰性的功能色块。
   final bool neutral;
 
-  /// 读屏的说法；默认是"标题，说明"。
   final String? semanticsLabel;
 
-  /// 说明最多几行（块够高才放得下）；默认 2 行，主推块 3 行。
   final int? subtitleMaxLines;
 
-  /// 自己排内容（外面仍然是块的底、圆角和内边距）。
   final Widget? child;
 
-  /// 自己排内容，拿到块里面可用的大小。
   final Widget Function(BuildContext context, BoxConstraints inner)? builder;
 
-  /// 块宽到这个值（乘字号缩放）才放插图。
   static const double artMinBlockWidth = 280;
 
-  /// 块里面的可用宽度到这个值（乘字号缩放）才把图标徽章和标题排在一行；
-  /// 更窄的块里徽章放在标题上面（够高的话），否则不放。
   static const double _inlineBadgeMinInnerWidth = 220;
 
-  /// 窄块里，可用高度到这个值（乘字号缩放）才放徽章（在标题上面）；到 [_stackedArtMinInnerHeight] 才放插图。
   static const double _stackedMinInnerHeight = 170;
   static const double _stackedArtMinInnerHeight = 240;
 
-  /// 插图位的空间不到这个高度（乘字号缩放）就不放，免得留一条细缝。
   static const double _artMinHeight = 72;
 
   EdgeInsets get _padding =>
@@ -150,8 +125,6 @@ class HubBlock extends StatelessWidget {
     final subtitleStyle = (featured ? styles.bodyLarge : styles.bodyMedium)
         ?.copyWith(color: context.hubBlockSecondary);
 
-    // 按块的大小取舍：宽块把插图放在右边；窄而高的块把插图放在说明和胶囊之间；
-    // 窄块的图标徽章放在标题上面（宽块里和标题一行）；又窄又矮的块只留标题和说明
     final wideArt =
         AssetSlot.available(art) &&
         blockWidth >= context.scaled(artMinBlockWidth);
@@ -162,7 +135,6 @@ class HubBlock extends StatelessWidget {
         !wideArt &&
         inner.maxHeight >= context.scaled(_stackedArtMinInnerHeight);
 
-    // 标题和说明已经在块的读屏标签里（默认标签）：不再重复读一遍
     final spoken = onTap != null && semanticsLabel == null;
     Widget quiet(Widget w) => spoken ? ExcludeSemantics(child: w) : w;
 
@@ -221,7 +193,6 @@ class HubBlock extends StatelessWidget {
             ),
           );
 
-    // 图标、标题和状态集中在下方；空间不足时改为紧凑标题行。
     if (!AssetSlot.available(art)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,7 +298,6 @@ class HubBlock extends StatelessWidget {
       );
     }
 
-    // 宽块：左边文字、右边插图，胶囊横跨整块放在最下面（窄了两个胶囊才不用叠成两行）
     final footerRow = footer == null
         ? null
         : Padding(
@@ -402,7 +372,6 @@ extension on String {
   String? get nullIfEmpty => isEmpty ? null : this;
 }
 
-/// 块的底：纯色 + 超椭圆圆角（没有描边）；按下时提亮。
 class _HubSurface extends StatelessWidget {
   const _HubSurface({
     required this.featured,
@@ -457,8 +426,6 @@ class _HubSurface extends StatelessWidget {
   }
 }
 
-/// 枢纽页上的玻璃卡片：白 10% 的底，超椭圆圆角，没有描边，用在不是"功能块"的列表行上（图谱的列表视图）。
-/// 传了 [onTap] 就整块可点；[selected] 选中时底更亮（白 22%）。
 class HubGlassCard extends StatelessWidget {
   const HubGlassCard({
     super.key,
@@ -495,23 +462,8 @@ class HubGlassCard extends StatelessWidget {
   }
 }
 
-/// [HubPanel] 的三种质地。
-enum HubPanelStyle {
-  /// 一整块玻璃（白 10%）：放一排胶囊的筛选块。
-  glass,
+enum HubPanelStyle { glass, deep, overlay }
 
-  /// 一整块深色玻璃（深靛蓝 55%）：图谱的节点区，里面是后层的画布。
-  deep,
-
-  /// 叠在别的东西上面的前层面板：深靛蓝 94%、更小的圆角、柔和的投影——图谱的详情面板。
-  overlay,
-}
-
-/// 枢纽页上不是"功能块"的大块面板（图谱页的筛选块、节点区、详情面板）：超椭圆圆角、**没有描边**，
-/// 里面的内容按形状裁剪。规范见 docs/product/06-hub-style.md 第 3.2、4.3 节。
-///
-/// 前层面板（[HubPanelStyle.overlay]）的柔和投影用几层实心形状叠出来（不用模糊，
-/// docs/tech/performance.md 规则 4），`lite` 档不画。
 class HubPanel extends StatelessWidget {
   const HubPanel({
     super.key,
@@ -552,17 +504,13 @@ class HubPanel extends StatelessWidget {
   }
 }
 
-/// 前层面板的投影：六层实心形状，每层比上一层向外多一点、淡一点，向下偏 12。
-/// 近似原来"模糊半径 32、向下偏 12"的高斯投影——每层的透明度是高斯曲线在那一段上的增量。
 class _SteppedShadow extends CustomPainter {
   const _SteppedShadow({required this.shape, required this.color});
 
   final ShapeBorder shape;
 
-  /// 最里面一层叠加后的整体浓度；每层取它的一个比例。
   final Color color;
 
-  /// （向外多少，这一层透明度占 [color] 的比例），由外到内。
   static const _steps = [
     (32.0, .034),
     (26.4, .036),
@@ -589,11 +537,9 @@ class _SteppedShadow extends CustomPainter {
       old.shape != shape || old.color != color;
 }
 
-/// 彩色块上的进度条：半透明白的底、白色的填充，值变化时平滑填充。
 class HubProgressBar extends StatelessWidget {
   const HubProgressBar({super.key, required this.value});
 
-  /// 0～1。
   final double value;
 
   @override
@@ -630,7 +576,6 @@ class HubProgressBar extends StatelessWidget {
   }
 }
 
-/// 块的标题行：白色图标 + 标题，排在一行。自己排内容的块用它，和标准块的标题一致。
 class HubBlockHeader extends StatelessWidget {
   const HubBlockHeader({
     super.key,
@@ -644,7 +589,6 @@ class HubBlockHeader extends StatelessWidget {
   final IconData? icon;
   final int maxLines;
 
-  /// 主推块的大标题。
   final bool large;
 
   @override
@@ -669,7 +613,6 @@ class HubBlockHeader extends StatelessWidget {
   }
 }
 
-/// 彩色块上的掌握度环：白色的环和字，底圈是半透明的白。
 class HubMasteryRing extends StatelessWidget {
   const HubMasteryRing({
     super.key,
@@ -712,8 +655,6 @@ class _IconBadge extends StatelessWidget {
   }
 }
 
-/// 说明文字：按剩下的高度决定放几行（最多 [maxLines]），放不下的行直接去掉并加省略号，
-/// 免得被半截裁掉。
 class _FitText extends StatelessWidget {
   const _FitText(this.text, {required this.style, required this.maxLines});
 
@@ -750,11 +691,8 @@ class _FitText extends StatelessWidget {
   }
 }
 
-/// 图谱筛选保留紧凑视觉，标准操作胶囊与其他枢纽页一致。
 enum HubPillAppearance { standard, graphFilter }
 
-/// 白色半透明胶囊：状态标签高 32，标准操作胶囊高 48。
-/// [onTap] 或 [action] 表示操作；图谱外观视觉高 32，触控仍补足 48。
 class HubPill extends StatelessWidget {
   const HubPill({
     super.key,
@@ -773,17 +711,13 @@ class HubPill extends StatelessWidget {
   final String label;
   final IconData? icon;
 
-  /// 下拉等复用胶囊外观的控件，在文字后追加图标。
   final IconData? trailingIcon;
   final VoidCallback? onTap;
 
-  /// 整块可点时，底部动作也用统一按钮尺寸。
   final bool action;
 
-  /// 选中态（年级、筛选）：玻璃更亮、字加粗；读屏报告"已选中"。
   final bool selected;
 
-  /// 放在背景上（顶带的状态胶囊）：白 10%；默认是块上的白 24% 填充。
   final bool glass;
 
   @override
@@ -870,8 +804,6 @@ class HubPill extends StatelessWidget {
   }
 }
 
-/// 主行动胶囊：白字与白色箭头，高 48；继续可显式保留原浅底配色。
-/// **一个枢纽页最多一个**（一屏一个主按钮）；点一下有 `press` 的声音和触感。
 class HubActionPill extends StatelessWidget {
   const HubActionPill({
     super.key,
@@ -881,15 +813,12 @@ class HubActionPill extends StatelessWidget {
     this.preserveForeground = false,
   });
 
-  /// Continue actions retain the original light background and blue foreground.
   final bool preserveForeground;
 
   final String label;
 
-  /// 为空时只是示意（整块已经可点，胶囊不再单独响应）。
   final VoidCallback? onPressed;
 
-  /// 撑满一行；默认只有内容那么宽。
   final bool expand;
 
   @override

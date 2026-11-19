@@ -56,7 +56,6 @@ void main() {
     engine.progress(0, 2);
     await pumpEventQueue();
     expect(heard.last.spoken, from + 2);
-    // 引擎报了一个更靠前的（换行重报之类）：不往回退
     engine.progress(0, 1);
     await pumpEventQueue();
     expect(heard.last.spoken, from + 2);
@@ -67,10 +66,9 @@ void main() {
     narrator.stop();
     expect(engine.stops, 1);
     expect(narrator.speaking, isNull);
-    engine.done(); // 已经停了：引擎这一段的回调不再到
+    engine.done();
     await pumpEventQueue();
     expect(heard, isEmpty);
-    // 没在念的时候再停：不打扰引擎
     narrator.stop();
     expect(engine.stops, 1);
   });
@@ -99,7 +97,9 @@ void main() {
 
   testWidgets('叫念以后迟迟不开口：过了时限报念不了', (tester) async {
     narrator.speak(0, _say, from: 0, speed: 1);
-    await tester.pump(ExplainNarrator.startLimit - const Duration(milliseconds: 1));
+    await tester.pump(
+      ExplainNarrator.startLimit - const Duration(milliseconds: 1),
+    );
     expect(failures, 0);
     await tester.pump(const Duration(milliseconds: 2));
     expect(failures, 1);

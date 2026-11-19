@@ -19,7 +19,6 @@ class ProblemExplanationRequest {
   final VoidCallback? onShown;
 }
 
-/// 题目旁的统一入口。独立观看不创建本地一对一记录；已有会话则沿用其帮助账本。
 class ProblemExplainButton extends StatefulWidget {
   const ProblemExplainButton({
     super.key,

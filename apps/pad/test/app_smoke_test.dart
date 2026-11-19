@@ -10,7 +10,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 以 iPad Pro 13 寸横屏（1366 × 1024）启动整个 App。
 Future<void> pumpApp(WidgetTester tester, {StudentProfile? profile}) async {
   tester.view
     ..physicalSize = const Size(2732, 2048)
@@ -43,8 +42,6 @@ void main() {
     expect(find.text('先认识一下你'), findsOneWidget);
     expect(find.text('七年级'), findsOneWidget);
 
-    // 卸载页面并让计时器（护眼计时等）跑完：入场动画让这个测试多走了一会儿假时间，
-    // 护眼计时已经攒了几秒，卸载时要写盘
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 2));
   });
@@ -68,7 +65,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('还没有错题'), findsOneWidget);
 
-    // 卸载页面并让计时器跑完（按压反馈、护眼计时）
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 2));
   });

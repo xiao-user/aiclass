@@ -14,18 +14,14 @@ from .base import ChatRequest, Finished, ModelChunk, TextDelta, ToolCall, ToolCa
 
 log = logging.getLogger(__name__)
 
-# 关闭"深度思考"的请求参数，各家写法不同；没列出的服务商不传，按模型默认
 THINKING_OFF: dict[str, dict[str, Any]] = {
     "zhipu": {"thinking": {"type": "disabled"}},
     "ark": {"thinking": {"type": "disabled"}},
     "dashscope": {"enable_thinking": False},
 }
 
-# 关不掉思考的模型（服务商 → 模型名前缀）：传了"关闭"会报错（智谱 GLM-5.3 / 5.3-Flash /
-# 5.3-FlashX），改为把推理程度调到最低
 ALWAYS_THINKING: dict[str, tuple[str, ...]] = {"zhipu": ("glm-5.3",)}
 
-# 支持 reasoning_effort（推理程度）参数的服务商，以及最低的一档；其他服务商不传，免得请求被拒
 LOWEST_EFFORT: dict[str, str] = {"zhipu": "low"}
 
 
@@ -39,8 +35,6 @@ class _Firsts:
 
     def see(self, delta: Any) -> None:
         now = (time.perf_counter() - self._began) * 1000
-        # 推理模型的思考过程（reasoning_content）不展示给学生，但它算"收到了第一个片段"：
-        # 等待里有多少是在想，要靠这个看出来
         if self.chunk is None and (
             delta.content or getattr(delta, "reasoning_content", None) or delta.tool_calls
         ):
@@ -75,11 +69,8 @@ class OpenAICompatibleModel:
         accepts_images: bool = False,
     ) -> None:
         self.name = f"{provider.name}:{model}"
-        # 能不能看图：配置里它出现在 vision 档，或者 MODEL_IMAGE_CAPABLE 里写了它（见 router.py）
         self.accepts_images = accepts_images
         self._model = model
-        # 新一代模型大多默认先"想"一阵才开始回答。回应学生、读图（light、vision 档）要快，
-        # 关掉，关不掉的想得最少；备课、解题（reasoning 档）要想，但不能想太久（effort）
         extra: dict[str, Any] = {}
         if not thinking:
             if model.lower().startswith(ALWAYS_THINKING.get(provider.name, ())):
@@ -90,7 +81,6 @@ class OpenAICompatibleModel:
             extra["reasoning_effort"] = effort
         self._extra_body = extra or None
         self._supports_effort = provider.name in LOWEST_EFFORT
-        # 重试由路由层（换备用模型）负责，这里不重试
         self._client = AsyncOpenAI(
             base_url=provider.base_url,
             api_key=provider.api_key,
@@ -129,7 +119,6 @@ class OpenAICompatibleModel:
                     yield _usage(chunk.usage, firsts)
                 for choice in chunk.choices:
                     delta = choice.delta
-                    # 推理模型的思考过程（reasoning_content）不展示给学生，直接忽略
                     if delta.content:
                         yield TextDelta(delta.content)
                     for call in delta.tool_calls or []:
@@ -157,10 +146,7 @@ class OpenAICompatibleModel:
                             pending.clear()
                         yield Finished(choice.finish_reason)
         finally:
-            # 调用方提前不读了（例如只差一个记账用的字段）也要当场关掉响应、释放连接。不关的话，
-            # SDK 和 httpx 那几层异步生成器留给垃圾回收，事件循环收尾时并发关闭它们：内层还在关，
-            # 外层又去关（"aclose(): asynchronous generator is already running"）
             try:
                 await stream.close()
-            except Exception as error:  # 连接已经断了之类：不影响已经拿到的结果
+            except Exception as error:
                 log.debug("closing the model stream failed: %r", error)

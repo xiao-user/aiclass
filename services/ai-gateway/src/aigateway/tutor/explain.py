@@ -38,12 +38,10 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-EXPLAIN_FIRST_BEAT_S = 25.0  # 第一拍最多等这么久，超过就用降级的板
-EXPLAIN_STALL_S = 15.0  # 两拍之间最多隔这么久，超过就当作模型不写了
-EXPLAIN_TOTAL_S = 90.0  # 整块板最多这么久
+EXPLAIN_FIRST_BEAT_S = 25.0
+EXPLAIN_STALL_S = 15.0
+EXPLAIN_TOTAL_S = 90.0
 GATE_NO_LESSON = "这道题的完整讲解暂时没准备好。"
-
-# ---------------------------------------------------------------- 输出结构
 
 
 class ActDraft(BaseModel):
@@ -93,7 +91,6 @@ class BeatDraft(BaseModel):
 
 
 class ExplainScript(BaseModel):
-    # 讲解目的（2026-11-15）：只是让模型先想清楚再写，不下发、不进检查点；可以为空，免得少了它整块板不算写完
     goal: str = Field(
         default="",
         description="讲解目的，先写：这块板要让学生带走的那个关键想法（为什么这样做、关键的一步凭什么成立），一句话",
@@ -107,7 +104,7 @@ class ExplainScript(BaseModel):
 class ExplainInput:
     problem: Problem
     script: TutorScript
-    misconceptions: tuple[str, ...] = ()  # 这个学生在这道题上暴露过的误解（最多 2 条）
+    misconceptions: tuple[str, ...] = ()
 
 
 INSTRUCTIONS = """\
@@ -117,7 +114,7 @@ INSTRUCTIONS = """\
 怎么写：
 0. 先定讲解的目的，写进 goal（一句话）：学完这道题，他要带走的那个关键想法——为什么用这个方法、关键的一步凭什么成立。
    每一拍都为它服务，和它无关的不讲；method 卡写的就是这个想法。讲每一步都说清为什么这样做（依据哪个概念、性质或题目里的
-   哪个条件），不只念操作；可以自问自答（“为什么能两边同时减 3？因为……”），问了马上答。
+   哪个条件），不只念操作；可以自问自答（“为什么能两边同时减 3？因为……”），问了马上在同一拍里答，say 不以问号结尾。
 1. 材料里的解法是核验过的，照它讲：不要另找方法，不要在讲解里重新算，每个数都出自材料。
    不写“不对”“算错了”“重新算”“等等”“请以……为准”这类改口的话，也不向学生提问（他在这里只看，不作答）。
 2. 版面：题目就摆在板的左边，学生看得见。讲到题目里的条件、数字或问句时，用 mark 在题目上标出原话，
@@ -204,9 +201,6 @@ EXPLAIN_SKILL = Skill[ExplainInput, ExplainScript](
 )
 
 
-# ---------------------------------------------------------------- 核验过的答案、降级的板
-
-
 def verified_of(script: TutorScript) -> Verified:
     """原题最终答案里能核对的部分：数、选项字母。判不了（文字答案）的为空，不核对结论。"""
     numbers: list[float] = []
@@ -291,9 +285,6 @@ def _pieces(text: str, limit: int = MAX_SAY) -> list[str]:
     return out
 
 
-# ---------------------------------------------------------------- 一次讲解
-
-
 def misconceptions_hit(agent: TutorAgent) -> tuple[str, ...]:
     """学生在这道题上答错时命中的误解（最多 2 条，按出现的先后）。"""
     found: list[str] = []
@@ -329,7 +320,7 @@ async def generate(agent: TutorAgent, turn: Turn, reply: Reply) -> AsyncIterator
         ExplainInput(agent.problem, agent.script, misconceptions_hit(agent)),
         stream_items=("beats",),
         trace=trace,
-        settle_usage=True,  # 收完拍就关流；剩下的部分后台读完，让这次调用记上用量
+        settle_usage=True,
     )
     loop = asyncio.get_running_loop()
     started = loop.time()
@@ -342,7 +333,7 @@ async def generate(agent: TutorAgent, turn: Turn, reply: Reply) -> AsyncIterator
             try:
                 event = await asyncio.wait_for(anext(events), limit)
             except StopAsyncIteration:
-                break  # 没有收到对象的结尾就断了：不算写完
+                break
             except Exception as error:
                 log.warning("explain.script ended early for %s: %r", agent.id, error)
                 break
@@ -362,7 +353,6 @@ async def generate(agent: TutorAgent, turn: Turn, reply: Reply) -> AsyncIterator
             if admission.beat is not None:
                 beat = {"type": "beat", **admission.beat}
                 if not sent:
-                    # 第一拍下发的时刻（explain-agent.md 第 8 节的门槛）
                     trace.event("step", "first_beat")
                 sent.append(beat)
                 for out in reply.block(beat):
@@ -371,7 +361,6 @@ async def generate(agent: TutorAgent, turn: Turn, reply: Reply) -> AsyncIterator
     trace.finish("ok" if finished else "partial")
     summary = agent.script.summary
     if not sent:
-        # 一拍都没有：整块用降级的板（结论已经在里面）
         for beat in fallback_beats(agent.script):
             sent.append(beat)
             for out in reply.block(beat):
@@ -379,12 +368,10 @@ async def generate(agent: TutorAgent, turn: Turn, reply: Reply) -> AsyncIterator
     elif (
         summary.final_answer and not board.confirmed and (board.verified.checkable or not finished)
     ):
-        # 没有一拍的结论对得上核验过的答案（或者答案判不了、板又没写完）：程序补一拍结论
         beat = conclusion_beat(summary.final_answer)
         sent.append(beat)
         for out in reply.block(beat):
             yield out
-    # 模型正常写完的才记成讲过了；降级的、写到一半断了的，下次再点重新生成
     agent.explanation = sent if finished and index > 0 else []
     agent.explained = bool(agent.explanation)
 

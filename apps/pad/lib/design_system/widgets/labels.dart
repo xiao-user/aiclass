@@ -6,10 +6,6 @@ import '../app_tone.dart';
 import '../hub/hub_block_scope.dart';
 import '../tokens.dart';
 
-/// 小标签：知识点、错因、状态等。按 [tone] 着色，默认中性灰。
-///
-/// [subtle] 为 true 时底色用语气的淡底（Radix 2 阶，03 第 2.1 节「淡底」）：
-/// 诊断里的错因 / 状态标签、讲题结束卡的标签用它；图标和文字不变。
 class TagChip extends StatelessWidget {
   const TagChip({
     super.key,
@@ -69,7 +65,6 @@ class TagChip extends StatelessWidget {
   }
 }
 
-/// 步骤序号：品牌浅底的圆点，里面是数字，与一行正文等高。
 class StepNumber extends StatelessWidget {
   const StepNumber({super.key, required this.number});
 
@@ -98,7 +93,6 @@ class StepNumber extends StatelessWidget {
   }
 }
 
-/// 区块标题，可带右侧操作。
 class SectionHeader extends StatelessWidget {
   const SectionHeader({super.key, required this.title, this.trailing});
 
@@ -119,7 +113,6 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// "AI 生成"标识：独立 AI 内容卡片使用；带练对话使用底部常驻标识。
 class AiBadge extends StatelessWidget {
   const AiBadge({super.key, required this.label});
 

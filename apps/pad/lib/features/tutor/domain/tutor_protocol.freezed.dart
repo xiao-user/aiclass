@@ -16,8 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AwaitingInput {
 
- AwaitingKind get kind; List<InputChoice> get choices; String? get placeholder;/// 数字答案的单位，例如"元"。
- String? get unit;
+ AwaitingKind get kind; List<InputChoice> get choices; String? get placeholder; String? get unit;
 /// Create a copy of AwaitingInput
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -231,7 +230,6 @@ class _AwaitingInput implements AwaitingInput {
 }
 
 @override final  String? placeholder;
-/// 数字答案的单位，例如"元"。
 @override final  String? unit;
 
 /// Create a copy of AwaitingInput
@@ -576,10 +574,7 @@ as String,
 /// @nodoc
 mixin _$HintState {
 
-/// 这一步已经用到的最高级别（0 表示还没用）。
- int get usedLevel; int get nextLevel; bool get available; HintLockReason? get lockedReason;/// 还需要再尝试几次才能解锁（L4 完整讲解）。
- int? get attemptsNeeded;/// 多少秒后自动解锁（学生停留过久时，L2/L3 会自动解锁）。
- int? get unlockAfterSeconds;
+ int get usedLevel; int get nextLevel; bool get available; HintLockReason? get lockedReason; int? get attemptsNeeded; int? get unlockAfterSeconds;
 /// Create a copy of HintState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -786,14 +781,11 @@ class _HintState extends HintState {
   const _HintState({this.usedLevel = 0, this.nextLevel = 1, this.available = true, this.lockedReason, this.attemptsNeeded, this.unlockAfterSeconds}): super._();
   factory _HintState.fromJson(Map<String, dynamic> json) => _$HintStateFromJson(json);
 
-/// 这一步已经用到的最高级别（0 表示还没用）。
 @override@JsonKey() final  int usedLevel;
 @override@JsonKey() final  int nextLevel;
 @override@JsonKey() final  bool available;
 @override final  HintLockReason? lockedReason;
-/// 还需要再尝试几次才能解锁（L4 完整讲解）。
 @override final  int? attemptsNeeded;
-/// 多少秒后自动解锁（学生停留过久时，L2/L3 会自动解锁）。
 @override final  int? unlockAfterSeconds;
 
 /// Create a copy of HintState
@@ -1140,15 +1132,7 @@ as int,
 /// @nodoc
 mixin _$SessionOutcome {
 
- bool get solved; int get hintsUsed; int get maxHintLevel; int get wrongAttempts; bool? get variantCorrect;/// 讲题结束后才下发的标准答案与方法要点。
- String? get finalAnswer; List<String> get methodPoints; List<String> get knowledgePointIds; ErrorCause? get suggestedErrorCause;/// 讲题中按答错推断的具体误解（不是审定的确认），一句学生听得懂的话（AI 生成）；只有答错过或看过 L3 以上提示时才有，
-/// [suggestedErrorCause] 是它的错因类别（ai-protocol.md 4.7）。
- String? get diagnosis;/// 这条误解落在哪个细分知识点上（收尾时从这道题的章级知识点里选、网关已校验）；
-/// 客户端随错题存下，用来推一组针对这个误解的练习。
- String? get focusSkill;/// 讲完时学生看到的那段收尾的话（AI 生成，两三句）：只有解出原题、收尾不是降级时才有；
-/// 常写着原题答案，客户端随错题存下、揭开答案后才显示（ai-protocol.md 4.7）。
- String? get recap; bool get evidenceEligible;/// 帮助记录完整且无帮助时才为真。旧协议缺字段时不能推断独立完成。
- bool get independenceEligible; String get answerStatus; String get answerSource; VariantOutcome? get variantOutcome;
+ bool get solved; int get hintsUsed; int get maxHintLevel; int get wrongAttempts; bool? get variantCorrect; String? get finalAnswer; List<String> get methodPoints; List<String> get knowledgePointIds; ErrorCause? get suggestedErrorCause; String? get diagnosis; String? get focusSkill; String? get recap; bool get evidenceEligible; bool get independenceEligible; String get answerStatus; String get answerSource; VariantOutcome? get variantOutcome;
 /// Create a copy of SessionOutcome
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1383,7 +1367,6 @@ class _SessionOutcome extends SessionOutcome {
 @override final  int maxHintLevel;
 @override final  int wrongAttempts;
 @override final  bool? variantCorrect;
-/// 讲题结束后才下发的标准答案与方法要点。
 @override final  String? finalAnswer;
  final  List<String> _methodPoints;
 @override@JsonKey() List<String> get methodPoints {
@@ -1400,17 +1383,10 @@ class _SessionOutcome extends SessionOutcome {
 }
 
 @override final  ErrorCause? suggestedErrorCause;
-/// 讲题中按答错推断的具体误解（不是审定的确认），一句学生听得懂的话（AI 生成）；只有答错过或看过 L3 以上提示时才有，
-/// [suggestedErrorCause] 是它的错因类别（ai-protocol.md 4.7）。
 @override final  String? diagnosis;
-/// 这条误解落在哪个细分知识点上（收尾时从这道题的章级知识点里选、网关已校验）；
-/// 客户端随错题存下，用来推一组针对这个误解的练习。
 @override final  String? focusSkill;
-/// 讲完时学生看到的那段收尾的话（AI 生成，两三句）：只有解出原题、收尾不是降级时才有；
-/// 常写着原题答案，客户端随错题存下、揭开答案后才显示（ai-protocol.md 4.7）。
 @override final  String? recap;
 @override@JsonKey() final  bool evidenceEligible;
-/// 帮助记录完整且无帮助时才为真。旧协议缺字段时不能推断独立完成。
 @override@JsonKey() final  bool independenceEligible;
 @override@JsonKey() final  String answerStatus;
 @override@JsonKey() final  String answerSource;
@@ -3502,7 +3478,6 @@ class TurnStarted implements TutorEvent {
 
  final  String turnId;
  final  TutorPhase? phase;
-/// 给学生看的进度说明，例如"正在看题…"。
  final  String? status;
 
 @JsonKey(name: 'event')

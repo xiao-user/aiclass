@@ -6,8 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 const _width = 1920.0;
 const _height = 1080.0;
 
-/// 把 [w]×[h] 的纸放到相机前：先绕 x 轴（前倾）、再绕 y 轴、z 轴转（度），离相机
-/// [distance]，按焦距 [f]（像素）拍到 1920×1080 的照片上，返回左上、右上、右下、左下。
 List<Offset> _photograph(
   double w,
   double h, {
@@ -30,14 +28,11 @@ List<Offset> _photograph(
       (-w / 2, h / 2),
     ])
       () {
-        // 绕 x 轴
         var px = x, py = y * math.cos(ax), pz = y * math.sin(ax);
-        // 绕 y 轴
         final qx = px * math.cos(ay) + pz * math.sin(ay);
         final qz = -px * math.sin(ay) + pz * math.cos(ay);
         px = qx;
         pz = qz;
-        // 绕 z 轴
         final rx2 = px * math.cos(az) - py * math.sin(az);
         final ry2 = px * math.sin(az) + py * math.cos(az);
         final z = pz + distance;
@@ -54,13 +49,11 @@ double _ratio(List<Offset> corners, {double? focalLength}) =>
       focalLength: focalLength,
     );
 
-/// 照片里量出来的宽高比（以前的算法）。
 double _measured(List<Offset> c) =>
     math.max((c[1] - c[0]).distance, (c[2] - c[3]).distance) /
     math.max((c[3] - c[0]).distance, (c[2] - c[1]).distance);
 
 void main() {
-  // A4 竖版、8 开试卷横放、两页摊开的练习册
   const papers = {
     'A4': (210.0, 297.0),
     '8 开试卷': (390.0, 270.0),
@@ -94,7 +87,6 @@ void main() {
     for (final tilt in [20.0, 30.0, 45.0]) {
       final corners = _photograph(210, 297, rx: tilt);
       const truth = 210 / 297;
-      // 以前直接量：前倾 45° 时量出 1.1，竖版成了横版
       expect(_measured(corners), greaterThan(truth * 1.1));
       expect(_ratio(corners, focalLength: 1300), closeTo(truth, 0.005));
       final allowed = tilt <= 30 ? 0.05 : 0.1;
@@ -105,7 +97,6 @@ void main() {
           reason: '前倾 $tilt°，焦距 $f',
         );
       }
-      // 没有焦距时用常见值，比直接量准得多
       expect(
         (_ratio(corners) - truth).abs(),
         lessThan((_measured(corners) - truth).abs()),
@@ -114,8 +105,6 @@ void main() {
   });
 
   test('四个角差几个像素（纸不平、找边误差）时反算的焦距不可信：不用它，比例不会被带偏', () {
-    // 常见焦距的相机斜着拍 A4，右上角偏 6 像素（1920 宽的图上 0.3%）：反算出的焦距是常见值的
-    // 0.7 倍或 1.8 倍。以前常见值的一半到两倍都用，算出 0.48（又窄又长）或 0.82（又宽又扁）
     final typical = Perspective.focalLengthFromExif(
       Perspective.typicalEquivalentFocal,
       1920,
@@ -159,7 +148,6 @@ void main() {
       Offset(100, 100.0001),
     ];
     expect(_ratio(flat).isFinite, isTrue);
-    // 整张照片（手写提问、没找到纸时）：就是照片的宽高比
     const full = [
       Offset(0, 0),
       Offset(_width, 0),
@@ -170,7 +158,6 @@ void main() {
   });
 
   test('等效焦距换算像素焦距：按 4:3 画幅对角线', () {
-    // 华为 BZT3：等效 24 mm，1920 宽的照片约 1331 像素
     expect(Perspective.focalLengthFromExif(24, 1920), closeTo(1331, 1));
   });
 }

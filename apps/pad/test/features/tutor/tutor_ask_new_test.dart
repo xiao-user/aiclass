@@ -73,8 +73,6 @@ class _QuietTutor implements TutorRepository {
   }) async {}
 }
 
-/// 讲题页草稿纸里的「当新题问」（docs/product/features/tutor.md「当新题问」）：
-/// 把这张纸上的笔迹带去「手写提问」页，识别仍由学生在那里点；原来的讲题会话和草稿纸都不动。
 void main() {
   late FakeInkReader reader;
   late _QuietTutor tutor;
@@ -141,7 +139,6 @@ void main() {
     await h.settle(10);
   }
 
-  /// 在草稿纸上写下一笔（坐标是草稿纸的画布坐标）。
   Future<void> write(
     AppHarness h,
     String id,

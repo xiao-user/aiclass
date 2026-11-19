@@ -5,10 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'design_harness.dart';
 
-/// AI 的"正在做什么"一行：星光、扫光、逐字显示（03-design-system 3.3）。
 void main() {
-  /// 每个字此刻的不透明度（0～1）：从画出来的文字里读，不是从组件里读。
-  /// 逐字显示的字用 `foreground` 画笔（带模糊）或透明色，显现完了就是原来的样式。
   List<double> alphas(WidgetTester tester, {Finder? within}) {
     final paragraph = within == null
         ? find.byType(RichText)
@@ -33,7 +30,6 @@ void main() {
     return out;
   }
 
-  /// 每个字此刻的模糊程度（高斯模糊的标准差，0 是清楚的）。
   List<double> blurs(WidgetTester tester) {
     final rich = tester.widget<RichText>(find.byType(RichText).first);
     final out = <double>[];
@@ -42,7 +38,6 @@ void main() {
         final text = span.text;
         if (text != null) {
           final filter = span.style?.foreground?.maskFilter;
-          // MaskFilter 没有读取模糊程度的接口：有模糊就记 1，没有记 0
           for (final _ in text.characters) {
             out.add(filter == null ? 0 : 1);
           }
@@ -77,17 +72,14 @@ void main() {
       expect(plain(tester), '你好世界', reason: '字一个不少：排版从一开始就是定的');
       expect(alphas(tester), everyElement(0.0));
 
-      // 第一个字显现了一半，后面的还没开始（第二个字晚 30 ms）
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 44));
       final mid = alphas(tester);
       expect(mid[0], inExclusiveRange(0.0, 1.0));
       expect(mid[1], inExclusiveRange(0.0, mid[0]));
       expect(mid[3], 0.0);
-      // 正在显现的字带着模糊
       expect(blurs(tester).first, 1);
 
-      // 最后一个字（晚 90 ms）显现完 = 90 + 90 = 180 ms
       await tester.pump(const Duration(milliseconds: 150));
       expect(alphas(tester), everyElement(1.0));
       expect(blurs(tester), everyElement(0));
@@ -101,7 +93,6 @@ void main() {
       await tester.pumpWidget(reveal('一'));
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 45));
-      // 走到一半时间时，曲线值就是 revealCurve 在 0.5 处的值
       expect(
         alphas(tester).single,
         closeTo(AppMotion.revealCurve.transform(46 / 90), 0.02),
@@ -169,12 +160,10 @@ void main() {
     });
 
     testWidgets('一批字太多：间隔压紧，最长 1.2 秒显现完', (tester) async {
-      // 200 个字按 30 ms 一个要 6 秒；压紧以后 1.2 秒内（含最后一个字的 90 ms）全部显现
       await tester.pumpWidget(reveal(List.filled(200, '字').join()));
       await tester.pump();
       expect(alphas(tester).length, 200);
       await tester.pump(const Duration(milliseconds: 600));
-      // 中途确实是一个一个出来的：前面一半左右显现完了，最后一个还没开始
       final half = alphas(tester);
       expect(half.where((a) => a == 1.0).length, inInclusiveRange(60, 140));
       expect(half.last, 0.0);
@@ -193,13 +182,11 @@ void main() {
           },
         ),
       );
-      // 每 100 ms 又来 20 个字，持续 5 次
       for (var i = 0; i < 5; i++) {
         text += List.filled(20, '字').join();
         update(() {});
         await tester.pump(const Duration(milliseconds: 100));
       }
-      // 最后一批到达以后最多 1.2 秒就全部显现
       await tester.pump(const Duration(milliseconds: 1200));
       expect(alphas(tester), everyElement(1.0));
     });
@@ -264,7 +251,6 @@ void main() {
       expect(tester.widget<Opacity>(opacity).opacity, 0.0);
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 200));
-      // 显现完以后和原来一样，不再套 Opacity
       expect(
         find.ancestor(
           of: find.byKey(const Key('formula')),
@@ -353,7 +339,6 @@ void main() {
         return (bytes!, boundary.size);
       });
       final (bytes, size) = data!;
-      // 找一个不透明的像素：是红色（底色），不是绿色（文字自己的色）
       var red = 0, green = 0;
       for (var i = 0; i < bytes.lengthInBytes; i += 4) {
         if (bytes.getUint8(i + 3) < 200) continue;

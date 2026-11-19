@@ -2,12 +2,9 @@ import 'package:math_expressions/math_expressions.dart';
 
 import '../../domain/tutor_protocol.dart';
 
-/// 模拟服务判断学生作答是否正确。正式环境由网关用题库答案和计算工具判断。
 sealed class AnswerSpec {
   const AnswerSpec();
 
-  /// 脚本中的写法：`{"choice": "b"}`、`{"number": 96, "tolerance": 0.01}`、
-  /// `{"text": ["进价"]}`、`{"any": true}`。
   factory AnswerSpec.fromJson(Map<String, dynamic> json) {
     if (json.containsKey('choice')) {
       return ChoiceAnswer({(json['choice'] as String).toLowerCase()});
@@ -30,7 +27,6 @@ sealed class AnswerSpec {
     return const AnyAnswer();
   }
 
-  /// 这条输入能不能拿来判断（例如期望数字，学生却输入了一句话）。
   bool canEvaluate(StudentInput input);
 
   bool matches(StudentInput input);
@@ -97,7 +93,6 @@ final class TextAnswer extends AnswerSpec {
   }
 }
 
-/// 任何非空回答都算完成（例如"用自己的话说说题意"）。
 final class AnyAnswer extends AnswerSpec {
   const AnyAnswer();
 
@@ -113,7 +108,6 @@ final class AnyAnswer extends AnswerSpec {
   };
 }
 
-/// 数值或经校验的四则计算；等式链每段都必须一致。
 double? parseStudentNumber(String raw) => _numericAttempt(raw).value;
 
 ({bool recognized, double? value}) _numericAttempt(String raw) {
@@ -158,7 +152,6 @@ double? _scalarNumber(String raw) {
 String _normalize(String raw) {
   final buffer = StringBuffer();
   for (final rune in raw.trim().runes) {
-    // 全角 ASCII（！到～）转半角
     if (rune >= 0xFF01 && rune <= 0xFF5E) {
       buffer.writeCharCode(rune - 0xFEE0);
     } else if (rune == 0x2212 || rune == 0x2014) {

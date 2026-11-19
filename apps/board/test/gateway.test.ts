@@ -1,5 +1,3 @@
-// 大屏端调网关：地址只认 http(s)、令牌放请求头、网关的错误变成给老师看的话、形状不对的条目丢掉；
-// 题库题 + 答案键 → 发题草稿（没印证的答案当"未确认"，题型和答案对不上的不发）。
 import { describe, expect, it } from 'vitest';
 import { draftFromBank, prepareBankItems } from '../src/main/gateway/bank';
 import { GatewayClient, normalizeGatewayUrl, type BankKey, type BankProblem } from '../src/main/gateway/client';

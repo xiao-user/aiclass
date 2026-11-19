@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../app_colors.dart';
 import '../tokens.dart';
 
-/// 手写提问的静态色雾：顶部粉紫、左侧粉橙，向下淡入浅灰。
 class HandwritingBackground extends StatelessWidget {
   const HandwritingBackground({super.key});
 

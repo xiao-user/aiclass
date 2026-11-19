@@ -68,8 +68,6 @@ class AskReply:
             events.extend(self.block(raw))
         return events
 
-    # ------------------------------------------------------------ 边生成边下发的文字块
-
     def open_text(self) -> tuple[str, list[TutorEvent]]:
         block_id = self.agent.next_block_id(self.turn_id)
         events = self.start()
@@ -83,8 +81,6 @@ class AskReply:
         built = TUTOR_BLOCK.validate_python({"id": block_id, "type": "text", "markdown": text})
         self.blocks.append(built)
         return [BlockCompleted(turn_id=self.turn_id, block=built)]
-
-    # ------------------------------------------------------------ 结束
 
     def complete(self) -> list[TutorEvent]:
         agent = self.agent

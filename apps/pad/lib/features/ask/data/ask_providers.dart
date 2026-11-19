@@ -23,10 +23,6 @@ final askRepositoryProvider = Provider<AskRepository>((ref) {
   };
 });
 
-/// 开始答疑时带给网关的学情快照（ai-protocol.md 4.12）：有作答证据的章、错题概要。
-///
-/// 一个会话里取一次、冻结；只有知识点编号和数，没有题目文字、作答原文、个人信息。
-/// 学情读不出来时退回只有年级和教材的快照，不阻止学生提问。
 final askContextProvider = FutureProvider<AskContext>((ref) async {
   final profile = ref.read(currentProfileProvider);
   final base = AskContext(
@@ -75,7 +71,6 @@ final askContextProvider = FutureProvider<AskContext>((ref) async {
   }
 });
 
-/// 协议里的状态写成 snake_case，和图谱上的颜色一一对应（04 第 4 节）。
 String _statusName(KpStatus status) => switch (status) {
   KpStatus.notStarted => 'not_started',
   KpStatus.learning => 'learning',

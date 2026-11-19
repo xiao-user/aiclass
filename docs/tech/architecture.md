@@ -269,7 +269,7 @@ design_system/
 
 - forui、`material_ui`、`cupertino_ui` **只在 `design_system/` 里引入**（`app/app.dart` 创建 `MaterialApp`，是唯一例外）；页面只引入 `package:flutter/widgets.dart` 和 `design_system.dart`：页面骨架 `AppScaffold`、按钮 `AppButton` / `AppIconButton`、弹窗 `showAppConfirm` / `showAppDialog` / `showAppSheet`、提示条 `showAppToast`、列表行 `AppListTile`、输入框 `AppTextField`、图标 `AppIcons`
 - 底层库升级时只改 `design_system/`：forui 锁定版本，升级清单见 [03-design-system.md](../product/03-design-system.md) 第 8.5 节
-- 页面里不写 `Colors.xxx`、`Color(0x…)`、`Curves.xxx`、`fontSize`、圆角和间距的数字；颜色传 `AppTone`，动画用 `AppMotion`
+- 颜色使用 `AppTone`，动画使用 `AppMotion`，间距和圆角优先复用现有令牌。
 - 这些规则由 `test/design_system/design_rules_test.dart` 检查（`design_system/` 自身、示例照片合成等少数文件有豁免，清单写在测试里）
 - 页面过渡在 `app_theme.dart` 的 `pageTransitionsTheme` 中统一配置（iOS 保留系统滑动返回）
 - `app.dart` 的 `MaterialApp.builder` 里依次是：字号缩放（`MediaQuery`）→ `AppDesignScope`（forui 主题、提示条宿主）→ 暖色护眼叠加层、护眼浮层
@@ -299,7 +299,7 @@ design_system/
 | `test/design_system/app_dialog_test.dart` | 确认弹窗返回值、危险确认、自定义弹窗、进入动画与减少动态效果、提示条、页面跳转后仍能提示、底部面板、菜单 |
 | `test/design_system/milestone_test.dart` | 里程碑徽章入场与静止、进度条平滑填充、掌握度分段与语义、统计块、主操作卡按压、空状态与错误状态 |
 | `test/design_system/components_test.dart` | 卡片、标签、提示块与横幅、操作栏（宽窗 / 窄窗）、底部面板、处理中遮罩、头像、PIN 盘 |
-| `test/design_system/design_rules_test.dart` | 页面代码不绕过设计系统（不引入 Material / forui、原生按钮、弹窗、原始颜色 / 曲线 / 字号 / 圆角 / 间距），并验证规则本身抓得到违规、不误报；枢纽页组件、图谱、坞的外壳里不出现离屏层 / 模糊 / 自己跑的循环动画（性能规则） |
+| `test/design_system/design_rules_test.dart` | 组件依赖、主题、反馈、无障碍动效设置及关键路径性能 |
 | `test/design_system/perf_test.dart`、`hub_graph_stars_test.dart`、`hub_graph_orb_test.dart`、`hub_edge_fade_test.dart`、`hub_panel_shadow_test.dart`、`test/app/perf_host_test.dart`、`test/features/graph/graph_perf_test.dart` | 性能档位与环境时钟、按档位降帧 / 停、选中反馈演有限圈数、遮罩层数、投影、平移时不重画、全目录只建看得见的节点、盖住的页不重建（见 [performance.md](performance.md) 第 4 节） |
 | `test/features/tutor/session_encouragement_test.dart` | 讲题结束的鼓励语分类，以及文案不夸聪明、不评判 |
 | `test/app_text_scale_test.dart` | "特大"字号（1.3 倍）下，compact / medium / large 与安卓平板两种横屏（1176 × 706、1000 × 600）共 5 种窗口里，**路由表中的每个页面**都不溢出、也没被守卫跳走；页面清单自动遍历路由表，新页面无需登记（带路径参数的补一行造地址的方法，打不开的写明原因）；引导页另测 |

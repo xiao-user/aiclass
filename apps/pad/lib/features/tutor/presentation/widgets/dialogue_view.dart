@@ -9,7 +9,6 @@ import '../../domain/tutor_session.dart';
 import 'block_views.dart';
 import 'tutor_thinking_trace.dart';
 
-/// 对话区。新内容到达时自动滚到底部；学生手动往上翻时停止跟随，并出现「回到最新」。
 class DialogueView extends StatefulWidget {
   const DialogueView({
     super.key,
@@ -28,14 +27,10 @@ class DialogueView extends StatefulWidget {
   final List<TutorActivity> activities;
   final bool responding;
 
-  /// 列表最前面的一项（拍题讲题页的识别结果卡）：跟着对话一起滚，不是一轮对话。
   final Widget? header;
 
-  /// 状态行之后的可选末项，随对话滚动。
   final Widget? trailing;
 
-  /// 列表底部留多少空。左下角有悬浮的草稿纸按钮盖在对话区上面时（竖屏 / 窄窗），
-  /// 要传 [AppSizes.fabClearance]，最后一条消息才不会被它盖住。
   final double bottomPadding;
   final EdgeInsetsGeometry? padding;
 
@@ -47,17 +42,14 @@ class _DialogueViewState extends State<DialogueView> {
   final _scroll = ScrollController();
   bool _follow = true;
 
-  /// 已经出现过的轮次：恢复会话时一进来就有的，不做入场动画。
   final _seen = <String>{};
 
-  /// 刚到的、还没画出来的轮次：画出来的那一次做入场动画，之后（往回滚动再看到它）不重播。
   final _arriving = <String>{};
 
   @override
   void initState() {
     super.initState();
     _seen.addAll(widget.turns.map((turn) => turn.id));
-    // 恢复会话时直接停在最新一轮，而不是从第一条开始
     _jumpToLatest(animate: false);
   }
 
@@ -109,8 +101,6 @@ class _DialogueViewState extends State<DialogueView> {
     return false;
   }
 
-  /// 学生这次作答的对错：紧跟着的老师那一轮里的 [VerdictBlock]（程序判出、能断言才有；
-  /// 没核验的不发，这里就没有标记）。
   AnswerVerdict? _verdictAfter(int at) {
     if (at + 1 >= widget.turns.length) return null;
     final next = widget.turns[at + 1];
@@ -184,10 +174,7 @@ class _DialogueViewState extends State<DialogueView> {
                 return _StatusLine(text: status!);
               }
               final turn = widget.turns[at];
-              // 新来的 AI 回复从下方升起，学生发出的话弹出来；已有的内容直接显示
               final arriving = _arriving.contains(turn.id);
-              // AI 的回合可能先到、内容后到（答疑就是：回合建出来时还没有块）。
-              // 入场动画等真的有内容的那一次再播；逐字显现按 arriving 从头开到尾。
               final animate =
                   arriving &&
                   (turn.role == TurnRole.student ||
@@ -205,7 +192,6 @@ class _DialogueViewState extends State<DialogueView> {
                         child: _StudentBubble(
                           turn: turn,
                           verdict: _verdictAfter(at),
-                          // 判定是刚到的才弹出来；恢复会话、往回翻看时直接显示
                           playVerdict:
                               at + 1 < widget.turns.length &&
                               _arriving.contains(widget.turns[at + 1].id),
@@ -243,7 +229,6 @@ class _TutorReply extends StatefulWidget {
 
   final TutorTurn turn;
 
-  /// 这一轮是刚到的（第一次建出来时对话区正开着）。
   final bool arriving;
 
   @override
@@ -251,15 +236,11 @@ class _TutorReply extends StatefulWidget {
 }
 
 class _TutorReplyState extends State<_TutorReply> {
-  /// 第一次构建时定下来：刚到的这一轮从头到尾都逐字显现（流式的尾巴要接着播）；
-  /// 恢复会话、往回翻看时重新建出来的不播（docs/product/features/tutor.md「AI 回复的文字逐字显示」）。
   late final bool _reveal;
 
   @override
   void initState() {
     super.initState();
-    // 必须在 initState 里定下来：late final 的初始化是第一次读取时才求值，
-    // 而这一轮可能先以空内容建出来（答疑的回合先到、块后到），那时 arriving 已经翻成 false 了。
     _reveal = widget.arriving;
   }
 
@@ -310,7 +291,6 @@ class _StudentBubble extends StatelessWidget {
 
   final TutorTurn turn;
 
-  /// 这次作答的对错（程序判出、能断言才有），画在气泡左边，像老师在作业边上打的勾。
   final AnswerVerdict? verdict;
   final bool playVerdict;
 
@@ -361,7 +341,6 @@ class _StudentBubble extends StatelessWidget {
   }
 }
 
-/// 对错标记：和练习里的「答对了 / 还差一点」同一套图标和语气（答错是珊瑚橙，不是红色）。
 class _VerdictMark extends StatelessWidget {
   const _VerdictMark({required this.verdict});
 

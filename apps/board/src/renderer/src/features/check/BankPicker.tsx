@@ -1,6 +1,8 @@
-// 从题库选题（课前备好的题，F 第 7.1 节）：选年级和知识点 → 翻选择题或填空题 → 勾几道 → 主进程取题、答案键和配图，
-// 变成发题草稿交回出题界面。界面不联网，都经 window.board.bank 让主进程去问网关。
-import { Button, Checkbox } from '@heroui/react';
+import { Button } from '@/components/ui/button';
+import { Field, FieldLabel, FieldGroup } from '@/components/ui/field';
+import { Checkbox } from '@/components/ui/checkbox';
+import { MathText } from '../../design/MathText';
+
 import { useEffect, useState } from 'react';
 import type { ItemDraftInput } from '../../../../shared/commands';
 import type { BankListItem } from '../../../../shared/ipc-contract';
@@ -10,9 +12,9 @@ import { GRADES, KNOWLEDGE_POINTS } from '../../data/knowledge-points';
 import { strings } from '../../strings';
 
 const PAGE = 20;
+const BANK_UNAVAILABLE = '题库暂时无法读取，请重试';
 
 export function BankPicker(props: {
-  /** 最多还能放几道（随堂练一组最多 8 道）。 */
   readonly room: number;
   readonly onPick: (drafts: readonly ItemDraftInput[]) => void;
   readonly onClose: () => void;
@@ -21,6 +23,7 @@ export function BankPicker(props: {
   const [kp, setKp] = useState<string | null>(null);
   const [type, setType] = useState<'choice' | 'fill'>('choice');
   const [offset, setOffset] = useState(0);
+  const [retry, setRetry] = useState(0);
   const [page, setPage] = useState<{ total: number; problems: readonly BankListItem[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<readonly string[]>([]);
@@ -29,20 +32,28 @@ export function BankPicker(props: {
   useEffect(() => {
     if (kp === null) return undefined;
     let live = true;
-    void board.bank({ q: 'list', kp, type, offset }).then((answer) => {
-      if (!live) return;
-      if (answer.ok && answer.q === 'list') {
-        setPage({ total: answer.total, problems: answer.problems });
-        setError(null);
-      } else {
+    void board.bank({ q: 'list', kp, type, offset }).then(
+      (answer) => {
+        if (!live) return;
+        if (answer.ok && answer.q === 'list') {
+          setPage({ total: answer.total, problems: answer.problems });
+          setError(null);
+        } else {
+          setPage(null);
+          setError(answer.ok ? BANK_UNAVAILABLE : answer.error);
+        }
+      },
+      (error: unknown) => {
+        if (!live) return;
+        console.error('[bank list]', error);
         setPage(null);
-        setError(answer.ok ? null : answer.error);
-      }
-    });
+        setError(BANK_UNAVAILABLE);
+      },
+    );
     return () => {
       live = false;
     };
-  }, [kp, type, offset]);
+  }, [kp, type, offset, retry]);
 
   const toggle = (id: string) =>
     setChosen(
@@ -50,20 +61,74 @@ export function BankPicker(props: {
     );
 
   const add = async () => {
+    if (busy) return;
     setBusy(true);
-    const answer = await board.bank({ q: 'prepare', ids: chosen });
-    setBusy(false);
-    if (!answer.ok) {
-      toast(answer.error);
-      return;
+    const drafts: ItemDraftInput[] = [];
+    let failed = 0;
+    try {
+      for (let index = 0; index < chosen.length; index += 8) {
+        const answer = await board.bank({ q: 'prepare', ids: chosen.slice(index, index + 8) });
+        if (!answer.ok) {
+          toast(answer.error);
+          return;
+        }
+        if (answer.q !== 'prepare') return;
+        failed += answer.failed.length;
+        drafts.push(...answer.drafts);
+      }
+      if (failed) toast(strings.bankFailed(failed));
+      if (drafts.length) props.onPick(drafts);
+    } catch (error) {
+      console.error('[bank prepare]', error);
+      toast(BANK_UNAVAILABLE);
+    } finally {
+      setBusy(false);
     }
-    if (answer.q !== 'prepare') return;
-    if (answer.failed.length > 0) toast(strings.bankFailed(answer.failed.length));
-    if (answer.drafts.length > 0) props.onPick(answer.drafts);
   };
 
   return (
-    <Sheet title={strings.bankPick} onClose={props.onClose}>
+    <Sheet
+      title={strings.bankPick}
+      onClose={props.onClose}
+      className="bank-picker dialog-surface"
+      footer={
+        <>
+          <nav className="bank-pagination" aria-label="题目分页">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setOffset(Math.max(0, offset - PAGE));
+                setPage(null);
+                setError(null);
+              }}
+              disabled={busy || offset === 0}
+            >
+              {strings.bankPrev}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setOffset(offset + PAGE);
+                setPage(null);
+                setError(null);
+              }}
+              disabled={busy || page === null || offset + PAGE >= page.total}
+            >
+              {strings.bankNext}
+            </Button>
+          </nav>
+
+          <div className="dialog-actions bank-actions">
+            <Button variant="secondary" onClick={props.onClose} disabled={busy}>
+              关闭
+            </Button>
+            <Button variant="default" onClick={() => void add()} disabled={chosen.length === 0 || busy}>
+              {strings.bankAdd(chosen.length)}
+            </Button>
+          </div>
+        </>
+      }
+    >
       <Segmented
         label={strings.kp}
         value={grade}
@@ -71,7 +136,9 @@ export function BankPicker(props: {
         onChange={(next) => {
           setGrade(next);
           setKp(null);
+          setOffset(0);
           setPage(null);
+          setError(null);
         }}
       />
       <Segmented
@@ -86,6 +153,7 @@ export function BankPicker(props: {
           setKp(next);
           setOffset(0);
           setPage(null);
+          setError(null);
         }}
       />
       {kp !== null && (
@@ -100,59 +168,60 @@ export function BankPicker(props: {
             setType(next);
             setOffset(0);
             setPage(null);
+            setError(null);
           }}
         />
       )}
-      {error !== null && <div className="muted">{error}</div>}
+      {error !== null && (
+        <div className="row wrap">
+          <span className="muted" role="status">
+            {error}
+          </span>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setError(null);
+              setRetry((attempt) => attempt + 1);
+            }}
+          >
+            重试
+          </Button>
+        </div>
+      )}
       {kp !== null && page === null && error === null && <div className="muted">{strings.bankLoading}</div>}
       {page !== null && page.problems.length === 0 && <div className="muted">{strings.bankEmpty}</div>}
       {page !== null && page.problems.length > 0 && (
-        <div className="col bank-list">
+        <FieldGroup className="bank-list">
           {page.problems.map((problem) => (
-            <Checkbox
-              key={problem.id}
-              className="bank-row"
-              isSelected={chosen.includes(problem.id)}
-              isDisabled={!chosen.includes(problem.id) && chosen.length >= props.room}
-              onChange={() => toggle(problem.id)}
-            >
-              <Checkbox.Content className="w-full">
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                <span className="grow">{problem.stem}</span>
-                {problem.figures > 0 && <span className="muted">{strings.bankFigures(problem.figures)}</span>}
-              </Checkbox.Content>
-            </Checkbox>
+            <Field key={problem.id} className="bank-row" orientation="horizontal">
+              <Checkbox
+                id={`bank-${problem.id}`}
+                checked={chosen.includes(problem.id)}
+                disabled={!chosen.includes(problem.id) && chosen.length >= props.room}
+                onCheckedChange={() => toggle(problem.id)}
+                aria-label={problem.stem}
+              />
+              <FieldLabel htmlFor={`bank-${problem.id}`} className="bank-row-content">
+                <span className="grow">
+                  <MathText text={problem.stem} />
+                  {(problem.options?.length ?? 0) > 0 && (
+                    <span className="bank-options">
+                      {problem.options!.map((option) => (
+                        <span key={option.key}>
+                          {option.key.toUpperCase()}. <MathText text={option.text} />
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </span>
+                {problem.figures > 0 && (
+                  <span className="muted bank-figure-count">{strings.bankFigures(problem.figures)}</span>
+                )}
+              </FieldLabel>
+            </Field>
           ))}
-        </div>
+        </FieldGroup>
       )}
-      <div className="row">
-        <Button
-          isDisabled={offset === 0}
-          onPress={() => {
-            setOffset(Math.max(0, offset - PAGE));
-            setPage(null);
-          }}
-          variant="tertiary"
-        >
-          {strings.bankPrev}
-        </Button>
-        <Button
-          isDisabled={page === null || offset + PAGE >= page.total}
-          onPress={() => {
-            setOffset(offset + PAGE);
-            setPage(null);
-          }}
-          variant="tertiary"
-        >
-          {strings.bankNext}
-        </Button>
-        <span className="grow" />
-        <Button variant="primary" isDisabled={chosen.length === 0 || busy} onPress={() => void add()}>
-          {strings.bankAdd(chosen.length)}
-        </Button>
-      </div>
     </Sheet>
   );
 }

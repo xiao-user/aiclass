@@ -2,7 +2,6 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../learning/learning.dart';
 
 extension GraphLabels on AppLocalizations {
-  /// 这个知识点为什么是现在的状态，一句人话。[nameOf] 把知识点编号变成名字。
   String kpWhy(KpExplanation why, String Function(String id) nameOf) {
     final weak = why.weakPrerequisite;
     final percent = why.weakPrerequisitePercent;
@@ -30,7 +29,6 @@ extension GraphLabels on AppLocalizations {
     };
   }
 
-  /// 读屏用的节点说明："二次函数，学习中，掌握度 62%"。
   String graphNodeSemantics(String name, KpStatus status, double? mastery) =>
       mastery == null
       ? graphNodeLabelNew(name, kpStatusLabel(status))

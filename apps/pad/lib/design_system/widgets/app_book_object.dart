@@ -6,10 +6,6 @@ import '../tokens/book.dart';
 import '../tokens/palette.dart';
 import '../tokens/shapes.dart';
 
-/// 实体书绘制：相机/厚度由纯几何提供，封面保留独立静态缓存。
-///
-/// 按压是这一本自己的弹簧（和按钮的 PressDepth 同一条 [AppSprings.snappy]）：
-/// 按下去陷、松手弹回；父级只告诉"现在是不是按着"，不必每帧重建整排书。
 class AppBookObject extends StatefulWidget {
   const AppBookObject({
     super.key,
@@ -36,7 +32,6 @@ class AppBookObject extends StatefulWidget {
 
 class _AppBookObjectState extends State<AppBookObject>
     with SingleTickerProviderStateMixin {
-  /// 0 = 没按，1 = 按到底；弹簧回弹时会略过头。
   late final AnimationController _press = AnimationController.unbounded(
     vsync: this,
     value: widget.pressed ? 1 : 0,
@@ -84,7 +79,6 @@ class _AppBookObjectState extends State<AppBookObject>
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
             excludeFromSemantics: true,
-            // 正面的手势仍由内部系统控件处理，这里补齐实体侧面的命中。
             onTapUp: widget.onOpen == null
                 ? null
                 : (details) {
@@ -96,7 +90,6 @@ class _AppBookObjectState extends State<AppBookObject>
               painter: _BookObjectPainter(widget.color, geometry),
               child: Transform(
                 transform: geometry.transform,
-                // ClipRSuperellipse 只检查外接矩形；路径裁剪同时约束真实命中。
                 child: ClipPath(clipper: const _BookClipper(), child: child),
               ),
             ),
@@ -126,7 +119,6 @@ class _BookObjectPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final selected = geometry.selection;
     final ground = _path(geometry.shadowOutline);
-    // 单层投影：几何按选中程度缩小轮廓，再向右下偏移。
     final offset = Offset(
       AppBookMetrics.restingShadowOffsetX +
           (AppBookMetrics.selectedShadowOffsetX -

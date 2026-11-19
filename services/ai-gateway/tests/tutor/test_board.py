@@ -38,9 +38,6 @@ def beat(say="先看已知条件。", *acts):
     return {"say": say, "acts": list(acts)}
 
 
-# ---------------------------------------------------------------- 结构：动作不合格只丢动作
-
-
 def test_a_beat_with_cards_and_lines_goes_onto_the_board():
     board = Board()
     result = board.admit(
@@ -160,9 +157,6 @@ def test_a_new_card_starts_a_fresh_line_count():
     assert board.lines["b0"] == 1
 
 
-# ---------------------------------------------------------------- 整拍：话本身不合格就丢
-
-
 @pytest.mark.parametrize("raw", [None, "字符串", [], {"acts": []}, {"say": "  "}, {"say": 3}])
 def test_things_that_are_not_a_beat_are_dropped(raw):
     assert Board().admit(raw).beat is None
@@ -220,9 +214,6 @@ def test_moderation_applies_to_words_titles_and_lines():
     assert board.admit(beat("a", card(), write("l1", "1+1=2"))).beat is not None
 
 
-# ---------------------------------------------------------------- 数字：纯数字的连等式必须相等
-
-
 @pytest.mark.parametrize(
     "text",
     [
@@ -231,8 +222,8 @@ def test_moderation_applies_to_words_titles_and_lines():
         "\\frac{1}{2} + \\frac{1}{3} = \\frac{5}{6}",
         "1 + 1 = 2 = 4 \\div 2",
         "20\\% = 0.2",
-        "\\frac{1}{3} = 0.33",  # 四舍五入
-        "\\frac{2}{3} = 0.66",  # 截断也认
+        "\\frac{1}{3} = 0.33",
+        "\\frac{2}{3} = 0.66",
         "|-5| = 5",
         "2^3 = 8",
         "(-3) \\times (-4) = 12",
@@ -261,15 +252,15 @@ def test_false_numeric_equalities_are_found(text):
 @pytest.mark.parametrize(
     "text",
     [
-        "0.8x = 128",  # 有未知数
+        "0.8x = 128",
         "x = 128 \\div 0.8",
-        "80 \\times 0.8 = 64\\text{元}",  # 带单位
-        "\\frac{1}{3} \\approx 0.33",  # 约等于
+        "80 \\times 0.8 = 64\\text{元}",
+        "\\frac{1}{3} \\approx 0.33",
         "3 < 5",
         "3 \\neq 5",
         "标价是 160 元",
         "把 $x=160$ 代入",
-        "S = \\frac{1}{2} \\times 4 \\times 5 = 10",  # S 是字母
+        "S = \\frac{1}{2} \\times 4 \\times 5 = 10",
         "1 +",
         "= 5",
         "",
@@ -284,9 +275,6 @@ def test_a_wrong_equality_in_a_formula_line_or_in_the_words_drops_the_beat():
     assert Board().admit(beat("算出来 $80 \\times 0.8 = 62$。")).beat is None
     assert Board().admit(beat("a", card(), write("l1", "80 \\times 0.8 = 62", "text"))).beat is None
     assert Board().admit(beat("a", card(), write("l1", "80 \\times 0.8 = 64"))).beat is not None
-
-
-# ---------------------------------------------------------------- 结论：和核验过的答案一致
 
 
 def test_a_conclusion_card_that_states_another_number_is_dropped():
@@ -361,8 +349,6 @@ def test_conclusions_written_as_roots_are_not_compared():
     assert board.admit(beat("所以答案是 $\\sqrt{2}$。", card("c9", "result"))).beat is not None
 
 
-# ---------------------------------------------------------------- 题目上的标注（mark）
-
 DISCOUNT_QUOTES = ProblemQuotes(
     Problem.model_validate(
         {
@@ -414,8 +400,8 @@ def test_a_mark_that_is_not_in_the_problem_once_is_dropped_but_the_beat_stays():
         beat(
             "先看标价。",
             card(),
-            {"do": "mark", "quote": "标价"},  # 出现了两次
-            {"do": "mark", "quote": "进价为 90 元"},  # 题目里没有
+            {"do": "mark", "quote": "标价"},
+            {"do": "mark", "quote": "进价为 90 元"},
         )
     )
     assert [a["do"] for a in result.beat["acts"]] == ["card"]
@@ -432,7 +418,6 @@ def test_a_mark_without_a_problem_or_a_quote_is_dropped():
 
 
 def test_a_marked_quote_is_not_checked_as_a_conclusion():
-    # 结论卡里标出题目里的 80，不拿它去和核验过的答案（100）比
     board = Board(verified=Verified(numbers=(100.0,)), quotes=DISCOUNT_QUOTES)
     result = board.admit(
         beat(

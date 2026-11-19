@@ -32,12 +32,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:native_ink/native_ink.dart';
 import 'package:sembast/sembast.dart';
 
-/// Real platform view + real window snapshot. Strokes are seeded test data,
-/// not evidence of physical Pencil/stylus or palm-rejection performance.
-/// Optional live run: --dart-define=CIRCLE_LIVE_GATEWAY=http://127.0.0.1:8788
 const gateway = String.fromEnvironment('CIRCLE_LIVE_GATEWAY');
 
-/// Deterministic wrap-up while the real iOS text input is focused.
 class _KeyboardAsk extends MockAskRepository {
   final finish = Completer<void>();
   int calls = 0;
@@ -221,7 +217,6 @@ void main() {
         for (final p in points) ...[p.dx, p.dy, .5],
       ]),
     );
-    // Handwritten x + 3. These are input coordinates for PencilKit / Jetpack Ink.
     await ink.setStrokes([
       stroke('x1', [const Offset(60, 75), const Offset(110, 125)]),
       stroke('x2', [const Offset(110, 75), const Offset(60, 125)]),
@@ -387,7 +382,6 @@ void main() {
       debugPrint('CIRCLE_QA response=$visible');
     }
     expect(await AppDatabase.practiceRecords.count(db.db), beforeRecords);
-    // These logs contain only synthetic learning content and timings.
     debugPrint(
       'CIRCLE_QA captureMs=$captureMs redBefore=$beforeRed redAfter=$afterRed readMs=${reader.elapsed?.inMilliseconds} text=${reader.transcription} output=${output.path}',
     );

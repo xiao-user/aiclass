@@ -2,8 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import 'spring.dart';
 
-/// 弹出：从 [from] 的大小弹簧式放大到 1（可以冲过头再回落），同时淡入。
-/// 用于徽章、对勾、结果数字。
 class PopIn extends StatelessWidget {
   const PopIn({
     super.key,
@@ -19,7 +17,6 @@ class PopIn extends StatelessWidget {
   final double from;
   final AppSpring? spring;
 
-  /// false 时直接显示，不做动画（恢复出来的内容不该重播）。只在第一次构建时看这个值。
   final bool play;
 
   @override
@@ -44,7 +41,6 @@ class PopIn extends StatelessWidget {
   }
 }
 
-/// 错开入场：每个元素晚 [AppStagger.step] × [index] 开始，从下方升起并淡入。
 class StaggerIn extends StatelessWidget {
   const StaggerIn({
     super.key,
@@ -57,10 +53,8 @@ class StaggerIn extends StatelessWidget {
   final Widget child;
   final int index;
 
-  /// false 时直接显示，不做动画（恢复出来的内容不该重播）。只在第一次构建时看这个值。
   final bool play;
 
-  /// 起始时往下偏移多少（dp），这是动效幅度，不是布局间距。
   final double rise;
 
   @override
@@ -88,16 +82,12 @@ class StaggerIn extends StatelessWidget {
   }
 }
 
-/// 错开入场的节奏。
 abstract final class AppStagger {
   static const Duration step = Duration(milliseconds: 40);
 
-  /// 列表再长，最晚的一项也不会等超过这么多档。
   static const int maxSteps = 8;
 }
 
-/// 等一小会儿再把 `ready` 变成 true（第一帧是 false，之后才开始动画）。
-/// "减少动态效果"时立刻就绪；`play` 为 false 时也立刻就绪，并且 `playing` 是 false（不做动画）。
 class _Delayed extends StatefulWidget {
   const _Delayed({
     required this.delay,
@@ -117,7 +107,6 @@ class _DelayedState extends State<_Delayed> {
   bool _ready = false;
   bool _started = false;
 
-  /// 第一次构建时定下来：之后 `play` 再变也不改，免得动画做到一半被打断。
   bool _playing = true;
 
   @override

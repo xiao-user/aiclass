@@ -17,8 +17,6 @@ import 'package:image/image.dart' as img;
 
 import '../../helpers.dart';
 
-/// 拍题流程（capture.md）：相机、相册按整页处理，拍完直接矫正、识别，不再有确认边框的步骤；
-/// 手写、示例题目是单题；只有「按单题重新框」会回到框题页。
 void main() {
   late Directory documents;
   late ProviderContainer container;
@@ -27,7 +25,6 @@ void main() {
 
   CaptureFlowState state() => container.read(captureFlowProvider);
 
-  /// 识别在后台进行（`begin` 返回时它才刚开始）：等它出结果。
   Future<void> until(bool Function() done) async {
     final deadline = DateTime.now().add(const Duration(seconds: 30));
     while (!done()) {
@@ -60,14 +57,12 @@ void main() {
 
   test('整页：自动找边、矫正以后直接开始识别 → 识别出多道题', () async {
     expect(await flow.begin(photo, CaptureSource.camera), isTrue);
-    // begin 返回时矫正好了，识别在后台进行：拍题讲题页一打开就有整页可以显示
     expect(state().mode, CaptureMode.page);
     expect(state().processed, isNotNull);
     expect(state().pageBytes, isNotNull);
     expect(state().displayPageBytes, same(state().processed!.displayBytes));
     expect(state().displayPageBytes, isNot(same(state().pageBytes)));
     expect(state().pageSize, isNotNull);
-    // 自动找到的是接近纸张的真实四角（按宽高归一化）
     expect(
       (state().quad!.topLeft - const Offset(0.16, 0.08)).distance,
       lessThan(0.03),
@@ -78,12 +73,10 @@ void main() {
     expect(state().recognized.every((r) => r.region != null), isTrue);
     expect(state().error, isNull);
     expect(state().displayPageBytes, same(state().processed!.displayBytes));
-    // 整页模式先不保存图片：学生选了哪道题才裁哪道
     expect(state().problems.every((p) => p.imagePath == null), isTrue);
   });
 
   group('网关矫正图的显示滤镜', () {
-    // 网关换成竖版，尺寸与设备端上传图不同；题目区域包含红色图形。
     final colored = img.Image(width: 360, height: 640)
       ..clear(img.ColorRgb8(225, 220, 200));
     img.fillRect(
@@ -176,7 +169,6 @@ void main() {
       final controller = local.read(captureFlowProvider.notifier);
       await controller.begin(photo, CaptureSource.camera);
       await pipeline.started.future;
-      // 已收到旧题目，但网关图仍在加滤镜；新照片是无需网关整页的单题。
       await controller.begin(photo, CaptureSource.sample);
       await until2(local, (s) => s.stage == CaptureStage.recognized);
       pipeline.gate.complete(page.bytes);
@@ -196,10 +188,8 @@ void main() {
     final saved = chosen!.problem.imagePath!;
     expect(File('${documents.path}/$saved').existsSync(), isTrue);
     expect(state().recognized[1].problem.imagePath, saved);
-    // 没选过的题不裁
     expect(state().recognized[0].problem.imagePath, isNull);
 
-    // 再选中同一道：不重新裁
     final again = await flow.choose(1);
     expect(again!.problem.imagePath, saved);
     expect(documents.listSync(recursive: true).whereType<File>(), hasLength(1));
@@ -214,7 +204,6 @@ void main() {
 
     flow.editStem(1, '改过的题干');
     expect(state().recognized[1].problem.stem, '改过的题干');
-    // 位置、题号、置信度跟着留着
     expect(state().recognized[1].region, before[1].region);
     expect(state().recognized[1].label, before[1].label);
     expect(state().recognized[0].problem.stem, before[0].problem.stem);
@@ -256,7 +245,6 @@ void main() {
     var current = flaky.read(captureFlowProvider);
     expect(current.error, isNotNull);
     expect(current.error!.retryable, isTrue);
-    // 失败了，整页还在（拍题讲题页左边还能看）
     expect(current.pageBytes, isNotNull);
 
     expect(await controller.recognize(), isTrue);
@@ -293,17 +281,14 @@ void main() {
     expect(state().stage, CaptureStage.ready);
     expect(state().quad, Quad.inset());
     expect(state().prepared, isNotNull);
-    // 框题页盖上来的过渡里，下面的拍题讲题页不能闪成空的
     expect(state().recognized, hasLength(3));
     expect(state().pageBytes, isNotNull);
 
-    // 框题页确认：矫正好以后重新识别，这次是一道题，原来的结果换掉
     expect(await flow.submitCrop(), isTrue);
     expect(state().recognized, isEmpty);
     await until(() => state().stage == CaptureStage.recognized);
     expect(state().mode, CaptureMode.single);
     expect(state().recognized, hasLength(1));
-    // 单题：上传的图就是这道题
     expect(state().page, isNull);
     expect(state().processed!.displayBytes, isNull);
     expect(state().displayPageBytes, same(state().processed!.bytes));
@@ -329,7 +314,6 @@ void main() {
     expect(slow.read(captureFlowProvider).stage, CaptureStage.recognizing);
     controller.recropAsSingle();
     await Future<void>.delayed(const Duration(milliseconds: 600));
-    // 整页的识别回来了，但已经不是这个流程的了
     final current = slow.read(captureFlowProvider);
     expect(current.stage, CaptureStage.ready);
     expect(current.mode, CaptureMode.single);
@@ -437,12 +421,10 @@ void main() {
     expect(state().mode, CaptureMode.single);
     expect(state().quad, Quad.inset(horizontal: 0, vertical: 0));
     expect(state().canRetake, isFalse);
-    // 示例、手写不查照片质量
     expect(state().poorQuality, isNull);
 
     await until(() => state().stage == CaptureStage.recognized);
     expect(state().recognized, hasLength(1));
-    // 单题：整页就是上传的图，没有框
     expect(state().page, isNull);
     expect(state().recognized.single.region, isNull);
   });
@@ -473,7 +455,6 @@ void main() {
     final controller = slow.read(captureFlowProvider.notifier);
 
     await controller.begin(photo, CaptureSource.camera);
-    // 第一张还在识别，又拍了一张单题的：整页的结果回来时要丢掉
     await controller.begin(photo, CaptureSource.sample);
     await until2(slow, (s) => s.stage == CaptureStage.recognized);
     final current = slow.read(captureFlowProvider);
@@ -502,7 +483,6 @@ void main() {
 
     test('没有给转几次（相册、减少动态效果）：矫正时按纸上的字判断', () async {
       await flow.begin(photo, CaptureSource.gallery);
-      // 夹具是一页端正的练习册：不转
       expect(state().processed!.turns, 0);
     });
 
@@ -515,7 +495,6 @@ void main() {
   });
 
   test('相机照片 EXIF 里的焦距记下来（相机页从取景帧算动画时用）；相册的照片、没有 EXIF 的照片不记', () async {
-    // 64×48 的灰图，EXIF 里写着等效 24 mm
     final exif = File('test/fixtures/exif_focal_24mm.jpg').readAsBytesSync();
     expect(container.read(cameraFocalProvider), isNull);
 
@@ -527,7 +506,6 @@ void main() {
     );
 
     await flow.begin(exif, CaptureSource.camera);
-    // 焦距 ÷ 照片长边：等效 24 mm 按 4:3 画幅对角线换算
     const ratio = 24 / 43.27 * 1.25;
     expect(container.read(cameraFocalProvider), closeTo(ratio, 1e-3));
 
@@ -546,7 +524,6 @@ void main() {
       Offset(0.82, 0.9),
       Offset(0.18, 0.88),
     );
-    // 照片里没有纸：一片灰
     final blank = img.encodeJpg(
       img.Image(width: 400, height: 300)..clear(img.ColorRgb8(120, 120, 120)),
     );
@@ -608,7 +585,6 @@ double _aspectRatioOf(List<int> jpeg) {
   return image.width / image.height;
 }
 
-/// 第一次调用（[onCall] 返回 true）网络出错，之后正常。
 class _FlakyRecognition
     with RecognitionEventsFromResult
     implements RecognitionRepository {
@@ -635,7 +611,6 @@ class _FlakyRecognition
   }
 }
 
-/// 什么题也没认出来。
 class _EmptyRecognition
     with RecognitionEventsFromResult
     implements RecognitionRepository {

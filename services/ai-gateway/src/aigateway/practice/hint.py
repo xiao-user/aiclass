@@ -59,7 +59,6 @@ class HintInput:
     answer_label: str
     analysis: str | None
     level: int
-    # 上一条漏了答案、要重写时，把原因告诉模型
     note: str = ""
 
 
@@ -85,10 +84,9 @@ HINT_SKILL = Skill[HintInput, HintResult](
     output=HintResult,
     temperature=0.4,
     max_tokens=800,
-    max_steps=2,  # 第一次输出不合格式时，再改一次
+    max_steps=2,
 )
 
-# 别的科目的题（按需出的选择题）：同一个技能，只把"数学老师"换成这一科的老师；数学的提示和以前一字不差
 _SUBJECT_HINT_SKILLS = {
     subject: replace(
         HINT_SKILL, instructions=INSTRUCTIONS.replace("初中数学老师", f"初中{name}老师")
@@ -102,7 +100,6 @@ def hint_skill(subject: Subject) -> Skill[HintInput, HintResult]:
     return _SUBJECT_HINT_SKILLS.get(subject, HINT_SKILL)
 
 
-# "选 B"、"答案是 C"、"应选 A" 这类把选项说破的写法
 _LETTER_ANSWER = re.compile(
     r"(?:应该选|应选|选择|选|答案|正确选项|正确答案|正确的是)\s*[是为:：]?\s*[A-Da-d](?![A-Za-z])"
 )
@@ -119,7 +116,6 @@ def leaks_answer(hint: str, entry: BankEntry) -> bool:
     if any(word in hint for word in _CLAIMS_ANSWER) or _LETTER_ANSWER.search(hint):
         return True
     if reference.kind == "choice":
-        # 选择题：把正确选项的内容原样写出来也算漏（数字选项在题目里本来就有，不查）
         key = reference.value.strip().lower()
         text = next((o.text for o in entry.problem.options if o.key.lower() == key), "")
         compact = _COMPACT.sub("", text)
@@ -127,7 +123,6 @@ def leaks_answer(hint: str, entry: BankEntry) -> bool:
     stem = entry.problem.stem
     ctx = GuardContext(
         protected=[ProtectedAnswer("final", (reference.value,))],
-        # 题干里的数不算漏；"x-10" 里的 10 要当成 10，不是 -10，所以把减号去掉的写法也放进去
         public_text=f"{stem} {stem.replace('-', ' ')}",
     )
     return _LEAK_GUARD.check(hint, ctx).action != "allow"
@@ -221,7 +216,7 @@ class HintService:
             return False
         today = self._today()
         for old in [k for k in self._used if k[1] != today]:
-            del self._used[old]  # 只留今天的计数，别让字典一直长
+            del self._used[old]
         if self._used[(client, today)] >= self._daily_cap:
             return True
         self._used[(client, today)] += 1
@@ -264,7 +259,7 @@ class HintService:
         except (TimeoutError, SkillError, ModelUnavailableError) as error:
             self._stats["errors"] += 1
             log.info("hint for %s fell back: %r", entry.problem.id, error)
-        except Exception:  # 提示出什么岔子都不能让学生看到报错：给通用提示
+        except Exception:
             self._stats["errors"] += 1
             log.exception("hint for %s failed", entry.problem.id)
         return None

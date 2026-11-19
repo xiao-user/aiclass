@@ -7,7 +7,6 @@ import '../app_tone.dart';
 import '../tokens.dart';
 import 'app_chip.dart';
 
-/// 题号条上的一个胶囊。
 class QuestionTab {
   const QuestionTab({
     required this.label,
@@ -16,24 +15,15 @@ class QuestionTab {
     this.done = false,
   });
 
-  /// 没选中时显示：题号。
   final String label;
 
-  /// 选中时显示：完整的名字（"第 3 题"）。
   final String selectedLabel;
 
-  /// 读屏读的文字（"第 3 题，已讲完"）。设计系统拿不到文案，由页面给。
   final String semanticsLabel;
 
-  /// 这道题已经讲完：带 ✓，成功色。
   final bool done;
 }
 
-/// 题号条（拍题讲题页的顶栏）：每道题一个胶囊，点一下切换。
-///
-/// 选中的那个展开写完整的名字，品牌浅底；其余只写题号，中性底；讲完的带 ✓、成功色。
-/// 放不下时横向滚动，选中的自动滚到看得见。切换**没有声音**：读题、浏览是安静的。
-/// 开了"减少动态效果"时展开、滚动都不做动画。
 class AppQuestionTabs extends StatefulWidget {
   const AppQuestionTabs({
     super.key,
@@ -85,7 +75,6 @@ class _AppQuestionTabsState extends State<AppQuestionTabs> {
     }
   }
 
-  /// 把选中的胶囊滚到中间。等这一帧排好版（选中的胶囊刚展开）再滚。
   void _revealSelected({required bool animate}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.selected >= _keys.length) return;

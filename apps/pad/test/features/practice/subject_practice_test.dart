@@ -6,8 +6,6 @@ import 'package:aiclass_pad/features/practice/domain/practice_repository.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 别的科目的练习：请求里带科目、按需出题的进度、模拟服务出题再推题
-/// （ai-protocol.md 4.11「别的科目：没题时 AI 出题」）。
 void main() {
   group('请求和响应', () {
     test('推题请求：数学不带 subject（老网关照旧），别的科目带', () {
@@ -185,7 +183,6 @@ void main() {
       expect(right.correct, isTrue);
       expect(right.solution, item.solution);
 
-      // 这一轮都做过了：再问又要重新出，出来的是新题号
       final seen = {for (final p in plan.problems) p.id};
       final again = await repository.generate(
         GenerateQuery(
@@ -215,7 +212,7 @@ void main() {
         kp: 'cn7a-1',
       );
       await repository.generate(chapter);
-      await repository.generate(chapter); // 整章出了 3 道
+      await repository.generate(chapter);
       const lesson = GenerateQuery(
         subject: Subject.chinese,
         grade: Grade.grade7,
@@ -223,7 +220,7 @@ void main() {
         skill: 'cn7a-1.2',
       );
       await repository.generate(lesson);
-      await repository.generate(lesson); // 这一课又出了 3 道
+      await repository.generate(lesson);
       final done = (await repository.recommend(
         const RecommendQuery(
           grade: Grade.grade7,
@@ -234,10 +231,9 @@ void main() {
           size: 3,
         ),
       )).single;
-      // 做了这一课的 3 道；整章先出的 3 道还没做过
       final seen = {for (final p in done.problems) p.id};
       expect(seen.every((id) => id.startsWith('ai-mock-cn7a-1.2-1-')), isTrue);
-      final missed = done.problems.first.id; // 这一课做错了一道
+      final missed = done.problems.first.id;
 
       GenerateQuery weak() => GenerateQuery(
         subject: Subject.chinese,
@@ -254,7 +250,6 @@ void main() {
       expect(refilled.ready, 3);
       expect(refilled.focus, isEmpty);
 
-      // 整章推 3 道：照着错题出的 3 道在前（整章先出的 3 道排在后面）
       final plan = (await repository.recommend(
         RecommendQuery(
           grade: Grade.grade7,
@@ -300,7 +295,6 @@ void main() {
         const RecommendQuery(grade: Grade.grade8, subject: Subject.physics),
       );
       expect(mixed.single.focusKp, 'ph8a-1');
-      // 别的科目、数学都推不到物理的题
       final chinese = await repository.recommend(
         const RecommendQuery(grade: Grade.grade8, subject: Subject.chinese),
       );

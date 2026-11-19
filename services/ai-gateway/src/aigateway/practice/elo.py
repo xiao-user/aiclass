@@ -23,26 +23,21 @@ ITEM_C = 0.05
 GUESS_CHOICE = 0.25
 THETA_LIMIT = 6.0
 
-# 3 秒内交的：做对只算半份证据（接近蒙的）；做错照样算错（阶段 3：太快答错是很强的"不会 / 没认真做"信号）
 FAST_MS = 3000
 FAST_CORRECT_WEIGHT = 0.5
 
-# 有把握：中等难度（b = 0）的填空题预计答对 ≥ 0.8，并且有够分量的证据
 MASTERY_THETA = math.log(4)
 MIN_OBSERVATIONS = 5
 STREAK = 3
 HEAVY_CORRECT = 2
 RECENT_LIMIT = 12
 
-# 空转：最近 3 天在这个细则上观测 ≥ 10 次还没有把握；窗口外的不算，过几天再练就又能开逐题模式
 SPIN_OBSERVATIONS = 10
 SPIN_WINDOW_DAYS = 3.0
 
-# 选题的合格区间和目标（仿真验证过的那一版，results.md 第 4 节）
 BAND = (0.45, 0.9)
 TARGET = 0.7
 
-# 年级先验：和现行模型同一个函数（mastery_contract.json 的 prior）
 PRIOR_LOWER = 0.8
 PRIOR_SAME = -0.4
 PRIOR_HIGHER = -1.6

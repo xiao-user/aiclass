@@ -193,7 +193,6 @@ void main() {
   });
 
   testWidgets('点输入框后键盘升起又收起：两种排法来回切换，输入框不重建、焦点和键盘都在', (tester) async {
-    // iPad 横屏 + 三个按钮的表单弹窗：键盘升起后剩余高度不够，换成整体滚动
     tester.view.physicalSize = const Size(1180, 820);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

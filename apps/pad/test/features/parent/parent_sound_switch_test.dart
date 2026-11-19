@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 家长模式里的「允许播放音效」总开关，以及孩子自己的设置页怎么跟着变。
 void main() {
   Future<void> openParentPage(AppHarness h, WidgetTester tester) async {
     await tester.runAsync(

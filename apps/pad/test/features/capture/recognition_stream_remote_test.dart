@@ -41,7 +41,6 @@ class StreamGateway implements HttpClientAdapter {
 }
 
 ResponseBody sseBody(String data) {
-  // 每一字节一块：覆盖 data:、CRLF 和中文 UTF-8 的中间边界。
   final bytes = utf8.encode(data.replaceAll('\n', '\r\n'));
   return ResponseBody(
     Stream.fromIterable([

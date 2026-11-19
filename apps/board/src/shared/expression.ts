@@ -1,7 +1,3 @@
-// 算式：把学生、LaTeX 的写法统一成算式，再求值。只认数字、四则、乘方、括号、根号、π、几个函数和给定的变量。
-// 中枢判数值答案（hub/core/math.ts）和画布画函数图（renderer 的 canvas/teaching）共用这一份，不各写一个解析器。
-// 规则照网关 harness/tools/mathtools.py 的 normalize_math，由契约样例里的判分用例约束。
-
 const REPLACEMENTS: readonly (readonly [string, string])[] = [
   ['×', '*'],
   ['·', '*'],
@@ -21,7 +17,6 @@ const REPLACEMENTS: readonly (readonly [string, string])[] = [
   ['\\%', '%'],
 ];
 
-/** 把学生、LaTeX 的写法统一成算式（同网关 normalize_math）。 */
 export function normalizeMath(text: string): string {
   let s = text.trim().replace(/^\$+|\$+$/g, '');
   for (const [full, half] of [
@@ -38,7 +33,6 @@ export function normalizeMath(text: string): string {
       return code >= 0xff01 && code <= 0xff5e ? String.fromCodePoint(code - 0xfee0) : char;
     })
     .join('');
-  // √6、4√6、√x（根号后面不带括号）：补上括号
   s = s.replace(/√\s*(\d+(?:\.\d+)?|[A-Za-z])/g, 'sqrt($1)');
   for (const [from, to] of REPLACEMENTS) s = s.replaceAll(from, to);
   const frac = /\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/;
@@ -92,7 +86,6 @@ export function tokenize(text: string): Token[] | undefined {
   return tokens;
 }
 
-/** 递归下降：sum := product (('+'|'-') product)*；product := unary (('*'|'/'|隐式乘) unary)*；unary := ('-'|'+') unary | power；power := atom ('^' unary)? */
 class Parser {
   private index = 0;
   private readonly tokens: readonly Token[];
@@ -142,7 +135,6 @@ class Parser {
         if (right === undefined) return undefined;
         left = op === '*' ? left * right : left / right;
       } else if (this.startsAtom()) {
-        // 隐式乘法：4sqrt(6)、2pi、2(3+1)
         const right = this.unary();
         if (right === undefined) return undefined;
         left *= right;
@@ -184,7 +176,6 @@ class Parser {
       return value;
     }
     if (token.value === 'pi') return Math.PI;
-    // 只认自己的键：'constructor'、'toString' 这类原型上的名字不能当变量或函数
     if (Object.hasOwn(this.variables, token.value)) return this.variables[token.value];
     const fn = Object.hasOwn(FUNCTIONS, token.value) ? FUNCTIONS[token.value] : undefined;
     if (fn === undefined || !this.isOp('(')) return undefined;
@@ -193,7 +184,6 @@ class Parser {
   }
 }
 
-/** 按给定的变量值算一串记号；写法不对返回 undefined（结果可能是 NaN、无穷，由调用方判断）。 */
 export function evaluateTokens(
   tokens: readonly Token[],
   variables: Readonly<Record<string, number>> = {},
@@ -201,10 +191,6 @@ export function evaluateTokens(
   return new Parser(tokens, variables).parse();
 }
 
-/**
- * 把含变量的算式编译成函数（画函数图用）：写法不对、出现给定变量以外的字母时返回 undefined。
- * 返回的函数在定义域外给 NaN（比如 sqrt(-1)、1/0 给无穷），由调用方断开曲线。
- */
 export function compileExpression(
   text: string,
   variables: readonly string[],

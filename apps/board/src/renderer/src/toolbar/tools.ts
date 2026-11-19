@@ -1,0 +1,44 @@
+export const TOOL_ORDER_KEY = 'aiclass.toolbar.tools.v3';
+export const DEFAULT_TOOLS = [
+  { id: 'classroom', label: '课堂' },
+  { id: 'canvas', label: '画布' },
+  { id: 'practice', label: '答题' },
+  { id: 'prepared', label: '备课' },
+  { id: 'timer', label: '计时' },
+  { id: 'task', label: '上课' },
+  { id: 'screen', label: '投到平板' },
+  { id: 'courseware', label: '收起全部' },
+  { id: 'more', label: '更多' },
+  { id: 'fold', label: '折叠' },
+] as const;
+export type ToolbarTool = (typeof DEFAULT_TOOLS)[number];
+
+export function mergeToolOrder(current: readonly ToolbarTool[], visible: readonly ToolbarTool[]): ToolbarTool[] {
+  const ids = new Set(visible.map((tool) => tool.id));
+  let index = 0;
+  return current.map((tool) => (ids.has(tool.id) ? visible[index++]! : tool));
+}
+
+export function parseToolOrder(value: unknown): ToolbarTool[] {
+  if (!Array.isArray(value) || new Set(value).size !== value.length) return [...DEFAULT_TOOLS];
+  if (![DEFAULT_TOOLS.length, 4, 8, 9].includes(value.length)) return [...DEFAULT_TOOLS];
+  const tools = value.map((id: unknown) => DEFAULT_TOOLS.find((tool) => tool.id === id));
+  if (tools.some((tool) => tool === undefined)) return [...DEFAULT_TOOLS];
+  if (value.length === 4 && tools.some((tool) => !['classroom', 'canvas', 'practice', 'timer'].includes(tool!.id)))
+    return [...DEFAULT_TOOLS];
+  return [...tools, ...DEFAULT_TOOLS.filter((tool) => !value.includes(tool.id))] as ToolbarTool[];
+}
+export function loadToolOrder(): ToolbarTool[] {
+  try {
+    return parseToolOrder(
+      JSON.parse(
+        localStorage.getItem(TOOL_ORDER_KEY) ??
+          localStorage.getItem('aiclass.toolbar.tools.v2') ??
+          localStorage.getItem('aiclass.toolbar.tools.v1') ??
+          'null',
+      ),
+    );
+  } catch {
+    return [...DEFAULT_TOOLS];
+  }
+}

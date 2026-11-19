@@ -13,7 +13,6 @@ import '../domain/review_state.dart';
 import 'review_providers.dart';
 import 'review_session_controller.dart';
 
-/// 复习进行中（全屏）：题目（答案遮住）→ 我做好了 → 答案与方法（+ 讲题时发现的误解，有才显示）→ 自评。
 class ReviewSessionPage extends ConsumerStatefulWidget {
   const ReviewSessionPage({super.key});
 
@@ -24,7 +23,6 @@ class ReviewSessionPage extends ConsumerStatefulWidget {
 class _ReviewSessionPageState extends ConsumerState<ReviewSessionPage> {
   final _scratch = InkController();
 
-  /// 草稿纸弹层开着没有：放在这里，旋转、窗口尺寸切换时不丢。
   bool _scratchOpen = false;
 
   @override
@@ -35,7 +33,6 @@ class _ReviewSessionPageState extends ConsumerState<ReviewSessionPage> {
 
   Future<void> _answer(ReviewOutcome outcome) async {
     await ref.read(reviewSessionProvider.notifier).answer(outcome);
-    // 下一题：草稿纸清空（弹层开着时下面的按钮点不到，到这里它一定是收起的）
     _scratch.clear();
   }
 
@@ -128,13 +125,11 @@ class _ItemView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _AnswerCard(entry: entry),
-              // 揭开以后才给看：题还没做就说上次错在哪，等于先给了提示
               if (entry.diagnosis case final diagnosis?
                   when diagnosis.trim().isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.m),
                 _DiagnosisCard(diagnosis: diagnosis.trim()),
               ],
-              // 揭开以后才给看：题还没做就看当时的写法，等于先给了提示（没有草稿时什么都不显示）
               MistakeDraftCard(sessionId: entry.sessionId),
               const SizedBox(height: AppSpacing.l),
               Text(
@@ -161,8 +156,6 @@ class _ItemView extends StatelessWidget {
             ],
           );
 
-    // 草稿纸：内容区左下角的悬浮按钮 + 盖住内容区的弹层，竖屏、横屏一样；
-    // 按钮和弹层按页边距摆，所以弹层正好盖住题目和下面的按钮
     final margin = PageBody.paddingFor(context.windowSize);
     Widget layer(Widget child) => ScratchpadLayer(
       controller: scratch,
@@ -175,7 +168,6 @@ class _ItemView extends StatelessWidget {
     if (!wide) {
       return layer(
         ListView(
-          // 底部留出左下角悬浮按钮的位置
           padding: margin.copyWith(bottom: AppSizes.fabClearance),
           children: [
             problem,
@@ -185,7 +177,6 @@ class _ItemView extends StatelessWidget {
         ),
       );
     }
-    // 横屏：内容最宽 contentMaxWidth、居中；草稿纸的层放在这个宽度里面，弹层盖住的就是这块内容
     return PageBody(
       padding: EdgeInsets.zero,
       child: layer(
@@ -252,9 +243,6 @@ class _AnswerCard extends StatelessWidget {
   }
 }
 
-/// 讲题时 AI 确认的误解（docs/product/features/review.md「讲题时发现的误解」）：
-/// 只陈述当时的误解，带"AI 生成"标识。白底卡片，不放进答案卡：答案卡的灰色浅底上
-/// AI 标识的对比度不到 4.5:1。
 class _DiagnosisCard extends StatelessWidget {
   const _DiagnosisCard({required this.diagnosis});
 
@@ -299,7 +287,6 @@ class _OutcomeButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // 自评三选一：语义色 + 图标 + 文字，"做错了"是珊瑚橙的纠正色而不是红色
     Widget button(ReviewOutcome outcome, AppTone tone, String label) {
       return Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.s),
@@ -345,7 +332,6 @@ class _Finished extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    // 今天本来就没有要复习的题
     if (state.queue.isEmpty) {
       return EmptyView(
         icon: AppIcons.done,
@@ -357,7 +343,6 @@ class _Finished extends ConsumerWidget {
       );
     }
 
-    // 里程碑：一轮复习完成。三个数字都来自这一轮的真实结果
     final tomorrow = ref.watch(reviewForecastProvider).elementAtOrNull(1) ?? 0;
     final tiles = [
       StatTile(

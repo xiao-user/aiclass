@@ -32,7 +32,7 @@ class Subject(StrEnum):
     biology = "biology"
     history = "history"
     geography = "geography"
-    morality = "morality"  # 道德与法治
+    morality = "morality"
 
 
 class Grade(StrEnum):

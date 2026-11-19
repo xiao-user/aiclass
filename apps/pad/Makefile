@@ -5,7 +5,7 @@ API_BASE_URL ?= http://localhost:8787
 # 网关开了令牌校验（AUTH_MODE=token）时填：make run-remote API_BASE_URL=https://api.example.com API_TOKEN=...
 API_TOKEN ?=
 
-.PHONY: setup gen watch l10n analyze test test-android format check run run-remote clean
+.PHONY: setup gen watch l10n analyze test test-android format format-check check run run-remote clean
 
 setup:  ## 安装依赖并生成代码
 	$(FLUTTER) pub get
@@ -32,7 +32,10 @@ test-android:  ## 安卓原生单元测试（Kotlin），需要 Android SDK；�
 format:
 	$(DART) format lib test
 
-check: analyze test  ## 提交前检查
+format-check:
+	$(DART) format --output=none --set-exit-if-changed lib test
+
+check: format-check analyze test  ## 提交前检查
 
 run:  ## 开发环境，使用模拟服务
 	$(FLUTTER) run --dart-define=APP_ENV=dev

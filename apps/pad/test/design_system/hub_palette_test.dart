@@ -4,7 +4,6 @@ import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// WCAG 相对亮度与对比度（和 color_contrast_test 同一个算法）。
 double _linear(double c) =>
     c <= 0.03928 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
 
@@ -17,7 +16,6 @@ double _contrast(Color a, Color b) {
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
 
-/// [top] 叠在 [bottom] 上之后看到的颜色。
 Color _over(Color top, Color bottom) => Color.alphaBlend(top, bottom);
 
 const _text = 4.5;

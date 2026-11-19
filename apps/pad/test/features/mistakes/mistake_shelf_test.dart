@@ -5,7 +5,6 @@ import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 错题本书列的纯逻辑：每本书上的数字，和第一次在中央的是哪一科。
 void main() {
   final now = DateTime(2026, 10, 27, 9);
   const order = [

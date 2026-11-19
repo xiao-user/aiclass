@@ -33,17 +33,14 @@ void main() {
     expect(find.text('本章的知识点（13）'), findsOneWidget);
     expect(find.text('二次函数的顶点式'), findsOneWidget);
     expect(find.text('二次函数的应用'), findsOneWidget);
-    // 说明、易错、例子
     expect(find.textContaining('能由顶点式读出顶点、对称轴'), findsOneWidget);
     expect(find.textContaining('易错：读错 h 的符号'), findsOneWidget);
     expect(find.textContaining('例：写出 y = −2(x − 1)² + 3 的顶点'), findsOneWidget);
-    // 先学：别的章级知识点里的，带上章名
     expect(
       find.textContaining('先学：一次函数的概念（一次函数）、一元二次方程的概念（一元二次方程）'),
       findsOneWidget,
     );
     expect(find.text('AI 生成'), findsWidgets);
-    // 钉在底部的按钮没有被挤出去
     expect(find.text('看这一章的题'), findsOneWidget);
     await h.finish();
   });
@@ -57,7 +54,6 @@ void main() {
     await tester.tap(find.text('相交线与平行线'));
     await h.settle(24);
 
-    // 数据里只在"平行线的判定"一边写了易混，"平行线的性质"这边靠反向查找
     expect(find.textContaining('易混：平行线的性质'), findsOneWidget);
     expect(find.textContaining('易混：平行线的判定'), findsOneWidget);
     await h.finish();

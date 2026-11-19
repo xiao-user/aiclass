@@ -32,9 +32,9 @@ def entry(kind: str, value: str, analysis: str | None) -> BankEntry:
         ("【解答】……，故选 B.", "corroborated"),
         ("所以 CE=4，故选：b。", "corroborated"),
         ("故选（B）", "corroborated"),
-        ("……故选 C.", "reference"),  # 解析和答案对不上：不当真
-        ("先选 A 再改：故选 A。最后故选 B。", "reference"),  # 两个结论：没把握
-        ("由垂径定理得 CE=4。", "reference"),  # 没写结论
+        ("……故选 C.", "reference"),
+        ("先选 A 再改：故选 A。最后故选 B。", "reference"),
+        ("由垂径定理得 CE=4。", "reference"),
         (None, "reference"),
     ],
 )

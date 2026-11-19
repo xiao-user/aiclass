@@ -23,10 +23,6 @@ import '../domain/recognition_repository.dart';
 
 part 'recognition_stream.dart';
 
-/// 调用网关识别接口（docs/tech/ai-protocol.md「题目识别」）。
-///
-/// 网关裁出的图形和矫正后的整页都要带令牌下载，所以在这里下载好：
-/// 图形存到本地题目图片目录（错题本离线也能看），整页只放在内存里给拍题讲题页用。
 class RemoteRecognitionRepository
     implements RecognitionRepository, RecognitionCancellation {
   RemoteRecognitionRepository(
@@ -88,7 +84,6 @@ class RemoteRecognitionRepository
       final response = await _dio.post<Map<String, dynamic>>(
         '/v1/recognitions',
         cancelToken: token,
-        // 识题比普通请求慢，整页更慢（要矫正、切题），单独放宽超时
         options: Options(
           receiveTimeout: mode == CaptureMode.page
               ? const Duration(seconds: 90)
@@ -177,8 +172,6 @@ class RemoteRecognitionRepository
     );
   }
 
-  /// 图形下载失败不影响识题：图保留（只有地址、没有本地文件），界面提示"配图没能加载"；
-  /// 网关讲题时凭地址自己取图，题目照样能讲。
   Future<List<ProblemFigure>> _downloadFigures(
     List<ProblemFigure> figures, {
     CancelToken? token,
@@ -211,7 +204,6 @@ class RemoteRecognitionRepository
         height: (page['height'] as num).toInt(),
       );
     } on DioException catch (e) {
-      // 拿不到矫正后的整页，就用上传的图片框题（位置会有偏差，但仍可选题）
       _log.warning('page download failed: ${e.type}');
       return null;
     }
@@ -230,8 +222,6 @@ class RemoteRecognitionRepository
   }
 }
 
-/// 模拟识别：演示图片返回对应的示例题，其他图片依次返回示例题。
-/// 整页模式返回全部示例题，每道题占整页的一段。
 class MockRecognitionRepository
     with RecognitionEventsFromResult
     implements RecognitionRepository {

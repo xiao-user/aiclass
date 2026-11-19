@@ -32,9 +32,6 @@ def hint_calls(model):
     return [r for r in model.requests if HINT_KEY in r.messages[0].content]
 
 
-# ---------------------------------------------------------------- 提示
-
-
 async def test_first_hint_without_any_attempt_is_the_prepared_one_and_costs_no_wait(settings):
     app, model, _ = gateway(settings, plans=[plan()], solve="160", decide=[decision("p1")])
     async with client_for(app) as client:
@@ -110,9 +107,6 @@ async def test_l4_and_model_failures_use_the_prepared_hint(settings):
     sources = [(r["level"], r["source"], r["reason"]) for r in agent_of(app).hints]
     assert sources[0][1] == "fallback" and sources[0][2].startswith("error")
     assert sources[-1] == (4, "written", "level")
-
-
-# ---------------------------------------------------------------- 收尾
 
 
 async def finish_first(
@@ -193,11 +187,9 @@ async def test_the_closing_words_the_student_saw_go_into_the_outcome(settings):
     shown = blocks(solved)
     outcome = completed(solved)["outcome"]
     assert outcome["recap"] == "你一开始把八折用在了售价上，后来想清楚了 128 是谁的八折。"
-    # 方法卡前面第一段老师的话就是它；后面那句"今天先到这里"是程序写的固定话（2026-11-05 起也是
-    # 老师的话、不是卡片），不进结果
     texts = [b["markdown"] for b in shown if b["type"] == "text"]
     assert texts == [outcome["recap"], SKIP_NOTICE]
-    assert "recap" not in outcome["variantOutcome"]  # 这段话说的是原题
+    assert "recap" not in outcome["variantOutcome"]
 
 
 async def test_no_recap_when_the_closing_falls_back(settings):
@@ -235,7 +227,6 @@ async def test_the_confirmed_misconception_lands_on_one_rule_of_this_chapter(set
 
     def reviewed(plan, problem, **options):
         script = original(plan, problem, **options)
-        # 测试专用审定目标；只验证确认之后的细则选择，不证明该数值错答的语义唯一性。
         return replace(
             script,
             steps=[replace(s, diagnosis_targets=("m1",)) if s.final else s for s in script.steps],
@@ -256,7 +247,6 @@ async def test_the_confirmed_misconception_lands_on_one_rule_of_this_chapter(set
     outcome = completed(solved)["outcome"]
     assert outcome["focusSkill"] == "m7a-linear-eq-app.sales-profit"
     assert agent_of(app).wrapup["focus_skill"] == "m7a-linear-eq-app.sales-profit"
-    # 候选只有本题知识点下的细则，且都带常见错误
     calls = [r for r in model.requests if WRAPUP_KEY in r.messages[0].content]
     sent = str(calls[0].messages[1].content)
     assert "m7a-linear-eq-app.sales-profit" in sent
@@ -294,7 +284,6 @@ async def test_no_focus_rule_when_the_student_never_struggled(settings):
 
 
 async def test_an_uncertain_lesson_cannot_solve_or_wrap_up(settings):
-    # 题库里没有的题（题库题以标准答案为准，不会因为独立求解对不上就“没把握”）
     own = {**ABS, "id": "prb_own", "stem": "（自编练习）四个数里，哪个数离原点最近？（　　）"}
     app, model, _ = gateway(
         settings, plans=[ABS_PLAN], solve="a", decide=[decision("final", move="verify")]
@@ -306,7 +295,6 @@ async def test_an_uncertain_lesson_cannot_solve_or_wrap_up(settings):
         )
         solved = await send(client, {"type": "choice", "key": "b"})
     assert not any(WRAPUP_KEY in r.messages[0].content for r in model.requests)
-    # 原题答案不可信：不标对错，如实说一句（老师的话）
     assert all(b["type"] not in ("verdict", "feedback") for b in blocks(solved))
     assert "答案还不能确认" in blocks(solved)[0]["markdown"]
     assert "outcome" not in completed(solved)

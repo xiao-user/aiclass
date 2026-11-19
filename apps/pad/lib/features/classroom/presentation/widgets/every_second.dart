@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-/// 每秒重建一次（倒计时的数字）。不是装饰动画：只在有倒计时的那一行里存在，离开就停。
 class EverySecond extends StatefulWidget {
   const EverySecond({super.key, required this.builder});
 

@@ -17,25 +17,15 @@ import '../domain/practice_repository.dart';
 import 'practice_flow_controller.dart';
 import 'start_practice.dart' show minGeneratedSet;
 
-/// 「正在出题」（功能区）：数学之外的科目，这一章（或一个细则）没做过的题不够一组时进这里，等网关出题
-/// （docs/product/features/subjects.md「正在出题」）。和讲题前的过程页是同一个 [AiProcessPage]：
-/// 左边出题进度，右边这次出题的卡片（照着错题出时列出这几道错题，否则列出要出的课 / 节）。
-///
-/// 每 [pollEvery] 问一次进度（`POST /v1/practice/generate`，问的同时网关会把缺的排进出题队列，带着学生最近
-/// 做错的题，multi-subject.md 6.5）；够一组就推一组、换成做题页。出不了（今天的上限、没配模型）、出错或者
-/// 问了 [maxPolls] 次还不够，退回上一页并提示。左上角返回随时不等，出好的题留在网关，下次直接用。
 class PracticeGeneratingPage extends ConsumerStatefulWidget {
   const PracticeGeneratingPage({super.key, required this.kpId, this.skillId});
 
-  /// 练哪一章；地址里没带（或者不认识）时页面只显示"出不了题"。
   final String? kpId;
 
-  /// 只练这一章里的这个细则。
   final String? skillId;
 
   static const pollEvery = Duration(seconds: 3);
 
-  /// 大约 3 分钟。
   static const maxPolls = 60;
 
   @override
@@ -50,16 +40,13 @@ class _PracticeGeneratingPageState
   int _polls = 0;
   bool _finished = false;
 
-  /// 最近做错、还没做对的题：第一次问时取，之后每次都带上（等的这一会儿不会变）。
   List<String>? _wrong;
 
-  /// 照着出的错题的题干（题号 → 题干），从错题本取；网关第一次说照着错题出时取一次。
   Map<String, String>? _stems;
 
   @override
   void initState() {
     super.initState();
-    // 第一次问要用到 context（路由、提示条、文案）：等第一帧建好再问
     if (widget.kpId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_poll());
@@ -77,7 +64,6 @@ class _PracticeGeneratingPageState
   Future<void> _poll() async {
     if (_finished) return;
     _polls++;
-    // 这里有 await：依赖和要用的句柄都先取好
     final kpId = widget.kpId!;
     final repository = ref.read(practiceRepositoryProvider);
     final servicePromise = ref.read(learningServiceProvider.future);
@@ -187,7 +173,6 @@ class _PracticeGeneratingPageState
     final status = _status;
     final need = status?.need ?? minGeneratedSet;
     final ready = (status?.ready ?? 0).clamp(0, need);
-    // 出好一道多一行 ✓，正在出的一行有星光
     final steps = [
       for (var n = 1; n <= ready; n++)
         AiProcessStep(label: l10n.practiceGeneratingDone(n)),
@@ -227,7 +212,6 @@ class _PracticeGeneratingPageState
   }
 }
 
-/// 照着出的这几道错题：小标题加每道题题干的开头。
 class _MistakeList extends StatelessWidget {
   const _MistakeList({required this.stems});
 
@@ -251,7 +235,6 @@ class _MistakeList extends StatelessWidget {
   }
 }
 
-/// 一行一项：前面一个小图标。
 class _Rows extends StatelessWidget {
   const _Rows({required this.icon, required this.texts, this.maxLines = 1});
 

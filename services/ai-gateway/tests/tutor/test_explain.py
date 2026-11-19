@@ -20,9 +20,6 @@ def script_of(plan, problem):
     return plan_to_script(LessonPlan.model_validate(plan), Problem.model_validate(problem))
 
 
-# ---------------------------------------------------------------- 核验过的答案
-
-
 def test_a_number_answer_is_verified_by_its_number():
     verified = explain.verified_of(script_of(SHIRT_PLAN, SHIRT))
     assert verified.numbers == (160.0,) and not verified.letters and verified.checkable
@@ -62,9 +59,6 @@ def test_every_part_of_a_multi_part_problem_counts():
     assert explain.verified_of(script_of(plan, problem)).numbers == (160.0, 32.0)
 
 
-# ---------------------------------------------------------------- 程序写的结论一拍
-
-
 def test_the_programs_conclusion_says_the_answer_and_circles_it():
     beat = explain.conclusion_beat("标价是 160 元")
     assert beat["say"] == "所以，标价是 160 元。"
@@ -80,9 +74,6 @@ def test_a_long_answer_is_pointed_at_instead_of_read_out():
     answer = "答案" * 40
     beat = explain.conclusion_beat(answer)
     assert beat["say"] == "所以，最终的答案就在这一行。" and beat["acts"][1]["content"] == answer
-
-
-# ---------------------------------------------------------------- 降级的板
 
 
 def test_the_fallback_board_has_a_step_card_per_checkpoint_and_ends_with_the_answer():
@@ -111,7 +102,7 @@ def test_every_fallback_beat_is_a_valid_beat_and_its_ids_are_unique():
             elif act.do == "write":
                 lines.append(act.line)
             else:
-                assert act.line in lines  # 标的是已经写过的行
+                assert act.line in lines
     assert len(set(cards)) == len(cards) and len(set(lines)) == len(lines)
 
 
@@ -140,13 +131,8 @@ def test_pieces_split_at_sentence_ends_then_at_commas():
     pieces = explain._pieces(long)
     assert len(pieces) > 1 and all(len(p) <= MAX_SAY for p in pieces)
     assert "".join(pieces) == long
-    assert explain._pieces("没有标点也没有逗号" * 20)[0].startswith(
-        "没有标点"
-    )  # 实在没处断就整句留着
+    assert explain._pieces("没有标点也没有逗号" * 20)[0].startswith("没有标点")
     assert explain._pieces("  ") == []
-
-
-# ---------------------------------------------------------------- 协议里的块
 
 
 def test_a_beat_block_round_trips_through_the_wire_format():
@@ -166,9 +152,6 @@ def test_an_act_the_client_does_not_know_never_leaves_the_gateway():
         TUTOR_BLOCK.validate_python(
             {"type": "beat", "id": "b1", "say": "好", "acts": [{"do": "sparkle"}]}
         )
-
-
-# ---------------------------------------------------------------- 学生暴露过的误解
 
 
 def answer(misconception, verdict="incorrect"):

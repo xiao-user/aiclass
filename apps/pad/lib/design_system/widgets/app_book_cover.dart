@@ -8,8 +8,6 @@ import '../app_colors.dart';
 import '../tokens.dart';
 import '../tokens/book.dart';
 
-/// 同色系课本封面：曲面书脊与柔和受光，没有外围描线。
-/// 阴影和实体侧面统一由 AppBookObject 负责。
 class AppBookCover extends StatelessWidget {
   const AppBookCover({
     super.key,
@@ -22,8 +20,6 @@ class AppBookCover extends StatelessWidget {
   final String title, subtitle;
   final AppBookColor color;
 
-  /// 题数下面的一行小字（例如"2 道待复习"）。没有就留空行但不显示，
-  /// 这样各本书的标题和题数位置一致。
   final String? note;
 
   @override
@@ -55,7 +51,6 @@ class AppBookCover extends StatelessWidget {
                 color: color.foreground,
               ),
             ),
-            // 小字永远占一行（没有时只占位不画），免得有它的书把题数顶高
             Visibility(
               visible: note != null,
               maintainSize: true,
@@ -77,7 +72,6 @@ class AppBookCover extends StatelessWidget {
   );
 }
 
-/// 同一纵向材质上叠装订曲面受光，不画外围描线。
 class _BookMaterialPainter extends CustomPainter {
   const _BookMaterialPainter(this.color);
   final AppBookColor color;
@@ -112,7 +106,6 @@ class _BookMaterialPainter extends CustomPainter {
           stops: const [0, .16, .32, .59, .76, 1],
         ).createShader(spine),
     );
-    // 固定纤维方向，模拟参考书封的细微横向质感；只在材质重绘时生成。
     final random = math.Random(7);
     final grain = Paint()
       ..color = AppPalette.paperWhite.withValues(
@@ -128,7 +121,6 @@ class _BookMaterialPainter extends CustomPainter {
       points[i * 4 + 2] = size.width * (.66 + random.nextDouble() * .32);
       points[i * 4 + 3] = y;
     }
-    // 一次提交所有纤维线（原来每条线一次 drawLine，一本书一百多次）
     canvas.drawRawPoints(PointMode.lines, points, grain);
   }
 

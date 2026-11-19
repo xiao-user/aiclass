@@ -734,3 +734,7 @@ GET `/v1/ask/sessions/{id}/status` 与 GET `/v1/tutor/sessions/{id}/status` 返�
 ### 2026-11-02：带练提交一致性
 
 不增加 SSE 字段。`turn_completed` 的 `phase`、`awaiting`（含选项）、`hint`、`progress` 由服务端账本和脚本共同投影并在原子提交前核对。提示倒计时按该回复生成时冻结的服务端时间核验。首次进入完成状态必须有 `outcome`；已经完成后的追加输入可省略 `outcome`。缺失或不一致的首次完成不能写入完成检查点，也不下发完成事件。已提交事件重放保留原字段和结果。
+
+## 4.15 课堂发现
+
+POST /v1/classroom/discovery/presence：{deviceId(UUID), school, grade(grade7/8/9), className, name, seat?} → {seat, rooms:[{roomId, link}]}。GET /v1/classroom/discovery/classes（大屏）→ {classes:[{school,grade,className,students:[{deviceId,seat,name}]}]}。POST /v1/classroom/discovery/rooms（大屏）：{roomId,school,grade,className,link,active=true} → {ok:true}。同出口+学校+年级+班级隔离，90 秒 TTL。座号冲突 409。网关前方的代理须正确配置 TRUST_PROXY，校园共享出口不能证明处于同一 Wi-Fi。云端只负责发现，课堂帧仍在局域网传输。

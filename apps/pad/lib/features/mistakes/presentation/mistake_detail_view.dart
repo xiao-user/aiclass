@@ -26,7 +26,6 @@ part 'mistake_analysis_panel.dart';
 
 enum _EditAction { redo, mastery, delete }
 
-/// 题面和信息保持在原位，解析仅在题面区域展开。
 class MistakeDetailView extends ConsumerStatefulWidget {
   const MistakeDetailView({
     super.key,
@@ -110,7 +109,6 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
       destructive: true,
     );
     if (!ok || !mounted) return;
-    // 附图是这条错题自己的文件：记录删掉以后一并清掉，不留无主文件
     final latest = await repository.getById(entry.id) ?? entry;
     await repository.delete(entry.id);
     for (final path in latest.explanationImagePaths) {
@@ -134,7 +132,6 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
     );
     if (!ok || !mounted) return;
     try {
-      // 先改记录、再删文件：中途出错只会留下无主文件，不会留下指向空文件的记录
       final latest = await repository.getById(entry.id);
       if (latest != null) {
         await repository.save(
@@ -689,12 +686,10 @@ class _MistakeDetailViewState extends ConsumerState<MistakeDetailView> {
                 const SizedBox(height: AppSpacing.m),
                 _DiagnosisSection(entry: entry),
               ],
-              // 讲完时的点评常写着原题答案：和参考答案、原稿同一个揭开条件
               if (_revealed && entry.tutorRecap?.trim().isNotEmpty == true) ...[
                 const SizedBox(height: AppSpacing.m),
                 _RecapSection(recap: entry.tutorRecap!.trim()),
               ],
-              // 还没有答案的题进不了复习队列，已掌握的上面的标签已经写了：都不显示复习时间
               if (entry.canReview) ...[
                 const SizedBox(height: AppSpacing.m),
                 field(
@@ -751,7 +746,6 @@ class _DiagnosisSection extends ConsumerWidget {
   }
 }
 
-/// 讲完时 AI 写的那段收尾的话（docs/product/features/mistakes.md「讲完时的点评」）：和误解卡同样式，只读。
 class _RecapSection extends StatelessWidget {
   const _RecapSection({required this.recap});
   final String recap;

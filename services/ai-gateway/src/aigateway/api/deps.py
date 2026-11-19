@@ -14,7 +14,6 @@ from .errors import ApiError, rate_limited
 if TYPE_CHECKING:
     from ..main import Container
 
-# 同一个地址一分钟内最多试这么多次错误的令牌（防暴力猜测）
 AUTH_FAILURES_PER_MIN = 20
 
 
@@ -23,7 +22,6 @@ def get_container(request: Request) -> Container:
 
 
 def _client_ip(request: Request, *, trust_proxy: bool) -> str:
-    # 只有网关前面确实有反向代理（Caddy）时才信 X-Forwarded-For，否则谁都能伪造来躲开限流
     forwarded = request.headers.get("x-forwarded-for", "") if trust_proxy else ""
     if forwarded:
         return forwarded.split(",")[0].strip()
@@ -51,7 +49,6 @@ async def require_auth(request: Request, authorization: str | None = Header(defa
     label = _match_token(token, settings.tokens) if token else None
     role = "student"
     if label is None and token:
-        # 课堂大屏的令牌（ai-protocol.md 4.14）：也能调学生的接口（取题），另外能取答案键
         label = _match_token(token, settings.board_tokens)
         role = "board"
     if label is None:
@@ -91,7 +88,6 @@ def _limit(bucket: str, setting: str):
     return dependency
 
 
-# 普通接口、要调用模型的接口（识题、开始讲题、备课预热）各自限额
 rate_limit = _limit("normal", "rate_limit_per_min")
 rate_limit_heavy = _limit("heavy", "rate_limit_heavy_per_min")
 

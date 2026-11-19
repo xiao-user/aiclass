@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../../design_system/design_system.dart';
 import 'circle_selection.dart';
 
-/// 仅用于显示的独立图层，不能进入截图或写回 InkController。
 class CircleSelectionGlow extends StatefulWidget {
   const CircleSelectionGlow({super.key, required this.selection});
   final CircleSelection selection;

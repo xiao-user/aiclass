@@ -4,7 +4,6 @@ import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  // 下面的 JSON 和 docs/tech/ai-protocol.md 4.11 里的例子是一个格式
   test('解析网关的推题响应', () {
     final plan = PracticeSetPlan.fromJson({
       'id': 'set_1',
@@ -122,7 +121,6 @@ void main() {
     expect(stat.d3, 222);
   });
 
-  // AI 补的题（ai-protocol.md 4.11「AI 补的题」）：题库题不带这些字段，读成题库、计证据
   group('AI 补的题', () {
     test('题目对象带 origin 和 answerStatus；题库题不带就是 bank、null', () {
       final ai = Problem.fromJson({
@@ -138,7 +136,6 @@ void main() {
       final bank = Problem.fromJson({'id': 'cmm-1', 'stem': '题干'});
       expect(bank.origin, ProblemOrigin.bank);
       expect(bank.answerStatus, isNull);
-      // 网关以后新增的来源不会让解析崩溃
       expect(
         Problem.fromJson({'id': 'x', 'stem': 's', 'origin': 'teacher'}).origin,
         ProblemOrigin.bank,

@@ -153,7 +153,6 @@ void main() {
           reason: '$edge 还有别的路径可达，不该画',
         );
       }
-      // 真实目录里 51 条边有 8 条是多余的，点名几条
       expect(all.length - shown.length, 8);
       expect(shown, isNot(contains(('m7a-rational', 'm7b-real-numbers'))));
       expect(shown, isNot(contains(('m8a-triangle', 'm9a-circle'))));
@@ -181,8 +180,6 @@ void main() {
     });
 
     test('约简只管显示：补学高亮、详情里的前置仍用完整的边和目录数据', () {
-      // 整式的乘法与因式分解 → 一元二次方程 的直接边是多余的（经过二次根式也能走到），
-      // 但前置列表还是目录里写的那一条，祖先也不变
       final graph = KpGraph(points);
       expect(
         points.firstWhere((p) => p.id == 'm9a-quadratic-eq').prerequisiteIds,

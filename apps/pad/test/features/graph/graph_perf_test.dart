@@ -15,10 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/app_harness.dart';
 import '../../support/graph_controls.dart';
 
-/// 图谱的性能守卫：不需要设备、证明的是**结构**（谁会重画、建多少、画不画）。
-/// 毫秒要在真机上量，见 docs/tech/performance.md 第 5 节。
 void main() {
-  /// [root] 下面（含自己）所有重绘边界，深度优先。
   Iterable<RenderRepaintBoundary> boundariesUnder(RenderObject root) sync* {
     if (root is RenderRepaintBoundary) yield root;
     final found = <RenderObject>[];
@@ -38,7 +35,6 @@ void main() {
     return found;
   }
 
-  /// 画布的两层：`InteractiveViewer` 里的整张地图，和其中画连线的那一层。
   ({RenderRepaintBoundary map, RenderRepaintBoundary edges}) layers(
     WidgetTester tester,
   ) {
@@ -49,8 +45,6 @@ void main() {
     return (map: map, edges: edges);
   }
 
-  /// 这一层自己录的图片层（不含里面嵌套的重绘边界，它们是别的层）：这一层重画一次就换一批新的，
-  /// 不重画就还是同一批。
   List<Layer> pictures(RenderRepaintBoundary boundary) => [
     for (
       Layer? layer = boundary.debugLayer?.firstChild;
@@ -110,7 +104,6 @@ void main() {
       await tester.tap(find.text('有理数的实际意义'));
       await h.settle(6);
       final settled = pictures(map);
-      // 流光（球边缘 3 圈）和连线光带（2 圈）在这段时间里演
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
@@ -170,8 +163,6 @@ void main() {
       expect(same(pictures(map), mapBefore), isTrue);
       expect(same(pictures(edges), edgesBefore), isTrue);
 
-      // 只换了节点的变淡（薄弱点筛选）：连线的输入没变，不重画；节点重画
-      // 九年级上学期的几章（年级筛选下本来就亮着）
       final nameOf = h.container.read(kpNameProvider);
       final names = [
         for (final id in [
@@ -253,7 +244,6 @@ void main() {
           .key;
       expect(find.text(names[topLeft]!), findsWidgets, reason: '一开始从最上面看起');
       expect(find.text(names[bottom]!), findsNothing, reason: '最下面那个还没建');
-      // 直接把视口挪到最下面（和一路平移过去等价）
       final controller = controllerOf(tester);
       final scale = controller.value.storage[0];
       final target = catalog.layout.nodes[bottom]!;
@@ -318,7 +308,6 @@ void main() {
           .where((rect) => !SkillLayout.isForeignRow(rect))
           .length;
       expect(orbs(), ownOrbs);
-      // 缩得再小也照常显示（局部图小，不需要语义缩放）
       final controller = controllerOf(tester);
       controller.value = Matrix4.identity()..scaleByDouble(0.4, 0.4, 1, 1);
       await h.settle(4);
@@ -348,7 +337,6 @@ void main() {
             reason: '$type 每个变淡的节点一个离屏层',
           );
         }
-        // 被淡出的节点确实淡了：名称字的透明度小于 1
         final dimmed = find
             .descendant(of: map, matching: find.byType(Text))
             .evaluate()
@@ -407,7 +395,6 @@ void main() {
       expect(find.text('二次函数 · 13 个细则'), findsNothing);
       h.go(AppRoutes.practice);
       await h.settle(24);
-      // 做完一组，点「看图谱」：先带回定位再跳过来（此时图谱是盖在后面的）
       h.container
           .read(graphReturnFocusProvider.notifier)
           .focus(

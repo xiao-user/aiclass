@@ -11,7 +11,6 @@ enum StudentAvatar {
   boySand,
   girlLilac;
 
-  /// 保留旧存储值；旧款按对应人物归到当前两张用户提供的头像。
   StudentAvatar get canonical => switch (this) {
     boyBlue || boySand => boyBlue,
     girlSage || girlLilac => girlSage,
@@ -29,6 +28,9 @@ abstract class StudentProfile with _$StudentProfile {
     required TextbookEdition textbook,
     required DateTime createdAt,
     @Default('') String className,
+    @Default('') String schoolName,
+    @Default('') String classroomSeat,
+    @Default(false) bool autoJoinClassroom,
     @JsonKey(unknownEnumValue: StudentAvatar.boyBlue)
     @Default(StudentAvatar.boyBlue)
     StudentAvatar avatar,
@@ -39,6 +41,5 @@ abstract class StudentProfile with _$StudentProfile {
   factory StudentProfile.fromJson(Map<String, dynamic> json) =>
       _$StudentProfileFromJson(json);
 
-  /// 学段决定界面风格和 AI 能力边界（小学不开放自由生成，见教育部 2025 指南）。
   AgeGroup get ageGroup => AgeGroup.junior;
 }

@@ -9,10 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 复习的草稿纸：和讲题、练习一样，内容区左下角的悬浮按钮 + 盖住内容区的半透明弹层，竖屏、横屏都有。
-/// 示例数据里有 2 道今天到期的错题。
 void main() {
-  // 作答区的页边距：横屏 左右 32、上下 24；中等窗口四边 24
   const wideMargin = EdgeInsets.symmetric(
     horizontal: AppSpacing.xxl,
     vertical: AppSpacing.xl,

@@ -14,11 +14,9 @@ from aigateway.recognition.service import PaddleFirstExtractor, VlmExtractor
 from .samples import HEIGHT, LINES, WIDTH
 from .test_vlm_extractor import harness_reading, read_reply
 
-# 一张正着的页：左上角一块黑，转没转对一眼就能看出来
 UPRIGHT = np.full((HEIGHT, WIDTH, 3), 255, dtype=np.uint8)
 UPRIGHT[:200, :300] = 0
 
-# 平板横着拍竖着的纸等情形里，图相对正着的纸顺时针转过的角度 → 做出这样的图
 TURNED = {
     90: cv2.ROTATE_90_CLOCKWISE,
     180: cv2.ROTATE_180,
@@ -59,17 +57,16 @@ async def test_a_sideways_page_is_turned_back_before_it_is_read(degrees):
     result = await extractor.extract(turned(degrees), mode="page")
 
     assert orientation.calls == 1
-    assert np.array_equal(lines.image, UPRIGHT)  # 文字行、模型读的都是转正后的页
-    # 页面图跟着转正：客户端以它为准显示和裁图，框是相对它的
+    assert np.array_equal(lines.image, UPRIGHT)
     assert result.rectified is True and np.array_equal(result.page, UPRIGHT)
     first, second = (d.bbox for d in result.drafts)
-    assert first[1] <= 100 and first[3] >= 162  # 文字行在转正的页上找得到，框被校准
+    assert first[1] <= 100 and first[3] >= 162
     assert second[1] <= 330 and second[3] >= 392
 
 
 @pytest.mark.parametrize(
     ("degrees", "confidence"),
-    [(0, 0.95), (90, 0.5), (270, 0.79), (180, 0.3)],  # 正着的、没把握的（空白页只有 0.3 左右）
+    [(0, 0.95), (90, 0.5), (270, 0.79), (180, 0.3)],
 )
 async def test_an_upright_or_unsure_page_is_kept_as_uploaded(degrees, confidence):
     page = turned(90)

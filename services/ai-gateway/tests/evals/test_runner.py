@@ -78,7 +78,7 @@ async def test_solve_suite_scores_against_the_reference():
     summary = report.summary()["solve"]
     assert summary["cases"] == 3 and summary["correct"] == 1
     assert summary["by_grade"] == {"grade7": 1.0, "grade8": 0.0, "grade9": 0.0}
-    assert summary["tokens"] > 0  # 按题归到 eval:solve:<题号> 下统计
+    assert summary["tokens"] > 0
     wrong = [r for r in report.results if r.correct is False]
     assert [r.case for r in wrong] == ["q2", "q3"] and "标准答案" in wrong[0].detail
 
@@ -92,7 +92,6 @@ async def test_model_failure_is_reported_not_counted_as_wrong():
 
 
 async def test_plan_suite_separates_flagged_errors_from_confident_ones():
-    # q1 对；q2 备课和求解都错成 a（答错且没提醒）；q3 备课错成 a、求解是 c（答错但标了没把握）
     harness = harness_with(
         plans=[plan_json("c"), plan_json("a"), plan_json("a")],
         solves=[solve_json("c"), solve_json("a"), solve_json("c")],
@@ -144,7 +143,6 @@ async def test_a_leaking_checkpoint_is_counted_but_the_lesson_is_still_delivered
 def test_leak_means_a_computed_result_written_into_a_question():
     assert find_leaks(number_plan("先想想，打八折后是 160 元吧？"), NUMBER_PROBLEM)
     assert not find_leaks(number_plan("打八折，就是把原价乘以多少？"), NUMBER_PROBLEM)
-    # 题干里本来就有的数不算（200、八折）
     assert not find_leaks(number_plan("原价 200 元，打八折，乘以多少？"), NUMBER_PROBLEM)
 
 
@@ -152,13 +150,10 @@ def test_numbers_the_student_already_answered_may_be_reused_later():
     plan = number_plan("打八折，就是把原价乘以多少？").model_dump()
     plan["steps"][0]["answer"] = {"kind": "number", "value": "160"}
     plan["steps"][1]["question"] = "刚才你算出 160，它是原价的几成？"
-    assert not find_leaks(
-        LessonPlan.model_validate(plan), NUMBER_PROBLEM
-    )  # 160 是前一步学生自己答的
+    assert not find_leaks(LessonPlan.model_validate(plan), NUMBER_PROBLEM)
 
 
 def test_options_and_choice_answers_are_not_treated_as_secrets():
-    # 选择题：题面选项里的数、"选哪个"都不是备课模型能"漏"的东西
     choice_problem = Problem(
         id="c",
         stem="一件衣服原价 200 元，打八折后售价是（　　）元",
@@ -179,9 +174,6 @@ def test_picking_cases_is_balanced_by_grade_and_repeatable():
     assert [c.id for c in pick(cases, limit=6, seed=3)] == [c.id for c in picked]
     assert {c.grade for c in pick(cases, grade="grade9")} == {"grade9"}
     assert len(pick(cases)) == 22
-
-
-# ---------------------------------------------------------------- 带配图的题
 
 
 def figure_case(case_id: str, grade: str = "grade8") -> EvalCase:
@@ -244,8 +236,8 @@ def test_cases_whose_figure_files_are_missing_are_left_out(tmp_path):
             source=RecordSource(dataset="t", license="MIT", id=pid),
         )
 
-    library_with_figure(tmp_path)  # figures/cmm-1.jpg 存在
+    library_with_figure(tmp_path)
     path = tmp_path / "cases.jsonl"
     dump_records([record("a", "cmm-1.jpg"), record("b", "cmm-2.jpg"), record("c", None)], path)
     assert {c.id for c in load_cases([path], tmp_path)} == {"a", "c"}
-    assert {c.id for c in load_cases([path])} == {"a", "b", "c"}  # 不检查图片目录时都读
+    assert {c.id for c in load_cases([path])} == {"a", "b", "c"}

@@ -1,162 +1,657 @@
-// 大屏端的两个窗口：全屏主窗口，和平时盖在希沃白板上的置顶小工具条（ADR-8、D 的 US-2）。
-// 两个窗口加载同一个页面，用 #toolbar 区分；页面里按毫米排版，每毫米多少像素从地址参数 mm 传进去（D 第 5.2 节）。
-import { BrowserWindow, screen } from 'electron';
+import { BrowserWindow, screen, systemPreferences, type Display } from 'electron';
+import type { WindowView } from '../../shared/board-view';
+import {
+  WINDOW_KINDS,
+  type ContentWindowKind,
+  type ToolbarOrientation,
+  type ToolbarPanelKind,
+  type WindowKind,
+  type WindowMode,
+  type WindowRole,
+} from '../../shared/commands';
 import { secureWindowOptions } from '../security';
+import type { CaptureSelection } from '../../shared/capture';
+import {
+  fitBounds,
+  captureEditorBounds,
+  toolbarBounds,
+  toolbarPresentationBounds,
+  toolbarPopupBounds,
+  windowedBounds,
+  type Bounds,
+} from './window-bounds';
 
 export interface WindowSetup {
+  readonly platform?: NodeJS.Platform;
   readonly entry: string;
   readonly preload: string;
   readonly devTools: boolean;
-  /** 屏幕对角线英寸（安装时选，默认 86）；开发时不按真实尺寸算。 */
   readonly screenInches: number | undefined;
   readonly background: string;
-  /** 端到端测试：窗口照常创建、照常绘制，但不显示。 */
   readonly headless: boolean;
 }
-
-/** 每毫米多少个 CSS 像素：按屏幕对角线和长宽比算物理宽度，Windows 的显示缩放已经算在工作区尺寸里了。 */
-export function pixelsPerMm(setup: WindowSetup): number {
-  // 开发时窗口当一块约 1.3 米宽的小屏看（每毫米 1 像素），字不至于小到看不清
-  if (setup.screenInches === undefined) return 1;
-  const { width, height } = screen.getPrimaryDisplay().size;
-  const diagonal = Math.hypot(width, height);
-  const widthMm = setup.screenInches * 25.4 * (width / diagonal);
-  return width / widthMm;
+interface ToolWindow {
+  readonly kind: WindowRole;
+  readonly window: BrowserWindow;
+  displayId: number;
+  mode: WindowMode;
+  previousBounds?: Bounds;
+  visible: boolean;
+  ready: boolean;
 }
-
-function withScale(setup: WindowSetup, hash: string): string {
-  const url = new URL(setup.entry);
-  url.searchParams.set('mm', pixelsPerMm(setup).toFixed(4));
-  url.hash = hash;
-  return url.toString();
+const TITLES: Record<WindowRole, string> = {
+  classroom: 'AIClass · 课堂',
+  practice: 'AIClass · 答题',
+  prepared: 'AIClass · 备课',
+  canvas: 'AIClass · 画布',
+  timer: 'AIClass · 计时',
+  toolbar: 'AIClass · 控制条',
+  'toolbar-panel': 'AIClass · 更多',
+  capture: 'AIClass · 屏幕选区',
+  'capture-editor': 'AIClass · 设置题目',
+};
+export function pixelsPerMm(setup: WindowSetup, display = screen.getPrimaryDisplay()): number {
+  if (setup.screenInches === undefined) return 1;
+  return Math.hypot(display.size.width, display.size.height) / (setup.screenInches * 25.4);
 }
 
 export class BoardWindows {
+  private readonly entries = new Map<WindowRole, ToolWindow>();
   private readonly setup: WindowSetup;
-  private mainWindow: BrowserWindow | undefined;
-  private toolbarWindow: BrowserWindow | undefined;
-  mode: 'toolbar' | 'full' = 'full';
-
+  private quitting = false;
+  private focused: WindowRole = 'classroom';
+  private activeTool: WindowKind = 'classroom';
+  private toolbarFolded = false;
+  private toolbarOrientation: ToolbarOrientation = 'horizontal';
+  private readonly toolbarPositions = new Map<ToolbarOrientation, { displayId: number; bounds: Bounds }>();
+  private toolbarResizeTimer: ReturnType<typeof setTimeout> | undefined;
+  private toolbarPanelOpen = false;
+  private toolbarPanel: ToolbarPanelKind = 'more';
+  private toolbarPanelSize: { panel: ToolbarPanelKind; width: number; height: number } | undefined;
+  private toolbarBase: Bounds | undefined;
+  private resizingToolbar = false;
+  private captureRestore: { visible: WindowRole[] } | undefined;
+  private capturePreparing = false;
+  private captureEditorLayout: { region: CaptureSelection; height?: number } | undefined;
+  private changed: (immediate?: boolean) => void = () => {};
   constructor(setup: WindowSetup) {
     this.setup = setup;
+    screen.on('display-removed', this.displaysChanged);
+    screen.on('display-metrics-changed', this.displaysChanged);
+    screen.on('display-added', this.displaysChanged);
   }
-
+  onChange(listener: (immediate?: boolean) => void): void {
+    this.changed = listener;
+  }
+  private display(entry?: ToolWindow): Display {
+    return screen.getAllDisplays().find((display) => display.id === entry?.displayId) ?? screen.getPrimaryDisplay();
+  }
+  private work(display: Display): Bounds {
+    const mm = pixelsPerMm(this.setup, display);
+    const reserved = toolbarBounds(display.workArea, mm).height + 24;
+    return { ...display.workArea, height: Math.max(1, display.workArea.height - reserved) };
+  }
+  private forSender(senderId?: number): ToolWindow | undefined {
+    return [...this.entries.values()].find((entry) => entry.window.webContents.id === senderId);
+  }
+  kindFor(senderId?: number): WindowRole {
+    return this.forSender(senderId)?.kind ?? 'classroom';
+  }
+  setSurfaceBackground(senderId: number | undefined, color: string): boolean {
+    const entry = this.forSender(senderId);
+    if (entry === undefined || entry.kind === 'capture' || !/^#[0-9a-f]{6}$/i.test(color)) return false;
+    entry.window.setBackgroundColor(color);
+    return true;
+  }
+  displayFor(senderId?: number): Display {
+    return this.display(this.forSender(senderId));
+  }
+  state(senderId?: number): WindowView {
+    const entry = this.forSender(senderId) ?? this.entries.get('classroom');
+    const kind = entry?.kind ?? 'classroom';
+    const display = this.display(entry);
+    return {
+      kind,
+      activeTool: this.activeTool,
+      toolbar: {
+        orientation: this.toolbarOrientation,
+        folded: this.toolbarFolded,
+        panelOpen: this.toolbarPanelOpen,
+        panel: this.toolbarPanel,
+      },
+      mode: entry?.mode ?? 'windowed',
+      mm: pixelsPerMm(this.setup, display),
+      windows: WINDOW_KINDS.map((key) => ({
+        kind: key,
+        open: this.entries.has(key),
+        visible: this.entries.get(key)?.visible ?? false,
+        focused: key === this.focused && (this.entries.get(key)?.visible ?? false),
+      })),
+      displays: screen.getAllDisplays().map((item, index) => ({
+        id: item.id,
+        label: item.label || `屏幕 ${index + 1}`,
+        current: item.id === display.id,
+      })),
+    };
+  }
   all(): BrowserWindow[] {
-    return [this.mainWindow, this.toolbarWindow].filter(
-      (window): window is BrowserWindow => window !== undefined && !window.isDestroyed(),
+    return [...this.entries.values()].map((entry) => entry.window);
+  }
+  get selectingScreen(): boolean {
+    return this.captureRestore !== undefined && this.entries.get('capture')?.visible === true;
+  }
+  get captureExcluded(): boolean {
+    return (
+      (this.setup.platform ?? process.platform) === 'win32' &&
+      this.entries.get('capture')?.window.isContentProtected() === true &&
+      (!this.captureEditorVisible || this.entries.get('capture-editor')?.window.isContentProtected() === true)
     );
   }
-
+  private readonly displaysChanged = (): void => {
+    for (const entry of this.entries.values()) {
+      const display = this.display(entry);
+      entry.displayId = display.id;
+      const bounds = entry.window.getBounds();
+      if (entry.kind === 'toolbar-panel') continue;
+      if (entry.kind === 'toolbar') {
+        this.toolbarBase = toolbarBounds(
+          display.workArea,
+          pixelsPerMm(this.setup, display),
+          this.toolbarBase ?? bounds,
+          this.toolbarOrientation,
+        );
+        this.resizeToolbar();
+      } else entry.window.setBounds(entry.mode === 'full' ? this.work(display) : fitBounds(bounds, this.work(display)));
+    }
+    this.positionToolbarPanel();
+    this.changed();
+  };
+  private show(entry: ToolWindow): void {
+    if (this.setup.headless || !entry.ready || !entry.visible || this.capturePreparing) return;
+    if (entry.kind === 'capture-editor' && this.captureEditorLayout?.height === undefined) return;
+    if (
+      entry.kind === 'toolbar-panel' &&
+      (this.toolbarPanelSize?.panel !== this.toolbarPanel ||
+        this.toolbarPanelSize.width !== entry.window.getBounds().width)
+    )
+      return;
+    if (entry.kind === 'capture' && (this.setup.platform ?? process.platform) === 'win32')
+      entry.window.setContentProtection(true);
+    if (entry.window.isMinimized()) entry.window.restore();
+    if (entry.kind === 'toolbar') entry.window.showInactive();
+    else {
+      entry.window.show();
+      entry.window.focus();
+    }
+  }
+  open(kind: WindowKind): BrowserWindow {
+    this.expandToolbar(false);
+    return this.openManaged(kind);
+  }
+  private openManaged(kind: WindowRole): BrowserWindow {
+    let entry = this.entries.get(kind);
+    if (entry === undefined) {
+      const popup = kind === 'toolbar-panel';
+      const toolbarEntry = this.entries.get('toolbar');
+      const display = this.display(popup ? toolbarEntry : this.entries.get(this.focused));
+      const toolbar = kind === 'toolbar';
+      const capture = kind === 'capture';
+      const editor = kind === 'capture-editor';
+      const floating = toolbar || popup || capture || editor;
+      const bounds =
+        popup && toolbarEntry !== undefined
+          ? toolbarPopupBounds(
+              display.workArea,
+              toolbarEntry.window.getBounds(),
+              pixelsPerMm(this.setup, display),
+              this.toolbarPanelAnchor,
+              undefined,
+              this.toolbarOrientation,
+            )
+          : toolbar
+            ? toolbarBounds(display.workArea, pixelsPerMm(this.setup, display), undefined, this.toolbarOrientation)
+            : kind === 'timer'
+              ? windowedBounds(this.work(display), {
+                  x: 0,
+                  y: 0,
+                  width: Math.round(560 * pixelsPerMm(this.setup, display)),
+                  height: Math.round(430 * pixelsPerMm(this.setup, display)),
+                })
+              : windowedBounds(this.work(display));
+      const window = new BrowserWindow(
+        secureWindowOptions(
+          {
+            ...bounds,
+            title: TITLES[kind],
+            frame: false,
+            resizable: !floating,
+            minWidth: Math.min(toolbar ? 1 : floating ? 160 : 380, bounds.width),
+            minHeight: Math.min(toolbar ? 1 : floating ? 64 : 360, bounds.height),
+            show: false,
+            backgroundColor: capture ? '#00000000' : this.setup.background,
+            transparent: capture,
+            hasShadow: !capture,
+            roundedCorners: !capture,
+            autoHideMenuBar: true,
+            ...(popup && toolbarEntry !== undefined ? { parent: toolbarEntry.window } : {}),
+            ...(editor && this.entries.get('capture') ? { parent: this.entries.get('capture')!.window } : {}),
+            ...(floating
+              ? { alwaysOnTop: true, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false }
+              : {}),
+          },
+          { preload: this.setup.preload, devTools: this.setup.devTools },
+        ),
+      );
+      if ((capture || editor) && (this.setup.platform ?? process.platform) === 'win32')
+        window.setContentProtection(true);
+      entry = {
+        kind,
+        window,
+        displayId: display.id,
+        mode: toolbar ? 'toolbar' : 'windowed',
+        visible: true,
+        ready: false,
+      };
+      const created = entry;
+      this.entries.set(kind, created);
+      if (toolbar) this.toolbarBase = bounds;
+      if (floating) window.setVisibleOnAllWorkspaces(true);
+      if (popup) {
+        window.on('blur', () => this.expandToolbar(false));
+        window.webContents.on('before-input-event', (event, input) => {
+          if (input.type === 'keyDown' && input.key === 'Escape') {
+            event.preventDefault();
+            this.expandToolbar(false);
+          }
+        });
+      }
+      window.once('ready-to-show', () => {
+        created.ready = true;
+        this.show(created);
+        this.changed();
+      });
+      window.on('close', (event) => {
+        if (this.quitting) return;
+        event.preventDefault();
+        if (popup) this.expandToolbar(false);
+        else if (kind !== 'toolbar') this.hide(window.webContents.id);
+      });
+      window.on('closed', () => {
+        this.entries.delete(kind);
+        this.changed();
+      });
+      window.on('focus', () => {
+        this.focused = kind;
+        if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture' && kind !== 'capture-editor')
+          this.activeTool = kind;
+        this.changed();
+      });
+      window.on('minimize', () => {
+        created.visible = false;
+        this.changed();
+      });
+      window.on('restore', () => {
+        created.visible = true;
+        this.changed();
+      });
+      const moved = () => {
+        created.displayId = screen.getDisplayMatching(window.getBounds()).id;
+        if (kind === 'toolbar' && !this.resizingToolbar && this.toolbarBase !== undefined) {
+          const current = window.getBounds();
+          this.toolbarBase = toolbarBounds(
+            this.display(created).workArea,
+            pixelsPerMm(this.setup, this.display(created)),
+            {
+              ...this.toolbarBase,
+              x: current.x - (this.toolbarFolded ? Math.round((this.toolbarBase.width - current.width) / 2) : 0),
+              y: current.y + current.height - this.toolbarBase.height,
+            },
+            this.toolbarOrientation,
+          );
+        }
+        if (created.mode === 'windowed') created.previousBounds = window.getBounds();
+        if (toolbar) this.positionToolbarPanel();
+        this.changed();
+      };
+      window.on('move', moved);
+      window.on('resize', moved);
+      if (toolbar) window.on('resized', () => this.finishToolbarResize());
+      const url = new URL(this.setup.entry);
+      url.searchParams.set('mm', pixelsPerMm(this.setup, display).toFixed(4));
+      url.hash = kind === 'classroom' ? '' : kind;
+      void window.loadURL(url.toString());
+    }
+    entry.visible = true;
+    if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture' && kind !== 'capture-editor')
+      this.activeTool = kind;
+    this.show(entry);
+    if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture' && kind !== 'capture-editor')
+      this.openManaged('toolbar');
+    this.changed();
+    return entry.window;
+  }
+  toggle(kind: ContentWindowKind): void {
+    const entry = this.entries.get(kind);
+    if (entry?.visible && !entry.window.isMinimized() && this.activeTool === kind)
+      this.hide(entry.window.webContents.id);
+    else this.open(kind);
+  }
   openMain(): BrowserWindow {
-    if (this.mainWindow !== undefined && !this.mainWindow.isDestroyed()) return this.mainWindow;
-    const work = screen.getPrimaryDisplay().workArea;
-    const window = new BrowserWindow(
-      secureWindowOptions(
-        {
-          x: work.x,
-          y: work.y,
-          width: this.setup.screenInches === undefined ? Math.min(1280, work.width) : work.width,
-          height: this.setup.screenInches === undefined ? Math.min(820, work.height) : work.height,
-          show: false,
-          backgroundColor: this.setup.background,
-          autoHideMenuBar: true,
-        },
-        { preload: this.setup.preload, devTools: this.setup.devTools },
-      ),
-    );
-    window.once('ready-to-show', () => {
-      if (this.mode === 'full' && !this.setup.headless) window.show();
-    });
-    window.on('closed', () => {
-      this.mainWindow = undefined;
-    });
-    void window.loadURL(withScale(this.setup, ''));
-    this.mainWindow = window;
-    return window;
+    return this.open('classroom');
   }
-
-  private openToolbar(): BrowserWindow {
-    if (this.toolbarWindow !== undefined && !this.toolbarWindow.isDestroyed()) return this.toolbarWindow;
-    const work = screen.getPrimaryDisplay().workArea;
-    const mm = pixelsPerMm(this.setup);
-    const width = Math.round(Math.min(work.width, Math.max(560, 600 * mm)));
-    const height = Math.round(Math.max(72, 44 * mm));
-    const window = new BrowserWindow(
-      secureWindowOptions(
-        {
-          x: Math.round(work.x + (work.width - width) / 2),
-          y: Math.round(work.y + work.height - height - 16),
-          width,
-          height,
-          frame: false,
-          resizable: false,
-          movable: true,
-          minimizable: false,
-          maximizable: false,
-          fullscreenable: false,
-          skipTaskbar: true,
-          alwaysOnTop: true,
-          show: false,
-          backgroundColor: this.setup.background,
-        },
-        { preload: this.setup.preload, devTools: this.setup.devTools },
-      ),
-    );
-    // 盖在全屏的希沃白板上面：用最高的置顶层级（ADR-8 技术验证第 1 项要在真机上确认）
-    window.setAlwaysOnTop(true, 'screen-saver');
-    window.setVisibleOnAllWorkspaces(true);
-    window.once('ready-to-show', () => {
-      if (this.mode === 'toolbar' && !this.setup.headless) window.showInactive();
-    });
-    window.on('closed', () => {
-      this.toolbarWindow = undefined;
-    });
-    void window.loadURL(withScale(this.setup, 'toolbar'));
-    this.toolbarWindow = window;
-    return window;
+  start(): void {
+    this.open('toolbar');
+    this.open('classroom');
   }
-
-  setMode(mode: 'toolbar' | 'full'): void {
-    this.mode = mode;
-    if (this.setup.headless) {
-      this.openMain();
-      this.openToolbar();
+  hide(senderId?: number): void {
+    const entry = this.forSender(senderId) ?? this.entries.get('classroom');
+    if (entry === undefined || entry.kind === 'toolbar') return;
+    if (entry.kind === 'capture-editor') {
+      this.hideCaptureEditor();
       return;
     }
+    if (entry.kind === 'toolbar-panel') {
+      this.expandToolbar(false);
+      return;
+    }
+    entry.visible = false;
+    entry.window.hide();
+    this.open('toolbar');
+    this.changed();
+  }
+  returnToCourseware(): void {
+    for (const entry of this.entries.values()) if (entry.kind !== 'toolbar') this.hide(entry.window.webContents.id);
+    this.expandToolbar(false);
+  }
+  beginCapture(displayId: number): void {
+    const display = screen.getAllDisplays().find((item) => item.id === displayId);
+    if (!display) throw new Error('截图来源屏幕已断开');
+    const visible = [...this.entries.values()]
+      .filter((entry) => entry.visible && entry.kind !== 'capture' && entry.kind !== 'capture-editor')
+      .map((entry) => entry.kind);
+    this.capturePreparing = true;
+    this.captureRestore ??= { visible };
+    const window = this.openManaged('capture');
+    const editor = this.openManaged('capture-editor');
+    this.entries.get('capture-editor')!.displayId = displayId;
+    editor.setAlwaysOnTop(true, 'screen-saver');
+    const entry = this.entries.get('capture')!;
+    for (const other of this.entries.values()) {
+      if (other.kind === 'capture') continue;
+      other.visible = false;
+      other.window.hide();
+    }
+    entry.displayId = displayId;
+    entry.mode = 'full';
+    window.setBounds(display.bounds);
+    window.setAlwaysOnTop(true, 'screen-saver');
+    this.show(entry);
+    this.changed(true);
+  }
+  revealCapture(): void {
+    if (!this.captureRestore || !this.capturePreparing) return;
+    this.capturePreparing = false;
+    const entry = this.entries.get('capture');
+    if (entry) this.show(entry);
+  }
+  finishCapture(): void {
+    const previous = this.captureRestore;
+    const foreground = this.activeTool;
+    this.captureRestore = undefined;
+    this.capturePreparing = false;
+    if (!previous) return;
+    const entry = this.entries.get('capture');
+    if (entry) {
+      entry.visible = false;
+      entry.window.hide();
+    }
+    this.captureEditorLayout = undefined;
+    const editor = this.entries.get('capture-editor');
+    if (editor) {
+      editor.visible = false;
+      editor.window.hide();
+    }
+    for (const kind of previous.visible)
+      if (kind !== 'toolbar-panel' && kind !== 'capture' && kind !== 'capture-editor') this.open(kind);
+    if (this.entries.get(foreground)?.visible) this.open(foreground);
+    this.changed(true);
+  }
+  get captureEditorVisible(): boolean {
+    return this.entries.get('capture-editor')?.visible === true;
+  }
+  openCaptureEditor(region: CaptureSelection): void {
+    if (!this.captureRestore) return;
+    const entry = this.entries.get('capture-editor')!;
+    this.captureEditorLayout = { region };
+    entry.visible = true;
+    const display = this.display(entry);
+    entry.window.setBounds(
+      captureEditorBounds(display.workArea, display.bounds, region, pixelsPerMm(this.setup, display)),
+    );
+    this.changed(true);
+  }
+  sizeCaptureEditor(width: number, height: number): boolean {
+    const entry = this.entries.get('capture-editor');
+    if (!entry?.visible || !this.captureEditorLayout || width !== entry.window.getBounds().width) return false;
+    this.captureEditorLayout.height = height;
+    const display = this.display(entry);
+    entry.window.setBounds(
+      captureEditorBounds(
+        display.workArea,
+        display.bounds,
+        this.captureEditorLayout.region,
+        pixelsPerMm(this.setup, display),
+        height,
+      ),
+    );
+    this.show(entry);
+    return true;
+  }
+  hideCaptureEditor(): void {
+    this.captureEditorLayout = undefined;
+    const entry = this.entries.get('capture-editor');
+    if (entry) {
+      entry.visible = false;
+      entry.window.hide();
+    }
+    const capture = this.entries.get('capture');
+    if (capture) this.show(capture);
+    this.changed(true);
+  }
+  setMode(mode: WindowMode, senderId?: number): void {
     if (mode === 'toolbar') {
-      const toolbar = this.openToolbar();
-      if (!toolbar.webContents.isLoading()) toolbar.showInactive();
-      this.mainWindow?.hide();
+      this.hide(senderId);
+      return;
+    }
+    const kind = this.kindFor(senderId);
+    if (kind === 'toolbar' || kind === 'toolbar-panel' || kind === 'capture' || kind === 'capture-editor') return;
+    this.open(kind);
+    const entry = this.entries.get(kind)!;
+    if (entry.mode === 'windowed') entry.previousBounds = entry.window.getBounds();
+    entry.mode = mode;
+    entry.window.setBounds(
+      mode === 'full'
+        ? this.work(this.display(entry))
+        : windowedBounds(this.work(this.display(entry)), entry.previousBounds),
+    );
+    this.changed();
+  }
+  place(side: 'left' | 'right', senderId?: number): void {
+    const entry = this.forSender(senderId);
+    if (entry === undefined || entry.kind === 'toolbar') return;
+    const work = this.work(this.display(entry));
+    const width = Math.min(work.width, Math.max(380, Math.floor((work.width - 12) / 2)));
+    entry.mode = 'windowed';
+    entry.window.setBounds({ ...work, x: work.x + (side === 'right' ? work.width - width : 0), width });
+    this.changed();
+  }
+  arrange(): void {
+    const canvas = this.open('canvas');
+    this.open('practice');
+    const displayId = this.displayFor(canvas.webContents.id).id;
+    this.moveToDisplay(displayId, this.entries.get('practice')!.window.webContents.id);
+    this.place('left', canvas.webContents.id);
+    this.place('right', this.entries.get('practice')!.window.webContents.id);
+  }
+  moveToDisplay(id: number, senderId?: number): boolean {
+    const display = screen.getAllDisplays().find((item) => item.id === id);
+    if (display === undefined) return false;
+    const source = this.forSender(senderId);
+    const entry =
+      source?.kind === 'toolbar-panel' ? this.entries.get('toolbar') : (source ?? this.entries.get('classroom'));
+    if (entry === undefined) return false;
+    entry.displayId = id;
+    if (entry.kind === 'toolbar') {
+      this.toolbarBase = undefined;
+      this.resizeToolbar();
+    } else
+      entry.window.setBounds(
+        entry.mode === 'full' ? this.work(display) : windowedBounds(this.work(display), entry.window.getBounds()),
+      );
+    this.changed();
+    return true;
+  }
+  private toolbarPanelAnchor: number | undefined;
+  expandToolbar(open: boolean, panel: ToolbarPanelKind = 'more', anchor?: number): void {
+    if (anchor !== undefined) this.toolbarPanelAnchor = anchor;
+    this.toolbarPanelOpen = open;
+    this.toolbarPanel = panel;
+    if (open) {
+      if (!this.entries.has('toolbar')) this.openManaged('toolbar');
+      this.openManaged('toolbar-panel');
+      this.positionToolbarPanel();
     } else {
-      const main = this.openMain();
-      if (!main.webContents.isLoading()) {
-        main.show();
-        main.focus();
+      const popup = this.entries.get('toolbar-panel');
+      if (popup !== undefined && popup.visible) {
+        popup.visible = false;
+        popup.window.hide();
       }
-      this.toolbarWindow?.hide();
     }
+    this.changed();
   }
-
-  /** 截屏前把自己的窗口都藏起来，截完再恢复。 */
-  async hiddenWhile<T>(task: () => Promise<T>): Promise<T> {
-    if (this.setup.headless) return task();
-    const visible = this.all().filter((window) => window.isVisible());
-    for (const window of visible) window.hide();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+  private positionToolbarPanel(): void {
+    const toolbar = this.entries.get('toolbar');
+    const popup = this.entries.get('toolbar-panel');
+    if (toolbar === undefined || popup === undefined || !popup.visible) return;
+    const display = this.display(toolbar);
+    popup.displayId = display.id;
+    const width = Math.min(display.workArea.width, Math.round(480 * pixelsPerMm(this.setup, display)));
+    const measured = this.toolbarPanelSize;
+    const height =
+      measured?.panel === this.toolbarPanel && measured.width === width
+        ? measured.height
+        : popup.ready
+          ? popup.window.getBounds().height
+          : undefined;
+    popup.window.setBounds(
+      toolbarPopupBounds(
+        display.workArea,
+        toolbar.window.getBounds(),
+        pixelsPerMm(this.setup, display),
+        this.toolbarPanelAnchor,
+        height,
+        this.toolbarOrientation,
+      ),
+    );
+  }
+  sizeToolbarPanel(panel: ToolbarPanelKind, width: number, height: number, senderId?: number): boolean {
+    const popup = this.forSender(senderId);
+    if (
+      !this.toolbarPanelOpen ||
+      popup?.kind !== 'toolbar-panel' ||
+      !popup.visible ||
+      panel !== this.toolbarPanel ||
+      width !== popup.window.getBounds().width
+    )
+      return false;
+    this.toolbarPanelSize = { panel, width, height };
+    this.positionToolbarPanel();
+    if (!popup.window.isVisible()) this.show(popup);
+    return true;
+  }
+  foldToolbar(folded: boolean): void {
+    if (this.resizingToolbar || folded === this.toolbarFolded) return;
+    this.expandToolbar(false);
+    this.toolbarFolded = folded;
+    this.changed(true);
+    this.resizeToolbar(true);
+  }
+  orientToolbar(orientation: ToolbarOrientation): void {
+    const entry = this.entries.get('toolbar');
+    if (!entry || orientation === this.toolbarOrientation) return;
+    if (this.toolbarBase) {
+      this.toolbarPositions.set(this.toolbarOrientation, { displayId: entry.displayId, bounds: this.toolbarBase });
+    }
+    const previous = this.toolbarPositions.get(orientation);
+    this.toolbarOrientation = orientation;
+    this.toolbarBase = previous?.displayId === entry.displayId ? previous.bounds : undefined;
+    this.expandToolbar(false);
+    this.changed(true);
+    this.resizeToolbar();
+  }
+  anchorToolbar(anchor: 'left' | 'center' | 'right'): void {
+    const entry = this.entries.get('toolbar');
+    if (entry === undefined) return;
+    const display = this.display(entry);
+    const work = display.workArea;
+    const mm = pixelsPerMm(this.setup, display);
+    const base = toolbarBounds(work, mm, undefined, this.toolbarOrientation);
+    const center = Math.round(work.x + (work.width - base.width) / 2);
+    const x = anchor === 'left' ? work.x + 16 : anchor === 'right' ? work.x + work.width - base.width - 16 : center;
+    this.toolbarBase = fitBounds({ ...base, x }, work);
+    this.resizeToolbar();
+  }
+  private finishToolbarResize(): void {
+    clearTimeout(this.toolbarResizeTimer);
+    this.toolbarResizeTimer = undefined;
+    this.resizingToolbar = false;
+  }
+  private resizeToolbar(transition = false): void {
+    const entry = this.entries.get('toolbar');
+    if (entry === undefined) return;
+    const display = this.display(entry);
+    const mm = pixelsPerMm(this.setup, display);
+    this.toolbarBase = toolbarBounds(display.workArea, mm, this.toolbarBase, this.toolbarOrientation);
+    this.finishToolbarResize();
+    const animate =
+      transition &&
+      process.platform === 'darwin' &&
+      !this.setup.headless &&
+      !systemPreferences.getAnimationSettings().prefersReducedMotion;
+    this.resizingToolbar = true;
     try {
-      return await task();
+      entry.window.setBounds(
+        toolbarPresentationBounds(
+          display.workArea,
+          mm,
+          this.toolbarBase,
+          this.toolbarFolded ? 'folded' : 'bar',
+          this.toolbarOrientation,
+        ),
+        animate,
+      );
     } finally {
-      for (const window of visible) {
-        if (window === this.toolbarWindow) window.showInactive();
-        else window.show();
-      }
+      if (animate) this.toolbarResizeTimer = setTimeout(() => this.finishToolbarResize(), 1000);
+      else this.finishToolbarResize();
     }
+    this.positionToolbarPanel();
+    this.changed();
   }
-
+  setCanvasStreaming(streaming: boolean): void {
+    this.entries.get('canvas')?.window.webContents.setBackgroundThrottling(!streaming);
+  }
+  prepareToQuit(): void {
+    this.quitting = true;
+  }
+  dispose(): void {
+    this.finishToolbarResize();
+    screen.removeListener('display-added', this.displaysChanged);
+    screen.removeListener('display-removed', this.displaysChanged);
+    screen.removeListener('display-metrics-changed', this.displaysChanged);
+  }
   focusCurrent(): void {
-    const window = this.mode === 'toolbar' ? this.toolbarWindow : this.mainWindow;
-    if (window === undefined) return;
-    if (window.isMinimized()) window.restore();
-    window.show();
+    this.open('toolbar');
+    const entry = this.entries.get(this.focused);
+    if (entry?.kind !== 'toolbar' && entry?.visible) this.show(entry);
   }
 }

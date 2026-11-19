@@ -14,13 +14,9 @@ import '../domain/mistake_entry.dart';
 import '../domain/mistake_filter.dart';
 import 'mistake_book_controller.dart';
 
-/// 错题本（枢纽页，docs/product/features/mistakes.md、06-hub-style.md 第 4.4 节）：
-/// 待复习（主推，整页唯一的行动胶囊）+ 全部 / 按知识点 / 按错因 / 已掌握 / 最近错题几个块。
-/// 一屏装得下，不滚动；点块进入错题列表（功能区：列表 + 详情，带上对应的筛选）或复习。
 class MistakeHubPage extends ConsumerWidget {
   const MistakeHubPage({super.key});
 
-  /// 设好筛选再进入错题列表。
   void _open(BuildContext context, WidgetRef ref, MistakeFilter filter) {
     ref.read(mistakeFilterProvider.notifier).update((_) => filter);
     ref.read(selectedMistakeIdProvider.notifier).select(null);
@@ -200,7 +196,6 @@ class MistakeHubPage extends ConsumerWidget {
     );
   }
 
-  /// 出现次数最多的前三个（空字符串不算）：返回 (值, 次数)，次数多的在前。
   List<(String, int)> _top(Iterable<String> values) {
     final counts = <String, int>{};
     for (final v in values) {
@@ -213,8 +208,6 @@ class MistakeHubPage extends ConsumerWidget {
   }
 }
 
-/// 块里的几行"名字 · 题数"：每行是一个小按钮，点进去是带这个筛选的错题列表；
-/// 按块剩下的高度放几行。
 class _TopRows extends StatelessWidget {
   const _TopRows({required this.icon, required this.title, required this.rows});
 

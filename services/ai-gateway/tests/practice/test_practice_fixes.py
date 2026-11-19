@@ -29,7 +29,6 @@ GRAPH = Graph(
 
 def test_a_problem_whose_chapter_label_is_wrong_moves_to_the_chapter_of_its_tag():
     tag = SkillTag("m9b-trig.sine", ("m8b-pythagorean.theorem", "m9b-trig.cosine"))
-    # 题库说是投影与视图，标签说主要考锐角三角函数：core 的章在前，后面是 uses 的其他章，不重复
     assert practice_kps(["m9b-projection"], tag, GRAPH) == ("m9b-trig", "m8b-pythagorean")
 
 
@@ -66,9 +65,6 @@ def test_with_an_analysis_the_banks_difficulty_stays():
     assert practice_difficulty(entry("有解析但没有难度", None)) == 2
 
 
-# ---------------------------------------------------------------- 用真实题库：接口里看得到
-
-
 @pytest.fixture
 def app(settings):
     return create_app(settings, router=ModelRouter({}))
@@ -88,7 +84,6 @@ def any_answer(entry: BankEntry) -> dict:
 
 async def test_a_rehomed_problem_is_fetched_and_checked_with_its_tagged_chapter(app):
     service = practice(app)
-    # 210 道 kp 标错的题，大部分在练习里（少数因为没有标准答案等原因不在）
     assert len(service._rehomed) >= 150
     problem_id, kps = next(iter(service._rehomed.items()))
     banked = service.entry(problem_id).problem.knowledge_point_ids
@@ -120,7 +115,6 @@ async def test_a_problem_without_an_analysis_is_checked_as_middle_difficulty(app
         ).json()
         stats = {k["kp"]: k for k in (await client.get("/v1/practice/kps")).json()["kps"]}
     assert checked["difficulty"] == 2
-    # 全等三角形 118 道"1 档"里 116 道没有解析：按中间算以后 1 档只剩个位数
     congruent = stats["m8a-congruent"]
     assert (
         congruent["d1"] < 10
@@ -148,7 +142,6 @@ async def test_every_recommendation_leaves_one_gap_line_without_personal_data(ap
     row = record["sets"][0]
     assert row["got"] == len(sets[0]["problems"]) and row["wanted"] == 6
     assert row["matched"] == sets[0]["skillMatched"] and 0 <= row["off"] <= row["got"]
-    # 不记学情（θ）、不记题号
     assert "theta" not in lines[0] and not any(p["id"] in lines[0] for p in sets[0]["problems"])
 
 
@@ -166,6 +159,5 @@ async def test_reporting_a_problem_answers_204_and_checks_its_input(app):
         )
     assert ok.status_code == 204 and ok.content == b""
     assert unknown.status_code == 404 and bad_reason.status_code == 422
-    # 举报记在网关数据目录里（测试的 data_dir 是临时目录）
     reports = app.state.container.settings.data_dir / "practice" / "reports.jsonl"
     assert problem_id in reports.read_text("utf-8")

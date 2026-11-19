@@ -55,21 +55,17 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isTrue, reason: '第一圈演着');
     await tester.pump(const Duration(seconds: 10));
     expect(tester.binding.hasScheduledFrame, isFalse, reason: '2 圈演完不再排帧');
-    // 隐藏又显示：一次性的，不重播
     await render(tester, visible: false);
     await tester.pump();
     await render(tester);
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.binding.hasScheduledFrame, isFalse);
-    // 换了选中的点，路径变了，重新演一次
     await render(tester, targets: const {'2'});
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.binding.hasScheduledFrame, isTrue);
-    // 没有前置路径的点没有光带
     await render(tester, targets: const {'1'});
     await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse);
-    // 演到一半被隐藏：停下
     await render(tester);
     await tester.pump(const Duration(milliseconds: 300));
     await render(tester, visible: false);

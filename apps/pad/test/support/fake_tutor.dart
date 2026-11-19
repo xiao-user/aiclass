@@ -6,7 +6,6 @@ import 'package:aiclass_pad/features/tutor/domain/tutor_session.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/problem.dart';
 
-/// 讲题服务的替身：每个请求各开一条事件流，测试自己往里放事件，也能看到哪条流被掐掉了。
 class FakeTutor implements TutorRepository {
   final explanationProblems = <Problem>[];
   @override
@@ -25,7 +24,6 @@ class FakeTutor implements TutorRepository {
   final requests = <StudentInput>[];
   final streams = <StreamController<TutorEvent>>[];
 
-  /// 被订阅者掐掉的流（`streams` 里的序号）。
   final cancelled = <int>[];
 
   StreamController<TutorEvent> get last => streams.last;

@@ -10,10 +10,6 @@ import 'dialogue_view.dart';
 import 'session_complete_card.dart';
 import 'tutor_input_bar.dart';
 
-/// 讲题的对话区：一次讲题的全部回合，AI 在回复时末尾有状态行。
-///
-/// 讲题页和拍题讲题页共用。[header] 是列表最前面的一项（拍题讲题页的识别结果卡）。
-/// [sessionId] 为空（拍题讲题页这道题的讲题还没开始）时只有 [header]，没有对话。
 class TutorDialogueList extends ConsumerWidget {
   const TutorDialogueList({
     super.key,
@@ -28,7 +24,6 @@ class TutorDialogueList extends ConsumerWidget {
   final Widget? header;
   final Widget? trailing;
 
-  /// 列表底部留多少空，见 [DialogueView.bottomPadding]。
   final double bottomPadding;
   final EdgeInsetsGeometry? padding;
 
@@ -46,7 +41,6 @@ class TutorDialogueList extends ConsumerWidget {
     }
     final vm = ref.watch(tutorControllerProvider(id));
     final session = vm.session;
-    // 会话还在载入：识别结果卡先显示，对话随后到
     if (session == null) {
       return DialogueView(
         turns: const [],
@@ -69,11 +63,6 @@ class TutorDialogueList extends ConsumerWidget {
   }
 }
 
-/// 对话区底下的提示条和输入区（讲完了是结束卡）。
-///
-/// 讲题页和拍题讲题页共用。[endedPanel]：这次讲题已经被学生结束（`abandoned`）时，用它换掉
-/// 输入区（拍题讲题页留在页面上，要告诉学生"这道题的讲题已结束"）；不传就还是输入区。
-/// [onSend]：学生发出消息（含「给我提示」）之前调用，页面借此收起草稿纸。
 class TutorFooter extends ConsumerWidget {
   const TutorFooter({
     super.key,
@@ -96,11 +85,9 @@ class TutorFooter extends ConsumerWidget {
 
   final String sessionId;
 
-  /// 结束浮层只取完成内容；普通页脚在讲完后不再重复显示结束卡。
   final bool completionOnly;
   final VoidCallback onHome;
 
-  /// 结束卡的主按钮（默认"再拍一道"）。
   final VoidCallback onNextProblem;
   final String? nextLabel;
   final Widget? pendingNote;
@@ -110,12 +97,10 @@ class TutorFooter extends ConsumerWidget {
   final Widget? endedPanel;
   final VoidCallback? onSend;
 
-  /// 拍题右栏的紧凑输入区，独立讲题页沿用默认尺寸。
   final bool compactInput;
   final EdgeInsetsGeometry inputPadding;
   final double? inputMaxHeight;
 
-  /// 输入框里的字由外层持有：草稿纸「识别」要往里放文字（[TutorInputBar.textController]）。
   final TextEditingController? textController;
 
   @override
@@ -210,7 +195,6 @@ class TutorFooter extends ConsumerWidget {
                 : inputMaxHeight! - attributionHeight,
             compact: compactInput,
             inlineChoices: false,
-            // AI 回复期间先收起上一步的选项；回复被打断时，仍按上一步等待输入
             awaiting: vm.responding ? const AwaitingInput() : session.awaiting,
             hint: session.hint,
             responding: vm.responding,

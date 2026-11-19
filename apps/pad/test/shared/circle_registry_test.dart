@@ -87,7 +87,6 @@ void main() {
   });
 
   test('a region is hit by the lasso polygon, not its bounding box', () {
-    // 一个“L”形的闭合圈线：外接矩形 300x300，右下角整块都在圈线围出的区域之外
     final points = <Offset>[];
     void edge(Offset a, Offset b) {
       for (var i = 0; i < 20; i++) {

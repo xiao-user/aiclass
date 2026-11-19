@@ -142,7 +142,6 @@ async def test_two_leaks_in_a_row_give_the_generic_hint(container, points):
     )
     assert len(model.requests) == 2
     assert service.stats()["fallback"] == 1
-    # 通用提示不进缓存：下次还会再试着生成
     again = await service.hint(entry.problem.id, 1)
     assert again.ai is False
 
@@ -169,7 +168,7 @@ async def test_output_that_is_not_json_is_repaired_once_then_falls_back(containe
 
 async def test_without_a_model_it_gives_the_generic_hint(container, points):
     entry = choice_entry(container)
-    service = HintService(container.practice, container.harness, points)  # 没有任何模型
+    service = HintService(container.practice, container.harness, points)
     response = await service.hint(entry.problem.id, 2)
     assert response.ai is False and response.level == 2
 

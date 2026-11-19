@@ -7,9 +7,6 @@ import '../layout/surface_scope.dart';
 import '../motion/press_depth.dart';
 import '../tokens.dart';
 
-/// 大卡片式单选项（年级、教材版本、选一张图片）。比下拉框更适合手指点选。
-/// 和选项块一样有分量：底边、按下去会下沉，点一下有一声轻轻的"嗒"。
-/// **不描边**：没选中取所在层的下一层底色，选中是品牌浅底加对勾（03 第 2.7 节）。
 class ChoiceTile extends StatelessWidget {
   const ChoiceTile({
     super.key,
@@ -30,7 +27,6 @@ class ChoiceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.colors;
     final fill = selected ? scheme.primaryContainer : context.nestedFill;
-    // 底边：按压的厚度，不是描边
     final edge = selected
         ? Color.lerp(fill, scheme.primary, 0.5)!
         : scheme.outlineVariant;

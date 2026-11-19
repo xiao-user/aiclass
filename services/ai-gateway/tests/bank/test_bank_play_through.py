@@ -46,7 +46,6 @@ def sample() -> list[BankEntry]:
         ),
         *pick(lambda e: e.reference.kind == "number" and not e.problem.figures, 4),
         *pick(lambda e: e.reference.kind == "number" and e.problem.figures, 4),
-        # 答案是根号、π、分数、科学计数法：学生用符号键输入，要判得对
         *pick(lambda e: e.reference.kind == "number" and "sqrt" in e.reference.value, 4),
         *pick(lambda e: e.reference.kind == "number" and "pi" in e.reference.value, 3),
         *pick(lambda e: e.reference.kind == "number" and "/" in e.reference.value, 3),
@@ -100,7 +99,6 @@ def app_for(settings, entry: BankEntry):
 
 
 def start_body(entry: BankEntry) -> dict:
-    # 客户端交来的题：识题响应里的样子（题号、题干、选项、配图地址）
     problem = entry.problem.to_wire()
     return {
         "sessionId": "s1",
@@ -132,13 +130,12 @@ async def test_real_problem_plays_through_by_its_structure(settings, entry):
     problem, ref = entry.problem, entry.reference
     async with client_for(app) as client:
         opening = parse_sse((await client.post("/v1/tutor/sessions", json=start_body(entry))).text)
-        assert completed(opening)["awaiting"]["kind"] == "choice"  # 教学检查点
+        assert completed(opening)["awaiting"]["kind"] == "choice"
         events = await turn(client, {"type": "command", "command": "i_solved_it"})
         awaiting = completed(events)["awaiting"]
 
         kind = awaiting["kind"]
         if ref.kind == "choice":
-            # 选择题：等的是选项，就是题目的选项
             assert kind == "choice"
             assert [(c["key"], c["text"]) for c in awaiting["choices"]] == [
                 (o.key, o.text) for o in problem.options
@@ -150,16 +147,14 @@ async def test_real_problem_plays_through_by_its_structure(settings, entry):
             wrong_input = {"type": "number", "value": wrong_value(ref.value)}
             right_input = {"type": "number", "value": as_typed(ref.value)}
         else:
-            # 答案是式子：等的是一句话（式子）
             assert ref.kind == "expression" and kind == "text"
             wrong_input = {"type": "text", "text": wrong_value(ref.value)}
             right_input = {"type": "text", "text": as_typed(ref.value)}
         if ref.kind == "number":
-            assert kind == "number"  # 答案是一个数：数字输入框，不是文字
+            assert kind == "number"
         wrong = await turn(client, wrong_input)
         wrong_awaiting = kind
 
-        # 答错：对错标在作答上（珊瑚橙），再有一段针对性的话（老师的话），不揭晓答案，还在等同样的输入
         shown = blocks(wrong)
         assert shown and shown[0]["type"] == "verdict" and shown[0]["verdict"] == "incorrect"
         assert any(b["type"] == "text" for b in shown[1:])
@@ -167,11 +162,9 @@ async def test_real_problem_plays_through_by_its_structure(settings, entry):
         assert completed(wrong)["awaiting"]["kind"] == wrong_awaiting
         assert completed(wrong).get("outcome") is None
 
-        # 答对：走完，结果里 solved
         done = await turn(client, right_input)
         outcome = completed(done)["outcome"]
         assert outcome["solved"] is True
 
-    # 带配图的题：备课时模型收到的是带图的消息
     plan_request = next(r for r in model.requests if "教研分析" in r.messages[0].content)
     assert any(m.has_images for m in plan_request.messages) == bool(problem.figures)

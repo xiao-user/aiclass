@@ -16,7 +16,6 @@ import '../../support/fake_ink_reader.dart';
 import '../../support/pad_actions.dart';
 import '../../support/recording_feedback.dart';
 
-/// 草稿纸：内容区左下角的悬浮按钮 + 点开的近全屏半透明弹层（docs/product/features/tutor.md「草稿纸」）。
 void main() {
   const size = Size(1000, 700);
   const margin = EdgeInsets.fromLTRB(32, 24, 32, 24);
@@ -40,7 +39,6 @@ void main() {
 
   tearDown(() => controller.dispose());
 
-  /// 内容区：左上角（落在页边距里）一个能点的小块，中间一行字。
   Widget content() => Stack(
     children: [
       Positioned(
@@ -235,7 +233,6 @@ void main() {
       expect(decoration.color, paper);
       expect(paper.a, lessThan(1));
       expect(paper.a, greaterThan(0.5), reason: '太透明就看不清自己写的字');
-      // 题目的文字还在弹层下面（只是点不到、读屏不读）
       expect(find.text('题目内容'), findsOneWidget);
     });
 
@@ -300,7 +297,6 @@ void main() {
       final fab = fabRect(tester);
       expect(fab.left, margin.left);
       expect(fab.bottom, size.height - margin.bottom);
-      // 内容又能点了
       await tester.tap(find.byKey(const Key('corner')));
       expect(taps, 1);
     });
@@ -351,13 +347,11 @@ void main() {
       await tester.pump();
       expect(find.byType(AppFloatingPanel), findsNothing);
       expect(find.byType(AppFab), findsOneWidget);
-      // forui 的按钮点完还有一个计时器：走完再结束测试
       await tester.pumpAndSettle();
     });
   });
 
   group('识别（草稿纸识别，docs/product/features/tutor.md）', () {
-    /// 写一笔，让草稿纸不是空的。
     void write() => controller.commitStroke('s${controller.strokes.length}', [
       const InkPoint(100, 100, 0.5),
       const InkPoint(200, 100, 0.5),
@@ -460,7 +454,6 @@ void main() {
       expect(find.bySemanticsLabel('识别'), findsNothing);
       expect(find.bySemanticsLabel('加载中'), findsNothing);
 
-      // 识别完（没认出来），按钮回到「识别」
       reader.answer = null;
       reader.release();
       await tester.pumpAndSettle();
@@ -637,7 +630,6 @@ void main() {
   });
 
   group('当新题问（docs/product/features/tutor.md「当新题问」）', () {
-    /// 写一笔，让草稿纸不是空的。
     void write() => controller.commitStroke('s${controller.strokes.length}', [
       const InkPoint(100, 100, 0.5),
       const InkPoint(200, 100, 0.5),
@@ -796,7 +788,6 @@ void main() {
       expect(asks, hasLength(1));
     });
 
-    // 动作始终在同一个托盘内；按可用宽度决定带字或只留图标，不另起按钮行。
     for (final (name, windowSize, read, ask, _) in [
       ('窄窗，一个按钮', const Size(420, 700), true, false, false),
       ('窄窗，两个按钮', const Size(320, 700), true, true, false),
@@ -1011,7 +1002,6 @@ void main() {
   });
 }
 
-/// 开合放在外面的 State 里，和真正的页面一样。
 class _Host extends StatefulWidget {
   const _Host({
     required this.controller,

@@ -30,7 +30,6 @@ import '../shared/history/conversation_store.dart';
 import 'router/app_routes.dart';
 import 'router/root_modal_observer.dart';
 
-/// 全局入口与冻结画面。圈选在独立层中完成，不把笔画交给原页面。
 class CircleAskHost extends ConsumerStatefulWidget {
   const CircleAskHost({super.key, required this.router, required this.child});
   final GoRouter router;
@@ -77,15 +76,12 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
   bool get _allowed =>
       _path.isNotEmpty &&
       !_path.startsWith('/me/') &&
-      // 板书页有当前行求助；播放时不把全局圈选按钮压在解析纸面上。
       !_path.startsWith('/home/explain/') &&
-      // 单题详情已有解析面板，保持其关闭与翻题热区无遮挡。
       !(_path.startsWith('${AppRoutes.mistakes}/') &&
           _path != AppRoutes.mistakeList &&
           _path != AppRoutes.mistakeSubjects) &&
       _path != AppRoutes.onboarding &&
       _path != AppRoutes.capture &&
-      // 课堂上 AI 全关（docs/product/features/classroom.md「规则」）
       _path != AppRoutes.classroom;
 
   @override
@@ -102,7 +98,6 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
     if (_path == _route && _pageKey == _page) return;
     _route = _path;
     _page = _pageKey;
-    // Router 可能在构建 Navigator 时通知；立即让旧回调失效，帧后再更新界面。
     final generation = ++_generation;
     _cancel?.cancel();
     _dismiss.close = null;
@@ -165,7 +160,6 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
       _points.clear();
       _pointer = null;
     });
-    // RawImage may still be in the frame being replaced.
     WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
   }
 
@@ -195,7 +189,6 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
       final regions = _registry.snapshot();
       var expired = false;
       final capture = ref.read(circleSnapshotProvider)(boundary);
-      // timeout 不会取消平台截图；晚到的图像也需要释放。
       unawaited(
         capture.then((image) {
           if (expired) image.dispose();
@@ -248,8 +241,6 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
         e.kind == PointerDeviceKind.invertedStylus) {
       return;
     }
-    // 笔优先：手掌或手指先落下并一直按着，笔落下就接管它的笔画（它之后的移动、抬起、取消都不再认）；
-    // 笔已经在画时，后来的触摸一律忽略。
     if (_pointer != null &&
         (e.kind != PointerDeviceKind.stylus ||
             _pointerKind == PointerDeviceKind.stylus)) {
@@ -336,7 +327,6 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
         .toList();
     final candidates = centered.isEmpty ? hit : centered;
     final anchor = candidates.firstOrNull;
-    // 多个无父子关系的题目争用焦点时，不猜题目或讲题会话，交给独立答疑澄清。
     final focus =
         anchor != null &&
             candidates.every(
@@ -344,7 +334,6 @@ class _CircleAskHostState extends ConsumerState<CircleAskHost>
             )
         ? anchor
         : null;
-    // 只沿同一个注册的内容祖先链补背景，不合并相邻或重叠的另一题。
     final family = hit.where(
       (r) => r == focus || (focus?.ancestorIds.contains(r.content.id) ?? false),
     );

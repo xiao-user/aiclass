@@ -52,7 +52,6 @@ def test_every_seed_of_every_template_passes_the_program_checks(model):
                 check_structure(candidate) + check_program(candidate) + check_safety(candidate)
             )
             assert problems == [], (seed, kind, candidate.stem, candidate.options, problems)
-    # 每种声明的题型都真能出来（值类出选择题要凑够 3 个干扰项，有的参数凑不够，但不能一次都出不来）
     assert all(n >= len(SEEDS) // 4 for n in produced.values()), produced
 
 
@@ -79,7 +78,6 @@ def test_a_value_template_turned_into_a_choice_has_one_right_option_and_real_dis
     n = candidate.draft.params["n"]
     options = dict(candidate.options)
     assert options[candidate.answer_value] == f"${n * (n - 3) // 2}$"
-    # 三个干扰项都来自易错：只算一个顶点、忘了除以 2、把边也算进去
     wrong = {t.strip("$") for k, t in candidate.options if k != candidate.answer_value}
     assert wrong <= {str(n - 3), str(n * (n - 3)), str(n * (n - 1) // 2)}
 

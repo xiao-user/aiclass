@@ -50,20 +50,17 @@ async def test_run_calls_tools_then_validates_output():
     )
     result = await harness_with(model).run(SOLVE, "售价是多少？")
     assert result == Answer(value="96", reason="售价 = 进价 × 1.2")
-    # 第二次请求里带上了工具结果
     tool_message = model.requests[1].messages[-1]
     assert tool_message.role == "tool" and '"exact": "96"' in tool_message.content
 
 
 async def test_run_ignores_extra_characters_after_the_json():
-    # GLM-5.3-Flash 实测：末尾多写了一个 }。只给一次回复：要是让它重写，就没有回复可用了
     model = ScriptedModel(['{"value": "96", "reason": "售价 = 进价 × 1.2"}}'])
     result = await harness_with(model).run(SOLVE, "售价是多少？")
     assert result.value == "96"
 
 
 async def test_run_accepts_a_trailing_comma_instead_of_rewriting_everything():
-    # 2026-10-17 真实评测：备课的 JSON 末尾写成 `…"}, }`，整份重写多等了 33 秒。只给一次回复
     model = ScriptedModel(['{"value": "a, }", "reason": "列表 [1, 2,] 不在字符串外",}'])
     result = await harness_with(model).run(SOLVE, "题目")
     assert result == Answer(value="a, }", reason="列表 [1, 2,] 不在字符串外")
@@ -72,12 +69,11 @@ async def test_run_accepts_a_trailing_comma_instead_of_rewriting_everything():
 async def test_trailing_commas_are_dropped_only_outside_strings():
     from aigateway.harness.objects import drop_trailing_commas
 
-    raw = r'{"a": [1, 2,], "b": {"c": "x,}", "d": "\\",},}'  # "d" 是一个反斜杠
+    raw = r'{"a": [1, 2,], "b": {"c": "x,}", "d": "\\",},}'
     assert drop_trailing_commas(raw) == r'{"a": [1, 2], "b": {"c": "x,}", "d": "\\"}}'
 
 
 async def test_run_keeps_latex_when_the_model_writes_single_backslashes():
-    # 真实模型把 \frac 写成单个反斜杠：JSON 里 \f 是换页，学生会看到 "rac{1}{3}"；\times \triangle 同理
     written = r"$\frac{1}{3}+\frac{1}{6}$、$80 \times 0.8$、$\triangle$、$\right)$、$\beta$"
     model = ScriptedModel(['{"value": "' + written + '", "reason": "ok"}'])
     result = await harness_with(model).run(SOLVE, "题目")
@@ -86,7 +82,7 @@ async def test_run_keeps_latex_when_the_model_writes_single_backslashes():
 
 
 async def test_run_leaves_correct_escapes_and_real_whitespace_alone():
-    raw = r'{"value": "$\\frac{1}{3}$\nx = 3\t结束", "reason": "ok"}'  # 双反斜杠、换行后接字母、制表后接汉字
+    raw = r'{"value": "$\\frac{1}{3}$\nx = 3\t结束", "reason": "ok"}'
     result = await harness_with(ScriptedModel([raw])).run(SOLVE, "题目")
     assert result.value == "$\\frac{1}{3}$\nx = 3\t结束"
 
@@ -99,7 +95,6 @@ async def test_run_repairs_invalid_output_once():
 
 
 async def test_a_json_syntax_error_is_shown_where_it_is_not_as_the_whole_output():
-    # 整份输出再贴回去，模型会照抄、把同一处错原样抄回来；只给出错位置附近（位置按字节，汉字要换算）
     filler = "开头的一大段说明" * 40
     broken = '{"value": "' + filler + '", "reason": "九十六",, "extra": 1}'
     model = ScriptedModel([broken, '{"value": "96", "reason": "修正"}'])
@@ -130,7 +125,6 @@ async def test_fallback_model_used_when_primary_fails_before_first_chunk():
 
 
 async def test_last_step_takes_the_tools_away_and_asks_for_the_final_answer():
-    # 模型一直验算，到最后一轮也没给结果：最后一轮不再提供工具，把工具结果并进对话，要求直接作答
     calc = ScriptedReply(tool_calls=[ToolCall("c1", "calc", '{"expression": "80*(1+20%)"}')])
     answer = replace(SOLVE, max_steps=3)
     model = ScriptedModel(
@@ -143,12 +137,11 @@ async def test_last_step_takes_the_tools_away_and_asks_for_the_final_answer():
     result = await harness_with(model).run(answer, "售价是多少？")
     assert result.value == "96"
     last = model.requests[-1]
-    assert last.tools is None and last.json_mode  # 没有工具，开 JSON 模式
+    assert last.tools is None and last.json_mode
     roles = [m.role for m in last.messages]
     assert "tool" not in roles and all(not m.tool_calls for m in last.messages)
     text = " ".join(str(m.content) for m in last.messages if m.role == "user")
     assert "calc" in text and '"exact": "96"' in text and "不要再调用工具" in text
-    # 前面几轮照常带着工具
     assert all(r.tools for r in model.requests[:-1])
 
 
@@ -157,7 +150,6 @@ async def test_a_skill_may_allow_more_than_one_repair():
     model = ScriptedModel(["not json", '{"value": 1}', '{"value": "96", "reason": "第三次对了"}'])
     result = await harness_with(model).run(skill, "题目")
     assert result.value == "96" and len(model.requests) == 3
-    # 改够了次数还不行，就放弃
     stubborn = ScriptedModel(["not json", '{"value": 1}', "{}"])
     with pytest.raises(SkillError, match="invalid output"):
         await harness_with(stubborn).run(skill, "题目")
@@ -222,7 +214,6 @@ async def test_model_span_records_thinking_cache_and_first_chunk_when_the_provid
 
 
 async def test_model_span_has_no_usage_detail_when_the_provider_reports_none():
-    # 只报告输入输出的服务商：日志里不多出一个空的 usage
     model = ScriptedModel(['{"value": "96", "reason": "ok"}'])
     trace = Trace("test.solve")
     await harness_with(model).run(SOLVE, "题目", trace=trace)
@@ -257,7 +248,7 @@ async def test_stream_object_hands_over_fields_before_the_model_is_done():
     stream = harness_with(model).stream_object(SOLVE, "售价是多少？", stream_strings=("reason",))
     first = [await anext(stream), await anext(stream)]
     assert first == [FieldStarted("value"), FieldDone("value", "96")]
-    assert not model.release.is_set()  # 模型还没写完，value 已经在手里
+    assert not model.release.is_set()
     model.release.set()
     rest = [event async for event in stream]
     assert FieldDone("reason", "先乘 1.2。") in rest
@@ -329,7 +320,7 @@ async def test_skill_usage_logs_name_and_optional_provider_timing(
     )
     harness = Harness(ModelRouter({Tier.reasoning: [model]}, meter=meter), ToolRegistry())
     skill = replace(SOLVE, tools=())
-    trace = Trace("caller.trace")  # 不能误用调用方传入的 trace 名称
+    trace = Trace("caller.trace")
     if streaming:
         async for _ in harness.stream_object(skill, "不应写入日志的学生内容", trace=trace):
             assert skill_name.get() == "-"
@@ -496,7 +487,6 @@ async def test_closing_item_stream_stops_upstream_before_remaining_items():
 async def test_stream_object_bad_item_is_skill_error_before_array_finishes():
     from aigateway.harness.objects import FieldStarted
 
-    # 没有数组结尾；解析器必须在坏元素闭合的那一片报错。
     model = ScriptedModel([ScriptedReply(text='{"questions":[{"x":}', chunk_size=1)])
     trace = Trace("caller.trace")
     stream = harness_with(model).stream_object(SOLVE, "q", stream_items=("questions",), trace=trace)
@@ -506,9 +496,6 @@ async def test_stream_object_bad_item_is_skill_error_before_array_finishes():
     assert isinstance(caught.value.__cause__, ValueError)
     assert trace.outcome.startswith("error:")
     assert skill_name.get() == "-"
-
-
-# ---------------------------------------------------------------- 提前关流后的用量（2026-11-05）
 
 
 async def test_settle_usage_records_the_call_after_the_caller_stops_reading(tmp_path):
@@ -565,7 +552,7 @@ async def test_a_cancelled_stream_is_not_settled_in_the_background():
     assert await asyncio.wait_for(anext(stream), timeout=1) == FieldStarted("questions")
     assert await asyncio.wait_for(anext(stream), timeout=1) == ItemDone("questions", 0, {"x": 1})
     reader = asyncio.ensure_future(anext(stream))
-    await asyncio.sleep(0.05)  # 停在闸门前，模型还没写完
+    await asyncio.sleep(0.05)
     reader.cancel()
     with pytest.raises(asyncio.CancelledError):
         await reader

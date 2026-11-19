@@ -8,10 +8,6 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/tutor_block.dart';
 
-/// 互动内容块：在 WebView 中运行网关下发的 HTML（几何演示、课件、AI 生成的可视化）。
-///
-/// 安全：只允许加载内嵌内容，禁止跳转到任何外部链接；页面通过 `AiClass.postMessage`
-/// 回报内容高度，容器随之调整。
 class InteractiveBlockView extends StatefulWidget {
   const InteractiveBlockView({super.key, required this.block});
 
@@ -24,7 +20,6 @@ class InteractiveBlockView extends StatefulWidget {
 }
 
 class _InteractiveBlockViewState extends State<InteractiveBlockView> {
-  // 只缓存已读取的数据，避免每个互动块重复编码字体。
   static String? _fontBase64;
 
   WebViewController? _controller;

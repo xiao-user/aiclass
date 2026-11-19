@@ -80,7 +80,7 @@ class NoteAgent:
             yield Emit({"event": "thinking"})
             await self.gate.wait()
         if mode == "forbidden":
-            with contextlib.suppress(CapabilityDenied):  # 吞掉也没用：致命错误记在执行范围上
+            with contextlib.suppress(CapabilityDenied):
                 await self.harness.run(FORBIDDEN, "x")
             await self.harness.run(WRITE, "still allowed?")
         if mode == "budget":
@@ -130,7 +130,6 @@ async def test_a_run_commits_and_the_same_event_replays_without_running_again(tm
     ]
     assert events[-1].payload == {"notes": 1}
     replay = await collect(manager, live, "e1", {"text": "记一下"})
-    # 重放只有可重放的事件：持久的输出和结果，没有增量和运行活动
     assert [e.kind for e in replay] == ["output", "waiting"]
     assert replay[0].payload == {"event": "note", "text": "第一条"}
     assert len(model.requests) == 1 and agent.notes == ["第一条"]
@@ -152,7 +151,6 @@ async def test_reserve_moves_the_rollback_point(tmp_path):
     manager, live, agent, _ = make(tmp_path, [])
     with pytest.raises(RuntimeError, match="after reserve"):
         await collect(manager, live, "e1", {"mode": "reserve"})
-    # 失败后回到 Reserve 的检查点（counter 已经加过一次），不是运行前
     assert agent.counter == 1
     assert manager.tasks.load("alice", "t1", DEFINITION)["counter"] == 1
 
@@ -179,7 +177,7 @@ async def test_stop_interrupts_a_waiting_agent_and_rolls_back(tmp_path):
     assert [e.payload for e in seen] == [{"event": "thinking"}]
     assert agent.snapshot() == {"notes": [], "counter": 0}
     agent.gate.set()
-    events = await collect(manager, live, "e1", {"text": "x", "mode": "slow"})  # 同一个事件可以重来
+    events = await collect(manager, live, "e1", {"text": "x", "mode": "slow"})
     assert events[-1].kind == "waiting" and agent.notes == ["不会用到"]
 
 
@@ -203,7 +201,6 @@ async def test_budget_refuses_one_call_and_survives_retries_and_restarts(tmp_pat
     manager, live, agent, model = make(tmp_path, ["一", "二", "三"])
     events = await collect(manager, live, "e1", {"text": "x", "mode": "budget"})
     assert agent.notes == ["一", "二", "三", "(没有预算了)"] and events[-1].kind == "waiting"
-    # 预算按任务累计，换一个进程也不重置
     restarted = TaskManager(tmp_path / "tasks.sqlite3")
     checkpoint = restarted.recover("alice", "t1", DEFINITION)
     other = NoteAgent(agent.harness)
@@ -221,7 +218,7 @@ async def test_skill_activity_is_forwarded_while_the_agent_runs(tmp_path):
         ("notes.write", "model", "running"),
         ("notes.write", "model", "completed"),
     }
-    assert all("x" not in json.dumps(a) for a in activities)  # 不带输入、输出
+    assert all("x" not in json.dumps(a) for a in activities)
 
 
 async def test_the_agent_does_not_run_ahead_of_its_consumer(tmp_path):
@@ -229,8 +226,8 @@ async def test_the_agent_does_not_run_ahead_of_its_consumer(tmp_path):
     async with aclosing(manager.run(live, "e1", {"text": "x"})) as events:
         async for event in events:
             if event.kind == "output":
-                break  # 只读到第一个输出就走了（例如学生离开讲题页）
-    assert agent.notes == []  # 没提交：回滚
+                break
+    assert agent.notes == []
     assert manager.tasks.load("alice", "t1", DEFINITION)["notes"] == []
 
 
@@ -238,13 +235,12 @@ async def test_a_restarted_process_takes_over_from_the_last_commit(tmp_path):
     manager, live, _agent, _ = make(tmp_path, ["一"])
     await collect(manager, live, "e1", {"text": "x"})
     store = TaskStore(tmp_path / "tasks.sqlite3")
-    run = store.begin("alice", "t1", "crashed", {"text": "y"})  # 上一个进程开了头就死了
+    run = store.begin("alice", "t1", "crashed", {"text": "y"})
     restarted = TaskManager(tmp_path / "tasks.sqlite3")
     checkpoint = restarted.recover("alice", "t1", DEFINITION)
     assert checkpoint == {"notes": ["一"], "counter": 1}
     with pytest.raises(TaskConflict, match="stale"):
         store.commit(run, {"notes": [], "counter": 0}, [], completed=False)
-    # 不同 Agent 版本的检查点不接管
     assert restarted.recover("alice", "t1", AgentDefinition("notes", "2")) is None
 
 
@@ -275,7 +271,7 @@ async def test_retention_purges_idle_tasks_and_tells_the_services(tmp_path, monk
     assert purged == []
     later = time.time() + 31 * 86400
     monkeypatch.setattr(time, "time", lambda: later)
-    manager.maintain()  # 一小时内只做一次
+    manager.maintain()
     assert purged == []
     manager.maintain(force=True)
     assert purged == [("alice", "t1")] and manager.get("alice", "t1") is None

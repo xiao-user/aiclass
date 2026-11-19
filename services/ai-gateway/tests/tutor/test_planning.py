@@ -47,7 +47,6 @@ PLAN = {
     "method_points": ["打几折就是乘以零点几"],
 }
 
-# 选择题：答案是正确选项的字母
 CHOICE_PLAN = copy.deepcopy(PLAN)
 CHOICE_PLAN["answers"] = [{"kind": "choice", "value": "b"}]
 
@@ -104,7 +103,7 @@ async def test_finished_plan_is_served_from_the_cache(tmp_path):
     service, model, _ = build(tmp_path)
     await service.ensure(SHIRT, "grade7")
     again = service.ensure(SHIRT, "grade7")
-    assert again.done()  # 不用再等
+    assert again.done()
     assert (await again).plan.summary_title == "打折问题"
     assert asked(model, "教研分析") == 1
     assert service.stats()["hits"] == 1
@@ -153,18 +152,15 @@ async def test_reference_plan_gets_an_independent_check_that_never_sees_the_refe
     reference = Reference("choice", "b", "八折即 0.8，$200\\times0.8=160$。")
     prepared = await service.ensure(SHIRT_CHOICE, "grade7", reference)
     assert not prepared.uncertain and review.recent() == []
-    # 标准答案和解析交给备课模型，但提示它不能原样抄给学生
     prompt = " ".join(str(m.content) for m in model.requests[0].messages)
     assert "参考答案：B" in prompt and "参考解析：八折即 0.8" in prompt
 
-    # 备课交出去之后，后台另起一次独立求解：提示里没有标准答案，不然就不独立了
     await service.settle()
     assert asked(model, "独立解出") == 1
     solve = next(r for r in model.requests if "独立解出" in r.messages[0].content)
     seen = " ".join(str(m.content) for m in solve.messages)
     assert "参考答案" not in seen and "参考解析" not in seen and "参考解答" not in seen
-    assert "八折即 0.8" not in seen and "一件衣服原价 200 元" in seen  # 题目本身当然在
-    # 答案一致（160 就是选项 b）：复核队列里没有记录，核对了一道
+    assert "八折即 0.8" not in seen and "一件衣服原价 200 元" in seen
     assert review.recent() == [] and service.stats()["reference_checks"] == {"checked": 1}
 
 
@@ -172,13 +168,12 @@ async def test_the_independent_check_does_not_hold_up_the_lesson(tmp_path):
     service, review = build_with_slow_verifier(
         tmp_path, verify_value="150", delay_s=0.3, grace_s=0.01
     )
-    # 有界宽限期后先交付参考状态；不能把未完成核验当作可信答案。
     started = asyncio.get_running_loop().time()
     prepared = await service.ensure(SHIRT, "grade7", Reference("number", "160"))
     assert asyncio.get_running_loop().time() - started < 0.25
     assert prepared.assessment.status == "reference" and prepared.uncertain
     assert review.recent() == []
-    assert service.stats()["reference_checks"] == {}  # 还没回来
+    assert service.stats()["reference_checks"] == {}
     await service.settle()
     assert service.stats()["reference_checks"] == {"checked": 1, "suspect": 1}
 
@@ -256,7 +251,6 @@ FILL = Problem(
 
 
 async def test_a_plan_that_does_not_fit_the_problem_is_sent_back_once_with_the_reason(tmp_path):
-    # 填空题却写成了选择题的答案：程序生成检查点时发现，带着原因让模型改一次
     as_choice = copy.deepcopy(PLAN)
     as_choice["answers"] = [{"kind": "choice", "value": "a"}]
     fixed = copy.deepcopy(PLAN)
@@ -288,7 +282,6 @@ GOOD_VARIANT = {
     "question": "打九折后卖多少元？",
     "solution_steps": ["九折就是乘以 0.9", "$150 \\times 0.9 = 135$", "所以售价是 135 元"],
 }
-# 存档里真实出现过的两种毛病：讲解里边算边改口、讲解的结论和 answer 相反
 CORRECTS_ITSELF = {
     **GOOD_VARIANT,
     "solution_steps": [
@@ -330,7 +323,6 @@ async def test_a_clean_variant_costs_no_second_plan(tmp_path):
 
 
 async def test_a_variant_that_still_contradicts_its_answer_is_left_out_and_flagged(tmp_path):
-    # 答案可能就是错的：学生做对了也会被判错，宁可没有同类题；原题的讲题照常
     bad = with_variant(CONTRADICTS_ITSELF)
     service, model, review = build(tmp_path, plans=(bad, bad))
     prepared = await service.ensure(SHIRT, "grade7")
@@ -342,7 +334,6 @@ async def test_a_variant_that_still_contradicts_its_answer_is_left_out_and_flagg
 
 
 async def test_a_rewrite_that_breaks_the_plan_is_not_used_for_a_variant_fix(tmp_path):
-    # 为了改同类题把别处弄坏了（这里是填空题写成选择题的答案）：用第一版，只是不出同类题
     broken = with_variant(GOOD_VARIANT)
     broken["answers"] = [{"kind": "choice", "value": "a"}]
     service, model, review = build(tmp_path, plans=(with_variant(CONTRADICTS_ITSELF), broken))
@@ -355,7 +346,6 @@ async def test_a_rewrite_that_breaks_the_plan_is_not_used_for_a_variant_fix(tmp_
 async def test_a_plan_already_sent_back_for_its_structure_is_not_sent_back_for_its_variant(
     tmp_path,
 ):
-    # 备课最多重写一次：结构问题已经用掉了这一次，同类题有毛病就只是不出
     as_choice = with_variant(CONTRADICTS_ITSELF)
     as_choice["answers"] = [{"kind": "choice", "value": "a"}]
     service, model, review = build(tmp_path, plans=(as_choice, with_variant(CONTRADICTS_ITSELF)))
@@ -367,7 +357,6 @@ async def test_a_plan_already_sent_back_for_its_structure_is_not_sent_back_for_i
 
 def test_a_choice_problems_final_value_stays_the_option_key():
     plan = LessonPlan.model_validate(CHOICE_PLAN)
-    # 题目有选项时不翻译：选项 key 本来就是选择题的答案写法
     assert final_answer_of(plan, SHIRT_CHOICE.options) == "b"
 
 
@@ -381,7 +370,7 @@ async def test_failed_plan_is_reviewed_and_not_cached(tmp_path):
 
 async def test_plan_nobody_waits_for_does_not_leave_unretrieved_errors(tmp_path):
     service, _, _ = build(tmp_path, plans=("不是 JSON", "还是不是 JSON", "依然不是 JSON"))
-    service.prepare(SHIRT, "grade7")  # 预热失败，没有人在等结果
+    service.prepare(SHIRT, "grade7")
     await asyncio.sleep(0.05)
     assert service.stats()["in_flight"] == 0
 
@@ -406,7 +395,7 @@ def test_cache_drops_old_versions_and_corrupt_files(tmp_path):
     (directory / "bad.json").write_text("不是 JSON")
     cache = PlanCache(directory)
     assert cache.get("abc") is None and cache.get("bad") is None
-    assert list(directory.glob("*.json")) == []  # 启动时清掉了
+    assert list(directory.glob("*.json")) == []
 
 
 def test_memory_cache_keeps_only_the_most_recent_items(tmp_path):
@@ -425,17 +414,17 @@ OPTIONS = [ProblemOption(key="a", text="$120$"), ProblemOption(key="b", text="$1
     [
         ("b", "B", OPTIONS, True),
         ("a", "b", OPTIONS, False),
-        ("160", "b", OPTIONS, True),  # 一个写了字母，一个写了选项的数值
+        ("160", "b", OPTIONS, True),
         ("120", "b", OPTIONS, False),
         ("x=2", "2", (), True),
         ("160 元", "160", (), True),
-        ("50°", "50", (), True),  # 角度的单位：模型写度数符号，标准答案只有数
+        ("50°", "50", (), True),
         ("$50^{\\circ}$", "50", (), True),
         ("50^\\circ", "50度", (), True),
         ("50°", "40", (), False),
         ("$\\frac{1}{2}$", "0.5", (), True),
         ("5", "6", (), False),
-        ("几乎一样", "几乎一样", (), True),  # 算不出来的，原样比较
+        ("几乎一样", "几乎一样", (), True),
     ],
 )
 def test_answers_agree(a, b, options, expected):
@@ -482,7 +471,7 @@ def build_with_slow_verifier(tmp_path, *, verify_value: str, delay_s: float, gra
 async def test_second_opinion_comes_from_the_verify_tier(tmp_path):
     service, review = build_with_slow_verifier(tmp_path, verify_value="150", delay_s=0, grace_s=5)
     prepared = await service.ensure(SHIRT, "grade7")
-    assert prepared.uncertain  # verify 档的答案（150）和备课（160）对不上
+    assert prepared.uncertain
     assert review.recent()[0]["solve"] == "150"
 
 
@@ -491,10 +480,8 @@ async def test_a_slow_second_opinion_does_not_hold_up_the_lesson(tmp_path):
         tmp_path, verify_value="150", delay_s=0.3, grace_s=0.05
     )
     prepared = await service.ensure(SHIRT, "grade7")
-    # 备课先交出去：学生不能干等第二意见
     assert prepared.uncertain and prepared.assessment.status == "unverified"
     assert review.recent() == [] and service.peek(SHIRT, "grade7").uncertain
-    # 第二意见晚到，对不上：缓存里这份补标"没把握"，后面的学生会看到提醒，复核队列有记录
     await service.settle()
     assert service.peek(SHIRT, "grade7").uncertain
     item = review.recent()[0]
@@ -513,7 +500,6 @@ async def test_a_slow_second_opinion_that_agrees_changes_nothing(tmp_path):
 
 
 async def test_a_checkpoint_that_gives_the_answer_away_is_flagged_not_rewritten(tmp_path):
-    # 提问里写出了答案的检查点：程序不用它（plan_to_script），记入复核队列；不为它整份重写（多等 30 秒）
     leaky = copy.deepcopy(PLAN)
     leaky["steps"].append(
         {
@@ -536,8 +522,6 @@ async def test_plan_with_no_leak_leaves_no_review_item(tmp_path):
     await service.ensure(SHIRT, "grade7")
     assert asked(model, "教研分析") == 1 and review.recent() == []
 
-
-# ---------------------------------------------------------------- 题目配图
 
 FIGURE_STEM = "如图，在 $\\triangle ABC$ 中，$\\angle C=90^{\\circ}$，求 $\\angle A$ 的度数"
 
@@ -565,7 +549,6 @@ def test_the_same_words_with_a_different_figure_is_a_different_problem():
     plain = Problem(id="x", stem=FIGURE_STEM)
     keys = {plan_key(a, "grade8"), plan_key(b, "grade8"), plan_key(plain, "grade8")}
     assert len(keys) == 3
-    # 同一张图（换了题号）仍是同一道题；没有配图的题缓存键和以前一样
     assert plan_key(a, "grade8") == plan_key(a.model_copy(update={"id": "z"}), "grade8")
     assert plan_key(plain, "grade8") == plan_key(Problem(id="y", stem=FIGURE_STEM), "grade8")
 
@@ -580,7 +563,6 @@ async def test_figures_are_sent_to_the_plan_and_to_the_second_opinion(tmp_path):
 
 
 async def test_figures_that_cannot_be_read_are_admitted_not_invented(tmp_path):
-    # 图片文件丢了：不发图，并明确告诉模型"看不到图"，免得它编造图里的内容
     service, model, _ = build(tmp_path, figures=FigureLibrary(None, tmp_path / "nowhere"))
     await service.ensure(with_figure(), "grade8")
     message = user_message(model.requests[0])

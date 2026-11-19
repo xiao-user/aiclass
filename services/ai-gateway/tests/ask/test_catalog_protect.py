@@ -31,7 +31,7 @@ def test_focus_accepts_full_or_short_skill_ids_and_drops_unknown_ones(catalog):
         multiply,
     )
     assert catalog.resolve(None, multiply) == ("m7a-rational-ops", multiply)
-    assert catalog.resolve("m7a-rational", "power") == ("m7a-rational", None)  # 不是这一章的细则
+    assert catalog.resolve("m7a-rational", "power") == ("m7a-rational", None)
     assert catalog.resolve("nope", "nope") == (None, None)
 
 
@@ -43,8 +43,8 @@ def test_weakest_prerequisite_follows_the_client_rule(catalog):
         s.knowledge_point_id: s
         for s in (
             state("m8a-polynomial-mult", 0.52, 5),
-            state("m7a-linear-eq-app", 0.40, 1),  # 证据不够，不算
-            state("m7a-algebraic-expr", 0.70, 6),  # 不弱
+            state("m7a-linear-eq-app", 0.40, 1),
+            state("m7a-algebraic-expr", 0.70, 6),
         )
     }
     assert catalog.weakest_prerequisite("m8a-fraction", states) == "m8a-polynomial-mult"
@@ -75,12 +75,12 @@ def test_the_results_of_a_students_own_math_are_protected(text, values):
     "text",
     [
         "为什么负负得正？",
-        "为什么 (-1)×(-1)=1",  # 已经写出结果的式子：不是要算的
-        "(a+b)²=a²+2ab+b²怎么来的",  # 恒等式
-        "打八折，利润20%",  # 百分数不是算式
+        "为什么 (-1)×(-1)=1",
+        "(a+b)²=a²+2ab+b²怎么来的",
+        "打八折，利润20%",
         "-5 的相反数是多少",
         "第5题怎么做",
-        "2x+3 怎么化简",  # 没有等号的式子：不知道要求什么
+        "2x+3 怎么化简",
     ],
 )
 def test_concept_questions_protect_nothing(text):

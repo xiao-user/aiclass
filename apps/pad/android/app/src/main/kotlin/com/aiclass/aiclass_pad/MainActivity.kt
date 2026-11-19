@@ -9,17 +9,9 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-/**
- * 启动时按面板的真实 ppi 调整 Activity 的 density，让各设备上 1 dp 的实际大小接近 iPad
- * （规则见 [DisplayDensity]、docs/product/02-pad-experience.md 第 3.3 节）。
- *
- * Flutter 的像素比取自 Activity 资源的 density（`FlutterView`），原生手写视图用的也是同一个 Activity
- * 的 density，所以这里改一处，Dart 代码、令牌、手写画布都不用动。
- */
 class MainActivity : FlutterActivity() {
     private var snapshot: DensitySnapshot? = null
 
-    /** 板书讲解的语音（[SpeechChannel]）；引擎拆掉时一起释放。 */
     private var speech: SpeechChannel? = null
 
     override fun attachBaseContext(newBase: Context) {
@@ -42,14 +34,12 @@ class MainActivity : FlutterActivity() {
             super.attachBaseContext(newBase)
             return
         }
-        // 只覆盖 densityDpi：其他配置（尺寸、方向、字体大小）继续跟随系统，旋转和分屏时才不会被写死
         val override = Configuration().apply { densityDpi = decision.densityDpi }
         super.attachBaseContext(newBase.createConfigurationContext(override))
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // 旋转、分屏后 density 应该保持不变；日志用来在真机上核对
         Log.i(TAG, "config changed: densityDpi=${resources.displayMetrics.densityDpi}")
     }
 
@@ -72,7 +62,6 @@ class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
-    /** 给 Dart 上报用：机型、真实 ppi、出厂 / 系统 / 实际应用的 density 与决策。 */
     private fun displayInfo(): Map<String, Any?>? {
         val s = snapshot ?: return null
         return mapOf(

@@ -1,5 +1,3 @@
-// 公式：LaTeX → SVG。MathJax 的 SVG 输出把字形画成路径，不依赖字体，当图片放进画布（ADR-4 的"公式"）。
-// 只登记常用的几个 TeX 扩展，不用 AllPackages（里面有按需下载的扩展，离线的大屏上用不了）。
 import { liteAdaptor } from 'mathjax-full/js/adaptors/liteAdaptor.js';
 import type { LiteElement } from 'mathjax-full/js/adaptors/lite/Element.js';
 import { RegisterHTMLHandler } from 'mathjax-full/js/handlers/html.js';
@@ -18,7 +16,6 @@ const document = mathjax.document('', {
   OutputJax: new SVG({ fontCache: 'none' }),
 });
 
-/** MathJax 的尺寸单位是 ex：按 1ex = 8px 换成像素，放进画布的图片才有确定的大小。 */
 const EX_PX = 8;
 
 export interface FormulaImage {
@@ -27,11 +24,9 @@ export interface FormulaImage {
   readonly height: number;
 }
 
-/** 写错的 LaTeX 返回 null（MathJax 会画一段红色的错误提示，不往画布上放）。 */
 export function renderFormula(latex: string, scale = 2.5): FormulaImage | null {
   const trimmed = latex.trim().replace(/^\$+|\$+$/g, '');
   if (trimmed === '' || trimmed.length > 500) return null;
-  // convert 的返回类型声明是 any：lite 适配器下实际是 LiteElement
   const html = adaptor.outerHTML(document.convert(trimmed, { display: true }) as LiteElement);
   const svg = /<svg[\s\S]*<\/svg>/.exec(html)?.[0];
   if (svg === undefined || svg.includes('data-mml-node="merror"')) return null;

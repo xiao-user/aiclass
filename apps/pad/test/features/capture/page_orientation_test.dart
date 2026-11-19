@@ -7,13 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'text_page.dart';
 
-/// 矫正后的整页摆正了没有（capture.md「整页方向」）：用画出来的"整页文字"测。
-/// 字用黑色的小方块代替，行的排法（行首对齐、行尾参差、段末短行、段首缩进）和真的一样。
 void main() {
   const width = textPageWidth;
   const height = textPageHeight;
 
-  /// 把整页顺时针转 [turns] 次 90°（页面歪着放时拍出来、矫正完的样子）。
   (Uint8List, int, int) turned(Uint8List plane, int turns) {
     final out = FastWarp.rotate(plane, width, height, 1, turns);
     return turns.isOdd ? (out, height, width) : (out, width, height);
@@ -122,7 +119,6 @@ void main() {
   });
 
   test('图更大（长边 1400）和长边 700 的结果一样：阈值按图的大小放大', () {
-    // 把 540×760 的页每个像素放大成 2×2
     final page = textPage(PageStyle.ragged);
     final big = Uint8List(width * 2 * height * 2);
     for (var y = 0; y < height * 2; y++) {

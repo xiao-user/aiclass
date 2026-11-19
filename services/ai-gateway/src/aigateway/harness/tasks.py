@@ -77,8 +77,6 @@ class TaskStore:
             with db:
                 yield db
 
-    # ------------------------------------------------------------ 任务
-
     def create(self, owner: str, task_id: str, agent: AgentDefinition, checkpoint: dict) -> None:
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -86,9 +84,9 @@ class TaskStore:
                 "SELECT 1 FROM deleted_tasks WHERE owner=? AND task_id=?", (owner, task_id)
             ).fetchone():
                 raise TaskConflict("deleted task cannot restart")
-            db.execute(
+            inserted = db.execute(
                 "INSERT INTO tasks(owner,task_id,agent_id,agent_version,state,checkpoint,updated) "
-                "VALUES(?,?,?,?,?,?,?)",
+                "VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner, task_id) DO NOTHING",
                 (
                     owner,
                     task_id,
@@ -99,6 +97,8 @@ class TaskStore:
                     time.time(),
                 ),
             )
+            if inserted.rowcount == 0:
+                raise TaskConflict("task already exists")
 
     def load(self, owner: str, task_id: str, agent: AgentDefinition) -> dict | None:
         """最后提交的检查点；没有这个任务返回 None，属于别的 Agent 版本抛 TaskConflict。"""
@@ -125,8 +125,6 @@ class TaskStore:
                 "WHERE owner=? AND task_id=? AND state='running'",
                 (owner, task_id),
             )
-
-    # ------------------------------------------------------------ 一次运行
 
     def begin(
         self, owner: str, task_id: str, event_id: str, payload: dict
@@ -253,8 +251,6 @@ class TaskStore:
                 (*spent, run.owner, run.task_id),
             )
         return True
-
-    # ------------------------------------------------------------ 清除与保留期
 
     def erase_one(self, owner: str, task_id: str, agent: AgentDefinition) -> bool:
         """类型和所有者均匹配才删除，旧运行随后不能提交。"""

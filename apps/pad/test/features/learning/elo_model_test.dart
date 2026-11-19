@@ -5,8 +5,6 @@ import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 和网关共享的用例：mastery_contract.json 的 `elo` 一节（网关 practice/elo.py 的函数生成，
-/// tests/practice/make_mastery_contract.py）。`flutter test` 的工作目录是 apps/pad。
 Map<String, dynamic> _elo() =>
     (jsonDecode(
           File('../../services/ai-gateway/tests/practice/mastery_contract.json')

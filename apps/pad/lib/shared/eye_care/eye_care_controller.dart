@@ -20,13 +20,10 @@ class EyeCareState {
   final int continuousSeconds;
   final int todaySeconds;
 
-  /// 正在显示休息提醒。
   final bool resting;
 
-  /// 远眺倒计时剩余秒数，0 表示可以继续学习。
   final int restRemaining;
 
-  /// 这一次提醒是否已经用过"再学 5 分钟"。
   final bool snoozeUsed;
   final bool limitReached;
 
@@ -53,8 +50,6 @@ final eyeCareProvider = NotifierProvider<EyeCareController, EyeCareState>(
   EyeCareController.new,
 );
 
-/// 护眼计时（docs/product/02-pad-experience.md 第 8 节）：
-/// 连续使用到家长设定的间隔就提醒休息 20 秒；每日用时到上限时提醒，之后每 5 分钟再提醒。
 class EyeCareController extends Notifier<EyeCareState> {
   static const restSeconds = 20;
   static const snoozeSeconds = 5 * 60;
@@ -65,9 +60,8 @@ class EyeCareController extends Notifier<EyeCareState> {
   int _unsaved = 0;
   DateTime? _pausedAt;
   DateTime? _limitQuietUntil;
-  DateTime _day = DateTime.now();
+  late DateTime _day;
 
-  /// 在 build 中取好，onDispose 里不能再使用 ref。
   late UsageRepository _usage;
   late Clock _clock;
 
@@ -132,7 +126,6 @@ class EyeCareController extends Notifier<EyeCareState> {
     if (restDue) ref.read(analyticsProvider).track('eye_rest_reminder');
   }
 
-  /// App 切到后台：暂停计时。离开超过 5 分钟视为已经休息过。
   void pause() {
     _foreground = false;
     _pausedAt = _now;
@@ -153,7 +146,6 @@ class EyeCareController extends Notifier<EyeCareState> {
     _pausedAt = null;
   }
 
-  /// "再学 5 分钟"：每次提醒只能用一次。
   void snooze() {
     if (state.snoozeUsed) return;
     final interval = ref.read(parentSettingsProvider).breakIntervalMinutes * 60;

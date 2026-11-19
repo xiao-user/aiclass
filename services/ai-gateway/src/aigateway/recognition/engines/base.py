@@ -47,7 +47,6 @@ class EngineUnavailableError(RuntimeError):
     pass
 
 
-# PP-StructureV3 的版面类别 → 网关的区域类型
 _PADDLE_KINDS: dict[str, BlockKind] = {
     "paragraph_title": "title",
     "doc_title": "title",

@@ -6,7 +6,6 @@ import 'ink_canvas.dart';
 import 'ink_controller.dart';
 import 'ink_models.dart';
 
-/// 作用在当前纸面上的动作，手写提问与草稿纸都由同一个托盘排布。
 class InkTrayAction {
   const InkTrayAction({
     required this.label,
@@ -23,10 +22,6 @@ class InkTrayAction {
   final String? loadingLabel;
 }
 
-/// 手写工具托盘：草稿纸和「手写提问」共用（docs/product/features/tutor.md「手写工具托盘」）。
-///
-/// 撤销 / 重做 ｜ 笔、铅笔、橡皮 ｜ 三种笔色、清空，检测到手写笔以后再多一个「只用笔书写」开关。
-/// 外形是设计系统的 [AppToolTray]，这里只把它接到 [InkController] 上。
 class InkToolTray extends StatefulWidget {
   const InkToolTray({
     super.key,
@@ -37,7 +32,6 @@ class InkToolTray extends StatefulWidget {
   final InkController controller;
   final List<InkTrayAction> actions;
 
-  /// 三件工具的图（assets/ink/，4 倍图，逻辑尺寸 = 像素 ÷ 4）。
   static const _art = <InkTool, (ImageProvider, Size)>{
     InkTool.pen: (AssetImage('assets/ink/pen.png'), Size(34, 68)),
     InkTool.pencil: (AssetImage('assets/ink/pencil.png'), Size(34, 67)),
@@ -48,7 +42,6 @@ class InkToolTray extends StatefulWidget {
   State<InkToolTray> createState() => _InkToolTrayState();
 }
 
-/// 托盘依赖的控制器状态。写字时控制器每个笔点都会通知，但这些值不变，托盘不用跟着重建。
 typedef _TrayState = ({
   InkTool tool,
   InkColor color,

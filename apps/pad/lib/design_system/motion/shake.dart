@@ -4,8 +4,6 @@ import 'package:flutter/widgets.dart';
 
 import 'spring.dart';
 
-/// 左右抖几下再停（答错时的选项块）。[trigger] 每加一，抖一次；"减少动态效果"时不抖。
-/// 衰减的正弦：4 次来回，400 ms，幅度 [extent]。
 class Shake extends StatefulWidget {
   const Shake({
     super.key,
@@ -17,7 +15,6 @@ class Shake extends StatefulWidget {
   final Widget child;
   final int trigger;
 
-  /// 最大偏移（dp），这是动效幅度，不是布局间距。
   final double extent;
 
   @override

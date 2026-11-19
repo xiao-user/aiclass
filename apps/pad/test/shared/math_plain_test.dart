@@ -1,7 +1,6 @@
 import 'package:aiclass_pad/shared/domain/math_plain.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 草稿纸识别：网关转写的 LaTeX → 学生键盘上能打的写法（docs/product/features/tutor.md「草稿纸识别」）。
 void main() {
   void check(Map<String, String> cases) {
     for (final entry in cases.entries) {
@@ -123,7 +122,6 @@ void main() {
     });
 
     test('短命令不会吃掉长命令的开头', () {
-      // \le 不能把 \left、\leftarrow 吃成「≤ft」；\ne 不能把 \newline 吃成「≠wline」
       expect(mathToPlain(r'\left( x+1 \right)'), '( x+1 )');
       expect(mathToPlain(r'a\newline b'), r'a\newline b');
       expect(mathToPlain(r'a\leftarrow b'), r'a\leftarrow b');

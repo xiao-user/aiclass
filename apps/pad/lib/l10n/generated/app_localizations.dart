@@ -5720,6 +5720,66 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'收到了，我们会检查这道题'**
   String get practiceReportThanks;
+
+  /// No description provided for @studentSchoolName.
+  ///
+  /// In zh, this message translates to:
+  /// **'学校'**
+  String get studentSchoolName;
+
+  /// No description provided for @studentClassroomSeat.
+  ///
+  /// In zh, this message translates to:
+  /// **'座号（可不填）'**
+  String get studentClassroomSeat;
+
+  /// No description provided for @classroomAutoJoin.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动加入本班课堂'**
+  String get classroomAutoJoin;
+
+  /// No description provided for @classroomFind.
+  ///
+  /// In zh, this message translates to:
+  /// **'查找课堂'**
+  String get classroomFind;
+
+  /// No description provided for @classroomProfile.
+  ///
+  /// In zh, this message translates to:
+  /// **'补充班级资料'**
+  String get classroomProfile;
+
+  /// No description provided for @classroomDiscoverWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待老师上课'**
+  String get classroomDiscoverWaiting;
+
+  /// No description provided for @classroomChooseRoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择课堂'**
+  String get classroomChooseRoom;
+
+  /// No description provided for @classroomJoinAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入课堂'**
+  String get classroomJoinAction;
+
+  /// No description provided for @classroomUseLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫码或链接加入'**
+  String get classroomUseLink;
+
+  /// No description provided for @classroomDiscoveryFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时找不到课堂，请重试或扫码加入'**
+  String get classroomDiscoveryFailed;
 }
 
 class _AppLocalizationsDelegate

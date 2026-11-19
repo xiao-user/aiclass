@@ -90,7 +90,7 @@ async def test_fetching_by_id_skips_unknown_ids_and_has_no_answers(app):
             "/v1/practice/problems", json={"ids": [f"x{i}" for i in range(21)]}
         )
         empty = await client.post("/v1/practice/problems", json={"ids": []})
-    assert [p["id"] for p in body["problems"]] == ids  # 重复的合并，不存在的跳过
+    assert [p["id"] for p in body["problems"]] == ids
     assert not any(key in json.dumps(body) for key in SECRET_KEYS)
     assert too_many.status_code == 422 and empty.status_code == 422
 
@@ -129,7 +129,6 @@ async def test_recommend_starts_with_a_diagnostic_and_then_follows_the_students_
         "role",
         "predicted",
     }
-    # 推题的响应里也没有题干、答案
     assert not any(key in json.dumps(warm) for key in (*SECRET_KEYS, '"stem"'))
 
 
@@ -185,7 +184,6 @@ async def test_practicing_a_skill_marks_the_set_and_a_skill_without_problems_is_
     (pset,) = got["sets"]
     assert pset["skill"] == skill and pset["skillMatched"] == 6 and len(pset["problems"]) == 6
     assert pset["reasons"] == [{"code": "skill", "kp": "m9a-circle", "skill": skill, "mastery": 40}]
-    # 题目的字段和以前一样，没有题干、答案
     assert set(pset["problems"][0]) == {
         "id",
         "kp",
@@ -197,7 +195,6 @@ async def test_practicing_a_skill_marks_the_set_and_a_skill_without_problems_is_
         "predicted",
     }
     assert not any(key in json.dumps(got) for key in (*SECRET_KEYS, '"stem"'))
-    # 整章的组、没有题标着的细则：不带 skill（和别的空字段一样不出现），skillMatched 是 0
     for body in (plain, unknown):
         (whole,) = body["sets"]
         assert "skill" not in whole and whole["skillMatched"] == 0
@@ -232,9 +229,6 @@ async def test_nothing_to_recommend_gives_empty_sets(app):
     assert body == {"sets": []}
 
 
-# ---------------------------------------------------------------- 判分：作答之后才给答案
-
-
 async def test_choice_answers_are_judged_and_only_then_revealed(app):
     entry = find(app, lambda e: e.reference.kind == "choice" and e.reference.analysis)
     right = entry.reference.value
@@ -256,7 +250,7 @@ async def test_choice_answers_are_judged_and_only_then_revealed(app):
             )
         ).json()
     assert ok["correct"] is True and no["correct"] is False
-    for body in (ok, no):  # 对错都给答案和解析：这一题作答完了
+    for body in (ok, no):
         assert body["answerLabel"].startswith(right.upper() + ".")
         assert body["solution"] == entry.reference.analysis
         assert body["kp"] == entry.problem.knowledge_point_ids and body["difficulty"] in (1, 2, 3)
@@ -321,9 +315,6 @@ async def test_the_listing_never_leaks_whatever_the_problem(app):
             assert not any(key in body for key in SECRET_KEYS), kp
 
 
-# ---------------------------------------------------------------- 提示：只引导，不带答案
-
-
 def hint_app(settings, replies):
     model = ScriptedModel(replies)
     return create_app(settings, router=ModelRouter({Tier.light: [model]})), model
@@ -341,7 +332,6 @@ async def test_a_hint_is_generated_for_this_problem_and_has_no_answer(settings):
     assert response.json() == {"level": 1, "hint": "想想对称轴和顶点的关系。", "ai": True}
     assert again.json() == response.json() and len(model.requests) == 1, "缓存：level 默认 1"
     assert not any(key in response.text for key in SECRET_KEYS)
-    # 提示用到了这道题的题干和标准答案（让提示是对的），但标准答案不在响应里
     assert entry.problem.stem in model.requests[0].messages[-1].content
 
 
@@ -406,9 +396,6 @@ async def test_hints_are_counted_for_ops(settings):
     }
 
 
-# ---------------------------------------------------------------- 上限、鉴权、正式环境
-
-
 async def test_the_daily_cap_on_fetched_problems_answers_429(settings):
     app = create_app(
         settings.model_copy(update={"practice_daily_problem_cap": 25}), router=ModelRouter({})
@@ -421,7 +408,7 @@ async def test_the_daily_cap_on_fetched_problems_answers_429(settings):
         listing = await client.get(
             "/v1/practice/problems", params={"kp": "m9a-circle", "limit": 10}
         )
-        check = await client.post(  # 判分和推题不占取题的额度
+        check = await client.post(
             "/v1/practice/check",
             json={"problemId": ids[0], "answer": {"kind": "choice", "value": "a"}},
         )
@@ -446,7 +433,6 @@ async def test_practice_needs_a_token_in_token_mode_and_works_in_production(sett
         rec = await client.post(
             "/v1/practice/recommend", json={"grade": "grade7"}, headers=bearer(token)
         )
-        # 题库浏览（开发环境专用）在正式环境是关的，练习接口不受影响
         browse = await client.get("/v1/problems/bank", headers=bearer(token))
     assert ok.status_code == 200 and rec.status_code == 200 and browse.status_code == 404
 
@@ -466,9 +452,6 @@ async def test_blocked_problems_are_not_served_or_recommended(settings, tmp_path
             json={"problemId": victim, "answer": {"kind": "choice", "value": "a"}},
         )
     assert got == {"problems": []} and check.status_code == 404
-
-
-# ---------------------------------------------------------------- 逐题推题（AI 精准学第一版，4.11「逐题推题」）
 
 
 def adaptive_app(settings):
@@ -533,7 +516,6 @@ async def test_next_serves_one_problem_without_answers_and_its_check_calibrates(
     assert selection["sel"] == body["selection"] and selection["chosen"] == problem["id"]
     assert selection["cands"] and "client" not in selection
 
-    # 网关重启：从判分记录重放，得到同样的难度
     again = adaptive_app(settings).state.container.practice
     assert again._calibration.b(problem["id"], problem["difficulty"]) == after
 

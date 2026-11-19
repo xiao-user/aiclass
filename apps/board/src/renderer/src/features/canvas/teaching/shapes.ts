@@ -1,7 +1,3 @@
-// 教学用的图形：坐标系、数轴、田字格、函数图。只算几何，返回普通对象；
-// 换成 Excalidraw 的元素只在 ExcalidrawHost 里做一次（不依赖它的内部类型，升级时只改那一处）。
-// 单位：画布坐标（Excalidraw 的场景像素，y 向下）。
-
 export type Point = readonly [number, number];
 
 export type Shape =
@@ -9,7 +5,6 @@ export type Shape =
       readonly type: 'line' | 'arrow';
       readonly x: number;
       readonly y: number;
-      /** 相对 (x, y) 的点。 */
       readonly points: readonly Point[];
       readonly dashed?: boolean;
       readonly strokeWidth?: number;
@@ -32,7 +27,6 @@ export type Shape =
       readonly color?: string;
     };
 
-/** 坐标系的范围和比例：unit = 数学上的 1 在画布上多长。 */
 export interface Axes {
   readonly center: Point;
   readonly unit: number;
@@ -47,7 +41,6 @@ const LABEL = 18;
 const PAD = 0.6;
 const AXIS_COLOR = '#1e1e1e';
 
-/** 数学坐标 → 画布坐标。 */
 export function toCanvas(axes: Axes, x: number, y: number): Point {
   return [axes.center[0] + x * axes.unit, axes.center[1] - y * axes.unit];
 }
@@ -58,12 +51,10 @@ function integersBetween(min: number, max: number): number[] {
   return out;
 }
 
-/** 刻度标签太密时隔几个标一个（相邻标签至少隔 28 个画布像素）。 */
 function labelStep(unit: number): number {
   return Math.max(1, Math.ceil(28 / unit));
 }
 
-/** 平面直角坐标系：两条带箭头的轴、整数刻度、刻度数字、x / y / O。 */
 export function axesShapes(axes: Axes): Shape[] {
   const [cx, cy] = axes.center;
   const { unit } = axes;
@@ -131,7 +122,6 @@ export function axesShapes(axes: Axes): Shape[] {
   return shapes;
 }
 
-/** 数轴：一条带箭头的线，原点、整数刻度和数字。 */
 export function numberLineShapes(center: Point, unit: number, min: number, max: number): Shape[] {
   const [cx, cy] = center;
   const left = (min - PAD) * unit;
@@ -179,7 +169,6 @@ export function numberLineShapes(center: Point, unit: number, min: number, max: 
   return shapes;
 }
 
-/** 田字格：一行行方格，每格中间一横一竖的虚线（练字、写数字）。 */
 export function tianzigeShapes(origin: Point, cell: number, cols: number, rows: number): Shape[] {
   const shapes: Shape[] = [];
   const color = '#c2410c';
@@ -219,10 +208,6 @@ export function tianzigeShapes(origin: Point, cell: number, cols: number, rows: 
   return shapes;
 }
 
-/**
- * 函数图：在坐标系的 x 范围里取点，算出的值超出 y 范围、不是有限数、或者相邻两点跳得太大（渐近线）时断开，
- * 每一段连续的曲线是一条折线。
- */
 export function plotShapes(f: (x: number) => number, axes: Axes, color = '#1971c2'): Shape[] {
   const steps = Math.min(2000, Math.max(100, Math.round(((axes.xMax - axes.xMin) * axes.unit) / 2)));
   const span = axes.yMax - axes.yMin;
@@ -262,7 +247,6 @@ export interface Box {
   readonly height: number;
 }
 
-/** 文字的大致外框：一个字按 1 个字号宽（数字、字母按 0.6 个），一行按 1.25 个字号高。只用来排位置，不求精确。 */
 function textBox(text: string, fontSize: number): { width: number; height: number } {
   const lines = text.split('\n');
   const widest = Math.max(
@@ -271,7 +255,6 @@ function textBox(text: string, fontSize: number): { width: number; height: numbe
   return { width: widest * fontSize, height: lines.length * fontSize * 1.25 };
 }
 
-/** 一组图形的外框；没有图形时返回 null。 */
 export function boundsOf(shapes: readonly Shape[]): Box | null {
   let minX = Infinity;
   let minY = Infinity;

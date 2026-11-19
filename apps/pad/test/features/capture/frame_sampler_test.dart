@@ -6,9 +6,7 @@ import 'package:image/image.dart' as img;
 
 import 'camera_frames.dart';
 
-/// 预览帧缩成小图、转正（capture.md「实时找边」）。
 void main() {
-  // 四块颜色：左上红、右上绿、左下蓝、右下白。颜色不取到头，YUV 来回换算不会截断
   const colors = [(200, 60, 60), (60, 180, 80), (70, 90, 200), (240, 240, 235)];
   final upright = img.Image(width: 64, height: 48);
   for (final p in upright) {
@@ -20,7 +18,6 @@ void main() {
       ..b = b;
   }
 
-  /// 小图上四块颜色的中心是不是对的颜色。
   void expectQuadrants(SmallFrame? small) {
     expect(small, isNotNull);
     expect(small!.width, 32);

@@ -48,14 +48,14 @@ class AskService:
         )
         problems = catalog.problems()
         if problems:
-            # 知识点目录和细则对不上：不开放答疑（别的接口照常），日志里写明
             log.error("ask disabled, catalog problems: %s", problems[:5])
         self.enabled = not problems
 
     def session(self, session_id: str) -> AskAgent | None:
         """内存里（或检查点里）这个会话的答疑 Agent：测试、评测和运维检查用。"""
         live = self._live(session_id)
-        return live.agent if live is not None else None  # type: ignore[return-value]
+        agent = live.agent if live is not None else None
+        return agent if isinstance(agent, AskAgent) else None
 
     async def start(self, request: StartAskRequest) -> AsyncIterator[TutorEvent]:
         self.manager.maintain()
@@ -76,9 +76,14 @@ class AskService:
             agent = AskAgent.create(self.deps, request)
             try:
                 live = self.manager.create(agent.owner, agent.id, agent)
-            except Exception:
-                # 同一个编号已经是别的任务（例如一次讲题）：不接管、不覆盖
+            except TaskConflict:
                 yield ErrorEvent(code="invalid_input", message="会话编号已被占用，请重新开始。")
+                return
+            except Exception:
+                log.exception("could not create ask task %s", agent.id)
+                yield ErrorEvent(
+                    code="execution_failed", message="会话未能保存，请重试。", retryable=True
+                )
                 return
         await live.acquire()
         try:
@@ -110,8 +115,6 @@ class AskService:
         live = self._live(session_id)
         if live is not None:
             live.stop.set()
-
-    # ------------------------------------------------------------ 内部
 
     def _live(self, session_id: str) -> LiveTask | None:
         """内存里有就用；没有就按最后提交的检查点接管（进程重启之后）。别的 Agent 的任务不算。"""

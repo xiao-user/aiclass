@@ -8,15 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('全部页面与公共组件不再维护另一份字面量色板', () {
     const allowed = {
-      // Generated, provenance-checked source of the eight approved families.
       'lib/design_system/tokens/radix_colors.dart',
-      // Black, white and transparent technical primitives only.
       'lib/design_system/tokens/palette.dart',
-      // User-requested original loading artwork pigment (book, pages, glow, mist).
       'lib/design_system/tokens/thinking_palette.dart',
-      // User-supplied Figma detail screen; scoped artwork palette, not a theme.
       'lib/design_system/tokens/mistake_detail_palette.dart',
-      // A simulated photograph: desk, paper, printed text and shadows.
       'lib/features/capture/data/sample_photo_factory.dart',
     };
     final rawColor = RegExp(
@@ -148,7 +143,6 @@ void main() {
       expect(colors.hintSubtle, palette.amber.step2);
       expect(colors.correctiveSubtle, palette.red.step2);
       expect(colors.summarySubtle, palette.purple.step2);
-      // 底色（container）还是 3 阶，没有被一并换淡
       expect(colors.successContainer, palette.green.step3);
       expect(colors.hintContainer, palette.amber.step3);
       expect(colors.correctiveContainer, palette.red.step3);
@@ -158,7 +152,6 @@ void main() {
       for (final tone in AppTone.values) {
         final t = AppToneColors.resolve(tone, scheme, colors);
         if (tone == AppTone.neutral || tone == AppTone.danger) {
-          // 中性的底已经是三层底色里的嵌入层、danger 是不可恢复操作：没有更淡的一档
           expect(t.subtle, t.container, reason: '$tone');
         } else {
           expect(t.subtle, isNot(t.container), reason: '$tone');
@@ -234,7 +227,6 @@ void main() {
     expect(copied.hintSubtle, dark.hintSubtle);
     expect(copied.correctiveSubtle, dark.correctiveSubtle);
     expect(copied.summarySubtle, dark.summarySubtle);
-    // 没改的字段原样保留（包括各语气的底色）
     expect(copied.hintContainer, light.hintContainer);
     expect(light.copyWith().hintSubtle, light.hintSubtle);
     for (final t in [0.0, 0.5, 1.0]) {

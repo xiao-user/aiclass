@@ -14,7 +14,6 @@ import '../domain/mistake_entry.dart';
 import '../domain/mistake_filter.dart';
 import 'mistake_book_controller.dart';
 
-/// 错题陈列：按日期或知识点分组，居中网格，整卡进入详情。
 class MistakeBookPage extends ConsumerWidget {
   const MistakeBookPage({super.key, this.subject});
   final Subject? subject;
@@ -86,8 +85,6 @@ class _MistakeListState extends ConsumerState<_MistakeList> {
           : DateTime(date.year, date.month, date.day).toIso8601String();
       groups.putIfAbsent(key, () => []).add(entry);
     }
-    // 全科复习提示仅在未限定科目的列表显示（此时 all 就是全部错题），
-    // 避免在空科目展示其他科目的复习；限定了科目就不用数。
     final now = ref.watch(clockProvider).now();
     final due = widget.subject == null
         ? widget.all.where((e) => e.isDue(now)).length
@@ -236,7 +233,6 @@ class _MistakeListState extends ConsumerState<_MistakeList> {
   }
 }
 
-/// 有错题到了复习时间：列表最上面一条提示，点「开始复习」进入复习。
 class _DueBanner extends StatelessWidget {
   const _DueBanner({required this.count});
 
@@ -295,7 +291,6 @@ class _FilterBar extends ConsumerWidget {
 
     final now = ref.watch(clockProvider).now();
     final knowledgeIds = {for (final e in all) ...e.knowledgePointIds}.toList();
-    // 每个状态块上的数量：按当前的错因、知识点算，点了之后列表里就是这么多（一遍扫完）
     final counts = filter.statusCounts(all, now);
     int countOf(MistakeStatusFilter status) => switch (status) {
       MistakeStatusFilter.all => counts.all,
@@ -325,7 +320,6 @@ class _FilterBar extends ConsumerWidget {
               for (final s in Subject.values)
                 AppSelectItem(value: s, label: l10n.subjectLabel(s)),
             ],
-            // replace 复用页面 key：沿用同一个页面，不重播转场，分组方式和已升起的卡片都留着
             onChanged: (value) {
               controller.reset();
               context.replace(

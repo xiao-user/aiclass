@@ -20,7 +20,6 @@ _LEADING_LABEL = re.compile(r"^\s*(?:第\s*\d{1,3}\s*题|例\s*\d{1,3}|\d{1,3}\s
 _FORMULA = re.compile(r"\$[^$]*\$")
 _OPTION_IN_FORMULA = re.compile(r"\s*([A-D])\s*[.．]\s*")
 _PUNCT_IN_FORMULA = re.compile(r"\s*([。．，,；;])\s*$")
-# 选项字母前可以紧跟上一个选项的数字（A.-2B.0），但不能紧跟字母（避免把 △ABC. 里的 C 当成选项）
 _OPTION_MARK = re.compile(r"(?:(?<![A-Za-z])([A-D])\s*[.．、]|[（(]\s*([A-D])\s*[)）])")
 _CHOICE_PAREN = re.compile(r"[（(]\s*[)）]|[（(]\s*$")
 _REPEATED_FORMULA = re.compile(r"(\$[^$]+\$)(?:\s*\1)+")
@@ -124,7 +123,6 @@ def structure(region: QuestionRegion) -> QuestionDraft:
         kind = ProblemType.fill
         stem = _BLANK_ARTIFACT.sub(" ____ ", stem)
         if "___" not in stem:
-            # 横线没认出来：以"="、"是"、"为"结尾的，空就在末尾
             stem = _TRAILING_BLANK.sub(r"\1 ____\2", stem.rstrip())
     else:
         kind = ProblemType.solve
@@ -155,7 +153,6 @@ def split_options(text: str) -> tuple[str, list[tuple[str, str]]]:
             chosen.append((start, end, letter))
             expected = chr(ord(expected) + 1)
         elif chosen and letter > expected:
-            # 中间某个选项漏识别了：跳过它，继续往后找
             chosen.append((start, end, letter))
             expected = chr(ord(letter) + 1)
     if len(chosen) < 2:
@@ -198,7 +195,6 @@ def _clean(text: str) -> str:
         return f"{prefix}${body}${suffix}" if body.strip() else prefix + suffix
 
     text = _FORMULA.sub(fix, text)
-    # 照片上文字行和公式区域重叠时，同一个公式会被认出两次：$A$ $A$ → $A$
     text = _REPEATED_FORMULA.sub(r"\1", text)
     return re.sub(r"[ \t]{2,}", " ", text)
 

@@ -44,7 +44,7 @@ def capture(name, app, model, turns, outputs):
 
 async def test_conflicting_planned_checkpoint_is_never_shown_or_graded(settings):
     raw = addition_plan()
-    raw["steps"][0]["answer"]["value"] = "6"  # 独立 oracle：2+3=5，原题 final=160 不能证明 6 对。
+    raw["steps"][0]["answer"]["value"] = "6"
     outputs = [decision("p1"), decision("final", move="verify")]
     app, model, _ = gateway(settings, plans=[raw], solve="160", decide=outputs)
     async with client_for(app) as client:
@@ -68,7 +68,6 @@ async def test_unverified_checkpoint_is_teaching_reference_not_objective_outcome
         turns.append(await send(client, {"type": "choice", "key": "stop"}))
     item = agent_of(app).evidence[-1]
     assert item.reference_assessment.status == "unverified" and not item.objective
-    # 答案键没核验：不标对错、不补固定的话（Agent 这里什么也没说，只重问这一问）
     assert [b["type"] for b in blocks(turns[1])] == ["question"]
     result = completed(turns[-1])["outcome"]
     assert result["wrongAttempts"] == 0 and not result["evidenceEligible"]
@@ -98,7 +97,6 @@ async def test_overlapping_diagnosis_evidence_is_rejected_and_persisted(settings
     before = agent_of(app).snapshot()
     assert before["diagnosis"] == []
     assert before["diagnosis_admissions"][-1]["reason"] == "overlapping_evidence"
-    # 使用同一个 tmp_path SQLite 的新服务恢复，不把 Python 对象留存误当持久化。
     recovered, _, _ = gateway(settings)
     async with client_for(recovered) as client:
         turns.append(await send(client, {"type": "number", "value": "160"}))
@@ -173,7 +171,6 @@ async def test_legacy_conflict_already_on_screen_is_uncertain_even_for_text(sett
     async with client_for(app) as client:
         await start(client, body(problem=PROBLEM))
     agent = agent_of(app)
-    # 模拟升级前已展示的冲突小问；仅修改隔离测试任务中的持久检查点。
     state = agent.snapshot()
     step = state["script"]["steps"][0]
     step["accept"] = {"number": 6}
@@ -190,7 +187,6 @@ async def test_legacy_conflict_already_on_screen_is_uncertain_even_for_text(sett
         events = await send(client, {"type": "text", "text": "我算出五"})
     agent = agent_of(app)
     assert agent.evidence[-1].verdict == "unsure" and agent.ledger.wrong_attempts == 0
-    # 不判对错：不标记，也不把“参考有冲突”说给学生；告诉 Agent，由它接住学生的话
     assert all(b["type"] not in ("verdict", "feedback") for b in blocks(events))
     assert "这一问的参考答案有冲突，不判对错。" in str(model.requests[-1].messages[1].content)
 
@@ -303,5 +299,5 @@ async def test_old_wrong_answer_cannot_reconfirm_after_reviewed_repair(settings,
     restored = agent_module.TutorAgent.from_checkpoint(agent.deps, agent.owner, agent.id, saved)
     assert restored.current_diagnosis()[0]["status"] == "repaired"
     assert restored.current_diagnosis()[0]["counterevidence_ids"] == ["answer:2"]
-    assert len(restored.evidence) == 3  # 只拒诊断升级，正常作答与下一问仍应提交。
+    assert len(restored.evidence) == 3
     capture("05-stale-reconfirmation-rejected", app, model, turns, outputs)

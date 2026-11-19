@@ -62,14 +62,12 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-MAX_DECISIONS = 32  # 一个会话最多让 Agent 决策几次，之后走降级路线
-MAX_QUESTIONS = 8  # 一个会话最多现出几个新小问题
-DECISION_TIMEOUT_S = 20.0  # 决策就绪之前最多等这么久
-MESSAGE_STALL_S = 10.0  # 就绪之后讲解两个片段之间最多隔这么久，超过就当作说完了
-TAIL_GRACE_S = 1.5  # 这一问摆出来之后，最多再等这么久读完 reason（只供记账）
+MAX_DECISIONS = 32
+MAX_QUESTIONS = 8
+DECISION_TIMEOUT_S = 20.0
+MESSAGE_STALL_S = 10.0
+TAIL_GRACE_S = 1.5
 MOVES = ("diagnose", "socratic", "explain", "prerequisite", "verify", "check_in")
-
-# ---------------------------------------------------------------- 输出结构
 
 
 class Reading(BaseModel):
@@ -104,27 +102,20 @@ class TurnDecision(BaseModel):
     reason: str = Field(default="", max_length=120, description="一句内部依据，写在最后")
 
 
-# ---------------------------------------------------------------- 输入
-
-
 @dataclass(frozen=True)
 class Observation:
     """这一轮发生了什么：给模型的描述，以及程序已经做了什么。"""
 
     kind: Literal["start", "answered", "said", "command"]
-    text: str  # 给模型看的一句描述（学生写的部分已经包好）
-    shown: str = ""  # 这一轮已经显示给学生的话（重新决定时：上一次已经说出的回应）
-    read: bool = False  # 要模型读学生的话（程序判不了）
-    step_id: str = ""  # 学生作答 / 说话时面对的那一问
-    verdict: str | None = None  # 程序的判定
-    # 判定能断言（答案键核验过 / 原题答案可信）：对错标记已经显示，Agent 可以说对错
+    text: str
+    shown: str = ""
+    read: bool = False
+    step_id: str = ""
+    verdict: str | None = None
     asserted: bool = False
-    # 备课写好的、针对这次作答的反馈（命中误解的反馈、答对后的话、文字核对的那句话），给 Agent 当素材；
-    # 只在能断言时给：没核验的答案键可能是错的，它写的反馈会把 Agent 带去断言对错
     feedback: str = ""
-    # Agent 没写出回应（ack）时程序补的话：能断言时是上面的备课反馈；重新决定时带上一次读出判定的那句
     fallback: str = ""
-    acked: bool = False  # 这一轮已经回应过作答（重新决定时）：ack 不再写、也不再补
+    acked: bool = False
 
 
 @dataclass(frozen=True)
@@ -286,7 +277,6 @@ def _messages(data: TurnInput) -> list[ChatMessage]:
     checkpoints = "\n".join(
         _checkpoint_line(ledger, s, script.assessment if s.final else s.assessment) for s in steps
     )
-    # 当前输入优先，其次活跃假设引用，最后近期记录；不突破已保存证据的 24 条上限。
     references = {
         i
         for d in data.diagnosis
@@ -382,14 +372,8 @@ DECIDE_SKILL = Skill[TurnInput, TurnDecision](
     build_messages=_messages,
     output=TurnDecision,
     max_tokens=1800,
-    # 首个片段超时用轻档的默认值（MODEL_FIRST_CHUNK_LIGHT_S，8 秒），不另设：轻档首个片段通常 1～3 秒
-    # （2026-10-17 真实评测 26 次：P50 1.1、P90 2.8、最长 5.4 秒）。原来这里设 15 秒，20 秒的决策期限
-    # 只剩 5 秒给备用模型，服务商变慢的那一分钟里 3 次决策都这样超时
     temperature=0.2,
 )
-
-
-# ---------------------------------------------------------------- 一回合
 
 
 class Fallback(Exception):
@@ -404,9 +388,9 @@ class Fallback(Exception):
 
 
 class _Phase(Enum):
-    WAITING = auto()  # 决策还没就绪
-    MESSAGE = auto()  # 讲解正在一句一句下发
-    TAIL = auto()  # 这一问已经摆出，只剩记账用的 reason
+    WAITING = auto()
+    MESSAGE = auto()
+    TAIL = auto()
 
 
 class TurnStream:
@@ -419,20 +403,16 @@ class TurnStream:
         self.trace = Trace(DECIDE_SKILL.name, session_id=agent.id)
         self.fields: dict[str, Any] = {}
         self.phase = _Phase.WAITING
-        self.held: list[str] = []  # 就绪之前收到的讲解
+        self.held: list[str] = []
         self.resource: ScriptStep | None = None
         self.new_question = False
-        self.checking_in = False  # 这一轮是“卡住了”的询问：下一问是程序摆的三选一，不在课里
+        self.checking_in = False
         self.previous_id = agent.ledger.current
         self.sentences: SentenceFilter | None = None
         self.text_id: str | None = None
-        # 模型写的话已经给学生看到了（讲解的句子）：之后不能再换成降级路线
         self.committed = False
-        # 读出的判定已经记账：降级路线要接着它走，不能再说“还不能确认”；重新决定时也不再读一遍
         self.read_verdict: str | None = None
         self.read_step: ScriptStep | None = None
-        # 这一轮已经回应过作答（ack 发了，或补上了备课写好的反馈）。它只回应作答、不定下一步，
-        # 所以不算 committed：没过底线照样可以重新决定，重新决定时把说过的话告诉模型（agent.py 的 _decide）
         self.acked = observation.acked
         self.ack_shown = ""
         self.pending_diagnosis: DiagnosisUpdate | None = None
@@ -466,7 +446,7 @@ class TurnStream:
             self.input(),
             stream_strings=("message",),
             trace=self.trace,
-            settle_usage=True,  # 读到对象结尾就关流；剩下的只有用量，后台读完记账
+            settle_usage=True,
         )
         finished = False
         async with aclosing(stream) as source:
@@ -491,7 +471,7 @@ class TurnStream:
                 for out in self._handle(event):
                     yield out
                 finished = isinstance(event, ObjectDone)
-        if self.phase is _Phase.WAITING:  # 对象写完（或提前结束）了还没就绪：现在就绪，或者降级
+        if self.phase is _Phase.WAITING:
             for out in self._fill_in():
                 yield out
             for out in self._begin(final=True):
@@ -536,7 +516,7 @@ class TurnStream:
                 out += self._begin(speaking=True)
             case FieldDelta(key="message", text=text):
                 if self.phase is _Phase.WAITING:
-                    self.held.append(text)  # 字段顺序颠倒了：先扣着，决策就绪后再放
+                    self.held.append(text)
                 else:
                     out += self._say(text)
             case FieldDone(key="message", value=value):
@@ -548,8 +528,6 @@ class TurnStream:
                 if key in ("move", "resource_id", "question"):
                     out += self._begin()
         return out
-
-    # ------------------------------------------------------------ 读学生的话、诊断
 
     def _read(self, value: Any) -> list[TutorEvent]:
         """模型读出的判定：只在程序判不了、并且不是原题最终核对时才算数。"""
@@ -565,7 +543,6 @@ class TurnStream:
         if reading.kind != "answer" or reading.verdict is None or step is None or step.final:
             return []
         self.read_verdict, self.read_step = reading.verdict, step
-        # 只记账：Agent 读出的判定不是程序判的，不发对错标记；回应在 ack 里
         self.agent.apply_reading(self.turn, step, reading)
         return []
 
@@ -578,7 +555,6 @@ class TurnStream:
         checked = filter_text(
             text,
             (KeywordModeration(), NoQuestionGuard(), AnswerLeakGuard()),
-            # 这一问还没答对，它的答案仍受保护；原题最终答案始终受保护
             GuardContext(protected=agent.protected_answers(), public_text=agent.problem.stem),
         ).strip()
         if not checked:
@@ -621,8 +597,6 @@ class TurnStream:
             return
         self.pending_diagnosis = update
 
-    # ------------------------------------------------------------ 就绪：程序底线
-
     def _begin(self, *, speaking: bool = False, final: bool = False) -> list[TutorEvent]:
         if self.phase is not _Phase.WAITING or not self._ready(speaking=speaking, final=final):
             return []
@@ -654,9 +628,7 @@ class TurnStream:
                 "下一问没有选：resource_id 和 question 要写一个。",
             )
         if question is None and "question" not in fields and not (speaking or final):
-            return (
-                False  # 复用已有检查点：等 question 字段（通常是 null）确认，免得晚到的新问题被忽略
-            )
+            return False
         if resource_id is not None and question is not None:
             raise Fallback(
                 "decision chose both a checkpoint and a new question",
@@ -722,16 +694,11 @@ class TurnStream:
             )
         assessment = resource.assessment
         if assessment.status == "conflict":
-            # 全文是四则运算，精确算出来和答案键不一致：答案键错了，不下发
             raise Fallback(
                 f"new question answer {assessment.status}: {assessment.source}",
                 "新问题的答案键算错了：按题目里的算式精确计算，结果和你给的答案不一致。重算一遍，或者换一道题。",
             )
-        # 核验一致的照常算客观证据；不是纯四则运算的题作为未核验的教学参考下发：判定只记教学尝试，
-        # 不进客观错答、不能支撑诊断确认（2026-11-05：只认四则运算时，合理的诊断小题全被拦下）
         return resource
-
-    # ------------------------------------------------------------ 下发
 
     def _start(self) -> list[TutorEvent]:
         """决策就绪：发 turn_started（还没发的话），把等待期间收到的讲解放进句子过滤器。"""
@@ -743,7 +710,7 @@ class TurnStream:
                 public_text=self.agent.problem.stem,
             ),
             label=self.reply.turn_id,
-            drop_rewrites=True,  # 含未作答答案的句子整句去掉，不补“这一步先不说”之类的占位
+            drop_rewrites=True,
         )
         self.phase = _Phase.MESSAGE
         out = self.reply.start(self.resource.phase)
@@ -772,14 +739,11 @@ class TurnStream:
         assert self.sentences is not None and self.resource is not None
         out = self._say("", final="message" in self.fields)
         if self.checking_in and not self.sentences.text:
-            out += self._say(
-                stuck.BACKSTOP_MESSAGE, final=True
-            )  # 模型没写（或被守卫去掉了）：用固定的一句
+            out += self._say(stuck.BACKSTOP_MESSAGE, final=True)
         text = self.sentences.text
         if self.text_id is not None:
             out += self.reply.close_text(self.text_id, text)
         agent = self.agent
-        # 讲解由 Reply 标注、execute 下发前持久化；没有讲解而退到前置问题也保守记帮助。
         if self.checking_in:
             agent.ledger.begin_check_in()
         order = [s.id for s in agent.script.steps]
@@ -788,7 +752,6 @@ class TurnStream:
             and self.resource.id in order
             and order.index(self.resource.id) < order.index(self.previous_id)
         )
-        # 实际新增小题/退回前置才是帮助依据；不能靠 move 自报，且同一讲解不重复计数。
         explained = self.text_id is not None and self.text_id in agent.pending_help
         out += self.reply.blocks_of(
             self.resource.ask,

@@ -14,8 +14,6 @@ class BoardWriteProgress {
   final bool showPen;
 }
 
-/// 在完整排版上显现板书，笔尖跟随可见内容的末尾，不参与文字换行。
-/// 进度由播放器传入；组件没有自己的计时器，暂停和重看不会产生第二条时间轴。
 class BoardWriting extends MultiChildRenderObjectWidget {
   BoardWriting({
     super.key,
@@ -89,7 +87,6 @@ class RenderBoardWriting extends RenderBox
     super.detach();
   }
 
-  // 该透明 PNG 的实际笔尖位于画布的 (35%, 73%)，不能以图片外框对齐文字。
   static const _tip = Offset(
     AppSizes.explainPencilWidth * 0.35,
     AppSizes.explainPencilHeight * 0.73,
@@ -97,7 +94,6 @@ class RenderBoardWriting extends RenderBox
 
   Offset _cursor = Offset.zero;
 
-  /// 笔尖在本组件坐标系中的位置，供几何验收使用。
   Offset get cursorOffset => _cursor;
 
   void update(
@@ -124,7 +120,6 @@ class RenderBoardWriting extends RenderBox
     }
   }
 
-  // 只预留笔身向右伸出的空间；笔不会作为一个字挤到下一行。
   BoxConstraints _bodyConstraints(BoxConstraints constraints) =>
       constraints.deflate(const EdgeInsets.only(right: AppSpacing.xl));
 
@@ -156,7 +151,6 @@ class RenderBoardWriting extends RenderBox
     return found;
   }
 
-  /// 文字按字形簇显现；行内公式使用真实占位框，不切开 LaTeX 源码。
   ({Path clip, Offset cursor}) _textGeometry(RenderParagraph paragraph) {
     final text = paragraph.text.toPlainText(includeSemanticsLabels: false);
     final chars = text.characters.toList();
@@ -175,7 +169,6 @@ class RenderBoardWriting extends RenderBox
       TextPosition(offset: end, affinity: TextAffinity.upstream),
       Rect.zero,
     );
-    // 首行的基线偏移可平移到当前行，避免把笔尖对齐到字体上方。
     final baseline =
         paragraph.getDistanceToBaseline(TextBaseline.alphabetic) ??
         paragraph.size.height;
@@ -196,7 +189,6 @@ class RenderBoardWriting extends RenderBox
   @override
   void paint(PaintingContext context, Offset offset) {
     final body = firstChild!;
-    // 独立公式整体排版后沿水平方向显现，分式/根号始终使用正确的数学排版。
     final paragraph = _formula ? null : _paragraph(body);
     final geometry = paragraph == null
         ? (

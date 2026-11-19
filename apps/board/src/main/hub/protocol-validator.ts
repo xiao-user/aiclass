@@ -1,6 +1,3 @@
-// 用协议包的 JSON Schema 校验帧。
-// 收学生端的帧：不认识的字段剥掉再处理（F 第 9 节：加可选字段不升大版本，收到不认识的忽略），其余不对就拒。
-// 发出去的帧：开发和测试时按严格模式自检（additionalProperties: false 保证揭晓前题目里没有答案字段，F 的 I2）。
 import {
   CLASSROOM_SCHEMA_ID,
   CLIENT_FRAME_TYPES,
@@ -27,9 +24,6 @@ export type ParseResult =
     };
 
 function createAjv(removeAdditional: boolean): Ajv {
-  // removeAdditional: true 只剥 additionalProperties: false 的对象里的多余字段（'all' 会把 allOf 里信封的字段也剥掉）；
-  // 联合靠 discriminator 只校验对得上的那一支，免得在试错的分支里误删字段
-  // strictTypes 关掉：帧的 allOf 分支故意不写 type（类型由信封那一支给），开着会刷一堆提示
   const ajv = new Ajv({ allErrors: !removeAdditional, removeAdditional, discriminator: true, strictTypes: false });
   addFormats(ajv);
   ajv.addSchema(classroomSchema);
@@ -56,7 +50,6 @@ export class ProtocolValidator {
     return validate;
   }
 
-  /** 解析学生端发来的一帧（文本）。 */
   parseClientFrame(text: string): ParseResult {
     let value: unknown;
     try {
@@ -74,14 +67,12 @@ export class ProtocolValidator {
     return { ok: true, frame: record as unknown as ClientFrame };
   }
 
-  /** 中枢发出前的严格自检；不通过返回错误说明。 */
   checkHubFrame(frame: HubFrame): string | undefined {
     if (!HUB_TYPES.has(frame.type)) return `unknown hub frame type ${frame.type}`;
     const validate = this.validator(this.strict, 'strict', frame.type);
     return validate(frame) ? undefined : errorsText(validate.errors);
   }
 
-  /** 按 schema 里的某个定义严格校验（老师发的题、答案键）。 */
   checkDefinition(name: 'ItemPublic' | 'AnswerKey', value: unknown): string | undefined {
     const cacheKey = `definition:${name}`;
     let validate = this.cache.get(cacheKey);
@@ -93,7 +84,6 @@ export class ProtocolValidator {
     return validate(value) ? undefined : errorsText(validate.errors);
   }
 
-  /** 严格校验一帧学生端的帧（测试用，不剥字段）。 */
   checkClientFrame(frame: ClientFrame): string | undefined {
     const validate = this.validator(this.strict, 'strict', frame.type);
     return validate(frame) ? undefined : errorsText(validate.errors);

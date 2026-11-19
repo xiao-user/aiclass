@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers.dart';
 import '../../support/app_harness.dart';
 
-/// 错题复习的枢纽页内容（练习页的「错题复习」页签）。示例数据里有 3 道错题，其中 2 道今天到期。
 void main() {
   Future<AppHarness> open(WidgetTester tester, {FakeClock? clock}) async {
     final h = AppHarness(tester);

@@ -75,7 +75,6 @@ READ_SKILL = Skill[ReadInput, ReadResult](
 )
 
 
-# 题干开头的印刷题号："7."、"7、"、"第 7 题"之类；"3.5 加上……"里的 3.5 是数，不是题号
 _LEADING_LABEL = re.compile(
     r"^\s*(?:第\s*(\d{1,3})\s*题\s*[\.．、:：]?|(\d{1,3})\s*[\.．、](?!\d))\s*"
 )

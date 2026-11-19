@@ -8,8 +8,6 @@ import '../../../../shared/domain/knowledge_point.dart';
 import '../../../../shared/domain/skill.dart';
 import '../../../learning/learning.dart';
 
-/// 「展开细则」的列表视图：按学期分组，每个章级知识点下面缩进列出它的细分知识点。
-/// 窄窗口、字号放大到 130% 以上、读屏软件下自动用它；地图上能做的事这里都能做。
 class SkillList extends StatelessWidget {
   const SkillList({
     super.key,
@@ -30,7 +28,6 @@ class SkillList extends StatelessWidget {
   final String Function(String kpId) kpName;
   final ValueChanged<String> onSelect;
 
-  /// 选中的细则 id，或章级知识点 id。
   final String? selected;
   final Grade? gradeFilter;
   final Term? termFilter;
@@ -55,7 +52,6 @@ class SkillList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // 拍平成一列：学期标题、章级知识点、细则……，长列表按需构建
     final items = <Object>[];
     (Grade, Term)? last;
     final visible =
@@ -220,7 +216,6 @@ class _SkillRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: DecoratedBox(
-                // 学过的是实心点，没学的淡一档（不画空心圈：层级和状态都不用线，03 第 2.7 节）
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: started ? accent : accent.withValues(alpha: 0.35),

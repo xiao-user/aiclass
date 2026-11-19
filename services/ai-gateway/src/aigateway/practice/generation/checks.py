@@ -47,10 +47,10 @@ class Candidate:
     seed: int
     kind: Kind
     draft: Draft
-    template_stem: str  # 模板原句（答题位置已经换好）
-    stem: str  # 最终题干：改写过的，或者模板原句
-    options: tuple[tuple[str, str], ...]  # (key, 文字)
-    answer_kind: str  # choice | number | expression
+    template_stem: str
+    stem: str
+    options: tuple[tuple[str, str], ...]
+    answer_kind: str
     answer_value: str
     analysis: str
 
@@ -84,7 +84,7 @@ def render(model: ItemModel, seed: int, kind: Kind) -> Candidate | None:
     draft = model.draft(seed)
     if kind == "fill":
         stem = draft.stem.replace(BLANK, FILL_BLANK)
-    else:  # 选择题的答题括号前后不留空格："共有（　　）条"
+    else:
         stem = draft.stem.replace(f" {BLANK} ", BLANK).replace(f" {BLANK}", BLANK)
         stem = stem.replace(BLANK, CHOICE_BLANK)
     analysis = "；".join(draft.solution) + "。"
@@ -103,7 +103,6 @@ def render(model: ItemModel, seed: int, kind: Kind) -> Candidate | None:
         return Candidate(
             model, seed, kind, draft, stem, stem, (), draft.answer_kind, value, analysis
         )
-    # 值类出选择题：答案 + 前 3 个和答案、彼此都不相等的干扰项（模板按易错的重要程度排序）
     picked: list[sympy.Expr] = []
     for wrong in draft.distractors.values():
         shown = draft.show(wrong)
@@ -121,9 +120,6 @@ def render(model: ItemModel, seed: int, kind: Kind) -> Candidate | None:
     keyed = tuple((OPTION_KEYS[i], f"${draft.show(v)}$") for i, v in enumerate(values))
     answer = next(OPTION_KEYS[i] for i, v in enumerate(values) if v is draft.answer)
     return Candidate(model, seed, kind, draft, stem, stem, keyed, "choice", answer, analysis)
-
-
-# ---------------------------------------------------------------- 程序层
 
 
 def _bare(text: str) -> str:
@@ -169,7 +165,6 @@ def check_program(c: Candidate) -> list[str]:
         problems.append("同一个种子出的题不一样（模板不是确定的）")
     if c.kind == "fill":
         assert c.draft.answer is not None
-        # 存下来的答案写法要读得回来，而且等于模板算的值：用判学生的同一个判分函数
         if not judge(Reference(c.answer_kind, c.answer_value), sympy.sstr(c.draft.answer)):  # type: ignore[arg-type]
             problems.append(f"答案写法 {c.answer_value} 读回来不等于 {c.draft.answer}")
         return problems
@@ -182,7 +177,6 @@ def check_program(c: Candidate) -> list[str]:
                 if c.model.check(c.draft.params, text) != correct:
                     problems.append(f"程序判选项「{text}」和模板标的不一致")
         return problems
-    # 值类选择题：每个选项都读回来算一遍，恰好一个等于答案、彼此不相等
     assert c.draft.answer is not None
     values: list[sympy.Expr] = []
     for _, text in c.options:

@@ -11,11 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/design_harness.dart' show shapeOf;
 
-/// 讲解里 AI 输出按类型分的块（提问 / 提示 / 反馈 / 方法总结 / 变式题 / 下一步，以及练习里的提示卡）
-/// 用语气的淡底（docs/product/03-design-system.md 第 2.1 节「淡底」）：
-/// 比普通底色再淡一档，类型靠图标和标题说清。
 void main() {
-  /// (块, 语气, 画底色的组件)
   final cases = <String, (TutorBlock, AppTone, Type)>{
     '提问': (
       const TutorBlock.question(id: 'q', markdown: '先做什么？'),

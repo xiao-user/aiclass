@@ -8,17 +8,16 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/data/profile_repository.dart';
 import '../../learning/learning.dart';
 import '../../practice/practice.dart';
+import '../../settings/settings.dart';
+import '../data/classroom_discovery.dart';
 import 'classroom_controller.dart';
 import 'classroom_stage.dart';
 import 'widgets/join_views.dart';
 import 'widgets/lesson_view.dart';
 
-/// 课堂页（docs/product/features/classroom.md）：首页「上课」进来，全屏盖住坞。
-///
-/// 上课期间这一页就是平板的全部：返回要确认（退出后大屏格子显示"离开"）；页面不出声、只留触感；
-/// 圈选问 AI 不在这一页出现，唯一的 AI 入口是揭晓后答错的「AI 带我订正」（老师放开平板后才有）。
 class ClassroomPage extends ConsumerStatefulWidget {
   const ClassroomPage({super.key});
 
@@ -30,6 +29,7 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
   late final AppLifecycleListener _lifecycle;
   cp.BuzzResult? _buzzResult;
   Timer? _buzzTimer;
+  bool _useLink = false;
 
   ClassroomController get _controller =>
       ref.read(classroomControllerProvider.notifier);
@@ -133,38 +133,108 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) unawaited(_confirmLeave());
         },
-        child: AppScaffold(
-          title: Text(l10n.classroomTitle),
-          body: switch (state.phase) {
-            ClassroomPhase.scanning => ClassroomJoinView(
-              onLink: (link) => unawaited(_controller.start(link)),
-            ),
-            ClassroomPhase.connecting || ClassroomPhase.joining => LoadingView(
-              message: l10n.classroomConnecting,
-            ),
-            ClassroomPhase.needSeat => ClassroomSeatView(
-              onSeat: _controller.joinWithSeat,
-            ),
-            ClassroomPhase.pending => EmptyView(
-              icon: AppIcons.timer,
-              title: l10n.classroomPending(
-                _controller.session?.pendingSeat ?? '',
+        child: state.phase == ClassroomPhase.joined
+            ? AppStudyLayout(
+                title: Text(l10n.classroomTitle),
+                leading: AppIconButton(
+                  tooltip: l10n.commonClose,
+                  icon: AppIcons.close,
+                  onPressed: () => unawaited(_confirmLeave()),
+                ),
+                body: ClassroomLessonView(buzzResult: _buzzResult),
+              )
+            : AppScaffold(
+                title: Text(l10n.classroomTitle),
+                body: switch (state.phase) {
+                  ClassroomPhase.scanning => _discovery(),
+                  ClassroomPhase.connecting || ClassroomPhase.joining =>
+                    LoadingView(message: l10n.classroomConnecting),
+                  ClassroomPhase.needSeat => ClassroomSeatView(
+                    onSeat: _controller.joinWithSeat,
+                  ),
+                  ClassroomPhase.pending => EmptyView(
+                    icon: AppIcons.timer,
+                    title: l10n.classroomPending(
+                      _controller.session?.pendingSeat ?? '',
+                    ),
+                    tone: AppTone.neutral,
+                  ),
+                  ClassroomPhase.rejected => _rejected(state.reason),
+                  ClassroomPhase.unreachable => ErrorView(
+                    message: l10n.classroomUnreachable,
+                    retryLabel: l10n.classroomRetry,
+                    onRetry: () => unawaited(_controller.retry()),
+                    secondaryLabel: l10n.classroomRescan,
+                    onSecondary: () => unawaited(_controller.rescan()),
+                  ),
+                  ClassroomPhase.joined => ClassroomLessonView(
+                    buzzResult: _buzzResult,
+                  ),
+                  ClassroomPhase.ended => _ended(state.suggestion),
+                },
               ),
-              tone: AppTone.neutral,
+      ),
+    );
+  }
+
+  Widget _discovery() {
+    final l10n = context.l10n;
+    if (_useLink) {
+      return ClassroomJoinView(
+        onLink: (link) => unawaited(_controller.start(link)),
+      );
+    }
+    final profile = ref.watch(currentProfileProvider);
+    final found = ref.watch(classroomDiscoveryProvider);
+    final complete =
+        profile != null &&
+        profile.schoolName.trim().isNotEmpty &&
+        profile.className.trim().isNotEmpty;
+    return SingleChildScrollView(
+      child: PageBody(
+        maxWidth: AppSizes.practiceAnswerWidth,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (complete) ...[
+              Text(
+                '${profile.schoolName} · ${l10n.gradeLabel(profile.grade)} · ${profile.className}',
+                style: context.textStyles.titleLarge,
+              ),
+              const SizedBox(height: AppSpacing.l),
+              if (found.hasError) Text(l10n.errorMessage(found.error!)),
+              if (!found.hasError && (found.value?.rooms.isEmpty ?? true))
+                Text(
+                  l10n.classroomDiscoverWaiting,
+                  style: context.textStyles.bodyLarge,
+                ),
+              for (final (index, link)
+                  in (found.value?.rooms ?? <cp.JoinLink>[]).indexed) ...[
+                AppButton.primary(
+                  label: found.value!.rooms.length == 1
+                      ? l10n.classroomJoinAction
+                      : '${l10n.classroomJoinAction} ${index + 1}',
+                  onPressed: () => unawaited(
+                    _controller.start(link, seat: found.value!.seat),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.m),
+              ],
+            ],
+            AppButton.secondary(
+              label: l10n.classroomProfile,
+              onPressed: () => unawaited(showEditProfileDialog(context, ref)),
             ),
-            ClassroomPhase.rejected => _rejected(state.reason),
-            ClassroomPhase.unreachable => ErrorView(
-              message: l10n.classroomUnreachable,
-              retryLabel: l10n.classroomRetry,
-              onRetry: () => unawaited(_controller.retry()),
-              secondaryLabel: l10n.classroomRescan,
-              onSecondary: () => unawaited(_controller.rescan()),
+            const SizedBox(height: AppSpacing.m),
+            AppButton.text(
+              label: l10n.classroomFind,
+              onPressed: () => ref.invalidate(classroomDiscoveryProvider),
             ),
-            ClassroomPhase.joined => ClassroomLessonView(
-              buzzResult: _buzzResult,
+            AppButton.text(
+              label: l10n.classroomUseLink,
+              onPressed: () => setState(() => _useLink = true),
             ),
-            ClassroomPhase.ended => _ended(state.suggestion),
-          },
+          ],
         ),
       ),
     );

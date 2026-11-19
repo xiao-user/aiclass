@@ -57,7 +57,6 @@ void main() {
     });
   });
 
-  // 「重新打开 App」= 扔掉旧的 ProviderContainer，用同一个本地数据库再开一个
   group('计数存在本地', () {
     late AppDatabase database;
     late FakeClock clock;
@@ -85,12 +84,10 @@ void main() {
         ],
       );
       containers.add(container);
-      // 正式环境里页面一直在监听流程控制器
       container.listen(practiceFlowProvider, (_, _) {});
       return container;
     }
 
-    /// 关掉当前的容器，用同一个数据库开一个新的。
     Future<ProviderContainer> reopen(ProviderContainer old) async {
       old.dispose();
       containers.remove(old);
@@ -129,7 +126,6 @@ void main() {
       }
     }
 
-    /// 取一组题，全部跳过，做完这一组。
     Future<PracticeResult> finishOneSet(ProviderContainer container) async {
       final plan = (await repository.recommend(
         const RecommendQuery(grade: Grade.grade8),
@@ -217,19 +213,17 @@ void main() {
         await controller.reroll();
       }
       expect(controller.canReroll(clock.now()), isFalse);
-      await controller.reroll(); // 超出的不再数
+      await controller.reroll();
       expect(
         counts(container).rerolls,
         RecommendationController.maxRerollsPerDay,
       );
 
-      // 退出再打开：还是不能换
       container = await reopen(container);
       await container.read(recommendationsProvider.future);
       controller = container.read(recommendationsProvider.notifier);
       expect(controller.canReroll(clock.now()), isFalse);
 
-      // 第二天又可以换了
       clock.value = DateTime(2026, 10, 4, 9);
       container = await reopen(container);
       await container.read(recommendationsProvider.future);
@@ -249,7 +243,6 @@ void main() {
       final reopened = await container.read(recommendationsProvider.future);
       expect(reopened.first.focusKp, rerolled.first.focusKp);
 
-      // 隔天重新从第一组开始推
       clock.value = DateTime(2026, 10, 4, 9);
       container = await reopen(container);
       final nextDay = await container.read(recommendationsProvider.future);

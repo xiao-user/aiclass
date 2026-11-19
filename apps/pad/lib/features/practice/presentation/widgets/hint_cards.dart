@@ -4,8 +4,6 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/practice_models.dart';
 
-/// 题目下面的提示：已经要过的提示（琥珀色卡片，标"提示 L1 / L2"，模型生成的带"AI 生成"标识），
-/// 正在取时的"正在想提示…"，以及还有下一级时的「再给一点提示」。
 class PracticeHintStack extends StatelessWidget {
   const PracticeHintStack({
     super.key,
@@ -17,7 +15,6 @@ class PracticeHintStack extends StatelessWidget {
   final List<PracticeHint> hints;
   final bool loading;
 
-  /// 还有下一级、并且现在能要时才有：点了去要下一条。
   final VoidCallback? onMore;
 
   @override
@@ -30,7 +27,6 @@ class PracticeHintStack extends StatelessWidget {
         for (final hint in hints)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.m),
-            // 每条提示出现时升起一次
             child: StaggerIn(
               key: ValueKey(hint.level),
               index: 0,

@@ -3,7 +3,6 @@ import 'package:flutter/painting.dart';
 import 'app_colors.dart';
 import 'app_theme.dart';
 
-/// 把 App 的两套主题映射为互动网页的 CSS 变量，避免重复维护色值。
 abstract final class AppWebTheme {
   static String apply(String template) {
     var html = template;

@@ -9,24 +9,17 @@ body,
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   line-height: 1.35;
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
 
-/* 库的组件自己带焦点环；这条只管页面里自己写的可聚焦元素（学生格子） */
-:focus-visible {
-  outline: calc(var(--mm) * 2) solid var(--focus);
-  outline-offset: calc(var(--mm) * 2);
-}
-
 .muted {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
-/* 全班可读的字（≥ 45 mm）和大字（计时、抢到的人）：用毫米令牌，不用库的字号 */
 .class-text {
   color: var(--foreground);
   font-size: var(--t-class);

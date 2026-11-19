@@ -25,7 +25,6 @@ final parentSettingsStoreProvider = Provider<SettingsStore<ParentSettings>>(
   ),
 );
 
-/// 启动时读出的初始值，由 bootstrap 注入，界面无需等待异步加载。
 final initialPreferencesProvider = Provider<AppPreferences>(
   (ref) => const AppPreferences(),
 );

@@ -9,7 +9,6 @@ import '../tokens.dart';
 import '../tokens/mistake_detail_palette.dart';
 import 'app_button.dart';
 
-/// Figma 8321:2010 / 8328:5813 的局部视觉，不改变其余功能区的主题。
 abstract final class AppMistakeStyle {
   static const sky = AppMistakePalette.sky;
   static const skyBottom = AppMistakePalette.skyBottom;
@@ -32,7 +31,6 @@ abstract final class AppMistakeStyle {
 
   static TextStyle? question(BuildContext context) => reading(context);
 
-  /// 题面、解题步骤和个人解析使用与板书正文相同的阅读角色。
   static TextStyle? reading(BuildContext context) => context
       .textStyles
       .bodyLarge
@@ -123,7 +121,6 @@ class AppMistakeHeading extends StatelessWidget {
   );
 }
 
-/// 设计稿中的轻量胶囊；FTappable 提供键盘、焦点和读屏，热区至少 48。
 class AppMistakeButton extends StatelessWidget {
   const AppMistakeButton({
     super.key,
@@ -313,7 +310,6 @@ class AppMistakeIconButton extends StatelessWidget {
   );
 }
 
-/// 遮罩只绘制模糊占位，不把真实答案放进可访问性树或可复制文本。
 class AppMistakeAnswerCover extends StatelessWidget {
   const AppMistakeAnswerCover({
     super.key,

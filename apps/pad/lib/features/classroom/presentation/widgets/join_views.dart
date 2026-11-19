@@ -10,7 +10,6 @@ import '../../../../l10n/l10n.dart';
 import '../../../../shared/data/parent_pin_service.dart';
 import 'qr_scanner.dart';
 
-/// 扫码加入：取景框；扫不了（相机不能用、模拟器）时粘贴加入链接。
 class ClassroomJoinView extends StatefulWidget {
   const ClassroomJoinView({super.key, required this.onLink});
 
@@ -74,7 +73,6 @@ class _ClassroomJoinViewState extends State<ClassroomJoinView> {
   }
 }
 
-/// 第一次加入这块大屏：输座号 → 家长输 PIN 确认（G 第 2 节）→ 报给老师。
 class ClassroomSeatView extends ConsumerStatefulWidget {
   const ClassroomSeatView({super.key, required this.onSeat});
 

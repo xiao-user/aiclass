@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../learning/kp_graph_test.dart' show smallGraph;
 
 void main() {
-  // 2026-09-30 是周三，本周从 9 月 28 日（周一）开始
   final now = DateTime(2026, 9, 30, 21);
   const problem = Problem(id: 'p', stem: '题目');
 
@@ -55,7 +54,7 @@ void main() {
       sessions: [
         session(DateTime(2026, 9, 29, 20), maxHint: 0, variant: true),
         session(DateTime(2026, 9, 30, 20), maxHint: 3, variant: false),
-        session(DateTime(2026, 9, 25, 20), maxHint: 0), // 上周，不计入
+        session(DateTime(2026, 9, 25, 20), maxHint: 0),
       ],
       mistakes: [
         mistake('m7a-linear-eq-app', DateTime(2026, 9, 29)),
@@ -265,16 +264,13 @@ void main() {
     test('仍在卡点的知识点：最近连续答错、并且前置也弱；建议里有"留意卡点"', () {
       final snapshot = LearningSnapshot(
         mastery: {
-          // 前置"运算"掌握得差（有证据、掌握度低）
           'B': const KpMastery(kpId: 'B', theta: -1.5, n: 4),
-          // "因式分解"最近三次错了两次
           'C': const KpMastery(
             kpId: 'C',
             theta: -1,
             n: 4,
             recent: [false, true, false],
           ),
-          // "有理数"没有证据，不会被算进去
         },
         graph: smallGraph(),
         grade: Grade.grade8,

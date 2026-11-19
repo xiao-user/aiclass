@@ -69,10 +69,8 @@ def segment(layout: PageLayout, *, single: bool) -> list[QuestionRegion]:
             current.blocks.append(block)
 
     if not regions and preamble:
-        # 没有题号：整张图算一道题（单题模式的常见情况）
         regions = [QuestionRegion(None, section, preamble)]
     elif single and preamble and regions:
-        # 单题模式下题号前的文字（例如题目的背景说明）并入第一题
         regions[0].blocks[:0] = preamble
 
     _attach_figures(regions, figures, layout.height)

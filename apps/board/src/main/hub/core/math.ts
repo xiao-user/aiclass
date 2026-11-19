@@ -1,14 +1,7 @@
-// 学生写的数值、题库的答案键（可能是 LaTeX）→ 数值。
-// 规则照网关 tutor/answers.py 的 parse_student_number、harness/tools/mathtools.py 的 normalize_math，
-// 由契约样例里的判分用例约束（packages/classroom-protocol/contract）。
-// 只认数字、四则、乘方、括号、根号、π 和几个函数；出现变量就不算数值（式子题要联网让网关判）。
-// 统一写法和求值在 shared/expression.ts（画布的函数图也用）。
-
 import { MAX_LENGTH, evaluateTokens, normalizeMath, tokenize } from '../../../shared/expression';
 
 export { normalizeMath };
 
-/** 全角转半角、统一负号、去空格、转小写（同网关 normalize_answer）。 */
 export function normalizeAnswer(raw: string): string {
   let out = '';
   for (const char of raw.trim()) {
@@ -21,7 +14,6 @@ export function normalizeAnswer(raw: string): string {
   return out.toLowerCase();
 }
 
-/** 算出一个不含变量的式子；有变量、写法不认识、结果不是有限数时返回 undefined。 */
 export function evaluateNumber(text: string): number | undefined {
   const s = normalizeMath(text);
   if (s === '' || s.length > MAX_LENGTH || !/^[0-9a-zA-Z+\-*/^().\s]*$/.test(s)) return undefined;
@@ -53,10 +45,6 @@ function isClose(a: number, b: number): boolean {
   return Math.abs(a - b) <= Math.max(1e-9 * Math.max(Math.abs(a), Math.abs(b)), 1e-9);
 }
 
-/**
- * 学生写的数值或"算式 = 结果"；等式链每一段都要相等，不从一串里挑最后一个数（同网关 _numeric_attempt）。
- * recognized = 读得懂；value = undefined 且 recognized 表示读懂了但前后矛盾（算错了）。
- */
 export function numericAttempt(raw: string): { recognized: boolean; value: number | undefined } {
   const text = normalizeAnswer(raw)
     .replace(/^\$+|\$+$/g, '')

@@ -1,4 +1,3 @@
-// forui 主题是设计令牌的"翻译"：令牌改了它要跟着变，forui 升级后映射不能悄悄走样。
 import 'dart:async';
 
 import 'package:aiclass_pad/design_system/design_system.dart';
@@ -152,7 +151,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('已保存'), findsOneWidget);
 
-    // 跳到另一个页面：提示条不属于任何一个页面，不会跟着消失
     unawaited(
       Navigator.of(first).push(
         PageRouteBuilder<void>(pageBuilder: (_, _, _) => const Text('第二页')),

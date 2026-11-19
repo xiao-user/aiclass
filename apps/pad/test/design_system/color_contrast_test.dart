@@ -4,7 +4,6 @@ import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// WCAG 相对亮度与对比度。
 double _linear(double c) =>
     c <= 0.03928 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
 
@@ -17,7 +16,6 @@ double contrast(Color a, Color b) {
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
 
-/// 文字 4.5:1，图标和描边 3:1（WCAG AA，见 docs/product/02-pad-experience.md 第 10 节）。
 const _text = 4.5;
 const _graphic = 3.0;
 
@@ -38,7 +36,6 @@ void main() {
             greaterThanOrEqualTo(_text),
             reason: '$tone: onContainer / container',
           );
-          // 淡底（AI 输出里按类型分的块，Radix 2 阶）上的文字和图标同样要读得清
           expect(
             contrast(t.onContainer, t.subtle),
             greaterThanOrEqualTo(_text),
@@ -101,7 +98,6 @@ void main() {
           'inset': colors.inset,
         };
         for (final tone in AppTone.values) {
-          // 用户指定品牌按钮使用鲜亮主题蓝；精确色值由按钮组件测试覆盖。
           if (tone == AppTone.brand) continue;
           for (final kind in [AppButtonKind.text]) {
             final (_, foreground) = AppButtonStyles.colorsOf(
@@ -178,9 +174,6 @@ void main() {
       });
 
       test('焦点环的可见度（描边只剩焦点环和内容线）', () {
-        // 品牌蓝是用户指定的鲜亮主题蓝：浅色下落在白 / 浅灰块上只有 2.1～2.4:1，
-        // 作为明确例外记录（03 第 2.1 节）；2 dp 的粗环加上输入框聚焦时的底色变化一起
-        // 承担可见度。这里只守一个下限，免得有人把品牌色换得更浅。深色下仍要 ≥ 3:1
         final ringFloor = brightness == Brightness.light ? 2.0 : _graphic;
         expect(
           contrast(scheme.primary, colors.block),
@@ -192,7 +185,6 @@ void main() {
           greaterThanOrEqualTo(ringFloor),
           reason: '品牌蓝焦点环 / 嵌入',
         );
-        // 内容线（函数图坐标框、取景框、进度里"跳过"的那一段）画在纸面 / 块上：≥ 3:1
         for (final (name, background) in [
           ('纸面', scheme.surface),
           ('块', colors.block),
@@ -203,8 +195,6 @@ void main() {
             reason: 'outline（内容线）/ $name',
           );
         }
-        // 画布比块深一档（层才分得开，上面的相邻层检查），所以直接画在画布上的状态图形
-        // 在浅色下是 2.9:1，作为明确例外记录（03 第 2.7 节）；这里守住下限
         expect(
           contrast(scheme.outline, colors.canvas),
           greaterThanOrEqualTo(2.8),
@@ -212,7 +202,6 @@ void main() {
         );
       });
 
-      // 没有线，层要靠底色分得开：相邻两层的明度比 ≥ 1.1:1（03 第 2.7 节）
       test('画布 / 块 / 嵌入：相邻两层分得开', () {
         const layerGap = 1.1;
         expect(

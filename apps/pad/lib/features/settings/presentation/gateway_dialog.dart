@@ -5,9 +5,6 @@ import '../../../core/network/gateway_endpoint.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 
-/// 开发者选项：改网关地址和访问令牌，并试一下能不能连上。
-///
-/// Mac 换了 IP、或者要换成云上的网关，在这里改就行，不用重新打包。
 class GatewayDialog extends ConsumerStatefulWidget {
   const GatewayDialog({super.key});
 

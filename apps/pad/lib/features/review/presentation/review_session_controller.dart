@@ -19,7 +19,6 @@ class ReviewSessionState {
     this.finished = false,
   });
 
-  /// 开始时的队列快照，复习过程中不随数据库变化而重排。
   final List<MistakeEntry> queue;
   final int index;
   final bool revealed;
@@ -54,7 +53,6 @@ final reviewSessionProvider =
       ReviewSessionState
     >(ReviewSessionController.new);
 
-/// 一轮复习：逐题"做 → 看答案 → 自评"，每题的结果立即保存，中途退出不丢进度。
 class ReviewSessionController extends AsyncNotifier<ReviewSessionState> {
   static const _scheduler = ReviewScheduler();
   DateTime? _startedAt;
@@ -62,7 +60,6 @@ class ReviewSessionController extends AsyncNotifier<ReviewSessionState> {
 
   @override
   Future<ReviewSessionState> build() async {
-    // await 之后页面可能已关闭，ref 就不能再用了，所以依赖都先取好
     final clock = ref.read(clockProvider);
     final analytics = ref.read(analyticsProvider);
     final all = await ref.read(mistakeRepositoryProvider).getAll();
@@ -124,7 +121,6 @@ class ReviewSessionController extends AsyncNotifier<ReviewSessionState> {
           at: now,
         ),
       );
-      // 先保存：即使马上退出复习页，这一题的结果也不会丢
       await mistakes.save(
         entry.copyWith(
           review: result.state,

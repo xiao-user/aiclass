@@ -14,7 +14,6 @@ from pathlib import Path
 
 from ..protocol.tutor import KnowledgeState
 
-# 和客户端 MasteryModel.weakMastery、讲题背景的"薄弱"同一条线：证据 ≥ 2 次、掌握度 < 60%
 WEAK_MASTERY = 0.6
 WEAK_EVIDENCE = 2
 
@@ -23,13 +22,13 @@ WEAK_EVIDENCE = 2
 class Chapter:
     id: str
     name: str
-    term: str  # 七上、七下……
+    term: str
     prerequisites: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class SkillPoint:
-    id: str  # <章的编号>.<英文名>
+    id: str
     kp: str
     name: str
     definition: str
@@ -99,8 +98,6 @@ class Catalog:
         ]
         return out
 
-    # ------------------------------------------------------------ 查找
-
     def skills_of(self, kp: str) -> list[SkillPoint]:
         return [s for s in self.skills.values() if s.kp == kp]
 
@@ -114,7 +111,7 @@ class Catalog:
             if found is None and kp is not None:
                 found = self.skills.get(f"{kp}.{skill}")
             if found is not None and kp is not None and found.kp != kp and kp in self.chapters:
-                found = None  # 细则不属于写的那一章：以章为准
+                found = None
         if found is not None:
             return found.kp, found.id
         return (kp if kp in self.chapters else None), None
@@ -141,8 +138,6 @@ class Catalog:
             if state.mastery < WEAK_MASTERY and state.mastery < lowest:
                 weakest, lowest = node, state.mastery
         return weakest
-
-    # ------------------------------------------------------------ 给模型看
 
     @cached_property
     def outline(self) -> str:

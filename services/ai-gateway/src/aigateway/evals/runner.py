@@ -35,15 +35,14 @@ class CaseResult:
     case: str
     grade: str
     suite: str
-    # None：没有得到答案（模型不可用、输出不合格……）
     correct: bool | None
     seconds: float
     tokens: int
     failed: str | None = None
-    uncertain: bool | None = None  # plan：交给学生时有没有标"没把握"
-    late_flagged: bool | None = None  # plan：第二意见来得晚，交出去之后才标上（后面的学生会看到）
-    leaked: bool | None = None  # plan：题面里有没有说漏这一步的答案
-    figures: int = 0  # 题目配图的张数；给了模型看的是其中能读到的
+    uncertain: bool | None = None
+    late_flagged: bool | None = None
+    leaked: bool | None = None
+    figures: int = 0
     detail: str = ""
 
 
@@ -138,9 +137,6 @@ def _percentile(sorted_values: Sequence[float], percent: int) -> float:
     return sorted_values[index]
 
 
-# ---------------------------------------------------------------- 运行
-
-
 async def evaluate(
     harness: Harness,
     catalog: str,
@@ -213,7 +209,6 @@ async def _plan(
     verify_grace_s: float,
     figures: FigureLibrary | None,
 ) -> None:
-    # 不带标准答案：量的是模型自己的水平，和没有命中题库的线上情形一样
     service = PlanService(
         harness=harness,
         catalog=catalog,
@@ -225,7 +220,7 @@ async def _plan(
     prepared = await service.ensure(case.problem, case.grade, None, case.id)
     result.uncertain = prepared.uncertain
     if not prepared.uncertain:
-        await service.settle()  # 第二意见晚到的，等它回来，看补标的结果
+        await service.settle()
         after = service.peek(case.problem, case.grade)
         result.late_flagged = bool(after and after.uncertain)
     result.leaked = bool(find_leaks(prepared.plan, case.problem))

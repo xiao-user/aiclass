@@ -5,10 +5,6 @@ import 'package:flutter/foundation.dart';
 import '../../core/utils/ids.dart';
 import 'ink_models.dart';
 
-/// 手写画布的状态与编辑历史。
-///
-/// 画布组件（[InkCanvas]）只负责把指针事件转交过来和绘制；撤销、重做、橡皮、
-/// 防误触都在这里实现。M2 换成原生低延迟组件时，保留这个控制器的接口即可。
 class InkController extends ChangeNotifier {
   InkController({List<InkStroke> strokes = const []}) : _strokes = [...strokes];
 
@@ -21,32 +17,26 @@ class InkController extends ChangeNotifier {
   InkBrush _activeBrush = InkBrush.pen;
   int _revision = 0;
 
-  /// 最近用过的写字笔触：切到橡皮再选笔色时，回到它（而不是总回到笔）。
   InkBrush _brush = InkBrush.pen;
 
   InkTool tool = InkTool.pen;
   InkColor color = InkColor.primary;
 
-  /// 只接受笔输入（防手掌误触）。检测到笔之后自动开启，学生也可以手动关闭。
   bool stylusOnly = false;
   bool _stylusDetected = false;
 
-  /// 笔迹确定性地发生变化时回调（用于自动保存）。
   VoidCallback? onCommitted;
 
   List<InkStroke> get strokes => List.unmodifiable(_strokes);
 
-  /// 已提交笔迹的版本号，绘制层据此判断是否需要重绘。
   int get revision => _revision;
   bool get isEmpty => _strokes.isEmpty && _activePoints == null;
   bool get canUndo => _history.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
   bool get stylusDetected => _stylusDetected;
 
-  /// 现在写字用的笔触：选着橡皮时是橡皮之前用的那支。
   InkBrush get brush => _brush;
 
-  /// 现在写字用的基础粗细，由笔触决定。
   double get width => _brush.width;
 
   InkStroke? get activeStroke => _activePoints == null
@@ -83,7 +73,6 @@ class InkController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 选笔色：正在用橡皮时回到上一支写字的笔（笔或铅笔）。
   void selectColor(InkColor value) {
     color = value;
     tool = _brush.tool;
@@ -109,7 +98,6 @@ class InkController extends ChangeNotifier {
     final points = _activePoints;
     if (points == null) return;
     final last = points.last;
-    // 丢弃距离过近的点，减少数据量又不影响观感
     if ((Offset(last.x, last.y) - position).distanceSquared < 1.0) return;
     points.add(InkPoint(position.dx, position.dy, pressure));
     notifyListeners();
@@ -129,7 +117,6 @@ class InkController extends ChangeNotifier {
     _apply(_AddStroke(stroke));
   }
 
-  /// 原生画布写完了一笔：按当前的颜色和笔触记入笔迹，可以撤销（docs/tech/native-ink.md）。
   InkStroke commitStroke(String id, List<InkPoint> points) {
     final stroke = InkStroke(
       id: id,
@@ -142,10 +129,8 @@ class InkController extends ChangeNotifier {
     return stroke;
   }
 
-  /// 橡皮经过这个位置：擦掉碰到的笔迹，可以撤销。原生画布的橡皮也走这里。
   void eraseAt(Offset position) => _eraseAt(position);
 
-  /// 载入已保存的笔迹（不进入撤销历史，也不触发 [onCommitted]）。
   void load(List<InkStroke> strokes) {
     _strokes
       ..clear()
@@ -237,7 +222,6 @@ final class _AddStroke extends _InkAction {
 }
 
 final class _RemoveStrokes extends _InkAction {
-  /// (原下标, 笔迹)，按下标升序。
   _RemoveStrokes(this.removed);
 
   final List<(int, InkStroke)> removed;

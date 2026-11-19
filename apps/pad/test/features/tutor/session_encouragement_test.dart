@@ -21,7 +21,6 @@ void main() {
   group('SessionOutcome.encouragement', () {
     test('没用任何提示就做出来了', () {
       expect(outcome().encouragement, SessionEncouragement.noHints);
-      // 做错过几次但没用提示，也算"全靠自己想出来"
       expect(
         outcome(wrongAttempts: 2).encouragement,
         SessionEncouragement.noHints,

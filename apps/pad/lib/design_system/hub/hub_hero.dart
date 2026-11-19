@@ -9,11 +9,6 @@ import 'art_slot.dart';
 import 'hub_block.dart';
 import 'hub_block_scope.dart';
 
-/// 主推块：枢纽页最大的一块，整页唯一的行动胶囊所在（"AI 为你选好的下一步"、"待复习"）。
-///
-/// 排法：顶端身份 → 真实插图 → 下方任务与简短状态 → 底部行动。仅真实插图参与布局。
-/// 按块里可用的高度取舍：放不下的部分直接不放（先去插图，再去小字、说明、环），
-/// 最矮（舞台装不下、块保持最小高度）时只剩标签、标题和行动胶囊。
 class HubHeroBlock extends StatelessWidget {
   const HubHeroBlock({
     super.key,
@@ -35,41 +30,30 @@ class HubHeroBlock extends StatelessWidget {
 
   final HubHue hue;
 
-  /// 最上面的一行小字（"✦ AI 为你选好的下一步"）：AI 推荐的标识；高度不够就不放。
   final String? caption;
 
-  /// 标题上面的标签（`HubPill`）。
   final Widget? tag;
   final String title;
 
-  /// 一段说明（最多 3 行，高度不够就少显示几行）。和 [lines] 二选一。
   final String? body;
 
-  /// 说明（为什么推荐这一组），每条一行；高度不够就少显示几条。
   final List<String> lines;
   final IconData lineIcon;
 
-  /// 标题下面的一行小字（"6 题 · 约 12 分钟"）。
   final String? meta;
 
-  /// 右上角的环（`HubMasteryRing`）；块够高才放。
   final Widget? ring;
 
-  /// 插图位（`AssetSlot`）：块够高才放，占满剩下的空间。
   final Widget? art;
   final ArtSlot? backgroundArt;
 
-  /// 底部的一行：行动胶囊（可以带一个次要胶囊）。没有行动（"今天做完了"）时为空。
   final Widget? actions;
 
-  /// 点整块；行动胶囊没有单独的回调时，点它就是点整块。
   final VoidCallback? onTap;
   final String? semanticsLabel;
 
-  /// 块里面有这么高（乘字号缩放）才放右上角的环。
   static const double _ringMinHeight = 300;
 
-  /// 剩下的空间有这么高（乘字号缩放）才放插图位。
   static const double _artMinHeight = 140;
 
   @override
@@ -78,7 +62,6 @@ class HubHeroBlock extends StatelessWidget {
       hue: hue,
       featured: true,
       backgroundArt: backgroundArt,
-      // 主推块是整页的主按钮：点一下有 press 的声音和触感
       onTap: onTap == null
           ? null
           : () {
@@ -98,11 +81,9 @@ class HubHeroBlock extends StatelessWidget {
     final titleLine = text(AppFontSizes.headlineSmall, 1.3);
     final lineHeight = text(AppFontSizes.bodyLarge, 1.6) + AppSpacing.xs;
 
-    // 每条"为什么"最多两行，预算也按两行算（没放下的条数直接不放）
     final reasonHeight = lineHeight * 2;
     final metaHeight = text(AppFontSizes.bodyMedium, 1.4) + AppSpacing.xs;
 
-    // 一项一项扣预算：必放的先扣（行动、标题），剩下的再依次分给标签行、小字、说明、插图
     var room = inner.maxHeight - titleLine;
     if (actions != null) room -= AppSizes.hubActionHeight + AppSpacing.m;
     final captionHeight = text(AppFontSizes.labelLarge, 1.4) + AppSpacing.s;

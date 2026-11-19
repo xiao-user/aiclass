@@ -1,4 +1,3 @@
-// 本地判分和网关 judge.py 对齐：契约样例里的判分用例是 2026-11-11 用网关实际跑出来的。
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';

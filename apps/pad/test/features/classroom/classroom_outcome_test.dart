@@ -1,4 +1,3 @@
-// 揭晓后学生端留下什么：学情记录（客观 / 只记活动 / 不记）和错题本（docs/product/features/classroom.md「规则」）。
 import 'package:aiclass_pad/features/classroom/domain/classroom_outcome.dart';
 import 'package:aiclass_pad/features/classroom/presentation/classroom_controller.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';

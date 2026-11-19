@@ -1,4 +1,3 @@
-// 只给 tsc 看的类型检查：生成的类型能表达样例里的帧，也能挡住形状不对的作答。
 import type { Answer, AnswerKey, AnswerSubmitFrame, HubFrame, ItemOpenedFrame } from '../src/index.ts';
 
 export const submit = {
@@ -30,7 +29,6 @@ export const wrongShape: Answer = { kind: 'choice', options: ['a'] };
 // @ts-expect-error 发给学生的题目没有答案字段
 export const leaked: ItemOpenedFrame['body']['item'] = { answer: 'b' };
 
-/** 按 type 收窄后，事件帧才有 rev。 */
 export function revOf(frame: HubFrame): number | undefined {
   switch (frame.type) {
     case 'item.opened':

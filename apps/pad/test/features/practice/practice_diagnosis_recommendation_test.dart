@@ -18,8 +18,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers.dart';
 import '../../support/app_harness.dart';
 
-/// 诊断驱动推题（practice.md「针对上次的误解」）：7 天内讲题确认的误解，
-/// 推荐最前面多一组按 `focusSkill`（细分知识点）选的题。
 void main() {
   const diagnosis = '把八折用在了进价上';
   const skill = 'm7a-linear-eq-app.sales-profit';
@@ -101,13 +99,11 @@ void main() {
     expect(plan.problems, isNotEmpty);
     expect(plan.reasons.first.code, ReasonCode.diagnosis);
     expect(plan.reasons.first.text, diagnosis);
-    // 原来的推荐还在后面
     expect(
       sets.skip(1).any((s) => s.kind == PracticeSetKind.diagnostic),
       isTrue,
     );
 
-    // 「下一步」主推的就是这一组
     final step = container.read(nextStepProvider);
     expect(step, isA<PlanStep>());
     expect((step as PlanStep).plan.skill, skill);
@@ -133,7 +129,6 @@ void main() {
 
   test('这一章的题库里没有题标着这个细则：退回原来的推荐，不假装针对', () async {
     final container = open();
-    // work-problem 在这一章的模拟题库里没有标签
     await saveMistake(container, focusSkill: 'm7a-linear-eq-app.work-problem');
 
     final sets = await container.read(recommendationsProvider.future);

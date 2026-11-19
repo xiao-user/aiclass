@@ -34,7 +34,7 @@ from .script import ScriptStep, text_of
 log = logging.getLogger(__name__)
 
 CHECK_TIMEOUT_S = 15.0
-SEEN_TIMEOUT_S = 3.0  # 找核验值用到 SymPy（式子等价），放在线程里、限时
+SEEN_TIMEOUT_S = 3.0
 
 Checked = Literal["correct", "partial", "incorrect", "unsure"]
 
@@ -162,16 +162,12 @@ async def check_finals(
     )
     out: list[tuple[ScriptStep, Checked, str]] = []
     for final, (verdict, feedback) in zip(candidates, results, strict=True):
-        # 文字答案（说理、证明）的关键词只是线索，对不对由核对决定；其余的“对”要看得到核验值
         unseen = not seen.get(final.id) and not isinstance(final.accept, TextAnswer)
-        aside = final.id != current.id  # 话里顺带提到的别的一问：只认“对”
+        aside = final.id != current.id
         if (verdict == "correct" and unseen) or (verdict in ("partial", "incorrect") and aside):
             verdict = "unsure"
         out.append((final, verdict, feedback))
     return out
-
-
-# ---------------------------------------------------------------- 核验值
 
 
 def expected_of(step: ScriptStep) -> tuple[str, ...]:
@@ -223,7 +219,6 @@ def mentions(step: ScriptStep, text: str) -> bool:
 
 _MARKER = re.compile(r"[(（]\s*\d+\s*[)）]|第\s*\d+\s*[问小题]")
 _LATEX_FRACTION = re.compile(r"\\[dt]?frac\{\s*(-?\d+(?:\.\d+)?)\s*\}\{\s*(\d+(?:\.\d+)?)\s*\}")
-# 负号：前面不是数、字母、右括号、小数点（"5-2" 里的 2 不是 -2）
 _NUMBER = re.compile(r"(?:(?<![0-9a-z).])-)?\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)?")
 _LETTER = re.compile(r"(?<![a-z])[a-f](?![a-z])")
 _MATH_RUN = re.compile(r"[0-9a-z+\-*/^=().\\{}√×÷ ]+")
@@ -233,9 +228,9 @@ def _plain(text: str) -> str:
     out: list[str] = []
     for ch in text:
         code = ord(ch)
-        if 0xFF01 <= code <= 0xFF5E:  # 全角转半角（全角括号也在这里）
+        if 0xFF01 <= code <= 0xFF5E:
             out.append(chr(code - 0xFEE0))
-        elif code in (0x2212, 0x2013, 0x2014):  # − – —
+        elif code in (0x2212, 0x2013, 0x2014):
             out.append("-")
         elif code == 0x3000:
             out.append(" ")

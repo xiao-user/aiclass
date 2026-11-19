@@ -16,12 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Problem {
 
- String get id; Subject get subject; Grade? get grade; ProblemType get type;/// 题干：文字 + 行内公式 `$...$`，格式见 rich_text_parser.dart。
- String get stem; List<ProblemOption> get options; List<ProblemFigure> get figures; List<String> get knowledgePointIds;/// 本地保存的题目图片（矫正后），用于错题本和复习时对照原题。
- String? get imagePath;/// 是否命中题库。命中时网关以题库标准答案为准来讲解。
- bool get bankHit;/// 练习题池里 AI 出的题是 [ProblemOrigin.ai]（题卡上显示「AI 生成」）；题库题、识别的题是 bank。
-@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin get origin;/// AI 题是 "verified"（网关独立核验过）；题库题没有。客户端暂不显示。
- String? get answerStatus;
+ String get id; Subject get subject; Grade? get grade; ProblemType get type; String get stem; List<ProblemOption> get options; List<ProblemFigure> get figures; List<String> get knowledgePointIds; String? get imagePath; bool get bankHit;@JsonKey(unknownEnumValue: ProblemOrigin.bank) ProblemOrigin get origin; String? get answerStatus;
 /// Create a copy of Problem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -238,7 +233,6 @@ class _Problem implements Problem {
 @override@JsonKey() final  Subject subject;
 @override final  Grade? grade;
 @override@JsonKey() final  ProblemType type;
-/// 题干：文字 + 行内公式 `$...$`，格式见 rich_text_parser.dart。
 @override final  String stem;
  final  List<ProblemOption> _options;
 @override@JsonKey() List<ProblemOption> get options {
@@ -261,13 +255,9 @@ class _Problem implements Problem {
   return EqualUnmodifiableListView(_knowledgePointIds);
 }
 
-/// 本地保存的题目图片（矫正后），用于错题本和复习时对照原题。
 @override final  String? imagePath;
-/// 是否命中题库。命中时网关以题库标准答案为准来讲解。
 @override@JsonKey() final  bool bankHit;
-/// 练习题池里 AI 出的题是 [ProblemOrigin.ai]（题卡上显示「AI 生成」）；题库题、识别的题是 bank。
 @override@JsonKey(unknownEnumValue: ProblemOrigin.bank) final  ProblemOrigin origin;
-/// AI 题是 "verified"（网关独立核验过）；题库题没有。客户端暂不显示。
 @override final  String? answerStatus;
 
 /// Create a copy of Problem

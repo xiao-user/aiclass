@@ -6,7 +6,6 @@ import '../tokens.dart';
 import 'app_scaffold.dart';
 import 'surface_scope.dart';
 
-/// 专注工作区：顶带、带留白的完整面板，可保留拍题的弥散背景。
 class AppStudyLayout extends StatelessWidget {
   const AppStudyLayout({
     super.key,
@@ -90,7 +89,6 @@ class AppStudyLayout extends StatelessWidget {
                           ),
                           child: ClipRSuperellipse(
                             borderRadius: AppRadii.panel,
-                            // 主面板是"块"，里面的卡片、选项、输入框用嵌入层
                             child: AppSurfaceScope(
                               level: AppSurfaceLevel.block,
                               child: DefaultTextStyle(

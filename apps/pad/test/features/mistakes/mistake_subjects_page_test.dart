@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/app_harness.dart';
 
 void main() {
-  /// 往物理科目里加 [count] 道错题（沿用示例错题的复习进度：今天到期、已有答案）。
   Future<void> addPhysics(
     AppHarness h,
     WidgetTester tester,
@@ -147,7 +146,6 @@ void main() {
   testWidgets('有到期的科目封面多一行「N 道待复习」，没到期的不显示', (tester) async {
     final h = AppHarness(tester);
     await h.start();
-    // 物理 1 道、明年才到期
     await addPhysics(h, tester, 1, dueAt: DateTime(2099));
     h.go(AppRoutes.mistakeSubjects);
     await h.settle(20);
@@ -180,12 +178,10 @@ void main() {
       findsNothing,
       reason: '物理的这道明年才到期',
     );
-    // 读屏的标签带上它
     final semantics = tester.ensureSemantics();
     pages.jumpToPage(0);
     await h.settle(12);
     expect(find.bySemanticsLabel('数学，3 道错题，2 道待复习'), findsOneWidget);
-    // 没在中间的书：读屏要先说一声"点一下只是移到中间"
     expect(
       tester.getSemantics(find.bySemanticsLabel('语文，0 道错题')).hint,
       '点一下移到中间，再点一下进入',
@@ -201,14 +197,12 @@ void main() {
   testWidgets('第一次停在待复习最多的科目；打开过某科后再进来，停在那一科', (tester) async {
     final h = AppHarness(tester);
     await h.start();
-    // 物理 3 道都到期，比数学的 2 道多
     await addPhysics(h, tester, 3);
     h.go(AppRoutes.mistakeSubjects);
     await h.settle(20);
     expect(position(tester), '4 / 9');
     expect(tester.getCenter(subject(Subject.physics)).dx, closeTo(590, 1));
 
-    // 点英语（物理左边那本）：先移到中间，再点一下进入
     await tester.tap(subject(Subject.english));
     await tester.pumpAndSettle();
     await tester.tap(subject(Subject.english));
@@ -217,7 +211,6 @@ void main() {
       tester.widget<MistakeBookPage>(find.byType(MistakeBookPage)).subject,
       Subject.english,
     );
-    // 回到目录：书停在英语；再退到错题本枢纽页、重新进入目录：仍然停在英语
     h.container.read(appRouterProvider).pop();
     await h.settle(20);
     expect(position(tester), '3 / 9');

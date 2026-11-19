@@ -4,8 +4,6 @@ import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/knowledge_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 多科目用到的纯逻辑：学期、"现在该学的这一章"、科目没有的年级怎么退、按科目看学情
-/// （docs/tech/multi-subject.md 第 6.2 节）。
 void main() {
   KnowledgePoint point(
     String id,

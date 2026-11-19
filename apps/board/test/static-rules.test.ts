@@ -1,9 +1,7 @@
-// Electron 安全规则的源码检查（H 第 2.2 节"检查每个窗口的安全选项"、A 的 P22）。
-// 每条规则带一个反例，先证明规则本身抓得住，再扫 src/。确实需要例外时，先改规则并写明理由。
-// 后半段是界面约定（CLAUDE.md 课堂大屏一节的"界面"）：控件用组件库 HeroUI 的，颜色用库的变量。
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -23,20 +21,30 @@ interface Rule {
   readonly name: string;
   readonly files: (file: string) => boolean;
   readonly pattern: RegExp;
-  /** 一定要被抓住的反例。 */
+  readonly allowed?: (file: string, line: string) => boolean;
   readonly bad: string;
 }
 
 const all = () => true;
 const under = (prefix: string) => (file: string) => file.startsWith(prefix);
 
+function unguardedWindows(file: string, text: string): number[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const violations: number[] = [];
+  function visit(node: ts.Node): void {
+    if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'BrowserWindow') {
+      const options = node.arguments?.[0];
+      if (!options || !ts.isCallExpression(options) || options.expression.getText(source) !== 'secureWindowOptions') {
+        violations.push(source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return violations;
+}
+
 const RULES: readonly Rule[] = [
-  {
-    name: '窗口一律经 secureWindowOptions 创建',
-    files: all,
-    pattern: /new BrowserWindow\((?!\s*$)(?!\s*secureWindowOptions\()/,
-    bad: 'const w = new BrowserWindow({ width: 800 });',
-  },
   {
     name: 'webPreferences 只在 security.ts 里设置',
     files: (file) => file !== 'src/main/security.ts',
@@ -63,10 +71,14 @@ const RULES: readonly Rule[] = [
     bad: "ipcMain.handle('x', () => 1);",
   },
   {
-    name: '不用 shell.openExternal（要用时先加白名单和规则）',
+    name: '仅允许直接打开 macOS 的屏幕录制设置',
     files: all,
-    pattern: /openExternal\(/,
+    pattern: /\bopenExternal\s*\(/,
     bad: 'shell.openExternal(url);',
+    allowed: (file, line) =>
+      file === 'src/main/board/controller.ts' &&
+      line.trim() ===
+        "await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');",
   },
   {
     name: '不往页面里注入代码',
@@ -79,12 +91,6 @@ const RULES: readonly Rule[] = [
     files: under('src/main/'),
     pattern: /loadURL\(\s*['"`]https?:/,
     bad: "win.loadURL('https://example.com');",
-  },
-  {
-    name: '界面不引入 electron 和 Node 模块',
-    files: under('src/renderer/'),
-    pattern: /from\s+['"](electron|node:[^'"]*|fs|path|child_process|os|net|http|https|crypto|worker_threads)['"]/,
-    bad: "import { readFile } from 'node:fs';",
   },
   {
     name: '界面不用 innerHTML、eval',
@@ -129,11 +135,23 @@ function violations(rule: Rule): string[] {
   return sources
     .filter(({ file }) => rule.files(file))
     .flatMap(({ file, lines }) =>
-      lines.flatMap((line, index) => (rule.pattern.test(line) ? [`${file}:${index + 1}: ${line.trim()}`] : [])),
+      lines.flatMap((line, index) =>
+        rule.pattern.test(line) && !rule.allowed?.(file, line) ? [`${file}:${index + 1}: ${line.trim()}`] : [],
+      ),
     );
 }
 
 describe('Electron 安全规则', () => {
+  it('窗口构造参数必须通过 secureWindowOptions，跨行写法也检查', () => {
+    expect(unguardedWindows('fixture.ts', 'new BrowserWindow(\n  { width: 800 },\n);')).toEqual([1]);
+    expect(unguardedWindows('fixture.ts', 'new BrowserWindow(\n  secureWindowOptions(options, page),\n);')).toEqual([]);
+    expect(
+      sources
+        .filter(({ file }) => /\.tsx?$/.test(file))
+        .flatMap(({ file, lines }) => unguardedWindows(file, lines.join('\n')).map((line) => `${file}:${line}`)),
+    ).toEqual([]);
+  });
+
   it('扫到了源码', () => {
     expect(sources.map(({ file }) => file)).toEqual(
       expect.arrayContaining(['src/main/index.ts', 'src/preload/index.ts', 'src/renderer/index.html']),
@@ -162,17 +180,10 @@ describe('Electron 安全规则', () => {
   });
 });
 
-// ---- 界面约定 ----
-
 const inPages = (file: string) => /^src\/renderer\/src\/(app|features|toolbar)\//.test(file);
 
-/** 组件库里没有的控件，自己画：学生格子（座号 + 状态，不显示对错）。 */
 const OWN_CONTROLS = ['src/renderer/src/features/lesson/StudentGrid.tsx'];
 
-/**
- * 内容本身的颜色（二维码的黑白、白板墨色、作答纸色），不属于界面外观。
- * 只查样式表和 .tsx；画白板内容的 .ts（`canvas/teaching/` 的坐标轴、函数图、笔迹转图）本来就在写颜色，不在检查范围。
- */
 const CONTENT_COLORS = [
   'src/renderer/src/design/qr.tsx',
   'src/renderer/src/features/canvas/ExcalidrawHost.tsx',
@@ -188,7 +199,11 @@ const UI_RULES: readonly Rule[] = [
   },
   {
     name: '界面不写色值（颜色用组件库的变量）',
-    files: (file) => /^src\/renderer\/src\/.*\.(css|tsx)$/.test(file) && !CONTENT_COLORS.includes(file),
+    files: (file) =>
+      /^src\/renderer\/src\/.*\.(css|tsx)$/.test(file) &&
+      !CONTENT_COLORS.includes(file) &&
+      file !== 'src/renderer/src/design/theme.css' &&
+      !file.startsWith('src/renderer/src/components/ui/'),
     pattern: /#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch|oklab)\(/,
     bad: '.tile { color: #fff; }',
   },

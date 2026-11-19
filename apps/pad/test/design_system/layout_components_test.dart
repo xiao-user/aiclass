@@ -1,4 +1,3 @@
-// 页面骨架、导航、列表、选择类组件：它们取代了页面里原来直接用的 Material 控件。
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,7 +5,6 @@ import 'package:forui/forui.dart';
 
 import 'design_harness.dart';
 
-/// 整页（占满窗口，约束是紧的）：页面骨架用这个。
 Future<void> pumpFull(
   WidgetTester tester,
   Widget child, {
@@ -22,7 +20,6 @@ Future<void> pumpFull(
   await tester.pumpWidget(designApp(child, brightness: brightness));
 }
 
-/// 单个组件：放在左上角，约束是松的（页面里的列表行、标签都是这样放的）。
 Future<void> pumpPage(
   WidgetTester tester,
   Widget child, {
@@ -299,7 +296,6 @@ void main() {
       expect(fillColorOf(tester, find.byType(AppListTile)), isNull);
       final press = await tester.startGesture(tester.getCenter(find.text('行')));
       await tester.pump(AppMotion.normal);
-      // 按下去比所在层的底色深一档（这里行直接放在画布上，03 第 2.7 节）
       final pressed = fillColorOf(tester, find.byType(AppListTile))!;
       final base = AppColors.light.canvas;
       expect(pressed, isNot(base), reason: '按下去要有变化');
@@ -562,7 +558,6 @@ void main() {
       expect(shape.borderRadius, AppRadii.control);
       expect(shape.side, BorderSide.none);
       expect(track.color, AppColors.light.block);
-      // 段与段之间没有竖线：整条里不再有 1 dp 宽的色块
       final thin = find.descendant(
         of: find.byType(AppSegmented<String>),
         matching: find.byWidgetPredicate(

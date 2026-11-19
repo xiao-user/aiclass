@@ -9,7 +9,18 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from .api import admin, ask, classroom, client, learning, practice, problems, recognitions, tutor
+from .api import (
+    admin,
+    ask,
+    classroom,
+    client,
+    discovery,
+    learning,
+    practice,
+    problems,
+    recognitions,
+    tutor,
+)
 from .api.errors import install_error_handlers
 from .ask.catalog import Catalog
 from .ask.service import AskService
@@ -21,6 +32,7 @@ from .bank import (
     load_bank_dir,
     merge_entries,
 )
+from .classroom.discovery import Discovery
 from .config import Settings
 from .content import (
     load_knowledge_points,
@@ -77,6 +89,7 @@ log = logging.getLogger("aigateway")
 @dataclass
 class Container:
     settings: Settings
+    discovery: Discovery
     harness: Harness
     tutor: TutorService
     ask: AskService
@@ -114,7 +127,6 @@ def build_container(
 
     scripted = load_scripted_problems(settings.content_dir)
     knowledge = load_knowledge_points(settings.content_dir)
-    # 教研脚本题排在前面：同一道题两边都有时，以带脚本的为准
     bank = LocalQuestionBank(
         merge_entries(
             [BankEntry(p.problem, script=p.script) for p in scripted],
@@ -122,7 +134,6 @@ def build_container(
         )
     )
     pool = load_pool(settings.bank_dir / POOL_FILE)
-    # 别的科目：目录和客户端共用，题是网关运行时按需出的（docs/tech/multi-subject.md 6.3）
     subjects = load_subject_catalogs(settings.content_dir)
     generated = load_pool(settings.data_dir / RUNTIME_POOL_FILE)
     practice = PracticeService(
@@ -209,13 +220,11 @@ def build_container(
     tutor_service = TutorService(
         harness=harness,
         manager=manager,
-        # 练习里的 AI 题点「AI 带我做这题」：讲题按题号也要找得到它（只按题号，不参加识题检索）
         bank=PoolLookup(bank, pool, practice.entry),
         plans=plans,
         settings=settings,
         skills=load_skill_points(settings.content_dir),
     )
-    # 答疑和讲题共用一个 TaskManager：锁、重放、回滚、保留期、清除学习数据都是同一套（ask-agent.md 3.2）
     ask_service = AskService(
         harness=harness,
         manager=manager,
@@ -225,6 +234,7 @@ def build_container(
     )
     return Container(
         settings=settings,
+        discovery=Discovery(settings.data_dir / "classroom" / "discovery.sqlite3"),
         harness=harness,
         tutor=tutor_service,
         ask=ask_service,
@@ -291,6 +301,7 @@ def create_app(
     app.include_router(problems.router)
     app.include_router(practice.router)
     app.include_router(classroom.router)
+    app.include_router(discovery.router)
     app.include_router(recognitions.router)
     app.include_router(admin.router)
     app.include_router(client.router)
@@ -298,7 +309,6 @@ def create_app(
     @app.get("/healthz")
     async def health() -> dict:
         if settings.app_env == "prod":
-            # 正式环境不暴露模型、识题引擎这些配置
             return {"status": "ok"}
         return {
             "status": "ok",
@@ -318,13 +328,10 @@ def create_app(
         "paddle",
         "paddle_first",
     ):
-        # 后台加载识题模型，第一次识题不用等（auto 模式 paddle 只是备用，用到时再加载）
         threading.Thread(target=container.engine.warm_up, daemon=True).start()
     if isinstance(container.lines, PaddleLineEngine):
-        # 文字行引擎每次整页识题都用（和视觉大模型同时读），启动时就加载好
         threading.Thread(target=container.lines.warm_up, daemon=True).start()
     if isinstance(container.orientation, PaddleOrientationEngine):
-        # 整页识题读题之前先判朝向，启动时就加载好
         threading.Thread(target=container.orientation.warm_up, daemon=True).start()
 
     log.info(

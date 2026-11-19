@@ -6,7 +6,6 @@ import 'package:math_expressions/math_expressions.dart';
 import '../../../../design_system/design_system.dart';
 import '../../domain/tutor_block.dart';
 
-/// 函数图像（原生绘制）：坐标网格、坐标轴、曲线、标注点。
 class FunctionPlotView extends StatelessWidget {
   const FunctionPlotView({super.key, required this.block});
 
@@ -24,7 +23,6 @@ class FunctionPlotView extends StatelessWidget {
           child: DecoratedBox(
             decoration: ShapeDecoration(
               color: context.appColors.paper,
-              // 纸张的边：画布本来就是一张纸，不是装饰描边
               shape: AppShapes.of(
                 AppRadii.control,
                 side: BorderSide(color: scheme.outlineVariant),
@@ -121,7 +119,6 @@ class _PlotPainter extends CustomPainter {
       plot.bottom - (y - yMin) / (yMax - yMin) * plot.height,
     );
 
-    // 网格：按范围选择 1 / 2 / 5 的整数步长
     double step(double range) => range <= 12 ? 1 : (range <= 24 ? 2 : 5);
     final grid = Paint()
       ..color = gridColor
@@ -135,7 +132,6 @@ class _PlotPainter extends CustomPainter {
       canvas.drawLine(map(xMin, y), map(xMax, y), grid);
     }
 
-    // 坐标轴
     final axis = Paint()
       ..color = axisColor
       ..strokeWidth = 1.6;
@@ -149,7 +145,6 @@ class _PlotPainter extends CustomPainter {
     _label(canvas, 'y', map(0, yMax) + const Offset(6, 0));
     _label(canvas, 'O', map(0, 0) + const Offset(-16, 2));
 
-    // 曲线
     for (var i = 0; i < _curves.length; i++) {
       final curve = _curves[i];
       if (curve.length < 2) continue;
@@ -175,7 +170,6 @@ class _PlotPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // 标注点
     for (final point in block.points) {
       final o = map(point.x, point.y);
       canvas

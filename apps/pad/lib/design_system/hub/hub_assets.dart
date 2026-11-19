@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-/// 底部主导航素材：用户提供的 icon3 原色透明图标。
 abstract final class HubAssets {
   static const home = 'assets/navigation/home.png';
   static const practice = 'assets/navigation/practice.png';
@@ -11,7 +10,6 @@ abstract final class HubAssets {
   static const me = 'assets/navigation/me.png';
 }
 
-/// 已有透明插图，不描绘占位；根据实际展示尺寸解码。
 class HubIllustration extends StatelessWidget {
   const HubIllustration({super.key, required this.asset});
 

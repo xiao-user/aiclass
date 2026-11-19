@@ -12,7 +12,8 @@
 | 6 | 代码组织 | 提议 |
 | 7 | 身份：名册在教室大屏上，老师用 PIN | 提议 |
 | 8 | **老师端技术栈：Electron** | **已定**（2026-11-11 用户拍板） |
-| 9 | **界面组件库：HeroUI 3** | **已定**（2026-11-12 用户拍板） |
+| 9 | **界面组件库：HeroUI 3** | 已被ADR-12取代（2026-11-17） |
+| 12 | **界面组件库：shadcn/ui + Radix + Charts** | **已完成迁移**（2026-11-17） |
 
 前提（2026-11-11 用户确认）：**学校大屏基本都是 Windows（OPS）**，不做安卓主板版本。
 
@@ -97,6 +98,8 @@
 
 **实现（2026-11-12）**：`@excalidraw/excalidraw` 0.18.1（MIT）；公式用 `mathjax-full` 3.2.2（Apache-2.0，SVG 输出，只登记 base / ams / newcommand / noundefined 四个扩展）。整个大屏端只有 `apps/board/src/renderer/src/features/canvas/ExcalidrawHost.tsx` 碰 Excalidraw 的接口，别处用自己的 `CanvasApi`；教学工具只算几何（`teaching/shapes.ts`，单元测试）。Excalidraw 和 MathJax 都用到时才加载。字体（含中文手写体，约 13 MB）打包时从 `node_modules` 拷进应用、走 `app://` 加载，不从网上取；它给每个字体附带的 CDN 备用地址在构造 `FontFace` 时去掉（内容安全策略本来也会拦，但 Chrome 会对每个被拦的地址报一条错）。
 
+**原生更多工具菜单适配（2026-11-13）**：用户要求教学入口回归原有位置和样式。0.18.1 没有公开的更多工具插槽，允许一个限定范围的构建适配：`scripts/excalidraw-extra-tools.ts` 用语法树在开发和生产入口各增加一个菜单渲染回调及其转发；菜单项、分隔和选择后关闭仍使用库原有组件及上下文，业务只在 `ExcalidrawHost.tsx` 接入。不是修改安装目录、维护源码副本或运行时改 DOM。适配校验版本和两个唯一结构，不匹配即阻止构建；升级库时必须复核，并测试两个发布入口及实际菜单交互。除这一个菜单接缝，其余继续只使用公开接口。
+
 **后果**：画布是 M3 里最大的一块；多人同时写、防掌误触（按接触面积判断，阈值实测）都要在红外触摸框上验证。
 
 ## ADR-5 实时协议：WebSocket 事件 + 序号 + 确认 + 幂等；不用 CRDT
@@ -173,7 +176,7 @@
 4. 红外触摸框上，Chromium 拿不拿得到多点触控、笔的压感和接触面积
 5. iOS 考试模式的权限申请（学生端，和技术栈无关，现在就交）
 
-## ADR-9 界面组件库：HeroUI 3（已定）
+## ADR-9 界面组件库：HeroUI 3（历史，已被ADR-12取代）
 
 **背景**：大屏端界面原先是自己写的 7 个基础组件（按钮、分段、弹层、提示条……）加约 940 行样式，颜色沿用平板的 Radix 色阶。2026-11-12 用户反馈"当前界面好丑"，要求接一个前端组件库、全部替换；选库和外观都由用户定。
 
@@ -216,3 +219,31 @@
 - 没在真实的低配 OPS 上量过帧率和首屏时间
 
 **回头路**：低配 OPS 上帧率不够，或某次升级多出无法用哈希解决的内容安全策略违规，回到本条重新评估（Mantine 已验证能零违规，是第二选择）。
+
+### 2026-11-14 整屏采集及画布嵌入工具
+
+整屏投送由主进程 desktopCapturer 按 display_id 精确选择来源，复用已有图片场景协议；不使用画布 exportPng 作为系统投屏来源、不临时隐藏窗口以免闪烁。采集器串行执行，带课堂与运行代数校验，停止后禁止迟到帧发布。无需修改学生端协议。
+
+画布仍只由 ExcalidrawHost 接触库接口。主绘图条用宿主样式调整到下中，原有更多工具菜单向上打开；窗口控制经 React Portal 放入实际画布根节点，定位到右下角，与帮助按钮避让。三个窗口图标直接复用原生帮助按钮的 `help-icon` 类名及状态样式。HeroUI Popover 也挂到实际画布根节点继承主题，不把 `.excalidraw` 根类套到弹层上，避免继承全屏定位和高度。素材库置于左下缩放条上方，更多菜单入口置于右下帮助上方，菜单跟随入口向上展开；不修改 node_modules。
+
+### 2026-11-14 屏幕区域截图加题
+
+采用 `react-image-crop` 11.1.2（ISC，2026-06-21 发布，已满足两周发布基线）负责框选、触摸、手柄和键盘交互；设置面板、按钮和表单继续 HeroUI，题目转换与答案规则复用 Composer。使用独立透明窗口覆盖当前显示器 bounds，在真实桌面上先框选、松手后才采集；选区前不生成截图底图，不改变普通工具窗口几何，完成后恢复原窗口可见状态。裁剪百分比经受信 IPC 校验并映射到原图像素，Electron nativeImage 生成真实裁剪文件。主进程只接受透明选区窗口发来的当前会话时间标记，拒绝越界和过时结果。无需修改学生协议，已发布截图题使用既有 screenshot 来源及图片文件通道。
+
+用户 demo 的课件翻页只是模拟背景，实际不实现课件导航或预置 DOM 识题。依赖依据：https://github.com/dominictobias/react-image-crop 。
+
+### 2026-11-14 去除松手后的窗口闪退
+
+macOS 14+ 区域采集改用随构建编译并签名的 ScreenCaptureKit 辅助程序。SCContentFilter 排除大屏端进程的窗口，SCScreenshotManager 只在选区完成后执行；采集期间不隐藏或恢复选区窗口。PNG 经标准输出返回，无临时截屏文件。构建在 out/native 生成程序，electron-builder 的 extraResources 带入 Resources/native，签名时先签辅助程序再签应用。
+
+不采用 setContentProtection 代替原生排除：Electron 官方指出 macOS ScreenCaptureKit 会捕获受此标志保护的窗口。来源：[Electron BrowserWindow](https://www.electronjs.org/docs/latest/api/browser-window/)、[Apple SCContentFilter](https://developer.apple.com/documentation/screencapturekit/sccontentfilter)、[Apple SCScreenshotManager](https://developer.apple.com/documentation/screencapturekit/scscreenshotmanager)。系统投屏仍走原有采集，不改课堂协议。
+
+### 2026-11-14 Windows 截图同步实现
+
+用户要求 Windows 同样实现截图。Windows 使用 Electron desktopCapturer 和 WDA_EXCLUDEFROMCAPTURE（setContentProtection），Mac 保留 ScreenCaptureKit；统一接口在平台边界分流，renderer 和备题流程不分叉。Windows 10 2004+ 的系统排除可保留透明选区窗口，无需隐藏或重显；旧系统明确提示升级。此能力与 macOS 的同名 API 行为不同，不能跨平台照搬结论。构建提供 x64/arm64 NSIS，Mac 辅助程序仅打入 Mac 资源；Windows 不要求 Swift/.NET 或额外原生扩展。自动化和实机边界见 P-windows-capture.md。
+
+## ADR-12 完整迁移shadcn/ui（2026-11-17，覆盖ADR-9的库选择）
+
+用户明确要求逐页完整迁移，包含原子令牌、组件、交互与Charts，不保留HeroUI兼容壳。采用官方shadcn Radix组件源码、Tailwind4与语义主题变量。现有Electron+Vite通过官方手动配置接入CLI，不新建应用、不修改领域协议/存储。Charts基于官方Chart/Recharts；Dialog/Popover/Toast的运行时样式须在正式CSP实测，以固定内容hash或静态样式解决，不加unsafe-inline。
+
+保留物理标定、Excalidraw根rem、教师底部触达、匿名与功能闭环；移除HeroUI默认视觉不可调整的限制。普通按钮与Tab/筛选按标准组件变体分工，布局遵循任务。

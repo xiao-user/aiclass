@@ -8,8 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_tutor.dart';
 
-/// 板书讲解的数据层：怎么向讲题服务要、怎么把事件流收成一拍一拍，出错、重试、销毁时流怎么收尾。
-/// 页面怎么播另有 explain_page_test。
 void main() {
   const started = TutorEvent.turnStarted(turnId: 't1', status: '正在备课板书…');
   const done = TutorEvent.turnCompleted(
@@ -31,7 +29,6 @@ void main() {
     overrides: [tutorRepositoryProvider.overrideWithValue(fake)],
   );
 
-  /// 建好控制器并让它发出请求。
   Future<ExplainController> open() async {
     final controller = container.read(provider.notifier);
     await pumpEventQueue();
@@ -145,7 +142,6 @@ void main() {
     });
 
     test('容器销毁时掐掉还没收完的流', () async {
-      // 单独建一个容器：setUp 里的那个由 addTearDown 销毁
       final own = makeContainer();
       own.read(provider.notifier);
       await pumpEventQueue();

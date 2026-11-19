@@ -26,18 +26,15 @@ from dataclasses import dataclass, field
 from ..content import KnowledgePoint
 from ..protocol.practice import PlannedProblem, PracticeSet, Reason, SetKind
 
-# ---------------------------------------------------------------- 常量
-
 DIFFICULTY_B = {1: -0.8, 2: 0.0, 3: 0.8}
 GUESS = {"choice": 0.25}
 GRADE_RANK = {"grade7": 0, "grade8": 1, "grade9": 2}
 
-# 目标预计答对率约 70%：b* = θ − 0.85
 TARGET_LOGIT = 0.85
 CHALLENGE_OFFSET = 0.9
-MAX_PER_FAMILY = 2  # 同一个模板出的 AI 题，一组里最多几道（换了数还是同一种题）
-MIN_EVIDENCED_WEAK = 0.6  # 前置里掌握度低于它、并且有证据的，算"地基不牢"
-SECOND_FOCUS_RATIO = 0.6  # 第二名弱点的优先级至少是第一名的这么多，才一起练
+MAX_PER_FAMILY = 2
+MIN_EVIDENCED_WEAK = 0.6
+SECOND_FOCUS_RATIO = 0.6
 
 DEFAULT_SIZE = {"mixed": 8, "challenge": 5, "chapter": 6, "diagnostic": 6}
 
@@ -58,9 +55,6 @@ def ideal_difficulty(theta: float, offset: float = 0.0) -> int:
     return min(DIFFICULTY_B, key=lambda d: (abs(DIFFICULTY_B[d] - target), d))
 
 
-# ---------------------------------------------------------------- 数据
-
-
 @dataclass(frozen=True)
 class Item:
     """题库索引里的一行：只有推题要用的字段，没有题干（除了去重用的前缀）和答案。"""
@@ -72,27 +66,21 @@ class Item:
     figures: bool
     stem_key: str
     grade: str
-    # 细分知识点标签（只有「练这个细则」用，docs/tech/question-bank.md）：没有标签的题是 None 和空
     core: str | None = None
     uses: tuple[str, ...] = ()
-    # 标签的 core 不在题库给的 kp 里（题库的 kp 标错）：细则练习不用这样的题
     mistagged: bool = False
-    # "ai"：题池里 AI 出的、核验过的题（pool.py）。同一难度档题库的题先用；family 是出它的模板，一组里同一个模板最多两道
     origin: str = "bank"
     family: str | None = None
-    # 解答要几年级（年级序号，GRADE_RANK）：用到的细则所在章里年级最高的；None 是不知道，不限
     required: int | None = None
-    # 照着哪些错题出的（别的科目按需出题，docs/tech/multi-subject.md 6.5）：跟着错题推题时排在最前
     targets: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Student:
     grade: str
-    mastery: Mapping[str, tuple[float, float]] = field(default_factory=dict)  # kp -> (θ, n)
+    mastery: Mapping[str, tuple[float, float]] = field(default_factory=dict)
     due: frozenset[str] = frozenset()
     seen: frozenset[str] = frozenset()
-    # 最近做错、之后还没做对的题（只有别的科目带，docs/tech/multi-subject.md 6.5）
     wrong: frozenset[str] = frozenset()
 
 
@@ -101,7 +89,7 @@ class Graph:
 
     def __init__(self, points: Iterable[KnowledgePoint]) -> None:
         self.points = {p.id: p for p in points}
-        self.order = list(self.points)  # 目录顺序（教材顺序）
+        self.order = list(self.points)
         self._ancestors: dict[str, frozenset[str]] = {}
         self._descendants: dict[str, frozenset[str]] = {}
 
@@ -120,7 +108,7 @@ class Graph:
             stack = list(self.prerequisites(kp))
             while stack:
                 node = stack.pop()
-                if node in seen or node == kp:  # 目录里万一有环，别死循环
+                if node in seen or node == kp:
                     continue
                 seen.add(node)
                 stack.extend(self.prerequisites(node))
@@ -137,9 +125,6 @@ def stem_key(stem: str) -> str:
     """去重用的题干前缀：去掉空白和标点，取前 14 个字符。"""
     kept = [c for c in stem if c.isalnum()]
     return "".join(kept[:14]).lower()
-
-
-# ---------------------------------------------------------------- 学情视图
 
 
 class _View:
@@ -178,9 +163,7 @@ class _View:
 
     def score(self, kp: str) -> float:
         m, c = self.mastery(kp), self.confidence(kp)
-        deficit = max(0.0, 0.8 - m) * c  # 已知很弱才算缺口；没证据的不算
-        # 杠杆：补好这个点，能同时帮到多少个有证据的、下游的、也偏弱的知识点。
-        # 这个点自己也要有证据（≥ 2 次作答）才算"原因"：没练过的上游知识点只是"可能"，不能因为下游弱就被当成元凶
+        deficit = max(0.0, 0.8 - m) * c
         leverage = (0.6 if self.n(kp) >= 2 else 0.0) * sum(
             max(0.0, 0.8 - self.mastery(d)) * self.confidence(d)
             for d in self.graph.descendants(kp)
@@ -191,9 +174,7 @@ class _View:
             for d in self.graph.descendants(kp)
         )
         curriculum = 0.15 if in_current else 0.0
-        explore = (
-            0.20 * (1 - c) if self.graph.grade_rank(kp) == self.grade_rank else 0.0
-        )  # 只在当前年级里摸底
+        explore = 0.20 * (1 - c) if self.graph.grade_rank(kp) == self.grade_rank else 0.0
         due = 0.5 if kp in self.student.due else 0.0
         return deficit + leverage + curriculum + explore + due
 
@@ -207,9 +188,6 @@ class _View:
         return min(weak, key=lambda a: (self.mastery(a), a)) if weak else None
 
 
-# ---------------------------------------------------------------- 推题
-
-
 class Recommender:
     def __init__(
         self,
@@ -221,8 +199,6 @@ class Recommender:
     ) -> None:
         self.graph = graph
         self.blocked = frozenset(blocked)
-        # 别的科目的题是按需出的（docs/tech/multi-subject.md 6.3），题池一开始很少：不出摸底小测，
-        # 没有作答证据的混合组也照常按章挑（都是试探）
         self.diagnostic = diagnostic
         self.by_kp: dict[str, list[Item]] = {}
         for item in items:
@@ -232,9 +208,7 @@ class Recommender:
                 if kp in graph:
                     self.by_kp.setdefault(kp, []).append(item)
         self._has = {kp: bool(rows) for kp, rows in self.by_kp.items()}
-        self._by_id = {item.id: item for item in items}  # 跟着错题推：错题在哪个细则
-
-    # ---- 入口
+        self._by_id = {item.id: item for item in items}
 
     def recommend(
         self,
@@ -248,9 +222,8 @@ class Recommender:
     ) -> list[PracticeSet]:
         view = _View(self.graph, student)
         sets: list[PracticeSet] = []
-        used: set[str] = set()  # 同一次请求里，几组之间也不重复
-        for kind in dict.fromkeys(kinds):  # 去重，保持顺序
-            # 细则只有 chapter 用；不练细则时随机数的种子和以前完全一样
+        used: set[str] = set()
+        for kind in dict.fromkeys(kinds):
             skill_here = skill if kind == "chapter" else None
             key = f"{seed}:{kind}:{kp}:{student.grade}" + (f":{skill_here}" if skill_here else "")
             rng = random.Random(key)
@@ -290,7 +263,6 @@ class Recommender:
         if kind == "diagnostic":
             return self._diagnostic(view, size, rng, used, kind) if self.diagnostic else None
         if kind == "mixed" and not view.student.mastery and self.diagnostic:
-            # 一点作答证据都没有：先摸底，而不是假装知道他的弱点
             return self._diagnostic(view, min(size, DEFAULT_SIZE["diagnostic"]), rng, used, kind)
         if kind == "mixed":
             return self._mixed(view, size, rng, used, seed)
@@ -299,8 +271,6 @@ class Recommender:
         if kind == "chapter" and kp is not None and kp in self.graph and self._has.get(kp):
             return self._chapter(view, kp, size, rng, used, skill)
         return None
-
-    # ---- 选题
 
     def _pick(
         self,
@@ -323,14 +293,12 @@ class Recommender:
             return []
         if tiers is None:
             tiers = self._weak_tiers(view, kp)
-        # 不推超出年级的题：解答要几年级不能高于学生的年级；练某一章时取学生年级和这一章年级里高的那个
-        # （自己点开高年级的章预习照常有题，docs/tech/ai-item-generation.md 1.9）
         ceiling = max(view.grade_rank, self.graph.grade_rank(kp))
         target = view.theta(kp) - TARGET_LOGIT + offset
         if difficulty is not None:
             target = DIFFICULTY_B[difficulty]
         pool: list[Item] = []
-        layer: dict[str, int] = {}  # 题号 → 在第几层
+        layer: dict[str, int] = {}
         for depth, tier in enumerate(tiers if tiers is not None else (self.by_kp.get(kp, ()),)):
             rows = [
                 it
@@ -340,8 +308,7 @@ class Recommender:
                 and it.id not in layer
                 and (it.required is None or it.required <= ceiling)
             ]
-            rng.shuffle(rows)  # 同样"合适"的题随机排，换一组（换种子）就换一批
-            # 同一难度档题库的题排在 AI 题前面：AI 题只在这一档的题库题用完时才出现
+            rng.shuffle(rows)
             rows.sort(
                 key=lambda it: (
                     abs(DIFFICULTY_B.get(it.difficulty, 0.0) - target),
@@ -353,13 +320,10 @@ class Recommender:
         chosen: list[Item] = []
         stems: set[str] = set()
         figures = 0
-        # 一组里带图的题最多一半（带图不带图交替）。分层选题（练这个细则）时，前几层是细则自己的题：
-        # 因为这条上限先放下的带图细则题，排在最后一层（整章补满用）前面补上——几何细则的题几乎都带图，
-        # 不能因为交替就拿整章的题顶掉它们（docs/tech/ai-item-generation.md 1.4）
         last = len(tiers) - 1 if tiers is not None else 0
         held: list[Item] = []
         flushed = tiers is None
-        families: Counter[str] = Counter()  # 这一次选题里每个模板已经出了几道 AI 题
+        families: Counter[str] = Counter()
 
         def add(it: Item) -> None:
             nonlocal figures
@@ -392,10 +356,8 @@ class Recommender:
                     held.append(it)
                 continue
             add(it)
-        if not flushed:  # 没有走到最后一层（这一章别的题都做过了）：放下的细则题照样补上
+        if not flushed:
             flush()
-        # 题型搭配：一组里至少想有一道非选择题（分层选题时，换进来的题不能比被换掉的那道层更靠后：
-        # 为了搭配题型把细则的题换成整章的题，不值得）
         if count >= 4 and chosen and all(it.type == "choice" for it in chosen):
             kept = Counter(i.family for i in chosen[:-1] if i.family is not None)
             extra = next(
@@ -416,8 +378,6 @@ class Recommender:
         avoid.update(it.id for it in chosen)
         return chosen
 
-    # ---- 几种组
-
     def _mixed(
         self, view: _View, size: int, rng: random.Random, used: set[str], seed: int
     ) -> PracticeSet | None:
@@ -427,7 +387,6 @@ class Recommender:
         ranked = sorted(cands, key=lambda k: (-view.score(k), k))
         due = view.student.due
         focus_pool = [k for k in ranked if k not in due] or ranked
-        # 「换一组」（种子加一）：重点在前三名弱点里轮着来，不会一直是同一个
         top = focus_pool[seed % min(3, len(focus_pool))]
         weak = view.weak_ancestor(top, self._has)
         focus = weak or top
@@ -462,7 +421,6 @@ class Recommender:
             parts.append(
                 _Part("challenge", kp, self._pick(view, kp, 1, rng, avoid, offset=CHALLENGE_OFFSET))
             )
-        # 补位：先用这一组里还没出现的知识点（每个最多 2 题，交错着练），还不够再从已有的里补
         for repeat in (False, True):
             for kp in ranked:
                 have = sum(len(p.items) for p in parts)
@@ -471,7 +429,7 @@ class Recommender:
                 if kp in due or (not repeat and any(p.kp == kp for p in parts)):
                     continue
                 if not repeat and view.n(kp) >= 4 and view.mastery(kp) >= 0.8:
-                    continue  # 已经很稳的点不拿来"巩固"：挑战位已经管它了
+                    continue
                 role = "probe" if view.n(kp) == 0 else "focus"
                 count = size - have if repeat else min(2, size - have)
                 parts.append(_Part(role, kp, self._pick(view, kp, count, rng, avoid)))
@@ -561,7 +519,6 @@ class Recommender:
         tiers, matched_ids = tagged if tagged is not None else (None, frozenset[str]())
         items = self._pick(view, kp, size, rng, avoid, tiers=tiers)
         matched = sum(1 for it in items if it.id in matched_ids)
-        # 标着这个细则的题都做过了（或被别的组占了）：这一组只剩整章的题，不假装是细则的组
         skill_set = matched > 0
         seed_key = f"chapter{kp}{skill if skill_set else ''}{size}"
         pset = self._finish(
@@ -577,7 +534,6 @@ class Recommender:
                     "reasons": [Reason(code="skill", kp=kp, skill=skill, mastery=view.percent(kp))],
                 }
             )
-        # 这个点的地基不牢：不改变这组题，只在理由里提醒"先补地基更划算"
         weak = view.weak_ancestor(kp, self._has)
         if weak is not None:
             reasons = [
@@ -608,7 +564,7 @@ class Recommender:
             for k in self.graph.order
             if self.graph.grade_rank(k) == grade_rank and self._has.get(k)
         ]
-        if not kps:  # 当前年级没有题：退而求其次，用更低年级的
+        if not kps:
             kps = [k for k in self.graph.order if view.eligible(k) and self._has.get(k)]
         avoid: set[str] = set(used)
         parts: list[_Part] = []
@@ -620,8 +576,6 @@ class Recommender:
             return None
         reasons = [Reason(code="diagnostic")]
         return pset.model_copy(update={"reasons": reasons, "kind": "diagnostic"})
-
-    # ---- 收尾：理由、预计答对率、稳定的组编号
 
     def _finish(
         self,

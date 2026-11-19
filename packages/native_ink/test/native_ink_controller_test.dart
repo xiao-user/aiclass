@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:native_ink/native_ink.dart';
 
-/// 通道协议（docs/tech/native-ink.md「通道协议」）。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const viewId = 7;
@@ -97,13 +96,11 @@ void main() {
       throw PlatformException(code: 'ink', message: 'broken');
     });
     final errors = <Object>[];
-    final controller = NativeInkController(onError: errors.add)
-      ..attach(viewId);
+    final controller = NativeInkController(onError: errors.add)..attach(viewId);
 
     await controller.setStrokes([stroke]);
     expect(errors.single, isA<PlatformException>());
 
-    // 原生侧没有注册这个画布的通道
     messenger.setMockMethodCallHandler(channel, null);
     await controller.clear();
     expect(errors.last, isA<MissingPluginException>());

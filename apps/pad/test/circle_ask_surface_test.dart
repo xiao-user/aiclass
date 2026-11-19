@@ -189,7 +189,6 @@ void main() {
             expect(agent.calls, 1);
             expect(tester.takeException(), isNull);
           }
-          // AI 收住可能恰好发生在学生已聚焦/正在输入时。
           agent.events.add(const TutorEvent.turnStarted(turnId: 'wrap'));
           agent.events.add(
             const TutorEvent.turnCompleted(
@@ -245,7 +244,7 @@ void main() {
     await tester.pumpWidget(surface(false));
     expect(tester.getRect(frame), capsule);
     await tester.pumpWidget(surface(true));
-    await tester.pump(); // Start the animation clock.
+    await tester.pump();
     var peakWidth = 0.0;
     for (var i = 0; i < 9; i++) {
       await tester.pump(const Duration(milliseconds: 40));
@@ -255,7 +254,6 @@ void main() {
       expect(taps, 0);
       expect(completions, 0);
     }
-    // Independent bounds: a visible but subtle overshoot, under 2% of travel.
     expect(peakWidth, greaterThan(panel.width));
     expect(
       peakWidth - panel.width,
@@ -269,7 +267,6 @@ void main() {
     expect(tester.getRect(frame), panel);
     await tester.tapAt(const Offset(100, 100));
     expect(taps, 1);
-    // Flutter completes the status on the first frame strictly after duration.
     await tester.pump(const Duration(milliseconds: 1));
     expect(completions, 1);
     await tester.pump(const Duration(seconds: 1));
@@ -372,7 +369,7 @@ void main() {
             ),
           ),
         );
-        await h.settle(); // 故意不发 turnCompleted，首段内容就应该展开。
+        await h.settle();
         expect(
           find.byKey(const ValueKey('circle-thinking-capsule')),
           findsNothing,
@@ -402,7 +399,6 @@ void main() {
         expect(after.topLeft, before.topLeft + const Offset(-80, -60));
         expect(agent.calls, 1);
         expect(vision.calls, 1);
-        // 正文拖动不能移动面板。
         await tester.dragFrom(after.center, const Offset(0, -50));
         await h.settle();
         expect(tester.getRect(frame), after);

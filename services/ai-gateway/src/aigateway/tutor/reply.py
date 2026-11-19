@@ -93,8 +93,7 @@ class Reply:
         )
         level = getattr(built, "level", 0) if built.type == "hint" else assistance
         if built.type == "beat":
-            level = max(level, 4)  # 完整解法提前暴露后，后续作答不能算独立完成。
-        # 程序/模型给出的纠错解释也可能教会答案；取消只能回滚判分，不能撤回这段帮助。
+            level = max(level, 4)
         if (
             built.type == "feedback"
             and getattr(built, "tone", None) == "corrective"
@@ -126,8 +125,6 @@ class Reply:
             events.extend(self.block(raw, assistance=assistance))
         return events
 
-    # ------------------------------------------------------------ 边生成边下发的文字块
-
     def open_text(self) -> tuple[str, list[TutorEvent]]:
         block_id = self.agent.ledger.next_block_id(self.turn_id)
         events = self.start()
@@ -154,8 +151,6 @@ class Reply:
         built = TUTOR_BLOCK.validate_python({"id": block_id, "type": "text", "markdown": text})
         self.blocks.append(built)
         return [BlockCompleted(turn_id=self.turn_id, block=built)]
-
-    # ------------------------------------------------------------ 结束
 
     def complete(self, outcome: SessionOutcome | None = None) -> list[TutorEvent]:
         agent = self.agent

@@ -1,5 +1,3 @@
-// 一节课一个事件日志（JSON Lines，只追加）：每批事件写完先 fsync 再生效、再发给学生（F 第 4 节）。
-// 断电时最后一行可能只写了一半：打开时丢掉不完整的最后一行；中间的行坏了就报错（不悄悄吞掉数据）。
 import {
   closeSync,
   existsSync,
@@ -25,7 +23,6 @@ export class EventLog {
     this.fd = openSync(path, 'a');
   }
 
-  /** 新开一节课的日志（目录 lessons/<lessonId>/）。 */
   static create(root: string, lessonId: string): EventLog {
     const dir = join(root, 'lessons', lessonId);
     mkdirSync(dir, { recursive: true });
@@ -34,12 +31,12 @@ export class EventLog {
     return new EventLog(path);
   }
 
-  /** 打开已有的日志，读出全部事件；最后一行不完整就截掉。 */
   static open(path: string): { log: EventLog; events: DomainEvent[] } {
     const text = readFileSync(path, 'utf8');
     const lines = text.split('\n');
     const events: DomainEvent[] = [];
     let validBytes = 0;
+    let needsNewline = false;
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i]!;
       const isLast = i === lines.length - 1;
@@ -49,14 +46,19 @@ export class EventLog {
       }
       try {
         events.push(JSON.parse(line) as DomainEvent);
+        if (isLast) needsNewline = true;
         validBytes += Buffer.byteLength(line, 'utf8') + 1;
       } catch (error) {
-        // 只有最后一行（没有换行结尾、写到一半）可以丢；中间坏了说明文件被改过
         if (!isLast) throw new Error(`${path}: 第 ${i + 1} 行不是合法的 JSON`, { cause: error });
         truncateSync(path, validBytes);
       }
     }
-    return { log: new EventLog(path), events };
+    const log = new EventLog(path);
+    if (needsNewline) {
+      writeSync(log.fd!, '\n');
+      fsyncSync(log.fd!);
+    }
+    return { log, events };
   }
 
   append(events: readonly DomainEvent[]): void {
@@ -74,7 +76,6 @@ export class EventLog {
     }
   }
 
-  /** 没下课就中断的课（大屏端崩溃或断电后重启时接着上）。按目录名倒序，最近的在前。 */
   static unfinished(root: string): string[] {
     const dir = join(root, 'lessons');
     if (!existsSync(dir)) return [];
@@ -90,7 +91,15 @@ export class EventLog {
           return true;
         }
       })
-      .sort()
-      .reverse();
+      .map((path) => {
+        try {
+          const first = JSON.parse(readFileSync(path, 'utf8').split('\n')[0]!) as DomainEvent;
+          return { path, at: first.t === 'lesson.started' && Number.isFinite(first.at) ? first.at : 0 };
+        } catch {
+          return { path, at: 0 };
+        }
+      })
+      .sort((a, b) => b.at - a.at || b.path.localeCompare(a.path))
+      .map(({ path }) => path);
   }
 }

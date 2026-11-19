@@ -10,7 +10,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/design_harness.dart' show disableAnimationsFor;
 
-/// 讲题页顶栏的步骤条，和对话区新内容的入场动画。
 void main() {
   testWidgets('layout rebuild does not force the dialogue back to the latest', (
     tester,
@@ -38,7 +37,6 @@ void main() {
     await tester.pumpWidget(view(400));
     await tester.pumpAndSettle();
     final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
-    // Keep follow enabled: a pure rebuild must not enqueue another scroll.
     scroll.jumpTo(120);
     await tester.pumpWidget(view(360));
     await tester.pumpAndSettle();
@@ -168,7 +166,7 @@ void main() {
         TutorPhase.understand,
         TutorPhase.strategy,
         TutorPhase.answer,
-        TutorPhase.strategy, // 答错后 AI 改问一个小问题：阶段退回去了
+        TutorPhase.strategy,
       ]) {
         await pump(tester, bar(phase, done: 1));
         expect(find.text('已完成 1 / 4 步'), findsOneWidget, reason: '$phase');
@@ -219,7 +217,6 @@ void main() {
     TutorTurn studentTurn(String id, String text) =>
         TutorTurn(id: id, role: TurnRole.student, displayText: text);
 
-    /// 这段文字外面的透明度（所有祖先里最透明的那个，就是动画的当前进度）。
     double alphaOf(WidgetTester tester, String text) {
       final opacities = find.ancestor(
         of: find.textContaining(text),
@@ -256,7 +253,7 @@ void main() {
       expect(alphaOf(tester, '我选进价'), 0);
       expect(alphaOf(tester, '对，继续算'), 0);
 
-      await tester.pump(const Duration(milliseconds: 1)); // 延迟到点，开始动画
+      await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 120));
       expect(alphaOf(tester, '对，继续算'), allOf(greaterThan(0), lessThan(1)));
       await tester.pump(const Duration(seconds: 2));
@@ -271,7 +268,6 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect(alphaOf(tester, '对，'), 1);
 
-      // 同一轮多出了几个字
       await pump(
         tester,
         dialogue([aiTurn('t1', '先读题'), aiTurn('t2', '对，继续算')]),
@@ -292,7 +288,6 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect(alphaOf(tester, '最新的一轮'), 1);
 
-      // 滚到最上面，最新的一轮被回收；再滚回来
       await tester.drag(find.byType(ListView), const Offset(0, 6000));
       await tester.pumpAndSettle();
       expect(find.textContaining('最新的一轮'), findsNothing);
@@ -348,12 +343,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(icon(AppIcons.corrective), findsOneWidget);
       expect(icon(AppIcons.success), findsOneWidget);
-      // 读屏能念出来（标记和学生那一条可能合成一个节点，所以按包含查）
       final semantics = tester.ensureSemantics();
       expect(find.bySemanticsLabel(RegExp('还差一点')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('答对了')), findsOneWidget);
       semantics.dispose();
-      // 标记挨着学生那一条（同一行），不在老师的回复里另占一块
       final mark = tester.getCenter(icon(AppIcons.success));
       final bubble = tester.getCenter(find.text('160'));
       expect((mark.dy - bubble.dy).abs(), lessThan(4));

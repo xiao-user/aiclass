@@ -1,10 +1,9 @@
-// 学生格子：大屏全班看得见，所以格子里只有座号和状态（在线、举手、卡住、交了几道），不显示对错（D 的 US-8）。
-// 名字只在老师点开某个格子时出现。
 import type { StudentTile } from '../../../../shared/board-view';
 import { strings } from '../../strings';
 
-function status(student: StudentTile): { tone: string; text: string } {
-  if (student.ref === null || !student.online) return { tone: 'off', text: strings.offline };
+function status(student: StudentTile, classroom: boolean): { tone: string; text: string } {
+  if (classroom && student.ref === null) return { tone: 'unjoined', text: '未加入' };
+  if (student.ref === null || !student.online) return { tone: 'off', text: classroom ? '离线' : strings.offline };
   if (student.presence !== 'active') return { tone: 'left', text: strings.left };
   if (student.stuck) return { tone: 'stuck', text: strings.stuck };
   if (student.hand) return { tone: 'hand', text: strings.hand };
@@ -12,7 +11,7 @@ function status(student: StudentTile): { tone: string; text: string } {
     return { tone: 'done', text: strings.submitted };
   if (student.openCount > 0 && student.submittedOpen > 0)
     return { tone: 'partial', text: `${student.submittedOpen}/${student.openCount}` };
-  return { tone: 'on', text: '' };
+  return { tone: 'on', text: classroom ? '在线' : '' };
 }
 
 export function StudentGrid(props: {
@@ -20,24 +19,24 @@ export function StudentGrid(props: {
   readonly onPick?: (student: StudentTile) => void;
 }) {
   return (
-    <div className="grid" role="list">
+    <ul className="student-grid" role="list">
       {props.students.map((student) => {
-        const { tone, text } = status(student);
+        const { tone, text } = status(student, props.onPick !== undefined);
         return (
-          <button
-            key={student.seat}
-            type="button"
-            role="listitem"
-            className={`tile tile-${tone}`}
-            disabled={props.onPick === undefined || student.ref === null}
-            onClick={() => props.onPick?.(student)}
-            aria-label={`${student.seat} ${text}`}
-          >
-            <span className="tile-seat">{student.seat}</span>
-            {text !== '' && <span className="tile-status">{text}</span>}
-          </button>
+          <li key={student.seat}>
+            <button
+              type="button"
+              className={`tile tile-${tone}`}
+              disabled={props.onPick === undefined || student.ref === null}
+              onClick={() => props.onPick?.(student)}
+              aria-label={`${student.seat} 号座位 ${text}`.trim()}
+            >
+              <span className="tile-seat">{student.seat}</span>
+              {text !== '' && <span className="tile-status">{text}</span>}
+            </button>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }

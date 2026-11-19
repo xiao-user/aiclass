@@ -16,7 +16,6 @@ import '../../design_system/design_harness.dart' show shapeOf;
 import '../../helpers.dart';
 import '../../support/app_harness.dart';
 
-/// 题目旁即可看板书；一对一结束卡不再承载入口。
 void main() {
   Future<(AppHarness, String)> finishedDiscount(
     WidgetTester tester, {
@@ -119,7 +118,6 @@ void main() {
     await h.settle(20);
     expect(h.location, AppRoutes.explain(id));
     expect(find.text('思路分析'), findsOneWidget);
-    // 原题是独立的一栏；第一拍讲已知条件时，在题目的原话上标出来（不再抄到板上）。
     expect(
       find.byKey(const ValueKey('explain-problem-scroll')),
       findsOneWidget,
@@ -187,7 +185,6 @@ void main() {
     await h.settle(20);
 
     final beats = h.container.read(explainControllerProvider(id)).beats;
-    // 每个字 0.1 秒，每拍后停 0.4 秒；一帧最多推进 0.1 秒
     final chars = beats.fold<int>(0, (sum, b) => sum + b.say.runes.length);
     final steps = ((chars * 100 + beats.length * 400) / 100).ceil() + 30;
     for (var i = 0; i < steps; i++) {
@@ -195,9 +192,7 @@ void main() {
     }
     expect(find.text('看完了'), findsOneWidget);
     expect(
-      find.byWidgetPredicate(
-        (w) => w is AppIconButton && w.tooltip == '再看一遍',
-      ),
+      find.byWidgetPredicate((w) => w is AppIconButton && w.tooltip == '再看一遍'),
       findsOneWidget,
     );
     expect(find.text('结论'), findsOneWidget);
@@ -237,7 +232,6 @@ void main() {
   });
 }
 
-/// 题目上正亮着的原话（板书讲解的题目协同标注）。
 List<String> _markedQuotes(WidgetTester tester) => [
   for (final text in tester.widgetList<AppMarkedText>(
     find.byType(AppMarkedText),

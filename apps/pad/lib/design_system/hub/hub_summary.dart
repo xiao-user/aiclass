@@ -8,7 +8,6 @@ import 'art_slot.dart';
 import 'hub_block.dart';
 import 'hub_block_scope.dart';
 
-/// 真实统计与导航的中性面板，不增加装饰色或虚构图表。
 class HubSummaryPanel extends StatelessWidget {
   const HubSummaryPanel({
     super.key,
@@ -30,7 +29,6 @@ class HubSummaryPanel extends StatelessWidget {
   );
 }
 
-/// 面板内的简洁导航/信息行。整行可点，实际摘要仍由原来的题目渲染器提供。
 class HubSummaryRow extends StatelessWidget {
   const HubSummaryRow({
     super.key,
@@ -156,7 +154,6 @@ class HubSummaryRow extends StatelessWidget {
   }
 }
 
-/// 面板内真实数量，读屏完整读出数量和指标。
 class HubMetric extends StatelessWidget {
   const HubMetric({
     super.key,

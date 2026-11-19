@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
 
-/// 被打断的一轮不生效（docs/tech/ai-protocol.md 4.8）。
 void main() {
   late DemoContent demo;
   late MockTutorRepository repo;
@@ -31,7 +30,6 @@ void main() {
         .startSession(
           sessionId: sessionId,
           problem: demo.byId('demo-discount')!.problem,
-          // 宽松：任何级别的提示随时可看，便于观察级别变化
           context: const TutorContext(
             grade: Grade.grade7,
             textbook: TextbookEdition.pep,
@@ -92,7 +90,6 @@ void main() {
     Future<TutorProgress?> progressOf(StudentInput input) async =>
         (await send(input).toList()).whereType<TurnCompleted>().single.progress;
 
-    // demo-discount：读题(b) → 列式(96) → 选择(a) → 最终答案(120)，共 4 步
     expect(
       await progressOf(const StudentInput.choice(key: 'a')),
       const TutorProgress(done: 0, total: 4),
@@ -161,7 +158,6 @@ void main() {
         )
         .toList();
     expect(blocksOf(events).whereType<QuestionBlock>(), isEmpty);
-    // 程序写的固定话是老师的话，不画成卡片（和网关一样）
     expect(blocksOf(events).whereType<FeedbackBlock>(), isEmpty);
     expect(
       blocksOf(events).whereType<TextBlock>().map((b) => b.markdown),
@@ -216,7 +212,6 @@ void main() {
   });
 
   test('提示请求被打断：这一级不算用过，下次还是同一级', () async {
-    // 只收到第一个事件就断开（离开讲题页）
     await send(hint).first;
     expect(hintLevelOf(await send(hint).toList()), 1);
   });
@@ -233,7 +228,6 @@ void main() {
     await repo.cancel(sessionId);
 
     final events = await send(choiceB).toList();
-    // 按第一步判为答对，并接着问第二步；而不是把 B 当成第二步的回答
     final verdict = blocksOf(events).whereType<VerdictBlock>().first;
     expect(verdict.verdict, AnswerVerdict.correct);
     expect(blocksOf(events).whereType<QuestionBlock>(), isNotEmpty);

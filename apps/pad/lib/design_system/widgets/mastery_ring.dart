@@ -8,10 +8,6 @@ import '../motion/count_up.dart';
 import '../motion/spring.dart';
 import '../tokens.dart';
 
-/// 掌握度环：从旧值弹簧式填充到新值，中间的百分比同步滚动。
-///
-/// [value] 为 null 表示还没有任何作答（环是空的，中间显示 [emptyLabel]）。
-/// [from] 是动画的起点：结果页传"练之前"的值，第一次出现时不传（从 0 填上来）。
 class MasteryRing extends StatelessWidget {
   const MasteryRing({
     super.key,
@@ -25,19 +21,15 @@ class MasteryRing extends StatelessWidget {
     this.colors,
   });
 
-  /// 0～1；null 表示没有证据。
   final double? value;
   final double? from;
   final double size;
   final AppTone tone;
   final String emptyLabel;
 
-  /// false 时中间不显示数字，只显示 [child]（卡片上的小环）。
   final bool showPercent;
   final Widget? child;
 
-  /// 放在枢纽页的彩色块上时用：环、底圈、文字各自的颜色（`HubMasteryRing`）。
-  /// 为空时按 [tone] 和主题取色。
   final MasteryRingColors? colors;
 
   @override
@@ -105,7 +97,6 @@ class MasteryRing extends StatelessWidget {
   }
 }
 
-/// 掌握度环在特殊底色上的颜色（枢纽页的彩色块）。
 @immutable
 class MasteryRingColors {
   const MasteryRingColors({
@@ -147,7 +138,6 @@ class _RingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round;
-    // 弹簧会冲过 1：环最多转满一圈，不重叠
     canvas.drawArc(
       arc,
       -math.pi / 2,

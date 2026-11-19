@@ -25,14 +25,6 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.platform.PlatformView
 import java.util.UUID
 
-/**
- * Jetpack Ink 画布。笔迹数据、撤销重做、橡皮命中都由 Dart 管理，这里只负责书写和显示：
- * - 正在写的一笔：InProgressStrokesView（安卓 10 及以上前缓冲渲染）+ 运动预测
- * - 写完的一笔：移交给 [FinishedStrokesView] 自绘，生成 ID 后通过 strokeFinished 发给 Dart
- * - 橡皮：把橡皮经过的位置发给 Dart
- *
- * 与 Dart 交换的坐标是逻辑像素（物理像素 / density），与 Flutter 一致。
- */
 internal class NativeInkPlatformView(
     context: Context,
     viewId: Int,
@@ -46,10 +38,8 @@ internal class NativeInkPlatformView(
     private val predictor = MotionEventPredictor.newInstance(root)
     private val brushFamily = StockBrushes.pressurePen()
 
-    /** 触摸点 → 正在写的笔画。 */
     private val active = mutableMapOf<Int, InProgressStrokeId>()
 
-    /** 正在写的笔画里，哪些是手指（不是笔）写的。 */
     private val fingerStrokes = mutableSetOf<Int>()
     private var color = 0xFF000000.toInt()
     private var widthDp = 3f
@@ -80,7 +70,6 @@ internal class NativeInkPlatformView(
     private fun brush(argb: Int = color, dp: Float = widthDp): Brush =
         Brush.createWithColorIntArgb(brushFamily, argb, dp * density, 0.1f)
 
-    // ---------------------------------------------------------------- 触摸
 
     private fun onTouch(view: View, event: MotionEvent): Boolean {
         val index = event.actionIndex
@@ -91,7 +80,6 @@ internal class NativeInkPlatformView(
             stylusReported = true
             channel.invokeMethod("stylusDetected", null)
         }
-        // 只用笔书写时，手指、手掌的触摸不留痕迹
         if (stylusOnly && !isStylus) return false
 
         if (erasing || tool == MotionEvent.TOOL_TYPE_ERASER) {
@@ -108,7 +96,6 @@ internal class NativeInkPlatformView(
         predictor.record(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                // 拿到未经合并的触摸事件，延迟更低
                 view.requestUnbufferedDispatch(event)
                 active[pointerId] = inProgress.startStroke(event, pointerId, brush())
                 if (!isStylus) fingerStrokes.add(pointerId)
@@ -135,16 +122,10 @@ internal class NativeInkPlatformView(
             finished.add(id, stroke)
             channel.invokeMethod("strokeFinished", mapOf("stroke" to encode(id, stroke)))
         }
-        // 与 finished.add 在同一帧内移交，避免闪烁
         inProgress.removeFinishedStrokes(strokes.keys)
     }
 
-    // ---------------------------------------------------------------- Dart → 原生
 
-    /**
-     * 取消正在写的笔画。工具切换是异步到达的：切到橡皮、开启防误触时，已经按下的那一笔
-     * 不再继续，否则它会一直停在"正在写"的图层上。
-     */
     private fun cancelStrokes(event: MotionEvent? = null, which: (pointerId: Int) -> Boolean) {
         val cancel = active.keys.filter(which)
         for (pointerId in cancel) {
@@ -185,7 +166,6 @@ internal class NativeInkPlatformView(
         result.success(null)
     }
 
-    // ---------------------------------------------------------------- 编解码
 
     private fun encode(id: String, stroke: Stroke): Map<String, Any> {
         val inputs = stroke.inputs
@@ -195,7 +175,6 @@ internal class NativeInkPlatformView(
             inputs.populate(i, scratch)
             points[i * 3] = (scratch.x / density).toDouble()
             points[i * 3 + 1] = (scratch.y / density).toDouble()
-            // 手指输入没有压力，按 0.5 上报（与 Flutter 版画布一致）
             points[i * 3 + 2] = if (scratch.hasPressure) scratch.pressure.toDouble() else 0.5
         }
         return mapOf("id" to id, "color" to color, "width" to widthDp.toDouble(), "points" to points)
@@ -209,7 +188,6 @@ internal class NativeInkPlatformView(
         val batch = MutableStrokeInputBatch()
         val input = StrokeInput()
         for (i in 0 until points.size / 3) {
-            // 参数顺序：x, y, 时间, 工具, 笔画单位长度, 压力, 倾角, 方位角
             input.update(
                 (points[i * 3] * density).toFloat(),
                 (points[i * 3 + 1] * density).toFloat(),
@@ -220,7 +198,6 @@ internal class NativeInkPlatformView(
                 StrokeInput.NO_TILT,
                 StrokeInput.NO_ORIENTATION,
             )
-            // 重复的点等不合法的输入会被拒绝：跳过这个点即可
             runCatching { batch.add(input) }
         }
         if (batch.size == 0) return null
@@ -228,7 +205,6 @@ internal class NativeInkPlatformView(
     }
 }
 
-/** 已经写完的笔迹：按顺序自绘。 */
 private class FinishedStrokesView(context: Context) : View(context) {
     private val renderer = CanvasStrokeRenderer.create()
     private val strokes = LinkedHashMap<String, Stroke>()

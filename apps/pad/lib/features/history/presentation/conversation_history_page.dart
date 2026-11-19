@@ -16,7 +16,6 @@ import '../../tutor/domain/tutor_protocol.dart';
 import '../../tutor/tutor.dart';
 import 'conversation_chat_controller.dart';
 
-/// 普通会话列表：宽窗左右切换，窄窗先列表再聊天，打开就能输入。
 class ConversationHistoryPage extends ConsumerStatefulWidget {
   const ConversationHistoryPage({super.key, this.sessionId});
   final String? sessionId;
@@ -174,7 +173,6 @@ class _ConversationChat extends ConsumerWidget {
     final vm = ref.watch(conversationChatProvider(id));
     final controller = ref.read(conversationChatProvider(id).notifier);
     final l10n = context.l10n;
-    // 没有服务归属的旧记录和归属不同的记录只读：不能把旧材料发给不知道是谁的服务
     final readOnly =
         entry != null &&
         !ref.watch(conversationStoreProvider).canResume(entry!);
@@ -230,7 +228,6 @@ class _ConversationChat extends ConsumerWidget {
             ),
           ),
         ],
-        // 对话里的回复都是 AI 生成的：常驻标识和答疑页、讲题页一致（CLAUDE.md 产品底线第 9 条）
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.l,
@@ -296,7 +293,6 @@ class _HistoryMaterial extends ConsumerWidget {
   }
 }
 
-/// 兼容旧的历史续聊地址，直接打开同一个会话列表界面。
 class ConversationResumeAskPage extends StatelessWidget {
   const ConversationResumeAskPage({super.key, required this.sessionId});
   final String sessionId;

@@ -3,14 +3,9 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/design_system.dart';
 import '../../domain/capture_models.dart';
 
-/// 相机预览上实时标出的纸张：半透明的四边形加四个角点（capture.md「实时找边」）。
-///
-/// 放在 `CameraPreview` 的 child 里，和预览画面一样大；[quad] 按预览画面归一化。
-/// 位置变化时滑过去，出现、消失时淡入淡出。
 class LiveQuadOverlay extends StatefulWidget {
   const LiveQuadOverlay({super.key, required this.quad});
 
-  /// 要标出的纸张；null 表示不标。
   final Quad? quad;
 
   @override
@@ -36,10 +31,8 @@ class _LiveQuadOverlayState extends State<LiveQuadOverlay>
   void didUpdateWidget(LiveQuadOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
     final next = widget.quad;
-    // 消失时停在最后的位置淡出
     if (next == null || next == oldWidget.quad) return;
     if (oldWidget.quad == null || _to == null) {
-      // 重新出现：直接出现在新位置，不从上次消失的地方滑过来
       _from = _to = next;
       _move.value = 1;
       return;

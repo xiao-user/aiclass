@@ -36,8 +36,6 @@ final conversationChatProvider = NotifierProvider.autoDispose
       ConversationChatController.new,
     );
 
-/// 对话编号属于列表，运行编号属于答疑服务。打开/切换只读本机消息，发送才接通服务。
-/// 历史讲题的追问不挂载讲题控制器，也不回放作答或结算。
 class ConversationChatController extends Notifier<ConversationChatState> {
   ConversationChatController(this.id);
   final String id;
@@ -58,7 +56,6 @@ class ConversationChatController extends Notifier<ConversationChatState> {
   String? _pendingMessage;
   bool _opening = false;
   bool _prepared = false;
-  // 停止请求还在路上：紧接着发送的下一轮要等它返回，迟到的停止不能打断新一轮。
   Future<void>? _cancelling;
   void Function()? _releaseRun;
   int _generation = 0;
@@ -96,7 +93,7 @@ class ConversationChatController extends Notifier<ConversationChatState> {
       try {
         _context = await ref.read(askContextProvider.future);
       } on Object {
-        /* 基础问答可继续 */
+        // A new chat can start with the default context.
       }
       _context ??= const AskContext(
         grade: Grade.grade7,
@@ -131,8 +128,6 @@ class ConversationChatController extends Notifier<ConversationChatState> {
           _beforeSend = session.copyWith(
             turns: session.turns.take(lastStudent).toList(),
           );
-          // 原答疑的第一轮还没有任何回复就被打断：和答疑页一样，重试走开场（start），
-          // 不是往一个可能不存在的运行追加输入。
           final answered = session.turns
               .take(lastStudent)
               .any((t) => t.role == TurnRole.tutor);
@@ -203,7 +198,6 @@ class ConversationChatController extends Notifier<ConversationChatState> {
       );
       state = ConversationChatState(session: updated, responding: true);
       _save(updated, immediate: true);
-      // 明确失败也保留这一条消息，重试时仍检查原服务归属。
       if (!_resumable) {
         _error(
           const ServerException(
@@ -219,11 +213,8 @@ class ConversationChatController extends Notifier<ConversationChatState> {
     }
   }
 
-  /// 能不能把这条记录的内容发给当前服务：见 [ConversationStore.canResume]。
-  /// 新会话（还没有记录）总是可以。
   bool get _resumable => _entry == null || _store.canResume(_entry!);
 
-  /// 学习数据在这个控制器创建之后被清除过：旧材料不能再发给服务。
   bool get _cleared => _epoch != _store.database.learningEpoch;
 
   void _unavailable() => _error(
@@ -232,7 +223,6 @@ class ConversationChatController extends Notifier<ConversationChatState> {
 
   Future<void> _reply({bool retry = false}) async {
     final generation = ++_generation;
-    // 停止之后紧接着发送：等停止请求返回（最多几秒），迟到的停止不能打断这一轮
     final cancelling = _cancelling;
     if (cancelling != null) {
       await cancelling.timeout(const Duration(seconds: 3), onTimeout: () {});
@@ -251,7 +241,6 @@ class ConversationChatController extends Notifier<ConversationChatState> {
         );
       }
       if (!ref.mounted || generation != _generation) return;
-      // 等 restore 的时候学习数据被清除了：不再把旧材料发出去
       if (_cleared) return _unavailable();
       _opening = !available;
       if (_opening) {
@@ -263,7 +252,6 @@ class ConversationChatController extends Notifier<ConversationChatState> {
     final runtime = _runtime!;
     final before = _beforeSend;
     final context = _context!.copyWith(
-      // 原题公开材料是题干加选项（追问"为什么 B 不对"时模型要看得到 B）
       material: String.fromCharCodes(
         (before?.problem.publicText ?? '').runes.take(6000),
       ),

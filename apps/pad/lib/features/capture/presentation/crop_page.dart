@@ -9,7 +9,6 @@ import '../../../l10n/l10n.dart';
 import 'capture_flow_controller.dart';
 import 'widgets/quad_editor.dart';
 
-/// 框题页：只有「按单题重新框」会到这里。拖动四个角框出这道题，确认后做透视矫正，进拍题讲题页识别。
 class CropPage extends ConsumerStatefulWidget {
   const CropPage({super.key});
 
@@ -38,7 +37,6 @@ class _CropPageState extends ConsumerState<CropPage> {
     ref.read(analyticsProvider).track('crop_confirm', {
       'corner_moves': _cornerMoves,
     });
-    // 矫正好了就进拍题讲题页，识别在那边继续；这一页不留在返回栈里（返回直接回到相机）
     final ok = await flow.submitCrop();
     if (!mounted) return;
     if (ok) {
@@ -99,7 +97,6 @@ class _CropPageState extends ConsumerState<CropPage> {
           ],
         ),
         bottomBar: AppActionBar(
-          // 用 Builder 取到上面 Theme(dark) 的文字样式，否则会用到外层浅色主题的深色字
           leading: Builder(
             builder: (context) =>
                 Text(l10n.cropHint, style: context.textStyles.bodyMedium),

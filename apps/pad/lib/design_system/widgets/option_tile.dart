@@ -10,26 +10,8 @@ import '../motion/shake.dart';
 import '../motion/spring.dart';
 import '../tokens.dart';
 
-/// 选项块所处的状态。
-enum OptionVisual {
-  /// 还没选。
-  idle,
+enum OptionVisual { idle, selected, correct, wrong, dimmed }
 
-  /// 选中了，还没提交。
-  selected,
-
-  /// 判完了：这一项是对的（不管学生有没有选它）。
-  correct,
-
-  /// 判完了：学生选了它，但不对。用纠正红，不打叉。
-  wrong,
-
-  /// 判完了：和结果无关的其他选项，退到后面。
-  dimmed,
-}
-
-/// 选择题的选项块：整块可点，有分量（底边 + 按压下沉）；
-/// 判分后对的弹一下、错的抖一下，颜色之外还有图标（对错不只靠颜色）。
 class AppOptionTile extends StatefulWidget {
   const AppOptionTile({
     super.key,
@@ -42,18 +24,14 @@ class AppOptionTile extends StatefulWidget {
     this.tutor = false,
   });
 
-  /// 选项字母（A、B、C、D）。
   final String letter;
   final Widget content;
   final OptionVisual visual;
 
-  /// null 表示不可点（判分后）。
   final VoidCallback? onTap;
 
-  /// 读屏时读什么（字母 + 选项文字）。
   final String semanticsLabel;
 
-  /// 平板专注练习：更大的选项、字母与末尾状态标识。
   final bool roomy;
   final bool tutor;
 
@@ -101,8 +79,6 @@ class _AppOptionTileState extends State<AppOptionTile>
     final success = context.tone(AppTone.success);
     final corrective = context.tone(AppTone.corrective);
 
-    // 整块不描边（03 第 2.7 节）：状态只靠底色、徽章和图标；[accent] 是状态色，
-    // 用在底边（按压的厚度）和判分后的图标上
     final (Color fill, Color accent, Color text) = switch (visual) {
       OptionVisual.idle || OptionVisual.dimmed => (
         context.nestedFill,
@@ -166,7 +142,6 @@ class _AppOptionTileState extends State<AppOptionTile>
         OptionVisual.correct => success.marker,
         OptionVisual.wrong => corrective.marker,
         OptionVisual.selected => context.tone(AppTone.brand).marker,
-        // 没选的字母徽章：在选项块的底色上再深（浅色）/ 再浅（深色）一点，两种主题都看得见
         _ =>
           widget.tutor
               ? scheme.surfaceContainerLowest

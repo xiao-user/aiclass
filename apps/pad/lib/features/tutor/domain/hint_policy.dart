@@ -1,10 +1,6 @@
 import '../../../shared/domain/enums.dart';
 import 'tutor_protocol.dart';
 
-/// 提示阶梯的解锁规则（docs/product/features/tutor.md「提示阶梯」）。
-///
-/// 正式环境由网关执行，这里的实现供模拟服务使用，也是网关实现的参照；
-/// 两边规则必须一致，修改时同步更新文档和单元测试。
 class HintPolicy {
   const HintPolicy(
     this.strictness, {
@@ -13,7 +9,6 @@ class HintPolicy {
 
   final HintStrictness strictness;
 
-  /// 看完上一级提示后停留这么久，下一级（L2/L3）自动解锁。
   final Duration idleUnlock;
 
   static const int maxLevel = 4;

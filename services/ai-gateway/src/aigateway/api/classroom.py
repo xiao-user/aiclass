@@ -26,12 +26,10 @@ ContainerDep = Annotated["Container", Depends(get_container)]
 
 @router.post("/keys")
 async def answer_keys(body: KeysRequest, container: ContainerDep) -> dict:
-    # 和取题一样算进每天的上限：大屏令牌万一泄露，也不能一下把整个题库的答案翻走
     wait = container.practice.charge(client_label.get(), len(body.ids))
     if wait is not None:
         raise rate_limited(wait, "今天取的题够多了，明天再来")
     keys, missing = container.practice.answer_keys(body.ids)
-    # 每次取用记一条（谁、几道），不记答案本身
     log.info(
         "classroom keys: client=%s fetched=%d missing=%d",
         client_label.get(),

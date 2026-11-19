@@ -8,7 +8,6 @@ import 'tutor_choice_list.dart';
 
 typedef SendInput = void Function(StudentInput input, String displayText);
 
-/// 输入区上方的一个快捷回复：按钮上的字，和点了发出去的输入。
 class TutorQuickReply {
   const TutorQuickReply({required this.label, required this.input});
 
@@ -16,8 +15,6 @@ class TutorQuickReply {
   final StudentInput input;
 }
 
-/// 讲题输入区：AI 在等什么，这里就变成什么（选项 / 数字 / 文字）；
-/// 常驻「给我提示」与快捷回复。
 class TutorInputBar extends StatefulWidget {
   const TutorInputBar({
     super.key,
@@ -45,13 +42,10 @@ class TutorInputBar extends StatefulWidget {
   final double? maxHeight;
   final bool inlineChoices;
 
-  /// 显示「给我提示」（讲题有提示阶梯；答疑没有）。
   final bool showHint;
 
-  /// 快捷回复；为空时是讲题的三个（我不懂这一步、换个说法、我已经做出来了）。
   final List<TutorQuickReply>? quickReplies;
 
-  /// 会话切换时由外层按会话保存草稿。
   final TextEditingController? textController;
 
   @override
@@ -94,8 +88,6 @@ class _TutorInputBarState extends State<TutorInputBar> {
     final choices = awaiting.kind == AwaitingKind.choice
         ? awaiting.choices
         : const <InputChoice>[];
-    // A workspace height cap must still leave room for the persistent controls
-    // when the software keyboard reduces the available height.
     final composerHeight =
         context.scaled(AppSizes.buttonLarge + AppSizes.minTouchTarget) +
         AppSpacing.s +
@@ -217,7 +209,6 @@ class _TutorInputBarState extends State<TutorInputBar> {
                                 (awaiting.kind == AwaitingKind.choice
                                     ? l10n.tutorInputChoiceHint
                                     : l10n.tutorInputHint),
-                            // 单位离输入框的右边框留一格，不贴边
                             suffix: _numeric && awaiting.unit != null
                                 ? Padding(
                                     padding: const EdgeInsetsDirectional.only(
@@ -271,10 +262,7 @@ class _HintButton extends StatelessWidget {
       HintLockReason.maxReached => l10n.tutorHintLockedMax,
       null => null,
     };
-    // 未解锁原因显示在按钮里的第二行，而不是按钮旁边：
-    // 输入区高度保持不变，选项按钮不会在学生点击时突然移位
     return AppTutorQuickAction(
-      // 未解锁时也允许点击：网关会回复原因，学生能看到为什么还不能看
       onPressed: hint.exhausted ? null : onPressed,
       icon: AppIcons.hint,
       emphasis: true,

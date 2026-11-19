@@ -12,8 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers.dart';
 import '../../support/app_harness.dart';
 
-/// 错题本（枢纽页）：待复习 + 全部 / 按知识点 / 按错因 / 最近错题几个块。
-/// 示例数据里有 3 道错题：2 道今天到期，方法不会 2 道、计算失误 1 道。
 void main() {
   Future<AppHarness> open(
     WidgetTester tester, {
@@ -51,7 +49,6 @@ void main() {
       reason: '分类与最近题目共用一个中性面板',
     );
     expect(find.byType(HubBlock), findsNWidgets(2));
-    // 示例日期随当天移动；本周新增按实际周起点计算，不能写死成全部新增。
     final now = h.container.read(clockProvider).now();
     final added = h.container
         .read(allMistakesProvider)
@@ -88,7 +85,6 @@ void main() {
 
   testWidgets('点「全部错题」：设成不筛选，进入科目目录', (tester) async {
     final h = await open(tester);
-    // 先留一个旧的筛选条件：进列表前要被重设
     h.container
         .read(mistakeFilterProvider.notifier)
         .update((f) => f.copyWith(cause: ErrorCause.careless));

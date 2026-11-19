@@ -33,7 +33,6 @@ INDEX_URL = (
 TREE_URL = "https://s-file-1.ykt.cbern.com.cn/zxx/ndrs/national_lesson/trees/{id}.json"
 SOURCE = "国家中小学智慧教育平台·同步课程的教材章节目录（basic.smartedu.cn）"
 
-# 科目：平台上的学科名、版本、知识点编号的前缀
 SUBJECTS: dict[str, tuple[str, str, str]] = {
     "chinese": ("语文", "统编版", "cn"),
     "english": ("英语", "人教版", "en"),
@@ -47,7 +46,6 @@ SUBJECTS: dict[str, tuple[str, str, str]] = {
 GRADES = {"七年级": ("grade7", "七"), "八年级": ("grade8", "八"), "九年级": ("grade9", "九")}
 TERMS = {"上册": ("a", "上"), "下册": ("b", "下"), "全一册": ("f", "全")}
 
-# 不是知识的栏目：只显示，不出题（标题里含这些词）
 DISPLAY_ONLY = (
     "写作",
     "口语交际",
@@ -69,10 +67,8 @@ DISPLAY_ONLY = (
     "复习",
     "单元思考与行动",
 )
-# 只是分组的栏目：往下取它的子节点；它自己不显示
 GROUPS = ("阅读",)
 TASK = re.compile(r"^任务[一二三四五六七八九十]+")
-# 开头的引言单元不算一章（只有一两页，没有可出题的知识）
 INTRO = re.compile(r"^(绪言|绪论|序言|前言|致同学们|开学第一课)")
 NUMBERED_UNIT = re.compile(
     r"^(第[一二三四五六七八九十百零\d]+(?:单元|章|部分)|(?:Starter\s+)?Unit\s*\d+|主题[一二三四五六七八九十]+)\s*(.*)$"
@@ -80,7 +76,6 @@ NUMBERED_UNIT = re.compile(
 LESSON_NO = re.compile(
     r"^(?:第\s*[一二三四五六七八九十百零\d]+\s*(?:课|节|框)|课题\s*\d+|\d+\s*\*?)\s*"
 )
-# 生物学的「单元」下面还有「章」：章才是章级知识点（和数学、物理一样），节是细则
 KP_DEPTH = {"biology": 2}
 
 
@@ -89,11 +84,11 @@ class Book:
     id: str
     title: str
     subject: str
-    grade: str  # grade7 …
-    grade_cn: str  # 七 …
-    term: str  # a / b / f
-    term_cn: str  # 上 / 下 / 全
-    edition: str  # new（新教材）/ current（只有现行版）
+    grade: str
+    grade_cn: str
+    term: str
+    term_cn: str
+    edition: str
 
 
 @dataclass
@@ -159,7 +154,7 @@ def pick_books(items: list[dict[str, Any]]) -> list[Book]:
         found.setdefault((subject, grade, term), []).append((edition, item))
     books: list[Book] = []
     for (subject, grade, term), options in sorted(found.items()):
-        options.sort(key=lambda o: o[0] != "new")  # 新教材在前
+        options.sort(key=lambda o: o[0] != "new")
         edition, item = options[0]
         if subject == "english" and grade == "九年级" and term == "全一册" and (
             (subject, grade, "上册") in found
@@ -209,7 +204,6 @@ def collect(node: dict[str, Any], group: str | None, out: list[tuple[str, bool, 
             collect(child, title, out)
             continue
         practice = not display_only(title) and not (group and display_only(group))
-        # 活动·探究单元里没有课文的任务（任务二、任务三……）是活动，不出题
         if TASK.match(title) and not children:
             practice = False
         out.append((title, practice, group))
@@ -226,20 +220,17 @@ def build(subject: str, books: list[Book], trees: dict[str, Any]) -> dict[str, A
         index = 0
         for root in chapters:
             title = clean(str(root.get("title") or ""))
-            # 引言不算一章；跨学科主题学习、综合实践项目这类和章并列的活动也不算
             if not title or INTRO.match(title) or display_only(title):
                 continue
             entries: list[tuple[str, bool, str | None]] = []
             collect(root, None, entries)
-            if not entries:  # 没有分节的章：整章就是一个细则
+            if not entries:
                 entries = [(chapter_parts(title)[1] or title, True, None)]
             index += 1
             kp_id = f"{prefix}{book.grade[-1]}{book.term}-{index}"
             number, rest = chapter_parts(title)
-            # 章节名里第二段是"第几章"（客户端按空格切），英文的 Unit 1 用不换行空格连起来
             number_key = number.replace(" ", " ") if number else f"第{index}部分"
             name = rest or title
-            # 语文的单元没有标题（"第一单元"、"第五单元 活动·探究"）：用前两篇课文当名字，学生认得出是哪个单元
             if subject == "chinese" and (not rest or "活动" in rest):
                 lessons = [lesson_name(e) for e, practice, _ in entries if practice]
                 if lessons:
@@ -249,7 +240,7 @@ def build(subject: str, books: list[Book], trees: dict[str, Any]) -> dict[str, A
             seen: set[str] = set()
             for n, (entry, practice, group) in enumerate(entries, start=1):
                 skill_name = lesson_name(entry)
-                if skill_name in seen:  # 同一章里重名的条目（"阅读综合实践"出现两次）只留一个
+                if skill_name in seen:
                     continue
                 seen.add(skill_name)
                 point.skills.append(Skill(f"{kp_id}.{n}", kp_id, skill_name, practice, group))

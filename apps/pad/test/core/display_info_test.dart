@@ -1,7 +1,6 @@
 import 'package:aiclass_pad/core/platform/display_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 安卓原生层返回的显示信息（华为 BZT3-AL00 真机实测值）。
 Map<Object?, Object?> huawei() => {
   'model': 'BZT3-AL00',
   'xdpi': 224.117,
@@ -48,7 +47,6 @@ void main() {
         final missing = huawei()..remove(key);
         expect(NativeDisplayInfo.fromMap(missing), isNull, reason: '缺 $key');
 
-        // 文字字段塞数字、数字字段塞文字
         final isText = key == 'model' || key == 'reason';
         final wrongType = huawei()..[key] = isText ? 1 : 'x';
         expect(

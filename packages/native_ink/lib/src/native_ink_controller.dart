@@ -4,9 +4,6 @@ import 'package:flutter/services.dart';
 
 import 'ink_stroke_data.dart';
 
-/// 与一个原生画布通信（docs/tech/native-ink.md「通道协议」）。
-///
-/// 画布创建之前发出的命令会排队，创建后按顺序补发，使用方不用关心时序。
 class NativeInkController {
   NativeInkController({
     this.onStrokeFinished,
@@ -15,16 +12,12 @@ class NativeInkController {
     this.onError,
   });
 
-  /// 写完了一笔。id 由原生侧生成，使用方把它记入自己的笔迹数据。
   ValueChanged<InkStrokeData>? onStrokeFinished;
 
-  /// 橡皮模式下，橡皮经过的位置（画布内的逻辑像素）。擦掉哪几笔由使用方判断。
   ValueChanged<Offset>? onEraseAt;
 
-  /// 第一次检测到手写笔。
   VoidCallback? onStylusDetected;
 
-  /// 原生画布出错：创建失败，或者命令执行失败。使用方可以据此改用 Flutter 绘制的画布。
   ValueChanged<Object>? onError;
 
   MethodChannel? _channel;
@@ -32,7 +25,6 @@ class NativeInkController {
 
   bool get attached => _channel != null;
 
-  /// 由 [NativeInkView] 在原生画布创建后调用。
   void attach(int viewId) {
     final channel = MethodChannel('native_ink/$viewId')
       ..setMethodCallHandler(_handle);
@@ -49,7 +41,6 @@ class NativeInkController {
     _channel = null;
   }
 
-  /// 由 [NativeInkView] 在原生画布创建失败时调用。
   void reportError(Object error) => onError?.call(error);
 
   Future<void> setPen({required Color color, required double width}) => _invoke(
@@ -59,11 +50,9 @@ class NativeInkController {
 
   Future<void> setEraser() => _invoke('setTool', {'tool': 'eraser'});
 
-  /// 只接受手写笔（防手掌误触）。
   Future<void> setStylusOnly(bool value) =>
       _invoke('setStylusOnly', {'value': value});
 
-  /// 用这些笔迹替换画布上的全部内容（载入、换主题配色时）。
   Future<void> setStrokes(List<InkStrokeData> strokes) =>
       _invoke('setStrokes', {
         'strokes': [for (final s in strokes) s.toMap()],
@@ -86,7 +75,6 @@ class NativeInkController {
     await _send(channel, method, arguments);
   }
 
-  /// 命令失败不抛给调用方（调用方通常不等待结果），统一交给 [onError]。
   Future<void> _send(
     MethodChannel channel,
     String method,

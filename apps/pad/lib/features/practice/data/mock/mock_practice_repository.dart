@@ -8,9 +8,6 @@ import '../../domain/practice_repository.dart';
 import 'mock_practice_bank.dart';
 import 'mock_subject_items.dart';
 
-/// 模拟练习服务：没有网关时（`USE_MOCK`）演示和测试用。输出和远程网关同一套数据；
-/// 选题只是一个简化版本（先练最弱的知识点），真正的策略在网关里
-/// （services/ai-gateway/src/aigateway/practice/policy.py）。
 class MockPracticeRepository implements PracticeRepository {
   MockPracticeRepository({
     this.latency = const Duration(milliseconds: 250),
@@ -21,16 +18,12 @@ class MockPracticeRepository implements PracticeRepository {
   final Duration latency;
   final List<MockEntry> _bank;
 
-  /// 模拟题池：AI 出的题，只在题库的题不够时出现（和网关一样题库题优先）；题库概况和题目列表里没有它们。
   final List<MockEntry> _pool;
 
-  /// 数学之外的科目按需出好的题（[generate]），只在这个对象里，重启就没了。
   final List<MockEntry> _generated = [];
 
-  /// 正在"出"的章 / 细则（`kp|skill`）→ 这次照着出的错题：第一次问时放进来，下一次问时出好。
   final Map<String, List<String>> _pending = {};
 
-  /// 每个章 / 细则出过几轮（题号里带着，做完一轮再出是新的题号）。
   final Map<String, int> _rounds = {};
   static const _model = MasteryModel();
 
@@ -64,7 +57,6 @@ class MockPracticeRepository implements PracticeRepository {
   PracticeSetPlan? _mixed(_View view) {
     final kps = view.eligibleKps(_bank);
     if (kps.isEmpty) return null;
-    // 先练证据里最弱的；都没练过就从当前年级里挑一个，「换一组」换下一个
     final known = [
       for (final kp in kps)
         if (view.hasEvidence(kp)) kp,
@@ -146,8 +138,6 @@ class MockPracticeRepository implements PracticeRepository {
     );
   }
 
-  /// 「练这个细则」：这一章没做过的题分三层——主要考它的、解答里用到它的、其余的，先后顺序和网关一样
-  /// （简化版：每一层里从易到难，不按学生水平挑）。这一章里没有（没做过的）题标着它时返回 null，按整章选题。
   PracticeSetPlan? _skillSet(_View view, String kp, String skill, int size) {
     final fresh = _pickFor(
       view,
@@ -191,11 +181,9 @@ class MockPracticeRepository implements PracticeRepository {
   }
 
   PracticeSetPlan? _diagnostic(_View view) {
-    // 摸底只有数学（别的科目没有题库）
     if (view.query.subject != Subject.math) return null;
     final entries = <MockEntry>[];
     for (final kp in view.eligibleKps(_bank)) {
-      // 摸底：每个知识点一道，难度居中
       final options = _bank.where((e) => e.kp == kp).toList()
         ..sort(
           (a, b) =>
@@ -214,8 +202,6 @@ class MockPracticeRepository implements PracticeRepository {
     );
   }
 
-  /// 这个知识点下还没做过的题，从简单到难（[hardestFirst] 时反过来）；题库的题在前，题池里 AI 出的题排在后面
-  /// （别的科目只有按需出的题）。
   List<MockEntry> _pickFor(
     _View view,
     String kp,
@@ -238,8 +224,6 @@ class MockPracticeRepository implements PracticeRepository {
     return ordered.take(math.max(count, 0)).toList();
   }
 
-  /// 跟着错题推（别的科目，和网关一样）：照着这些错题出的在前，再是错题所在细则的，其余的在后；
-  /// 每一层里顺序不变。
   List<MockEntry> _weakFirst(_View view, List<MockEntry> rows) {
     final wrong = view.query.wrong.toSet();
     if (wrong.isEmpty || view.query.subject == Subject.math) return rows;
@@ -267,7 +251,6 @@ class MockPracticeRepository implements PracticeRepository {
     String? skill,
     int skillMatched = 0,
 
-    /// true：按给定的顺序（细则的组：标着细则的在前）；默认从易到难。
     bool keepOrder = false,
   }) {
     final sorted = keepOrder
@@ -408,8 +391,6 @@ class MockPracticeRepository implements PracticeRepository {
     );
   }
 
-  /// 模拟版的逐题推题：和网关同样的规则（docs/tech/adaptive-practice.md 12.3），只是"细则够不够"的门槛
-  /// 按模拟题库的规模降到 [adaptiveMinProblems] 道（模拟题库每道题自成一组），题目难度不校准、按难度档。
   static const adaptiveMinProblems = 4;
 
   @override
@@ -506,7 +487,6 @@ class MockPracticeRepository implements PracticeRepository {
     return d != 0 ? d : idA.compareTo(idB);
   }
 
-  /// 按权重抽一个（种子由 [key] 定，同样的请求抽到同样的题）。
   static int _draw(List<double> weights, String key) {
     var seed = 0;
     for (final unit in key.codeUnits) {
@@ -520,13 +500,8 @@ class MockPracticeRepository implements PracticeRepository {
     return weights.length - 1;
   }
 
-  /// 开始一组至少要几道没做过的题（和网关一样）。
   static const generateNeed = 3;
 
-  /// 模拟版的按需出题（ai-protocol.md 4.11「别的科目：没题时 AI 出题」）：第一次问一个章 / 细则时"开始出"
-  /// （`generating`），下一次问时出好（每科三道示例题换上这个章 / 细则的编号，见 [mockSubjectItems]）。
-  /// 和网关一样：数学不按需出题（`unavailable` / `unknown`），够了直接是 `ready`；带着这一章的错题时
-  /// 照着它们出（`focus` 列出最多 3 道，出好的题记着 `targets`）。
   @override
   Future<GenerateStatus> generate(GenerateQuery query) async {
     await _wait();
@@ -557,7 +532,6 @@ class MockPracticeRepository implements PracticeRepository {
     if (ready() >= generateNeed) return status(ready());
     final targets = _pending.remove(key);
     if (targets == null) {
-      // 这一章（细则）里做错过的题：照着它们出
       final focus = [
         for (final id in query.wrong)
           if (_generated.any(
@@ -594,7 +568,6 @@ class MockPracticeRepository implements PracticeRepository {
     return status(ready());
   }
 
-  /// 别的科目的知识点编号里带着年级：`cn7a-1` → 七年级。
   static Grade? _gradeOfKp(String kp) {
     final match = RegExp(r'^[a-z]+([789])[abf]-').firstMatch(kp);
     return switch (match?.group(1)) {
@@ -605,7 +578,6 @@ class MockPracticeRepository implements PracticeRepository {
     };
   }
 
-  /// 模拟服务不记举报，也不下架题。
   @override
   Future<void> report(String problemId, ProblemReportReason reason) async {
     await _wait();
@@ -647,7 +619,6 @@ class MockPracticeRepository implements PracticeRepository {
     return a != null && b != null && (a - b).abs() <= 1e-6;
   }
 
-  /// 模拟版的数值解析：整数、小数、`a/b` 分数，容忍空格和全角负号。
   static double? _parseNumber(String raw) {
     final text = raw.replaceAll(RegExp(r'\s'), '').replaceAll('−', '-');
     final fraction = text.split('/');
@@ -660,7 +631,6 @@ class MockPracticeRepository implements PracticeRepository {
   }
 }
 
-/// 逐题推题的一道候选题（模拟版）。
 class _Candidate {
   _Candidate(this.entry, this.p, this.b, this.skills);
 
@@ -669,13 +639,11 @@ class _Candidate {
   final double b;
   final List<String> skills;
 
-  /// 离目标答对率越近分越高，非选择题加一点（和网关 adaptive.score 一样）。
   double get score =>
       -(p - EloModel.target).abs() +
       (entry.type == ProblemType.choice ? 0 : 0.05);
 }
 
-/// 一次推题请求里的学情视图（模拟版：没有前置关系，只看掌握度）。
 class _View {
   _View(this.query, this._generated)
     : _mastery = {for (final m in query.mastery) m.kpId: m};
@@ -700,7 +668,6 @@ class _View {
 
   int percent(String kp) => (mastery(kp) * 100).round();
 
-  /// 当前年级和更低年级、并且有题的知识点（按教材顺序）。别的科目只看按需出好的题（按出题的先后）。
   List<String> eligibleKps(List<MockEntry> bank) {
     if (query.subject != Subject.math) {
       return {

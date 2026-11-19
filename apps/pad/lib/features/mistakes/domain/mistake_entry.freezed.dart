@@ -16,16 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$MistakeEntry {
 
- String get id; Problem get problem; MistakeSource get source; String? get sessionId; List<String> get knowledgePointIds; ErrorCause? get errorCause;/// 讲题时 AI 按答错推断的具体误解（一句话，展示时带"AI 生成"标识）：学生在答案核验过的地方答错、
-/// 命中误解库的那条，是 AI 的判断，不是审定的确认。
-/// 只作参考：错因以 [errorCause]（学生选的优先）为准，这句话不改它。
- String? get diagnosis;/// 这条误解落在哪个细分知识点上（[SessionOutcome.focusSkill]）：讲题后 7 天内、还没掌握时，
-/// 「为你推荐」会多一组专门练它的题（docs/product/features/practice.md「针对上次的误解」）。
- String? get focusSkill;/// 讲完时 AI 写的那段收尾的话（[SessionOutcome.recap]，两三句，展示时带"AI 生成"标识）。
-/// 常写着原题答案：错题详情揭开答案以后才显示，复习里不显示。
- String? get tutorRecap;/// 讲题结束后才有的最终答案与方法要点，复习时用来对照。
- String? get finalAnswer; List<String> get methodPoints;/// 学生自己的解析补充，不覆盖参考答案、原方法或 AI 诊断。
- String? get explanationNote; List<String> get explanationImagePaths; DateTime get createdAt; DateTime? get masteredAt; ReviewState get review;
+ String get id; Problem get problem; MistakeSource get source; String? get sessionId; List<String> get knowledgePointIds; ErrorCause? get errorCause; String? get diagnosis; String? get focusSkill; String? get tutorRecap; String? get finalAnswer; List<String> get methodPoints; String? get explanationNote; List<String> get explanationImagePaths; DateTime get createdAt; DateTime? get masteredAt; ReviewState get review;
 /// Create a copy of MistakeEntry
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -272,17 +263,9 @@ class _MistakeEntry extends MistakeEntry {
 }
 
 @override final  ErrorCause? errorCause;
-/// 讲题时 AI 按答错推断的具体误解（一句话，展示时带"AI 生成"标识）：学生在答案核验过的地方答错、
-/// 命中误解库的那条，是 AI 的判断，不是审定的确认。
-/// 只作参考：错因以 [errorCause]（学生选的优先）为准，这句话不改它。
 @override final  String? diagnosis;
-/// 这条误解落在哪个细分知识点上（[SessionOutcome.focusSkill]）：讲题后 7 天内、还没掌握时，
-/// 「为你推荐」会多一组专门练它的题（docs/product/features/practice.md「针对上次的误解」）。
 @override final  String? focusSkill;
-/// 讲完时 AI 写的那段收尾的话（[SessionOutcome.recap]，两三句，展示时带"AI 生成"标识）。
-/// 常写着原题答案：错题详情揭开答案以后才显示，复习里不显示。
 @override final  String? tutorRecap;
-/// 讲题结束后才有的最终答案与方法要点，复习时用来对照。
 @override final  String? finalAnswer;
  final  List<String> _methodPoints;
 @override@JsonKey() List<String> get methodPoints {
@@ -291,7 +274,6 @@ class _MistakeEntry extends MistakeEntry {
   return EqualUnmodifiableListView(_methodPoints);
 }
 
-/// 学生自己的解析补充，不覆盖参考答案、原方法或 AI 诊断。
 @override final  String? explanationNote;
  final  List<String> _explanationImagePaths;
 @override@JsonKey() List<String> get explanationImagePaths {

@@ -1,4 +1,3 @@
-/// 讲题功能的公开接口。其他功能只能通过这个文件使用讲题模块。
 library;
 
 export 'data/tutor_providers.dart'
@@ -12,7 +11,6 @@ export 'domain/tutor_protocol.dart'
     show SessionOutcome, TutorPhase, TutorProgress;
 export 'domain/tutor_repositories.dart' show TutorSessionRepository;
 export 'domain/tutor_session.dart' show TutorSession, TutorInitialAttempt;
-// 拍题讲题页（capture）和讲题页共用的组件：对话区、输入区 / 结束卡、步骤条、草稿纸、提示音
 export 'presentation/session_scratch.dart' show SessionScratch;
 export 'presentation/tutor_controller.dart'
     show TutorViewState, tutorControllerProvider;

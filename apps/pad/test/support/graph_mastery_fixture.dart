@@ -1,4 +1,3 @@
-// 人工构造的六状态视觉夹具；不是学生数据，不经作答流程写入生产库。
 import 'package:aiclass_pad/core/utils/clock.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/features/review/review.dart';

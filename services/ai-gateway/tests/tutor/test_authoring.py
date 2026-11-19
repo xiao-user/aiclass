@@ -25,9 +25,6 @@ def lesson(data=SHIRT_PLAN, problem=SHIRT) -> TutorScript:
     return plan_to_script(LessonPlan.model_validate(data), Problem.model_validate(problem))
 
 
-# ---------------------------------------------------------------- 最终核对由程序生成
-
-
 def test_choice_problem_final_check_is_the_problem_itself_with_its_own_options():
     script = lesson(ABS_PLAN, ABS)
     [final] = script.finals
@@ -37,9 +34,7 @@ def test_choice_problem_final_check_is_the_problem_itself_with_its_own_options()
         (o["key"], o["text"]) for o in ABS["options"]
     ]
     assert final.accept == ChoiceAnswer(frozenset({"b"}))
-    # 问法是程序的一句话，不是模型写的、不带答案
     assert final.ask == [{"type": "question", "markdown": "回到原题：选出正确的选项。"}]
-    # 错误选项指向误解库，答出它时看到误解的反馈
     wrong = final.mistake_for(ChoiceInput(key="a"))
     assert wrong.misconception == "m1" and "-5" in wrong.feedback
     assert final.mistake_for(ChoiceInput(key="c")).misconception == "m2"
@@ -59,7 +54,7 @@ def test_number_answer_final_check_is_a_number_input_with_its_unit():
     assert final.accept.matches(NumberInput(value="160元"))
     assert final.mistake_for(NumberInput(value="102.4")).misconception == "m1"
     assert script.summary.final_values == ("160",)
-    assert script.summary.suggested_error_cause == "method"  # 第一条误解的类别
+    assert script.summary.suggested_error_cause == "method"
 
 
 def test_expression_answer_is_checked_as_an_expression():
@@ -115,9 +110,6 @@ def test_final_answers_the_program_cannot_judge_fail_validation(answer):
         LessonPlan.model_validate(plan(answers=[answer]))
 
 
-# ---------------------------------------------------------------- 教学检查点
-
-
 def test_teaching_checkpoints_keep_their_order_hints_and_misconception_links():
     script = lesson()
     p1, p2 = script.teaching
@@ -142,12 +134,10 @@ def test_a_checkpoint_whose_question_gives_away_its_answer_is_not_used():
     leaks = find_leaks(LessonPlan.model_validate(data), Problem.model_validate(SHIRT))
     assert [leak.step for leak in leaks] == [3]
     script = lesson(data)
-    assert [s.id for s in script.teaching] == ["p1", "p2"]  # 泄漏的那一问不用，其余照编号
+    assert [s.id for s in script.teaching] == ["p1", "p2"]
 
 
 def test_a_checkpoint_that_is_the_original_question_in_disguise_is_not_used():
-    # 真实备课写过：“四个数的绝对值分别是 5、1/2、1、√2，其中最小的是哪个？”——答案就是原题答案，
-    # 学生答完它还要在最终核对里再答一遍
     data = copy.deepcopy(ABS_PLAN)
     data["steps"].append(
         {
@@ -200,7 +190,6 @@ def test_choice_variant_has_its_own_options_once_and_a_stable_identity():
 
 
 def test_variant_choice_answer_must_be_one_of_its_options():
-    # 程序要能判对错：正确选项不在选项里，和备课的每一步一样退回让模型改
     data = plan(
         variant={
             "answer": {"kind": "choice", "value": "c"},
@@ -215,7 +204,6 @@ def test_variant_choice_answer_must_be_one_of_its_options():
 
 
 def test_variant_options_only_belong_to_a_choice_variant():
-    # 填数的同类题没有选项：模型顺手写了 options 也不会变成题目卡上的选项列表
     data = plan(
         variant={
             "answer": {"kind": "number", "value": "7"},
@@ -235,9 +223,6 @@ def test_lesson_round_trips_through_its_checkpoint_json():
     again = TutorScript.from_json(script.to_json())
     assert again.to_json() == script.to_json()
     assert again.finals[0].mistake_for(ChoiceInput(key="a")).misconception == "m1"
-
-
-# ---------------------------------------------------------------- 给模型看的东西
 
 
 def test_the_planner_writes_the_answer_before_the_teaching():

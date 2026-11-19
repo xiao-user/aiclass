@@ -18,7 +18,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers.dart';
 import '../../support/app_harness.dart';
 
-/// 网关今天出够了：按需出题一律回 `unavailable` / `cap`。
 class _CapRepository extends MockPracticeRepository {
   _CapRepository() : super(latency: Duration.zero);
 
@@ -34,7 +33,6 @@ class _CapRepository extends MockPracticeRepository {
   }
 }
 
-/// 一直在出：已经出好一道，照着请求里的错题出（`focus`），记下每次的出题请求。
 class _FocusRepository extends MockPracticeRepository {
   _FocusRepository() : super(latency: Duration.zero);
 
@@ -51,8 +49,6 @@ class _FocusRepository extends MockPracticeRepository {
   }
 }
 
-/// 切科目、别的科目的「按章节」和章页面、「正在出题」、图谱跟着科目走（docs/product/features/subjects.md
-/// 验收标准 1～3、5、6、8、9）。离线演示用模拟服务：第一次问开始出，下一次问出好。
 void main() {
   Future<AppHarness> start(
     WidgetTester tester, {
@@ -63,7 +59,6 @@ void main() {
     await h.start(
       grade: grade,
       overrides: [
-        // 十一月：上学期
         clockProvider.overrideWithValue(FakeClock(DateTime(2026, 11, 14, 9))),
         ...overrides,
       ],
@@ -71,7 +66,6 @@ void main() {
     return h;
   }
 
-  /// 点科目胶囊，选一科。
   Future<void> pickSubject(AppHarness h, String label) async {
     final trigger = find.byKey(const ValueKey('subject-select'));
     await h.tester.ensureVisible(trigger);
@@ -99,7 +93,6 @@ void main() {
     await h.settle(12);
     expect(h.container.read(practiceSubjectProvider), Subject.chinese);
 
-    // 为你推荐：语文还没有题，主推块是从当前这一章开始
     expect(find.text('从「春、济南的冬天等」开始'), findsOneWidget);
 
     await tester.tap(find.text('按章节'));
@@ -108,7 +101,6 @@ void main() {
     expect(find.text('有理数'), findsNothing);
     expect(find.text('按教材目录'), findsNothing);
 
-    // 切回数学：数学的章和按教材目录都回来
     await pickSubject(h, '数学');
     expect(find.text('有理数'), findsOneWidget);
     expect(find.text('按教材目录'), findsOneWidget);
@@ -121,7 +113,6 @@ void main() {
     await h.settle(16);
     expect(find.text('这一章的目录'), findsOneWidget);
     expect(find.text('这一章的全部题目'), findsNothing);
-    // 只显示的栏目没有练习入口
     expect(find.text('热爱写作，学会观察'), findsOneWidget);
     expect(
       find.descendant(
@@ -138,13 +129,9 @@ void main() {
     await tester.tap(find.text('济南的冬天'));
     await h.settle(20);
     expect(find.byType(PracticeGeneratingPage), findsOneWidget);
-    // 和讲题前的过程页同一套样子：有颜色的背景、悬浮的返回，右边是这次出题的卡片
     expect(find.byType(AiProcessPage), findsOneWidget);
     expect(find.byType(ThinkingBackground), findsOneWidget);
-    expect(
-      find.text('AI 正在为「济南的冬天」出题', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.text('AI 正在为「济南的冬天」出题', findRichText: true), findsOneWidget);
     expect(find.text('正在出第 1 道', findRichText: true), findsOneWidget);
     expect(find.text('七上 第一单元'), findsOneWidget);
     expect(
@@ -155,7 +142,6 @@ void main() {
       findsOneWidget,
     );
 
-    // 3 秒后再问一次：模拟服务出好了，直接开始一组
     await tester.pump(PracticeGeneratingPage.pollEvery);
     await h.settle(16);
     expect(find.byType(PracticeGeneratingPage), findsNothing);
@@ -183,11 +169,10 @@ void main() {
       at: at.add(Duration(minutes: minute)),
     );
     const stem = '《济南的冬天》开头拿济南和北平、伦敦作比较，是为了突出什么？';
-    // 写库要在真的异步里做：假时钟里等不到数据库的结果
     await tester.runAsync(() async {
       final service = await h.container.read(learningServiceProvider.future);
       await service.record(wrong('ai-jinan-1', 'cn7a-1', 1));
-      await service.record(wrong('m-1', 'm7a-rational', 2)); // 数学的错题不带
+      await service.record(wrong('m-1', 'm7a-rational', 2));
       await h.container
           .read(mistakeRepositoryProvider)
           .save(

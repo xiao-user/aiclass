@@ -1,5 +1,3 @@
-// 大屏端的界面文字都放这里（多语言以后再说；先保证不散落在组件里）。
-
 export const strings = {
   appName: 'AIClass 课堂大屏',
   close: '关闭',
@@ -14,7 +12,6 @@ export const strings = {
   titlePlaceholder: '这节课的名字（可不填）',
   roster: '名册',
   rosterEdit: '导入名册',
-  rosterHint: '每行"座号 姓名"，从表格里复制过来就行',
   classNamePlaceholder: '班级（如 初二（3）班）',
   rosterEmpty: '还没有名册',
   rosterCount: (n: number) => `${n} 人`,
@@ -32,10 +29,10 @@ export const strings = {
   stuck: '卡住了',
   submitted: '已交',
 
-  checkClass: '检查全班',
   practiceSet: '随堂练',
   sourceLive: '现场出题',
   sourceScreen: '截屏题',
+  captureAdd: '截图添加',
   capture: '截屏',
   recapture: '重截',
   stem: '题目',

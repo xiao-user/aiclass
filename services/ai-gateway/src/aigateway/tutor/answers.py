@@ -177,7 +177,6 @@ def _numeric_attempt(raw: str) -> tuple[bool, float | None]:
     if not text or len(text) > 200:
         return False, None
     parts = text.split("=")
-    # A variable label may precede a numeric result, but every calculation must agree.
     if len(parts) > 1 and re.fullmatch(r"[a-z]", parts[0]):
         parts = parts[1:]
     if len(parts) > 8:
@@ -186,7 +185,7 @@ def _numeric_attempt(raw: str) -> tuple[bool, float | None]:
     if not values or any(value is None for value in values):
         return False, None
     if any(not math.isclose(value, values[-1], rel_tol=1e-9, abs_tol=1e-9) for value in values):
-        return True, None  # Parsed, contradictory calculation: a real wrong answer.
+        return True, None
     return True, values[-1]
 
 
@@ -199,11 +198,11 @@ def normalize_answer(raw: str) -> str:
     out: list[str] = []
     for ch in raw.strip():
         code = ord(ch)
-        if 0xFF01 <= code <= 0xFF5E:  # 全角 ASCII 转半角
+        if 0xFF01 <= code <= 0xFF5E:
             out.append(chr(code - 0xFEE0))
-        elif code in (0x2212, 0x2014):  # − —
+        elif code in (0x2212, 0x2014):
             out.append("-")
-        elif code == 0x3002:  # 。
+        elif code == 0x3002:
             out.append(".")
         elif code not in (0x20, 0x3000):
             out.append(ch)

@@ -8,7 +8,6 @@ import '../tokens.dart';
 import 'app_button.dart';
 import 'app_dialog_frame.dart';
 
-/// 路由弹窗把自己的进入 / 退出动画传给里面的 [AppDialogPanel]。
 class _DialogRouteScope extends InheritedWidget {
   const _DialogRouteScope({required this.animation, required super.child});
 
@@ -22,13 +21,6 @@ class _DialogRouteScope extends InheritedWidget {
   bool updateShouldNotify(_DialogRouteScope old) => animation != old.animation;
 }
 
-/// 弹窗的视觉：标题、可选图标、说明、内容、按钮行。
-///
-/// 路由弹窗用 [AppDialog]（经 [showAppDialog] 弹出）；不是路由的浮层
-/// （如护眼提醒盖在整个 App 上）直接用这个，外观完全一致。
-///
-/// 进入时淡入并轻微放大（96% → 100%），[AppMotion.normal] + [AppMotion.enter]；
-/// 路由弹窗跟着路由的动画走，独立使用时自己播一次入场动画。
 class AppDialogPanel extends StatelessWidget {
   const AppDialogPanel({
     super.key,
@@ -46,19 +38,15 @@ class AppDialogPanel extends StatelessWidget {
 
   final String title;
 
-  /// 说明文字。需要更复杂的内容时用 [content]。
   final String? message;
   final Widget? content;
 
-  /// 顶部装饰槽内的语气图标，标题独立居中。
   final IconData? icon;
   final AppTone tone;
 
-  /// 从左到右排列，最后一个是最重要的动作。
   final List<Widget> actions;
   final double maxWidth;
 
-  /// 进入 / 退出动画。路由弹窗由 [AppDialog] 传入；为空时独立播一次入场动画。
   final Animation<double>? animation;
   final Widget? header;
   final Widget? illustration;
@@ -137,12 +125,6 @@ class AppDialogPanel extends StatelessWidget {
   }
 }
 
-/// 正文 + 按钮行。高度够时按钮固定在底部、只有正文滚动；不够时（极矮窗口、
-/// 字号放大、iPad 横屏弹出软键盘）正文和按钮一起滚动。
-///
-/// 两种排法的树形状不同。正文挂同一个 [GlobalKey]，换排法时整块搬过去而不是重建：
-/// 否则点输入框后键盘一升起、可用高度变小就换排法，输入框被重建、丢了焦点，
-/// 键盘随即收回（2026-11-15 网关地址弹窗）。
 class _DialogBody extends StatefulWidget {
   const _DialogBody({required this.readings, required this.actions});
 
@@ -196,7 +178,6 @@ class _DialogBodyState extends State<_DialogBody> {
   }
 }
 
-/// 不是路由的弹窗：自己带一个入场动画（路由弹窗用路由的）。
 class _Entrance extends StatefulWidget {
   const _Entrance({required this.builder});
 
@@ -231,7 +212,6 @@ class _EntranceState extends State<_Entrance>
   Widget build(BuildContext context) => widget.builder(context, _controller);
 }
 
-/// 路由弹窗。用 [showAppDialog] 弹出，不要直接 `showDialog` / `showFDialog`。
 class AppDialog extends StatelessWidget {
   const AppDialog({
     super.key,
@@ -272,18 +252,15 @@ class AppDialog extends StatelessWidget {
   }
 }
 
-/// 弹出弹窗：统一的遮罩（来自主题）、进入 / 退出动画，并尊重"减少动态效果"。
 Future<T?> showAppDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
   Color? barrierColor,
 }) {
-  // 原生画布上的确认用真实颜色遮罩，避免 BackdropFilter 的合成范围受平台视图影响。
   if (barrierColor != null) {
     return showGeneralDialog<T>(
       context: context,
-      // showGeneralDialog 默认挂根导航器，遮罩覆盖整个窗口。
       barrierDismissible: barrierDismissible,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: barrierColor,
@@ -299,7 +276,6 @@ Future<T?> showAppDialog<T>({
   }
   return showFDialog<T>(
     context: context,
-    // 和原来一样盖在整个 App 上（包括侧边导航栏），而不是只盖在当前分支的页面里
     useRootNavigator: true,
     barrierDismissible: barrierDismissible,
     builder: (context, style, animation) => _DialogRouteScope(
@@ -309,11 +285,6 @@ Future<T?> showAppDialog<T>({
   );
 }
 
-/// 确认 / 取消一件事。点遮罩或取消都返回 false。
-///
-/// [destructive] 用于不可恢复的操作：确认按钮是红色实心，取消使用现有描边按钮。
-/// 需要自己安排按钮（例如"继续 / 结束"这种没有明确取消含义的选择）时，
-/// 改用 [showAppDialog] + [AppDialog]。
 Future<bool> showAppConfirm({
   required BuildContext context,
   required String title,
@@ -353,9 +324,6 @@ Future<bool> showAppConfirm({
   return result ?? false;
 }
 
-/// 底部面板（草稿纸等）：顶部大圆角、统一遮罩，可以向下拖动关闭。
-///
-/// [isScrollControlled] 为 true 时面板可以占满整个高度，否则最多占 9/16。
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -376,7 +344,6 @@ Future<T?> showAppSheet<T>({
   );
 }
 
-/// 底部面板的底：顶部大圆角、比页面亮一档的底色（深色下越高越亮）。
 class AppSheetSurface extends StatelessWidget {
   const AppSheetSurface({
     super.key,

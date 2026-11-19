@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'design_harness.dart';
 
-/// 子树里所有渲染框的最右边（相对于 [root]）。比容器宽，就是内容冲出去了。
 double _rightmost(RenderBox root) {
   var right = 0.0;
   void visit(RenderObject o) {
@@ -27,7 +26,6 @@ void main() {
         MathText.compatible(r'\overparen{AC}=\overparen{C B}'),
         r'\widehat{AC}=\widehat{C B}',
       );
-      // 只换命令本身，别的照旧；不认识的命令名里碰巧带这几个字也不动
       expect(
         MathText.compatible(r'\angle A=\frac{1}{2}'),
         r'\angle A=\frac{1}{2}',
@@ -37,7 +35,7 @@ void main() {
         Math.tex(MathText.compatible(r'\overparen{AB}')).parseError,
         isNull,
       );
-      expect(Math.tex(r'\overparen{AB}').parseError, isNotNull); // 不换就解析失败
+      expect(Math.tex(r'\overparen{AB}').parseError, isNotNull);
     });
 
     test(r'最外层的逗号、分号后面可以断行，括号、\left…\right、花括号里面不行', () {
@@ -88,7 +86,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(_rightmost(box), lessThanOrEqualTo(300.5));
-      expect(box.size.height, greaterThan(40)); // 换成了几行
+      expect(box.size.height, greaterThan(40));
     });
 
     testWidgets('一整块放不下的公式整体缩小，而不是溢出', (tester) async {
@@ -109,9 +107,7 @@ void main() {
     });
 
     testWidgets('字号放大 130%：公式只放大一次，和旁边的文字一样大', (tester) async {
-      // Flutter 会按系统字号放大嵌在文字里的组件；公式组件如果再放大一次，会比文字大 1.3 倍
       Future<double> lineHeight(double scale) async {
-        // 分式比一行文字高，整段的高度由公式决定
         await pump(tester, r'$\frac{3}{4}+x$', width: 400, scale: scale);
         return tester.getSize(find.byType(RichText).first).height;
       }

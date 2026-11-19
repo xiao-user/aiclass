@@ -38,7 +38,6 @@ def reviewed_script():
     script = plan_to_script(
         LessonPlan.model_validate(addition_plan()), Problem.model_validate(SHIRT)
     )
-    # 测试专用审定材料：原题与探针分别核对；不是模型自己声明目标。
     return replace(
         script,
         steps=[replace(s, diagnosis_targets=("m1",)) if not s.final else s for s in script.steps],
@@ -274,7 +273,6 @@ def test_repair_keeps_confirmation_lineage_and_loses_certainty_if_it_is_evicted(
         turn=2,
     )
     assert repaired["confirmation_ids"] == ["e1"]
-    # 即使历史 note 被有界裁剪，也不能只凭后来的正确答案声称曾确认过错误。
     assert current([repaired], [correct])[0]["status"] == "suspected"
     assert description(script, [repaired], [correct]) is None
 
@@ -326,7 +324,7 @@ def test_historical_counterevidence_survives_omission_and_history_clipping(
     )
     resolved, reason = admit(change, evidence=items, script=script, history=[confirmed], turn=3)
     assert reason == "accepted"
-    history = [resolved]  # 原确认已裁剪；最新记录仍须保留时序依据。
+    history = [resolved]
     if via_suspected:
         suspect, reason = admit(
             update("suspected"), evidence=items, script=script, history=history, turn=4
@@ -335,7 +333,6 @@ def test_historical_counterevidence_survives_omission_and_history_clipping(
         history = [suspect]
     rejected, reason = admit(update(), evidence=items, script=script, history=history, turn=5)
     assert rejected is None and reason == "newer_error_signal_required"
-    # 新的同目标客观错误是复发；保留历史纠正依据，不能一刀切禁止重新确认。
     fresh = evidence("e3", turn=5)
     accepted, reason = admit(
         update(support_ids=["e3"]),
@@ -390,7 +387,6 @@ def test_missing_historical_counter_cannot_be_silently_forgotten():
         turn=3,
     )
     assert accepted is None and reason == "historical_evidence_unavailable"
-    # 即便已确认后才丢失历史反证，投影也必须降级；不修改已保存的记录。
     accepted, _ = admit(
         update(support_ids=["e3"]),
         evidence=[wrong, correct, fresh],
@@ -455,7 +451,6 @@ def test_result_attribution_uses_objective_wrong_answers_when_nothing_is_confirm
     assert description(script, [], [model_read, unverified, draft]) is None
     first_m2 = evidence("e1", misconception="m2")
     then_m1 = evidence("e2", misconception="m1")
-    # 一样多取先出现的
     assert description(script, [], [first_m2, then_m1]) == "以为八折是便宜了 80%"
     again_m1 = evidence("e3", misconception="m1")
     assert description(script, [], [first_m2, then_m1, again_m1]) == "把加法当成减法"
@@ -467,6 +462,5 @@ def test_result_attribution_uses_objective_wrong_answers_when_nothing_is_confirm
         turn=1,
     )
     assert reason == "accepted"
-    # 模型怀疑别的误解不改变结果归因；归因也不会把内部状态变成确认
     assert description(script, [suspected], [then_m1, again_m1]) == "把加法当成减法"
     assert current([suspected], [first_m2])[0]["status"] == "suspected"

@@ -58,7 +58,6 @@ void main() {
       );
       expect(after.isEmpty, isFalse);
       expect(after.hasEvidence('C'), isTrue);
-      // 八年级学生做八年级的点：先验 -0.4，掌握度 ≈ 40%；答对之后更高
       expect(after.masteryOf('C')!, greaterThan(0.4));
       expect(after.evidenceOf('C'), 1);
     });
@@ -90,7 +89,6 @@ void main() {
         answer(['不存在', 'C'], PracticeOutcome.independent),
       );
       expect(snap.mastery.keys, ['C']);
-      // 图谱里只剩一个点，拿全部份额
       expect(snap.evidenceOf('C'), 1);
     });
 
@@ -107,7 +105,6 @@ void main() {
         answer(['C'], PracticeOutcome.wrong, problemId: 'same'),
       );
       final first = (await service.snapshot()).masteryOf('C')!;
-      // 随后让 AI 带着讲一遍（独立答对）：不再重复计入
       now = now.add(const Duration(hours: 1));
       final snap = await service.record(
         answer(['C'], PracticeOutcome.independent, problemId: 'same'),
@@ -190,7 +187,6 @@ void main() {
       );
       await at(7, answer(['cn7a-1'], PracticeOutcome.wrong, problemId: 'new'));
 
-      // 后来做对了的不算；让 AI 带着做完的算；跳过不改变"还没做对"
       expect(await mixed.wrongProblemIds(), ['new', 'led', 'math', 'old']);
       expect(await mixed.wrongProblemIds(subject: Subject.chinese), [
         'new',
@@ -291,7 +287,6 @@ void main() {
       return snap;
     }
 
-    /// 连续独立答对难题，直到这个知识点达到"有把握"。
     Future<LearningSnapshot> makeSolid(String kp) async {
       var snap = await service.snapshot();
       for (var i = 0; i < 20 && snap.mastery[kp]?.review == null; i++) {
@@ -308,7 +303,6 @@ void main() {
       final snap = await service.snapshot();
       expect(snap.statusOf('C'), KpStatus.notStarted);
       expect(snap.masteryOf('C'), isNull);
-      // 八年级学生：七年级的点大概会，九年级的点没学
       expect(snap.estimateOf('A'), greaterThan(0.6));
       expect(snap.estimateOf('E'), lessThan(0.25));
     });
@@ -427,7 +421,7 @@ void main() {
         (['D'], PracticeOutcome.wrong),
       ]);
       final changes = after.changesSince(before, ['C', 'D', 'C', 'G']);
-      expect(changes.map((c) => c.kpId), ['C', 'D']); // 去重，没证据的 G 不列
+      expect(changes.map((c) => c.kpId), ['C', 'D']);
       final c = changes.first;
       expect(c.isNew, isTrue);
       expect(c.delta, 0);
@@ -556,7 +550,6 @@ void main() {
         itemB: 0.3,
         at: now.subtract(const Duration(hours: 2)),
       );
-      // 同一道题 24 小时内第二次：证据不生效，也不进细则学情
       final again = skillAnswer(
         'p-1',
         PracticeOutcome.wrong,
@@ -586,13 +579,11 @@ void main() {
         expect(states[skill]!.n, expected[skill]!.n);
         expect(states[skill]!.recent, expected[skill]!.recent);
       }
-      // 第一次独立做对往上走；第二次用了提示再做对，按没做对算
       expect(states['C.s1']!.recent.map((o) => o.correct), [true, false]);
       expect(states['C.s1']!.recent.first.days, closeTo(2 / 24, 1e-9));
     });
 
     test('没练过的细则从它所在章的年级先验起步', () {
-      // 八年级学生：七年级的章 0.8、八年级的 -0.4、九年级的 -1.6；不认识的章按本年级
       expect(service.skillPrior('B.x'), 0.8);
       expect(service.skillPrior('C.x'), -0.4);
       expect(service.skillPrior('E.x'), -1.6);

@@ -53,7 +53,6 @@ class ExecutionScope:
             self.reject(DeadlineExceeded("run deadline exceeded"))
 
     def reject(self, error: RuntimePolicyError) -> None:
-        # 致命错误记在范围上，Agent 吞掉异常也没用；预算只拒绝这一次
         if not isinstance(error, BudgetExceeded):
             self.failure = error
         raise error

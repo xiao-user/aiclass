@@ -14,12 +14,6 @@ import 'app_board.dart';
 import 'math_text.dart';
 import 'rich_text_parser.dart';
 
-/// 带马克笔标注的文字（板书讲解的题目协同标注，explain.md「题目协同标注」）。
-///
-/// 和 [MathText] 一样排文字和行内公式；[marks] 是原文 [source] 里要标的范围（UTF-16 下标），
-/// 在那几个字下面画马克笔底（提示语气的马克笔黄，不新增令牌）。新出现的标注从左往右划过去
-/// （`AppMotion.slow`），去掉的淡出（`AppMotion.fast`）；范围碰到公式就整个公式一起亮。
-/// 标注只重画、不重排，也不重建公式。"减少动态效果"时直接出现、直接消失。读屏照常读文字。
 class AppMarkedText extends StatefulWidget {
   const AppMarkedText(
     this.source, {
@@ -36,7 +30,6 @@ class AppMarkedText extends StatefulWidget {
   State<AppMarkedText> createState() => _AppMarkedTextState();
 }
 
-/// 一处要画的标注：排好的段落里的范围，划到多少（0～1），多不透明（0～1）。
 @immutable
 class PaintedTextMark {
   const PaintedTextMark(this.start, this.end, this.progress, this.opacity);
@@ -52,15 +45,12 @@ class _AppMarkedTextState extends State<AppMarkedText>
   late final Ticker _ticker = createTicker(_tick);
   final _painted = ValueNotifier<List<PaintedTextMark>>(const []);
 
-  /// 早就出现了的标注（划完了）记成这个时刻。
   static const _settled = Duration(days: -1);
 
-  /// 每个标注什么时候出现的（时钟读数）；正在淡出的什么时候开始淡。
   final _since = <TextRange, Duration>{};
   final _leaving = <TextRange, Duration>{};
   Duration _now = Duration.zero;
 
-  // 排版缓存：原文、字体变了才重算
   String? _laidSource;
   TextStyle? _laidStyle;
   InlineSpan _span = const TextSpan();
@@ -71,7 +61,7 @@ class _AppMarkedTextState extends State<AppMarkedText>
   void initState() {
     super.initState();
     for (final mark in widget.marks) {
-      _since[mark] = _settled; // 一开始就在的：不重播
+      _since[mark] = _settled;
     }
   }
 
@@ -150,7 +140,6 @@ class _AppMarkedTextState extends State<AppMarkedText>
     _painted.value = out;
   }
 
-  /// 原文范围 → 排好的段落里的范围；落在公式里的字都算整个公式。范围里一个排出来的字都没有就是 null。
   (int, int)? _paragraphRange(TextRange mark) {
     int? start;
     int? end;
@@ -174,9 +163,7 @@ class _AppMarkedTextState extends State<AppMarkedText>
     var offset = 0;
     for (final segment in parseRichText(source, withOffsets: true)) {
       final span = MathText.segmentSpan(segment, base);
-      final length = span
-          .toPlainText(includeSemanticsLabels: false)
-          .length;
+      final length = span.toPlainText(includeSemanticsLabels: false).length;
       switch (segment) {
         case TextSegment(:final sourceIndex?):
           for (var k = 0; k < sourceIndex.length; k++) {
@@ -220,7 +207,6 @@ class _AppMarkedTextState extends State<AppMarkedText>
   }
 }
 
-/// 在子组件（[RichText] 排好的段落）的字形框下面画标注；标注变了只重画。
 class _MarkedParagraph extends SingleChildRenderObjectWidget {
   const _MarkedParagraph({
     required this.painted,
@@ -248,7 +234,6 @@ class RenderMarkedParagraph extends RenderProxyBox {
   ValueListenable<List<PaintedTextMark>> _painted;
   Color _color;
 
-  /// 最近一次画出来的标注框（本组件坐标），测试用。
   @visibleForTesting
   List<Rect> paintedRects = const [];
 

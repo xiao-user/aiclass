@@ -24,7 +24,7 @@ MAX_BEATS = 24
 MAX_CARDS = 6
 MAX_LINES_PER_CARD = 12
 MAX_ACTS = 4
-MAX_SAY = 90  # 指令里要求 50 个字以内；超过这个长度的一拍一眼读不完，丢掉
+MAX_SAY = 90
 MAX_CONTENT = 120
 MAX_TITLE = 20
 MAX_ID = 24
@@ -33,10 +33,8 @@ CARD_KINDS = ("given", "method", "step", "result")
 LINE_KINDS = ("text", "formula")
 MARKS = ("highlight", "underline", "circle")
 
-# 话里出现这些词的结论句，不论板上有没有结论卡都要和核验过的答案对一对
 _STRONG_CONCLUSION = re.compile(r"答案|最终|故选|综上")
 _MATH_SPAN = re.compile(r"\$\$(.+?)\$\$|\$(.+?)\$", re.DOTALL)
-# 不是“等于”的关系：整条不判
 _NOT_EQUALITY = re.compile(r"\\approx|≈|\\neq?\b|≠|<|>|\\leq?\b|\\geq?\b|≤|≥")
 _DECIMAL_LITERAL = re.compile(r"-?\d+\.(\d+)")
 
@@ -62,7 +60,7 @@ class Admission:
     """一拍的处理结果。beat 是可以下发的内容（没有 id，下发时再编号）；整拍被丢时为 None。"""
 
     beat: dict[str, Any] | None
-    notes: tuple[str, ...] = ()  # 丢整拍的原因，或丢掉了哪些动作；写进追踪和日志
+    notes: tuple[str, ...] = ()
 
 
 @dataclass
@@ -70,14 +68,14 @@ class Board:
     """已经上板的内容。每一拍先 `admit()`，通过了才算数。"""
 
     verified: Verified = field(default_factory=Verified)
-    blocked: Callable[[str], bool] = _never_blocked  # 内容审核：True 表示不能出现
-    quotes: ProblemQuotes | None = None  # 题目的原话：`mark` 在这里找；没有题目就不收 `mark`
+    blocked: Callable[[str], bool] = _never_blocked
+    quotes: ProblemQuotes | None = None
     cards: list[str] = field(default_factory=list)
-    lines: dict[str, int] = field(default_factory=dict)  # 行编号 → 所在卡片的序号
+    lines: dict[str, int] = field(default_factory=dict)
     lines_in_card: list[int] = field(default_factory=list)
     beats: int = 0
     in_result: bool = False
-    confirmed: bool = False  # 已经有一拍的结论和核验答案对上了
+    confirmed: bool = False
 
     @property
     def full(self) -> bool:
@@ -100,14 +98,11 @@ class Board:
         problem = self._problem(say, draft)
         if problem is not None:
             return Admission(None, (problem,))
-        # 通过了：把草稿并进板
         draft.commit()
         self.beats += 1
         if draft.confirmed:
             self.confirmed = True
         return Admission({"say": say, "acts": draft.acts}, tuple(draft.notes))
-
-    # ------------------------------------------------------------ 整拍的检查
 
     def _problem(self, say: str, draft: _Draft) -> str | None:
         texts = [say, *draft.texts]
@@ -119,7 +114,6 @@ class Board:
                 return f"self-correction: {found}"
         sentences = _sentences(say)
         if sentences and sentences[-1].rstrip().endswith(("?", "？")):
-            # 末尾悬着的问句：这里学生不作答，问了没人答。“为什么？因为……”这样自问自答的不算
             return "question in say"
         for text in texts:
             wrong = equality_problem(text)
@@ -142,7 +136,6 @@ class Board:
                     return f"conclusion conflicts with the answer: {text[:40]}"
                 if verdict == "ok":
                     draft.confirmed = True
-            # 结论卡里不带开头词的话（“标价就是 160 元”）：只拿来确认，不拿来否定
             if (
                 in_result
                 and not draft.confirmed
@@ -162,7 +155,7 @@ class _Draft:
         self.lines_in_card = list(board.lines_in_card)
         self.acts: list[dict[str, Any]] = []
         self.notes: list[str] = []
-        self.texts: list[str] = []  # 这一拍写进板的文字（行的内容、卡片标题），要过话一样的检查
+        self.texts: list[str] = []
         self.opens_result = False
         self.confirmed = False
 
@@ -245,7 +238,6 @@ class _Draft:
             self.notes.append(f"line {line} has no content or is too long")
             return
         if not self.cards:
-            # 模型忘了开卡就写：补一张解题卡，免得这一行没处放
             self.cards.append("auto")
             self.lines_in_card.append(0)
             self.acts.append({"do": "card", "at": at, "card": "auto", "kind": "step"})
@@ -258,9 +250,6 @@ class _Draft:
         self.texts.append(content)
 
 
-# ---------------------------------------------------------------- 数字核对
-
-
 def equality_problem(text: str) -> str | None:
     """文字（或公式）里纯数字的连等式 `80×0.8=64`：每一段必须相等，不等返回那一段，否则 None。
 
@@ -268,7 +257,6 @@ def equality_problem(text: str) -> str | None:
     小数结果按它写的位数容忍四舍五入或截断（`1/3=0.33`、`2/3=0.66`），算式之间必须精确相等。
     """
     spans = [m.group(1) or m.group(2) for m in _MATH_SPAN.finditer(text)]
-    # 公式行本身没有 $：整段当作一个式子；有 $ 的话里只看 $ 里面的
     for span in spans or [text]:
         wrong = _chain_problem(span)
         if wrong is not None:
@@ -312,9 +300,6 @@ def _lone_decimal_places(text: str) -> int | None:
     """这一段本身就是一个小数（0.33）时返回它的小数位数；是算式（80×0.8）就不是。"""
     found = _DECIMAL_LITERAL.fullmatch(text.strip().replace("−", "-"))
     return len(found.group(1)) if found else None
-
-
-# ---------------------------------------------------------------- 小工具
 
 
 def _text(value: Any) -> str:

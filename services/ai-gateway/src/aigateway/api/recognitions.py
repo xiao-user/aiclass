@@ -24,7 +24,6 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
 async def require_stream_enabled(container: ContainerDep) -> None:
-    # 排在限流和预算之前：关掉的接口只答 404，不占用重度限流名额，也不被预算错误盖住
     if not container.settings.recognition_stream:
         raise ApiError(404, "not_found", "recognition streaming is disabled")
 
@@ -69,7 +68,6 @@ async def recognize_stream(
         raise ApiError(413, "invalid_input", "image too large")
     if not data:
         raise ApiError(422, "invalid_input", "empty image")
-    # 必须在 StreamingResponse 发出响应头前完成解码。
     decoded = decode(data)
     return sse_response(
         container.recognition.recognize_stream(

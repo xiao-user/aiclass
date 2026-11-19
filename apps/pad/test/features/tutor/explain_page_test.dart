@@ -61,28 +61,24 @@ BoardAct _write(
 BoardAct _mark(BoardActKind kind, String line, {int at = 0}) =>
     BoardAct(act: kind, line: line, at: at);
 
-/// 第一拍 7 个字（0.7 秒）：开卡、第 2 个字写一行、第 4 个字把它亮起来。
 final _first = _beat('b1', '先看已知条件。', [
   _card('c1', 'given', '已知'),
   _write('l1', '进价 80 元', at: 2),
   _mark(BoardActKind.highlight, 'l1', at: 4),
 ]);
 
-/// 第二拍 5 个字（0.5 秒）：开解题卡、第 3 个字写一个公式、第 4 个字圈起来。
 final _second = _beat('b2', '再列个方程。', [
   _card('c2', 'step', '列式'),
   _write('l2', '0.8x=96', kind: 'formula', at: 3),
   _mark(BoardActKind.circle, 'l2', at: 4),
 ]);
 
-/// 让播放往前走 [milliseconds] 毫秒。一帧最多推进 100 毫秒，所以分小步 pump。
 Future<void> play(WidgetTester tester, int milliseconds) async {
   for (var left = milliseconds; left > 0; left -= 50) {
     await tester.pump(Duration(milliseconds: math.min(50, left)));
   }
 }
 
-/// 白天（不在安静时段）：语音的测试要固定时间，安静时段进来是静音。
 class _At extends Clock {
   const _At(this.time);
   final DateTime time;
@@ -118,7 +114,6 @@ Future<(AppHarness, FakeTutor)> open(
   return (h, fake);
 }
 
-/// 把事件放进最近一条流，让界面收到。
 Future<void> deliver(
   WidgetTester tester,
   FakeTutor fake,
@@ -133,7 +128,6 @@ List<AppBoardLine> boardLines(WidgetTester tester) => tester
     .widgetList<AppBoardLine>(find.byType(AppBoardLine))
     .toList(growable: false);
 
-/// 字幕里已经讲到的那部分（正文色的那段）；字幕区不是一句话（等生成、播完）时是空的。
 String caption(WidgetTester tester) {
   final found = find.byType(AppLessonCaption);
   if (found.evaluate().isEmpty) return '';
@@ -141,12 +135,9 @@ String caption(WidgetTester tester) {
   return line.text.substring(0, line.spokenUpTo);
 }
 
-/// 字幕区显示的整句话（讲到的 + 还没讲到的）。
 String fullCaption(WidgetTester tester) =>
     tester.widget<AppLessonCaption>(find.byType(AppLessonCaption)).text;
 
-/// 图标按钮：按 tooltip 找（`AppIconButton` 的 tooltip 是 forui 的，不是 Material 的 `Tooltip`）。
-/// App 切到后台再回来，要按系统的顺序走：resumed → inactive → hidden → paused，回来反过来。
 void leaveApp(WidgetTester tester) {
   for (final state in [
     AppLifecycleState.inactive,
@@ -182,8 +173,11 @@ Future<void> pauseForControls(WidgetTester tester) async {
   }
 }
 
-/// 字幕区的语速菜单：点当前的语速（[current]），再选 [choice]。
-Future<void> chooseSpeed(WidgetTester tester, String current, String choice) async {
+Future<void> chooseSpeed(
+  WidgetTester tester,
+  String current,
+  String choice,
+) async {
   await tester.tap(find.text(current));
   await tester.pump(const Duration(milliseconds: 300));
   await tester.pump();
@@ -217,33 +211,32 @@ void main() {
     final (h, fake) = await open(tester);
     await deliver(tester, fake, [_started, _first, _second, _done]);
 
-    // 第 0 个字：开卡，还没有行；字幕区已经是整句话，一个字都还没讲到
     expect(find.text('已知'), findsWidgets);
     expect(boardLines(tester), isEmpty);
     expect(caption(tester), '');
     expect(fullCaption(tester), '先看已知条件。');
 
-    await play(tester, 250); // 说到第 2 个字
+    await play(tester, 250);
     expect(caption(tester), '先看');
     expect(boardLines(tester), hasLength(1));
     expect(boardLines(tester).single.content, '进价 80 元');
     expect(boardLines(tester).single.highlighted, isFalse);
 
-    await play(tester, 200); // 第 4 个字：亮起来
+    await play(tester, 200);
     expect(caption(tester), '先看已知');
     expect(boardLines(tester).single.highlighted, isTrue);
 
-    await play(tester, 300); // 7 个字说完
+    await play(tester, 300);
     expect(caption(tester), '先看已知条件。');
 
-    await play(tester, 500); // 停 0.4 秒后进第二拍
+    await play(tester, 500);
     expect(find.text('列式'), findsWidgets);
     expect(progress('2 / 2'), findsOneWidget);
     final first = boardLines(tester).first;
     expect(first.content, '进价 80 元');
     expect(first.highlighted, isTrue, reason: '第二拍的公式还没写，上一处还亮着');
 
-    await play(tester, 400); // 第二拍说到第 4 个字：公式写上了，圈起来
+    await play(tester, 400);
     final lines = boardLines(tester);
     expect(lines.map((l) => l.content), ['进价 80 元', '0.8x=96']);
     expect(lines.last.formula, isTrue);
@@ -342,7 +335,7 @@ void main() {
   testWidgets('卡了一下（一帧隔了很久）也不会一下子跳过好几句', (tester) async {
     final (h, fake) = await open(tester);
     await deliver(tester, fake, [_started, _first, _second, _done]);
-    await tester.pump(const Duration(milliseconds: 16)); // 播放的第一帧只记起点
+    await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(seconds: 30));
     expect(progress('1 / 2'), findsOneWidget);
     expect(caption(tester).runes.length, lessThanOrEqualTo(1));
@@ -359,7 +352,7 @@ void main() {
     expect(progress('1 / 2'), findsOneWidget);
     expect(find.text('1.25×'), findsOneWidget);
     await tester.tap(tooltip('继续讲解'));
-    await play(tester, 700); // 1.25 倍：7 个字 0.56 秒
+    await play(tester, 700);
     expect(caption(tester), '先看已知条件。');
     await chooseSpeed(tester, '1.25×', '0.75×');
     expect(find.text('0.75×'), findsOneWidget);
@@ -383,7 +376,7 @@ void main() {
   testWidgets('追上了生成：显示正在想下一步，新的一拍到了接着播，播完有「再看一遍」', (tester) async {
     final (h, fake) = await open(tester);
     await deliver(tester, fake, [_started, _first]);
-    await play(tester, 1300); // 第一拍说完，又停了 0.4 秒
+    await play(tester, 1300);
     expect(find.text('正在想下一步…'), findsOneWidget);
     expect(
       tester.widget<AiStatusLine>(find.byType(AiStatusLine)).running,
@@ -466,7 +459,6 @@ void main() {
     expect(find.text('重试'), findsOneWidget);
     await play(tester, 300);
     expect(caption(tester), '先看已');
-    // 播到收到的最后一拍的末尾：后面不会来了，不说“正在想”
     await play(tester, 1000);
     expect(find.text('后面的没能收到'), findsOneWidget);
     expect(find.text('正在想下一步…'), findsNothing);
@@ -480,7 +472,7 @@ void main() {
   testWidgets('重试以后从头看新的一块，不接着旧的位置', (tester) async {
     final (h, fake) = await open(tester);
     await deliver(tester, fake, [_started, _first, _second]);
-    await play(tester, 1500); // 播到第二拍
+    await play(tester, 1500);
     expect(progress('2 / 2'), findsOneWidget);
     fake.last.addError(const NetworkException('offline'));
     await tester.pump();
@@ -625,7 +617,11 @@ void main() {
     await deliver(tester, fake, [_started, _first, _second, _done]);
     await play(tester, 1600);
     expect(boardLines(tester), hasLength(2));
-    await tester.tap(find.byWidgetPredicate((w) => w is AppBoardLine && w.content == '进价 80 元'));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is AppBoardLine && w.content == '进价 80 元',
+      ),
+    );
     await tester.pump();
     expect(progress('1 / 2'), findsOneWidget);
     expect(caption(tester), '');
@@ -636,7 +632,7 @@ void main() {
   testWidgets('重听这一句：这一句从头讲，板回到这一句开始时的样子', (tester) async {
     final (h, fake) = await open(tester);
     await deliver(tester, fake, [_started, _first, _second, _done]);
-    await play(tester, 1600); // 第二拍说到一半
+    await play(tester, 1600);
     expect(progress('2 / 2'), findsOneWidget);
     expect(boardLines(tester), hasLength(2));
     await tester.tap(find.widgetWithText(AppButton, '重听这一句'));
@@ -646,8 +642,6 @@ void main() {
     expect(boardLines(tester).map((l) => l.content), ['进价 80 元']);
     await h.finish();
   });
-
-  // 字号放到“特大”（130%）也要放得下。
 
   for (final size in [
     const Size(390, 844),
@@ -687,7 +681,6 @@ void main() {
   }
 
   group('语音讲解（explain.md「语音讲解」）', () {
-    /// 开着语音进来，收到两拍，语音开始念第一拍。
     Future<(AppHarness, FakeTutor, FakeSpeechEngine)> listen(
       WidgetTester tester, {
       DateTime? now,
@@ -706,11 +699,12 @@ void main() {
       return (h, fake, speech);
     }
 
-    AppIconButton voiceButton(WidgetTester tester) => tester.widget<AppIconButton>(
-      find.byWidgetPredicate(
-        (w) => w is AppIconButton && w.icon == AppIcons.sound,
-      ),
-    );
+    AppIconButton voiceButton(WidgetTester tester) =>
+        tester.widget<AppIconButton>(
+          find.byWidgetPredicate(
+            (w) => w is AppIconButton && w.icon == AppIcons.sound,
+          ),
+        );
 
     testWidgets('念的就是字幕这句话；字幕和动作跟着语音报的进度走，不按时间跑', (tester) async {
       final (h, _, speech) = await listen(tester);
@@ -725,13 +719,17 @@ void main() {
       expect(caption(tester), '先看');
       expect(boardLines(tester).single.highlighted, isFalse);
 
-      await play(tester, 3000); // 语音没往下报：字幕不动
+      await play(tester, 3000);
       expect(caption(tester), '先看');
 
       speech.progress(2, 4);
       await play(tester, 100);
       expect(caption(tester), '先看已知');
-      expect(boardLines(tester).single.highlighted, isTrue, reason: '说到第 4 个字亮起来');
+      expect(
+        boardLines(tester).single.highlighted,
+        isTrue,
+        reason: '说到第 4 个字亮起来',
+      );
       await h.finish();
     });
 
@@ -789,7 +787,11 @@ void main() {
       expect(voiceButton(tester).selected, isFalse);
       expect(h.container.read(preferencesProvider).explainVoice, isFalse);
       await play(tester, 350);
-      expect(caption(tester).runes.length, greaterThanOrEqualTo(3), reason: '静音按每秒 10 个字走');
+      expect(
+        caption(tester).runes.length,
+        greaterThanOrEqualTo(3),
+        reason: '静音按每秒 10 个字走',
+      );
 
       final before = speech.spoken.length;
       await tester.tap(tooltip('打开语音'));
@@ -806,7 +808,11 @@ void main() {
       await tester.tap(tooltip('打开语音'));
       await tester.pump();
       expect(speech.lastText, isNotNull);
-      expect(h.container.read(preferencesProvider).explainVoice, isTrue, reason: '记住的选择没被改');
+      expect(
+        h.container.read(preferencesProvider).explainVoice,
+        isTrue,
+        reason: '记住的选择没被改',
+      );
       await h.finish();
     });
 
@@ -844,7 +850,9 @@ void main() {
     testWidgets('读屏开着：进来是静音（读屏会念字幕）', (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(accessibleNavigation: true);
-      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       final (h, _, speech) = await listen(tester);
       expect(speech.spoken, isEmpty);
       await h.finish();
@@ -917,7 +925,6 @@ void main() {
       stem: r'某商店将进价为 80 元的商品按标价的八折出售，仍可获利 $20\%$。求该商品的标价是多少元？',
     );
 
-    /// 带着题目进来（题目旁的入口就是这样带的），题目一进来就在左边。
     Future<(AppHarness, FakeTutor)> openOn(WidgetTester tester) async {
       final h = AppHarness(tester);
       final fake = FakeTutor();
@@ -964,10 +971,13 @@ void main() {
       await play(tester, 250);
       final first = marked(tester);
       expect(first, hasLength(1));
-      expect(problem.stem.substring(first.single.start, first.single.end), '进价为 80 元');
+      expect(
+        problem.stem.substring(first.single.start, first.single.end),
+        '进价为 80 元',
+      );
       await play(tester, 600);
       expect(marked(tester), hasLength(2));
-      await play(tester, 800); // 进了第二拍
+      await play(tester, 800);
       expect(progress('2 / 2'), findsOneWidget);
       expect(marked(tester), isEmpty);
       await h.finish();

@@ -1,4 +1,3 @@
-// 悬浮面板（草稿纸弹层）：半透明的纸色底、超椭圆圆角、细边框画在内容上面、不带遮罩。
 import 'package:aiclass_pad/design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,7 +43,6 @@ void main() {
       ),
       findsWidgets,
     );
-    // 底和前景都没有描边
     final base = shapeOf(tester, find.byType(AppFloatingPanel));
     expect((base.shape as RoundedSuperellipseBorder).side, BorderSide.none);
     expect(

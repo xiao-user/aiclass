@@ -5,12 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 import 'tokens.dart';
 
-/// 全局主题：颜色（ColorScheme + [AppColors]）、文字（TextTheme）、页面过渡。
-/// Material 3 的全部颜色角色显式映射到 Radix，按 Pad 场景放大字号和触控尺寸。
-///
-/// 这是设计系统的"令牌来源"：组件外观由 `design_system/forui/` 把它翻译成 forui 主题，
-/// 页面不直接用 Material 组件，所以这里不再配置各个 Material 组件的样式。
-/// 数值全部来自 tokens/。规范见 docs/product/03-design-system.md。
 abstract final class AppTheme {
   static ThemeData light() => _build(Brightness.light);
 
@@ -89,7 +83,6 @@ abstract final class AppTheme {
       extensions: [colors],
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
-          // 遍历全部平台：Flutter-OH 多出来的平台枚举也自动使用统一过渡
           for (final platform in TargetPlatform.values)
             platform: platform == TargetPlatform.iOS
                 ? const CupertinoPageTransitionsBuilder()

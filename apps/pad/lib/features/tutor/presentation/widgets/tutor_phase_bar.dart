@@ -5,12 +5,6 @@ import '../../../../l10n/l10n.dart';
 import '../../domain/tutor_protocol.dart';
 import '../tutor_labels.dart';
 
-/// 顶栏里的进度条：每一格是备课写好的一个步骤，学生真的做对一步，这一格才变色；
-/// 上面一行字写"已完成 2 / 4 步"（原题做对后写"变式巩固"，讲完写"讲完了"）。
-///
-/// 进度由网关按证据报告（[progress]），不看当前在哪个阶段：AI 可以跳过或回退阶段。
-/// 网关没有报告进度时（旧版网关、旧会话）退回按阶段显示：6 格对应 6 个阶段。
-/// 做对的格子成功色，当前这格品牌蓝淡底，没到的灰色；讲完全部填满。
 class TutorPhaseBar extends StatelessWidget {
   const TutorPhaseBar({
     super.key,
@@ -21,11 +15,9 @@ class TutorPhaseBar extends StatelessWidget {
 
   final TutorPhase phase;
 
-  /// 网关报告的讲题进度；为空就退回按 [phase] 画 6 格。
   final TutorProgress? progress;
   final bool studyHeader;
 
-  /// 退回按阶段显示时的阶段，按顺序。`completed` 不占格子，表示全部走完。
   static const phases = [
     TutorPhase.understand,
     TutorPhase.strategy,
@@ -39,7 +31,6 @@ class TutorPhaseBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final reported = progress;
-    // 做完原题（进入变式）和讲完：全部填满，不管中间是不是逐步做的
     final finished =
         phase == TutorPhase.completed || phase == TutorPhase.variant;
     final String name;

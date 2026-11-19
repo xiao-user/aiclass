@@ -36,18 +36,14 @@ abstract class AskViewState with _$AskViewState {
   const factory AskViewState({
     TutorSession? session,
 
-    /// 正在取学情、还没开始（第一轮回复之前）。
     @Default(true) bool loading,
 
-    /// 已发出请求、这一轮回复还没结束。
     @Default(false) bool responding,
 
-    /// AI 正在做什么（"想想怎么讲"），收到第一块内容后清空。
     String? statusText,
     @Default(<TutorActivity>[]) List<TutorActivity> activities,
     AppException? error,
 
-    /// 用于「重试」。
     StudentInput? lastInput,
   }) = _AskViewState;
 }
@@ -82,23 +78,16 @@ final askControllerProvider = NotifierProvider.autoDispose
       dependencies: [askSelectionProvider, askArchiveOriginProvider],
     );
 
-/// 一次答疑会话的界面状态机：发送输入、消费事件流、处理收住。
-///
-/// 控制器只活在当前页面；公开消息与原始输入存入统一会话历史。
-/// 事件和讲题同一套，所以回合的组装复用 [TurnAssembler]；会话本身用 [TutorSession] 装，
-/// 只是没有结果、进度和提示。
 class AskController extends Notifier<AskViewState> {
   AskController(this.start);
 
-  /// 会话编号和第一个问题（学生打的，或点了一个示例）。
   final ({String sessionId, String question}) start;
 
   final _log = AppLogger.get('ask');
   StreamSubscription<TutorEvent>? _subscription;
-  DateTime? _sentAt;
+  Stopwatch? _sinceSent;
   bool _firstContentLogged = false;
 
-  /// 开始时的学情快照：一个会话里冻结，「重试」重发第一个问题时用同一份。
   AskContext? _context;
   late ConversationStore _archive;
   late int _archiveEpoch;
@@ -108,7 +97,6 @@ class AskController extends Notifier<AskViewState> {
   bool _isHistory = false;
   bool _resumeVerified = false;
 
-  /// 在 build 中取好：onDispose 里不能使用 ref。
   late AskRepository _ask;
   late Analytics _analytics;
   late Clock _clock;
@@ -185,7 +173,6 @@ class AskController extends Notifier<AskViewState> {
     try {
       context = await ref.read(askContextProvider.future);
     } on Object {
-      // 学情取不到不阻止提问：网关只按年级和教材给建议
       context = const AskContext(
         grade: Grade.grade7,
         textbook: TextbookEdition.pep,
@@ -225,7 +212,6 @@ class AskController extends Notifier<AskViewState> {
     );
   }
 
-  /// 发送学生输入。如果 AI 正在回复，先打断它。
   void send(StudentInput input, {required String displayText}) {
     if (_isHistory && !_resumeVerified) return;
     if (state.error case ServerException(code: 'session_not_found')) return;
@@ -273,7 +259,6 @@ class AskController extends Notifier<AskViewState> {
     );
   }
 
-  /// 重新发送上一次输入（网络错误、超时之后）。还没输入过时重发第一个问题。
   void retry() {
     if (state.error case ServerException(code: 'session_not_found')) return;
     if (_isHistory && !_resumeVerified) {
@@ -311,7 +296,6 @@ class AskController extends Notifier<AskViewState> {
     );
   }
 
-  /// 停止正在生成的回复。
   void stop() {
     final session = state.session;
     if (session == null || !state.responding) return;
@@ -328,7 +312,7 @@ class AskController extends Notifier<AskViewState> {
   void _consume(Stream<TutorEvent> events) {
     unawaited(_subscription?.cancel());
     state = state.copyWith(activities: const [], statusText: null);
-    _sentAt = DateTime.now();
+    _sinceSent = Stopwatch()..start();
     _firstContentLogged = false;
     _subscription = events.listen(
       _onEvent,
@@ -442,11 +426,11 @@ class AskController extends Notifier<AskViewState> {
   void _logFirstContent() {
     if (_firstContentLogged) return;
     _firstContentLogged = true;
-    final sentAt = _sentAt;
-    if (sentAt == null) return;
+    final sinceSent = _sinceSent;
+    if (sinceSent == null) return;
     _analytics.track('ask_turn', {
       'input_type': 'reply',
-      'first_text_ms': DateTime.now().difference(sentAt).inMilliseconds,
+      'first_text_ms': sinceSent.elapsedMilliseconds,
     });
   }
 }

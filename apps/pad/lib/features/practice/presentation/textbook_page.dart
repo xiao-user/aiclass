@@ -12,10 +12,6 @@ import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/textbook.dart';
 import '../../learning/learning.dart';
 
-/// 按教材目录看（功能区页面）：版本 → 册 → 章 → 节 → 知识点，点知识点进知识点页。
-///
-/// 数据是人教版目录的草稿（docs/tech/textbook-catalog.md）：目录没有全部核对、章节对应的知识点
-/// 没有教研批准，所以顶部常驻一条说明，每一册标明有没有对照过出版社的目录。
 class TextbookPage extends ConsumerStatefulWidget {
   const TextbookPage({super.key});
 
@@ -24,10 +20,8 @@ class TextbookPage extends ConsumerStatefulWidget {
 }
 
 class _TextbookPageState extends ConsumerState<TextbookPage> {
-  /// 默认新版：学生用的多半是新书；两种的章节不一样，对照手里的书自己选。
   TextbookVersion _version = TextbookVersion.revised;
 
-  /// 选中的册；没选过就是学生所在年级的上册。
   ({Grade grade, bool upper})? _picked;
 
   ({Grade grade, bool upper}) get _volumeKey =>
@@ -92,7 +86,6 @@ class _TextbookPageState extends ConsumerState<TextbookPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 目录是草稿：这条一直在，不能关
                   AppCallout(
                     tone: AppTone.hint,
                     message: l10n.textbookDraftNotice,
@@ -178,7 +171,6 @@ class _TextbookPageState extends ConsumerState<TextbookPage> {
       '${l10n.gradeLabel(grade)}${upper ? l10n.practiceTermUp : l10n.practiceTermDown}';
 }
 
-/// 一章：标题、整章涉及的知识点、每一节（编号 + 标题，右边是它涉及的知识点）。
 class _ChapterCard extends StatelessWidget {
   const _ChapterCard({required this.chapter, required this.onKpTap});
 
@@ -231,7 +223,6 @@ class _SectionRow extends StatelessWidget {
       style: context.textStyles.bodyLarge,
     );
     final chips = _KpChips(ids: section.kpIds, onTap: onKpTap);
-    // 宽的窗口：标题在左、知识点在右；窄的窗口上下排
     if (context.windowSize.isCompact || section.kpIds.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -258,7 +249,6 @@ class _SectionRow extends StatelessWidget {
   }
 }
 
-/// 一排知识点：每个是一个胶囊，点一下进这个知识点的页面。
 class _KpChips extends ConsumerWidget {
   const _KpChips({required this.ids, required this.onTap});
 

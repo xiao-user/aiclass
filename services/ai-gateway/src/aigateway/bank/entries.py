@@ -27,8 +27,6 @@ from ..tutor.script import TutorScript
 
 log = logging.getLogger(__name__)
 
-# 题库配图：文件放在题库目录下的 figures/，网关用这个地址发给客户端（api/problems.py）。
-# 文件名字母数字开头、只含字母数字和 _ . -，只有 jpg / png：既是路径穿越的防线，也让地址一眼能看懂
 FIGURES_DIR = "figures"
 BANK_FIGURE_PREFIX = "/v1/problems/figures/"
 FIGURE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}\.(?:jpg|png)$")
@@ -44,7 +42,7 @@ class Reference:
 
     kind: Literal["choice", "number", "expression"]
     value: str
-    analysis: str | None = None  # 参考解析：只给备课模型看，不给学生
+    analysis: str | None = None
 
 
 @dataclass(frozen=True)
@@ -52,7 +50,7 @@ class SourceInfo:
     dataset: str
     license: str
     item_id: str | None = None
-    origin: str | None = None  # 题目原来的出处，例如 "2022 浙江金华 中考真题"
+    origin: str | None = None
 
 
 @dataclass(frozen=True)
@@ -61,14 +59,12 @@ class BankEntry:
     script: TutorScript | None = None
     reference: Reference | None = None
     source: SourceInfo | None = None
-    difficulty: int | None = None  # 1 基础 / 2 中等 / 3 较难（按解析长度估计）
+    difficulty: int | None = None
 
     @property
     def kind(self) -> Literal["scripted", "reference"]:
         return "scripted" if self.script is not None else "reference"
 
-
-# ---------------------------------------------------------------- 题库文件（JSONL）
 
 RECORD_VERSION = 1
 

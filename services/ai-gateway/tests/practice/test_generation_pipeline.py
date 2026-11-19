@@ -69,7 +69,6 @@ async def test_a_reworded_problem_that_three_solvers_agree_on_goes_into_the_pool
     )
     assert record.verification.solver_agree == record.verification.solver_runs == 3
     assert record.verification.solver_models == ["scripted:test"]
-    # 每一次调用（1 次改写 + 3 次独立求解）的输入、输出都留了记录；独立求解看不到答案
     calls = [
         json.loads(line)
         for line in (tmp_path / "run" / "calls.jsonl").read_text("utf-8").splitlines()
@@ -79,7 +78,7 @@ async def test_a_reworded_problem_that_three_solvers_agree_on_goes_into_the_pool
     solve_input = "".join(calls[1]["input"])
     assert reworded in solve_input
     assert "参考答案" not in solve_input and "参考解答" not in solve_input
-    assert c.analysis not in solve_input  # 解析（含答案）也不给
+    assert c.analysis not in solve_input
     summary = json.loads((tmp_path / "run" / "report.json").read_text("utf-8"))
     assert summary["accepted"] == 1 and summary["rejected"] == 0
 

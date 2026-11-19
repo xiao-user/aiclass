@@ -31,8 +31,6 @@ def _point(text: str) -> tuple[int, ...]:
     return tuple(int(v) for v in re.findall(r"-?\d+", text))
 
 
-# ---------------------------------------------------------------- 零指数幂与负整数指数幂（八上 分式）
-
 INTEGER_EXPONENT = "m8a-fraction.integer-exponent"
 
 
@@ -80,8 +78,6 @@ def _fraction_and_zero(rng: random.Random) -> Draft:
         params={"p": p, "q": q, "n": n, "c": c},
     )
 
-
-# ---------------------------------------------------------------- 关于原点对称的点（九上 旋转）
 
 ORIGIN_SYMMETRIC = "m9a-rotation.origin-symmetric"
 
@@ -137,15 +133,13 @@ def _origin_sum(rng: random.Random) -> Draft:
     )
 
 
-# ---------------------------------------------------------------- 勾股数（八下 勾股定理）
-
 PYTHAGOREAN_TRIPLES = "m8b-pythagorean.pythagorean-triples"
 
 
 def _is_triple(text: str) -> bool:
     raw = re.findall(r"\d+(?:\.\d+)?", text)
     if len(raw) != 3 or any("." in v for v in raw):
-        return False  # 勾股数必须是正整数
+        return False
     x, y, z = sorted(int(v) for v in raw)
     return x > 0 and x * x + y * y == z * z
 
@@ -169,7 +163,7 @@ def _which_triple(rng: random.Random) -> Draft:
     base = rng.choice([(3, 4, 5), (5, 12, 13), (8, 15, 17), (7, 24, 25)])
     k = rng.choice([1, 2, 3]) if base == (3, 4, 5) else 1
     triple = [k * v for v in base]
-    if rng.random() < 0.5:  # 最大的数不放最后：只检验"前两个的平方和等于第三个"的学生会漏掉它
+    if rng.random() < 0.5:
         triple = [triple[2], triple[0], triple[1]]
     x, y, z = base
     return Draft(
@@ -193,8 +187,6 @@ def _which_triple(rng: random.Random) -> Draft:
         params={"base": list(base), "k": k, "order": triple},
     )
 
-
-# ---------------------------------------------------------------- 多边形及其对角线（八上 三角形）
 
 POLYGON = "m8a-triangle.polygon-concept"
 
@@ -237,8 +229,6 @@ def _triangles_from_vertex(rng: random.Random) -> Draft:
         params={"n": n},
     )
 
-
-# ---------------------------------------------------------------- 待定系数法求一次函数解析式（八下 一次函数）
 
 UNDETERMINED = "m8b-linear-function.undetermined-coefficients"
 
@@ -294,8 +284,6 @@ def _intercept(rng: random.Random) -> Draft:
     )
 
 
-# ---------------------------------------------------------------- 近似数（七上 有理数的运算）
-
 APPROXIMATE = "m7a-rational-ops.approximate-number"
 _PLACES = ((1, "0.1"), (2, "0.01"), (3, "0.001"))
 
@@ -309,7 +297,6 @@ def _round(rng: random.Random) -> Draft:
         x = Decimal(rng.randint(1, 99)) + Decimal(rng.randint(1, 9999)) / Decimal(10000)
         rounded = x.quantize(step, rounding=ROUND_HALF_UP)
         truncated = x.quantize(step, rounding=ROUND_DOWN)
-        # 结果末位不是 0（免得"末尾的 0 能不能去"的争议）、要进位（截取和四舍五入不一样，干扰项才有意义）
         if rounded != truncated and str(rounded)[-1] != "0" and len(str(x).split(".")[1]) > digits:
             break
     return Draft(
@@ -323,8 +310,6 @@ def _round(rng: random.Random) -> Draft:
         params={"x": str(x), "digits": digits},
     )
 
-
-# ---------------------------------------------------------------- 分式的乘方（八上 分式）
 
 FRACTION_POWER = "m8a-fraction.fraction-power"
 
@@ -355,8 +340,6 @@ def _fraction_power(rng: random.Random) -> Draft:
         params={"c": c, "p": p, "q": q, "n": n},
     )
 
-
-# ---------------------------------------------------------------- 一元一次不等式组（七下 不等式与不等式组）
 
 INEQUALITY_SYSTEM = "m7b-inequality.system-inequalities"
 
@@ -390,8 +373,6 @@ def _integer_solutions(rng: random.Random) -> Draft:
     )
 
 
-# ---------------------------------------------------------------- 用样本估计总体（八下 数据的分析）
-
 ESTIMATE = "m8b-data-analysis.estimate-population"
 _TRAITS = ("近视", "每天坚持锻炼一小时", "喜欢阅读", "参加了科技社团")
 
@@ -421,8 +402,6 @@ def _estimate_proportion(rng: random.Random) -> Draft:
         context=trait,
     )
 
-
-# ---------------------------------------------------------------- 点的平移与坐标变化（七下 平面直角坐标系）
 
 TRANSLATE = "m7b-coordinate.translate-points"
 
@@ -460,8 +439,6 @@ def _translate(rng: random.Random) -> Draft:
         params={"a": a, "b": b, "dx": dx, "dy": dy},
     )
 
-
-# ---------------------------------------------------------------- 三角形的分类（八上 三角形）
 
 TRIANGLE_PARTS = "m8a-triangle.triangle-parts"
 _ANGLE_KINDS = {"acute": "锐角三角形", "right": "直角三角形", "obtuse": "钝角三角形"}
@@ -506,10 +483,8 @@ def _classify_by_angles(rng: random.Random) -> Draft:
     )
 
 
-# ---------------------------------------------------------------- 用逆定理说明垂直（八下 勾股定理）
-
 RIGHT_ANGLE = "m8b-pythagorean.right-angle-from-sides"
-_OPPOSITE = {"BC": "A", "AC": "B", "AB": "C"}  # 边 → 对着它的角
+_OPPOSITE = {"BC": "A", "AC": "B", "AB": "C"}
 
 
 def _right_angle_check(params: Mapping[str, Any], text: str) -> bool:

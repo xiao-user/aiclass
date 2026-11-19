@@ -48,7 +48,6 @@ def test_a_clean_choice_problem_is_kept_with_everything_needed():
     assert record.answer.kind == "choice" and record.answer.value == "c"
     assert record.source.dataset == "CMM-Math" and record.source.license == "BSD-3-Clause"
     assert record.source.id == "100"
-    # 栏目标记去掉，正文留下
     assert "【" not in record.analysis and "根据幂的运算法则" in record.analysis
 
 
@@ -66,14 +65,10 @@ def test_stem_that_says_see_the_figure_but_has_none_is_skipped():
 
 
 def test_figures_that_only_the_analysis_uses_do_not_matter():
-    # 图在解析里（辅助线之类），题干是纯文字：照常收，解析里的图只留一句"配图略"
     record = kept(
         image='["9263.jpg"]', analysis="【解答】如 <ImageHere> 所示，$x^{5}$ 错误。故选 C."
     )
     assert record.figures == [] and "（配图略）" in record.analysis
-
-
-# ---------------------------------------------------------------- 配图
 
 
 def jpeg(width: int = 120, height: int = 90) -> bytes:
@@ -108,7 +103,6 @@ def test_figure_problem_keeps_its_figures_and_drops_the_placeholder():
     result = with_figures()
     record = result.record
     assert record is not None, result.skipped
-    # 题干里的 <ImageHere> 对应 image 列表的第一张；第二张是解析里的，不收
     assert [f.file for f in record.figures] == ["cmm-3177.jpg"]
     assert [f.name for f in result.figures] == ["cmm-3177.jpg"]
     assert "ImageHere" not in record.stem and record.stem.endswith("$(\\quad)$")
@@ -161,8 +155,8 @@ def test_broken_or_tiny_figures_are_not_accepted_and_big_ones_are_shrunk():
 def test_run_saves_figures_and_keeps_same_text_with_different_figures(tmp_path):
     rows = [
         row(id="1", **FIGURE_ROW),
-        row(id="2", **(FIGURE_ROW | {"image": '["3180.jpg"]'})),  # 文字一样，图不一样：是另一道题
-        row(id="3", **FIGURE_ROW),  # 文字和图都一样：重复
+        row(id="2", **(FIGURE_ROW | {"image": '["3180.jpg"]'})),
+        row(id="3", **FIGURE_ROW),
     ]
     source = tmp_path / "rows.json"
     source.write_text(json.dumps(rows, ensure_ascii=False), "utf-8")
@@ -174,7 +168,7 @@ def test_run_saves_figures_and_keeps_same_text_with_different_figures(tmp_path):
     assert counts["duplicate"] == 1 and len(bank) == 2 and not held_out
     assert sorted(f.name for f in figures.iterdir()) == ["cmm-3177.jpg", "cmm-3180.jpg"]
     with pytest.raises(ValueError):
-        run([source], tmp_path / "b.jsonl", None, images=images)  # 收配图必须说明存哪里
+        run([source], tmp_path / "b.jsonl", None, images=images)
 
 
 def test_figures_of_problems_no_longer_kept_are_cleaned_up(tmp_path):
@@ -183,8 +177,8 @@ def test_figures_of_problems_no_longer_kept_are_cleaned_up(tmp_path):
     images = Images({"3177.jpg": jpeg(), "3178.jpg": jpeg()})
     figures = tmp_path / "figures"
     figures.mkdir()
-    (figures / "cmm-999.jpg").write_bytes(b"old")  # 上次导入留下的
-    (figures / "other-1.jpg").write_bytes(b"other dataset")  # 别的数据集的，不动
+    (figures / "cmm-999.jpg").write_bytes(b"old")
+    (figures / "other-1.jpg").write_bytes(b"other dataset")
     run([source], tmp_path / "b.jpg.jsonl", None, images=images, figures_dir=figures)
     assert sorted(f.name for f in figures.iterdir()) == ["cmm-3177.jpg", "other-1.jpg"]
 
@@ -226,9 +220,7 @@ def test_rows_whose_latex_lost_its_backslashes_are_skipped():
         skipped(question="已知 $angleABC=108^{circ}$，则它的补角是 $(\\quad)$ 度吗")
         == "broken_latex"
     )
-    assert (
-        skipped(question="计算 $x^{2}+1 的结果是（　　）吧，你来看一看") == "broken_latex"
-    )  # $ 不成对
+    assert skipped(question="计算 $x^{2}+1 的结果是（　　）吧，你来看一看") == "broken_latex"
 
 
 def test_garbled_formulas_and_misplaced_dollar_signs_are_skipped():
@@ -238,7 +230,6 @@ def test_garbled_formulas_and_misplaced_dollar_signs_are_skipped():
         "计算 $\\frac{\\text { 三 }}{z^{2}}+\\frac{\\text { 甲 }}{3}$ 的结果是 $(\\quad)$ 吧",
     ):
         assert skipped(question=question) == "broken_latex"
-    # 题干里多一个 $、选项里少一个：合起来是偶数，但公式已经错位
     assert (
         skipped(
             question="已知 $x=1$ 且 $y 的值是（　　）吧，你来算一算",
@@ -246,7 +237,6 @@ def test_garbled_formulas_and_misplaced_dollar_signs_are_skipped():
         )
         == "broken_latex"
     )
-    # 被转义的 \$ 是普通的美元符号，不算
     assert kept(question="一本书 \\$5，$x$ 本的价钱是 $(\\quad)$ 美元，你来算算看看").stem
 
 
@@ -271,10 +261,8 @@ def test_options_on_one_line_junk_and_missing_labels():
     junk = "A. $3$\nB. $4$\nC. $5$\nD. $6$\n\n## 第 II 卷（非选择题）"
     assert kept(options=junk).options[-1].text == "$6$"
     assert kept(options="A. $3$\nB. $4$\nC. $5$\nD. $6$\n\n##").options[-1].text == "$6$"
-    # 第一个选项的字母丢了（被题干末尾带走了）：B 之前的整段就是选项 A
     missing = kept(options="8\nB. 7\nC. 6\nD. 5\n\n第 II 卷（非选择题）").options
     assert [(o.key, o.text) for o in missing] == [("a", "8"), ("b", "7"), ("c", "6"), ("d", "5")]
-    # 连着写：A. x B. y（中间没有空白）
     glued = kept(options="A. $y_{1}>y_{2}$B. $y_{3}>y_{2}$C. $y_{1}>y_{3}$D. $y_{2}>y_{3}$").options
     assert [o.text for o in glued] == [
         "$y_{1}>y_{2}$",
@@ -282,10 +270,8 @@ def test_options_on_one_line_junk_and_missing_labels():
         "$y_{1}>y_{3}$",
         "$y_{2}>y_{3}$",
     ]
-    # 一行里有的并排、有的换行
     mixed = kept(options="A. $y=1$ B. $y=2$\nC. $y=3$\nD. $y=4$\n").options
     assert [o.key for o in mixed] == ["a", "b", "c", "d"]
-    # 选项文字里偶然出现的"点 B."不能抢在真正的标号前面
     tricky = kept(options="A. 点 B. 在圆上\nB. 点 C 在圆内\nC. 点 D 在圆外\nD. 都不对").options
     assert [o.text for o in tricky] == ["点 B. 在圆上", "点 C 在圆内", "点 D 在圆外", "都不对"]
     assert skipped(options="A. 只有一个选项") == "bad_options"
@@ -307,7 +293,7 @@ def test_fill_in_with_a_single_number_is_kept_and_multi_part_is_not():
         question="计算：$3-(-2)=$ $\\qquad$ ．", options="[]", answer="$5$", analysis="略"
     )
     assert record.type == "fill" and record.answer.kind == "number" and record.answer.value == "5"
-    assert record.analysis is None  # "略"：没有内容的解析不要
+    assert record.analysis is None
     fraction = kept(
         question="化简求值，结果是 ____ 呢，请填写", options="[]", answer="$\\frac{3}{4}$"
     )
@@ -331,7 +317,6 @@ def test_blank_markers_become_underscores():
 
 
 def test_fill_in_with_an_expression_answer_is_kept():
-    # 答案是个式子：之后按 SymPy 判等价（x^2+x 和 x(x+1) 都算对）
     record = kept(
         question="长方形面积是 $x^{3}+2x^{2}+x$，一边长 $x+1$，则邻边长为 ____ 。",
         options="[]",
@@ -352,7 +337,6 @@ def test_fill_in_with_an_expression_answer_is_kept():
 
 @pytest.mark.parametrize("answer", ["(1)(2)(3)(4)", "$-3-4-3$", "$\\frac{1}{4} / 0.25$"])
 def test_several_answers_squeezed_into_one_string_are_not_taken_for_one_value(answer):
-    # "(1)(2)(3)(4)" 会被算成 24，"-3-4-3" 算成 -10：学生输入正确的答案反而判错
     assert skipped(options="[]", answer=answer, question="填空：正确的序号是 ____ 呢") == (
         "answer_not_judgeable"
     )
@@ -381,18 +365,17 @@ def test_run_writes_bank_and_held_out_files_and_drops_duplicates(tmp_path):
         row(id=str(i), question=f"下列计算 $2x+{i}$ 的结果正确的是 $(\\quad)$ 吗")
         for i in range(200)
     ]
-    rows += [row(id="999", question=rows[3]["question"])]  # 同一道题换了 id
+    rows += [row(id="999", question=rows[3]["question"])]
     rows += [row(id="1000", level="高二")]
     source = tmp_path / "rows.json"
     source.write_text(json.dumps(rows, ensure_ascii=False), "utf-8")
     counts, bank, held_out = run([source], tmp_path / "bank.jsonl", tmp_path / "eval.jsonl")
     assert counts["duplicate"] == 1 and counts["not_junior_high"] == 1
     assert len(bank) + len(held_out) == 200
-    assert 1 <= len(held_out) < 30  # 约 5%
+    assert 1 <= len(held_out) < 30
     assert not {r.id for r in bank} & {r.id for r in held_out}
-    # 写出的文件网关能直接读
     assert len(load_records(tmp_path / "bank.jsonl")) == len(bank)
-    assert len(load_bank_dir(tmp_path)) == len(bank) + len(held_out)  # 目录里两个文件都是 *.jsonl
+    assert len(load_bank_dir(tmp_path)) == len(bank) + len(held_out)
 
 
 def test_questions_checked_by_hand_and_found_wrong_are_left_out(tmp_path):
@@ -418,7 +401,6 @@ def test_held_out_set_is_stable_across_runs():
 
 
 def test_printed_layout_leftovers_and_view_names_are_handled():
-    # 图下面的"（第 13 题）"、孤零零的 ##、几个视图的名字
     question = "如图是由几个小立方块搭成的几何体，则它的 $(\\quad)$\n<ImageHere>\n\n主视图\n\n<ImageHere>\n\n左视图\n\n<ImageHere>\n\n（第 13 题）\n\n##\n"
     result = with_figures(image='["3177.jpg", "3178.jpg", "3177.jpg"]', question=question)
     record = result.record
@@ -433,7 +415,6 @@ def test_a_figure_in_the_middle_of_a_sentence_does_not_break_it():
     record = with_figures(image='["3177.jpg"]', question=question).record
     assert record is not None
     assert "女孩有 $y$人，则下列方程组" in record.stem and "\n" not in record.stem
-    # 两个完整的句子之间的图：保留换行
     between = "如图所示的几何体由小立方块搭成。\n\n<ImageHere>\n\n则它的主视图是 $(\\quad)$"
     record = with_figures(image='["3177.jpg"]', question=between).record
     assert record is not None and "搭成。\n则它的主视图" in record.stem
@@ -446,23 +427,19 @@ def test_a_question_number_printed_under_the_figure_is_dropped():
 
 
 def test_markdown_heading_marks_stuck_to_a_line_are_removed():
-    # 数据里常见 "……的概率大约是\n\n## ( )"、"……\n## 第 $n$ 个" 这样夹带的标题符号
     record = kept(question="某转盘获得一袋橘子的概率大约是\n\n## ( )")
     assert "#" not in record.stem and record.stem.endswith("( )")
 
 
 def test_fill_in_with_a_letter_answer_lost_its_options_and_is_skipped():
-    # 原题是选择题，选项在转换时丢了，答案只剩一个字母：学生没法作答，标准答案也和题目对不上
     question = "若田忌的三匹马随机出场，则田忌能赢得比赛的概率为 ____ 。这道题的题干要够长一点"
     assert skipped(question=question, options="[]", answer="B") == "letter_answer_without_options"
     assert skipped(question=question, options="[]", answer="$A$") == "letter_answer_without_options"
-    # 小写字母是变量、人名的答案（"先生 A 的妻子是 c"），比一个字母长的式子也不受影响
     assert kept(question=question, options="[]", answer="c").answer.value == "c"
     assert kept(question=question, options="[]", answer="$-m-n$").answer.value == "-m-n"
 
 
 def test_asking_for_two_unknowns_is_not_a_single_answer():
-    # "m=3, n=2" 被数据集连成了 "32"：两个空的题，只有一个值，怎么答都不对
     question = "若 $\\sqrt{5-2 \\sqrt{6}}=\\sqrt{m}-\\sqrt{n}$，则 $m=$ ____ ， $n=$ 这是题"
     assert skipped(question=question, options="[]", answer="32") == "answer_not_judgeable"
     one = "若 $x+1=3$，则 $x=$ ____ 。这是只问一个未知数的填空题"
@@ -470,16 +447,13 @@ def test_asking_for_two_unknowns_is_not_a_single_answer():
 
 
 def test_root_with_a_letter_index_is_ocr_garbage():
-    # `m\sqrt{…}` 被认成了 m 次根号 `\sqrt[m]{…}`：公式没有意义
     question = "化简 $\\sqrt[m]{-\\frac{1}{m}}$ 的结果为 ____ 。这道题的题干要够长一点"
     assert skipped(question=question, options="[]", answer="$-\\sqrt{-m}$") == "broken_latex"
-    # 数字根指数是正常的立方根
     cube = "计算 $\\sqrt[3]{27}$ 的结果为 ____ 。这道题的题干要够长一点"
     assert kept(question=cube, options="[]", answer="3").answer.value == "3"
 
 
 def test_two_equivalent_writings_joined_by_a_slash_are_not_one_expression():
-    # "5√5-5 /-5+5√5"：同一个值的两种写法，斜杠前面有空格；程序会把它当成除法，算出完全不同的数
     question = "则 $B C$ 的长为 ____ 。（保留根号）这道题的题干要够长一点"
     assert skipped(question=question, options="[]", answer="$5 \\sqrt{5}-5 /-5+5 \\sqrt{5}$") == (
         "answer_not_judgeable"

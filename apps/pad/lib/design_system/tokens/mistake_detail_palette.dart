@@ -1,7 +1,5 @@
 import 'package:flutter/painting.dart';
 
-/// 用户指定 Figma 8321:2010 / 8328:5813 的固定浅色页面。
-/// 仅供错题详情使用，不参与全局 Radix 主题或其他页面的语义映射。
 abstract final class AppMistakePalette {
   static const sky = Color(0xFF8BD8FF);
   static const skyBottom = Color(0xFFECF9FF);

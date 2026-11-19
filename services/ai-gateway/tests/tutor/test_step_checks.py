@@ -39,7 +39,6 @@ from ..api.test_tutor_agent import agent_of, send, start
 from ..tutor_kit import DECIDE_KEY, PLAN_KEY, SHIRT, SHIRT_PLAN, SOLVE_KEY, body, decision
 
 STEP_KEY = "解题路上的一问"
-# 不命中真实题库：独立求解、检查点核验是否可用完全由本文件控制
 PROBLEM_JSON = {**SHIRT, "id": "step-checks", "stem": SHIRT["stem"] + "（用元作答）"}
 PROBLEM = Problem.model_validate(PROBLEM_JSON)
 FIRST = "打八折是按标价的多少来卖？"
@@ -87,7 +86,7 @@ class Routed:
         try:
             await self.gate.wait()
             iterator = self.inner.stream(request).__aiter__()
-            first = await anext(iterator)  # 先取走这一次的回复：被掐断的那次不会占用下一次的
+            first = await anext(iterator)
             await asyncio.sleep(self._step_delays.pop(0) if self._step_delays else 0)
             yield first
             async for chunk in iterator:
@@ -152,9 +151,6 @@ def teaching(service: PlanService) -> list[tuple[str, str, str, str]]:
     ]
 
 
-# ---------------------------------------------------------------- 一致 / 不一致 / 失败 / 超时
-
-
 async def test_checkpoints_an_independent_answer_agrees_with_are_verified(tmp_path):
     service, model, review = build(tmp_path, steps=["a", "4/5"])
     await service.ensure(PROBLEM, "grade7")
@@ -164,11 +160,10 @@ async def test_checkpoints_an_independent_answer_agrees_with_are_verified(tmp_pa
         ("p2", SECOND, "verified", STEP_SOLVER_SOURCE),
     ]
     assert service.stats()["step_checks"] == {"verified": 2} and review.recent() == []
-    # 每个检查点一次调用，一个接一个；只看得到题目和这一问（选项照给），看不到答案键、提示和反馈
     first, second = step_requests(model)
     assert model.most == 1
     assert FIRST in first and "a. 标价的 80%" in first and "八折就是十分之八" not in first
-    assert SECOND in second and "0.8" not in second  # 答案键 0.8 只在提示和答对的话里出现过
+    assert SECOND in second and "0.8" not in second
 
 
 @pytest.mark.parametrize("answer", ["b", "none"])
@@ -176,7 +171,6 @@ async def test_a_checkpoint_the_independent_answer_disagrees_with_is_not_used(tm
     service, _, review = build(tmp_path, steps=[answer, "0.8"])
     await service.ensure(PROBLEM, "grade7")
     await service.settle()
-    # 冲突的那一问新会话里不出（后面的 ID 顺延），对上的照常核验
     assert teaching(service) == [("p1", SECOND, "verified", STEP_SOLVER_SOURCE)]
     statuses = sorted(a.status for a in service.peek(PROBLEM, "grade7").checks.values())
     assert statuses == ["conflict", "verified"]
@@ -195,7 +189,7 @@ async def test_a_failed_or_unreadable_check_leaves_the_checkpoint_unverified(tmp
     assert service.peek(PROBLEM, "grade7").checks == {}
     assert [status for _, _, status, _ in teaching(service)] == ["unverified", "unverified"]
     assert service.stats()["step_checks"] == {"no_result": 2} and review.recent() == []
-    assert len(step_requests(model)) == 2  # 第一个失败了，第二个照样核验
+    assert len(step_requests(model)) == 2
 
 
 async def test_a_check_that_takes_too_long_is_given_up_and_the_next_one_still_runs(tmp_path):
@@ -211,13 +205,9 @@ async def test_a_check_that_takes_too_long_is_given_up_and_the_next_one_still_ru
     assert service.stats()["step_checks"] == {"no_result": 1, "verified": 1}
 
 
-# ---------------------------------------------------------------- 学生不多等
-
-
 async def test_checks_never_hold_up_the_lesson(tmp_path):
     service, model, _ = build(tmp_path, steps=["a", "0.8"], held=True)
     prepared = await asyncio.wait_for(service.ensure(PROBLEM, "grade7"), 2)
-    # 学生拿到备课的时候核验还没回来：开场不等它
     assert prepared.checks == {} and step_requests(model) == []
     assert len(service._late) == 1
     model.gate.set()
@@ -226,7 +216,6 @@ async def test_checks_never_hold_up_the_lesson(tmp_path):
 
 
 async def test_checks_are_not_part_of_the_preparation_progress_the_student_sees(tmp_path):
-    # 题库题：交付后还要等标准答案核对的宽限期，核验正好在这段时间里跑（备课进度还开着）
     service, _, _ = build(tmp_path, steps=["a", "0.8"], reference=True, solve_delay=0.3)
     task = service.ensure(PROBLEM, "grade7", Reference(kind="number", value="160"))
     seen: list[str] = []
@@ -240,7 +229,7 @@ async def test_checks_are_not_part_of_the_preparation_progress_the_student_sees(
     await watcher
     await service.settle()
     assert "problem.solve" in seen and "problem.solve_step" not in seen
-    assert len(service.peek(PROBLEM, "grade7").checks) == 2  # 核验确实跑了
+    assert len(service.peek(PROBLEM, "grade7").checks) == 2
 
 
 @pytest.mark.parametrize(
@@ -263,9 +252,6 @@ async def test_the_two_kinds_of_late_results_do_not_overwrite_each_other(
     cached = service.peek(PROBLEM, "grade7")
     assert cached.assessment.status == "verified" and not cached.uncertain
     assert len(cached.checks) == 2
-
-
-# ---------------------------------------------------------------- 缓存
 
 
 async def test_check_results_are_cached_with_the_plan_and_survive_a_restart(tmp_path):
@@ -299,7 +285,7 @@ async def test_plans_cached_before_checkpoint_checks_are_prepared_and_checked_ag
         "utf-8",
     )
     service, model, _ = build(tmp_path, steps=["a", "0.8"])
-    assert not old.exists()  # 启动时清掉旧版本的缓存
+    assert not old.exists()
     await service.ensure(PROBLEM, "grade7")
     await service.settle()
     assert asked(model, PLAN_KEY) == 1 and len(step_requests(model)) == 2
@@ -319,9 +305,6 @@ async def test_switched_off_by_default_so_evals_and_unit_tests_spend_nothing(tmp
     assert step_requests(model) == [] and service.stats()["step_checks"] == {}
 
 
-# ---------------------------------------------------------------- 比对规则和对回脚本
-
-
 def shirt_script() -> TutorScript:
     return plan_to_script(LessonPlan.model_validate(SHIRT_PLAN), PROBLEM)
 
@@ -336,9 +319,9 @@ def test_independent_answers_are_compared_with_the_rules_used_for_students():
     assert [status(choice, a) for a in ("a", "A.", "标价的 80%", "b", "none", "第一个")] == [
         "verified",
         "verified",
-        "verified",  # 写的是选项内容
+        "verified",
         "conflict",
-        "conflict",  # 没有一个选项对
+        "conflict",
         None,
     ]
     assert [status(number, a) for a in ("0.8", "4/5", "0.8元", "0.2", "八折", "")] == [
@@ -394,11 +377,11 @@ def test_text_answers_and_settled_checkpoints_are_not_sent_for_a_check():
         ),
     )
     script = shirt_script()
-    assert arithmetic.assessment.status == "verified"  # 四则运算已经精确核验过
+    assert arithmetic.assessment.status == "verified"
     assert [checkable(s) for s in (*script.steps, words, arithmetic)] == [
         True,
         True,
-        False,  # 原题最终核对另有核验
+        False,
         False,
         False,
     ]
@@ -427,7 +410,6 @@ def test_checks_find_their_checkpoint_by_content_in_a_restored_session():
     wrong = AnswerAssessment(status="conflict", source=STEP_SOLVER_SOURCE)
     checks = {checkpoint_fingerprint(s): wrong for s in session.steps}
     updated = with_checkpoint_assessments(session, checks)
-    # 只改仍未核验的备课检查点：四则运算的结论、AI 现出的小问题、原题最终核对都不动
     assert [(s.id, s.assessment.status) for s in updated.steps] == [
         ("p1", "conflict"),
         ("p2", "conflict"),
@@ -436,9 +418,6 @@ def test_checks_find_their_checkpoint_by_content_in_a_restored_session():
         ("final", "unverified"),
     ]
     assert with_checkpoint_assessments(session, {}) is session
-
-
-# ---------------------------------------------------------------- 进行中的会话
 
 
 def step_gateway(settings, *, decide, steps):
@@ -463,16 +442,14 @@ async def test_a_late_check_counts_from_the_next_turn_and_never_regrades_earlier
     )
     async with client_for(app) as client:
         await start(client, body(problem=PROBLEM_JSON))
-        early = await send(client, {"type": "choice", "key": "a"})  # 核验还没回来
+        early = await send(client, {"type": "choice", "key": "a"})
         reasoning.gate.set()
         await app.state.container.tutor.plans.settle()
         late = await send(client, {"type": "number", "value": "0.2"})
-    # 还没核验：不标对错（不响）；核验过：对错标在作答上（客户端据此放声音），再补上备课写好的话
     assert all(b["type"] not in ("verdict", "feedback") for b in blocks(early))
     assert blocks(late)[0]["type"] == "verdict" and blocks(late)[0]["verdict"] == "incorrect"
     assert blocks(late)[1]["type"] == "text"
     agent = agent_of(app)
-    # 先前那次作答保持当时的判断依据，不重判；之后的作答有核验依据，计入对外的答错次数
     assert [
         (e.resource_id, e.verdict, e.reference_assessment.status, e.objective)
         for e in agent.evidence
@@ -497,13 +474,11 @@ async def test_a_checkpoint_found_wrong_after_it_was_shown_is_neither_graded_nor
         await app.state.container.tutor.plans.settle()
         answered = await send(client, {"type": "choice", "key": "a"})
         await start(client, body("s2", problem=PROBLEM_JSON))
-    # 参考有冲突：不判对错，也不把“参考有冲突”这种内部状态说给学生（告诉的是 Agent）
     assert all(b["type"] not in ("verdict", "feedback") for b in blocks(answered))
     assert not any("参考有冲突" in b.get("markdown", "") for b in blocks(answered))
     agent = agent_of(app)
     assert [(e.verdict, e.objective) for e in agent.evidence] == [("unsure", False)]
     assert agent.selectable("p1") is None and agent.ledger.current == "p2"
-    # 之后开始的会话里没有这一问
     fresh = agent_of(app, "s2")
     assert [s.question.splitlines()[0] for s in fresh.script.teaching] == [SECOND]
     assert fresh.script.teaching[0].assessment.status == "verified"

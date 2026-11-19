@@ -3,16 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'tokens/palette.dart';
 import 'tokens/radix_colors.dart';
 
-/// Material ColorScheme 之外的语义颜色：学习反馈（对、提示、还差一点、总结）、
-/// 纸张与笔迹、对话气泡、AI 标识、遮罩。
-///
-/// 页面通常不直接取这里的颜色，而是给组件传 `AppTone`（见 app_tone.dart）。
-/// 每个语义色都有"鲜亮标记 / 浅底 / 浅底上的文字"三件套，浅色和深色各一套，
-/// 可读强调色经 AppToneColors 解析，对比度由 test/design_system/color_contrast_test.dart 保证：
-/// 文字 ≥ 4.5:1，图标和描边 ≥ 3:1。
-///
-/// 对错永远同时用"颜色 + 图标 + 文字"表达，不能只靠颜色；
-/// 答错用 [corrective]；不可恢复的操作使用 danger 语义。
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -55,44 +45,32 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.inset,
   });
 
-  /// 全透明（给原生控件设置背景用），不是一个"颜色决定"。
   static const Color transparent = AppPalette.transparent;
 
-  /// 品牌鲜亮填充与其文字、底边；正文蓝由 onPrimaryContainer 提供。
   final Color brandFill;
   final Color onBrandFill;
   final Color brandEdge;
 
-  /// 有把握：与知识图谱共用 Mint 色系。
   final Color confident;
   final Color confidentContainer;
   final Color onConfidentContainer;
 
-  /// 做对了、独立完成、已掌握。
   final Color success;
   final Color successContainer;
   final Color onSuccessContainer;
 
-  /// 提示、提醒、网络状态、"该复习了"。
   final Color hint;
   final Color hintContainer;
   final Color onHintContainer;
 
-  /// "还差一点"、错因、"做错了"。
   final Color corrective;
   final Color correctiveContainer;
   final Color onCorrectiveContainer;
 
-  /// 方法总结、要点。
   final Color summary;
   final Color summaryContainer;
   final Color onSummaryContainer;
 
-  /// 淡底（Radix 2 阶，比各语气的 `*Container`（3 阶）再淡一档）：AI 输出里按类型分的块用——
-  /// 讲解里的提问 / 提示 / 反馈 / 方法总结、练习提示卡、板书分组卡、诊断里的错因和状态标签
-  /// （03 第 2.1 节「淡底」）。页面不直接取，给 `AppCard` / `AppCallout` / `TagChip`
-  /// 传 `subtle: true`，由 `AppToneColors.subtle` 解析；底色上的文字仍用各语气的 `on*Container`。
-  /// 品牌语气没有自己的 container 变量（用 ColorScheme.primaryContainer，蓝 3 阶），淡底在这里补。
   final Color brandSubtle;
   final Color confidentSubtle;
   final Color successSubtle;
@@ -103,8 +81,6 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color paper;
   final Color paperLine;
 
-  /// 草稿纸弹层的底：和 [paper] 同色、带透明度的"半透明的纸"，下面的题目隐约透出来。
-  /// 网格和笔迹画在它上面。
   final Color scratchPaper;
   final Color inkBlack;
   final Color inkBlue;
@@ -112,24 +88,14 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color studentBubble;
   final Color onStudentBubble;
 
-  /// "AI 生成"标识的文字和图标颜色（合规要求可读，对比度 ≥ 4.5）。
   final Color aiBadge;
 
-  /// 弹窗、护眼提醒后面的遮罩。
   final Color scrim;
 
-  /// 三层底色（03 第 2.7 节）：层级靠块和间距，不靠线。
-  /// 页面不直接用，`AppCard` / `AppChip` / `AppTextField` 等按 `AppSurfaceScope`
-  /// 记着的"当前在哪一层"自己取（画布 → 块 → 嵌入 → 块……交替）。
-  /// 相邻两层的明度比 ≥ 1.1:1，由 test/design_system/color_contrast_test.dart 保证。
-  ///
-  /// 画布：功能区页面的底。
   final Color canvas;
 
-  /// 块：直接放在画布上的卡片、列表组、面板、底部栏、弹窗。
   final Color block;
 
-  /// 嵌入：块里面的输入框、筛选块、分段、选项块、统计小块；中性语气的底。
   final Color inset;
 
   static final light = AppColors(
@@ -351,6 +317,5 @@ extension ThemeContextX on BuildContext {
   TextTheme get textStyles => Theme.of(this).textTheme;
   AppColors get appColors => Theme.of(this).extension<AppColors>()!;
 
-  /// 深色主题（夜里）：强调色、庆祝的量都降一档。
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
 }

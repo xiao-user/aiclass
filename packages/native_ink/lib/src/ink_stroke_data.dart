@@ -1,10 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-/// 一笔笔迹。
-///
-/// [points] 压平存放：`[x, y, 压力, x, y, 压力, …]`。坐标是画布内的逻辑像素，压力 0～1
-/// （手指输入没有压力，原生侧按 0.5 上报）。[color] 是 ARGB 整数，[width] 是笔的基础粗细，
-/// 实际粗细 = width × (0.6 + 0.8 × 压力)，与 Flutter 版画布的公式一致。
 @immutable
 class InkStrokeData {
   const InkStrokeData({

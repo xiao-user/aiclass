@@ -307,7 +307,6 @@ void main() {
         ),
       );
       final box = tester.getRect(find.byType(AppButton));
-      // 视觉按钮 40 高，上下各补 4：点在补出来的那一圈里
       await tester.tapAt(Offset(box.center.dx, box.top + 2));
       await tester.pumpAndSettle();
       expect(taps, 1);
@@ -371,7 +370,6 @@ void main() {
   });
 
   group('AppButton 长内容', () {
-    // 真题的选项常常是一整句话：按钮里的文字要能换行，不能冲出容器
     const longLabel = '这是一句很长的话，用来检查按钮里的文字会不会自己换行而不是冲出屏幕';
     const veryLongLabel = '$longLabel$longLabel$longLabel';
 
@@ -615,10 +613,8 @@ void main() {
       expect(tester.getSize(find.byType(FButton)).width, normalWidth);
 
       await tester.tap(find.byType(FButton), warnIfMissed: false);
-      // 进度圈一直在转，不能 pumpAndSettle
       await tester.pump(const Duration(milliseconds: 300));
       expect(taps, 0);
-      // 加载中不变灰：按钮的 onPress 仍不为空，所以主题里的"可点击"颜色照常生效
       expect(tester.widget<FButton>(find.byType(FButton)).onPress, isNotNull);
       expect(
         shapeOf(tester, find.byType(AppButton)).color,
@@ -864,7 +860,6 @@ void main() {
   group('语气图标', () {
     test('每个语气都有图标，且互不相同（颜色之外还有图形）', () {
       final icons = {for (final tone in AppTone.values) tone: tone.icon};
-      // neutral 和 brand 都是普通信息图标，其余各不相同
       final distinct = icons.values.toSet();
       expect(distinct.length, AppTone.values.length - 1);
     });

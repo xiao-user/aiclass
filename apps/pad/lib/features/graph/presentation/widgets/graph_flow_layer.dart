@@ -9,17 +9,12 @@ import '../../../learning/learning.dart';
 import '../../domain/graph_flow_plan.dart';
 import 'graph_link.dart';
 
-/// 一条已有的可见关系，曲线由原布局计算，流光不改变布线。
 class GraphFlowCurve {
   const GraphFlowCurve(this.from, this.to, this.curve);
   final String from, to;
   final EdgeCurve curve;
 }
 
-/// 只重绘光带。静态地图与节点不监听这个时钟。
-///
-/// 光带只演 [PerfTier.flowCycles] 圈就停（`lite` 档不演），之后画面是静态的；选中另一个点、
-/// 路径变了才重新演。隐藏又显示、档位变化不重播。规则见 docs/tech/performance.md。
 class GraphFlowLayer extends StatefulWidget {
   const GraphFlowLayer({
     super.key,
@@ -40,7 +35,6 @@ class _GraphFlowLayerState extends State<GraphFlowLayer>
   final _metrics = <GraphFlowEdge, PathMetric>{};
   double _cycle = 1;
 
-  /// 这一组光带已经开始（或演完）过了：依赖变化不重播。
   var _played = false;
   var _cycles = 1;
 
@@ -96,7 +90,6 @@ class _GraphFlowLayerState extends State<GraphFlowLayer>
         !context.reduceMotion &&
         TickerMode.valuesOf(context).enabled;
     if (!playable) {
-      // 没演的时候画面里不留光带（时间 0 什么都不画）
       _clock.stop();
       if (_clock.value != 0) _clock.value = 0;
       return;
@@ -173,7 +166,6 @@ class _FlowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (!enabled) return;
-    // 时钟走完所有圈数：每一圈内的时间 = 总进度 × 圈数 取小数部分（走完时回到 0，什么都不画）
     final seconds = (clock.value * cycles) % 1 * cycle;
     for (final leg in plan.legs) {
       final metric = metrics[leg.edge]!;

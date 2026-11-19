@@ -6,10 +6,6 @@ import '../../../../shared/widgets/problem_view.dart';
 import '../../../tutor/tutor.dart';
 import '../../domain/capture_models.dart';
 
-/// 识别结果卡：拍题讲题页右边对话区的第一条（capture.md「识别结果卡」）。
-///
-/// 不是 AI 生成的内容，所以没有"AI 生成"标识。置信度低时卡片上面多一条提示；
-/// 「改一下」改识别出的文字，「存入错题本」直接加入错题本。
 class RecognitionCard extends StatelessWidget {
   const RecognitionCard({
     super.key,
@@ -23,7 +19,6 @@ class RecognitionCard extends StatelessWidget {
 
   final RecognizedProblem recognized;
 
-  /// 已经存入错题本了：按钮变成已存入、不能再点。
   final bool saved;
   final VoidCallback onEdit;
   final VoidCallback onSave;
@@ -47,7 +42,6 @@ class RecognitionCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  // 标题和"已找到这道题"放不下时换行（字号放大），「改一下」始终靠右
                   Expanded(
                     child: Wrap(
                       spacing: AppSpacing.s,
@@ -108,7 +102,6 @@ class RecognitionCard extends StatelessWidget {
   }
 }
 
-/// 「改一下」的弹窗：修改识别出的题干文字。返回新的文字；取消、没改动返回 null。
 Future<String?> showEditStemDialog(BuildContext context, String stem) async {
   final result = await showAppDialog<String>(
     context: context,
@@ -118,8 +111,6 @@ Future<String?> showEditStemDialog(BuildContext context, String stem) async {
   return result;
 }
 
-/// 输入框的控制器跟着弹窗走：弹窗关闭时 `showAppDialog` 马上返回，退场动画还在播，
-/// 这时控制器不能销毁。
 class _EditStemDialog extends StatefulWidget {
   const _EditStemDialog({required this.stem});
 

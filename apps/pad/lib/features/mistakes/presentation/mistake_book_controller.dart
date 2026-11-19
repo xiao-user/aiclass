@@ -21,7 +21,6 @@ class MistakeFilterController extends Notifier<MistakeFilter> {
   void reset() => state = const MistakeFilter();
 }
 
-/// 全部错题书列上次打开的科目（这次启动以来）：回到科目目录时书停在它上面，不必每次从数学翻起。
 final lastOpenedSubjectProvider =
     NotifierProvider<LastOpenedSubjectController, Subject?>(
       LastOpenedSubjectController.new,
@@ -34,7 +33,6 @@ class LastOpenedSubjectController extends Notifier<Subject?> {
   void set(Subject subject) => state = subject;
 }
 
-/// 横屏双栏时右侧显示的错题。
 final selectedMistakeIdProvider =
     NotifierProvider<SelectedMistakeController, String?>(
       SelectedMistakeController.new,
@@ -47,7 +45,6 @@ class SelectedMistakeController extends Notifier<String?> {
   void select(String? id) => state = id;
 }
 
-/// 筛选后的错题；为 null 表示还在加载。
 final filteredMistakesProvider = Provider<List<MistakeEntry>?>((ref) {
   final all = ref.watch(allMistakesProvider).value;
   if (all == null) return null;

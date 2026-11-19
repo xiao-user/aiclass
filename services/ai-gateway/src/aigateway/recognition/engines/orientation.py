@@ -20,7 +20,6 @@ from .paddle import PADDLE_LOCK, paddle_installed
 log = logging.getLogger(__name__)
 
 _MODEL = "PP-LCNet_x1_0_doc_ori"
-# 分类器会把图缩到很小再判断，大图只会白白多花解码和缩放的时间
 _MAX_SIDE = 1024
 
 

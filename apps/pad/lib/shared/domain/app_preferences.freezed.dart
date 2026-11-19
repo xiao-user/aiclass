@@ -16,14 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AppPreferences {
 
- bool get warmFilter; TextScaleOption get textScale; bool get soundEnabled;/// 音效的音量档：标准 / 轻。
- SoundVolume get soundVolume;/// 触感反馈（振动）。声音静音时段触感照常。
- bool get hapticsEnabled; bool get saveProblemImages;/// 首页「试一试」卡片：完成一次讲题后不再显示。
- bool get demoTried;/// 拍题时拿稳了自动拍并播放扫描动画（capture.md「自动扫描」）；相机页顶部右侧可以关。
- bool get autoScan;/// 板书讲解边讲边念（explain.md「语音讲解」）：学生在字幕区点喇叭时记下的选择。
-/// 不受音效开关管；家长关声音、安静时段、读屏开着时另有规则（`explainVoiceOnEntry`）。
- bool get explainVoice;/// 练习和图谱当前看的科目（两个页面共用，docs/product/features/subjects.md）。
-@JsonKey(unknownEnumValue: Subject.math) Subject get practiceSubject;
+ bool get warmFilter; TextScaleOption get textScale; bool get soundEnabled; SoundVolume get soundVolume; bool get hapticsEnabled; bool get saveProblemImages; bool get demoTried; bool get autoScan; bool get explainVoice;@JsonKey(unknownEnumValue: Subject.math) Subject get practiceSubject;
 /// Create a copy of AppPreferences
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -237,19 +230,12 @@ class _AppPreferences implements AppPreferences {
 @override@JsonKey() final  bool warmFilter;
 @override@JsonKey() final  TextScaleOption textScale;
 @override@JsonKey() final  bool soundEnabled;
-/// 音效的音量档：标准 / 轻。
 @override@JsonKey() final  SoundVolume soundVolume;
-/// 触感反馈（振动）。声音静音时段触感照常。
 @override@JsonKey() final  bool hapticsEnabled;
 @override@JsonKey() final  bool saveProblemImages;
-/// 首页「试一试」卡片：完成一次讲题后不再显示。
 @override@JsonKey() final  bool demoTried;
-/// 拍题时拿稳了自动拍并播放扫描动画（capture.md「自动扫描」）；相机页顶部右侧可以关。
 @override@JsonKey() final  bool autoScan;
-/// 板书讲解边讲边念（explain.md「语音讲解」）：学生在字幕区点喇叭时记下的选择。
-/// 不受音效开关管；家长关声音、安静时段、读屏开着时另有规则（`explainVoiceOnEntry`）。
 @override@JsonKey() final  bool explainVoice;
-/// 练习和图谱当前看的科目（两个页面共用，docs/product/features/subjects.md）。
 @override@JsonKey(unknownEnumValue: Subject.math) final  Subject practiceSubject;
 
 /// Create a copy of AppPreferences

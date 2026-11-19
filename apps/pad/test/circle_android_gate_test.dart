@@ -5,8 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/app_harness.dart';
 
-/// Android 的窗口快照还没有在真机验证（docs/product/features/circle-ask.md）：
-/// 默认不提供圈选入口，用 `--dart-define=CIRCLE_ANDROID_CAPTURE=true` 才打开；iOS 不受影响。
 void main() {
   const entry = ValueKey('circle-ask-entry');
   final cases =
@@ -59,7 +57,6 @@ void main() {
           ],
         );
         expect(find.byKey(entry), c.visible ? findsOneWidget : findsNothing);
-        // 关着的时候连原生的能力都不用去问，更不会截图
         expect(calls.contains('canCaptureWindow'), c.visible);
         expect(calls, isNot(contains('captureWindow')));
       } finally {

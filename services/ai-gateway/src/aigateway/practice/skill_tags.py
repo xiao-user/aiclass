@@ -13,7 +13,6 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-# 相对于题库目录（settings.bank_dir）
 TAGS_FILE = Path("tags") / "skill_tags.jsonl"
 
 

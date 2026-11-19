@@ -30,7 +30,6 @@ void main() {
     weight: weight,
   );
 
-  /// 连续独立答对难题，直到达到"有把握"为止。
   KpMastery practiceUntilSolid({DateTime? start}) {
     var m = apply(null, PracticeOutcome.independent, difficulty: 3, at: start);
     var at = start ?? t0;
@@ -63,7 +62,6 @@ void main() {
         ),
         closeTo(0.25 + 0.75 * 0.5, 1e-9),
       );
-      // 能力很差也有 25% 的底
       expect(
         model.successProbability(
           theta: -6,
@@ -86,7 +84,6 @@ void main() {
     });
 
     test('和网关用的是同一个公式（共享的用例文件）', () {
-      // 网关的推题策略用同样的常数；两边读同一份用例，改一边没改另一边就会失败
       final cases = readContract()['successProbability'] as List<dynamic>;
       expect(cases, isNotEmpty);
       for (final c in cases.cast<Map<String, dynamic>>()) {
@@ -173,7 +170,6 @@ void main() {
     });
 
     test('讲题带过也算"有帮助的证据"：期望之上涨一点', () {
-      // 在先验 -0.4 的中等题上，答对概率 ≈ 0.40 > 0.35，所以略微下降；在更弱的起点上是上升
       final weak = apply(null, PracticeOutcome.tutored, prior: -2);
       expect(weak.theta, greaterThan(-2));
     });
@@ -252,7 +248,6 @@ void main() {
       ]) {
         m = apply(m, o);
       }
-      // 第一次的 wrong 被挤掉；tutored 不算对
       expect(m.recent, [true, true, true, false, false]);
     });
 
@@ -284,7 +279,6 @@ void main() {
     test('隔了很久没练，能力值向先验回落', () {
       final m = apply(null, PracticeOutcome.independent, difficulty: 3);
       final strong = m.copyWith(theta: 2, n: 6, lastAt: t0);
-      // 60 天后再答一道题（答对中等题，涨幅很小），整体应该比 2 低很多
       final later = apply(
         strong,
         PracticeOutcome.independent,
@@ -310,7 +304,6 @@ void main() {
         review: ReviewState(level: 3, dueAt: t0.add(const Duration(days: 7))),
       );
       final at = t0.add(const Duration(days: 30));
-      // 用一个不改变 θ 太多的中性证据：独立答对中等题
       final forgot = apply(base, PracticeOutcome.independent, at: at).theta;
       final kept = apply(leveled, PracticeOutcome.independent, at: at).theta;
       expect(kept, greaterThan(forgot));
@@ -318,9 +311,6 @@ void main() {
 
     test('时间正好是一个时间常数时保留约 37% 的差距', () {
       final strong = KpMastery(kpId: 'k', theta: 2, n: 100, lastAt: t0);
-      // 用 n 很大 + 答对概率正好等于证据的情形，让更新几乎不动：证据 1 对期望 ~0.9，会小涨；
-      // 这里直接检查遗忘本身：用 wrong + hard 会下跌，所以改用一次"期望 = 证据"的构造太绕，
-      // 直接比较公式：prior + (θ − prior) · e^(−30/30)
       const prior = -0.4;
       final expected = prior + (2 - prior) * math.exp(-1);
       final later = model.apply(
@@ -431,8 +421,6 @@ void main() {
   });
 }
 
-/// 和网关共享的用例：services/ai-gateway/tests/practice/mastery_contract.json
-/// （`flutter test` 的工作目录是 apps/pad）。
 Map<String, dynamic> readContract() => jsonDecode(
   File('../../services/ai-gateway/tests/practice/mastery_contract.json')
       .readAsStringSync(),

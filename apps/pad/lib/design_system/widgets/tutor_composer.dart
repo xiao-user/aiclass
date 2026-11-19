@@ -8,7 +8,6 @@ import '../tokens.dart';
 import 'app_button.dart';
 import 'app_chip.dart';
 
-/// The persistent, quiet surface from the tutoring composer reference.
 class AppTutorSurface extends StatelessWidget {
   const AppTutorSurface({
     super.key,
@@ -54,7 +53,6 @@ BoxShadow _surfaceShadow(BuildContext context) => BoxShadow(
   blurRadius: AppSizes.tutorSurfaceShadowBlur,
 );
 
-/// Quick replies stay light, while the hint retains its brand emphasis.
 class AppTutorQuickAction extends StatelessWidget {
   const AppTutorQuickAction({
     super.key,
@@ -144,7 +142,6 @@ class AppTutorQuickAction extends StatelessWidget {
   }
 }
 
-/// A keyboard/send slot; it deliberately keeps the existing text workflow.
 class AppTutorComposerButton extends StatelessWidget {
   const AppTutorComposerButton({
     super.key,
@@ -195,7 +192,6 @@ class AppTutorComposerButton extends StatelessWidget {
   );
 }
 
-/// A single persistent disclosure below the tutoring composer.
 class AppTutorAttribution extends StatelessWidget {
   const AppTutorAttribution({super.key, required this.label});
 
@@ -214,7 +210,6 @@ class AppTutorAttribution extends StatelessWidget {
   );
 }
 
-/// A distinct bottom module; decoration assets keep their original slots.
 class AppTutorResponsePanel extends StatefulWidget {
   const AppTutorResponsePanel({
     super.key,
@@ -243,7 +238,6 @@ class _AppTutorResponsePanelState extends State<AppTutorResponsePanel> {
 
   @override
   Widget build(BuildContext context) => AppSurfaceScope(
-    // 面板是"块"，里面的选项、卡片、输入框用嵌入层（03 第 2.7 节）
     level: AppSurfaceLevel.block,
     child: DecoratedBox(
       decoration: ShapeDecoration(

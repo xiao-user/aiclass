@@ -5,29 +5,8 @@ import '../app_tone.dart';
 import '../motion/spring.dart';
 import '../tokens.dart';
 
-/// 分段进度条里一段的状态。
-enum SegmentState {
-  /// 还没做。
-  pending,
+enum SegmentState { pending, current, success, helped, corrective, skipped }
 
-  /// 正在做的这一题。
-  current,
-
-  /// 独立答对。
-  success,
-
-  /// 带着帮助做对（提示、讲题带过）。
-  helped,
-
-  /// 答错（纠正红）。
-  corrective,
-
-  /// 跳过。
-  skipped,
-}
-
-/// 一组练习的进度：每题一格，做完变色（答对绿、带帮助明黄、答错红）。
-/// 格子填满时用弹簧从左到右填进去，略冲过头再落回。
 class SegmentedProgress extends StatelessWidget {
   const SegmentedProgress({
     super.key,
@@ -41,7 +20,6 @@ class SegmentedProgress extends StatelessWidget {
   final List<SegmentState> segments;
   final String? semanticsLabel;
 
-  /// 深色工作区可指定白色未完成轨道；其他页面沿用主题容器色。
   final Color? trackColor;
   final Color? currentColor;
   final Color? successColor;

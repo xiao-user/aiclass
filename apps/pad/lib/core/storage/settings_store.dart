@@ -2,7 +2,6 @@ import 'package:sembast/sembast.dart';
 
 import 'app_database.dart';
 
-/// 在 [AppDatabase.settings] 里按 key 读写一个 JSON 对象，适合各类"设置"数据。
 class SettingsStore<T> {
   SettingsStore({
     required this._database,

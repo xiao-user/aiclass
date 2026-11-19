@@ -15,7 +15,6 @@ extension LearningLabels on AppLocalizations {
   };
 }
 
-/// 知识点状态在界面上的样子（图谱节点、练习页的标签）：语气 + 图标，对错之外也不只靠颜色。
 extension KpStatusStyle on KpStatus {
   AppTone get tone => switch (this) {
     KpStatus.notStarted => AppTone.neutral,
@@ -26,7 +25,6 @@ extension KpStatusStyle on KpStatus {
     KpStatus.stuck => AppTone.corrective,
   };
 
-  /// 在枢纽页上用的色相（章节块）。
   HubHue get hue => switch (this) {
     KpStatus.notStarted => HubHue.gray,
     KpStatus.learning => HubHue.blue,

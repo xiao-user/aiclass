@@ -144,7 +144,6 @@ void main() {
   });
 
   group('性能档位与空闲', () {
-    // 带 PerfScope 的外壳：能数时钟的节拍、看它走没走
     Future<AmbientClock> scoped(
       WidgetTester tester, {
       PerfTier tier = PerfTier.full,

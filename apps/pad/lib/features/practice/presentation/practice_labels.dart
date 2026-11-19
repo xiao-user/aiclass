@@ -5,7 +5,6 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../domain/practice_models.dart';
 
 extension PracticeLabels on AppLocalizations {
-  /// 「这道题有问题」的理由。
   String practiceReportReasonLabel(ProblemReportReason reason) =>
       switch (reason) {
         ProblemReportReason.wrongAnswer => practiceReportWrongAnswer,
@@ -14,7 +13,6 @@ extension PracticeLabels on AppLocalizations {
         ProblemReportReason.other => practiceReportOther,
       };
 
-  /// 逐题模式的一组为什么提前结束（结果页）；做满了是 null，不用说。
   String? practiceStopLabel(AdaptiveStopReason? reason) => switch (reason) {
     null || AdaptiveStopReason.size => null,
     AdaptiveStopReason.mastered => practiceStopMastered,
@@ -31,7 +29,6 @@ extension PracticeLabels on AppLocalizations {
     PracticeSetKind.diagnostic => practiceKindDiagnostic,
   };
 
-  /// 把网关给的理由码翻译成人话。[nameOf] 把知识点编号变成名字。
   String planReasonText(
     PlanReason reason,
     String Function(String id) nameOf, {
@@ -71,7 +68,6 @@ extension PracticeLabels on AppLocalizations {
   }
 }
 
-/// 一组练习的样子：标签的语气和图标。
 extension PracticeKindStyle on PracticeSetKind {
   AppTone get tone => switch (this) {
     PracticeSetKind.mixed => AppTone.brand,

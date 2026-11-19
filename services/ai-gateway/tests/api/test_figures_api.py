@@ -69,7 +69,6 @@ async def test_bank_figures_are_served_with_the_image_type(figure_settings):
         assert ok.status_code == 200 and ok.headers["content-type"] == "image/jpeg"
         assert ok.content == jpeg() and "max-age" in ok.headers["cache-control"]
         assert (await client.get("/v1/problems/figures/cmm-1.jpg")).status_code == 404
-        # 路径穿越：既不能读到别的文件，也不能读到题库目录下的题库文件
         for name in ("..%2Fbank.jsonl", "%2e%2e%2fbank.jsonl", "bank.jsonl", ".jpg"):
             assert (await client.get(f"/v1/problems/figures/{name}")).status_code == 404
 
@@ -117,7 +116,6 @@ def test_bank_hit_uses_the_banks_figures_not_the_photos_crops(tmp_path):
     photo = QuestionDraft(stem=STEM, figure_boxes=[(10, 10, 80, 80)], bbox=(0, 0, 200, 200))
     hit = service._to_problem(photo, page, Grade.grade8, [])
     assert hit.bank_hit and [f.url for f in hit.figures] == ["/v1/problems/figures/cmm-5810.jpg"]
-    # 没命中题库：照片裁出来的图
     other = service._to_problem(
         QuestionDraft(stem="完全不同的一道题 $x+1=3$，求 $x$", figure_boxes=[(10, 10, 80, 80)]),
         page,
@@ -136,7 +134,6 @@ async def test_session_on_a_bank_problem_shows_the_model_its_figure(figure_setti
         name="test:reasoning",
     )
     app = create_app(figure_settings, router=ModelRouter({Tier.reasoning: [model]}))
-    # 客户端交来的题只有题号（图片没下载成功之类）：网关以题库的为准，模型照样能看到图
     body = {
         "sessionId": "s1",
         "problem": {"id": "cmm-4130", "stem": STEM},

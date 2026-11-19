@@ -57,7 +57,6 @@ void main() {
     )!;
     final quad = detector.detect(photo);
     expect(quad, isNotNull);
-    // 生成样张时纸张四角的真实位置（按宽高归一化）
     expectNear(quad!, const [
       Offset(0.16, 0.08),
       Offset(0.86, 0.12),
@@ -83,9 +82,6 @@ void main() {
   img.Image loadPhoto(String name) =>
       img.decodeJpg(File('test/fixtures/paper/$name.jpg').readAsBytesSync())!;
 
-  /// 每个角与真实位置的偏差按图片宽、高分别算（capture.md「自动找边」）。
-  /// [truth] 的每个角可以给几个候选位置：几张纸错开叠放时，框住最上面那张、
-  /// 或者框住整叠纸都对。
   void expectCorners(
     Quad quad,
     List<List<Offset>> truth, {
@@ -118,8 +114,6 @@ void main() {
       expectCorners(
         detectFile('white_desk_stack'),
         _paperCorners['white_desk_stack']!,
-        // 左下角：上面那张纸的左边很淡，框的左边会贴着下面那张纸，
-        // 两张纸的角左右、上下都差 3% 左右，框在两个角之间
         tolerance: const [0.03, 0.03, 0.03, 0.04],
       );
     });
@@ -146,8 +140,6 @@ void main() {
     });
   });
 
-  // 同样几张照片调暗、加噪点、弄糊（模拟晚上台灯下、手抖）。以前找边失败时改找"最亮的
-  // 一块"，白纸白桌时会把整张桌面框进去
   group('拍得不理想（光线暗、有噪点、有点糊）：要么框准，要么不框', () {
     for (final MapEntry(key: name, value: corners) in _paperCorners.entries) {
       test(name, () {
@@ -170,7 +162,6 @@ void main() {
           return out;
         }
 
-        // 后面的 bool：这种程度必须找到；噪点很多时找不到可以接受，但不能框错
         final cases = {
           '亮度只有一半': (tone(0.5, 0), true),
           '亮度只有三成': (tone(0.3, 0), true),
@@ -183,8 +174,6 @@ void main() {
             in cases.entries) {
           final quad = detector.detect(image);
           if (mustFind) expect(quad, isNotNull, reason: label);
-          // 偏差 6% 以内：叠放的纸调暗后，下面那张纸露出来的淡边看不清，上面那张纸的边
-          // 又压在纸上（两侧都是纸，不算纸边），框会落到桌沿上，偏 5% 左右
           if (quad != null) {
             expectCorners(
               quad,
@@ -202,8 +191,6 @@ void main() {
     test('练习册：纸的下边贴着画面底边，左边是书脊', () {
       final quad = detector.detect(loadPhoto('workbook_bottom_cut'));
       expect(quad, isNotNull);
-      // 框住整页。左边可以是书脊，也可以是画面左边缘（多带一窄条左页）；
-      // 以前会拿页面中间一行字当下边，只框上半页
       expectCorners(
         quad!,
         const [
@@ -251,7 +238,6 @@ void main() {
     });
   });
 
-  // 把真机照片裁掉纸的一边、一个角（拿得太近），或者挡住一个角（手指）
   group('纸没拍全、角被挡住：要么框准，要么不框', () {
     for (final MapEntry(key: name, value: corners) in _paperCorners.entries) {
       test('$name 裁掉一边 / 一个角', () {
@@ -279,12 +265,10 @@ void main() {
             height: ((b - t) * photo.height).round(),
           );
           final quad = detector.detect(crop);
-          // 深色背景上的纸边最清楚：只裁掉一边时要能框出看得到的部分
           final mustFind =
               name == 'dark_background_sideways' && !label.endsWith('角');
           if (mustFind) expect(quad, isNotNull, reason: '裁掉$label');
           if (quad == null) continue;
-          // 偏 10% 以内：叠放、斜拍的纸裁掉一边后，框会落在下面那张纸的边上
           final expected = _cutCorners(truth, l, t, r, b);
           expectCorners(
             quad,
@@ -328,11 +312,9 @@ void main() {
       }
     });
 
-    // 拍照后（长边 512）和预览里（长边 256）都要试：预览里的小图更难
     const live = DocumentDetector(workingSize: 256);
 
     test('手从纸边外伸进来，三根手指压住一段纸边：大多数找得到，找到的都准', () {
-      // 以前手的颜色把"纸内侧颜色是否一致"拉到 0，16 个里预览只找到 6 个、拍照后 11 个
       for (final (label, finder, atLeast) in [
         ('拍照后', detector, 14),
         ('预览', live, 13),
@@ -358,7 +340,6 @@ void main() {
     });
 
     test('深色桌面上，白色的罐子压住一个角：找得到', () {
-      // 用户的照片：合同右下角压着一个罐子，几页订在一起的纸错开、卷边，以前找不到
       final photo = loadPhoto('dark_background_sideways');
       final corners = _paperCorners['dark_background_sideways']!;
       final long = math.max(photo.width, photo.height);
@@ -403,7 +384,6 @@ void main() {
       ];
       final bottom = truth.map((c) => c.dy).reduce(math.max);
       final top = truth.map((c) => c.dy).reduce(math.min);
-      // 拿得太近：纸的上面四分之一在画面外
       final t = top + 0.25 * (bottom - top);
       final crop = img.copyCrop(
         photo,
@@ -421,14 +401,11 @@ void main() {
         ],
         tolerance: const [0.06, 0.06, 0.06, 0.06],
       );
-      // 画面外的两个角贴着画面上边
       expect(quad.topLeft.dy, closeTo(0, 0.01));
       expect(quad.topRight.dy, closeTo(0, 0.01));
     });
   });
 
-  // 平板拿得低、纸放得远：纸的对边在照片里明显不平行（用户 2026-10-17 的照片左右两边差 51°，
-  // 以前找不到；照片是私人的，没放进 fixtures，这里用合成的纸和拉斜的真机照片）
   group('斜着拍得很厉害：纸的对边在照片里差 40° 以上也要找到', () {
     const live = DocumentDetector(workingSize: 256);
 
@@ -448,8 +425,6 @@ void main() {
     });
 
     test('左右两边只差 32°，但两条线到照片左上角的距离差不多：以前被当成"挨得太近"丢掉', () {
-      // 以前拿两条线到左上角的距离相减来量间距（这里只差 40 多像素，门槛 72），
-      // 现在在画面中心量（260 多像素）
       const corners = [
         Offset(0.1, 0.25),
         Offset(0.3, 0.25),
@@ -487,7 +462,6 @@ void main() {
         ('white_desk_oblique', pitch18, '左右两边差 59°'),
         ('white_desk_edge', pitch25, '左右两边差 48°'),
         ('dark_background_sideways', yaw25, '上下两边差 50°'),
-        // 两条边差 37°（没超过以前的上限）：以前是间距量错了找不到
         ('white_desk_stack', pitch25, '左右两边差 37°'),
       ]) {
         final (photo, corners) = _steeper(
@@ -531,7 +505,6 @@ void main() {
       ('电脑和纸巾盒', crop('white_desk_oblique', 0.72, 0, 1, 1)),
       ('箱子', crop('dark_background_sideways', 0, 0, 1, 0.3)),
       ('纸面的一部分占满画面', crop('dark_background_sideways', 0.2, 0.4, 0.8, 0.6)),
-      // 电脑掌托是个 4:1 的长条；电脑和风扇之间的白桌面四边都有直线，很像一张纸
       ('电脑掌托、电脑和风扇之间的白桌面', crop('white_desk_edge', 0.2, 0, 1, 0.35)),
       ('鼠标、杯子、桌缝', crop('white_desk_stack', 0, 0, 0.5, 0.5)),
     ]) {
@@ -550,8 +523,6 @@ void main() {
   });
 }
 
-/// 纸张四角 [q]（左上、右上、右下、左下）裁到 [l,t,r,b] 以后应该框出的四个角：
-/// 画面外的角沿着从画面里那个相邻角过来的纸边，取它出画面的地方，换到裁后的坐标。
 List<Offset> _cutCorners(
   List<Offset> q,
   double l,
@@ -593,8 +564,6 @@ List<Offset> _cutCorners(
   ];
 }
 
-/// 一只手从纸的第 [k] 条边（上、右、下、左）外面伸进来：掌心在纸外，三根手指跨过纸边
-/// 压在纸上，盖住这条边大约四成。[corners] 是纸张四角（左上、右上、右下、左下）。
 img.Image _handOnSide(img.Image photo, List<List<Offset>> corners, int k) {
   final image = img.Image.from(photo);
   Offset px(Offset p) => Offset(p.dx * image.width, p.dy * image.height);
@@ -612,7 +581,6 @@ img.Image _handOnSide(img.Image photo, List<List<Offset>> corners, int k) {
   final long = math.max(image.width, image.height).toDouble();
   final angle = math.atan2(along.dy, along.dx);
 
-  // 椭圆，越靠边越暗一点
   void ellipse(Offset c, double rx, double ry, double turn) {
     final r = math.max(rx, ry).ceil() + 1;
     final (cs, sn) = (math.cos(turn), math.sin(turn));
@@ -648,8 +616,6 @@ img.Image _handOnSide(img.Image photo, List<List<Offset>> corners, int k) {
   return image;
 }
 
-/// 换个更斜的角度拍：把照片里的四边形 [source]（归一化，左上、右上、右下、左下）拉成整张图
-/// （透视变换，和平板拿得更低、更斜时拍到的一样），纸张四角 [truth] 跟着变换。
 (img.Image, List<List<Offset>>) _steeper(
   img.Image photo,
   List<Offset> source,
@@ -694,7 +660,6 @@ img.Image _handOnSide(img.Image photo, List<List<Offset>> corners, int k) {
   );
 }
 
-/// [point] 在四边形里面（四个角按顺时针或逆时针排列都行）。
 bool _inside(Quad quad, Offset point) {
   final c = quad.corners;
   var sign = 0;
@@ -711,8 +676,6 @@ bool _inside(Quad quad, Offset point) {
   return true;
 }
 
-/// 真机照片里纸张四角的真实位置（按宽高归一化）。叠放时给两个位置：
-/// 上面那张纸，或者下面那张露出来的纸。
 const _paperCorners = {
   'white_desk_stack': [
     [Offset(0.382, 0.192)],

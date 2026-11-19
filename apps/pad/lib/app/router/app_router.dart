@@ -43,9 +43,6 @@ import 'root_modal_observer.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
-/// 路由表。守卫规则：
-/// 1. 没有学生档案 → 首次引导；
-/// 2. 家长模式页面未通过 PIN 验证 → PIN 页。
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh(ref);
 
@@ -56,8 +53,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => CircleBackHandler(child: build(state)),
       );
 
-  /// 学习流程（一组练习）：从底部升起，像翻开一本练习册；返回时快速落下。
-  /// "减少动态效果"时直接出现。
   GoRoute riseUp(String path, Widget Function(GoRouterState state) build) =>
       GoRoute(
         path: path,
@@ -100,7 +95,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           !ref.read(parentGateProvider.notifier).isUnlocked) {
         return AppRoutes.parentGate;
       }
-      // 复习并入了练习（错题复习）：老的入口跳过去
       if (location == AppRoutes.review) {
         return '${AppRoutes.practice}?tab=review';
       }
@@ -114,8 +108,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.onboarding,
         builder: (context, state) => const OnboardingPage(),
       ),
-      // 五个枢纽页可以左右滑动切换：分支的容器是 HubPager（不是 IndexedStack），
-      // 五个分支都预先建好（preload），翻页时相邻的页已经有内容，不会露出空白
       StatefulShellRoute(
         builder: (context, state, shell) =>
             CircleBackHandler(child: HubShell(navigationShell: shell)),
@@ -155,7 +147,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   fullScreen('crop', (_) => const CropPage()),
                   fullScreen(
                     'handwrite',
-                    // 讲题页草稿纸的「当新题问」把笔迹放在 extra 里带过来
                     (state) => HandwriteQuestionPage(
                       initialStrokes: switch (state.extra) {
                         final List<InkStroke> strokes => strokes,
@@ -206,7 +197,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     'review-session',
                     (_) => const ReviewSessionPage(),
                   ),
-                  // 功能区：盖住坞，全屏
                   fullScreen(
                     'kp/:id',
                     (state) => KpPage(kpId: state.pathParameters['id']!),
@@ -239,7 +229,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: AppRoutes.mistakes,
                 builder: (context, state) => const MistakeHubPage(),
                 routes: [
-                  // 功能区：列表 + 详情（筛选条件在进入前设好）。要写在 :id 前面
                   fullScreen('subjects', (_) => const MistakeSubjectsPage()),
                   fullScreen(
                     'list',
@@ -302,7 +291,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-/// 学生档案或家长验证状态变化时，让路由重新执行守卫。
 class _RouterRefresh extends ChangeNotifier {
   _RouterRefresh(Ref ref) {
     ref

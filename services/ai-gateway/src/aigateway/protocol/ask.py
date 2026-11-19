@@ -9,7 +9,6 @@ from pydantic import Field, field_validator
 from .base import ErrorCause, Grade, TextbookEdition, Wire
 from .tutor import ConversationMessage, KnowledgeState
 
-# 章级知识点有 31 个：快照最多一个章一条
 MAX_CHAPTERS = 31
 
 
@@ -40,7 +39,6 @@ class ReadSelectionResponse(Wire):
 class AskContext(Wire):
     grade: Grade = Grade.grade7
     textbook: TextbookEdition = TextbookEdition.pep
-    # 只列有作答证据的章级知识点（带客户端算的状态）
     knowledge_states: list[KnowledgeState] = Field(default_factory=list, max_length=MAX_CHAPTERS)
     mistakes: list[MistakeSummary] = Field(default_factory=list, max_length=MAX_CHAPTERS)
     selection: AskSelection | None = None

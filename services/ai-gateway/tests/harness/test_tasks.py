@@ -78,6 +78,9 @@ def test_single_delete_is_scoped_and_blocks_late_commit_and_start_after_restart(
 def test_identity_versions_and_failed_serialization(tmp_path):
     runtime = TaskStore(tmp_path / "runtime.sqlite3")
     runtime.create("a", "task", AGENT, {"section": 0})
+    with pytest.raises(TaskConflict, match="already exists"):
+        runtime.create("a", "task", AgentDefinition("other", "1"), {"section": 2})
+    assert runtime.load("a", "task", AGENT) == {"section": 0}
     assert runtime.load("b", "task", AGENT) is None
     with pytest.raises(TaskConflict):
         runtime.load("a", "task", AgentDefinition(AGENT.id, "2"))

@@ -32,8 +32,6 @@ def test_prior_matches_contract(case: dict) -> None:
     assert view.prior("k") == case["expected"]
 
 
-# ---------------------------------------------------------------- AI 精准学第一版（elo 一节）
-
 ELO = CONTRACT["elo"]
 
 

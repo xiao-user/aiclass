@@ -4,12 +4,6 @@ import 'package:flutter/widgets.dart';
 
 import '../design_system/design_system.dart';
 
-/// 性能档位的宿主：[FrameBudgetMonitor] 听引擎报的帧耗时，[AmbientClock] 给装饰动画取时间，
-/// 二者经 [PerfScope] 交给整棵树。规则见 docs/tech/performance.md。
-///
-/// - 只在 profile / release 包里听帧耗时（[observe]）：debug 包本来就慢，量出来没有意义；
-/// - `--dart-define=PERF_TIER=full|balanced|lite` 指定后档位固定（[tier] 只给测试用），在设备上对比三档用；
-/// - 档位变化写一行日志 `perf tier full -> balanced (janky 21/90)`，真机上用 `adb logcat | grep perf` 看。
 class PerfHost extends StatefulWidget {
   const PerfHost({
     super.key,
@@ -20,10 +14,8 @@ class PerfHost extends StatefulWidget {
 
   final Widget child;
 
-  /// 固定的档位；null 时读 `PERF_TIER`，也没有就从 `full` 起自动升降。
   final PerfTier? tier;
 
-  /// 是否听引擎的帧耗时（自动升降档）。
   final bool observe;
 
   @override

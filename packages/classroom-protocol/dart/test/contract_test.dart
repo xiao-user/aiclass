@@ -1,5 +1,3 @@
-// 契约测试（学生端一侧）：契约样例里的每一帧都能解析，再编码回去和原来一样；
-// 反例里结构不对的要抛 FormatException，学生端不认识的多余字段解析时丢掉（F 第 5、9 节）。
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,8 +6,9 @@ import 'package:test/test.dart';
 
 typedef Json = Map<String, Object?>;
 
-final Json samples =
-    jsonDecode(File('../contract/contract-samples.json').readAsStringSync()) as Json;
+final Json samples = jsonDecode(
+  File('../contract/contract-samples.json').readAsStringSync(),
+) as Json;
 
 List<Json> listOf(Object? value) => (value! as List<Object?>).cast<Json>();
 
@@ -18,7 +17,6 @@ Json? parse(Json item) {
   final parsed = item['dir'] == 'student_to_hub'
       ? ClientFrame.fromJson(frame)?.toJson()
       : HubFrame.fromJson(frame)?.toJson();
-  // 编码再解码一次，比较的是纯 JSON。
   return parsed == null ? null : jsonDecode(jsonEncode(parsed)) as Json;
 }
 
@@ -60,7 +58,10 @@ void main() {
         });
       } else {
         test('${negative['name']}：多余的字段被丢掉', () {
-          final original = scenarioFrame(frame['id']! as String, frame['type']! as String);
+          final original = scenarioFrame(
+            frame['id']! as String,
+            frame['type']! as String,
+          );
           expect(original, isNotNull, reason: '反例应从某个场景的帧改出来');
           expect(parse(negative), equals(original));
         });
@@ -70,18 +71,27 @@ void main() {
 
   group('信封字段（每种帧都查）', () {
     Json envelopeOf(String type) => {
-          'v': 1,
-          'type': type,
-          'id': '01JD3Q7Z000000000000000098',
-          'lessonId': 'les_7Kq2Lm9Pz4Xw',
-          'sentAt': '2026-11-11T09:12:00.000Z',
-          'body': <String, Object?>{},
-        };
-    Matcher missing(String field) =>
-        throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('missing "$field"')));
+      'v': 1,
+      'type': type,
+      'id': '01JD3Q7Z000000000000000098',
+      'lessonId': 'les_7Kq2Lm9Pz4Xw',
+      'sentAt': '2026-11-11T09:12:00.000Z',
+      'body': <String, Object?>{},
+    };
+    Matcher missing(String field) => throwsA(
+      isA<FormatException>().having(
+        (e) => e.message,
+        'message',
+        contains('missing "$field"'),
+      ),
+    );
 
     test('三类帧加起来没有重复', () {
-      final all = [...clientFrameTypes, ...hubEventFrameTypes, ...hubReplyFrameTypes];
+      final all = [
+        ...clientFrameTypes,
+        ...hubEventFrameTypes,
+        ...hubReplyFrameTypes,
+      ];
       expect(all.toSet(), hasLength(all.length));
     });
 
@@ -108,8 +118,23 @@ void main() {
     };
 
     test('不认识的帧类型返回 null（忽略）', () {
-      expect(HubFrame.fromJson({...envelope, 'type': 'future.thing', 'body': <String, Object?>{}}), isNull);
-      expect(ClientFrame.fromJson({...envelope, 'seq': 1, 'type': 'item.opened', 'body': <String, Object?>{}}), isNull);
+      expect(
+        HubFrame.fromJson({
+          ...envelope,
+          'type': 'future.thing',
+          'body': <String, Object?>{},
+        }),
+        isNull,
+      );
+      expect(
+        ClientFrame.fromJson({
+          ...envelope,
+          'seq': 1,
+          'type': 'item.opened',
+          'body': <String, Object?>{},
+        }),
+        isNull,
+      );
     });
 
     test('不认识的作答形状抛 FormatException', () {
@@ -117,16 +142,25 @@ void main() {
     });
 
     test('整数字段接受 3.0 这样的写法', () {
-      final frame = HubFrame.fromJson({...envelope, 'rev': 3.0, 'type': 'pick.you', 'body': <String, Object?>{}});
+      final frame = HubFrame.fromJson({
+        ...envelope,
+        'rev': 3.0,
+        'type': 'pick.you',
+        'body': <String, Object?>{},
+      });
       expect(frame, isA<PickYouFrame>().having((f) => f.rev, 'rev', 3));
     });
 
     test('事件帧和直接回复靠类型区分，switch 能穷尽', () {
       int? revOf(HubFrame frame) => switch (frame) {
-            HubEventFrame(:final rev) => rev,
-            HubReplyFrame() => null,
-          };
-      final event = HubFrame.fromJson({...envelope, 'type': 'pick.you', 'body': <String, Object?>{}})!;
+        HubEventFrame(:final rev) => rev,
+        HubReplyFrame() => null,
+      };
+      final event = HubFrame.fromJson({
+        ...envelope,
+        'type': 'pick.you',
+        'body': <String, Object?>{},
+      })!;
       final reply = HubFrame.fromJson({
         for (final entry in envelope.entries)
           if (entry.key != 'rev') entry.key: entry.value,
@@ -160,11 +194,19 @@ void main() {
           createdOffline: true,
         ),
       );
-      expect(ClientFrame.fromJson(jsonDecode(jsonEncode(frame.toJson()))), equals(frame));
+      expect(
+        ClientFrame.fromJson(jsonDecode(jsonEncode(frame.toJson()))),
+        equals(frame),
+      );
     });
 
     test('答案键的公共字段可以直接从基类读', () {
-      final key = AnswerKey.fromJson({'kind': 'number', 'text': '0.5', 'answerLabel': '0.5', 'keyStatus': 'verified'});
+      final key = AnswerKey.fromJson({
+        'kind': 'number',
+        'text': '0.5',
+        'answerLabel': '0.5',
+        'keyStatus': 'verified',
+      });
       expect(key.keyStatus, KeyStatus.verified);
       expect(key, isA<AnswerKeyNumber>().having((k) => k.text, 'text', '0.5'));
     });

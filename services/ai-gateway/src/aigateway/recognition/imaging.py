@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-Box = tuple[float, float, float, float]  # 像素坐标 x0, y0, x1, y1
+Box = tuple[float, float, float, float]
 
 
 class InvalidImageError(ValueError):

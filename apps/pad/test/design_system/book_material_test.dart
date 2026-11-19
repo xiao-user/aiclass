@@ -24,7 +24,6 @@ void main() {
         )!;
       }
 
-      // 科目名为大字号；题数在封面的下部，按正文要求校验。
       for (final y in [.12, .2, .3]) {
         expect(
           contrast(color.foreground, sample(y)),

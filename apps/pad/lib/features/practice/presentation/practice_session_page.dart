@@ -16,8 +16,8 @@ import '../../../shared/domain/enums.dart';
 import '../../../shared/domain/problem.dart';
 import '../../../shared/ink/ink_controller.dart';
 import '../../../shared/ink/ink_reading.dart';
-import '../../../shared/ink/scratchpad_layer.dart';
 import '../../../shared/widgets/problem_view.dart';
+import '../../../shared/widgets/question_workspace.dart';
 import '../../graph/graph.dart';
 import '../../learning/learning.dart';
 import '../../tutor/tutor.dart';
@@ -32,7 +32,6 @@ import 'widgets/answer_area.dart';
 import 'widgets/hint_cards.dart';
 import 'widgets/result_view.dart';
 
-/// 一组练习（全屏）：题目、作答、固定检查区与底部判分反馈，做完是小结。
 class PracticeSessionPage extends ConsumerStatefulWidget {
   const PracticeSessionPage({super.key});
 
@@ -46,12 +45,10 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
   final _text = TextEditingController();
   final _focus = FocusNode();
 
-  /// 草稿纸弹层开着没有：放在这里，旋转、窗口尺寸切换时不丢。
   bool _scratchOpen = false;
   bool _openingTutor = false;
   final _preparedTutorStages = <String>{};
 
-  /// 这一页里报过「这道题有问题」的题：同一道题只报一次。
   final _reported = <String>{};
 
   @override
@@ -64,7 +61,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
 
   PracticeFlowController get _flow => ref.read(practiceFlowProvider.notifier);
 
-  /// 点 ×：已经做了题就确认一下（做完的会保留），一题没做直接走。
   Future<void> _close() async {
     final flow = ref.read(practiceFlowProvider);
     if (flow is FlowActive && flow.session.answers.isNotEmpty) {
@@ -94,9 +90,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     );
   }
 
-  /// 草稿纸「识别」：把草稿的最后一行放进作答框。输入框把程序改的字也当输入报出来
-  /// （[_onAnswerChanged]），和键盘输入走同一条路，「检查」随之可点；
-  /// 只是填进去让学生核对，点「检查」才判分（docs/product/features/tutor.md「草稿纸识别」）。
   void _readIntoAnswer(InkReading reading) {
     putText(_text, reading.result);
     showAppToast(
@@ -109,7 +102,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
     await _flow.submit();
-    // 判分失败：提示一下，输入还在
     final flow = ref.read(practiceFlowProvider);
     if (flow is FlowActive && flow.error != null && mounted) {
       showAppToast(
@@ -120,7 +112,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     }
   }
 
-  /// 「AI 带我做」：开一个讲题会话，讲完回来，这题按讲题的结果标成已做。
   Future<void> _askAi(FlowActive flow) async {
     if (_openingTutor) return;
     _openingTutor = true;
@@ -147,7 +138,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
         ),
       );
       await sessions.save(session);
-      // 练习里写的草稿带去讲题页：那里的草稿纸一打开就是这些笔迹，不用重写
       final strokes = _scratch.strokes;
       if (strokes.isNotEmpty) await sessions.saveScratch(session.id, strokes);
       if (!mounted) return;
@@ -170,7 +160,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     }
   }
 
-  /// 这一题还能再要一条提示吗：没超过家长允许的级别，也没有正在取的。
   bool _canAskHint(FlowActive flow) =>
       flow.phase == QuestionPhase.answering &&
       !flow.hintLoading &&
@@ -235,7 +224,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     );
   }
 
-  /// 「这道题有问题」：选一个理由报给网关（ai-protocol.md 4.11「举报」）。题库题、AI 题都能报。
   Future<void> _report(String problemId) async {
     final l10n = context.l10n;
     final reason = await showAppSheet<ProblemReportReason>(
@@ -309,7 +297,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     );
   }
 
-  /// 连着答错之后：去补最弱的前置。
   Future<void> _fixFoundation(FlowActive flow) async {
     final snapshot = ref.read(learningSnapshotProvider).value;
     final kp = flow.planned.focusKp;
@@ -344,7 +331,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     final service = await ref.read(learningServiceProvider.future);
     final snapshot = await service.snapshot();
     final seen = await service.seenProblemIds();
-    // 别的科目的章带上科目；没做过的题不够一组就去「正在出题」（替换这一页，不叠两层做题页）
     final subject = (await catalogPromise).subjectOf(kp);
     final sets = await repository.recommend(
       RecommendQuery.from(
@@ -373,7 +359,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     final l10n = context.l10n;
     final flow = ref.watch(practiceFlowProvider);
     final nameOf = ref.watch(kpNameProvider);
-    // 「练这个细则」的组：题卡上方和小结里写细则的名字
     final skills = ref.watch(skillCatalogProvider).value;
     final skillId = switch (flow) {
       final FlowActive active => active.session.plan.skill,
@@ -385,7 +370,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     ref.listen(practiceFlowProvider, (previous, next) {
       _react(previous, next);
       if (next is FlowActive) {
-        // 换了一题：清空草稿纸和输入框
         final newQuestion =
             previous is! FlowActive || previous.index != next.index;
         if (newQuestion) {
@@ -393,7 +377,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
           _text.clear();
           _preparedTutorStages.clear();
         }
-        // 换题、或者刚检查完：草稿纸弹层收起来，别盖住下一题和对错的反馈
         final checked =
             previous is FlowActive &&
             previous.phase != QuestionPhase.feedback &&
@@ -403,7 +386,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
           setState(() => _scratchOpen = false);
         }
       }
-      // 退出（或关掉小结）：回到练习首页
       if (next is FlowIdle && mounted && context.canPop()) context.pop();
     });
 
@@ -489,7 +471,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
               sessionId: active.session.id,
               index: active.index,
             ),
-            // 看过 L1、家长也允许 L2 时，提示卡片下面有「再给一点提示」
             onMoreHint: _canAskHint(active) && active.hints.isNotEmpty
                 ? _flow.requestHint
                 : null,
@@ -524,12 +505,10 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
     );
   }
 
-  /// 作答、做完的回应：声音和触感都从这里出（只在这几个时刻，读题和草稿纸是安静的）。
   void _react(PracticeFlow? previous, PracticeFlow next) {
     final feedback = context.feedback;
     if (next is FlowActive) {
       if (previous is! FlowActive) feedback.fire(FeedbackEvent.start);
-      // 提示出现："叮"一声（读题和思考时仍然安静）
       if (previous is FlowActive && next.hints.length > previous.hints.length) {
         feedback.fire(FeedbackEvent.hint);
       }
@@ -556,7 +535,6 @@ class _PracticeSessionPageState extends ConsumerState<PracticeSessionPage> {
         );
       }
     } else if (next is FlowDone && previous is! FlowDone) {
-      // 有知识点真正掌握（通过了 30 天那一级）才是里程碑；一般做完一组是"完成"
       final mastered = next.result.changes.any(
         (c) => c.statusChanged && c.statusAfter == KpStatus.mastered,
       );
@@ -607,14 +585,12 @@ class _ActiveView extends StatelessWidget {
 
   final FlowActive flow;
 
-  /// 「练这个细则」的组里细则的名字；别的组是 null。
   final String? skillName;
   final String knowledgeName;
   final InkController scratch;
   final bool scratchOpen;
   final ValueChanged<bool> onScratchOpenChanged;
 
-  /// 草稿纸「识别」出文字后放进作答框；选择题没有作答框、判分后作答框锁定，那时不出现「识别」。
   final ValueChanged<InkReading> onScratchRead;
   final TextEditingController text;
   final FocusNode focus;
@@ -636,7 +612,6 @@ class _ActiveView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final problem = flow.problem;
-    final wide = context.windowSize.atLeastExpanded;
     final feedback = flow.phase == QuestionPhase.feedback;
     final locked = flow.phase != QuestionPhase.answering;
     final isChoice =
@@ -692,7 +667,6 @@ class _ActiveView extends StatelessWidget {
         ),
       ),
     );
-    // 这一组在练哪个细则（整组做完之前一直在，不占顶栏）
     final skillLabel = skillName == null
         ? null
         : Padding(
@@ -706,7 +680,6 @@ class _ActiveView extends StatelessWidget {
               ),
             ),
           );
-    // 题目下面：这一题要过的提示（没有提示时什么也不占）
     final hints = flow.hints.isEmpty && !flow.hintLoading
         ? null
         : PracticeHintStack(
@@ -720,7 +693,7 @@ class _ActiveView extends StatelessWidget {
             problem: problem,
             selected: flow.draft?.value,
             onSelect: onSelect,
-            check: flow.check,
+            answerLabel: flow.check?.answerLabel,
             locked: locked,
           )
         : TextAnswerArea(
@@ -755,8 +728,6 @@ class _ActiveView extends StatelessWidget {
       ),
     );
 
-    // 内容区的页边距：草稿纸的悬浮按钮和弹层也按它摆，弹层正好盖住题卡 + 作答区
-    const margin = EdgeInsets.all(AppSpacing.l);
     final questionColumn = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -788,72 +759,17 @@ class _ActiveView extends StatelessWidget {
         ),
       ),
     );
-    // 题目是一个块（取所在层的下一层）；里面自己带内边距
-    final questionPane = AppCard(
-      padding: EdgeInsets.zero,
-      child: questionColumn,
+    final content = QuestionWorkspace(
+      question: questionColumn,
+      answer: answerColumn,
+      actions: feedback ? null : actions,
+      scrollKey: '${flow.index}-${problem.id}',
+      scrollPrefix: 'practice',
+      scratch: scratch,
+      scratchOpen: scratchOpen,
+      onScratchOpenChanged: onScratchOpenChanged,
+      onScratchRead: isChoice || locked ? null : onScratchRead,
     );
-    final Widget content = wide
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                flex: 4,
-                child: AppCard(
-                  padding: EdgeInsets.zero,
-                  child: SingleChildScrollView(
-                    key: ValueKey(
-                      'practice-question-${flow.index}-${problem.id}',
-                    ),
-                    padding: const EdgeInsets.only(
-                      bottom: AppSizes.fabClearance,
-                    ),
-                    child: questionColumn,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.l),
-              Expanded(
-                flex: 5,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        key: ValueKey(
-                          'practice-answer-${flow.index}-${problem.id}',
-                        ),
-                        child: answerColumn,
-                      ),
-                    ),
-                    if (!feedback) ...[
-                      const SizedBox(height: AppSpacing.l),
-                      actions,
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  key: ValueKey('practice-content-${flow.index}-${problem.id}'),
-                  padding: const EdgeInsets.only(bottom: AppSizes.fabClearance),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      questionPane,
-                      const SizedBox(height: AppSpacing.l),
-                      answerColumn,
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          );
 
     return CircleSource(
       content: CircleContent(
@@ -865,25 +781,7 @@ class _ActiveView extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) => Column(
           children: [
-            Expanded(
-              child: ScratchpadLayer(
-                controller: scratch,
-                open: scratchOpen,
-                onOpenChanged: onScratchOpenChanged,
-                margin: margin,
-                onRead: isChoice || locked ? null : onScratchRead,
-                child: Padding(padding: margin, child: content),
-              ),
-            ),
-            if (!wide && !feedback)
-              Padding(
-                padding: const EdgeInsets.only(
-                  left: AppSpacing.l,
-                  right: AppSpacing.l,
-                  bottom: AppSpacing.l,
-                ),
-                child: actions,
-              ),
+            Expanded(child: content),
             if (feedback && check != null)
               ConstrainedBox(
                 constraints: BoxConstraints(
@@ -930,7 +828,6 @@ class _FeedbackBar extends StatelessWidget {
   final VoidCallback onSolution;
   final VoidCallback onFixFoundation;
 
-  /// 「这道题有问题」：学生最容易在看到答案时发现答案键错，所以放在判分以后。
   final VoidCallback onReport;
   final bool reported;
 

@@ -5,10 +5,6 @@ import '../../../../l10n/l10n.dart';
 import '../../domain/tutor_protocol.dart';
 import '../tutor_labels.dart';
 
-/// 对话区里的思考行：AI 这一轮正在做什么。内容是真实的 Harness 运行活动，不含模型的草稿和答案。
-///
-/// 只有一行：左边星光、右边当前这一步；换到下一步时新的一句逐字显示，进行中的文字有一道光扫过
-/// （[AiStatusLine]）。完整的过程记录只在开场的全屏过程页（`TutorPreparingView`）里看。
 class TutorThinkingTrace extends StatelessWidget {
   const TutorThinkingTrace({
     super.key,

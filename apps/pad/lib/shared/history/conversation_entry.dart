@@ -1,4 +1,3 @@
-/// 面向学生的公开历史；payload 是端侧公开会话，绝不是服务端检查点。
 enum ConversationKind { tutor, ask, circle }
 
 class ConversationEntry {
@@ -39,7 +38,6 @@ class ConversationEntry {
         pendingDelete: json['pendingDelete'] == true,
       );
 
-  /// 兼容既有讲题；无法证明网关归属的旧记录只供回看。
   factory ConversationEntry.legacyTutor(Map<String, dynamic> json) {
     final started = DateTime.parse(json['startedAt'] as String);
     return ConversationEntry(

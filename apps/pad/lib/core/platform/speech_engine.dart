@@ -4,20 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// 设备的语音合成（板书讲解的语音，docs/product/features/explain.md「语音讲解」）。
-///
-/// 用系统自带的：iOS 的 AVSpeechSynthesizer、安卓的 TextToSpeech，经 App 里的原生通道
-/// `aiclass/speech`（iOS 在 `AppDelegate.swift`，安卓在 `SpeechChannel.kt`）。不花钱、离线可用，
-/// 协议里不带音频。同一时刻只念一段：新的 [speak] 会掐掉上一段。
 abstract interface class SpeechEngine {
-  /// 这台设备能不能念中文。
   Future<bool> available();
 
-  /// 念 [text]，[rate] 是语速倍数（1 是正常）。返回这一段的进度：开始、念到哪（[text] 里的
-  /// UTF-16 下标）、念完、出错。取消订阅不等于停止，要停就调 [stop]。
   Stream<SpeechEvent> speak(String text, {double rate = 1});
 
-  /// 停下正在念的那一段（没有就什么也不做）。
   Future<void> stop();
 }
 
@@ -30,8 +21,6 @@ final class SpeechStarted extends SpeechEvent {
   const SpeechStarted();
 }
 
-/// 正在念 [start]～[end] 这几个字（念的文字里的 UTF-16 下标，左闭右开）。
-/// 有的安卓语音引擎报不出来，就一直没有这个事件。
 final class SpeechProgress extends SpeechEvent {
   const SpeechProgress(this.start, this.end);
 
@@ -49,7 +38,6 @@ final class SpeechFailed extends SpeechEvent {
   final String reason;
 }
 
-/// 不出声（测试和不支持的平台）：说自己不能念，[speak] 立即出错。
 class SilentSpeechEngine implements SpeechEngine {
   const SilentSpeechEngine();
 
@@ -64,8 +52,6 @@ class SilentSpeechEngine implements SpeechEngine {
   Future<void> stop() async {}
 }
 
-/// 经原生通道念。原生层回调 `onStart` / `onProgress` / `onDone` / `onError`，带着 [speak] 时给的编号，
-/// 已经被掐掉的那一段的回调直接丢掉。
 class ChannelSpeechEngine implements SpeechEngine {
   ChannelSpeechEngine([MethodChannel? channel])
     : _channel = channel ?? const MethodChannel(channelName) {
@@ -131,9 +117,9 @@ class ChannelSpeechEngine implements SpeechEngine {
     try {
       await _channel.invokeMethod<void>('stop');
     } on MissingPluginException {
-      // 没有原生实现：本来就没在念
+      // This platform has no speech engine to stop.
     } on PlatformException {
-      // 停不下来也不影响界面
+      // Stopping speech is best effort during teardown.
     }
   }
 
@@ -167,7 +153,6 @@ class ChannelSpeechEngine implements SpeechEngine {
   }
 }
 
-/// 语音合成。默认不出声（测试里没有原生通道）；真正的引擎在启动时注入（`bootstrap.dart`）。
 final speechEngineProvider = Provider<SpeechEngine>(
   (ref) => const SilentSpeechEngine(),
 );

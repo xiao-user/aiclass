@@ -1,10 +1,6 @@
 import 'dart:typed_data';
 import 'dart:ui';
 
-/// 射影变换（单应矩阵）：把一个四边形的四个角映射到另一个四边形，四边形里面的点跟着透视变形。
-///
-/// 自动扫描的"摆正"动画用它：照片里歪着的纸（四边形），逐渐变成端正的矩形
-/// （capture.md「自动扫描」）。纯数学，不依赖 Flutter 的组件。
 class Homography {
   const Homography._(
     this._a,
@@ -18,8 +14,6 @@ class Homography {
     this._i,
   );
 
-  /// 把 [from] 的四个角（左上、右上、右下、左下）映射到 [to] 的四个角。
-  /// 四个角里有三个在一条线上（四边形塌了）时算不出来，返回 null。
   static Homography? fromQuads(List<Offset> from, List<Offset> to) {
     assert(from.length == 4 && to.length == 4);
     final source = _unitSquareTo(from);
@@ -29,7 +23,6 @@ class Homography {
     return back == null ? null : target._then(back);
   }
 
-  /// 单位正方形（0,0）（1,0）（1,1）（0,1）映射到 [quad] 的四个角（Heckbert 的做法）。
   static Homography? _unitSquareTo(List<Offset> quad) {
     final p0 = quad[0];
     final p1 = quad[1];
@@ -42,7 +35,6 @@ class Homography {
     final dy2 = p3.dy - p2.dy;
     final dy3 = p0.dy - p1.dy + p2.dy - p3.dy;
     if (dx3.abs() < _epsilon && dy3.abs() < _epsilon) {
-      // 平行四边形：不需要透视
       return Homography._(
         p1.dx - p0.dx,
         p3.dx - p0.dx,
@@ -74,10 +66,8 @@ class Homography {
 
   static const double _epsilon = 1e-12;
 
-  // 3×3 矩阵（按行）：[a b c; d e f; g h i]
   final double _a, _b, _c, _d, _e, _f, _g, _h, _i;
 
-  /// 把 [p] 映射过去。
   Offset map(Offset p) {
     final w = _g * p.dx + _h * p.dy + _i;
     return Offset(
@@ -86,9 +76,7 @@ class Homography {
     );
   }
 
-  /// 反过来的变换；矩阵不可逆时返回 null。
   Homography? inverse() {
-    // 伴随矩阵（不用除以行列式：射影变换乘以常数不变，最后统一归一化）
     final a = _e * _i - _f * _h;
     final b = _c * _h - _b * _i;
     final c = _b * _f - _c * _e;
@@ -103,7 +91,6 @@ class Homography {
     return Homography._(a, b, c, d, e, f, g, h, i)._normalized();
   }
 
-  /// 先做 [other]，再做这个：`(this ∘ other)(p) == this(other(p))`。
   Homography _then(Homography other) => Homography._(
     _a * other._a + _b * other._d + _c * other._g,
     _a * other._b + _b * other._e + _c * other._h,
@@ -116,7 +103,6 @@ class Homography {
     _g * other._c + _h * other._f + _i * other._i,
   )._normalized();
 
-  /// 右下角的数除成 1（它是 0 时保持原样：变换把原点推到了无穷远，不会发生在正常的画面里）。
   Homography _normalized() {
     if (_i.abs() < _epsilon) return this;
     return Homography._(
@@ -132,15 +118,24 @@ class Homography {
     );
   }
 
-  /// 3×3 矩阵的九个数（按行：a b c d e f g h i；归一化后 i 是 1）。
-  /// 要对大量像素逐个映射时用它，比一个个调 [map] 少分配对象（`FastWarp`）。
   List<double> get coefficients => [_a, _b, _c, _d, _e, _f, _g, _h, _i];
 
-  /// 给 `Canvas.transform` 用的 4×4 矩阵（按列排）：画出来的东西就按这个变换透视变形。
   Float64List toMatrix4() => Float64List.fromList([
-    _a, _d, 0, _g, //
-    _b, _e, 0, _h,
-    0, 0, 1, 0,
-    _c, _f, 0, _i,
+    _a,
+    _d,
+    0,
+    _g,
+    _b,
+    _e,
+    0,
+    _h,
+    0,
+    0,
+    1,
+    0,
+    _c,
+    _f,
+    0,
+    _i,
   ]);
 }

@@ -3,13 +3,6 @@ import '../../../../shared/domain/problem.dart';
 import '../../domain/tutor_protocol.dart';
 import 'answer_matcher.dart';
 
-/// 模拟讲题脚本（assets/data/demo_tutor_scripts.json 中每道题的 `tutor` 字段）。
-///
-/// 脚本只描述"教什么"：每一步的问题、判断标准、常见错误的针对性反馈、四级提示，
-/// 以及误解库（常见错误指向其中一条，讲题结果里的诊断从这里来）。
-/// "怎么教"（提示解锁、计数、流式输出）由 MockTutorEngine 统一实现。
-/// 内容块以 JSON 形式保留，由引擎补上 id 后解析成 TutorBlock。
-/// 网关也读这个文件（services/ai-gateway/src/aigateway/tutor/script.py），格式两边一致。
 class TutorScript {
   const TutorScript({
     required this.intro,
@@ -51,7 +44,6 @@ class TutorScript {
     explanation: json['explain'] == null ? null : _blocks(json['explain']),
   );
 
-  /// 没有脚本的题目（模拟模式下学生拍了一道真实的题）使用的通用脚本。
   factory TutorScript.generic() => const TutorScript(
     canSolve: false,
     intro: [
@@ -88,7 +80,6 @@ class TutorScript {
     ),
   );
 
-  /// 新策略在已有资源内演示；缺资源时如实说明，不用固定读题充当针对性教学。
   TutorScript forAdaptiveTeaching() {
     if (!canSolve) {
       return const TutorScript(
@@ -98,7 +89,6 @@ class TutorScript {
           ScriptStep(
             id: 'unavailable',
             phase: TutorPhase.understand,
-            // 程序写的固定话是老师的话，不画成卡片（和网关的 unavailable_script 一样，2026-11-05）
             ask: [
               {
                 'type': 'text',
@@ -145,21 +135,17 @@ class TutorScript {
   final ScriptVariant? variant;
   final List<ScriptMisconception> misconceptions;
 
-  /// 讲题里确认了误解时，模拟服务给出的代表细则（和网关的 `outcome.focusSkill` 同一个字段）。
   final String? focusSkill;
   final bool canSolve;
   final String answerStatus;
   final String variantAnswerStatus;
 
-  /// 手写的板书讲解（`explain`：一拍一项，格式同协议 4.13 的 `beat` 去掉 `type` 和 `id`）。
-  /// 没写的题，模拟服务用和网关降级一样的朴素板。网关不读这个字段。
   final List<Map<String, dynamic>>? explanation;
 
   ScriptMisconception? misconception(String? id) =>
       misconceptions.where((m) => m.id == id).firstOrNull;
 }
 
-/// 误解库里的一条：这道题学生可能有的一个具体误解，以及它的错因类别。
 class ScriptMisconception {
   const ScriptMisconception({
     required this.id,
@@ -178,7 +164,6 @@ class ScriptMisconception {
 
   final String id;
 
-  /// 一句学生听得懂的话，例如"把八折用在了进价上"；讲题结果的 `diagnosis` 用它。
   final String description;
   final ErrorCause? cause;
 }
@@ -223,11 +208,9 @@ class ScriptStep {
   final List<Map<String, dynamic>> onWrong;
   final List<Map<String, dynamic>> rephrase;
 
-  /// 第 i 项是第 i+1 级提示。
   final List<String> hints;
 }
 
-/// 常见错误：学生给出某个特定的错误答案时，给出针对性的反馈。
 class ScriptMistake {
   const ScriptMistake({
     required this.match,
@@ -244,7 +227,6 @@ class ScriptMistake {
   final AnswerSpec match;
   final String feedback;
 
-  /// 这个错答暴露的误解：误解库里的编号。
   final String? misconception;
 }
 
@@ -272,7 +254,6 @@ class ScriptSummary {
   final String? finalAnswer;
   final ErrorCause? suggestedErrorCause;
 
-  /// 总结卡之前额外展示的内容，例如完整的函数图像。
   final List<Map<String, dynamic>> extra;
 }
 
@@ -292,7 +273,6 @@ class ScriptVariant {
   final Problem problem;
   final ScriptStep step;
 
-  /// 变式题做错两次后展示的讲解。
   final List<Map<String, dynamic>> solution;
 }
 

@@ -50,7 +50,6 @@ MistakeEntry _entry(String id) => MistakeEntry(
   ],
 );
 
-/// 480×240 的灰蓝渐变 PNG（不到 1 KB）：选图的假实现返回它，截图里能看出图片和「移除图片」的位置。
 final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAeAAAADwCAIAAABXFyDtAAADR0lEQVR42u3UV2oCYQBGUfe/wPQedSxjC1PzlBUoDET4+D1wVnAf7uxu3gAQaCYBgEEDYNAABg2AQQMYNAAGDYBBAxg0AAYNUPKg7+cNAIEMGsCgATBoAIMGwKABDBqAjEEvGgACGTSAQQNg0AAlDPph0QAQyKABDBoAgwYwaAAMGsCgATBoAAwawKABMGiAogf9uGgACGTQALGDXjYABDJoAIMGwKABDBqAKw66BSCQQQMYNAAGDVDCoJ+WLQCBDBrAoAEwaACDBsCgAQwaAIMG4MKgqxaAQAYNYNAATBr0c9UCEMigAQwaAIMGMGgADBrAoAEwaAAMGsCgATBogKIH/VK1AAQyaACDBmDaoFctAIEMGsCgATBoAIMGwKABDBoAgwbg/KBfVy0AgQwawKABmDjoDoBABg1g0AAYNIBBA2DQADc36HUHQKDZ27oDIJBBAxg0AAYNYNAAGDSAQQNg0AAYNIBBA2DQAEUP+n3dARDIoAEMGgCDBjBoAK436E0HQCCDBjBoAAwawKABMGiAWxv0x6YDIJBBAxg0AAYNYNAAGDSAQQNg0AAYNIBBA2DQAEUP+nPbAxDIoAEMGgCDBjBoAAwawKABMGgADBrAoAEwaICiB/217QEIZNAABg2AQQMYNAAGDXBzg657AAIZNIBBA2DQAAYNwNUG/V33AAQyaACDBsCgAQwaAIMGMGgADBoAgwYwaAAMGqDoQc/rHoBAs/muByCQQQMYNAAGDWDQABg0wO0NegAgkEEDGDQAkwa92A0ABDJoAIMGwKABDBoAgwYwaAAMGoALg94PAAQyaACDBmDSoJf7AYBABg1g0AAYNIBBA2DQAAYNgEEDYNAABg2AQQMUPehqPwAQyKABDBqAaYM+DAAEMmgAgwbAoAEMGgCDBjBoAAwagPODXh0GAAIZNIBBA2DQAGUMegQgkEEDGDQABg1g0ABcb9DHEYBABg2QOuj1cQQgkEEDGDQABg1g0AAYNIBBA2DQABg0gEEDYNAARQ96cxwBCGTQAAYNgEEDFDHo0whAIIMGMGgADBrAoAEwaACDBiBi0NvTCEAggwYwaAAMGsCgATBoAIMGwKABMGgAgwbgfwZd//wCEOgPC9FxSfzuh8cAAAAASUVORK5CYII=',
 );
@@ -143,7 +142,6 @@ void main() {
     final semantics = tester.ensureSemantics();
     final infoBefore = tester.getTopLeft(find.text('错题信息'));
     expect(find.text('1/2'), findsOneWidget);
-    // 待复习的题：到期时间带着标签，不是孤零零一个「明天」
     expect(find.text('下次复习'), findsOneWidget);
     expect(find.text('78.5 平方厘米'), findsNothing);
     await _proof(tester, 'detail-1280');
@@ -210,7 +208,6 @@ void main() {
     });
     await h.settle(10);
     final badgesBefore = find.byType(AiBadge).evaluate().length;
-    // 这段话里有答案：没揭开之前和误解卡不一样，不显示
     expect(find.text('讲完时的点评'), findsNothing);
     expect(find.text(recap), findsNothing);
     await tester.tap(find.text('查看解析'));
@@ -334,7 +331,6 @@ void main() {
       ),
     );
     await h.settle(15);
-    // 没有答案进不了复习队列，显示复习时间会骗人
     expect(find.text('下次复习'), findsNothing);
     await tester.tap(find.text('查看解析'));
     await h.settle(10);
@@ -379,7 +375,6 @@ void main() {
     expect(await exists(removed), isTrue);
     expect(await exists(kept), isTrue);
 
-    // 取消：什么都不变
     await tester.ensureVisible(find.text('移除图片').first);
     await tester.tap(find.text('移除图片').first);
     await h.settle(10);
@@ -390,7 +385,6 @@ void main() {
     expect(saved.explanationImagePaths, [removed, kept]);
     expect(await exists(removed), isTrue);
 
-    // 确认：只少这一张，文件也没了；答案、掌握不受影响
     await tester.tap(find.text('移除图片').first);
     await h.settle(10);
     await tester.tap(find.text('移除图片').last);
@@ -402,7 +396,6 @@ void main() {
     expect(saved.finalAnswer, _entry('first').finalAnswer);
     expect(saved.masteredAt, isNull);
 
-    // 删除整条错题：剩下的附图一起清掉
     await tester.tap(find.text('关闭解析'));
     await h.settle(10);
     await tester.tap(find.text('编辑'));
@@ -428,7 +421,6 @@ void main() {
       (await tester.runAsync(() => repository.getById('first')))!.masteredAt,
       isNotNull,
     );
-    // 已掌握的不再排复习：信息里没有「下次复习」
     expect(find.text('下次复习'), findsNothing);
     await tester.tap(find.text('撤销'));
     await h.settle(12);

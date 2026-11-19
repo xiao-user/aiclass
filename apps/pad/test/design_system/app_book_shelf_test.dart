@@ -101,15 +101,12 @@ void main() {
     expect(tester.getCenter(book(1)).dx, closeTo(590, 1));
   });
 
-  // 聚焦后书一到位就能点进去：肉眼已经看到它停了，不必等 1.5 s 的回弹和尾段走完。
-  // 每个时间点一个用例：书列的滚动位置、聚焦目标是有状态的，不能在一个用例里连着试。
   for (final elapsed in [150, 200, 300, 600, 900, 1300]) {
     testWidgets('聚焦 $elapsed ms 后点这本书就进入（回弹和尾段没有死窗口）', (tester) async {
       await start(tester);
       await tester.tap(book(1));
       await tester.pump();
       await tester.pump(Duration(milliseconds: elapsed));
-      // 追着正在回弹的那本书点（它此刻不一定在正中）
       await tester.tapAt(tester.getCenter(book(1)));
       expect(opened, [1]);
       await tester.pumpAndSettle();
@@ -134,7 +131,6 @@ void main() {
     expect(opened, isEmpty);
   });
 
-  // 飞行途中点别处：不改目标、不打断聚焦，也不能让镜头往回走（"点一下又滑回去"）。
   for (final elapsed in [20, 40, 80, 150]) {
     testWidgets('聚焦 $elapsed ms 时点原来那一格：不回头、不进入，照常抵达', (tester) async {
       await start(tester);
@@ -143,7 +139,6 @@ void main() {
       await tester.pump();
       await tester.pump(Duration(milliseconds: elapsed));
       final before = pages.page!;
-      // 书已经飞走，原来那一格落在别的书或空隙上
       await tester.tapAt(const Offset(590 + 264, 410));
       var lowest = pages.page!;
       for (var ms = 0; ms < 3500; ms += 16) {
@@ -175,7 +170,6 @@ void main() {
   testWidgets('拖动松手后吸附还在回弹，追着落点的那本书点一下就进入', (tester) async {
     await start(tester);
     final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
-    // 慢甩半页：落点是第 2 本
     await tester.fling(find.byType(PageView), const Offset(-120, 0), 800);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
@@ -224,8 +218,6 @@ void main() {
     final volume = find.byKey(const ValueKey('shelf-volume-book0'));
     final ground = tester.getRect(volume);
     final gesture = await tester.startGesture(before.center);
-    // 按下 100 ms 后才算"按住"（和滚动抢手势的判定时间），之后是一条弹簧：
-    // 起步不是一下到位，中途会略冲过头再落回（snappy 约 6%）
     await tester.pump(const Duration(milliseconds: 120));
     await tester.pump(const Duration(milliseconds: 40));
     expect(
@@ -343,7 +335,6 @@ void main() {
     double height(List<Offset> p) => p[2].dy - p[0].dy;
     expect((front[0].dy - front[1].dy).abs(), lessThan(height(front) * .02));
     expect((front[0].dx - front[2].dx).abs(), lessThan(height(front) * .04));
-    // 轻透视保留自然比例，中央抬离桌面，侧边落回桌面。
     expect(side[0].dy, greaterThan(front[0].dy));
     expect(height(side) / height(front), inExclusiveRange(.74, .87));
     expect(side[1].dx - side[0].dx, lessThan(side[3].dx - side[2].dx));
@@ -449,7 +440,6 @@ void main() {
     await drag.up();
     await tester.pumpAndSettle();
     expect(opened, isEmpty);
-    // 无可见导航条，读屏增减动作仍与手势共用控制器。
     for (var i = 0; i < 5 && navigation(tester).onIncrease != null; i++) {
       next(tester);
       await tester.pumpAndSettle();
@@ -474,7 +464,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(navigation(tester).value, '2 / 5');
     expect(events.fired, [FeedbackEvent.select]);
-    // 慢拖过半页：中途换书响一次；拖回去没换书不响
     final gesture = await tester.startGesture(tester.getCenter(book(1)));
     await gesture.moveBy(const Offset(-25, 0));
     await tester.pump();
@@ -486,7 +475,6 @@ void main() {
     expect(events.fired, [FeedbackEvent.select, FeedbackEvent.select]);
   });
 
-  // 书列的滚动位置和选中的书是有状态的：每个起点一个用例，不在一个用例里换参数重来
   for (final (initial, label, centered) in [
     (3, '4 / 5', 3),
     (99, '5 / 5', 4),
@@ -517,10 +505,8 @@ void main() {
     expect(find.bySemanticsLabel('科目0，0 道错题'), findsOneWidget);
     final side = tester.getSemantics(find.bySemanticsLabel('科目1，1 道错题，2 道待复习'));
     expect(side.hint, '再点一下进入');
-    // 中央这一本不再提示
     final center = tester.getSemantics(find.bySemanticsLabel('科目0，0 道错题'));
     expect(center.hint, isEmpty);
-    // 有小字的书和没有的书，题数的位置一致（小字占位但不画）
     final withNote =
         tester.getTopLeft(find.text('1 道错题')).dy -
         tester.getTopLeft(book(1)).dy;
@@ -555,7 +541,6 @@ void main() {
   });
 }
 
-/// 记下页面触发过哪些反馈（不真的响）。
 class _Events implements FeedbackSink {
   final fired = <FeedbackEvent>[];
 

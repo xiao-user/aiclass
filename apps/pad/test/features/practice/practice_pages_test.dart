@@ -30,7 +30,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 用模拟题库里的标准答案（或故意答错）作答当前这一题，然后点「检查」。
 Future<void> answerCurrent(
   AppHarness h, {
   bool correct = true,
@@ -60,7 +59,6 @@ Future<void> answerCurrent(
   }
 }
 
-/// 当前这一题所在知识点的模拟提示（L1、L2）。
 List<String> hintsOfCurrent(AppHarness h) {
   final flow = h.container.read(practiceFlowProvider) as FlowActive;
   return mockHints[[
@@ -69,7 +67,6 @@ List<String> hintsOfCurrent(AppHarness h) {
   ].firstWhere((e) => e.id == flow.planned.id).kp]!;
 }
 
-/// 提示取不到（断网）的模拟题库：其余都和模拟服务一样。
 class _OfflineHints implements PracticeRepository {
   _OfflineHints(this.inner);
 
@@ -124,7 +121,6 @@ class _OfflineHints implements PracticeRepository {
       inner.report(problemId, reason);
 }
 
-/// 推荐里只有一道题池里 AI 出的题（填空，答案 20）的模拟网关；记下收到的举报。
 class _AiItemRepository extends MockPracticeRepository {
   _AiItemRepository() : super(latency: Duration.zero);
 
@@ -228,7 +224,6 @@ Future<AppHarness> startSession(
   return h;
 }
 
-/// 点「我不会」，再点面板里的这一行。
 Future<void> tapHelp(AppHarness h, String row) async {
   await h.tester.tap(find.text('我不会'));
   await h.settle(10);
@@ -247,7 +242,6 @@ void main() {
       expect(find.text('摸底小测'), findsWidgets);
       expect(find.text('摸底小测'), findsOneWidget);
       expect(find.byType(HubHeroBlock), findsOneWidget);
-      // 新学生没有挑战组
       expect(find.text('挑战一下'), findsNothing);
 
       await tester.tap(find.byType(HubHeroBlock).first);
@@ -269,17 +263,14 @@ void main() {
       await h.settle(24);
 
       expect(find.text('为你精选'), findsWidgets);
-      // 最薄弱的是勾股定理（答错两次）
       expect(find.text('勾股定理'), findsWidgets);
       expect(find.textContaining('挑战一下'), findsWidgets);
       expect(find.text('换一组'), findsOneWidget);
 
       await tester.tap(find.text('按章节'));
       await h.settle(20);
-      // 每一章是一个块，块上写着"年级学期 · 章号"
       expect(find.textContaining('八年级上册'), findsWidgets);
       expect(find.text('三角形'), findsOneWidget);
-      // 默认是学生自己的年级
       expect(find.textContaining('七年级上册'), findsNothing);
       await tester.tap(find.text('七年级').first);
       await h.settle(20);
@@ -327,7 +318,6 @@ void main() {
         ),
         findsNothing,
       );
-      // 块矮一些：放不下的小字先去掉，环和章名还在
       expect(find.byType(HubMasteryRing), findsWidgets);
       expect(tester.takeException(), isNull);
       await h.finish();
@@ -387,7 +377,6 @@ void main() {
       await h.settle(20);
       expect(find.text('摸底小测'), findsOneWidget);
 
-      // 比如在别处讲完了一道题：学情有了
       await h.practiced({
         'm7a-rational': List.filled(3, PracticeOutcome.independent),
       });
@@ -553,7 +542,6 @@ void main() {
           (h.container.read(practiceFlowProvider) as FlowActive).total;
       expect(total, greaterThanOrEqualTo(3));
 
-      // 第 1 题答对：反馈条出现，选项锁住
       await answerCurrent(h);
       expect(find.text('答对了'), findsOneWidget);
       expect(find.text('继续'), findsOneWidget);
@@ -561,7 +549,6 @@ void main() {
 
       await tester.tap(find.text('继续'));
       await h.settle(20);
-      // 第 2 题故意答错：还差一点 + 正确答案 + 加入错题本
       await answerCurrent(h, correct: false);
       expect(find.text('还差一点'), findsOneWidget);
       expect(find.textContaining('正确答案'), findsOneWidget);
@@ -602,7 +589,6 @@ void main() {
 
       await tester.tap(find.text('完成'));
       await h.settle(30);
-      // 回到练习首页：已经有学情，不再是摸底
       expect(find.text('为你精选'), findsWidgets);
       expect(find.text('摸底小测'), findsNothing);
       await h.finish();
@@ -620,7 +606,6 @@ void main() {
 
       await tester.tap(find.byType(HubHeroBlock).first);
       await h.settle(30);
-      // 进入一组：一声"唰"；读题、选答案之前没有别的声音
       expect(h.feedback.player.sounds, contains(AppSound.whoosh));
       expect(h.feedback.player.sounds, isNot(contains(AppSound.correct)));
       final total =
@@ -653,7 +638,6 @@ void main() {
       h.feedback.advance(const Duration(seconds: 1));
       await tester.tap(find.text('看小结'));
       await h.settle(30);
-      // 一组做完：complete（没有知识点真正掌握，所以不是 mastery）
       expect(h.feedback.player.sounds, contains(AppSound.complete));
       expect(h.feedback.player.sounds, isNot(contains(AppSound.mastery)));
       await h.finish();
@@ -667,7 +651,6 @@ void main() {
       await tester.tap(find.byType(HubHeroBlock).first);
       await h.settle(30);
 
-      // 一题没做：直接回到首页
       await tester.tap(find.byIcon(AppIcons.close));
       await h.settle(20);
       expect(find.text('检查'), findsNothing);
@@ -682,7 +665,6 @@ void main() {
       await tester.tap(find.byIcon(AppIcons.close));
       await h.settle(10);
       expect(find.text('现在退出吗？'), findsOneWidget);
-      // 先选"继续做题"
       await tester.tap(find.text('继续做题'));
       await h.settle(10);
       expect(find.text('检查'), findsOneWidget);
@@ -725,7 +707,6 @@ void main() {
   });
 
   group('草稿纸（悬浮按钮 + 弹层）', () {
-    // 工作区统一四边 16：内容、悬浮按钮和展开的草稿纸沿用同一边距。
     const wideMargin = EdgeInsets.all(AppSpacing.l);
     const portraitMargin = EdgeInsets.all(AppSpacing.l);
 
@@ -767,7 +748,6 @@ void main() {
         lessThanOrEqualTo(AppSizes.buttonMedium + AppSizes.pressDepth),
       );
       expect(layer.contains(check.center), isTrue);
-      // 顶部仍然保留关闭的48dp触控区，只收紧空白。
       final close = tester.getRect(find.byType(AppIconButton).first);
       expect(close.height, AppSizes.minTouchTarget);
       expect(layer.top - close.bottom, AppSpacing.s);
@@ -889,7 +869,6 @@ void main() {
       await h.settle(10);
 
       await answerCurrent(h);
-      // 看反馈时再翻开草稿纸：笔迹还在
       await toggle(h);
       expect(find.byType(AppFloatingPanel), findsOneWidget);
       expect(pad.strokes, isNotEmpty);
@@ -936,7 +915,6 @@ void main() {
       expect(find.text('AI 生成'), findsOneWidget);
       expect(find.text('再给一点提示'), findsOneWidget);
       expect(h.feedback.player.sounds, contains(AppSound.hint));
-      // 还在这一题上，没进讲题
       expect(find.text('检查'), findsOneWidget);
       await h.finish();
     });
@@ -953,7 +931,6 @@ void main() {
       expect(find.textContaining(hints[1]), findsOneWidget);
       expect(find.text('再给一点提示'), findsNothing);
 
-      // 「我不会」里也不再有提示这一条
       await tester.tap(find.text('我不会'));
       await h.settle(10);
       expect(find.text('给我一个提示'), findsNothing);
@@ -1005,7 +982,6 @@ void main() {
           .widget<SegmentedProgress>(find.byType(SegmentedProgress))
           .segments;
       expect(segments.first, SegmentState.helped);
-      // 提示卡片答完之后还在题目下面
       expect(find.text('提示 L1'), findsOneWidget);
       expect(find.text('再给一点提示'), findsNothing, reason: '判分之后不能再要');
       await h.finish();
@@ -1051,7 +1027,6 @@ void main() {
       expect(find.text('没连上，提示取不到，再试一次'), findsOneWidget);
       expect(find.text('提示 L1'), findsNothing);
       expect(find.text('正在想提示…'), findsNothing);
-      // 这一级没算用过：「我不会」里还是"给我一个提示"
       await tester.tap(find.text('我不会'));
       await h.settle(10);
       expect(find.text('给我一个提示'), findsOneWidget);
@@ -1164,7 +1139,6 @@ void main() {
     });
   });
 
-  // AI 补的题（practice.md「题不够时由 AI 出题补位」）
   group('AI 补的题', () {
     testWidgets('题池里的题带「AI 生成」；判分后可以报「这道题有问题」，报过就是「已反馈」', (tester) async {
       final repository = _AiItemRepository();
@@ -1173,7 +1147,7 @@ void main() {
         overrides: [practiceRepositoryProvider.overrideWithValue(repository)],
       );
       expect(find.text('AI 生成'), findsOneWidget);
-      expect(find.text('这道题有问题'), findsNothing); // 判分之前没有
+      expect(find.text('这道题有问题'), findsNothing);
 
       await answerCurrent(h);
       expect(find.text('答对了'), findsOneWidget);
@@ -1187,7 +1161,6 @@ void main() {
       ]);
       expect(find.text('已反馈'), findsOneWidget);
       expect(find.text('收到了，我们会检查这道题'), findsOneWidget);
-      // 报过的题不能再报：点「已反馈」不再弹出理由
       await tester.tap(find.text('已反馈'));
       await h.settle(10);
       expect(find.text('答案不对'), findsNothing);

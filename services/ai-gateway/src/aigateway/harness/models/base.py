@@ -14,9 +14,7 @@ class Tier(StrEnum):
     light = "light"
     reasoning = "reasoning"
     vision = "vision"
-    # 第二意见：独立解题，核对备课得到的答案。要比备课更仔细（推理程度更高）；没配置时用 reasoning 档
     verify = "verify"
-    # 别的科目按需出题的独立求解（practice/ondemand.py）：要比出题的模型强；没配置时用 verify 档，再没有用 reasoning 档
     solve = "solve"
 
 
@@ -24,13 +22,12 @@ class Tier(StrEnum):
 class ToolCall:
     id: str
     name: str
-    arguments: str  # JSON 字符串
+    arguments: str
 
 
 @dataclass
 class ChatMessage:
     role: Literal["system", "user", "assistant", "tool"]
-    # 字符串，或 OpenAI 格式的多段内容（文字 + 图片）
     content: str | list[dict[str, Any]] | None = None
     tool_calls: list[ToolCall] | None = None
     tool_call_id: str | None = None
@@ -114,9 +111,6 @@ class ChatRequest:
         return replace(self, messages=[m.without_images(note) for m in self.messages])
 
 
-# ---- 流式输出的片段 ----
-
-
 @dataclass(frozen=True)
 class TextDelta:
     text: str
@@ -131,11 +125,8 @@ class ToolCallsReady:
 class Usage:
     prompt_tokens: int
     completion_tokens: int
-    # 服务商给了才有，没给是 None。completion_tokens 里包含思考的 token，单独列出来才看得出一次等待是
-    # 在"想"还是在"写"；cached_tokens 是输入里命中缓存的部分（0 = 报告了、但没命中）。
     reasoning_tokens: int | None = None
     cached_tokens: int | None = None
-    # 从发出请求到收到第一个片段（含思考片段）/ 第一个正文片段，毫秒：排队 + 预填充 + 开始输出
     first_chunk_ms: float | None = None
     first_content_ms: float | None = None
 

@@ -74,7 +74,6 @@ void main() {
     expect(toVariant.phase, TutorPhase.variant);
     expect(toVariant.blocks.whereType<SummaryBlock>(), hasLength(1));
     expect(toVariant.blocks.whereType<VariantBlock>(), hasLength(1));
-    // 和网关一样：收尾的话是方法卡前面的文字块
     final summaryAt = toVariant.blocks.indexWhere((b) => b is SummaryBlock);
     final closing = toVariant.blocks[summaryAt - 1];
     expect(closing, isA<TextBlock>());
@@ -88,13 +87,11 @@ void main() {
     expect(outcome.finalAnswer, isNotEmpty);
     expect(outcome.suggestedErrorCause, isNull, reason: '没有出错就不给错因');
     expect(outcome.diagnosis, isNull, reason: '没有出错就没有诊断');
-    // 讲完时的点评：就是学生在方法卡前面看到的那一句（ai-protocol.md 4.7 recap）
     expect(outcome.recap, textOf(closing));
     expect(outcome.recap, startsWith('这次你思路清楚'));
   });
 
   group('诊断（outcome.diagnosis，与网关一样从误解库来）', () {
-    /// demo-discount 按顺序答完：[wrongInS2] 是第二步里先答错的几次，之后全部答对、变式也对。
     SessionOutcome finishDiscount(
       MockTutorEngine engine, {
       List<String> wrongInS2 = const [],
@@ -126,7 +123,6 @@ void main() {
         ErrorCause.concept,
         reason: '脚本总结里的错因是 method，命中误解时用误解的类别',
       );
-      // 收尾的话点出那条误解（模拟服务按固定模板拼）
       expect(outcome.recap, contains('把八折用在了进价上'));
     });
 
@@ -233,7 +229,6 @@ void main() {
   });
 
   group('卡住了怎么办（与网关一致：连续答错 5 次停下来问他）', () {
-    /// demo-discount 的第一问答案是 B，连续答错 [times] 次；返回最后一轮。
     TurnPlan stuckAfter(MockTutorEngine engine, int times) {
       late TurnPlan plan;
       for (var i = 0; i < times; i++) {
@@ -254,7 +249,6 @@ void main() {
         isNot(contains('stop')),
       );
       final fifth = engine.plan(choiceA);
-      // 对错标在作答上 + 针对这个错法的话（老师的话）+ 停下来的那句 + 三选一（和网关一样）
       expect(fifth.blocks.map((b) => b.runtimeType.toString()), [
         'VerdictBlock',
         'TextBlock',
@@ -274,7 +268,7 @@ void main() {
     test('答对一次就清零：零散的错不触发', () {
       final engine = engineFor('demo-discount')..planStart();
       stuckAfter(engine, 4);
-      engine.plan(choiceB); // 第一问答对，进入第二问（数值 96）；连续答错清零
+      engine.plan(choiceB);
       for (var i = 0; i < 4; i++) {
         final plan = engine.plan(number('50'));
         expect(keysOf(plan), isEmpty, reason: '第 ${i + 1} 次：第二问是填数，不是询问');
@@ -300,7 +294,6 @@ void main() {
       stuckAfter(engine, 5);
       final plan = engine.plan(choiceB);
       expect(plan.phase, TutorPhase.strategy, reason: '答对了第一问，进入下一问');
-      // 询问已经过去了：再发"今天先到这里"不会被当成对询问的回答
       expect(
         engine.plan(const StudentInput.choice(key: 'stop')).phase,
         isNot(TutorPhase.completed),
@@ -316,7 +309,6 @@ void main() {
       expect(explain.phase, TutorPhase.answer);
       expect(explain.hint.available, isFalse);
       expect(explain.hint.usedLevel, 4);
-      // 再连续答错 5 次：询问里没有"看完整讲解"
       late TurnPlan again;
       for (var i = 0; i < 5; i++) {
         again = engine.plan(number('1'));
@@ -362,9 +354,9 @@ void main() {
     test('被打断的一轮不算：摆着的询问也回来', () {
       final engine = engineFor('demo-discount')..planStart();
       stuckAfter(engine, 5);
-      final restore = engine.checkpoint(); // 询问摆着
-      engine.plan(choiceB); // 他没选而是继续做：询问到此为止
-      restore(); // 这一轮被打断，不生效
+      final restore = engine.checkpoint();
+      engine.plan(choiceB);
+      restore();
       final stop = engine.plan(const StudentInput.choice(key: 'stop'));
       expect(stop.phase, TutorPhase.completed);
     });
@@ -398,7 +390,6 @@ void main() {
       ..planStart()
       ..plan(choiceB);
     final plan = engine.plan(number('64'));
-    // 错标在作答上（放轻的那一声），针对性的话是老师的话，不是反馈卡片
     expect(
       (plan.blocks.first as VerdictBlock).verdict,
       AnswerVerdict.incorrect,
@@ -417,9 +408,9 @@ void main() {
     expect(first.hint.available, isFalse);
 
     final locked = engine.plan(hint);
-    expect(locked.blocks.single, isA<TextBlock>()); // 程序写的固定话：老师的话
+    expect(locked.blocks.single, isA<TextBlock>());
 
-    engine.plan(choiceA); // 尝试一次（答错）
+    engine.plan(choiceA);
     final second = engine.plan(hint);
     expect((second.blocks.single as HintBlock).level, 2);
 
@@ -545,7 +536,6 @@ void main() {
       final engine = MockTutorEngine(
         sessionId: 'session',
         problem: item.problem,
-        // 示例题自带一份手写的板；不带的就是和网关降级一样的朴素板
         script: TutorScript.fromJson({
           for (final entry in item.script.entries)
             if (handWritten || entry.key != 'explain') entry.key: entry.value,
@@ -589,7 +579,6 @@ void main() {
           BoardActKind.mark,
         ]),
       );
-      // 题目上的标注和网关一样守规矩：原话在题干里只出现一次（模拟服务没有网关核对，手写时守住）
       final stem = demo.byId('demo-discount')!.problem.stem;
       for (final beat in beats) {
         for (final act in beat.acts.where((a) => a.act == BoardActKind.mark)) {
@@ -598,7 +587,6 @@ void main() {
           expect(stem.indexOf(quote), stem.lastIndexOf(quote), reason: quote);
         }
       }
-      // 讲已知条件时标原话，不再抄一张「已知」卡
       final board = ExplainBoard.reduce(beats, beat: 999);
       expect(board.cards.map((c) => c.kind), [
         BoardCardKind.method,
@@ -624,7 +612,6 @@ void main() {
       expect(gate.phase, TutorPhase.understand, reason: '阶段沿用现在这一问的');
       expect(gate.awaiting.kind, AwaitingKind.choice);
 
-      // 中间插了一次命令，后面的讲题和没插过的一模一样
       final plain = engineFor('demo-discount')..planStart();
       expect(
         engine.plan(choiceB).blocks.map(textOf),
@@ -640,7 +627,6 @@ void main() {
       }
       final gate = engine.plan(show);
       expect(gate.blocks.every((b) => b is BeatBlock), isTrue);
-      // 询问还在：选“今天先到这里”照常结束
       final stopped = engine.plan(const StudentInput.choice(key: 'stop'));
       expect(stopped.phase, TutorPhase.completed);
     });
@@ -700,7 +686,6 @@ void main() {
       };
       for (final item in demo.problems) {
         final engine = engineFor(item.problem.id)..planStart();
-        // 示例题的作答各不相同：不会作答的直接用“我已经做出来了”之后在“卡住了”里选“今天先到这里”
         final inputs = answers[item.problem.id]!;
         if (inputs.isEmpty) {
           for (var i = 0; i < 5; i++) {
@@ -791,8 +776,6 @@ void main() {
       expect(textOf(plan.blocks.single), '这道题的完整讲解暂时没准备好。');
     });
 
-    /// 最小的脚本：每一问要数字 1，`solutions` 是每一问最后一级提示（完整解答），最后一问是 answer 阶段。
-    /// `verifyStep`：像自适应教学那样，末尾再补一个“核对原题”的问。
     TutorScript tiny(
       List<String> solutions, {
       String finalAnswer = '42',
@@ -810,7 +793,6 @@ void main() {
         'hints': [solution],
       };
       return TutorScript.fromJson({
-        // 这些用例验证板书表达，不从输出结构推断答案可信。
         'answerAssessment': {'status': 'verified', 'source': 'board_fixture'},
         'intro': <Map<String, dynamic>>[],
         'steps': [
@@ -831,7 +813,6 @@ void main() {
       });
     }
 
-    /// 把脚本讲完（每一问答 1），再要板书讲解。
     TurnPlan explained(TutorScript script) {
       final engine = MockTutorEngine(
         sessionId: 'tiny',

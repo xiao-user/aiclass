@@ -36,8 +36,6 @@ final tutorRepositoryProvider = Provider<TutorRepository>((ref) {
   };
 });
 
-/// 学生选中一道题、还没点"开始讲题"时调用：让网关先备课（失败也不影响讲题）。
-/// 其他功能（拍题）通过它使用讲题模块，不直接碰数据层。
 final prepareTutorProvider = Provider<void Function(Problem, [Grade?])>((ref) {
   final tutor = ref.watch(tutorRepositoryProvider);
   final buildContext = ref.watch(tutorContextProvider);
@@ -53,7 +51,7 @@ final prepareTutorProvider = Provider<void Function(Problem, [Grade?])>((ref) {
         context: effective,
       );
     } on Object {
-      // Best effort: preparing must never interrupt practice or opening a tutor.
+      // Practice and tutoring remain available when prefetch fails.
     }
   }());
 });
@@ -114,7 +112,6 @@ final tutorContextProvider = Provider<Future<TutorContext> Function(Problem)>((
             .toList(),
       );
     } on Object {
-      // 学情读取失败不能阻止学生开始讲题。
       return base;
     }
   };
@@ -128,12 +125,10 @@ final tutorSessionRepositoryProvider = Provider<TutorSessionRepository>(
   ),
 );
 
-/// 最近的讲题会话（首页"继续上次"、家长周报使用）。
 final recentSessionsProvider = StreamProvider<List<TutorSession>>(
   (ref) => ref.watch(tutorSessionRepositoryProvider).watchRecent(),
 );
 
-/// 最近一个可以继续的讲题会话。
 final resumableSessionProvider = Provider<TutorSession?>((ref) {
   final sessions = ref.watch(recentSessionsProvider).value ?? const [];
   return sessions.where((s) => s.isResumable).firstOrNull;

@@ -1,11 +1,9 @@
-// 画布本体：Excalidraw（MIT，ADR-4）。整个大屏端只有这个文件碰 Excalidraw 的接口；
-// 别处用的是下面的 CanvasApi（我们自己的小接口），升级 Excalidraw 时只改这里。
-// 只用它的公开接口：excalidrawAPI、updateScene、addFiles、onChange、exportToBlob、convertToExcalidrawElements。
 import '@excalidraw/excalidraw/index.css';
 import {
   CaptureUpdateAction,
   Excalidraw,
   FONT_FAMILY,
+  MainMenu,
   convertToExcalidrawElements,
   exportToBlob,
   getCommonBounds,
@@ -14,20 +12,40 @@ import {
 } from '@excalidraw/excalidraw';
 import type { ExcalidrawElementSkeleton } from '@excalidraw/excalidraw/data/transform';
 import type { ExcalidrawElement, FileId } from '@excalidraw/excalidraw/element/types';
-import type { AppState, BinaryFiles, DataURL, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
-import { useEffect, useRef } from 'react';
+import type {
+  AppState,
+  BinaryFiles,
+  DataURL,
+  ExcalidrawImperativeAPI,
+  ExcalidrawProps,
+} from '@excalidraw/excalidraw/types';
+import { Fragment, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { strings } from '../../strings';
+import { useTheme } from '../../design/useTheme';
 import { boundsOf, translate, type Box, type Point, type Shape } from './teaching/shapes';
 
-/** 一起放上去的一层图形。背景（坐标系、数轴、田字格）锁住、放在最底下，笔在上面写不会拖动它。 */
 export interface ShapeLayer {
   readonly shapes: readonly Shape[];
   readonly background: boolean;
 }
 
-/**
- * 往画布上放东西都不叠在已有的内容上：画布空着就放在看得见的区域中间，否则接在已有内容的下面，
- * 放完把视图滚过去。一次放的几层（函数图的坐标系和曲线）作为一个整体排位置，彼此不错开。
- */
+export type TeachingTool = 'grid' | 'axes' | 'numberLine' | 'tianzige' | 'item' | 'formula' | 'plot';
+
+const TEACHING_TOOLS = [
+  { id: 'grid', label: strings.canvasGrid, path: 'M4 8h16M4 16h16M8 4v16M16 4v16' },
+  { id: 'axes', label: strings.canvasAxes, path: 'M4 12h16l-3-3m3 3-3 3M12 20V4L9 7m3-3 3 3' },
+  { id: 'numberLine', label: strings.canvasNumberLine, path: 'M3 12h18l-3-3m3 3-3 3M6 9v6m5-6v6m5-6v6' },
+  { id: 'tianzige', label: strings.canvasTianzige, path: 'M4 4h16v16H4ZM12 4v16M4 12h16' },
+  { id: 'item', label: strings.canvasItem, path: 'M6 3h9l4 4v14H6ZM14 3v5h5M9 12h7M9 16h5' },
+  { id: 'formula', label: strings.canvasFormula, path: 'M19 4H7l6 8-6 8h12M4 4v16' },
+  { id: 'plot', label: strings.canvasPlot, path: 'M3 18h18M7 21V3M4 5c4 0 4 12 8 12s4-12 8-12' },
+] as const;
+
+const TeachingExcalidraw = Excalidraw as ComponentType<
+  ExcalidrawProps & { readonly aiclassExtraTools: (state: AppState) => ReactNode }
+>;
+
 export interface CanvasApi {
   addShapes(layers: readonly ShapeLayer[]): void;
   addImage(image: {
@@ -39,19 +57,12 @@ export interface CanvasApi {
   addText(text: string): void;
   grid(): boolean;
   setGrid(on: boolean): void;
-  /** 整个画面导出成 PNG（投屏用）；画布是空的返回 null。 */
   exportPng(): Promise<{ readonly bytes: Uint8Array; readonly width: number; readonly height: number } | null>;
-  /** 画的内容变了才通知（选中、滚动、缩放不算）。 */
   onContentChange(listener: () => void): () => void;
 }
 
-/** 关掉画布再打开，内容还在（只在内存里：这节课里一直在，关了大屏端就没了）。 */
-let saved: { elements: readonly ExcalidrawElement[]; files: BinaryFiles; grid: boolean } | undefined;
+let saved: { scope: string; elements: readonly ExcalidrawElement[]; files: BinaryFiles; grid: boolean } | undefined;
 
-/**
- * exportToBlob 的类型声明指向没有发布的 @excalidraw/utils，类型解析不出来（成了 any）；
- * 按它的文档写下我们用到的参数，别处照常有类型检查。
- */
 const exportPngBlob = exportToBlob as unknown as (options: {
   readonly elements: readonly ExcalidrawElement[];
   readonly appState: Partial<AppState>;
@@ -63,7 +74,6 @@ const exportPngBlob = exportToBlob as unknown as (options: {
 const INK = '#1e1e1e';
 const MAX_EXPORT = 1920;
 const TEXT_SIZE = 28;
-/** 新放的东西和已有内容之间留的空（画布坐标）。 */
 const GAP = 60;
 
 function newId(): string {
@@ -75,7 +85,6 @@ function toSkeleton(shape: Shape, groupId: string, locked: boolean): ExcalidrawE
   switch (shape.type) {
     case 'line':
     case 'arrow':
-      // Excalidraw 的点类型带品牌标记（LocalPoint），普通的 [x, y] 数组运行时一样
       return {
         ...common,
         type: shape.type,
@@ -122,7 +131,6 @@ function canvasApi(api: ExcalidrawImperativeAPI): CanvasApi {
     );
     return [x, y];
   };
-  /** 一块 width × height 的东西放哪儿（左上角）：画布空着放中间，否则接在已有内容下面、左右居中。 */
   const spotFor = (width: number, height: number): Point => {
     const existing = api.getSceneElements();
     if (existing.length === 0) {
@@ -137,7 +145,12 @@ function canvasApi(api: ExcalidrawImperativeAPI): CanvasApi {
     const below = layers.filter((layer) => layer.below).flatMap((layer) => layer.elements);
     const above = layers.filter((layer) => !layer.below).flatMap((layer) => layer.elements);
     api.updateScene({ elements: [...below, ...existing, ...above], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
-    api.scrollToContent([...below, ...above], { animate: true });
+    api.scrollToContent([...below, ...above], {
+      fitToViewport: true,
+      viewportZoomFactor: 0.8,
+      maxZoom: api.getAppState().zoom.value,
+      animate: true,
+    });
   };
   const place = (box: Box): Point => {
     const [x, y] = spotFor(box.width, box.height);
@@ -160,7 +173,6 @@ function canvasApi(api: ExcalidrawImperativeAPI): CanvasApi {
     },
     addImage(image) {
       const state = api.getAppState();
-      // 太大的图缩到看得见的区域的 70% 以内
       const fit = Math.min(
         1,
         (state.width * 0.7) / state.zoom.value / image.width,
@@ -219,36 +231,71 @@ function canvasApi(api: ExcalidrawImperativeAPI): CanvasApi {
   };
 }
 
-export default function ExcalidrawHost(props: { readonly onReady: (api: CanvasApi) => void }) {
+export default function ExcalidrawHost(props: {
+  readonly onReady: (api: CanvasApi) => void;
+  readonly scope: string;
+  readonly onTool: (tool: TeachingTool) => void;
+  readonly canInsertItem: boolean;
+  readonly windowControls?: ReactNode;
+}) {
+  const { resolved } = useTheme();
   const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [uiContainer, setUiContainer] = useState<HTMLElement | null>(null);
   const { onReady } = props;
   useEffect(
     () => () => {
       const api = apiRef.current;
       if (api !== null) {
         saved = {
+          scope: props.scope,
           elements: api.getSceneElementsIncludingDeleted(),
           files: api.getFiles(),
           grid: api.getAppState().gridModeEnabled,
         };
       }
     },
-    [],
+    [props.scope],
   );
   return (
-    <div className="excalidraw-host">
-      <Excalidraw
+    <div ref={hostRef} className="excalidraw-host">
+      <TeachingExcalidraw
+        aiclassExtraTools={(state) => (
+          <>
+            {TEACHING_TOOLS.map(({ id, label, path }) => (
+              <Fragment key={id}>
+                {id === 'item' && <MainMenu.Separator />}
+                <MainMenu.Item
+                  icon={
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                      <path d={path} strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  }
+                  disabled={id === 'item' && !props.canInsertItem}
+                  selected={id === 'grid' && state.gridModeEnabled}
+                  aria-pressed={id === 'grid' ? state.gridModeEnabled : undefined}
+                  onSelect={() => props.onTool(id)}
+                >
+                  {label}
+                </MainMenu.Item>
+              </Fragment>
+            ))}
+            <MainMenu.Separator />
+          </>
+        )}
         langCode="zh-CN"
-        theme="light"
+        theme={resolved}
         initialData={
-          saved === undefined
+          saved === undefined || saved.scope !== props.scope
             ? { appState: { gridModeEnabled: false } }
             : { elements: saved.elements, files: saved.files, appState: { gridModeEnabled: saved.grid } }
         }
         excalidrawAPI={(api) => {
           apiRef.current = api;
-          // Excalidraw 在自己构造时就回调这里：等这一轮渲染结束再通知外面（不在别人的渲染里改状态）
-          queueMicrotask(() => onReady(canvasApi(api)));
+          queueMicrotask(() => {
+            setUiContainer(hostRef.current?.querySelector<HTMLElement>('.excalidraw') ?? null);
+            onReady(canvasApi(api));
+          });
         }}
         UIOptions={{
           canvasActions: {
@@ -263,6 +310,9 @@ export default function ExcalidrawHost(props: { readonly onReady: (api: CanvasAp
         }}
         handleKeyboardGlobally={false}
       />
+      {uiContainer !== null &&
+        props.windowControls &&
+        createPortal(<div className="canvas-window-layer">{props.windowControls}</div>, uiContainer)}
     </div>
   );
 }

@@ -3,10 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../tokens.dart';
 import 'spring.dart';
 
-/// 有分量的按压：控件下面有一条"底边"，按下去时控件下沉盖住它，松手弹簧回弹。
-///
-/// 只负责动画和底边；点击、焦点、无障碍仍由里面的控件负责。用 [Listener] 看指针，
-/// 不会和里面的手势抢。底边占 [depth] 的高度（始终留出这块空间，按下时布局不跳动）。
 class PressDepth extends StatefulWidget {
   const PressDepth({
     super.key,
@@ -19,17 +15,13 @@ class PressDepth extends StatefulWidget {
 
   final Widget child;
 
-  /// 底边的颜色（比本体深一档）；透明表示没有底边（描边按钮、文字按钮）。
   final Color edgeColor;
   final double depth;
 
-  /// 底边的形状，和本体一样（默认控件的超椭圆圆角）。
   final ShapeBorder shape;
 
-  /// false 时不响应按压，底边收起（禁用的按钮是平的）。
   final bool enabled;
 
-  /// 底边那一层的 key：测试里要找"本体的底色"时用它把底边排除掉（底边和本体都是带形状的底）。
   static const edgeKey = ValueKey<String>('press-depth-edge');
 
   @override
@@ -91,7 +83,6 @@ class _PressDepthState extends State<PressDepth>
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, child) => Stack(
-            // 父级的约束原样给本体：放在撑满宽度的列里时本体也撑满，底边和本体一样宽
             fit: StackFit.passthrough,
             clipBehavior: Clip.none,
             children: [
@@ -121,6 +112,5 @@ class _PressDepthState extends State<PressDepth>
   }
 }
 
-/// 底边由同一色板的中性阴影混合，保留按钮原色；品牌按钮显式使用 Blue 10。
 Color edgeOf(Color base) =>
     Color.alphaBlend(AppPalette.black.withValues(alpha: 0.18), base);

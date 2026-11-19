@@ -62,7 +62,7 @@ class ToolRegistry:
             result = await tool.handler(args)
         except ValidationError as error:
             return json.dumps({"error": f"invalid arguments: {error.errors()}"}, ensure_ascii=False)
-        except Exception as error:  # 工具出错不应中断整个技能
+        except Exception as error:
             log.info("tool %s failed: %s", name, error)
             return json.dumps({"error": str(error)}, ensure_ascii=False)
         if isinstance(result, BaseModel):

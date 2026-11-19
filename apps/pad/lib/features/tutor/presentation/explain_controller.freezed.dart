@@ -15,12 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ExplainViewState {
 
-/// 到现在收到的拍，一拍一拍追加；页面按自己的节奏播，生成快慢不影响匀速。
- List<BeatBlock> get beats;/// 请求发出了，还没收完。
- bool get streaming;/// 整块板收完了。
- bool get complete;/// 网关正在做什么（"正在备课板书…"），收到第一拍后清空。
- String? get statusText;/// 没有可用解法时网关给的一句话。
- String? get notice; AppException? get error;
+ List<BeatBlock> get beats; bool get streaming; bool get complete; String? get statusText; String? get notice; AppException? get error;
 /// Create a copy of ExplainViewState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -225,22 +220,16 @@ class _ExplainViewState implements ExplainViewState {
   const _ExplainViewState({ List<BeatBlock> beats = const <BeatBlock>[], this.streaming = true, this.complete = false, this.statusText, this.notice, this.error}): _beats = beats;
   
 
-/// 到现在收到的拍，一拍一拍追加；页面按自己的节奏播，生成快慢不影响匀速。
  final  List<BeatBlock> _beats;
-/// 到现在收到的拍，一拍一拍追加；页面按自己的节奏播，生成快慢不影响匀速。
 @override@JsonKey() List<BeatBlock> get beats {
   if (_beats is EqualUnmodifiableListView) return _beats;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_beats);
 }
 
-/// 请求发出了，还没收完。
 @override@JsonKey() final  bool streaming;
-/// 整块板收完了。
 @override@JsonKey() final  bool complete;
-/// 网关正在做什么（"正在备课板书…"），收到第一拍后清空。
 @override final  String? statusText;
-/// 没有可用解法时网关给的一句话。
 @override final  String? notice;
 @override final  AppException? error;
 

@@ -16,7 +16,6 @@ class RecordedFeedback implements FeedbackSink {
   void fire(FeedbackEvent event) => events.add(event);
 }
 
-/// 一屏的窗口大小 + 字号，把 [child] 放进去（和真的 App 一样有设计系统外壳）。
 Future<void> pumpHub(
   WidgetTester tester,
   Widget child, {
@@ -40,20 +39,17 @@ Future<void> pumpHub(
   await settleHub(tester);
 }
 
-/// 入场动画走完：先让错开的 `Future.delayed` 到点，下一帧动画才开始，再推进到结束。
 Future<void> settleHub(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pump(const Duration(milliseconds: 1500));
 }
 
-/// 点一下，再让 forui 的按压计时器（100 ms）走完，免得测试结束时还有没跑完的计时器。
 Future<void> tapAndWait(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
   await tester.pump(const Duration(milliseconds: 300));
 }
 
-/// Text 组件自己的样式（`textStyleOf` 读的是 DefaultTextStyle，看不到 Text 传的样式）。
 TextStyle styleOf(WidgetTester tester, Finder text) =>
     tester.widget<Text>(text).style!;
 
@@ -68,7 +64,6 @@ bool _overlap(Rect a, Rect b) {
   return i.width > 0.5 && i.height > 0.5;
 }
 
-/// 块与块之间的空隙：横着挨在一起的（竖向有重叠）取横向的空隙，竖着挨在一起的取竖向的空隙。
 List<double> _gapsBetween(List<Rect> rects) {
   final gaps = <double>[];
   for (var i = 0; i < rects.length; i++) {
@@ -120,7 +115,7 @@ void main() {
       expect(layout.hero!.width, closeTo((area.width - gap) * 5 / 12, 0.01));
       expect(layout.hero!.height, area.height);
       expect(layout.cells, hasLength(5));
-      final unit = layout.cells[1].width; // 第二块是一格宽
+      final unit = layout.cells[1].width;
       expect(layout.cells[0].width, closeTo(2 * unit + gap, 0.01));
       expect(layout.cells[0].top, layout.cells[1].top, reason: '第一行');
       expect(layout.cells[2].top, greaterThan(layout.cells[0].bottom));
@@ -316,7 +311,6 @@ void main() {
     });
 
     test('右边放不下一整排：主推块先让宽，保持两行三列（1024 × 768 的 iPad 不用滚动）', () {
-      // 1024 宽 − 两边各 32；舞台高 = 768 − 顶带 72 − 上下边距 40 − 坞 88 − 底边 24
       const stage = Size(960, 544);
       final layout = layoutMosaic(
         area: stage,
@@ -349,7 +343,6 @@ void main() {
     });
 
     test('主推块让到最窄还放不下三列：少放一列、多放一行（不再让）', () {
-      // 5/12 是 357；右边放三列要 552，最多只能让到 304 < 340：让到 340 为止，再少放一列
       const stage = Size(880, 700);
       final layout = layoutMosaic(
         area: stage,
@@ -406,7 +399,6 @@ void main() {
     });
 
     test('12 个章节装进各设备的舞台：都是 4 列 3 行，每块不矮于 144', () {
-      // 舞台高 = 窗口高 − 顶带 72 − 坞和它下面 112 − 舞台上下边距 40；宽 = 窗口宽 − 左右 64
       for (final window in [
         const Size(1180, 820),
         const Size(1176, 706),
@@ -448,7 +440,6 @@ void main() {
   });
 
   group('留白（HubInsets）', () {
-    // 宽度决定横向和块间隙的档，高度（是否 ≥ hubRoomyHeight）决定竖向的档
     const widths = [500.0, 700.0, 1000.0, 1400.0];
     const heights = [600.0, 700.0, 800.0, 1000.0];
 
@@ -533,7 +524,6 @@ void main() {
     });
 
     test('竖向让出的空间：1180 × 820 的舞台高 576，各设备装得下两行最小高度的块', () {
-      // 舞台高 = 窗口高 − 顶带 72 − 舞台上下边距 − 坞 76 − 坞到底边（= 舞台下边距）
       double stageHeight(Size window) {
         final insets = HubInsets.resolve(window);
         return window.height -
@@ -795,7 +785,6 @@ void main() {
             .borderRadius,
         AppRadii.hubBlock,
       );
-      // 颜色只负责主次层级，不再按入口画独立彩色块。
       final glow = tester
           .widgetList<DecoratedBox>(
             find.descendant(
@@ -1115,7 +1104,6 @@ void main() {
       ),
     );
 
-    /// 第 [i] 个方块（图标）实际画出来的大小：缩放之后的。
     double tileExtent(WidgetTester tester, IconData icon) =>
         tester.getRect(find.byIcon(icon)).width;
 
@@ -1167,7 +1155,6 @@ void main() {
       final selected = tileExtent(tester, AppIcons.knowledge);
       final other = tileExtent(tester, AppIcons.learn);
       expect(other / selected, closeTo(HubDock.unselectedScale, 0.01));
-      // 方块自己：渐变超椭圆，没有描边、没有阴影
       final tile =
           tester
                   .widget<DecoratedBox>(
@@ -1663,7 +1650,6 @@ void main() {
         anyOf(isNull, isEmpty),
         reason: '前层的投影是几层实心形状叠出来的，不是带模糊的 BoxShadow',
       );
-      // 前层的圆角比底下的块小：内层不大于外层
       expect(
         (overlay.shape as RoundedSuperellipseBorder).borderRadius,
         AppRadii.card,

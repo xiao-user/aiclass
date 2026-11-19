@@ -41,8 +41,6 @@ class UsageMeter:
         self._reset()
         self._load_today()
 
-    # ------------------------------------------------------------ 记录与查询
-
     def record(
         self,
         *,
@@ -93,12 +91,10 @@ class UsageMeter:
             },
         }
 
-    # ------------------------------------------------------------ 内部
-
     def _reset(self) -> None:
         self._total = 0
-        self._by_client: dict[str, list[int]] = defaultdict(lambda: [0, 0])  # [次数, token]
-        self._by_model: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])  # [次数, 入, 出]
+        self._by_client: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+        self._by_model: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
 
     def _add(self, label: str, model: str, prompt: int, completion: int) -> None:
         self._total += prompt + completion

@@ -9,8 +9,6 @@ import 'package:aiclass_pad/shared/ink/ink_reading.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 草稿纸识别的读图通道：导出有笔迹的那一块、上传、取行
-/// （docs/product/features/tutor.md「草稿纸识别」）。
 class _FakeReader extends SelectionReader {
   _FakeReader({this.answer, this.error}) : super(Dio(), mock: false);
 
@@ -47,7 +45,6 @@ InkStroke _line(
   brush: brush,
 );
 
-/// 从 PNG 里取出大小和像素（RGBA）。
 Future<({int width, int height, ByteData rgba})> _decode(Uint8List png) async {
   final codec = await ui.instantiateImageCodec(png);
   final image = (await codec.getNextFrame()).image;
@@ -108,7 +105,6 @@ void main() {
 
     test('外接矩形四周留边；小的一块撑到最小尺寸（以笔迹为中心）', () {
       final frame = InkReadingFrame.of([_line(100, 100, 300, 100)])!;
-      // 笔迹 200 × 0 → 加边 248 × 48 → 高度撑到 96
       expect(frame.rect.width, 248);
       expect(frame.rect.height, 96);
       expect(frame.rect.center, const Offset(200, 100));
@@ -116,7 +112,6 @@ void main() {
 
     test('窄而高的一块（只写了竖着的一画）：宽度也撑到最小尺寸', () {
       final frame = InkReadingFrame.of([_line(100, 100, 100, 200)])!;
-      // 笔迹 0 × 100 → 加边 48 × 148 → 宽度撑到 160，高度够了不动
       expect(frame.rect.width, 160);
       expect(frame.rect.height, 148);
       expect(frame.rect.center, const Offset(100, 150));
@@ -129,7 +124,6 @@ void main() {
     });
 
     test('大小适中：放大到长边约 1200 像素', () {
-      // 加边后 724 × 96 → 1200 / 724
       final frame = InkReadingFrame.of([_line(0, 0, 676, 0)])!;
       expect(frame.scale, closeTo(1200 / 724, 1e-9));
       expect(frame.pixels.width, closeTo(1200, 1));
@@ -164,11 +158,9 @@ void main() {
       ))!;
       expect(image.width, 744);
       expect(image.height, 288);
-      // 笔迹中间是黑的（铅笔在识别图里不变浅），四个角是白的
       expect(_red(image, 372, 144), lessThan(10));
       expect(_red(image, 2, 2), 255);
       expect(_red(image, image.width - 3, image.height - 3), 255);
-      // 笔迹旁边（上方 30 px）没有东西
       expect(_red(image, 372, 144 - 30 * 3), 255);
     });
 
@@ -193,7 +185,6 @@ void main() {
 
     testWidgets('网络或服务出错：错误原样抛出，由界面提示', (tester) async {
       final reader = _FakeReader(error: const NetworkException('offline'));
-      // runAsync 会把回调里的错误吞进测试框架的报错里：在回调里接住再比
       final error = await tester.runAsync(() async {
         try {
           await InkReader(reader).read([_line(0, 0, 50, 0)], CancelToken());

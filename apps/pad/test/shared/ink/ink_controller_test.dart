@@ -6,7 +6,6 @@ import 'package:aiclass_pad/shared/ink/ink_controller.dart';
 import 'package:aiclass_pad/shared/ink/ink_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 笔迹的笔触：笔、铅笔、橡皮（docs/product/features/tutor.md「手写工具托盘」）。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -157,7 +156,6 @@ void main() {
         final pencil = palette.resolve(color, InkBrush.pencil);
         expect(pencil, isNot(pen));
         expect(pencil.a, 1, reason: '不用透明度：逐段画线时半透明的圆头会叠出一串深点');
-        // 在白纸上，铅笔比笔更亮
         expect(pencil.computeLuminance(), greaterThan(pen.computeLuminance()));
       }
     });
@@ -195,7 +193,7 @@ void main() {
           brush: brush,
         ),
       ], size: const Size(100, 40));
-      final data = (await image.toByteData())!; // 默认就是 rawRgba
+      final data = (await image.toByteData())!;
       image.dispose();
       final bytes = Uint8List.sublistView(data);
       const i = (20 * 100 + 50) * 4;

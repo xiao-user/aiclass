@@ -1,14 +1,44 @@
 import { createReadStream, existsSync } from 'node:fs';
-import { cp } from 'node:fs/promises';
+import { cp, mkdir } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { join, normalize, resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
+import { excalidrawExtraTools } from './scripts/excalidraw-extra-tools';
 import { cspFor } from './src/main/csp';
 
 const CSP_PLACEHOLDER = '<!-- csp -->';
 
-/** 把内容安全策略写进 index.html：开发时用开发的策略，打包时用正式的。 */
+function nativeScreenCapture(): Plugin {
+  const source = resolve(import.meta.dirname, 'native/ScreenCapture.swift');
+  return {
+    name: 'aiclass-native-capture',
+    buildStart() {
+      this.addWatchFile(source);
+    },
+    async closeBundle() {
+      if (process.platform !== 'darwin') return;
+      const output = resolve(import.meta.dirname, 'out/native/screen-capture');
+      await mkdir(resolve(output, '..'), { recursive: true });
+      const run = promisify(execFile);
+      await run('/usr/bin/xcrun', [
+        'swiftc',
+        '-O',
+        '-parse-as-library',
+        '-target',
+        `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos12.0`,
+        source,
+        '-o',
+        output,
+      ]);
+      await run(output, ['--self-test']);
+      await run('/usr/bin/codesign', ['--force', '--sign', '-', output]);
+    },
+  };
+}
+
 function cspMeta(): Plugin {
   let mode: 'dev' | 'prod' = 'prod';
   return {
@@ -29,10 +59,6 @@ function cspMeta(): Plugin {
 const EXCALIDRAW_FONTS = resolve(import.meta.dirname, 'node_modules/@excalidraw/excalidraw/dist/prod/fonts');
 const FONTS_ROUTE = '/excalidraw-assets/fonts';
 
-/**
- * Excalidraw 的字体（含中文手写体，约 13 MB）随包带上，走 app://board/excalidraw-assets/ 本地加载
- * （见 src/renderer/src/features/canvas/assets.ts）。不提交进仓库：打包时从 node_modules 拷，开发时直接给。
- */
 function excalidrawFonts(): Plugin {
   let outDir = '';
   return {
@@ -58,15 +84,35 @@ function excalidrawFonts(): Plugin {
 }
 
 export default defineConfig({
-  main: {},
+  main: { plugins: [nativeScreenCapture()] },
   preload: {},
   renderer: {
-    // Tailwind 4 把组件库 HeroUI 的样式编成静态 CSS 文件（ADR-9），运行时不往页面里写 <style>
-    plugins: [tailwindcss(), cspMeta(), excalidrawFonts()],
+    resolve: { alias: { '@': resolve(import.meta.dirname, 'src/renderer/src') } },
+    plugins: [
+      tailwindcss(),
+      cspMeta(),
+      excalidrawFonts(),
+      excalidrawExtraTools(resolve(import.meta.dirname, 'node_modules/@excalidraw/excalidraw/package.json')),
+    ],
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'use-sync-external-store/shim/with-selector',
+        'use-sync-external-store/shim',
+        'use-sync-external-store/shim/with-selector.js',
+        'use-sync-external-store/shim/index.js',
+        '@dnd-kit/core',
+        '@dnd-kit/sortable',
+        '@dnd-kit/utilities',
+      ],
+    },
     build: {
       rollupOptions: {
         onwarn(warning, warn) {
-          // Excalidraw 依赖的 Radix 组件带 "use client"：只对 React 服务端组件有意义，打包进 Electron 时不用管
           if (warning.code === 'MODULE_LEVEL_DIRECTIVE') return;
           warn(warning);
         },

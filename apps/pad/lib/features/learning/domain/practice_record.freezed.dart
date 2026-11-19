@@ -16,12 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PracticeRecord {
 
- String get id; String get problemId; List<String> get kpIds; PracticeOutcome get outcome; int get difficulty; ProblemType get type; PracticeSource get source; DateTime get at; String? get setId; EvidenceKind get evidenceKind; bool get evidenceApplied; bool get viaTutor; int get durationMs; int get hintLevel;/// 逐题模式（AI 精准学第一版）的题：这道题标签的细则（core、uses）。细则学情由带它的记录重放出来
-/// （`EloModel.replay`），别的题是空的。
- List<String> get skills;/// 选这道题时网关估的题目难度（Elo 的 b）；没有就按难度档。
- double? get itemB;/// 网关的选题编号（判分时带回去）。
- String? get selectionId;/// 3 秒内交的（做对只算半份证据）。
- bool get fast;
+ String get id; String get problemId; List<String> get kpIds; PracticeOutcome get outcome; int get difficulty; ProblemType get type; PracticeSource get source; DateTime get at; String? get setId; EvidenceKind get evidenceKind; bool get evidenceApplied; bool get viaTutor; int get durationMs; int get hintLevel; List<String> get skills; double? get itemB; String? get selectionId; bool get fast;
 /// Create a copy of PracticeRecord
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -260,22 +255,15 @@ class _PracticeRecord implements PracticeRecord {
 @override@JsonKey() final  bool viaTutor;
 @override@JsonKey() final  int durationMs;
 @override@JsonKey() final  int hintLevel;
-/// 逐题模式（AI 精准学第一版）的题：这道题标签的细则（core、uses）。细则学情由带它的记录重放出来
-/// （`EloModel.replay`），别的题是空的。
  final  List<String> _skills;
-/// 逐题模式（AI 精准学第一版）的题：这道题标签的细则（core、uses）。细则学情由带它的记录重放出来
-/// （`EloModel.replay`），别的题是空的。
 @override@JsonKey() List<String> get skills {
   if (_skills is EqualUnmodifiableListView) return _skills;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_skills);
 }
 
-/// 选这道题时网关估的题目难度（Elo 的 b）；没有就按难度档。
 @override final  double? itemB;
-/// 网关的选题编号（判分时带回去）。
 @override final  String? selectionId;
-/// 3 秒内交的（做对只算半份证据）。
 @override@JsonKey() final  bool fast;
 
 /// Create a copy of PracticeRecord

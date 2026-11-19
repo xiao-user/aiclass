@@ -7,8 +7,6 @@ import '../../../../shared/data/skill_catalog.dart';
 import '../../../../shared/domain/skill.dart';
 import '../../../learning/learning.dart';
 
-/// 图谱详情里的"本章的知识点"：一个章级知识点下面的细分知识点，每个带一句话说明、常见易错、
-/// 一个例子、先学和易混。只是信息，不显示掌握度（学情按章级知识点记）。内容是 AI 整理的，带"AI 生成"标识。
 class SkillSection extends ConsumerWidget {
   const SkillSection({super.key, required this.kpId});
 
@@ -34,7 +32,6 @@ class SkillSection extends ConsumerWidget {
                   style: context.textStyles.titleMedium,
                 ),
               ),
-              // 别的科目只有教材目录里的标题，没有 AI 写的说明
               if (skills.any((s) => s.definition.isNotEmpty))
                 AiBadge(label: l10n.aiGeneratedLabel),
             ],
@@ -62,7 +59,6 @@ class _SkillCard extends StatelessWidget {
   final SkillCatalog catalog;
   final String Function(String) kpName;
 
-  /// 同一章里的只写名字；别的章里的带上章名，例如"勾股定理的简单应用（勾股定理）"。
   String _label(String id) {
     final other = catalog.byId(id);
     if (other == null) return id;
@@ -77,7 +73,6 @@ class _SkillCard extends StatelessWidget {
     final secondary = context.textStyles.bodySmall?.copyWith(
       color: context.colors.onSurfaceVariant,
     );
-    // 已经写在"先学"里的，不再重复写成"易混"
     final confused = catalog
         .confusedWith(skill.id)
         .where((id) => !skill.requires.contains(id))

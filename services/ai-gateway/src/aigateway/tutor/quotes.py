@@ -16,9 +16,8 @@ from dataclasses import dataclass
 
 from ..protocol.problem import Problem
 
-MAX_QUOTE = 40  # 折叠后的字数上限：标一大段等于没标
+MAX_QUOTE = 40
 
-# LaTeX 写法 → 比较时当作的符号（模型有时照抄源码，有时写成符号）
 _SYMBOLS = {
     "times": "×",
     "div": "÷",
@@ -39,7 +38,6 @@ _SYMBOLS = {
     "parallel": "∥",
     "perp": "⊥",
 }
-# 只影响排版、不影响内容的命令：比较时去掉
 _LAYOUT = frozenset({"left", "right", "displaystyle", "quad", "qquad", "mathrm", "text"})
 _DEGREE = re.compile(r"\^\s*(?:\{\s*\\circ\s*\}|\\circ)")
 _COMMAND = re.compile(r"[A-Za-z]+")
@@ -93,7 +91,7 @@ def fold(text: str) -> _Folded:
                     emit("\\" + name, i, found.end())
                 i = found.end()
                 continue
-            i += 2 if nxt else 1  # `\,` `\;` `\ ` 这类间距
+            i += 2 if nxt else 1
             continue
         if c == "^":
             degree = _DEGREE.match(text, i)
@@ -194,8 +192,8 @@ class ProblemQuotes:
         wanted = option.strip().lower() if option and option.strip() else None
         found = self._matches(needle, wanted)
         if not found and wanted is not None:
-            found = self._matches(needle, None)  # 选项字母写错了：在整道题里找，照样只认一处
-        if not found and wanted is None:
+            found = self._matches(needle, None)
+        if not found:
             label = _OPTION_LABEL.match(quote)
             if label and quote[label.end() :].strip():
                 return self.find(quote[label.end() :], label.group(1))

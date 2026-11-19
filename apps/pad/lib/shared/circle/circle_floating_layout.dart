@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../design_system/tokens.dart';
 
-/// 冻结画面坐标中的浮层位置；移动浮层不改变选区和截图坐标。
 class CircleFloatingLayout {
   CircleFloatingLayout({
     required Size viewport,
@@ -48,8 +47,6 @@ class CircleFloatingLayout {
 
   Rect clamp(Rect rect) =>
       Offset(
-        // 键盘动画的分数像素会让减法结果略小于 safe.left/top。
-        // 即便 _place 已将尺寸缩到安全区内，也不能把倒置区间交给 clamp。
         rect.left.clamp(
           safe.left,
           math.max(safe.left, safe.right - rect.width),

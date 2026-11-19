@@ -20,8 +20,8 @@ from .script import ScriptStep
 RETRY, EXPLAIN, STOP = "retry", "explain", "stop"
 LABELS = {RETRY: "我再试试", EXPLAIN: "看这道题的完整讲解", STOP: "今天先到这里"}
 
-STUCK_LIMIT = 5  # 连续答错这么多次（距上次询问又答错这么多次），程序不管 Agent 怎么决定都停下来问
-MIN_WRONG = 2  # Agent 自己选的询问，至少要有这么多次连续答错（距上次询问也是）
+STUCK_LIMIT = 5
+MIN_WRONG = 2
 
 ASK = "你想怎么办？"
 BACKSTOP_MESSAGE = "连着几次都没对，这道题确实不好做，别着急，我们先停一下。"

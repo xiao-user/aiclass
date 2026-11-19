@@ -1,17 +1,150 @@
-/* 大屏端主题 = 组件库 HeroUI 3 的默认深色主题 + 毫米单位（E 的 ADR-9）。
-   颜色、圆角、阴影、组件外观都用库的；页面里不写色值，用库的变量（--background、--surface、--foreground、--muted、
-   --accent、--success、--warning、--danger……）。
-
-   尺寸：HeroUI 的尺寸全部来自 Tailwind 4 的主题变量（间距 --spacing、字号 --text-*、圆角 --radius……），
-   这里把它们换成毫米：库里写的 1 个默认像素（16 px = 1 rem）= 1 mm。--mm 由主进程按屏幕尺寸算好，main.tsx 写进来（D 第 5.2 节）。
-   不改根字号：画布里 Excalidraw 的界面用 rem，改了它会跟着变。 */
 @import 'tailwindcss';
-@import '@heroui/styles';
+@import 'tw-animate-css';
+@import '@radix-ui/colors/gray.css';
+@import '@radix-ui/colors/indigo.css';
+@import '@radix-ui/colors/green.css';
+@import '@radix-ui/colors/amber.css';
+@import '@radix-ui/colors/red.css';
+@import '@radix-ui/colors/gray-dark.css';
+@import '@radix-ui/colors/indigo-dark.css';
+@import '@radix-ui/colors/green-dark.css';
+@import '@radix-ui/colors/amber-dark.css';
+@import '@radix-ui/colors/red-dark.css';
+@import '@radix-ui/colors/black-alpha.css';
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
+  --background: white;
+  --foreground: var(--gray-12);
+  --card: var(--gray-2);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: var(--indigo-9);
+  --primary-foreground: white;
+  --primary-hover: var(--indigo-10);
+  --primary-text: var(--indigo-11);
+  --primary-panel-end: var(--indigo-12);
+  --secondary: var(--gray-3);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--gray-3);
+  --muted-foreground: var(--gray-11);
+  --accent: var(--gray-4);
+  --accent-foreground: var(--foreground);
+  --destructive: var(--red-11);
+  --destructive-foreground: white;
+  --border: var(--gray-6);
+  --input: var(--gray-7);
+  --ring: var(--indigo-9);
+  --success: var(--green-12);
+  --warning: var(--amber-12);
+  --sidebar: var(--gray-2);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --chart-1: var(--primary);
+  --chart-2: var(--green-11);
+  --chart-3: var(--amber-11);
+  --chart-4: var(--muted-foreground);
+  --chart-5: var(--destructive);
+  --chart-missing: var(--gray-6);
+  --success-soft: var(--green-3);
+  --warning-soft: var(--amber-3);
+  --primary-soft: var(--indigo-3);
+  --paper: white;
+  --backdrop: var(--black-a7);
+  --elevation-color: black;
+  --radius: calc(var(--spacing) * 2);
+  --radius-full: 9999px;
+}
+.dark {
+  color-scheme: dark;
+  --background: var(--gray-1);
+  --popover: var(--gray-2);
+  --primary-hover: color-mix(in oklab, var(--indigo-9), var(--indigo-10));
+  --primary-panel-end: var(--indigo-3);
+  --ring: var(--indigo-11);
+  --success: var(--green-11);
+  --warning: var(--amber-11);
+}
+@theme inline static {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-text: var(--primary-text);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --font-sans: 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - var(--spacing));
+  --radius-md: calc(var(--radius) - var(--spacing) * 0.5);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + var(--spacing));
+  --radius-2xl: calc(var(--radius) + var(--spacing) * 2);
+  --radius-3xl: calc(var(--radius) + var(--spacing) * 4);
+  --radius-4xl: calc(var(--radius) + var(--spacing) * 6);
+  --shadow-2xs: 0 calc(var(--spacing) * 0.25) color-mix(in oklab, var(--elevation-color) 5%, transparent);
+  --shadow-xs: 0 calc(var(--spacing) * 0.25) calc(var(--spacing) * 0.5)
+    color-mix(in oklab, var(--elevation-color) 5%, transparent);
+  --shadow-sm:
+    0 calc(var(--spacing) * 0.25) calc(var(--spacing) * 0.75)
+      color-mix(in oklab, var(--elevation-color) 10%, transparent),
+    0 calc(var(--spacing) * 0.25) calc(var(--spacing) * 0.5) calc(var(--spacing) * -0.25)
+      color-mix(in oklab, var(--elevation-color) 10%, transparent);
+  --shadow-md:
+    0 var(--spacing) calc(var(--spacing) * 1.5) calc(var(--spacing) * -0.25)
+      color-mix(in oklab, var(--elevation-color) 10%, transparent),
+    0 calc(var(--spacing) * 0.5) var(--spacing) calc(var(--spacing) * -0.5)
+      color-mix(in oklab, var(--elevation-color) 10%, transparent);
+  --shadow-lg:
+    0 calc(var(--spacing) * 2.5) calc(var(--spacing) * 3.75) calc(var(--spacing) * -0.75)
+      color-mix(in oklab, var(--elevation-color) 10%, transparent),
+    0 var(--spacing) calc(var(--spacing) * 1.5) calc(var(--spacing) * -1)
+      color-mix(in oklab, var(--elevation-color) 10%, transparent);
+  --shadow-xl:
+    0 calc(var(--spacing) * 5) calc(var(--spacing) * 6.25) calc(var(--spacing) * -1.25)
+      color-mix(in oklab, var(--elevation-color) 10%, transparent),
+    0 calc(var(--spacing) * 2) calc(var(--spacing) * 2.5) calc(var(--spacing) * -1.5)
+      color-mix(in oklab, var(--elevation-color) 10%, transparent);
+  --shadow-2xl: 0 calc(var(--spacing) * 6.25) calc(var(--spacing) * 12.5) calc(var(--spacing) * -3)
+    color-mix(in oklab, var(--elevation-color) 25%, transparent);
+}
+@theme static {
   --spacing: calc(var(--mm) * 4);
-  --radius: calc(var(--mm) * 8);
-
   --text-xs: calc(var(--mm) * 12);
   --text-sm: calc(var(--mm) * 14);
   --text-base: calc(var(--mm) * 16);
@@ -25,8 +158,28 @@
   --text-7xl: calc(var(--mm) * 72);
   --text-8xl: calc(var(--mm) * 96);
   --text-9xl: calc(var(--mm) * 128);
+}
 
-  /* 弹层的宽度（Modal 的 size="md" / "lg"）：大屏上的弹层比网页里宽得多 */
-  --container-md: calc(var(--mm) * 640);
-  --container-lg: calc(var(--mm) * 1100);
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+}
+
+@utility keyboard-focus {
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+}
+
+@utility field-focus {
+  &:focus {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  &[aria-invalid='true']:focus {
+    outline-color: var(--destructive);
+  }
 }

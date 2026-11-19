@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/secure_store.dart';
 
-/// 家长 PIN：只保存"随机盐 + SHA-256 摘要"，不保存明文。
 class ParentPinService {
   ParentPinService(this._store, {Random? random})
     : _random = random ?? Random.secure();

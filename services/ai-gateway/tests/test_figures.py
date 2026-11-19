@@ -42,7 +42,6 @@ def test_bank_figures_are_found_by_name_only(library):
     figures, _ = library
     assert figures.bank_path("cmm-1.jpg") is not None
     assert figures.bank_path("missing.jpg") is None
-    # 路径穿越、子目录、不是图片的文件名：一律找不到
     for name in ("../cmm-1.jpg", "sub/cmm-1.jpg", "..%2Fcmm-1.jpg", "notes.txt", ".hidden.jpg", ""):
         assert figures.bank_path(name) is None
 
@@ -52,9 +51,7 @@ def test_only_the_gateways_own_figure_addresses_are_resolved(library):
     crop = files.save(encode_png(np.zeros((40, 60, 3), np.uint8)), prefix="fig", suffix="png")
     assert figures.path("/v1/problems/figures/cmm-1.jpg") is not None
     assert figures.path(FileStore.url(crop)) is not None
-    # 带主机名的地址：只看路径部分，仍然只认上面两种
     assert figures.path("http://192.168.1.5:8787/v1/problems/figures/cmm-2.jpg") is not None
-    # 别的地址一律不理，也不会去访问：这些地址来自客户端，不可信
     for url in (
         "http://169.254.169.254/latest/meta-data",
         "/etc/passwd",
@@ -72,7 +69,6 @@ def test_figures_become_images_for_the_model(library):
     urls = figures.data_urls(
         problem("/v1/problems/figures/cmm-1.jpg", FileStore.url(crop), "/v1/problems/figures/x.jpg")
     )
-    # 找不到的图跳过；小的 jpg 原样发送，裁出来的 png 转成 jpg
     assert len(urls) == 2 and all(u.startswith("data:image/jpeg;base64,") for u in urls)
     assert base64.b64decode(urls[0].split(",", 1)[1]) == jpeg()
 

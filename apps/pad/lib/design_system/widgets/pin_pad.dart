@@ -7,7 +7,6 @@ import '../layout/surface_scope.dart';
 import '../tokens.dart';
 import 'app_button.dart';
 
-/// 数字 PIN 输入盘（家长模式）。输错后由外部通过 GlobalKey 调用 [PinPadState.clear]。
 class PinPad extends StatefulWidget {
   const PinPad({
     super.key,
@@ -61,7 +60,6 @@ class PinPadState extends State<PinPad> {
                 margin: const EdgeInsets.symmetric(horizontal: AppSpacing.s),
                 width: AppSizes.pinDot,
                 height: AppSizes.pinDot,
-                // 填满的是品牌色，空着的是所在层的底色（不描边，03 第 2.7 节）
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: i < _value.length ? scheme.primary : dotFill,
@@ -120,7 +118,6 @@ class PinPadState extends State<PinPad> {
         ),
       );
     }
-    // 圆形数字键：沿用"浅底"按钮的配色和禁用态，只改形状、尺寸和字号
     final theme = Theme.of(context);
     final keyStyle = AppButtonStyles.resolve(
       forui: context.theme,

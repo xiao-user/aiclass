@@ -12,7 +12,6 @@ import '../tokens.dart';
 import '../window_size.dart';
 import 'hub_layout.dart';
 
-/// 坞里的一个目的地。
 class HubDestination {
   const HubDestination({
     required this.icon,
@@ -24,23 +23,14 @@ class HubDestination {
 
   final IconData icon;
 
-  /// 原色导航 PNG；为空时使用语义图标。
   final String? iconAsset;
   final String label;
 
-  /// 入口所属色相；原色导航素材保持自身色彩。
   final HubHue hue;
 
-  /// 大于 0 时方块右上角显示数字（白底蓝字，不用红色：红点会把"有 2 道要复习"变成催促）。
   final int badgeCount;
 }
 
-/// 主导航：浮在页面底部的五个目的地（原色素材图标 + 小字）。
-/// 所有窗口尺寸都是它；规范见 docs/product/06-hub-style.md 第 3.5 节。
-///
-/// **没有外层的长条、背景模糊和描边**，方块和小字直接浮在背景上。选中的只靠**大小**区分：
-/// 选中的方块是满尺寸，其余缩到 [unselectedScale]；没有光圈、发光和描边，小字的颜色和字重也不变。
-/// 方块在固定大小的格子里缩放，下面的小字不会跟着动。切换有 `tab` 的声音和触感。
 class HubDock extends StatelessWidget {
   const HubDock({
     super.key,
@@ -54,11 +44,8 @@ class HubDock extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// 页面翻动的连续位置（0 = 第一页，1.4 = 第二页和第三页之间）。传了它，方块的大小跟着它连续变化
-  /// （手指左右滑动时一个变大一个变小）；不传就按 [selectedIndex] 弹到位。
   final ValueListenable<double>? position;
 
-  /// 没选中的方块缩到这么大。
   static const double unselectedScale = 0.86;
 
   @override
@@ -95,7 +82,6 @@ class HubDock extends StatelessWidget {
       );
     }
 
-    // 留白和舞台一致：坞离上面的块（舞台的下边距）、离屏幕底边都是 HubInsets.bottom，左右边距同舞台
     return SafeArea(
       top: false,
       minimum: EdgeInsets.only(bottom: insets.bottom),
@@ -108,7 +94,6 @@ class HubDock extends StatelessWidget {
               maxWidth: AppSizes.hubDockMaxWidth,
               minHeight: AppSizes.hubDockHeight,
             ),
-            // 高度随字号长：字号放大时也不溢出
             child: IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -136,10 +121,8 @@ class _DockItem extends StatelessWidget {
 
   final HubDestination destination;
 
-  /// 当前页（读屏用）。
   final bool selected;
 
-  /// 0～1：越大越像"选中"，决定方块的大小。
   final double emphasis;
   final double tile;
   final VoidCallback onTap;
@@ -159,7 +142,6 @@ class _DockItem extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // 固定大小的格子：方块在里面缩放，小字的位置不动
             SizedBox.square(
               dimension: tile,
               child: TweenAnimationBuilder<double>(

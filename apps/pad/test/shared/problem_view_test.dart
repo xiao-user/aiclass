@@ -13,7 +13,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 一张纯白的 PNG（测试里不需要真的几何图，只关心显示尺寸和位置）。
 Future<Uint8List> _png(int width, int height) async {
   final recorder = ui.PictureRecorder();
   ui.Canvas(recorder).drawRect(
@@ -45,7 +44,6 @@ void main() {
 
   tearDown(() => documents.deleteSync(recursive: true));
 
-  /// 在文档目录里放一张 [width]×[height] 的图，返回相对路径。
   Future<String> putFigure(
     WidgetTester tester,
     String name,
@@ -95,7 +93,6 @@ void main() {
         ),
       ),
     );
-    // 图片要真的读文件、解码：在真实异步里把所有图预先解码，再刷新一帧
     await tester.runAsync(() async {
       for (final figure in problem.figures) {
         final path = figure.localPath;
@@ -148,7 +145,6 @@ void main() {
     await tester.tap(find.byType(Image));
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsOneWidget);
-    // 放大查看里的图也是同一张
     expect(
       find.descendant(
         of: find.byType(InteractiveViewer),
@@ -206,7 +202,7 @@ void main() {
     );
     final first = tester.getTopLeft(find.byType(Image).first);
     final second = tester.getTopLeft(find.byType(Image).last);
-    expect(second.dy, greaterThan(first.dy)); // 两张放不下，第二张换到下一行
+    expect(second.dy, greaterThan(first.dy));
     expect(tester.takeException(), isNull);
   });
 
@@ -275,12 +271,9 @@ void main() {
       expect(rows, hasLength(2));
       expect(rows.every((r) => r.children.length == 8), isTrue);
       expect(find.byType(ProblemTableView), findsOneWidget);
-      // 表前、表后各一段文字 + 16 个格子里的文字
       expect(find.byType(MathText), findsNWidgets(2 + 16));
-      // 列不多：铺满卡片，不用横向滑动
       expect(find.byType(SingleChildScrollView), findsNothing);
       expect(tester.takeException(), isNull);
-      // 表格在两段文字之间
       final before = tester.getTopLeft(find.byType(MathText).first).dy;
       final inside = tester.getTopLeft(find.byType(Table)).dy;
       final after = tester.getTopLeft(find.byType(MathText).at(1)).dy;
@@ -301,7 +294,7 @@ void main() {
         width: 420,
       );
       expect(tester.takeException(), isNull);
-      expect(find.byType(SingleChildScrollView), findsNothing); // 5 列 × 56 放得下
+      expect(find.byType(SingleChildScrollView), findsNothing);
       final widths = [
         for (final cell in ['船型', '90'])
           tester
@@ -313,7 +306,6 @@ void main() {
               .width,
       ];
       expect(widths, everyElement(greaterThan(0)));
-      // 表格铺满卡片
       expect(tester.getSize(find.byType(Table)).width, closeTo(420, 1));
     });
 
@@ -333,7 +325,6 @@ void main() {
     testWidgets(r'格子里的 \left(\frac{1}{3}\right)^{-1} 这类公式不会让整张表布局失败', (
       tester,
     ) async {
-      // 真题 cmm-3997：公式组件里有的写法报告不出"自然宽度"，用 IntrinsicColumnWidth 会整张表布局失败
       const stem = r'''
 如表是一个方阵，则方阵中第三行三列的"数"是 ( )
 

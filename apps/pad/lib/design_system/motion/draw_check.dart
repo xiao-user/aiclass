@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import 'spring.dart';
 
-/// 对勾：笔画从左到右描出来（240 ms）。"减少动态效果"时直接画好。
 class DrawCheck extends StatelessWidget {
   const DrawCheck({super.key, required this.color, required this.size});
 

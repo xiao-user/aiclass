@@ -3,11 +3,6 @@ import 'package:audioplayers/audioplayers.dart';
 import '../../core/logging/app_logger.dart';
 import '../../design_system/design_system.dart';
 
-/// 用 `audioplayers` 播放 `assets/sounds/` 里的音效。
-///
-/// 每个音效一个播放器，第一次用到时才加载并留着：之后播放只是"回到开头再放"，延迟最低。
-/// 音频会话用"环境音"类别：遵守静音开关，不打断别的 App 正在放的声音。
-/// 任何失败（没有声音设备、资源缺失、测试环境没有插件）都只记一条日志，之后不再尝试。
 class AudioplayersSoundPlayer implements SoundPlayer {
   AudioplayersSoundPlayer();
 
@@ -58,7 +53,7 @@ class AudioplayersSoundPlayer implements SoundPlayer {
       try {
         await player.dispose();
       } on Object {
-        // 退出时的失败不重要
+        // The player may already be disposed during teardown.
       }
     }
   }

@@ -7,11 +7,6 @@ import '../app_tone.dart';
 import '../tokens.dart';
 import 'spring.dart';
 
-/// 彩纸：从 [origin] 向上爆开，带重力落下，1.4 s 后消失。只用在真实的成就时刻
-/// （一组做完、知识点真正掌握），见 docs/product/05-experience-design.md 第 6 节。
-///
-/// "减少动态效果"时什么也不画。位置、速度由 [seed] 决定，测试里结果固定。
-/// 铺满父组件，不挡点击。
 class ConfettiBurst extends StatefulWidget {
   const ConfettiBurst({
     super.key,
@@ -20,11 +15,9 @@ class ConfettiBurst extends StatefulWidget {
     this.origin = const Alignment(0, -0.2),
   });
 
-  /// 白天的片数 / 夜间（深色模式、21:30 之后）减半。
   static const int dayCount = 30;
   static const int nightCount = 15;
 
-  /// 彩纸的片数；不传就按主题：白天 [dayCount]，深色主题 [nightCount]。
   final int? count;
   final int seed;
   final Alignment origin;
@@ -92,7 +85,6 @@ class _ConfettiBurstState extends State<ConfettiBurst>
     return [
       for (var i = 0; i < count; i++)
         _Particle(
-          // 向上的扇形，左右各 60°
           angle: -math.pi / 2 + (random.nextDouble() - 0.5) * math.pi * 2 / 3,
           speed: 420 + random.nextDouble() * 420,
           size: 6 + random.nextDouble() * 5,
@@ -143,7 +135,6 @@ class _ConfettiPainter extends CustomPainter {
     if (progress <= 0 || progress >= 1) return;
     final t = progress * _seconds;
     final start = origin.alongSize(size);
-    // 最后四分之一的时间淡出
     final opacity = progress < 0.75 ? 1.0 : (1 - progress) / 0.25;
     for (final p in particles) {
       final x = start.dx + math.cos(p.angle) * p.speed * t;

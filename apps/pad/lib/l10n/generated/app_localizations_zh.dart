@@ -3109,4 +3109,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get practiceReportThanks => '收到了，我们会检查这道题';
+
+  @override
+  String get studentSchoolName => '学校';
+
+  @override
+  String get studentClassroomSeat => '座号（可不填）';
+
+  @override
+  String get classroomAutoJoin => '自动加入本班课堂';
+
+  @override
+  String get classroomFind => '查找课堂';
+
+  @override
+  String get classroomProfile => '补充班级资料';
+
+  @override
+  String get classroomDiscoverWaiting => '等待老师上课';
+
+  @override
+  String get classroomChooseRoom => '选择课堂';
+
+  @override
+  String get classroomJoinAction => '加入课堂';
+
+  @override
+  String get classroomUseLink => '扫码或链接加入';
+
+  @override
+  String get classroomDiscoveryFailed => '暂时找不到课堂，请重试或扫码加入';
 }

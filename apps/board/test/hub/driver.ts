@@ -1,4 +1,3 @@
-// 测试用：驱动一节课的状态机，把每个事件投影成发给学生的帧（分配 rev），并对每一帧做严格的 schema 自检。
 import type { AnswerKey, HubEventFrame, ItemPublic } from '@aiclass/classroom-protocol';
 import { expect } from 'vitest';
 import type { DomainEvent } from '../../src/main/hub/core/events';

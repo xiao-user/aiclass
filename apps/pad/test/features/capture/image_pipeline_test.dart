@@ -13,7 +13,6 @@ import 'package:image/image.dart' as img;
 import 'camera_frames.dart';
 import 'text_page.dart';
 
-/// 设备端处理（capture.md「设备端处理」）：矫正后的宽高比按纸张真实比例。
 void main() {
   const pipeline = ImagePipeline();
 
@@ -31,7 +30,6 @@ void main() {
 
   test('斜着拍的 A4 竖版：矫正出来还是竖版，宽高比接近 0.707（以前量边长会变成横版）', () async {
     const width = 1600, height = 900;
-    // A4 竖版前倾 40°、左右也斜 15°，焦距 1100 像素
     final corners = _photograph(
       210,
       297,
@@ -63,12 +61,10 @@ void main() {
       (corners[3] - corners[0]).distance,
       (corners[2] - corners[1]).distance,
     );
-    // 直接量四条边（以前的算法）差了 30% 以上
     expect(across / down, greaterThan(1.3 * 210 / 297));
   });
 
   test('读出照片 EXIF 里的等效焦距，换成这张图的像素；转 90° 后不变', () async {
-    // 64×48 的灰图，EXIF 里写着等效焦距 24 mm（华为 BZT3 的照片就是这样）
     final photo = File('test/fixtures/exif_focal_24mm.jpg').readAsBytesSync();
     final prepared = await prepare(photo);
     expect(prepared.focalLength, closeTo(24 / 43.27 * 1.25 * 64, 0.1));
@@ -82,7 +78,6 @@ void main() {
   });
 
   test('整张图当四边形：矫正后右、下边缘没有黑线，一片糊的图仍判为不清晰', () async {
-    // 找不到纸又没有预览里的位置时就是这样：四个角正好在图的边上
     final flat = img.encodeJpg(
       img.Image(width: 400, height: 300)..clear(img.ColorRgb8(120, 120, 120)),
     );
@@ -106,8 +101,6 @@ void main() {
   group('扫描动画的素材（scanPreview）', () {
     const width = 1600, height = 900;
 
-    /// 斜着拍的 A4 竖版（前倾 [rx]°、左右 [ry]°、转 [rz]°，焦距 [f] 像素）：纸上有几行字。
-    /// 返回照片（JPEG 和解码后的图）和预览里找到的四边形。
     ({Uint8List jpeg, img.Image photo, LiveDocument live}) photographed({
       double rx = 30,
       double ry = 10,
@@ -180,7 +173,6 @@ void main() {
       var white = 0;
       var black = 0;
       for (var i = 0; i < paper.rgba.length; i += 4) {
-        // 灰度图：红绿蓝相同，不透明
         expect(paper.rgba[i], paper.rgba[i + 1]);
         expect(paper.rgba[i], paper.rgba[i + 2]);
         expect(paper.rgba[i + 3], 255);
@@ -239,7 +231,6 @@ void main() {
         null,
         detectFallback: true,
       );
-      // 以前这里只找四个角都拍到的纸，找不到就把整张照片矫正、加滤镜
       expect(preview!.quad, isNot(Quad.inset(horizontal: 0, vertical: 0)));
       expect(
         preview.quad.farthestFrom(
@@ -256,7 +247,6 @@ void main() {
     });
 
     test('从取景帧算：用设备的焦距，只朝一个方向斜着拍（四个角反算不出焦距）时比例也对', () async {
-      // 焦距 1000 像素的相机前倾 50° 拍 A4；1600 宽的画面按常见焦距算是 1202 像素
       final shot = photographed(rx: 50, ry: 0, rz: 0, f: 1000);
       final frame = bgraFrame(shot.photo);
       final known = await pipeline.scanPreviewFromFrame(
@@ -266,7 +256,6 @@ void main() {
         focalRatio: 1000 / width,
       );
       expect(known!.paper.aspectRatio, closeTo(210 / 297, 0.02 * 210 / 297));
-      // 不知道焦距只能按常见值算：差 20% 左右，纸被拉长
       final unknown = await pipeline.scanPreviewFromFrame(
         frame,
         shot.live.quad,
@@ -300,8 +289,6 @@ void main() {
     const photoWidth = 1000, photoHeight = 800;
     final upright = textPage(PageStyle.ragged);
 
-    /// 一页文字放在桌面上拍下来，页面顺时针转了 [turned] 个 90° 放着（字横着、倒着）。
-    /// 返回照片（JPEG 和解码后的图）和纸在照片里的四个角（归一化）。
     ({Uint8List jpeg, img.Image photo, Quad quad}) desk(int turned) {
       final rotated = FastWarp.rotate(
         upright,
@@ -334,7 +321,6 @@ void main() {
       );
     }
 
-    /// 纸（灰度，每像素一个字节）和端正的那一页差多少（平均每个像素）。
     double difference(Uint8List plane, int width, int height) {
       expect(width, textPageWidth);
       expect(height, textPageHeight);
@@ -504,7 +490,6 @@ void main() {
     final line = result.getPixel(result.width ~/ 2, result.height ~/ 2);
     expect(paper.r, greaterThanOrEqualTo(245));
     expect(line.r, lessThanOrEqualTo(60));
-    // 灰度：三个通道（JPEG 压缩后）几乎一样
     expect((paper.r - paper.b).abs(), lessThanOrEqualTo(3));
     expect((line.r - line.g).abs(), lessThanOrEqualTo(3));
     expect(processed.displayBytes, isNull, reason: '已增强的单题复用上传图');
@@ -574,8 +559,6 @@ void main() {
   });
 }
 
-/// 把 [w]×[h] 的纸放到相机前转一下（度），按焦距 [f] 拍到 [width]×[height] 的照片上，
-/// 返回左上、右上、右下、左下。
 List<Offset> _photograph(
   double w,
   double h, {

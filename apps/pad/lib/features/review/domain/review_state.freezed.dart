@@ -16,7 +16,6 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ReviewState {
 
-/// 当前所在的间隔级别，下标对应 [ReviewScheduler.intervals]。
  int get level; DateTime get dueAt; List<ReviewRecord> get history;
 /// Create a copy of ReviewState
 /// with the given fields replaced by the non-null parameter values.
@@ -221,7 +220,6 @@ class _ReviewState implements ReviewState {
   const _ReviewState({this.level = 0, required this.dueAt,  List<ReviewRecord> history = const <ReviewRecord>[]}): _history = history;
   factory _ReviewState.fromJson(Map<String, dynamic> json) => _$ReviewStateFromJson(json);
 
-/// 当前所在的间隔级别，下标对应 [ReviewScheduler.intervals]。
 @override@JsonKey() final  int level;
 @override final  DateTime dueAt;
  final  List<ReviewRecord> _history;

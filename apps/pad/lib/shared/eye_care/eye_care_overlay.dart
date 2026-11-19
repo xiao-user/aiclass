@@ -5,8 +5,6 @@ import '../../design_system/design_system.dart';
 import '../../l10n/l10n.dart';
 import 'eye_care_controller.dart';
 
-/// 护眼提醒浮层，盖在所有页面之上（放在 MaterialApp.builder 中）。
-/// 外观与普通弹窗完全一致（[AppDialogPanel]），只是它不是路由，所以自己带遮罩。
 class EyeCareOverlay extends ConsumerWidget {
   const EyeCareOverlay({super.key});
 
@@ -74,7 +72,6 @@ class EyeCareOverlay extends ConsumerWidget {
   }
 }
 
-/// 遮罩 + 居中：出现时淡入（[AppMotion.normal]）。
 class _Scrim extends StatelessWidget {
   const _Scrim({required this.child});
 

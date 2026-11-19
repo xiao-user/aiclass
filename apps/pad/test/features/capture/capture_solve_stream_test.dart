@@ -151,7 +151,6 @@ class Recognition
   }
 }
 
-// 只用于覆盖缺年级快照；事件仍由 S3A 控制器消费。
 class NullGradeFlow extends CaptureFlowController {
   @override
   Future<bool> recognize() {
@@ -842,7 +841,6 @@ void main() {
     final scratch = tester
         .widget<ScratchpadLayer>(find.byType(ScratchpadLayer))
         .controller!;
-    // 不推进 800 ms 自动保存，整页成功后由 dispose 补存。
     sessions.createGate = Completer<void>();
     await tester.tap(tab('2'));
     await pump(tester);
@@ -1027,12 +1025,10 @@ void main() {
     await pump(tester);
     repo.legacy = Completer<RecognitionResult>();
     await confirm(tester);
-    // 停会话是在确认的时候；等待期间点第 2 题新开的会话没有被停
     await tester.tap(tab('2'));
     await pump(tester);
     expect(tutor.starts, hasLength(2));
     final stale = tutor.starts.last.id;
-    // 新页一换上（页面还没重建），旧会话的首段到了
     h.container.listen(captureFlowProvider, (previous, next) {
       if (previous != null && next.resultEpoch > previous.resultEpoch) {
         tutor.reply(stale);
@@ -1068,7 +1064,6 @@ void main() {
     repo.problem();
     repo.regions();
     await pump(tester);
-    // 第 1 题的补裁已经做完；点第 2 题时的裁图卡住
     pipeline.crop = Completer<Uint8List>();
     await tester.tap(tab('2'));
     await pump(tester);

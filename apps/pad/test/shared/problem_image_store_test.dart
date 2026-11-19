@@ -11,7 +11,10 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final store = ProblemImageStore(() async => dir);
     final saved = await store.save(Uint8List.fromList([1, 2, 3]));
-    final cached = await store.saveCached('bank-1.jpg', Uint8List.fromList([4]));
+    final cached = await store.saveCached(
+      'bank-1.jpg',
+      Uint8List.fromList([4]),
+    );
     final outside = File(p.join(dir.path, 'outside.txt'))
       ..writeAsStringSync('x');
 

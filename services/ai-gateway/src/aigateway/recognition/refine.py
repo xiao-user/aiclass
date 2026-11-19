@@ -27,34 +27,19 @@ from .layout import QuestionDraft, TextLine
 
 log = logging.getLogger(__name__)
 
-# 大题标题：不属于任何一道题
 _SECTION = re.compile(r"^\s*[一二三四五六七八九十]{1,3}\s*[、.．]")
-# 行首的题号："7."、"7、"、"第 7 题"；"3.5 加上"里的 3.5 是数，不是题号
 _NUMBER = re.compile(r"^\s*(?:第\s*)?(\d{1,3})\s*(?:[.．、]|题)(?!\d)")
-# 一道题的开头：比 _NUMBER 严，"第 8 题图"（图的说明）不算
 _START = re.compile(r"^\s*(?:第\s*(\d{1,3})\s*题\s*[.．、:：]|(\d{1,3})\s*[.．、](?!\d))")
 _COMMAND = re.compile(r"\\[a-zA-Z]+")
-# 参与比较的字：汉字（数字和字母在公式里到处都是，没有区分度）
 _HAN = re.compile(r"[一-鿿]+")
 
-# 一道题的文字证据（题号对上、字对上）至少要有这么多，才改它的框
 _MIN_EVIDENCE = 1.5
-# 校准后的框中心和模型的框中心相差超过页高的这个比例，就认为分错了，保留模型的框
 _MAX_SHIFT = 0.15
-# 模型的框离它的题号行偏得多（各题上沿相差占页高的比例，取中位数），说明这一页模型估的位置不可信：
-# 偏一两行（2%～6%）是常事，但真机上有一页 5 道题偏了 7%～27%、越往下越偏。不可信时，
-# 不再看离模型的框多远，也不因为"离模型的框太远"保留模型的框，只由文字行的内容和题号定
 _MODEL_TRUST = 0.08
-# 离模型的框多远（占页宽 / 页高的比例）开始扣分，扣到 2 倍封顶：框偏一两行是常事，
-# 但表格、页眉这些杂行离题目远，不能因为"在附近"就被拉进来
 _NEAR = 0.03
-# 题的最后一行后面紧跟着的行（间隙不超过一行半）里，自己没有文字证据的，算这道题的：选项行、小问
 _TAIL_LINK = 0.5
-# 一行的文字证据低于这个分，算"没有文字证据"（选项行、公式行、图里的标注）
 _WEAK = 1.0
-# 两栏之间至少要有页宽这么宽的空隙
 _GUTTER = 0.04
-# 大题标题这类行：分给任何一道题都是不可能的
 _FORBIDDEN = -9.0
 
 
@@ -87,7 +72,7 @@ def refine_boxes(
     ]
     for line, row in zip(ordered, gains, strict=True):
         if _is_section(line):
-            row[:] = [_FORBIDDEN] * len(drafts)  # 大题标题不属于任何一道题
+            row[:] = [_FORBIDDEN] * len(drafts)
     _start_at_numbers(gains, ordered, numbers)
 
     pitch = statistics.median(line.bottom - line.top for line in ordered)
@@ -142,9 +127,6 @@ def _area(box: Box) -> float:
     return max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])
 
 
-# ---------------------------------------------------------------- 阅读顺序
-
-
 def _reading_order(lines: list[TextLine], width: int) -> tuple[list[TextLine], list[int]]:
     """分栏后一栏一栏地从上到下，一行里从左到右。返回排好的行和每行所在的栏。"""
     pitch = statistics.median(line.bottom - line.top for line in lines)
@@ -193,9 +175,6 @@ def _split_columns(lines: list[TextLine], width: int) -> list[list[TextLine]]:
     if min(len(side) for side in sides) < 4 or min(reach) < max(reach) * 0.25:
         return [lines]
     return [sides[0], sides[1]]
-
-
-# ---------------------------------------------------------------- 分配
 
 
 def _evidence(line: TextLine, texts: list[set[str]], numbers: list[str | None]) -> list[float]:
@@ -333,9 +312,6 @@ def _extend_tails(
 
 def _is_section(line: TextLine) -> bool:
     return bool(_SECTION.match(line.text) and not _NUMBER.match(line.text))
-
-
-# ---------------------------------------------------------------- 框
 
 
 def _reach(gap: float, pitch: float) -> float:

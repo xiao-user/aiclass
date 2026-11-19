@@ -4,12 +4,6 @@ import '../app_colors.dart';
 import '../tokens.dart';
 import 'spring.dart';
 
-/// 一道光扫过 [child]（通常是一行文字），表示"正在做"。
-///
-/// 底色是弱化的文字色（`onSurfaceVariant`），亮的一道是 `onSurface`，宽约文字的 40%，
-/// 从左扫到右，一轮 [AppMotion.shimmer]，每轮之间有一小段停顿。
-/// [child] 自己的颜色不起作用：颜色由底色和这道光决定（只用 [child] 画出的形状和透明度）。
-/// [active] 为 false、"减少动态效果"时只有底色，不扫；`TickerMode` 关闭时暂停。
 class Shimmer extends StatefulWidget {
   const Shimmer({
     super.key,
@@ -22,10 +16,8 @@ class Shimmer extends StatefulWidget {
   final Widget child;
   final bool active;
 
-  /// 默认 `onSurfaceVariant`。
   final Color? baseColor;
 
-  /// 默认 `onSurface`。
   final Color? highlightColor;
 
   @override
@@ -38,10 +30,8 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
     duration: AppMotion.shimmer,
   );
 
-  /// 一轮里光在扫的这一段占多长（剩下的是停顿）。
   static const double _sweeping = 0.75;
 
-  /// 光带的宽度（占文字宽度）。
   static const double _band = 0.4;
 
   @override
@@ -75,7 +65,6 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
       return LinearGradient(colors: [base, base]).createShader(bounds);
     }
     final progress = (_controller.value / _sweeping).clamp(0.0, 1.0);
-    // 光带的中心从文字左边的外面走到右边的外面
     final center =
         -_band / 2 + (1 + _band) * AppMotion.sweep.transform(progress);
     final lead = (center - _band / 2).clamp(0.0, 1.0);

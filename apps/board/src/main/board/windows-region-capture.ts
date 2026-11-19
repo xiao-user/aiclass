@@ -1,0 +1,58 @@
+import type { CaptureSelection } from '../../shared/capture';
+import { capturePixels } from '../../shared/capture';
+
+interface CaptureImage {
+  isEmpty(): boolean;
+  getSize(): { width: number; height: number };
+  crop(rect: CaptureSelection): { toPNG(): Buffer };
+}
+interface ScreenSource {
+  readonly display_id: string;
+  readonly thumbnail: CaptureImage;
+}
+export interface WindowsCaptureDisplay {
+  readonly id: number;
+  readonly size: { readonly width: number; readonly height: number };
+  readonly scaleFactor: number;
+}
+export interface WindowsCaptureIO {
+  excluded(): boolean;
+  sources(options: {
+    types: ['screen'];
+    thumbnailSize: { width: number; height: number };
+  }): Promise<readonly ScreenSource[]>;
+}
+
+export async function captureWindowsRegion(
+  display: WindowsCaptureDisplay,
+  region: CaptureSelection,
+  io: WindowsCaptureIO,
+  signal?: AbortSignal,
+): Promise<Buffer> {
+  signal?.throwIfAborted();
+  if (!io.excluded()) throw new Error('截图工具窗口未能从采集中排除，请重新打开截屏');
+  const { width, height } = display.size;
+  const scale = display.scaleFactor;
+  if (
+    ![width, height, scale].every((value) => Number.isFinite(value) && value > 0) ||
+    !capturePixels(region, width * scale, height * scale)
+  )
+    throw new Error('选区或显示器尺寸无效');
+  const sources = await io.sources({
+    types: ['screen'],
+    thumbnailSize: {
+      width: Math.round(width * scale),
+      height: Math.round(height * scale),
+    },
+  });
+  signal?.throwIfAborted();
+  if (!io.excluded()) throw new Error('截图工具窗口状态已变化，请重新截屏');
+  const image = sources.find((source) => source.display_id === String(display.id))?.thumbnail;
+  if (!image || image.isEmpty()) throw new Error('无法读取来源显示器，请重新选择屏幕');
+  const size = image.getSize();
+  const rect = capturePixels(region, size.width, size.height);
+  if (!rect) throw new Error('选区太小或超出屏幕，请重新框选');
+  const png = image.crop(rect).toPNG();
+  if (png.length > 32 * 1024 * 1024) throw new Error('截图过大，请缩小选区后重试');
+  return png;
+}

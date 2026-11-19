@@ -23,8 +23,8 @@ class SseEvent(Protocol):
 
 HEADERS = {
     "Cache-Control": "no-cache",
-    "X-Accel-Buffering": "no",  # 关闭 Nginx 缓冲，逐条推送
-    "X-AIGC": "1",  # AI 生成内容的隐式标识
+    "X-Accel-Buffering": "no",
+    "X-AIGC": "1",
 }
 
 

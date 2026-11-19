@@ -27,14 +27,10 @@ def answer_status(entry: BankEntry) -> AnswerStatus:
         return "corroborated" if chosen == {reference.value.strip().lower()} else "reference"
     for match in _ANSWER.finditer(analysis):
         stated = match.group(1).strip().strip("$").strip()
-        # "x=2"、"AB=5" 这种写法：等号右边才是答案
         candidates = [stated, stated.rsplit("=", 1)[-1].strip()] if "=" in stated else [stated]
         for candidate in candidates:
-            try:
-                if candidate and judge(reference, candidate):
-                    return "corroborated"
-            except Exception:  # 数据集里的写法千奇百怪：认不出来就当没印证
-                continue
+            if candidate and judge(reference, candidate):
+                return "corroborated"
     return "reference"
 
 

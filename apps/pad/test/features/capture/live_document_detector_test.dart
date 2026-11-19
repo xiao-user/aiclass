@@ -9,7 +9,6 @@ import 'package:image/image.dart' as img;
 
 import 'camera_frames.dart';
 
-/// 相机预览里实时找边（capture.md「实时找边」）。
 void main() {
   group('预览帧要转几次才和屏幕上的预览一致', () {
     int? turns(
@@ -31,7 +30,6 @@ void main() {
       expect(turns(90, DeviceOrientation.portraitUp), 1);
       expect(turns(90, DeviceOrientation.landscapeLeft), 0);
       expect(turns(90, DeviceOrientation.portraitDown), 3);
-      // 华为平板横着、充电口在左（ROTATION_270）
       expect(turns(90, DeviceOrientation.landscapeRight), 2);
       expect(turns(270, DeviceOrientation.portraitUp), 3);
     });
@@ -69,7 +67,6 @@ void main() {
 
   group('真机照片做成相机帧，各个方向都能找准（偏差 < 5%）', () {
     const detector = LiveDocumentDetector();
-    // 纸张四角的真实位置（同 document_detector_test）；叠放时两个位置都算对
     const truth = {
       'white_desk_stack': [
         [Offset(0.382, 0.192)],
@@ -139,7 +136,6 @@ void main() {
     final upright = img.decodeJpg(
       File('test/fixtures/paper/white_desk_stack.jpg').readAsBytesSync(),
     )!;
-    // 照片右边三分之一：只有电脑键盘和触控板
     final laptop = img.copyCrop(
       upright,
       x: upright.width * 2 ~/ 3,

@@ -18,7 +18,6 @@ assert.equal(config.blueSeed, '#1CB0F6', 'Keep the existing brand seed');
 const packageInfo = JSON.parse(await readFile(new URL('node_modules/@radix-ui/colors/package.json', here), 'utf8'));
 assert.equal(packageInfo.version, '3.0.0');
 
-// Normalize CSS #RGB / #RGBA to #RRGGBB / #RRGGBBAA, preserving alpha order.
 function hex(value: string): string {
   assert.match(value, /^#[\da-f]{3,8}$/i);
   const full = value.length === 4 || value.length === 5
@@ -28,8 +27,6 @@ function hex(value: string): string {
   return full.toUpperCase();
 }
 
-// Keep the supplied CSS (including wide-gamut metadata) as the source of truth.
-// Select only hex-valued blocks; P3 / OKLCH blocks are preserved, not converted.
 const greenSource = await readFile(new URL(config.greenOverride.source, here), 'utf8');
 const greenSourceSha256 = createHash('sha256').update(greenSource).digest('hex');
 const greenScales = Object.fromEntries(themes.map((theme) => {
@@ -61,8 +58,6 @@ const data = {
     backgrounds: config.backgrounds, colorSpace: 'sRGB',
   },
   themes: Object.fromEntries(themes.map((theme) => {
-    // The official algorithm uses the complete Radix library as reference input.
-    // We filter only its output, so pruning never changes color generation.
     const blue = generateRadixColors({
       appearance: theme, accent: config.blueSeed,
       gray: config.graySeed, background: config.backgrounds[theme],
@@ -93,7 +88,6 @@ const data = {
   })),
 };
 
-// Flutter Color uses AARRGGBB, whereas CSS stores RRGGBBAA.
 function dartColor(color: string): string {
   const bits = color.slice(1);
   return `Color(0x${bits.length === 8 ? bits.slice(6) + bits.slice(0, 6) : 'FF' + bits})`;

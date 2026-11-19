@@ -26,7 +26,7 @@ from ..tutor.authoring import knowledge_catalog_text
 from .cases import load_cases, pick
 from .runner import CaseResult, evaluate
 
-ROOT = Path(__file__).resolve().parents[3]  # services/ai-gateway
+ROOT = Path(__file__).resolve().parents[3]
 
 
 async def main_async(args: argparse.Namespace) -> int:

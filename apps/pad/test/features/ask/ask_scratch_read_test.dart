@@ -11,8 +11,6 @@ import '../../support/app_harness.dart';
 import '../../support/fake_ink_reader.dart';
 import '../../support/pad_actions.dart';
 
-/// 答疑页里的草稿纸识别（docs/product/features/ask.md、tutor.md「草稿纸识别」）：
-/// 对话开始后，识别出来的字放进底部输入框，学生看过再发。
 void main() {
   testWidgets('对话里：「识别」把草稿放进底部输入框；点发送才发出去', (tester) async {
     final reader = FakeInkReader(text: '\$x^{2}=4\$\n\$x=\\pm 2\$');
@@ -20,7 +18,6 @@ void main() {
     await h.start(overrides: [inkReaderProvider.overrideWithValue(reader)]);
     h.go(AppRoutes.ask);
     await h.settle(12);
-    // 开头的提问框没有草稿纸，也就没有「识别」
     expect(find.byType(ScratchpadLayer), findsNothing);
     await tester.enterText(find.byType(EditableText), '怎么解这个方程？');
     await tester.testTextInput.receiveAction(TextInputAction.send);
@@ -44,7 +41,6 @@ void main() {
     final input = tester.widget<EditableText>(find.byType(EditableText).last);
     expect(input.controller.text, 'x²=4；x=±2');
     expect(find.text('已写进输入框，核对后再发送'), findsOneWidget);
-    // 没有替学生发出去：还是只有一个学生问题
     expect(find.text('怎么解这个方程？'), findsOneWidget);
     expect(find.text('x²=4；x=±2'), findsOneWidget, reason: '只在输入框里');
     await h.finish();

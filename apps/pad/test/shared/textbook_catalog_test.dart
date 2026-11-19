@@ -7,8 +7,6 @@ import 'package:aiclass_pad/shared/domain/textbook.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 教材目录的数据文件（assets/data/textbooks/）的完整性，和加载、解析。
-/// 数据的来历和核对情况写在 docs/tech/textbook-catalog.md。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -128,7 +126,6 @@ void main() {
           reason: '${version.id}：根上的 verified 和各册对不上',
         );
       }
-      // 现在核对过的只有旧版的八年级上册、九年级下册；2024 新版一册也没核对
       final legacy = book(TextbookVersion.legacy);
       expect(
         [

@@ -5,7 +5,6 @@ import 'package:dio/dio.dart';
 
 import '../error/app_exception.dart';
 
-/// 一条 Server-Sent Event。
 class SseEvent {
   const SseEvent({
     required this.event,
@@ -25,11 +24,6 @@ class SseEvent {
   String toString() => 'SseEvent($event, $data)';
 }
 
-/// 把按行拆分的文本流解析成 [SseEvent]。
-///
-/// 遵循 WHATWG 规范：空行分隔事件；`:` 开头是注释（网关用它发心跳）；
-/// 多个 `data:` 行用换行拼接。流结束时，未以空行收尾的最后一个事件也会发出，
-/// 避免网关提前关闭连接时丢掉最后一段内容。
 class SseEventTransformer extends StreamTransformerBase<String, SseEvent> {
   const SseEventTransformer();
 
@@ -85,7 +79,6 @@ class SseEventTransformer extends StreamTransformerBase<String, SseEvent> {
   }
 }
 
-/// 基于 Dio 的 SSE 客户端（POST 请求 + 流式响应）。
 class SseClient {
   SseClient(this._dio);
 
@@ -106,7 +99,6 @@ class SseClient {
         options: Options(
           responseType: ResponseType.stream,
           headers: {...?headers, 'Accept': 'text/event-stream'},
-          // 流式响应里，这是相邻两段数据之间允许的最长间隔（网关每 15 秒发心跳）
           receiveTimeout: const Duration(seconds: 45),
         ),
       );

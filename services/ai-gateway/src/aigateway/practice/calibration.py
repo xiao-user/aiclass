@@ -14,7 +14,7 @@ from .policy import DIFFICULTY_B
 
 class ItemDifficulty:
     def __init__(self) -> None:
-        self._fitted: dict[str, tuple[float, float]] = {}  # 题号 -> (b, 校准过几次)
+        self._fitted: dict[str, tuple[float, float]] = {}
 
     def b(self, item_id: str, difficulty: int) -> float:
         fitted = self._fitted.get(item_id)

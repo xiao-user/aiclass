@@ -16,10 +16,6 @@ import '../../../shared/ink/ink_tool_tray.dart';
 import '../domain/capture_models.dart';
 import 'capture_flow_controller.dart';
 
-/// 手写提问：把题目写在画布上，导出为图片后走与拍照相同的识别流程。
-///
-/// [initialStrokes]：从讲题页草稿纸的「当新题问」带过来的笔迹（docs/product/features/tutor.md「当新题问」），
-/// 进来时已经在画布上；画布放不下就等比缩小。识别仍由学生在这里点「识别」。
 class HandwriteQuestionPage extends ConsumerStatefulWidget {
   const HandwriteQuestionPage({super.key, this.initialStrokes = const []});
 
@@ -34,15 +30,12 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
   final _ink = InkController();
   final _canvasKey = GlobalKey();
 
-  /// 正在把写的内容整理成图片（盖一层"处理中"）。识别在拍题讲题页里进行，
-  /// 从那边返回时这里不能还盖着遮罩，所以不看流程里的 busy。
   bool _working = false;
   VoidCallback? _releaseSource;
 
   @override
   void initState() {
     super.initState();
-    // 构建阶段不能修改 Provider，放到首帧之后重置上一次的拍题流程
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(captureFlowProvider.notifier).reset();
@@ -50,7 +43,6 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
     });
   }
 
-  /// 画布排好版以后才知道多大，所以等首帧之后再放笔迹。
   void _loadInitialStrokes() {
     if (widget.initialStrokes.isEmpty) return;
     final box = _canvasKey.currentContext?.findRenderObject() as RenderBox?;
@@ -81,7 +73,6 @@ class _HandwriteQuestionPageState extends ConsumerState<HandwriteQuestionPage> {
     }
     if (!mounted) return;
 
-    // 图片整理好就进拍题讲题页，识别在那边进行；等待时退出也释放后台源图。
     final flow = ref.read(captureFlowProvider.notifier);
     final loading = flow.begin(
       data.buffer.asUint8List(),

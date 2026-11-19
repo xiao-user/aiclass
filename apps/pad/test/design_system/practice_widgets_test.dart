@@ -57,7 +57,6 @@ void main() {
             final base = (edge.decoration as ShapeDecoration).shape;
             expect(base, roomy ? AppShapes.panel : AppShapes.control);
             expect(AppShapes.radiusOf(face), AppShapes.radiusOf(base));
-            // 整块不描边（03 第 2.7 节）：状态色只在底边（按压的厚度）上
             expect((face as RoundedSuperellipseBorder).side, BorderSide.none);
             if (visual == OptionVisual.selected) {
               expect(
@@ -98,7 +97,6 @@ void main() {
 
     testWidgets('没传 onTap 时不能点', (tester) async {
       await pumpTile(tester, OptionVisual.idle);
-      // 不应该抛异常，也没有回调可触发
       await tester.tap(find.text('选项内容'));
     });
 
@@ -186,7 +184,6 @@ void main() {
       await tester.pumpWidget(bar());
       await tester.pump(const Duration(milliseconds: 1));
       final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-      // 刚出现时在屏幕下面（绘制位置，包括升起动画的位移）
       expect(
         tester.getTopLeft(find.text('答对了')).dy,
         greaterThan(screen.height - 20),
@@ -196,7 +193,6 @@ void main() {
         tester.getBottomLeft(find.byType(AppFeedbackBar)).dy,
         closeTo(screen.height, 1),
       );
-      // 条本身不高：只占内容那么多
       expect(tester.getSize(find.byType(AppFeedbackBar)).height, lessThan(200));
     });
 

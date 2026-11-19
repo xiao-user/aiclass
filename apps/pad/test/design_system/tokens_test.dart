@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'design_harness.dart';
 
-/// 曲线在 [0, 1] 上取样得到的最大值（超过 1 就是回弹过冲）。
 double _peak(Curve curve) {
   var peak = 0.0;
   for (var i = 0; i <= 200; i++) {

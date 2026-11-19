@@ -1,4 +1,3 @@
-// 打包产物的检查（npm run check 里在 build 之后运行；没有 out/ 时跳过）。
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

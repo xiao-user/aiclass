@@ -75,7 +75,7 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.byType(ChoiceTile)),
       );
-      await tester.pump(); // 动画从下一帧开始计时
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(
         tester.getTopLeft(find.text('八年级')).dy - restTop,

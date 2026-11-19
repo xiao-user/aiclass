@@ -1,28 +1,41 @@
-// 网关地址和大屏令牌：令牌是秘密，和名册、证书一样加密存在中枢的数据目录里（SecretBox）。
 import { join } from 'node:path';
 import { SecureJsonFile, type SecretBox } from '../hub/store/secure-file';
+import { SerialQueue } from '../serial-queue';
 import { normalizeGatewayUrl, type GatewaySettings } from './client';
 
 export class GatewaySettingsStore {
+  private readonly writes = new SerialQueue();
   private readonly file: SecureJsonFile<GatewaySettings>;
+  private value: GatewaySettings | undefined;
 
-  constructor(dataDir: string, box: SecretBox) {
-    this.file = new SecureJsonFile(join(dataDir, 'gateway.bin'), box);
+  private constructor(file: SecureJsonFile<GatewaySettings>, value: GatewaySettings | undefined) {
+    this.file = file;
+    this.value = value;
   }
 
-  read(): GatewaySettings | undefined {
+  static async open(dataDir: string, box: SecretBox): Promise<GatewaySettingsStore> {
+    const file = new SecureJsonFile<GatewaySettings>(join(dataDir, 'gateway.bin'), box);
+    let settings: GatewaySettings | undefined;
     try {
-      const value = this.file.read();
-      if (value === undefined || typeof value.token !== 'string') return undefined;
-      const url = normalizeGatewayUrl(String(value.url));
-      return url === undefined ? undefined : { url, token: value.token };
-    } catch {
-      // 换了电脑、钥匙串不认：当没设过，老师重新填一次
-      return undefined;
+      const stored = await file.read();
+      if (stored !== undefined && typeof stored.token === 'string') {
+        const url = normalizeGatewayUrl(String(stored.url));
+        if (url !== undefined) settings = { url, token: stored.token };
+      }
+    } catch (error) {
+      console.warn('[gateway settings restore]', error);
     }
+    return new GatewaySettingsStore(file, settings);
   }
 
-  write(settings: GatewaySettings): void {
-    this.file.write(settings);
+  get settings(): GatewaySettings | undefined {
+    return this.value;
+  }
+
+  write(settings: GatewaySettings): Promise<void> {
+    return this.writes.run(async () => {
+      await this.file.write(settings);
+      this.value = settings;
+    });
   }
 }

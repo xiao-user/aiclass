@@ -1,4 +1,3 @@
-/// 只规范展示分隔符，不改写识别内容或发送给 Agent 的原始文字。
 String circleMathSource(String source) {
   final delimited = source
       .replaceAllMapped(

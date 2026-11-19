@@ -4,7 +4,6 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:zxing2/qrcode.dart';
 
-/// 一帧相机画面的亮度（灰度），足够解二维码。宽超过 [maxWidth] 时隔点取样，解码更快。
 final class LumaFrame {
   const LumaFrame(this.bytes, this.width, this.height);
 
@@ -14,7 +13,6 @@ final class LumaFrame {
 
   static const maxWidth = 800;
 
-  /// 安卓是 YUV420（取 Y 平面），iOS 是 BGRA8888（按 BT.601 算亮度）。认不出的格式返回 null。
   static LumaFrame? fromCamera(CameraImage image) {
     final step = image.width > maxWidth ? 2 : 1;
     final width = image.width ~/ step;
@@ -47,7 +45,6 @@ final class LumaFrame {
   }
 }
 
-/// 解一帧里的二维码，没有就返回 null。在后台 isolate 里跑（[decodeQrInBackground]），不卡界面。
 String? decodeQr(LumaFrame frame) {
   try {
     return QRCodeReader()
@@ -58,7 +55,6 @@ String? decodeQr(LumaFrame frame) {
   }
 }
 
-/// zxing2 的公开接口里没有平面亮度的数据源（PlanarYUVLuminanceSource 在 src/ 里），自己包一个。
 final class _LumaSource extends LuminanceSource {
   _LumaSource(LumaFrame frame)
     : _luma = Int8List.view(

@@ -1,0 +1,171 @@
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { parsePreparedSet } from '../../shared/commands';
+import {
+  EMPTY_PREPARED,
+  type PreparedSet,
+  type PreparedFolder,
+  type PreparedIndex,
+  type PreparedLibrary,
+} from '../../shared/prepared';
+import { SecureJsonFile, type SecretBox } from '../hub/store/secure-file';
+import { SerialQueue } from '../serial-queue';
+
+function folder(name: string, value: PreparedSet = EMPTY_PREPARED): PreparedFolder {
+  return { ...value, id: randomUUID(), name: name.trim(), revision: 0, updatedAt: Date.now() };
+}
+function library(value: unknown): PreparedLibrary | undefined {
+  if (!value || typeof value !== 'object') return;
+  const data = value as Record<string, unknown>;
+  if (
+    data['version'] !== 2 ||
+    !Array.isArray(data['folders']) ||
+    !data['folders'].length ||
+    data['folders'].length > 100
+  )
+    return;
+  const folders: PreparedFolder[] = [];
+  for (const raw of data['folders'] as unknown[]) {
+    if (!raw || typeof raw !== 'object') return;
+    const item = raw as Record<string, unknown>;
+    const content = parsePreparedSet(item);
+    if (
+      !content ||
+      typeof item['id'] !== 'string' ||
+      !item['id'].length ||
+      item['id'].length > 64 ||
+      typeof item['name'] !== 'string' ||
+      !item['name'].trim().length ||
+      item['name'].length > 80 ||
+      typeof item['revision'] !== 'number' ||
+      !Number.isSafeInteger(item['revision']) ||
+      item['revision'] < 0 ||
+      typeof item['updatedAt'] !== 'number' ||
+      !Number.isFinite(item['updatedAt'])
+    )
+      return;
+    folders.push({
+      drafts: content.drafts,
+      timerSeconds: content.timerSeconds,
+      allowChange: content.allowChange,
+      id: item['id'],
+      name: item['name'],
+      revision: item['revision'],
+      updatedAt: item['updatedAt'],
+    });
+  }
+  if (
+    typeof data['activeId'] !== 'string' ||
+    !folders.some((item) => item.id === data['activeId']) ||
+    new Set(folders.map((item) => item.id)).size !== folders.length
+  )
+    return;
+  return { version: 2, activeId: data['activeId'], folders };
+}
+export class PreparedStore {
+  private readonly writes = new SerialQueue();
+  private readonly file: SecureJsonFile<PreparedLibrary>;
+  private value: PreparedLibrary;
+
+  private constructor(file: SecureJsonFile<PreparedLibrary>, value: PreparedLibrary) {
+    this.file = file;
+    this.value = value;
+  }
+
+  static async open(dataDir: string, box: SecretBox): Promise<PreparedStore> {
+    const file = new SecureJsonFile<PreparedLibrary>(join(dataDir, 'prepared.bin'), box);
+    let raw: unknown;
+    try {
+      raw = await file.read();
+    } catch (error) {
+      console.warn('[prepared restore]', error);
+    }
+    const restored = library(raw);
+    if (restored) return new PreparedStore(file, restored);
+    const legacy = parsePreparedSet(raw);
+    const initial = legacy ? folder('已保存备题', legacy) : folder(new Date().toLocaleDateString('zh-CN'));
+    const value = { version: 2, activeId: initial.id, folders: [initial] } as const;
+    if (legacy !== undefined) {
+      try {
+        await file.write(value);
+      } catch (error) {
+        console.warn('[prepared migration]', error);
+      }
+    }
+    return new PreparedStore(file, value);
+  }
+  get active(): PreparedFolder {
+    return this.folder(this.value.activeId);
+  }
+  get state(): PreparedSet {
+    const { drafts, timerSeconds, allowChange } = this.active;
+    return { drafts, timerSeconds, allowChange };
+  }
+  get index(): PreparedIndex {
+    return {
+      activeId: this.value.activeId,
+      folders: this.value.folders.map(({ id, name, updatedAt, revision, drafts }) => ({
+        id,
+        name,
+        updatedAt,
+        revision,
+        count: drafts.length,
+      })),
+    };
+  }
+  folder(id: string): PreparedFolder {
+    const found = this.value.folders.find((item) => item.id === id);
+    if (!found) throw new Error('备课文件夹已删除，请重新选择');
+    return found;
+  }
+  private commit(change: () => PreparedLibrary): Promise<void> {
+    return this.writes.run(async () => {
+      const next = change();
+      if (next === this.value) return;
+      await this.file.write(next);
+      this.value = next;
+    });
+  }
+  save(value: PreparedSet, id = this.value.activeId, revision?: number): Promise<void> {
+    return this.commit(() => {
+      const valid = parsePreparedSet(value);
+      const previous = this.folder(id);
+      if (!valid) throw new Error('备课格式无效');
+      if (revision !== undefined && previous.revision !== revision) throw new Error('文件夹已在其他窗口更新，请重试');
+      const next = { ...previous, ...valid, revision: previous.revision + 1, updatedAt: Date.now() };
+      return { ...this.value, folders: this.value.folders.map((item) => (item.id === id ? next : item)) };
+    });
+  }
+  create(name: string): Promise<void> {
+    return this.commit(() => {
+      if (this.value.folders.length >= 100) throw new Error('文件夹已满，请先整理备课');
+      const next = folder(name);
+      return { ...this.value, activeId: next.id, folders: [...this.value.folders, next] };
+    });
+  }
+  select(id: string): Promise<void> {
+    return this.commit(() => {
+      this.folder(id);
+      return id === this.value.activeId ? this.value : { ...this.value, activeId: id };
+    });
+  }
+  rename(id: string, name: string): Promise<void> {
+    return this.commit(() => {
+      this.folder(id);
+      return {
+        ...this.value,
+        folders: this.value.folders.map((item) =>
+          item.id === id ? { ...item, name: name.trim(), updatedAt: Date.now() } : item,
+        ),
+      };
+    });
+  }
+  delete(id: string): Promise<void> {
+    return this.commit(() => {
+      this.folder(id);
+      let folders = this.value.folders.filter((item) => item.id !== id);
+      if (!folders.length) folders = [folder(new Date().toLocaleDateString('zh-CN'))];
+      return { ...this.value, folders, activeId: id === this.value.activeId ? folders[0]!.id : this.value.activeId };
+    });
+  }
+}

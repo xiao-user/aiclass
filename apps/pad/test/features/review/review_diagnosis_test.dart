@@ -7,13 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 复习里的"讲题时发现的误解"（review.md「讲题时发现的误解」）：揭开答案以后才显示，
-/// 在答案卡下面单独一张白底卡片，带"AI 生成"标识；没有这句话的题和原来一样。
 void main() {
   const diagnosis = '把八折用在了进价上';
   const label = '讲题时发现的误解';
 
-  /// 两道今天到期的错题：先到期的先复习，所以第 1 题带这句话，第 2 题没有（老错题）。
   Future<AppHarness> open(WidgetTester tester) async {
     final h = AppHarness(tester);
     await h.start(demoData: false);
@@ -94,7 +91,6 @@ void main() {
       reason: '只说当时的误解',
     );
 
-    // 位置：答案卡下面、自评上面
     expect(
       top(tester, card),
       greaterThan(tester.getBottomLeft(cardOf('答案')).dy),
@@ -117,7 +113,6 @@ void main() {
     expect(find.text('11'), findsOneWidget);
     expect(find.text(label), findsNothing);
     expect(find.byType(AiBadge), findsNothing);
-    // 答案卡下面直接是"自评"，间距和原来一样
     expect(
       top(tester, find.text('你这次做得怎么样？')) -
           tester.getBottomLeft(cardOf('答案')).dy,

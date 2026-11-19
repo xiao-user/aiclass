@@ -3,7 +3,9 @@
 面向初中生的平板 AI 学习 App：卡题时，AI 一步步引导学生自己做出来（不直接给答案）；错题自动收进错题本，在快忘的时候安排复习。
 
 - 产品与技术文档：[docs/README.md](docs/README.md)
-- Pad 端 App（Flutter）：[apps/pad](apps/pad)
+- 学生端（Flutter）：[apps/pad](apps/pad)
+- 教师端（Electron）：[apps/board](apps/board/README.md)
+- AI 网关（Python）：[services/ai-gateway](services/ai-gateway/README.md)
 
 ## 仓库结构
 
@@ -11,6 +13,7 @@
 aiclass/
 ├── docs/                 产品方案、Pad 交互规范、各功能落地方案、技术架构、AI 协议、鸿蒙适配
 ├── apps/
+│   ├── board/            老师使用的课堂大屏（Electron，macOS / Windows）
 │   └── pad/              学生使用的 Pad App（Flutter，iPad / 安卓平板，M2 起支持鸿蒙）
 ├── packages/
 │   └── native_ink/       原生低延迟手写插件（iPad PencilKit / 安卓 Jetpack Ink），可被其他 Flutter 工程复用

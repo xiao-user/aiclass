@@ -10,7 +10,6 @@ import '../../../l10n/l10n.dart';
 import '../../../shared/data/parent_pin_service.dart';
 import 'parent_gate_controller.dart';
 
-/// 家长 PIN 验证页。没有 PIN 时进入设置流程（输入两次）。
 class ParentGatePage extends ConsumerStatefulWidget {
   const ParentGatePage({super.key});
 

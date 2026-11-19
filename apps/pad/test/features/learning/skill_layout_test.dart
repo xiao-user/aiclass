@@ -8,7 +8,6 @@ import 'package:aiclass_pad/shared/domain/knowledge_point.dart';
 import 'package:aiclass_pad/shared/domain/skill.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 「展开细则」的地图布局：用真实数据（31 个章级点、285 个细分知识点）。
 void main() {
   final points =
       ((jsonDecode(File('assets/data/knowledge_points.json').readAsStringSync())
@@ -67,7 +66,6 @@ void main() {
         for (final s in own) ...s.requires,
       };
       expect(local.nodes.keys.toSet(), expected, reason: point.id);
-      // 按原始目录独立构造有向边全集，既检查多画，也检查漏画和方向颠倒。
       final expectedEdges = {
         for (final skill in skills.all.where((s) => expected.contains(s.id)))
           for (final prerequisite in skill.requires)
@@ -152,13 +150,11 @@ void main() {
     });
   });
 
-  /// 有「先要会」时，本章细则的第一列：「先要会」块（行宽 + 两侧内边距）的右边。
   const ownLeftWithForeign =
       SkillLayout.margin +
       SkillLayout.foreignRowWidth +
       2 * SkillLayout.zonePadding;
 
-  /// 一章的细则要先学、但属于别的章的那些细则（目录顺序）。
   List<String> foreignOf(String kpId) {
     final own = skills.ofKp(kpId);
     final ownIds = {for (final s in own) s.id};
@@ -187,7 +183,6 @@ void main() {
       final zone = local.zones.single;
       expect(zone.prerequisites, isTrue, reason: point.id);
       expect(zone.chapter, isEmpty);
-      // 按章分段：章的先后 = 目录里的先后，段内也是目录顺序，合起来正好是全部别章的先学
       final chapters = <String>[];
       for (final id in foreign) {
         final kpId = skills.byId(id)!.kpId;
@@ -206,7 +201,6 @@ void main() {
         expect(block.labelTop, greaterThanOrEqualTo(blockBottom));
         for (final id in block.skillIds) {
           final rect = local.nodes[id]!;
-          // 别章的先学是紧凑的一行（不是球形节点）：一样宽、同一列、一个挨一个
           expect(SkillLayout.isForeignRow(rect), isTrue, reason: id);
           expect(rect.left, SkillLayout.margin, reason: id);
           expect(rect.width, SkillLayout.foreignRowWidth, reason: id);
@@ -229,7 +223,6 @@ void main() {
           reason: '$id 是本章的细则，仍是球形节点',
         );
       }
-      // 本章细则从「先要会」的右边起：别章的先学不占本章的层
       expect(ownLeft, ownLeftWithForeign, reason: point.id);
       expect(zone.bounds.right, lessThanOrEqualTo(ownLeft), reason: point.id);
       expect(zone.bounds.bottom, lessThanOrEqualTo(local.size.height));
@@ -243,7 +236,6 @@ void main() {
     final block = local.zones.single.blocks.single;
     expect(block.kpId, 'm7a-algebraic-expr');
     expect(block.skillIds, hasLength(2));
-    // 本章里不需要本章别的细则的那些，都排在第一个本章列上
     for (final s in skills.ofKp(point.id)) {
       final ownRequires = s.requires.where(
         (id) => skills.byId(id)!.kpId == point.id,
@@ -313,7 +305,6 @@ void main() {
         expect(block.labelTop != null, multi, reason: zone.chapter);
       }
     }
-    // "七上 第一章 有理数"里有"有理数"和"有理数的运算"两段
     final rational = layout.zones.firstWhere((z) => z.chapter.endsWith('有理数'));
     expect(rational.blocks.map((b) => b.kpId), [
       'm7a-rational',
@@ -382,7 +373,6 @@ void main() {
           );
           expect(curve.end.dx, greaterThan(curve.start.dx), reason: reason);
         }
-        // 整条线画在布局里面，不被裁掉
         for (final point in [
           curve.start,
           curve.control1,

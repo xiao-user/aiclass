@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens.dart';
 import '../window_size.dart';
 
-/// 页面内容容器：限制最大宽度并居中，按窗口尺寸给出统一的页边距。
 class PageBody extends StatelessWidget {
   const PageBody({
     super.key,

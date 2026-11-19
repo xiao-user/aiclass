@@ -1,21 +1,17 @@
-// 画布页（D 的 US-13、US-14）：Excalidraw 自带笔、荧光笔、橡皮、形状、文字、激光笔、撤销；
-// 上面一条是我们加的教学工具（方格、坐标系、数轴、田字格、插入题目、公式、函数图）和"投到平板"。
-// Excalidraw 和 MathJax 都很大，用到时才加载：打开大屏端不等它们。
-// 字体路径必须在 Excalidraw 的代码执行之前设好：它在模块加载时就按这个全局变量算好字体地址。
-// 放在主包里（启动时就执行），不能放进 ExcalidrawHost——打包后同一个块里，被引入的 Excalidraw 先于这句执行。
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Field } from '@/components/ui/field';
 import './assets';
-import { Button, Chip, Input, TextField } from '@heroui/react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { LessonView } from '../../../../shared/board-view';
 import { compileExpression } from '../../../../shared/expression';
-import { board, run, toast } from '../../api';
+import { board, toast } from '../../api';
 import { Segmented, Sheet } from '../../design/components';
 import { strings } from '../../strings';
 import type { CanvasApi } from './ExcalidrawHost';
 import { imageDataUrl, svgDataUrl } from './images';
-import { takeCanvasInbox } from './inbox';
 import { axesShapes, numberLineShapes, plotShapes, tianzigeShapes, type Axes } from './teaching/shapes';
-import { Throttle } from './throttle';
 
 const ExcalidrawHost = lazy(() => import('./ExcalidrawHost'));
 const loadFormula = () => import('./teaching/formula');
@@ -26,47 +22,78 @@ const RANGES = [
   { value: '10', label: '±10' },
 ] as const;
 
-/** 坐标系：x 从 -range 到 range，y 取它的七成；原点在 (0, 0)，放上画布时再整体挪到空地方。 */
 function axesFor(range: number): Axes {
   const yRange = Math.round(range * 0.7);
   return { center: [0, 0], unit: (UNIT * 5) / range, xMin: -range, xMax: range, yMin: -yRange, yMax: yRange };
 }
 
-/** 这节课最近发的一道题：题干 + 选项写成文字，配图单独放。 */
 function latestItem(lesson: LessonView) {
   return [...lesson.items].sort((a, b) => b.openedAt - a.openedAt)[0];
 }
 
-export function CanvasBoard(props: { readonly lesson: LessonView; readonly onExit: () => void }) {
+export function CanvasBoard(props: {
+  readonly lesson: LessonView | null;
+  readonly scope: string;
+  readonly windowControls?: ReactNode;
+}) {
   const { lesson } = props;
   const [api, setApi] = useState<CanvasApi | null>(null);
   const [sheet, setSheet] = useState<'formula' | 'plot' | null>(null);
-  const [grid, setGrid] = useState(false);
-  const projecting = lesson.projecting;
+  const delivered = useRef(new Set<string>());
   const ready = api !== null;
 
-  // 投屏：开着的时候，画的内容一变就（最快每秒一张）推给学生平板
   useEffect(() => {
-    if (api === null || !projecting) return undefined;
-    const throttle = new Throttle(async () => {
-      const png = await api.exportPng();
-      if (png !== null) await board.setScene(png.bytes, png.width, png.height, true);
-    }, 1000);
-    const off = api.onContentChange(() => throttle.schedule());
-    throttle.schedule();
-    return () => {
-      off();
-      throttle.dispose();
+    if (api === null) return undefined;
+    let live = true;
+    let draining = false;
+    let requested = false;
+    const drain = async () => {
+      requested = true;
+      if (draining) return;
+      draining = true;
+      try {
+        while (live && requested) {
+          requested = false;
+          const images = await board.canvasInbox(props.scope);
+          if (!live) return;
+          for (const image of images) {
+            if (delivered.current.has(image.id)) continue;
+            api.addImage({
+              dataUrl: svgDataUrl(image.svg),
+              mimeType: 'image/svg+xml',
+              width: image.width,
+              height: image.height,
+            });
+            delivered.current.add(image.id);
+          }
+          await board.canvasAck(
+            props.scope,
+            images.map((image) => image.id),
+          );
+        }
+      } catch {
+        if (live) toast('画布内容暂未送达，重新打开画布后重试');
+      } finally {
+        draining = false;
+      }
     };
-  }, [api, projecting]);
-
-  const exit = () => {
-    if (projecting) void run({ c: 'scene.clear' });
-    props.onExit();
-  };
+    const off = board.onCanvasInbox((scope) => {
+      if (scope === props.scope) void drain();
+    });
+    const visible = () => {
+      if (!document.hidden) void drain();
+    };
+    document.addEventListener('visibilitychange', visible);
+    void drain();
+    return () => {
+      live = false;
+      off();
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [api, props.scope]);
 
   const insertItem = async () => {
-    const item = latestItem(lesson);
+    const item = lesson === null ? undefined : latestItem(lesson);
     if (api === null) return;
     if (item === undefined) {
       toast(strings.canvasNoItem);
@@ -85,83 +112,39 @@ export function CanvasBoard(props: { readonly lesson: LessonView; readonly onExi
 
   return (
     <div className="canvas-page">
-      <header className="canvas-bar row wrap">
-        <Button
-          isDisabled={!ready}
-          onPress={() => {
-            api?.setGrid(!grid);
-            setGrid(!grid);
-          }}
-          variant="tertiary"
-        >
-          {grid ? `✓ ${strings.canvasGrid}` : strings.canvasGrid}
-        </Button>
-        <Button
-          isDisabled={!ready}
-          onPress={() => api?.addShapes([{ shapes: axesShapes(axesFor(5)), background: true }])}
-          variant="tertiary"
-        >
-          {strings.canvasAxes}
-        </Button>
-        <Button
-          isDisabled={!ready}
-          onPress={() => api?.addShapes([{ shapes: numberLineShapes([0, 0], UNIT * 1.5, -6, 6), background: true }])}
-          variant="tertiary"
-        >
-          {strings.canvasNumberLine}
-        </Button>
-        <Button
-          isDisabled={!ready}
-          onPress={() => api?.addShapes([{ shapes: tianzigeShapes([0, 0], 120, 8, 2), background: true }])}
-          variant="tertiary"
-        >
-          {strings.canvasTianzige}
-        </Button>
-        <Button isDisabled={!ready} onPress={() => void insertItem()} variant="tertiary">
-          {strings.canvasItem}
-        </Button>
-        <Button isDisabled={!ready} onPress={() => setSheet('formula')} variant="tertiary">
-          {strings.canvasFormula}
-        </Button>
-        <Button isDisabled={!ready} onPress={() => setSheet('plot')} variant="tertiary">
-          {strings.canvasPlot}
-        </Button>
-        <span className="grow" />
-        {projecting && (
-          <Chip color="success" variant="soft" size="lg">
-            {strings.canvasProjecting}
-          </Chip>
-        )}
-        <Button
-          variant={projecting ? 'tertiary' : 'primary'}
-          isDisabled={!ready}
-          onPress={() => {
-            if (projecting) {
-              void run({ c: 'scene.clear' });
-              return;
-            }
-            // 先推一张：之后画的每一笔由上面的效果接着推
-            void api?.exportPng().then((png) => {
-              if (png === null) toast(strings.canvasNoItem);
-              else void board.setScene(png.bytes, png.width, png.height, true);
-            });
-          }}
-        >
-          {projecting ? strings.canvasStopProject : strings.canvasProject}
-        </Button>
-        <Button variant="ghost" onPress={exit}>
-          {strings.close}
-        </Button>
-      </header>
       <div className="canvas-host">
         <Suspense fallback={<div className="stage-center muted">{strings.canvasLoading}</div>}>
           <ExcalidrawHost
-            onReady={(next) => {
-              // 别处送来的东西（学生的作答）：画布好了就放上去
-              for (const image of takeCanvasInbox()) {
-                next.addImage({ dataUrl: svgDataUrl(image.svg), mimeType: 'image/svg+xml', ...image });
+            scope={props.scope}
+            windowControls={props.windowControls}
+            canInsertItem={ready && lesson !== null}
+            onTool={(tool) => {
+              if (api === null) return;
+              switch (tool) {
+                case 'grid':
+                  api.setGrid(!api.grid());
+                  break;
+                case 'axes':
+                  api.addShapes([{ shapes: axesShapes(axesFor(5)), background: true }]);
+                  break;
+                case 'numberLine':
+                  api.addShapes([{ shapes: numberLineShapes([0, 0], UNIT * 1.5, -6, 6), background: true }]);
+                  break;
+                case 'tianzige':
+                  api.addShapes([{ shapes: tianzigeShapes([0, 0], 120, 8, 2), background: true }]);
+                  break;
+                case 'item':
+                  void insertItem();
+                  break;
+                case 'formula':
+                  setSheet('formula');
+                  break;
+                case 'plot':
+                  setSheet('plot');
+                  break;
               }
-              setGrid(next.grid());
+            }}
+            onReady={(next) => {
               setApi(next);
             }}
           />
@@ -186,35 +169,44 @@ function FormulaSheet(props: { readonly api: CanvasApi; readonly onClose: () => 
     };
   }, [latex]);
   return (
-    <Sheet title={strings.canvasFormula} size="md" onClose={props.onClose}>
-      <TextField
-        fullWidth
-        variant="secondary"
-        aria-label={strings.canvasFormula}
-        value={latex}
-        maxLength={500}
-        onChange={setLatex}
-      >
-        <Input placeholder={strings.formulaPlaceholder} />
-      </TextField>
+    <Sheet
+      title={strings.canvasFormula}
+      size="md"
+      onClose={props.onClose}
+      footer={
+        <div className="row grow">
+          <Button variant="secondary" onClick={props.onClose}>
+            关闭
+          </Button>
+          <span className="grow" />
+          <Button
+            variant="default"
+            onClick={() => {
+              if (preview === null) {
+                toast(strings.formulaBad);
+                return;
+              }
+              props.api.addImage({ dataUrl: svgDataUrl(preview.svg), mimeType: 'image/svg+xml', ...preview });
+              props.onClose();
+            }}
+            disabled={latex.trim() === ''}
+          >
+            {strings.insert}
+          </Button>
+        </div>
+      }
+    >
+      <Field>
+        <Input
+          aria-label={strings.canvasFormula}
+          value={latex}
+          maxLength={500}
+          onChange={(event) => setLatex(event.target.value)}
+          placeholder={strings.formulaPlaceholder}
+          id="input-canvasboard-1"
+        />
+      </Field>
       {preview !== null && <img className="formula-preview" src={svgDataUrl(preview.svg)} alt={latex} />}
-      <div className="row">
-        <span className="grow" />
-        <Button
-          variant="primary"
-          isDisabled={latex.trim() === ''}
-          onPress={() => {
-            if (preview === null) {
-              toast(strings.formulaBad);
-              return;
-            }
-            props.api.addImage({ dataUrl: svgDataUrl(preview.svg), mimeType: 'image/svg+xml', ...preview });
-            props.onClose();
-          }}
-        >
-          {strings.insert}
-        </Button>
-      </div>
     </Sheet>
   );
 }
@@ -223,44 +215,52 @@ function PlotSheet(props: { readonly api: CanvasApi; readonly onClose: () => voi
   const [expression, setExpression] = useState('');
   const [range, setRange] = useState<(typeof RANGES)[number]['value']>('5');
   return (
-    <Sheet title={strings.canvasPlot} size="md" onClose={props.onClose}>
+    <Sheet
+      title={strings.canvasPlot}
+      size="md"
+      onClose={props.onClose}
+      footer={
+        <div className="row grow">
+          <Button variant="secondary" onClick={props.onClose}>
+            关闭
+          </Button>
+          <Segmented label={strings.plotRange} value={range} options={RANGES} onChange={setRange} />
+          <span className="grow" />
+          <Button
+            variant="default"
+            onClick={() => {
+              const f = compileExpression(expression.replace(/^\s*y\s*=/i, ''), ['x']);
+              if (f === undefined) {
+                toast(strings.plotBad);
+                return;
+              }
+              const axes = axesFor(Number(range));
+              props.api.addShapes([
+                { shapes: axesShapes(axes), background: true },
+                { shapes: plotShapes((x) => f({ x }), axes), background: false },
+              ]);
+              props.onClose();
+            }}
+            disabled={expression.trim() === ''}
+          >
+            {strings.insert}
+          </Button>
+        </div>
+      }
+    >
       <div className="row">
         <span className="class-text">y =</span>
-        <TextField
-          fullWidth
-          className="grow"
-          variant="secondary"
-          aria-label={strings.canvasPlot}
-          value={expression}
-          maxLength={200}
-          onChange={setExpression}
-        >
-          <Input placeholder={strings.plotPlaceholder} />
-        </TextField>
-      </div>
-      <div className="row">
-        <Segmented label={strings.plotRange} value={range} options={RANGES} onChange={setRange} />
-        <span className="grow" />
-        <Button
-          variant="primary"
-          isDisabled={expression.trim() === ''}
-          onPress={() => {
-            const f = compileExpression(expression.replace(/^\s*y\s*=/i, ''), ['x']);
-            if (f === undefined) {
-              toast(strings.plotBad);
-              return;
-            }
-            // 坐标系和曲线一起放：作为一个整体排位置，彼此不错开
-            const axes = axesFor(Number(range));
-            props.api.addShapes([
-              { shapes: axesShapes(axes), background: true },
-              { shapes: plotShapes((x) => f({ x }), axes), background: false },
-            ]);
-            props.onClose();
-          }}
-        >
-          {strings.insert}
-        </Button>
+        <Field>
+          <Input
+            className="grow"
+            aria-label={strings.canvasPlot}
+            value={expression}
+            maxLength={200}
+            onChange={(event) => setExpression(event.target.value)}
+            placeholder={strings.plotPlaceholder}
+            id="input-canvasboard-2"
+          />
+        </Field>
       </div>
     </Sheet>
   );

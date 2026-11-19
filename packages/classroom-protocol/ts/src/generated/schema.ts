@@ -1176,7 +1176,7 @@ export const classroomSchema: ClassroomSchemaDocument = {
         },
         "openItems": {
           "type": "array",
-          "maxItems": 8,
+          "maxItems": 100,
           "items": {
             "$ref": "#/definitions/SnapshotOpenItem"
           },
@@ -1329,7 +1329,7 @@ export const classroomSchema: ClassroomSchemaDocument = {
         "position": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 8,
+          "maximum": 100,
           "description": "在这一组里的第几题"
         }
       }

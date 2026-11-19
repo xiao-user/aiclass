@@ -1,5 +1,5 @@
-// 抢答：准备（倒计时）→ 抢！→ 抢到的人（大字，全班看得见）。不计分、不排行（D 的 US-16）。
-import { Button } from '@heroui/react';
+import { Button } from '@/components/ui/button';
+
 import type { BuzzView } from '../../../../shared/board-view';
 import { run } from '../../api';
 import { formatSeconds, useNow } from '../../design/clock';
@@ -16,8 +16,10 @@ export function BuzzerStage(props: { readonly buzz: BuzzView; readonly onDone: (
           <div className={`display-text buzz-${arming ? 'arming' : 'open'}`}>
             {arming ? strings.buzzArming : strings.buzzOpen}
           </div>
+
           {!arming && <div className="class-text muted">{formatSeconds(buzz.closesAt - now)}</div>}
-          <Button onPress={() => void run({ c: 'buzz.cancel' })} variant="tertiary">
+
+          <Button variant="secondary" onClick={() => void run({ c: 'buzz.cancel' })}>
             {strings.cancel}
           </Button>
         </>
@@ -30,11 +32,12 @@ export function BuzzerStage(props: { readonly buzz: BuzzView; readonly onDone: (
                 ? strings.buzzCancelled
                 : strings.buzzNone}
           </div>
+
           <div className="row">
-            <Button onPress={() => void run({ c: 'buzz.open', excludeWinners: false })} variant="tertiary">
+            <Button variant="secondary" onClick={() => void run({ c: 'buzz.open', excludeWinners: false })}>
               {strings.again}
             </Button>
-            <Button variant="primary" onPress={props.onDone} className="btn-wide">
+            <Button variant="default" onClick={props.onDone}>
               {strings.next}
             </Button>
           </div>

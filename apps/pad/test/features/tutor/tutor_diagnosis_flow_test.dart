@@ -17,8 +17,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers.dart';
 import '../learning/kp_graph_test.dart' show smallGraph;
 
-/// 整条路（模拟服务，界面只有这一条代码路径）：讲题里答错、命中常见错误 → 讲题结果带诊断
-/// → 错题本里存下这句话（docs/product/features/mistakes.md「讲题时发现的误解」）。
 void main() {
   test('模拟讲题答错过：讲完以后，错题本里这道题带着这次的误解', () async {
     final database = await AppDatabase.inMemory();
@@ -66,7 +64,6 @@ void main() {
     }
 
     await settle();
-    // 自适应带练从"售价"这一步开始：先答成 64（把八折用在了进价上），再一路做对，变式也做对
     for (final (input, text) in const [
       (StudentInput.number(value: '64'), '64'),
       (StudentInput.number(value: '96'), '96'),

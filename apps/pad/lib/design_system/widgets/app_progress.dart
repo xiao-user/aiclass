@@ -7,8 +7,6 @@ import '../app_colors.dart';
 import '../app_tone.dart';
 import '../tokens.dart';
 
-/// 分段掌握度：每一段代表复习间隔的一个级别，走完最后一段就是"已掌握"。
-/// 已掌握时整条变成功语气的绿色。
 class MasteryMeter extends StatelessWidget {
   const MasteryMeter({
     super.key,
@@ -18,10 +16,8 @@ class MasteryMeter extends StatelessWidget {
     this.semanticsLabel,
   });
 
-  /// 总段数（复习间隔的级数）。
   final int steps;
 
-  /// 已经走完的段数。
   final int filled;
   final bool mastered;
   final String? semanticsLabel;
@@ -58,7 +54,6 @@ class MasteryMeter extends StatelessWidget {
   }
 }
 
-/// 转圈的加载指示：不知道要等多久时用。默认品牌蓝，[size] 取 [AppIconSizes]。
 class AppSpinner extends StatelessWidget {
   const AppSpinner({
     super.key,
@@ -69,7 +64,6 @@ class AppSpinner extends StatelessWidget {
 
   final double size;
 
-  /// 为空用品牌蓝；放在实心色块（按钮）里时传该色块上的文字色。
   final Color? color;
   final String? semanticsLabel;
 
@@ -86,8 +80,6 @@ class AppSpinner extends StatelessWidget {
   }
 }
 
-/// 圆环进度（护眼休息的倒计时）：从顶部顺时针填充，圆环中间放 [child]。
-/// 值变化时平滑过渡（[AppMotion.slow]）。
 class AppProgressRing extends StatelessWidget {
   const AppProgressRing({
     super.key,
@@ -97,7 +89,6 @@ class AppProgressRing extends StatelessWidget {
     this.tone = AppTone.brand,
   });
 
-  /// 0～1。
   final double value;
   final Widget? child;
   final double size;

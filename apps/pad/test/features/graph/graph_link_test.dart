@@ -15,9 +15,8 @@ void main() {
   );
   Future<Uint8List> render({double width = 1, double progress = 1}) async {
     final recorder = ui.PictureRecorder();
-    drawGraphLink(
+    GraphLinkShape.of(straight)!.draw(
       ui.Canvas(recorder),
-      straight,
       HubPalette.graphLinkSelected,
       width: width,
       progress: progress,

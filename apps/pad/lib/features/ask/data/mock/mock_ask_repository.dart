@@ -7,7 +7,6 @@ import '../../../tutor/domain/tutor_protocol.dart';
 import '../../domain/ask_models.dart';
 import '../../domain/ask_repository.dart';
 
-/// 模拟输出的节奏。测试里用 [AskTiming.instant]。
 class AskTiming {
   const AskTiming({
     this.thinking = const Duration(milliseconds: 350),
@@ -29,11 +28,6 @@ class AskTiming {
   final Duration blockGap;
 }
 
-/// 模拟答疑服务：示例问题按脚本走，事件和网关同一套（ai-protocol.md 4.12）。
-///
-/// 三个示例问题各有一条完整的路（追问 → 小题 → 讲解 → 下一步）；打出一道具体的题会转讲题，
-/// 「第几题怎么做」请他拍下来；其他问题给一句通用的回答。真实模型怎么走由网关的 Agent 决定，
-/// 这里只是离线演示。
 class MockAskRepository implements AskRepository {
   MockAskRepository({this._timing = const AskTiming()});
 
@@ -67,7 +61,6 @@ class MockAskRepository implements AskRepository {
   final Map<String, ({StudentInput input, List<TutorEvent> events})>
   _committed = {};
 
-  /// 每个会话还没完整发出的一轮，以及丢弃它的方法（ai-protocol.md 4.8）。
   final Map<String, ({String turnId, void Function() discard})> _pending = {};
 
   @override
@@ -122,7 +115,6 @@ class MockAskRepository implements AskRepository {
       );
       return;
     }
-    // 上一轮没发完就来了新输入：上一轮不生效
     _discardPending(sessionId);
     final discard = engine.checkpoint();
     final plan = engine.plan(input);
@@ -209,7 +201,6 @@ class MockAskRepository implements AskRepository {
       turnId: plan.turnId,
       phase: plan.phase,
       awaiting: plan.awaiting,
-      // 答疑页不显示提示按钮（ai-protocol.md 4.12）
       hint: const HintState(available: false),
     );
   }
@@ -218,7 +209,6 @@ class MockAskRepository implements AskRepository {
       d == Duration.zero ? Future<void>.value() : Future<void>.delayed(d);
 }
 
-/// 一轮的计划：先同步算出要说什么（并推进状态），再按节奏流式发出。
 class AskPlan {
   const AskPlan({
     required this.turnId,
@@ -237,7 +227,6 @@ class AskPlan {
 
 enum _Topic { negative, fraction, formula, equation, capture, generic }
 
-/// 脚本状态机：问题决定走哪条路，之后按学生的回答一步步往下。
 class MockAskEngine {
   MockAskEngine({
     required this.sessionId,
@@ -258,7 +247,6 @@ class MockAskEngine {
   int _blockCounter = 0;
   bool _closed = false;
 
-  /// 被打断的一轮不生效：回到发出去之前的状态。
   void Function() checkpoint() {
     final stage = _stage;
     final turns = _turns;
@@ -322,8 +310,6 @@ class MockAskEngine {
       ], const AwaitingInput(kind: AwaitingKind.text)),
     };
   }
-
-  // ---------------------------------------------------------------- 为什么负负得正
 
   AskPlan _startNegative() {
     _stage = 1;
@@ -410,8 +396,6 @@ class MockAskEngine {
     return _wrapUp();
   }
 
-  // ---------------------------------------------------------------- 分式方程
-
   AskPlan _startFraction() {
     _stage = 1;
     return _plan(
@@ -484,8 +468,6 @@ class MockAskEngine {
     return _wrapUp();
   }
 
-  // ---------------------------------------------------------------- 完全平方公式
-
   AskPlan _startFormula() {
     _stage = 1;
     return _plan(
@@ -524,8 +506,6 @@ class MockAskEngine {
     }
     return _wrapUp();
   }
-
-  // ---------------------------------------------------------------- 收尾、转讲题
 
   AskPlan _wrapUp() {
     _closed = true;
@@ -572,8 +552,6 @@ class MockAskEngine {
     ], const AwaitingInput(kind: AwaitingKind.text));
   }
 
-  // ---------------------------------------------------------------- 工具
-
   AskPlan _plan(List<TutorBlock> blocks, AwaitingInput awaiting) {
     if (_turns >= 20) _closed = true;
     return AskPlan(
@@ -613,7 +591,6 @@ class MockAskEngine {
     problem: problem,
   );
 
-  /// 学生打的数字或式子对不对（模拟服务只认脚本里的这一个答案）。
   static bool _said(StudentInput input, String expected) {
     final raw = switch (input) {
       TextInput(:final text) => text,
@@ -636,7 +613,6 @@ class MockAskEngine {
     if (question.contains('负负得正')) return _Topic.negative;
     if (question.contains('分式方程')) return _Topic.fraction;
     if (question.contains('完全平方')) return _Topic.formula;
-    // 打出了一道具体的题：式子里有等号，两边都有数或字母
     if (RegExp(r'[0-9a-zA-Z)]\s*[+\-*/=]\s*[0-9a-zA-Z(]').hasMatch(question) &&
         question.contains('=')) {
       return _Topic.equation;

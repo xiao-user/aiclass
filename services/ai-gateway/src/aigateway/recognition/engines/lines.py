@@ -19,11 +19,8 @@ from .paddle import PADDLE_LOCK, paddle_installed, text_model_names
 
 log = logging.getLogger(__name__)
 
-# 识别用的长边：再大不会更准，只会更慢（客户端上传的整页本来就在 1100～2048 之间）
 _MAX_SIDE = 1600
-# 识别置信度低于这个值的行是纸背透出来的字、阴影和杂点，当作没有
 _MIN_SCORE = 0.5
-# 检测阈值调低：默认阈值会漏掉浅色的行、被手指和阴影压住的行（实测同一页多找回 3～5 行）
 _DET_THRESH = 0.2
 _DET_BOX_THRESH = 0.4
 

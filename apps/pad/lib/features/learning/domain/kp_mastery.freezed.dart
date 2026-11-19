@@ -16,12 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$KpMastery {
 
- String get kpId;/// 能力值 θ（对数几率）。掌握度 = σ(θ)。
- double get theta;/// 证据量：有效作答的次数（带权）。
- double get n; DateTime? get lastAt;/// 最近几次是否答对（最新的在后面，最多保留 5 个）：判断"卡点"用。
- List<bool> get recent;/// 达到"有把握"之后的知识点级间隔复习（规则同错题复习，[ReviewScheduler]）。
- ReviewState? get review;/// 通过了间隔复习最后一级（30 天）的时间；有它才算"已掌握"。
- DateTime? get masteredAt;
+ String get kpId; double get theta; double get n; DateTime? get lastAt; List<bool> get recent; ReviewState? get review; DateTime? get masteredAt;
 /// Create a copy of KpMastery
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -242,23 +237,17 @@ class _KpMastery extends KpMastery {
   factory _KpMastery.fromJson(Map<String, dynamic> json) => _$KpMasteryFromJson(json);
 
 @override final  String kpId;
-/// 能力值 θ（对数几率）。掌握度 = σ(θ)。
 @override final  double theta;
-/// 证据量：有效作答的次数（带权）。
 @override@JsonKey() final  double n;
 @override final  DateTime? lastAt;
-/// 最近几次是否答对（最新的在后面，最多保留 5 个）：判断"卡点"用。
  final  List<bool> _recent;
-/// 最近几次是否答对（最新的在后面，最多保留 5 个）：判断"卡点"用。
 @override@JsonKey() List<bool> get recent {
   if (_recent is EqualUnmodifiableListView) return _recent;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_recent);
 }
 
-/// 达到"有把握"之后的知识点级间隔复习（规则同错题复习，[ReviewScheduler]）。
 @override final  ReviewState? review;
-/// 通过了间隔复习最后一级（30 天）的时间；有它才算"已掌握"。
 @override final  DateTime? masteredAt;
 
 /// Create a copy of KpMastery

@@ -5,8 +5,6 @@ import 'package:aiclass_pad/shared/data/skill_catalog.dart';
 import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 数学之外八科的目录文件（assets/data/subjects/<科目>.json，tools/catalog/import_textbooks.py 生成）
-/// 和合在一起的目录（docs/tech/multi-subject.md 第 6.1、6.2 节）。
 void main() {
   String read(String path) => File(path).readAsStringSync();
 
@@ -21,7 +19,6 @@ void main() {
   ]);
 
   group('每科的目录文件', () {
-    // 编号里的年级和册：cn7a-1 = 七年级上册第 1 个单元，ph9f-3 = 九年级全一册第 3 章
     final idPattern = RegExp(r'^([a-z]+)([789])([abf])-(\d+)$');
     const gradeOfDigit = {
       '7': Grade.grade7,
@@ -48,7 +45,6 @@ void main() {
           expect(match, isNotNull, reason: p.id);
           prefixes.add(match!.group(1)!);
           expect(p.grade, gradeOfDigit[match.group(2)], reason: p.id);
-          // 章节名以「七上 」这样的册名开头（界面按它分学期、取章号）
           expect(
             p.chapter.startsWith(
               '${gradeChar[p.grade]}${termOfLetter[match.group(3)]} ',
@@ -70,7 +66,6 @@ void main() {
           expect(s.id.startsWith('${s.kpId}.'), isTrue, reason: s.id);
           expect(s.definition, isEmpty, reason: '教材目录只有标题：${s.id}');
         }
-        // 每一章至少有一条能出题的（只显示的栏目整章不进目录）
         for (final p in points) {
           expect(
             skills.any((s) => s.kpId == p.id && s.practice),

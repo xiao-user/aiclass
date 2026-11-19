@@ -1,7 +1,6 @@
 import 'package:aiclass_pad/shared/domain/problem_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 题干里的表格：真题（CMM-Math 导入的）里的写法。
 void main() {
   test('没有表格：只有一段，原样', () {
     final blocks = splitProblemText('计算 \$1+1\$ 的结果是 ____');
@@ -95,7 +94,6 @@ void main() {
     final table = blocks[1] as ProblemTableBlock;
     expect(table.rows[0], ['图书种类', '频数', '频率']);
     expect(table.rows[1], ['科普知识', '840', r'$b$']);
-    // 前面的文字里有公式竖线（绝对值）：第一个公式外的竖线才是表格的开头
     final abs = splitProblemText(
       '已知 \$|a-3|<|b-3|\$，求值| x | y |\n| --- | --- |\n| 1 | 2 |',
     );

@@ -10,7 +10,6 @@ import '../../../shared/domain/problem.dart';
 import '../domain/practice_models.dart';
 import '../domain/practice_repository.dart';
 
-/// 调用网关的练习接口（docs/tech/ai-protocol.md 4.11）。
 class RemotePracticeRepository implements PracticeRepository {
   RemotePracticeRepository(this._dio, this._images);
 
@@ -125,7 +124,6 @@ class RemotePracticeRepository implements PracticeRepository {
       return adaptiveStepFromJson(response.data ?? const {});
     } catch (error) {
       final failure = AppException.from(error);
-      // 网关没开逐题推题（PRACTICE_POLICY=v1）：照旧用 recommend
       if (failure is ServerException && failure.statusCode == 404) {
         return const AdaptiveUnsupported();
       }
@@ -143,7 +141,6 @@ class RemotePracticeRepository implements PracticeRepository {
       return GenerateStatus.fromJson(response.data ?? const {});
     } catch (error) {
       final failure = AppException.from(error);
-      // 老网关没有这个接口：当作出不了题，界面退回并提示，不卡在等待页
       if (failure is ServerException && failure.statusCode == 404) {
         return const GenerateStatus(
           state: GenerateState.unavailable,
@@ -184,8 +181,6 @@ class RemotePracticeRepository implements PracticeRepository {
       _withFigures(Problem.fromJson(json as Map<String, dynamic>)),
   ]);
 
-  /// 配图要带令牌下载，存到本地题目图片目录（按文件名缓存，不重复下载）。
-  /// 下载失败不影响做题：图保留（只有地址），界面提示"配图没能加载"。
   Future<Problem> _withFigures(Problem problem) async {
     if (problem.figures.isEmpty) return problem;
     final figures = await Future.wait([

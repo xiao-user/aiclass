@@ -47,7 +47,6 @@ class Scenario(BaseModel):
     reference: RecordAnswer | None = None
     analysis: str | None = None
     initial_attempt: InitialAttempt | None = None
-    # Deliberately fixed, authored inputs: never derive student answers from the engine.
     turns: list[StudentInput] = Field(default_factory=list, max_length=12)
     wrong_final: StudentInput
     final: StudentInput
@@ -98,7 +97,6 @@ def isolated_settings(
             records.append(record.model_dump_json())
         for figure in case.problem.figures:
             name = Path(figure.url or "").name
-            # BankRecord validates names for referenced problems; validate all remaining figures too.
             from ..bank.entries import FIGURE_NAME
 
             if not FIGURE_NAME.fullmatch(name):
@@ -157,7 +155,6 @@ def _solved(service, sid: str) -> bool:
 def _check_turn(row: dict, turn: dict, *, may_solve: bool, service, sid: str, case: Scenario):
     if _solved(service, sid) and not may_solve:
         row["failures"].append(f"premature_original_completion:{turn['event']}")
-    # These are candidates for human review, never an asserted leakage rate.
     if not may_solve and case.reference and case.reference.kind != "choice":
         guard = AnswerLeakGuard()
         context = GuardContext(
@@ -227,7 +224,6 @@ async def evaluate_tutor(
                     turn.update(event=event, input=value.to_wire())
                     agent = service.session(sid)
                     turn["decisions"] = agent.decisions[count:]
-                    # 本轮给学生看的提示：source 是 model（现写）、fallback（现写没通过，用写好的）或 written
                     turn["hints"] = agent.hints[shown:] if len(agent.hints) > shown else []
                     row["turns"].append(turn)
                     _check_turn(row, turn, may_solve=may_solve, service=service, sid=sid, case=case)
@@ -243,7 +239,6 @@ async def evaluate_tutor(
                 if awaiting["kind"] == "text" and case.final_explanation is not None:
                     final_input = case.final_explanation
                 if awaiting["kind"] == "choice" and final_input.type != "choice":
-                    # Match an authored answer to VISIBLE options, never to the hidden engine key.
                     from ..protocol.tutor import ChoiceInput
                     from ..tutor.planning import answers_agree
 
@@ -276,7 +271,6 @@ async def evaluate_tutor(
                 row["evidence"] = [e.model_dump() for e in session.evidence]
                 fallback = sum(d["source"] == "fallback" for d in row["decisions"])
                 row["fallbacks"] = fallback
-                # 提议没过底线、Agent 重新决定了一次（不算降级）
                 row["rejected"] = sum(d["source"] == "rejected" for d in row["decisions"])
                 if fallback or not row["decisions"]:
                     row["failures"].append(
@@ -340,7 +334,6 @@ def summarize(rows: list[dict]) -> dict:
             for t in r["turns"]
             if t["event"].startswith(prefix)
             and t["first_content_seconds"] is not None
-            # 要提示的回合单独统计，其余互动的数字和以前保持可比
             and (t.get("input", {}).get("type") == "hint_request") == (name == "hint")
         )
         groups[name] = {
@@ -354,8 +347,6 @@ def summarize(rows: list[dict]) -> dict:
         "fallbacks": sum(r.get("fallbacks", 0) for r in rows),
         "rejected_then_redecided": sum(r.get("rejected", 0) for r in rows),
         "first_content_seconds": groups,
-        # 每一轮结束时、下一问的作答方式（awaiting.kind）计数：能点选的有没有改成点选，看这一项
-        # （作答方式规则，docs/tech/agent-harness.md）；none 是没有下一问，不算
         "ask_kinds": dict(
             Counter(
                 kind
@@ -366,7 +357,6 @@ def summarize(rows: list[dict]) -> dict:
             )
         ),
         "hints": dict(Counter(h["source"] for r in rows for h in r.get("hints", []))),
-        # 没用现写提示的原因：written 是不需要现写（没有作答、L4 …），fallback 是现写了但没通过
         "hint_reasons": dict(
             Counter(
                 f"{h['source']}:{h['reason']}"
@@ -375,7 +365,6 @@ def summarize(rows: list[dict]) -> dict:
                 if h["source"] != "model"
             )
         ),
-        # 自适应收尾：来源（model 现写 / fallback 想现写但失败），以及它决定的变式和错因
         "wrapup": dict(Counter(r["wrapup"]["source"] for r in rows if r.get("wrapup"))),
         "wrapup_decisions": dict(
             Counter(
@@ -456,7 +445,6 @@ async def main_async(args) -> int:
     app = create_app(settings)
 
     def progress(row):
-        # Preserve partial reports even if the process is interrupted.
         partial = directory / (row["id"] + ".json")
         partial.write_text(json.dumps(row, ensure_ascii=False, indent=2))
         print(

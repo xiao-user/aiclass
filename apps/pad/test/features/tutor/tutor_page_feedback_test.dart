@@ -14,7 +14,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 由测试手动推送事件的讲题服务（和 tutor_controller_test 里的一样）。
 class _ScriptedTutor implements TutorRepository {
   @override
   Stream<TutorEvent> explainProblem({
@@ -105,7 +104,7 @@ void main() {
     expect(find.byType(SegmentedProgress), findsOneWidget);
 
     pushBlock(tutor, const TutorBlock.text(id: 'b0', markdown: '先读题。'));
-    await h.settle(10); // pushBlock 报告的阶段是 solve
+    await h.settle(10);
     expect(find.text('分步做'), findsOneWidget);
     expect(find.text('理解题意'), findsNothing);
     await h.finish();
@@ -134,7 +133,6 @@ void main() {
     final (h, tutor) = await open(tester);
     h.feedback.player.played.clear();
 
-    // 2026-11-05 起对 / 错的声音跟着对错标记（verdict 块）响，不再跟着反馈卡片
     pushBlock(
       tutor,
       const TutorBlock.verdict(id: 'v1', verdict: AnswerVerdict.incorrect),
@@ -259,7 +257,6 @@ void main() {
         ),
       );
       expect(snapshot.hasEvidence('m7a-linear-eq'), isTrue);
-      // 八年级学生的七年级知识点，先验约 69%
       expect(snapshot.masteryOf('m7a-linear-eq')!, greaterThan(0.69));
     });
 

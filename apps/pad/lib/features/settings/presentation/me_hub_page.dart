@@ -11,9 +11,6 @@ import '../../../shared/eye_care/eye_care_controller.dart';
 import '../../../shared/widgets/student_avatar.dart';
 import 'profile_dialog.dart';
 
-/// 我的（枢纽页，docs/product/features/settings.md、06-hub-style.md 第 4.5 节）：
-/// 档案（主推，点开修改）+ 设置 / 家长模式 / 关于（开发版还有开发者）几个块，一屏装得下，不滚动。
-/// 点块进入设置（功能区，原来的设置列表）、家长模式（要 PIN）。
 class MeHubPage extends ConsumerWidget {
   const MeHubPage({super.key});
 

@@ -60,15 +60,7 @@ from .script import answer_json, checkpoint_fingerprint
 
 log = logging.getLogger(__name__)
 
-# 改了备课的提示词、脚本结构或校验规则就加一：旧缓存自动失效
-# 12：2026-11-05 教学检查点在备课后独立核验，结果随缓存（checks）；旧缓存没有核验结果，作废重备
-# 11：2026-10-30 显式答案资格；旧 uncertain=false 不迁为已核验
-# 9：2026-10-17 教研分析（答案、误解库、检查点，最终核对由程序生成）
-# 2026-10-18 备课不挂工具：只影响新备课的生成方式，脚本结构没变，旧缓存照常可用，不升版本
-# 10：2026-10-29 同类题的讲解要和 answer 对得上（旧缓存里有自我纠正、答案和讲解相反的同类题，不升会一直展示）
-# 13：2026-11-15 知其然也知其所以然：关键的一步有问"凭什么"的检查点、方法卡写为什么这样想；旧备课按旧指令写的，重备
 PLAN_VERSION = "13"
-# 没把握的备课结果只缓存一天：它可能是错的，不该让所有学生长期用着
 UNCERTAIN_TTL_DAYS = 1
 
 
@@ -80,9 +72,7 @@ def _unobserved(_event: object) -> None:
 class PreparedPlan:
     plan: LessonPlan
     uncertain: bool = False
-    # 原题最终答案的核验
     assessment: AnswerAssessment = dataclass_field(default_factory=AnswerAssessment)
-    # 教学检查点的备课后独立核验：checkpoint_fingerprint → verified / conflict（失败、超时的不记）
     checks: Mapping[str, AnswerAssessment] = dataclass_field(default_factory=dict)
 
     @property
@@ -110,9 +100,6 @@ def plan_key(problem: Problem, grade: str, context: TutorContext | None = None) 
     if figures:
         raw += f"|fig:{figures}"
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
-
-
-# ---------------------------------------------------------------- 缓存
 
 
 class PlanCache:
@@ -169,8 +156,6 @@ class PlanCache:
             "hits": self.hits,
             "misses": self.misses,
         }
-
-    # ------------------------------------------------------------ 内部
 
     def _expired(self, created: float, prepared: PreparedPlan) -> bool:
         ttl = min(self._ttl_s, UNCERTAIN_TTL_DAYS * 86400) if prepared.uncertain else self._ttl_s
@@ -231,9 +216,6 @@ class PlanCache:
             item = self._read(path.stem)
             if item is None or self._expired(*item):
                 path.unlink(missing_ok=True)
-
-
-# ---------------------------------------------------------------- 核对答案
 
 
 def _equal(a: str, b: str) -> bool:
@@ -341,9 +323,6 @@ def assess_solution(
     )
 
 
-# ---------------------------------------------------------------- 服务
-
-
 class PlanService:
     def __init__(
         self,
@@ -363,19 +342,13 @@ class PlanService:
         self._knowledge_ids = {line.partition("：")[0] for line in catalog.splitlines()}
         self._cache = cache
         self._review = review
-        # 带配图的题：把图片随提示一起发给能看图的模型（没有就只靠题干文字）
         self._figures = figures
-        # 备课完成后，最多再等第二意见这么久；还没来就先用备课结果（见 _run）
         self._verify_grace_s = verify_grace_s
         self._inflight: dict[str, asyncio.Future[PreparedPlan]] = {}
         self._progress: WeakKeyDictionary[asyncio.Future, ProgressJournal] = WeakKeyDictionary()
-        # 备课已经交出去、还没回来的后台求解：回来后更新缓存，活动会话下一输入前接纳同版答案的核验
         self._late: set[asyncio.Future[Any]] = set()
-        # 题库题的标准答案要不要再独立核对一次（多花一次求解的 token，每道题只花一次）
         self._verify_bank = verify_reference
         self._reference_checks: Counter[str] = Counter()
-        # 教学检查点要不要在备课后独立核验（每个要核验的检查点多一次 verify 档调用；网关按
-        # PLAN_VERIFY_STEPS 打开，评测和单元测试默认不花这笔调用）
         self._verify_steps = verify_steps
         self._step_check_timeout_s = step_check_timeout_s
         self._step_checks: Counter[str] = Counter()
@@ -389,7 +362,6 @@ class PlanService:
         context: TutorContext | None = None,
     ) -> asyncio.Future[PreparedPlan]:
         """缓存里有就直接给；正在备课就共用那一次；都没有才开始备课。"""
-        # Shared preparation never consumes private cross-task records.
         context = TutorContext.model_validate(context.to_wire()) if context else None
         key = plan_key(problem, grade, context)
         cached = self._cache.get(key)
@@ -437,9 +409,7 @@ class PlanService:
         return {
             **self._cache.stats(),
             "in_flight": len(self._inflight),
-            # 题库标准答案的独立核对：核对了几道、对不上几道、没得到结果几道
             "reference_checks": dict(self._reference_checks),
-            # 教学检查点的备课后核验：已核验、冲突、没得到结果各几个
             "step_checks": dict(self._step_checks),
         }
 
@@ -471,8 +441,6 @@ class PlanService:
     async def settle(self) -> None:
         """等所有还没回来的第二意见回来（测试、评测用）。"""
         await asyncio.gather(*self._late, return_exceptions=True)
-
-    # ------------------------------------------------------------ 内部
 
     def _finished(self, key: str, task: asyncio.Future[PreparedPlan]) -> None:
         if self._inflight.get(key) is task:
@@ -603,7 +571,6 @@ class PlanService:
                 )
             )
         except Exception as error:
-            # 没有第二意见就没有核对：不影响讲题，也不算对不上
             log.info("reference check for %s got no answer: %r", problem.id, error)
             self._reference_checks["no_result"] += 1
             return
@@ -661,7 +628,7 @@ class PlanService:
             try:
                 plan_to_script(again, problem)
             except PlanError:
-                pass  # 改了同类题却弄坏了别处：还用第一版（结构没问题），只是不出同类题
+                pass
             else:
                 plan, fix = again, variant_problem(again)
         if fix is not None:
@@ -773,7 +740,7 @@ class PlanService:
         else:
             assessment = current.assessment if assessment is None else assessment
             prepared = PreparedPlan(
-                current.plan,  # 保留 _run 整理过知识点的那一份
+                current.plan,
                 not assessment.eligible,
                 assessment,
                 {**current.checks, **(checks or {})},
@@ -810,7 +777,7 @@ class PlanService:
                             step_solve_input(step, problem, grade, script.figure_facts),
                             trace=Trace("problem.solve_step", session_id=session_id),
                         )
-                except Exception as error:  # 包括超时：没有独立作答就没有核验
+                except Exception as error:
                     log.info("checkpoint %s of %s got no answer: %r", step.id, problem.id, error)
                     self._step_checks["no_result"] += 1
                     continue
@@ -820,7 +787,7 @@ class PlanService:
                     continue
                 self._step_checks[found.status] += 1
                 if self._store(key, plan, checks={checkpoint_fingerprint(step): found}) is None:
-                    return  # 缓存里已经不是这份备课了，后面的也不用核验
+                    return
                 if found.status == "conflict":
                     self._flag(
                         "checkpoint_conflict",
@@ -831,7 +798,6 @@ class PlanService:
                         solve=solved.answer[:100],
                     )
         except Exception:
-            # 核验只是加分项：出了意外也不影响讲题，只是这份备课的检查点留在未核验
             log.exception("checkpoint checks for %s failed", problem.id)
 
     def _flag(self, kind: str, problem: Problem, session_id: str, **fields: Any) -> None:

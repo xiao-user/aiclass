@@ -13,9 +13,6 @@ import '../domain/problem.dart';
 import '../domain/problem_text.dart';
 import 'problem_table_view.dart';
 
-/// 题目展示：题干（含公式）、配图、选项、可选的题目原图。错题本、复习、讲题共用。
-///
-/// 顺序和纸上一样：题干 → 图 → 选项。配图只在完整显示时出现（列表卡片里只显示前几行文字）。
 class ProblemView extends StatelessWidget {
   const ProblemView({
     super.key,
@@ -30,15 +27,10 @@ class ProblemView extends StatelessWidget {
   final Problem problem;
   final bool showImage;
 
-  /// 板书讲解的题目协同标注（explain.md「题目协同标注」）：题干（`option` 为空）或某个选项里要亮起来的
-  /// 原文。传了（哪怕是空的）就用 [AppMarkedText] 排题干和选项，标注来来去去时不重建；被标的那一段
-  /// 不在视野里时自动滚过去。不传就是普通的题目。
   final List<({String quote, String? option})>? marks;
 
-  /// false 时不显示选项：练习里选项是单独的、可以点的选项块。
   final bool showOptions;
 
-  /// 列表卡片中只显示前几行。
   final int? maxLines;
   final TextStyle? style;
 
@@ -113,22 +105,26 @@ extension on ProblemView {
 
   String _optionLabel(ProblemOption option) => _label(option);
 
-  /// 这一段文字里要标的范围：[option] 为空是题干，否则是那个选项；原文由网关保证只出现一次，
-  /// 这里在每一段里找第一处（题干按段落排，原文不会跨段）。
-  List<TextRange> _rangesIn(String text, String? option, {required int offset}) {
+  List<TextRange> _rangesIn(
+    String text,
+    String? option, {
+    required int offset,
+  }) {
     final out = <TextRange>[];
     for (final mark in marks ?? const <({String quote, String? option})>[]) {
       final wanted = mark.option?.toLowerCase();
       if (wanted != option?.toLowerCase()) continue;
       final at = text.indexOf(mark.quote);
       if (at < 0 || mark.quote.isEmpty) continue;
-      final range = TextRange(start: offset + at, end: offset + at + mark.quote.length);
+      final range = TextRange(
+        start: offset + at,
+        end: offset + at + mark.quote.length,
+      );
       if (!out.contains(range)) out.add(range);
     }
     return out;
   }
 
-  /// [ranges] 为 null 是普通的题目文字；否则是带标注的，被标的段落不在视野里时滚过去。
   Widget _text(String text, TextStyle? style, List<TextRange>? ranges) {
     if (ranges == null) return MathText(text, style: style);
     return _RevealWhenMarked(
@@ -138,7 +134,6 @@ extension on ProblemView {
   }
 }
 
-/// 有了新的标注（[signature] 变了且不为空）时，把这一段滚到看得见（已经看得见就不动）。
 class _RevealWhenMarked extends StatefulWidget {
   const _RevealWhenMarked({required this.signature, required this.child});
 
@@ -165,7 +160,6 @@ class _RevealWhenMarkedState extends State<_RevealWhenMarked> {
   }
 
   void _scheduleReveal() {
-    // 这时可能还在 initState 里：读 MediaQuery（减少动态效果）等到这一帧画完再读
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final duration = context.motion(AppMotion.normal);
@@ -174,7 +168,6 @@ class _RevealWhenMarkedState extends State<_RevealWhenMarked> {
       if (box == null || position == null || !box.attached) return;
       final viewport = RenderAbstractViewport.maybeOf(box);
       if (viewport == null) return;
-      // 让这一段的顶贴着视口顶、底贴着视口底所需的滚动量；当前位置在两者之间就是整段看得见
       final top = viewport.getOffsetToReveal(box, 0).offset;
       final bottom = viewport.getOffsetToReveal(box, 1).offset;
       final now = position.pixels;
@@ -201,7 +194,6 @@ class _RevealWhenMarkedState extends State<_RevealWhenMarked> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// 题目配图（几何图、函数图等），一张或几张并排；放不下就换行。
 class ProblemFigures extends StatelessWidget {
   const ProblemFigures({super.key, required this.figures});
 
@@ -230,8 +222,6 @@ class _FigureTile extends StatelessWidget {
     final l10n = context.l10n;
     final path = figure.localPath;
     if (path == null) {
-      // 图没下载下来（网络断了之类）：说明一下，免得学生对着"如图"找不到图。
-      // 网关讲题时凭地址自己取图，讲题不受影响
       return AppCallout(
         tone: AppTone.hint,
         icon: AppIcons.offline,
@@ -243,7 +233,6 @@ class _FigureTile extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 点一下放大（题目里的图字小、线细，docs/product/features/tutor.md「题目卡」）
         GestureDetector(
           onTap: () => _enlarge(context, path),
           child: Semantics(
@@ -299,12 +288,10 @@ class _FigureTile extends StatelessWidget {
     );
   }
 
-  /// 放大查看时，面板占窗口高度的比例；最多放大几倍。
   static const _viewerHeightShare = 0.85;
   static const _viewerMaxScale = 5.0;
 }
 
-/// 按相对路径显示本地保存的题目图片。
 class ProblemImage extends ConsumerWidget {
   const ProblemImage({
     super.key,
@@ -315,7 +302,6 @@ class ProblemImage extends ConsumerWidget {
 
   final String relativePath;
 
-  /// 图太小时放大到这个高度（保持比例）；不填就按原尺寸。
   final double? minHeight;
   final double? maxHeight;
 

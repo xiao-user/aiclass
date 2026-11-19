@@ -29,7 +29,6 @@ Problem _problem(int n, {Grade grade = Grade.grade8, bool figure = false}) =>
       bankHit: true,
     );
 
-/// 假的题库：共 [total] 道，题号 cmm-1 起；记下每次请求的条件。
 class _FakeBank implements BankBrowserRepository {
   _FakeBank({this.total = 3, this.error});
 
@@ -56,7 +55,6 @@ class _FakeBank implements BankBrowserRepository {
   }
 }
 
-/// 假的会话仓库：只实现开始讲题用到的 create。
 class _FakeSessions extends Fake implements TutorSessionRepository {
   final created = <Problem>[];
 
@@ -84,7 +82,6 @@ Future<_Harness> _open(
   _FakeBank? bank,
   int Function(int)? random,
 }) async {
-  // 横屏 iPad 的大小；默认的 800×600 放不下筛选条和几张题卡
   tester.view
     ..physicalSize = const Size(1180, 820)
     ..devicePixelRatio = 1;
@@ -137,9 +134,9 @@ void main() {
     expect(find.text('共 3 道，已显示 3 道'), findsOneWidget);
     expect(find.text('第 1 题的题干文字'), findsOneWidget);
     expect(find.text('cmm-2'), findsOneWidget);
-    expect(find.text('八年级'), findsNWidgets(4)); // 筛选条一个 + 三张题卡
-    expect(find.text('选择题'), findsNWidgets(4)); // 筛选条一个 + 三张题卡
-    expect(find.text('1 张图'), findsOneWidget); // 只有 cmm-2 带图
+    expect(find.text('八年级'), findsNWidgets(4));
+    expect(find.text('选择题'), findsNWidgets(4));
+    expect(find.text('1 张图'), findsOneWidget);
     expect(h.bank.calls.single, (const BankFilter(), 0, 30));
     expect(find.text('再加载 30 道'), findsNothing);
   });
@@ -169,7 +166,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.bank.calls.last.$1.figures, isFalse);
 
-    await tester.tap(_chip('七年级')); // 再点一次：不限年级
+    await tester.tap(_chip('七年级'));
     await tester.pumpAndSettle();
     expect(h.bank.calls.last.$1.grade, isNull);
 
@@ -233,7 +230,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(h.sessions.created.single.id, 'cmm-2');
-    // 题库浏览不给答案，开讲时网关按题号找题库条目；这里发出去的也不带答案
     expect(h.sessions.created.single.bankHit, isTrue);
     expect(find.text('讲题页 sess-1'), findsOneWidget);
     expect(
@@ -287,7 +283,6 @@ void main() {
   });
 }
 
-/// 先断网、后恢复。
 class _FlakyBank extends _FakeBank {
   _FlakyBank(this.online);
 

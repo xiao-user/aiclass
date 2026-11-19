@@ -40,9 +40,6 @@ import '../../support/app_harness.dart';
 import '../../support/fake_ink_reader.dart';
 import '../../support/pad_actions.dart';
 
-/// 拍题讲题页（capture.md「拍题讲题页」）：拍完直接进来的一个页面——上面是题号条，左边是矫正后的整页和
-/// 题框，右边是识别结果和讲题。识别、讲题都用假的（识别马上有结果、AI 只说测试推送的话），
-/// 这里看的是页面自己的逻辑：选中 = 开讲、每道题各自保留、改题干 / 存错题本 / 结束 / 重讲、各种状态。
 void main() {
   const wide = Size(1180, 820);
   const medium = Size(800, 1100);
@@ -50,7 +47,6 @@ void main() {
 
   final demo = loadDemoContent();
   final photo = File('test/fixtures/photo_page_small.jpg').readAsBytesSync();
-  // 照片里没有纸、一片灰：整张图当一页，清晰度检查不通过
   final blank = img.encodeJpg(
     img.Image(width: 400, height: 300)..clear(img.ColorRgb8(120, 120, 120)),
   );
@@ -68,7 +64,6 @@ void main() {
   RecognitionRepository mock() =>
       MockRecognitionRepository(() async => demo, latency: Duration.zero);
 
-  /// 等一件事发生：每一步让界面走 50 毫秒，真的 isolate、文件读写有时间干活。
   Future<void> until(AppHarness h, bool Function() done) async {
     for (var i = 0; i < 120; i++) {
       if (done()) return;
@@ -80,7 +75,6 @@ void main() {
     fail('等了很久仍没到');
   }
 
-  /// 拍了一张照片，打开拍题讲题页。[started]：等第 1 题开讲。
   Future<AppHarness> open(
     WidgetTester tester, {
     Size size = wide,
@@ -102,8 +96,6 @@ void main() {
       ],
     );
     if (begin) {
-      // 和真实的流程一样：先在相机页（它一打开就重置拍题流程），拍了照，再 push 拍题讲题页，
-      // 这样「重拍」「返回」回到相机页
       h.go(AppRoutes.capture);
       await h.settle(6);
       final ok = await tester.runAsync(
@@ -219,7 +211,6 @@ void main() {
       final workspace = tester.getRect(find.byType(ScratchpadLayer));
       expect(workspace.left, AppSpacing.l);
       expect(workspace.right, wide.width - AppSpacing.l);
-      // 输入区固定在右栏底部，左侧照片继续使用完整工作区高度。
       final input = tester.getRect(find.byType(TutorInputBar));
       final photo = tester.getRect(find.byType(PageRegionsView));
       expect(input.left, greaterThan(photo.right));
@@ -240,7 +231,6 @@ void main() {
         isTrue,
       );
       expect(input.right, wide.width - AppSpacing.l * 2);
-      // 题号条：识别出几道题就几个胶囊，选中的展开成"第 N 题"
       for (final label in ['重拍', '按单题重新框']) {
         final action = find.widgetWithText(AppButton, label);
         expect(action, findsOneWidget);
@@ -255,7 +245,6 @@ void main() {
       expect(tab('第 1 题'), findsOneWidget);
       expect(tab('2'), findsOneWidget);
       expect(tab('3'), findsOneWidget);
-      // 左边：整页 + 每道题一个框（角上是题号），不是单个题目
       expect(find.byType(PageRegionsView), findsOneWidget);
       final view = tester.widget<PageRegionsView>(find.byType(PageRegionsView));
       expect(view.bytes, same(flow(h).processed!.displayBytes));
@@ -266,12 +255,10 @@ void main() {
       for (final label in ['1', '2', '3']) {
         expect(frame(label), findsOneWidget);
       }
-      // 右边：第一条是识别结果卡，不用再确认
       expect(find.byType(RecognitionCard), findsOneWidget);
       expect(find.text('识别结果'), findsOneWidget);
       expect(find.text('改一下'), findsOneWidget);
       expect(find.text('存入错题本'), findsOneWidget);
-      // 选中就开讲：只开了这一道
       expect(tutor.starts.map((s) => s.problem.id), [
         demo.problems[0].problem.id,
       ]);
@@ -312,7 +299,6 @@ void main() {
 
       tutor.reply(first, '第一题的讲解');
       await until(h, () => find.textContaining('第一题的讲解').evaluate().isNotEmpty);
-      // 第一条 AI 内容到了：悄悄让网关给下一题备课，只备一次
       expect(tutor.prepared, [demo.problems[1].problem.id]);
 
       await tester.tap(tab('3'));
@@ -322,7 +308,6 @@ void main() {
         findsNothing,
         reason: '第 3 题的右边是它自己的对话',
       );
-      // 第 1 题已经切走，AI 还在回复：接着收完
       tutor.reply(first, '第一题的补充', turn: 't2');
       await h.settle(8);
 
@@ -340,7 +325,7 @@ void main() {
 
       tutor.finish(tutor.starts[0].sessionId, 't1');
       await until(h, () => find.text('下一题').evaluate().isNotEmpty);
-      await h.settle(6); // 等复制的结束浮层完成滑入后再点按钮。
+      await h.settle(6);
       expect(
         find.descendant(of: tabs, matching: find.byIcon(AppIcons.check)),
         findsOneWidget,
@@ -357,22 +342,20 @@ void main() {
     testWidgets('全部讲完：主按钮是「再拍一道」，回相机页', (tester) async {
       final h = await open(tester);
 
-      // 第 1 题讲完，下一题、再下一题
       tutor.finish(tutor.starts[0].sessionId, 't1');
       await until(h, () => find.text('下一题').evaluate().isNotEmpty);
-      await h.settle(6); // 等复制的结束浮层完成滑入后再点按钮。
+      await h.settle(6);
       await tester.tap(find.text('下一题'));
       await until(h, () => tutor.starts.length == 2);
       tutor.finish(tutor.starts[1].sessionId, 't1');
       await until(h, () => find.text('下一题').evaluate().isNotEmpty);
-      await h.settle(6); // 等复制的结束浮层完成滑入后再点按钮。
+      await h.settle(6);
       await tester.tap(find.text('下一题'));
       await until(h, () => tutor.starts.length == 3);
 
-      // 最后一道讲完：没有没讲的了
       tutor.finish(tutor.starts[2].sessionId, 't1');
       await until(h, () => find.text('再拍一道').evaluate().isNotEmpty);
-      await h.settle(6); // 等复制的结束浮层完成滑入后再点按钮。
+      await h.settle(6);
       expect(find.text('下一题'), findsNothing);
       expect(
         find.descendant(of: tabs, matching: find.byIcon(AppIcons.check)),
@@ -488,7 +471,6 @@ void main() {
       );
       expect(find.byType(AppFab), findsNothing);
       expect(find.text('正在识别整页，会把每道题分开…'), findsOneWidget);
-      // 整页先显示（矫正好就有），识别结果出来以后才有题号条和框
       expect(find.byType(PageRegionsView), findsOneWidget);
       expect(tabs, findsNothing);
 
@@ -510,7 +492,6 @@ void main() {
       await tester.tap(find.byType(AppFab));
       await h.settle(8);
       expect(find.byType(AppFloatingPanel), findsOneWidget);
-      // 切题：弹层收起，换一张纸
       await tester.tap(tab('2'));
       await until(h, () => tutor.starts.length == 2);
       await h.settle(8);
@@ -565,14 +546,12 @@ void main() {
         expect(inputText(tester), '2x=4；x=2');
         expect(find.text('已写进输入框，核对后再发送'), findsOneWidget);
 
-        // 切到第 2 题：它的输入框是空的，笔迹是另一张纸
         await tester.tap(tab('2'));
         await until(h, () => tutor.starts.length == 2);
         await h.settle(8);
         expect(inputText(tester), isEmpty);
         expect(pad(tester).strokes, isEmpty);
 
-        // 第 2 题也可以识别，写进第 2 题的输入框
         reader.answer = InkReading('\$-5\$');
         await openAndWrite(h);
         await tester.tap(padAction('识别'));
@@ -642,7 +621,6 @@ void main() {
       final background = tester.element(find.byType(ThinkingBackground));
 
       await tester.pump(const Duration(seconds: 3));
-      // 旧的一句先淡出，新的一句再淡入：不会新旧两句叠在一起
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('题目有点长，马上就好…'), findsOneWidget);
 
@@ -696,7 +674,6 @@ void main() {
 
       await tester.tap(find.text('重拍'));
       await h.settle(8);
-      // 直接打开地址时下面是首页（正常流程里下面是相机页，见其他测试）
       expect(h.location, AppRoutes.home);
       await h.finish();
     });
@@ -733,7 +710,6 @@ void main() {
       expect(find.text('照片有点糊，重拍会更准'), findsNothing);
       expect(find.text('重拍'), findsNothing);
       expect(find.text('按单题重新框'), findsNothing);
-      // 单题：一个胶囊，没有题号就叫"第 1 道"
       expect(tab('第 1 道'), findsOneWidget);
       expect(find.byType(RecognitionCard), findsOneWidget);
       await h.finish();
@@ -767,7 +743,6 @@ void main() {
     testWidgets('竖屏：整页图在上面，可以收起 / 展开；收起以后讲题的地方更大', (tester) async {
       final h = await open(tester, size: medium);
       expect(find.byType(PageRegionsView), findsOneWidget);
-      // 窗口高，整页图最多占 38%
       expect(
         tester.getSize(find.byType(PageRegionsView)).height,
         lessThanOrEqualTo(medium.height * 0.38),
@@ -794,7 +769,6 @@ void main() {
 
       await tester.tap(find.text('展开整页'));
       await h.settle(8);
-      // 输入区占了不少地方：整页图让着对话区，不到 38%，但也不会小到看不清
       final pageHeight = tester.getSize(find.byType(PageRegionsView)).height;
       expect(pageHeight, lessThan(compact.height * 0.38));
       expect(pageHeight, greaterThanOrEqualTo(120));
@@ -821,7 +795,7 @@ void main() {
 
         tutor.finish(tutor.starts[0].sessionId, 't1');
         await until(h, () => find.text('下一题').evaluate().isNotEmpty);
-        await h.settle(6); // 等复制的结束浮层完成滑入后再点按钮。
+        await h.settle(6);
         await h.settle(8);
         expect(tester.takeException(), isNull);
         await h.finish();
@@ -830,7 +804,6 @@ void main() {
   });
 }
 
-/// 由测试手动推送事件的讲题服务：AI 只说测试让它说的话。每次开讲都记下是哪个会话、哪道题。
 class _ScriptedTutor implements TutorRepository {
   @override
   Stream<TutorEvent> explainProblem({
@@ -891,7 +864,6 @@ class _ScriptedTutor implements TutorRepository {
     prepared.add(problem.id);
   }
 
-  /// AI 说一段话（一个完整的回合）。
   void reply(String sessionId, String text, {String turn = 't1'}) {
     _streams[sessionId]!
       ..add(TutorEvent.turnStarted(turnId: turn))
@@ -911,7 +883,6 @@ class _ScriptedTutor implements TutorRepository {
       );
   }
 
-  /// 这道题讲完了：独立做出来，一个提示都没用。
   void finish(String sessionId, String turn) {
     _streams[sessionId]!
       ..add(TutorEvent.turnStarted(turnId: turn))
@@ -932,7 +903,6 @@ class _ScriptedTutor implements TutorRepository {
   }
 }
 
-/// 识别要等 [gate] 放行才有结果。
 class _Gated with RecognitionEventsFromResult implements RecognitionRepository {
   _Gated(this._inner, this._gate);
 
@@ -992,7 +962,6 @@ class _WithPage
   }
 }
 
-/// 前 [failures] 次识别出错，之后正常。
 class _Failing
     with RecognitionEventsFromResult
     implements RecognitionRepository {

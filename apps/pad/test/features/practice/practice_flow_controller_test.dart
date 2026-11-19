@@ -26,7 +26,6 @@ import 'package:sembast/sembast.dart';
 
 import '../../helpers.dart';
 
-/// 可以让判分失败、让某些题取不到的模拟网关。
 class _FlakyRepository implements PracticeRepository {
   _FlakyRepository(this.inner);
 
@@ -62,13 +61,10 @@ class _FlakyRepository implements PracticeRepository {
       if (!hidden.contains(id)) id,
   ]);
 
-  /// 每次判分带来的预计答对率。
   final checkPredicted = <double?>[];
 
-  /// false：模拟这道题已经下架（网关回 evidence: false）。
   bool evidence = true;
 
-  /// 每次判分带来的逐题模式上下文（别的组是 null）。
   final checkContexts = <CheckContext?>[];
 
   @override
@@ -89,11 +85,9 @@ class _FlakyRepository implements PracticeRepository {
     return evidence ? result : result.copyWith(evidence: false);
   }
 
-  /// 逐题推题收到的请求；[nextErrors] 不为 0 时这么多次取不到（断网）。
   final nextQueries = <AdaptiveQuery>[];
   int nextErrors = 0;
 
-  /// 不为 null：逐题推题照这个回（模拟网关说该停了之类）。
   AdaptiveStep? nextOverride;
 
   @override
@@ -106,7 +100,6 @@ class _FlakyRepository implements PracticeRepository {
     return nextOverride ?? await inner.nextProblem(query);
   }
 
-  /// 按需出题收到的请求。
   final generateQueries = <GenerateQuery>[];
 
   @override
@@ -121,11 +114,9 @@ class _FlakyRepository implements PracticeRepository {
   Future<void> report(String problemId, ProblemReportReason reason) async =>
       reports.add((problemId, reason));
 
-  /// 让提示取不到（断网）。
   Object? hintError;
   final hintCalls = <(String, int)>[];
 
-  /// 让提示迟迟不回来（模拟网络慢）：放行之前一直等着。
   Completer<void>? hintGate;
 
   @override
@@ -148,8 +139,6 @@ void main() {
   late _FlakyRepository repository;
   late ProviderContainer container;
 
-  /// 同一个数据库、时钟和模拟网关上的一个 App（再建一个就是杀进程以后重新打开）。
-  /// [allSubjects]：目录里带上数学之外的科目（和正式环境一样），默认只有数学。
   ProviderContainer makeContainer({bool allSubjects = false}) =>
       ProviderContainer(
         overrides: [
@@ -188,7 +177,6 @@ void main() {
       MockPracticeRepository(latency: Duration.zero),
     );
     container = makeContainer();
-    // 保持流程控制器活着（正式环境里页面一直在监听它）
     container.listen(practiceFlowProvider, (_, _) {});
   });
 
@@ -215,7 +203,6 @@ void main() {
     ),
   )).single;
 
-  /// 用模拟题库里的标准答案作答当前这道题。
   Future<void> answer({required bool correct}) async {
     final s = active();
     final entry = [
@@ -422,7 +409,6 @@ void main() {
     test('同一道题已经在错题本里，再错不重复加', () async {
       final problemId = active().planned.id;
       await answer(correct: false);
-      // 另一组里又遇到同一道题并再次答错
       await flow().exit();
       clock.advance(const Duration(days: 2));
       final p = await plan();
@@ -430,7 +416,6 @@ void main() {
         for (final x in p.problems)
           if (x.id != problemId) x.id,
       };
-      // 保证新的一组里有这道题：直接用只含这道题的计划
       final single = p.copyWith(
         problems: [
           p.problems.firstWhere(
@@ -517,7 +502,6 @@ void main() {
       expect(active().index, 1);
       expect(active().session.answers.single.outcome, PracticeOutcome.skipped);
       expect((await snapshot()).hasEvidence(kp), isFalse);
-      // 但记下来了，不会再推给他
       final seen = await (await container.read(learningServiceProvider.future))
           .seenProblemIds();
       expect(seen, contains(active().session.answers.single.problemId));
@@ -586,7 +570,6 @@ void main() {
       container.dispose();
       container = makeContainer(allSubjects: true)
         ..listen(practiceFlowProvider, (_, _) {});
-      // 模拟网关先把语文这一章的题出好：第一次问开始出，第二次出好
       const ask = GenerateQuery(
         subject: Subject.chinese,
         grade: Grade.grade8,
@@ -628,7 +611,6 @@ void main() {
       expect(query.seen, contains(missed));
       expect(query.mastery.single.kpId, 'cn7a-1');
 
-      // 数学的错题不请出题：数学的题来自题库
       final math = await plan();
       await flow().start(math);
       for (var i = 0; i < math.size; i++) {
@@ -724,7 +706,7 @@ void main() {
       expect(active().hints.map((h) => h.level), [1, 2]);
       expect(active().hints.first.hint, isNot(active().hints.last.hint));
 
-      await flow().requestHint(); // 没有 L3
+      await flow().requestHint();
       expect(active().hints, hasLength(2));
       expect(repository.hintCalls.map((c) => c.$2), [1, 2]);
       expect(
@@ -766,7 +748,6 @@ void main() {
       final done = active().session.answers.single;
       expect(done.outcome, PracticeOutcome.helped);
       expect(done.hintLevel, 1);
-      // 带帮助的证据 0.6，比独立答对少：掌握度记下了，但没有独立答对那么多
       expect((await snapshot()).hasEvidence(kp), isTrue);
       expect(active().hints, hasLength(1), reason: '答完之后提示还留在题目下面');
     });
@@ -884,7 +865,6 @@ void main() {
       );
       expect(active().index, 1);
       expect(active().session.answers.single.outcome, PracticeOutcome.tutored);
-      // 这里不重复记（讲题完成时已经记过）
       expect((await snapshot()).hasEvidence(kp), isFalse);
       final records = await container
           .read(learningRepositoryProvider)
@@ -923,7 +903,6 @@ void main() {
     const kp = 'm7a-linear-eq';
     const skill = 'm7a-linear-eq.solve-basic';
 
-    /// 和「练这个细则」开始时一样：先问逐题推题，回了题就包成一组。
     Future<PracticeSetPlan> adaptivePlan({int limit = 3}) async {
       final item = await flow().nextAdaptive(
         kp: kp,
@@ -951,7 +930,6 @@ void main() {
       (await AppDatabase.practiceRecords.find(database.db)).last.value,
     );
 
-    /// 正常的作答速度（不是「3 秒内交的」）。
     Future<void> answerSlowly({required bool correct}) async {
       clock.advance(const Duration(seconds: 20));
       await answer(correct: correct);
@@ -1017,7 +995,6 @@ void main() {
       expect(context.fast, isTrue);
       expect(context.hinted, isTrue);
       expect((await lastRecord()).fast, isTrue);
-      // 用了提示再做对按没做对算
       expect((await skillStates())[skill]!.recent.single.correct, isFalse);
     });
 
@@ -1077,9 +1054,8 @@ void main() {
     test('杀进程以后接着做：已有的题都答完了，先补问一次下一题', () async {
       await flow().start(await adaptivePlan(limit: 6));
       await answerSlowly(correct: true);
-      await pumpEventQueue(); // 等后台那次取完，再"杀进程"
+      await pumpEventQueue();
 
-      // 同一个数据库上重新打开 App：内存里取好的下一题没了
       final restarted = makeContainer()
         ..listen(practiceFlowProvider, (_, _) {});
       addTearDown(restarted.dispose);

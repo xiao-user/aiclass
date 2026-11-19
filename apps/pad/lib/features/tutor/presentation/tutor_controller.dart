@@ -27,24 +27,18 @@ abstract class TutorViewState with _$TutorViewState {
     TutorSession? session,
     @Default(true) bool loading,
 
-    /// 已发出请求、这一轮回复还没结束。
     @Default(false) bool responding,
 
-    /// AI 正在做什么（"正在看题…"），收到第一块内容后清空。
     String? statusText,
     @Default(<TutorActivity>[]) List<TutorActivity> activities,
     AppException? error,
 
-    /// 用于「重试」。
     StudentInput? lastInput,
 
-    /// 学生 3 分钟没有操作时的轻提示。
     @Default(false) bool idleNudge,
 
-    /// 讲题结束时是否加入了错题本。
     bool? recordedMistake,
 
-    /// 恢复会话时，上次的回复没有完整收到，界面提供「重试」。
     @Default(false) bool resumeInterrupted,
   }) = _TutorViewState;
 }
@@ -52,7 +46,6 @@ abstract class TutorViewState with _$TutorViewState {
 final tutorControllerProvider = NotifierProvider.autoDispose
     .family<TutorController, TutorViewState, String>(TutorController.new);
 
-/// 一次讲题会话的界面状态机：发送输入、消费事件流、保存进度、处理结束。
 class TutorController extends Notifier<TutorViewState> {
   TutorController(this.sessionId);
 
@@ -64,14 +57,12 @@ class TutorController extends Notifier<TutorViewState> {
   Timer? _idleTimer;
   Timer? _saveTimer;
 
-  /// 还没写入的最新进度。onDispose 里不能读 state，离开页面时靠它补存。
   TutorSession? _pendingSave;
-  DateTime? _sentAt;
+  Stopwatch? _sinceSent;
   bool _firstContentLogged = false;
   bool _needsRestore = false;
   String? _pendingProblemImage;
 
-  /// 在 build 中取好：onDispose 里不能使用 ref，也不能读 state。
   late TutorRepository _tutor;
   late TutorSessionRepository _store;
   late Analytics _analytics;
@@ -90,7 +81,6 @@ class TutorController extends Notifier<TutorViewState> {
       _hintTimer?.cancel();
       _idleTimer?.cancel();
       _saveTimer?.cancel();
-      // 离开页面时，把还没来得及写入的进度补存
       _flushPendingSave();
     });
     unawaited(Future.microtask(_load));
@@ -115,7 +105,6 @@ class TutorController extends Notifier<TutorViewState> {
       session = _withProblemImage(session.copyWith(context: context));
       await _store.save(session);
       if (!ref.mounted) return;
-      // 保存也可能异步等待；期间补到的图必须在开讲之前应用。
       final attached = _withProblemImage(session);
       if (!identical(attached, session)) _persist(attached, immediate: true);
       session = attached;
@@ -145,7 +134,6 @@ class TutorController extends Notifier<TutorViewState> {
       session: restored,
       loading: false,
       resumeInterrupted: restored.lastReplyUnfinished,
-      // 「重试」重发它；被打断的一轮不生效，所以会得到同样的回复
       lastInput: restored.lastInput,
     );
     if (!restored.isCompleted) {
@@ -171,7 +159,6 @@ class TutorController extends Notifier<TutorViewState> {
     }
   }
 
-  /// 框后到时只补本地整题图，不重开讲或覆盖已有图片。
   void attachProblemImage(String path) {
     if (!ref.mounted) return;
     final session = state.session;
@@ -204,7 +191,6 @@ class TutorController extends Notifier<TutorViewState> {
     );
   }
 
-  /// 发送学生输入。如果 AI 正在回复，先打断它。
   void send(StudentInput input, {required String displayText}) {
     if (_needsRestore) return;
     if (state.error case ServerException(code: 'session_not_found')) return;
@@ -246,7 +232,6 @@ class TutorController extends Notifier<TutorViewState> {
     );
   }
 
-  /// 重新发送上一次输入（网络错误、超时之后）。
   void retry() {
     if (state.error case ServerException(code: 'session_not_found')) return;
     if (_needsRestore) {
@@ -279,7 +264,6 @@ class TutorController extends Notifier<TutorViewState> {
     );
   }
 
-  /// 停止正在生成的回复。
   void stop() {
     final session = state.session;
     if (session == null || !state.responding) return;
@@ -294,7 +278,6 @@ class TutorController extends Notifier<TutorViewState> {
     _persist(interrupted, immediate: true);
   }
 
-  /// 学生主动结束讲题（未完成）。
   Future<void> abandon() async {
     final session = state.session;
     if (session == null || session.isCompleted) return;
@@ -311,7 +294,7 @@ class TutorController extends Notifier<TutorViewState> {
   void _consume(Stream<TutorEvent> events) {
     unawaited(_subscription?.cancel());
     state = state.copyWith(activities: const [], statusText: null);
-    _sentAt = DateTime.now();
+    _sinceSent = Stopwatch()..start();
     _firstContentLogged = false;
     _subscription = events.listen(
       _onEvent,
@@ -408,7 +391,6 @@ class TutorController extends Notifier<TutorViewState> {
   ) async {
     _hintTimer?.cancel();
     _idleTimer?.cancel();
-    // await 之后页面可能已关闭，ref 就不能再用了，所以先取好
     final mistakes = ref.read(mistakeRepositoryProvider);
     final preferences = ref.read(preferencesProvider.notifier);
     final learning = ref.read(learningServiceProvider.future);
@@ -463,9 +445,6 @@ class TutorController extends Notifier<TutorViewState> {
     }
   }
 
-  /// 讲题的结果也是学情的证据（docs/product/04-learning-system.md 第 4 节）：
-  /// 独立做出来、用了提示、被带着做完，对掌握度的影响不一样。
-  /// 记不上也不影响讲题本身。
   Future<bool> _recordEvidence(
     Future<LearningService> learning,
     TutorSession session,
@@ -489,7 +468,6 @@ class TutorController extends Notifier<TutorViewState> {
                   wrongAttempts: outcome.wrongAttempts,
                   independenceEligible: outcome.independenceEligible,
                 ),
-          // 拍题来的题没有难度标注，按中等算
           difficulty: 2,
           type: session.problem.type,
           source: PracticeSource.tutor,
@@ -538,11 +516,11 @@ class TutorController extends Notifier<TutorViewState> {
   void _logFirstContent() {
     if (_firstContentLogged) return;
     _firstContentLogged = true;
-    final sentAt = _sentAt;
-    if (sentAt == null) return;
+    final sinceSent = _sinceSent;
+    if (sinceSent == null) return;
     _analytics.track('tutor_turn', {
       'phase': state.session?.phase.name,
-      'first_token_ms': DateTime.now().difference(sentAt).inMilliseconds,
+      'first_token_ms': sinceSent.elapsedMilliseconds,
     });
   }
 
@@ -560,7 +538,6 @@ class TutorController extends Notifier<TutorViewState> {
     }
   }
 
-  /// 保存进度。流式输出时每 600 ms 最多写一次（写当时最新的一份），回合结束时立即写。
   void _persist(TutorSession session, {bool immediate = false}) {
     if (immediate) {
       _saveTimer?.cancel();
@@ -579,7 +556,6 @@ class TutorController extends Notifier<TutorViewState> {
     if (pending != null) unawaited(_store.save(pending));
   }
 
-  /// 提示因"停留过久"自动解锁：到时间后在本地把按钮变为可用，点击时网关会再次校验。
   void _scheduleHintUnlock(HintState hint) {
     _hintTimer?.cancel();
     final seconds = hint.unlockAfterSeconds;

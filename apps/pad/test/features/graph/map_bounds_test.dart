@@ -2,12 +2,9 @@ import 'package:aiclass_pad/features/graph/presentation/widgets/map_bounds.dart'
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 地图画布平移缩放的范围：地图比窗口大时视口不越过它四周的空白；比窗口小时整张地图不拖出窗口；
-/// 两种情形首尾相接，所以刚适配好（居中）的位置总在范围里，轻轻拖一下、缩放一下不会跳位置。
 void main() {
   const m = MapBounds.margin;
 
-  /// 缩放 [scale]、平移 (dx, dy) 的矩阵（z 轴的缩放是 1，和画布里的写法一致）。
   Matrix4 matrix(double dx, double dy, [double scale = 1]) => Matrix4.identity()
     ..translateByDouble(dx, dy, 0, 1)
     ..scaleByDouble(scale, scale, 1, 1);
@@ -38,7 +35,6 @@ void main() {
         content: const Size(1000, 800),
         viewport: const Size(400, 300),
       );
-      // x ∈ [400 − 1000 − m, m]，y ∈ [300 − 800 − m, m]
       expect(
         b.clampOffset(const Offset(-5000, -5000), 1),
         const Offset(400 - 1000 - m, 300 - 800 - m),
@@ -57,13 +53,11 @@ void main() {
         content: const Size(300, 200),
         viewport: const Size(1000, 600),
       );
-      // x ∈ [m, 1000 − 300 − m]，y ∈ [m, 600 − 200 − m]
       expect(b.clampOffset(const Offset(-5000, -5000), 1), const Offset(m, m));
       expect(
         b.clampOffset(const Offset(5000, 5000), 1),
         const Offset(1000 - 300 - m, 600 - 200 - m),
       );
-      // 居中的位置在范围里，正好是两端的中点
       expect(
         b.clampOffset(const Offset((1000 - 300) / 2, (600 - 200) / 2), 1),
         const Offset((1000 - 300) / 2, (600 - 200) / 2),

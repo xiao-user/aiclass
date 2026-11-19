@@ -87,3 +87,41 @@ jobs:
           channel: stable
           cache: true
       - run: make ci-protocol ci-board
+
+  board-windows:
+    name: Windows 大屏构建与截图备题
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/board
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.13.4'
+      - run: dart pub get
+        working-directory: packages/classroom-protocol/dart
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            packages/classroom-protocol/ts/package-lock.json
+            apps/board/package-lock.json
+      - run: npm ci
+        working-directory: packages/classroom-protocol/ts
+      - run: npm ci
+      - run: npm run check
+      - run: npx tsx e2e/quick-capture.e2e.ts "$env:RUNNER_TEMP/board-capture"
+      - run: npx tsx e2e/prepared.e2e.ts "$env:RUNNER_TEMP/board-prepared"
+      - run: npx electron-builder --win --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: board-windows-validation
+          path: |
+            ${{ runner.temp }}/board-capture
+            ${{ runner.temp }}/board-prepared
+            apps/board/dist/AIClass-Setup-*.exe
+          retention-days: 7

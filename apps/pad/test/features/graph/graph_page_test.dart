@@ -20,7 +20,6 @@ import '../../support/app_harness.dart';
 import '../../support/graph_controls.dart';
 import '../../support/graph_mastery_fixture.dart';
 
-/// 九年级学生：二次函数卡点（最近错了几次，前置"一元二次方程"、"整式的乘法与因式分解"也弱）。
 const _stuck = {
   'm7a-rational': [
     PracticeOutcome.independent,
@@ -131,7 +130,6 @@ void main() {
     final toolbar = find.byKey(const ValueKey('graph-filters'));
     expect(find.byKey(const ValueKey('graph-view-select')), findsOneWidget);
     expect(find.byKey(const ValueKey('graph-grade-select')), findsOneWidget);
-    // 下拉直接使用现有筛选胶囊：颜色、形状、字号、视觉高和内边距完全共用。
     final neighbor = tester.widget<DecoratedBox>(
       find
           .descendant(of: pill('薄弱点'), matching: find.byType(DecoratedBox))
@@ -258,11 +256,9 @@ void main() {
       await h.settle(24);
 
       expect(find.text('AI 知识图谱'), findsNothing);
-      // 31 个知识点，每个都有名字
       for (final name in ['有理数', '三角形', '二次函数', '投影与视图', '概率初步']) {
         expect(find.text(name), findsOneWidget, reason: name);
       }
-      // 六列：七上、七下、八上、八下、九上、九下
       expect(find.text('七年级上册'), findsOneWidget);
       expect(find.text('九年级下册'), findsOneWidget);
       expect(find.text('做一组 6 题的小测，点亮你的图谱'), findsOneWidget);
@@ -288,19 +284,15 @@ void main() {
       expect(find.textContaining('最近 4 次错了 3 次'), findsOneWidget);
       expect(find.textContaining('前置「'), findsOneWidget);
       expect(find.text('前置知识'), findsOneWidget);
-      // 二次函数后面没有别的知识点了；点它的前置"一元二次方程"，后续里就有它
       expect(find.text('学了它之后能学'), findsNothing);
-      // 有薄弱的前置：主按钮变成"先补……"
       expect(find.textContaining('先补「'), findsWidgets);
       expect(find.text('看这一章的题'), findsOneWidget);
-      // 点节点有"嗒"的一声
       expect(h.feedback.player.sounds, contains(AppSound.select));
 
       await tester.tap(find.text('一元二次方程').first);
       await h.settle(20);
       expect(find.text('学了它之后能学'), findsOneWidget);
 
-      // 关掉详情
       await dismissGraphDetails(tester);
       await h.settle(20);
       expect(find.text('为什么'), findsNothing);
@@ -356,10 +348,8 @@ void main() {
 
       await tester.tap(find.text('找卡点'));
       await h.settle(30);
-      // 补学链从最靠前的薄弱前置开始：整式的乘法与因式分解 → 一元二次方程 → 二次函数
       expect(find.textContaining('是拖后腿的地方'), findsOneWidget);
       expect(find.text('为什么'), findsOneWidget);
-      // 再点一次取消
       await tester.tap(find.text('找卡点'));
       await h.settle(10);
       await h.finish();
@@ -379,7 +369,6 @@ void main() {
         ),
       );
 
-      // 没选中：年级筛选是九年级上学期，七年级、八年级的章压暗
       expect(opacityOf('m9a-quadratic-function'), 1);
       expect(opacityOf('m7a-rational'), lessThan(1));
       expect(opacityOf('m8a-polynomial-mult'), lessThan(1));
@@ -396,7 +385,6 @@ void main() {
       };
       expect(related, contains('m8a-polynomial-mult'), reason: '先学里有八年级的章');
       expect(related, isNot(contains('m9a-circle')), reason: '圆与二次函数无关');
-      // 目录里有九科，地图上只有当前科目（数学）的章
       for (final point
           in h.container
               .read(knowledgeCatalogProvider)
@@ -443,7 +431,6 @@ void main() {
       await h.settle(20);
       expect(find.text('七年级上册'), findsOneWidget);
       expect(find.text('有把握'), findsWidgets);
-      // 列表是惰性的：九年级的行在屏幕下面，先筛到九年级
       await selectGraphOption(tester, h, '九年级');
       await h.settle(20);
       expect(find.text('卡点'), findsWidgets);
@@ -463,7 +450,6 @@ void main() {
       await selectGraphOption(tester, h, '全部');
       await h.settle(10);
 
-      // 没有地图：列表里有章节编号
       expect(find.text('第一章'), findsWidgets);
 
       await selectGraphOption(tester, h, '九年级');
@@ -473,7 +459,6 @@ void main() {
 
       await tester.tap(find.text('薄弱点'));
       await h.settle(20);
-      // 只剩学习中、卡点、该复习的
       expect(find.text('二次函数'), findsOneWidget);
       expect(find.text('概率初步'), findsNothing);
       await h.finish();
@@ -500,7 +485,6 @@ void main() {
     Finder panel(HubPanelStyle style) =>
         find.byWidgetPredicate((w) => w is HubPanel && w.style == style);
 
-    /// 地图画布现在的缩放（同一张图选中前后不该变）。
     double mapScale(WidgetTester tester) => tester
         .widget<InteractiveViewer>(find.byType(InteractiveViewer))
         .transformationController!
@@ -526,7 +510,6 @@ void main() {
       expect(filter.left, closeTo(insets.horizontal, 0.5));
       expect(area.left, filter.left);
       expect(area.right, filter.right);
-      // 筛选块里是显示方式、年级和找卡点；节点区里是地图
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('graph-filters')),
@@ -541,7 +524,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      // 节点区一直铺到离坞一个下边距的地方
       final dock = tester.getRect(find.byType(HubDock));
       expect(dock.top - area.bottom, closeTo(insets.bottom, 0.5));
       expect(panel(HubPanelStyle.overlay), findsNothing, reason: '没选中时没有前层');
@@ -588,7 +570,6 @@ void main() {
       await _openChapters(h, tester);
       await h.settle(24);
 
-      // 反比例函数在最右边的一列（九年级下册），本来就在面板将要盖住的地方
       final area = tester.getRect(panel(HubPanelStyle.deep));
       final label = find.descendant(
         of: find.byType(GraphMap),
@@ -675,7 +656,6 @@ void main() {
     Finder panel(HubPanelStyle style) =>
         find.byWidgetPredicate((w) => w is HubPanel && w.style == style);
 
-    /// 缩放前画布上在 [at]（视口坐标）下面的那个点，缩放后跑到了视口的哪里。
     Offset whereItWent(Matrix4 before, Matrix4 after, Offset at) {
       final scene =
           (at - Offset(before.storage[12], before.storage[13])) /
@@ -708,7 +688,6 @@ void main() {
           limits.dispose();
           probe.dispose();
         });
-        // 画布变高后初始镜头可能恰好贴边，朝有空间的方向拖，验证跟手而非越界。
         final fitOffset = Offset(fit.storage[12], fit.storage[13]);
         final dx =
             limits
@@ -724,7 +703,6 @@ void main() {
         await tester.dragFrom(center, Offset(dx, 0));
         await h.settle(10);
         final right = canvas(tester).clone();
-        // 拖动要先越过触摸容差，位移应同向且不超过手指移动距离。
         expect(
           (right.storage[12] - fit.storage[12]) * dx.sign,
           inInclusiveRange(1, 60.01),
@@ -761,7 +739,6 @@ void main() {
         await _openChapters(h, tester);
         await h.settle(24);
 
-        // 全览居中后检查缩放中心，避免初始局部定位正好处于平移边界。
         await selectGraphOption(tester, h, '全部');
         await h.settle(12);
         final viewer = find.byType(InteractiveViewer);
@@ -772,7 +749,6 @@ void main() {
         final a = await tester.startGesture(center + const Offset(-100, 0));
         final b = await tester.startGesture(center + const Offset(100, 0));
         await tester.pump(const Duration(milliseconds: 16));
-        // 两根手指轮流外移（每步 10 px），中点始终在画布中心附近；手指落在节点上时，要走过 18 px 的触摸容差，缩放手势才会被认出来
         for (final reach in const [110.0, 120.0, 130.0, 140.0]) {
           await a.moveTo(center + Offset(-reach, 0));
           await b.moveTo(center + Offset(reach, 0));
@@ -784,7 +760,6 @@ void main() {
 
         final zoomed = canvas(tester);
         expect(zoomed.storage[0], greaterThan(fit.storage[0] * 1.02));
-        // 画布中心下面的那个点，放大后还在中心附近（弹到左上角的话差上百像素）
         final went = whereItWent(fit, zoomed, local);
         expect((went - local).distance, lessThan(25));
         await h.finish();
@@ -804,7 +779,6 @@ void main() {
         await gesture.moveBy(const Offset(-300, 0));
         await tester.pump(const Duration(milliseconds: 16));
       }
-      // 地图比窗口窄：往左拖到头，地图（连四周的空白）贴着视口左边
       final atEdge = canvas(tester).storage[12];
       expect(atEdge, closeTo(MapBounds.margin * scale, 0.01));
 
@@ -817,7 +791,6 @@ void main() {
 
     testWidgets('详情面板把右边的节点带出来；收起后画布回到普通范围里，下一次拖动不会突然跳', (tester) async {
       final h = AppHarness(tester);
-      // 全览地图正好铺满宽度：往左的普通范围很小，面板盖住的节点要靠"面板在时多放行的那一段"才带得出来
       await h.start(size: const Size(900, 1000), grade: Grade.grade9);
       await _openChapters(h, tester);
       await h.settle(24);
@@ -827,7 +800,6 @@ void main() {
       final map = find.byType(GraphMap);
       final layout = tester.widget<GraphMap>(map).layout.size;
       final viewport = tester.getSize(map);
-      // 明确将画布适配到宽度；筛选行增加后不能依赖窗口高度恰好产生同一缩放。
       tester
           .widget<InteractiveViewer>(find.byType(InteractiveViewer))
           .transformationController!
@@ -840,7 +812,6 @@ void main() {
         );
       await h.settle(5);
       final scale = canvas(tester).storage[0];
-      // 没有面板时 x 方向的下限：地图的右边（连空白）贴着视口右边
       final normalLow =
           viewport.width - layout.width * scale - MapBounds.margin * scale;
 
@@ -868,7 +839,6 @@ void main() {
         reason: '面板收起后，画布平滑回到范围里',
       );
 
-      // 下一次拖动：位置跟着手走，没有突然跳回去
       final before = canvas(tester).storage[12];
       await tester.dragFrom(
         tester.getCenter(find.byType(InteractiveViewer)),

@@ -16,7 +16,6 @@ import 'package:aiclass_pad/shared/domain/problem.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 由测试手动推送事件的讲题服务。
 class _ScriptedTutor implements TutorRepository {
   @override
   Stream<TutorEvent> explainProblem({
@@ -28,7 +27,6 @@ class _ScriptedTutor implements TutorRepository {
     input: const StudentInput.command(command: TutorCommand.showExplanation),
   );
 
-  /// 最近一次请求的事件流：每次开始讲题或发送输入都换一个新的。
   var events = StreamController<TutorEvent>();
   final sent = <StudentInput>[];
   final eventIds = <String?>[];
@@ -154,7 +152,6 @@ void main() {
       );
     await pumpEventQueue();
 
-    // 页面关闭后控制器随即销毁，此时 600 ms 的节流写入还没到时间
     subscription.close();
     await pumpEventQueue();
 
@@ -217,7 +214,6 @@ void main() {
             blocks: [TutorBlock.text(id: 'b1', markdown: '先读题。')],
           ),
           TutorTurn(id: 's1', role: TurnRole.student, input: answer),
-          // 退出 App 时这一轮还在输出
           TutorTurn(id: 't2', role: TurnRole.tutor, streaming: true),
         ],
       ),
@@ -230,7 +226,6 @@ void main() {
     final restored = container.read(provider);
     expect(restored.resumeInterrupted, isTrue);
     expect(restored.session!.turns.last.interrupted, isTrue);
-    // 被打断的那次输入没有生效，不重放
     expect(tutor.restoredHistory, isEmpty);
 
     container.read(provider.notifier).retry();
@@ -241,7 +236,6 @@ void main() {
   });
 
   group('讲完时记错题', () {
-    // 没做出来：按规则要进错题本
     const unsolved = SessionOutcome(
       solved: false,
       hintsUsed: 0,
@@ -249,7 +243,6 @@ void main() {
       wrongAttempts: 0,
     );
 
-    /// 开讲、收到讲完的最后一轮（带结果），等记错题的异步写入做完。
     Future<TutorViewState> finish(
       String sessionId, {
       SessionOutcome outcome = unsolved,
@@ -318,7 +311,6 @@ void main() {
       expect(all.single.finalAnswer, '5');
       expect(all.single.methodPoints, ['要点']);
       expect(all.single.knowledgePointIds, ['m7a-rational']);
-      // 界面上仍然显示"已记入错题本"
       expect(vm.recordedMistake, isTrue);
     });
 

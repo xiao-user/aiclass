@@ -20,8 +20,6 @@ double _contrast(Color a, Color b) {
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
 
-/// 一行里画底色的那一层：`AnimatedContainer` 里正在画的 `DecoratedBox`（渐变中的值在这里，
-/// `AnimatedContainer.decoration` 是目标值）。
 ShapeDecoration lineDecoration(WidgetTester tester) =>
     tester
             .widget<DecoratedBox>(
@@ -266,7 +264,6 @@ void main() {
         tester,
         const AppBoardLine(content: 'a', highlighted: true),
       );
-      // 第一帧就是完全不透明的，不是先透明再跳出来
       expect(
         tester
             .widget<Opacity>(
@@ -327,7 +324,6 @@ void main() {
           AppTone.brand,
           AppTone.success,
         ]) {
-          // 板书分组卡用语气的淡底（subtle，03 第 2.1 节「淡底」）
           final card = AppToneColors.resolve(tone, scheme, colors).subtle;
           for (final alpha in [
             AppBoardLine.highlightAlphaFor(brightness),
@@ -435,7 +431,7 @@ void main() {
     });
 
     testWidgets('太长的交给 MathText 换行，免得缩得太小', (tester) async {
-      final long = List.filled(16, 'a+b').join('+'); // 远超 48 个字符
+      final long = List.filled(16, 'a+b').join('+');
       expect(long.length, greaterThan(MathLine.wrapAbove));
       await pumpDesign(tester, MathLine(long), width: 200);
       await settle(tester);

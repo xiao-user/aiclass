@@ -291,6 +291,41 @@ describe('快照', () => {
 });
 
 describe('回放和下课', () => {
+  it('100 题整组发送、断线快照、末题提交及回放均不截断，也不提前泄露答案', () => {
+    const { d, a } = setup();
+    const specs = Array.from({ length: 100 }, (_, i) => choiceItem(`itm_batch${String(i).padStart(3, '0')}`));
+    d.run(d.lesson.openItems(specs, { setId: 'set_batch100', allowChange: true, timerMs: 60_000 }, d.now));
+    expect(d.framesOf(a).filter((frame) => frame.type === 'item.opened')).toHaveLength(100);
+    const snapshot = snapshotFor(d.lesson, a, d.streams.current(a), d.now);
+    expect(snapshot.openItems).toHaveLength(100);
+    expect(snapshot.openItems.at(-1)?.opened.position).toBe(100);
+    expect(
+      validator.checkHubFrame({
+        v: 1,
+        type: 'snapshot',
+        id: '01JD3Q7Z000000000000000099',
+        lessonId: d.lesson.lessonId,
+        sentAt: new Date(d.now).toISOString(),
+        body: snapshot,
+      }),
+    ).toBeUndefined();
+    expect(JSON.stringify(snapshot.openItems)).not.toContain('answerLabel');
+    const submitted = d.lesson.submit(
+      a,
+      submission(specs[99]!.item.itemId, { kind: 'choice', option: 'b' }),
+      100,
+      d.now,
+    );
+    expect(submitted.ack.status).toBe('accepted');
+    for (const event of submitted.events) d.commit(event);
+    d.run(d.lesson.closeItems(undefined, d.now));
+    d.run(d.lesson.reveal(specs[99]!.item.itemId, {}, d.now));
+    const replayed = Lesson.replay(d.events);
+    expect(snapshotFor(replayed, a, d.streams.current(a), d.now)).toEqual(
+      snapshotFor(d.lesson, a, d.streams.current(a), d.now),
+    );
+    expect(d.lesson.openItems([...specs, choiceItem('itm_overflow')], { allowChange: true }, d.now).ok).toBe(false);
+  });
   it('同一串事件回放出同样的状态和同样的 rev', () => {
     const { d, a, b } = setup();
     d.run(d.lesson.openItems([choiceItem('itm_q001')], { allowChange: true }, d.now));

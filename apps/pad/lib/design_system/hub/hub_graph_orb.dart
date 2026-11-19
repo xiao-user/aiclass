@@ -9,7 +9,6 @@ import '../motion/spring.dart';
 import '../perf/perf_scope.dart';
 import '../tokens.dart';
 
-/// 与光核共用状态颜色，避免图例把「有把握」与「已掌握」显示成同色。
 class HubGraphLegendItem extends StatelessWidget {
   const HubGraphLegendItem({
     super.key,
@@ -44,12 +43,6 @@ class HubGraphLegendItem extends StatelessWidget {
   );
 }
 
-/// 参考图的实心圆角六边形徽章，状态色与选中柔光独立。
-/// 交互与读屏由整个节点热区统一处理；数值只由 [progress] 弧表达。
-///
-/// 性能（docs/tech/performance.md）：不用模糊遮罩、裁剪和离屏层；几何与渐变 Shader 按（颜色、选中程度、
-/// 尺寸）缓存，状态不变时重画不新建任何 Shader；选中的边缘流光只演 [PerfTier.sweepCycles] 圈就停；
-/// 变淡由 [opacity] 在绘制时乘进每一笔里，不用 `AnimatedOpacity`（每个节点一个离屏层）。
 class HubGraphOrb extends StatefulWidget {
   const HubGraphOrb({
     super.key,
@@ -69,10 +62,8 @@ class HubGraphOrb extends StatefulWidget {
   final bool selected, highlighted, showProgress;
   final double? progress;
 
-  /// 整个球的不透明度（变淡的节点）；在每一笔里乘进去，所以重叠的几层不会比整体变淡更透。
   final double opacity;
 
-  /// 稳定的缩放容器，便于核对弹簧过冲，布局热区始终不变。
   static const scaleKey = ValueKey('hub-graph-orb-scale');
 
   @override
@@ -88,7 +79,6 @@ class _HubGraphOrbState extends State<HubGraphOrb>
   );
   final _art = _OrbArtCache();
 
-  /// 这一次选中的流光已经开始（或演完）过了：依赖变化（隐藏又显示、档位变化）不重播。
   var _played = false;
   var _cycles = 1;
 
@@ -205,7 +195,6 @@ class _HubGraphOrbState extends State<HubGraphOrb>
   }
 }
 
-/// 蓝色使用参考取样；其他状态只换色相，材质与几何一致。
 class _BadgeColors {
   const _BadgeColors(this.fill, this.bottom, this.shell, this.glow);
 
@@ -252,7 +241,6 @@ class _BadgeTween extends Tween<_BadgeColors> {
   );
 }
 
-/// 顶点向相邻边退让后用二次曲线连接，六角不再是尖角或裁角。
 Path _hex(Offset center, double radius) {
   const vertices = [
     Offset(0, -1),
@@ -316,12 +304,8 @@ Path _star(Offset c, double r) => Path()
   )
   ..close();
 
-/// 内发光：沿主体轮廓内侧由宽到窄的三道描边（宽而淡、中、细而亮），用叠出来的层次代替模糊遮罩。
-/// 每一道是 (描边宽度占半径的比例, 透明度系数)。
 const _innerLight = [(.13, .25), (.07, .35), (.025, .8)];
 
-/// 一个球在某组（颜色、选中程度、尺寸）下用到的几何和画笔。只在这三者变化时重建；
-/// 其余时候（流光的每一帧、变淡）重画只改画笔的 `color` 透明度，不新建 Shader。
 class _OrbArt {
   _OrbArt(this.size, this.colors, this.focus) {
     center = size.center(Offset.zero);
@@ -431,13 +415,11 @@ class _OrbArt {
   late final Paint sweepGlow, sweepLine;
   late final List<Shader> _shaders;
 
-  /// 轮廓的测量（流光沿它走）。只在第一次要流光时算。
   late final PathMetric metric = core.computeMetrics().single;
 
   bool matches(Size size, _BadgeColors colors, double focus) =>
       this.size == size && this.colors == colors && this.focus == focus;
 
-  /// 把整体不透明度乘进所有带渐变的画笔：Skia 和 Impeller 都把画笔颜色的透明度当作渐变的系数。
   void applyOpacity(double opacity) {
     final all = AppPalette.black.withValues(alpha: opacity);
     glow.color = all;
@@ -459,7 +441,6 @@ class _OrbArt {
   }
 }
 
-/// 缓存当前的 [_OrbArt]：状态没变就复用；颜色或选中程度在过渡中（每帧一个新值）才逐帧重建。
 class _OrbArtCache {
   _OrbArt? _art;
 
@@ -497,19 +478,16 @@ class _OrbPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final a = art.of(size, colors, focus)..applyOpacity(opacity);
-    // 外晕为有限径向渐变，无离屏合成层或模糊。
     canvas.drawCircle(a.center, size.shortestSide / 2, a.glow);
     canvas.drawPath(a.shell, a.shellFill);
     canvas.drawPath(a.rim, a.rimStroke);
     canvas.drawPath(a.core, a.coreFill);
-    // 白色高光是独立的内发光：沿主体轮廓内侧由宽到窄三道描边，整道都画在主体里面，不需要裁剪和模糊。
     for (var i = 0; i < a.inner.length; i++) {
       canvas.drawPath(a.inner[i], a.light[i]);
     }
     if (showSweep) _paintSweep(canvas, a);
     canvas.drawPath(a.star, a.starFill);
     if (showProgress) {
-      // 章级真实数值沿原位置表达，不把星形亮度当作成绩。
       final ringRadius =
           size.shortestSide / 2 - AppSizes.graphOrbHalo + AppSpacing.xs;
       final ring = Rect.fromCircle(center: a.center, radius: ringRadius);
@@ -539,8 +517,6 @@ class _OrbPainter extends CustomPainter {
     }
   }
 
-  /// 相位直接映射弧长，匀速跨起点衔接，不再缓入缓出或整圈淡入淡出。
-  /// 光带是十小段渐强的描边（尾淡头亮）；外晕是同一路径上更宽、更淡的描边。
   void _paintSweep(Canvas canvas, _OrbArt a) {
     final metric = a.metric;
     final length = metric.length;

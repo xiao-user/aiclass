@@ -74,9 +74,8 @@ class TutorService:
     def session(self, session_id: str) -> TutorAgent | None:
         """内存里（或检查点里）这个会话的带练 Agent：测试、评测和运维检查用。"""
         live = self._live(session_id)
-        return live.agent if live is not None else None  # type: ignore[return-value]
-
-    # ------------------------------------------------------------ 对外接口
+        agent = live.agent if live is not None else None
+        return agent if isinstance(agent, TutorAgent) else None
 
     async def start(self, request: StartSessionRequest) -> AsyncIterator[TutorEvent]:
         self.manager.maintain()
@@ -93,11 +92,17 @@ class TutorService:
             except TaskConflict:
                 yield ErrorEvent(code="session_not_found", message="会话已删除或不可用")
                 return
+            except Exception:
+                log.exception("could not create tutor task %s", agent.id)
+                yield ErrorEvent(
+                    code="execution_failed", message="会话未能保存，请重试。", retryable=True
+                )
+                return
         await live.acquire()
         try:
             payload = request.to_wire()
             if request.mode == "tutor":
-                payload.pop("mode", None)  # 兼容已有开场事件的幂等负载。
+                payload.pop("mode", None)
             async with aclosing(self._events(live, "start", payload)) as events:
                 async for event in events:
                     yield event
@@ -142,14 +147,11 @@ class TutorService:
         self.plans.prepare(problem, grade.value, entry.reference if entry else None, context)
         return True
 
-    # ------------------------------------------------------------ 内部
-
     def _live(self, session_id: str) -> LiveTask | None:
         """内存里有就用；没有就按最后提交的检查点接管（进程重启之后）。"""
         owner = task_owner()
         live = self.manager.get(owner, session_id)
         if live is not None:
-            # 同一个 TaskManager 里还有答疑的任务：别的 Agent 的任务不算
             return live if isinstance(live.agent, TutorAgent) else None
         data = self.manager.recover(owner, session_id, TUTOR_AGENT)
         if data is None:

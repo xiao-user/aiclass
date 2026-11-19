@@ -4,9 +4,6 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
-/// 全局日志入口。业务代码用 `AppLogger.get('模块名')` 取得 Logger。
-///
-/// 最近的日志保存在内存环形缓冲区里，开发者选项中可以直接查看，方便在真机上排查问题。
 abstract final class AppLogger {
   static const int _bufferSize = 300;
   static final ListQueue<LogRecord> _recent = ListQueue<LogRecord>();
@@ -19,7 +16,6 @@ abstract final class AppLogger {
     Logger.root.onRecord.listen((record) {
       if (_recent.length >= _bufferSize) _recent.removeFirst();
       _recent.addLast(record);
-      // developer.log 只进 DevTools；开发时同时打印到控制台（flutter run / 设备日志可见）
       if (verbose) {
         debugPrint(
           '[${record.level.name}] ${record.loggerName}: ${record.message}'

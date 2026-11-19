@@ -58,8 +58,6 @@ class TaskManager:
         self._maintained = 0.0
         self._purge_listeners: list[Callable[[list[tuple[str, str]]], None]] = []
 
-    # ------------------------------------------------------------ 活跃任务
-
     def get(self, owner: str, task_id: str) -> LiveTask | None:
         self._evict()
         live = self._live.get((owner, task_id))
@@ -102,8 +100,6 @@ class TaskManager:
         live = self._live.get((owner, task_id))
         if live is not None:
             live.stop.set()
-
-    # ------------------------------------------------------------ 清除与保留期
 
     def erase_one(self, owner: str, task_id: str, definition: AgentDefinition) -> None:
         if self.tasks.erase_one(owner, task_id, definition):

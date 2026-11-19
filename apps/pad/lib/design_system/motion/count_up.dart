@@ -2,8 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import 'spring.dart';
 
-/// 数字滚动：值变化时从旧值滚到新值（第一次出现时从 [from] 滚上来）。
-/// 等宽数字，滚动时不抖。[format] 把数字变成要显示的文字（百分比、整数）。
 class CountUp extends StatelessWidget {
   const CountUp({
     super.key,

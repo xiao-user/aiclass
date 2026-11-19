@@ -337,7 +337,7 @@ def evaluate(rng):
 
 ## 4. 协议和客户端改动草案（D）
 
-改 [ai-protocol.md](ai-protocol.md) 4.11（第二步才改，先改文档再改代码）；网关、`RemotePracticeRepository`、`MockPracticeRepository` 三处一起改，输出同一套数据。所有新字段都可省，老客户端忽略。
+改 [ai-protocol.md](ai-protocol.md) 4.11；网关、`RemotePracticeRepository`、`MockPracticeRepository` 三处一起改，输出同一套数据。所有新字段都可省，老客户端忽略。
 
 **题目对象**（`POST /v1/practice/problems` 返回的 `problems[]`）
 

@@ -1,5 +1,3 @@
-// 中枢的网络入口：同一个端口上的 HTTPS（取文件、传照片）和 WebSocket（课堂事件）。
-// 这一层只管传输：解析和校验帧、限流、心跳；业务交给 ServerHandlers（HubService）。
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:https';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -14,7 +12,6 @@ export const WS_PATH = '/classroom/v1';
 const MAX_FRAME_BYTES = 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 const PING_EVERY_MS = 2000;
-/** 6 秒没有任何数据就判定断开（F 第 4 节"心跳"）。 */
 const DEAD_AFTER_MS = 6000;
 const FRAMES_PER_SECOND = 30;
 const FRAME_BURST = 60;
@@ -22,9 +19,7 @@ const FRAME_BURST = 60;
 export class Connection {
   readonly id = randomUUID();
   readonly remote: string;
-  /** 加入成功后由服务填写。 */
   ref: string | undefined;
-  /** 这条连接取文件、传照片用的口令（join.accepted 里发给学生端）。 */
   httpToken: string | undefined;
   lastSeen: number;
   private readonly socket: WebSocket;
@@ -49,12 +44,10 @@ export class Connection {
     this.socket.close(code, reason);
   }
 
-  /** @internal */
   allow(now: number): boolean {
     return this.bucket.take(now);
   }
 
-  /** @internal */
   ping(now: number): void {
     if (now - this.lastSeen > DEAD_AFTER_MS) this.socket.terminate();
     else if (this.open) this.socket.ping();
@@ -97,7 +90,6 @@ function readBody(request: IncomingMessage, limit: number): Promise<Buffer | 'to
 
 export interface ListenOptions {
   readonly identity: TlsIdentity;
-  /** 先试这个端口，被占用就让系统分配一个（二维码里写实际端口）。 */
   readonly port: number;
   readonly host?: string;
   readonly handlers: ServerHandlers;
@@ -202,7 +194,6 @@ export class HubServer {
       if (parsed.ok) {
         handlers.frame(connection, parsed.frame);
       } else if (parsed.reason !== 'unknown_type') {
-        // 不认识的 type 忽略（F 第 5 节）；其余回错误
         handlers.rejected(
           connection,
           parsed.reason === 'unsupported_version' ? 'unsupported_version' : 'bad_frame',

@@ -4,7 +4,6 @@ from aigateway.recognition.layout import TextLine
 
 WIDTH, HEIGHT = 1000, 1400
 
-# 模型读到的一页：两道题，坐标是 0～1000。题 1 的框偏下了约 6% 页高，题 2 的框基本是对的
 MODEL_READ = {
     "questions": [
         {
@@ -24,7 +23,6 @@ MODEL_READ = {
     ]
 }
 
-# 题 1 的文字在 y = 100～162，题 2 在 330～392（像素）
 LINES = [
     TextLine((100, 100, 900, 124), "1. 计算下列各式的结果并化简"),
     TextLine((100, 138, 900, 162), "把答案写在横线上请认真检查"),

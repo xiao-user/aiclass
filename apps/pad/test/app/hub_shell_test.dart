@@ -10,7 +10,6 @@ import 'package:forui/forui.dart' show FTappable;
 
 import '../support/app_harness.dart';
 
-/// 枢纽页的外壳（docs/product/06-hub-style.md）：底部的坞、两层页面、一屏装得下不滚动。
 void main() {
   Finder dockIcon(IconData icon) => find.byKey(
     ValueKey(
@@ -24,7 +23,6 @@ void main() {
     ),
   );
 
-  /// 五个枢纽页（图谱本身是一张可以平移缩放的画布，不在"不滚动"的检查里）。
   const hubs = [
     AppRoutes.home,
     AppRoutes.practice,
@@ -126,7 +124,6 @@ void main() {
     testWidgets('练习上的数字是今天待复习的题数（品牌蓝底白字，不是红）', (tester) async {
       final h = AppHarness(tester);
       await h.start();
-      // 示例数据里有 2 道今天到期的错题
       expect(
         find.descendant(of: find.byType(HubDock), matching: find.text('2')),
         findsOneWidget,
@@ -157,7 +154,6 @@ void main() {
   });
 
   group('左右滑动切换枢纽页', () {
-    /// 坞里某个图标方块的宽度（选中的是满尺寸，其余是 [HubDock.unselectedScale]）。
     double tile(WidgetTester tester, IconData icon) => tester
         .getRect(
           find.descendant(of: find.byType(HubDock), matching: dockIcon(icon)),
@@ -192,7 +188,6 @@ void main() {
     testWidgets('从首页一路划到「我的」：五个页面依次切换；到头了再划只是弹一下', (tester) async {
       final h = AppHarness(tester);
       await h.start();
-      // 从顶部留白起手：图谱筛选栏横滑是滚动，画布横滑是平移。
       const topBar = Offset(600, AppSpacing.xl + AppSpacing.l);
       for (final route in [
         AppRoutes.practice,
@@ -221,7 +216,6 @@ void main() {
       await tester.pump();
 
       expect(h.location, AppRoutes.home, reason: '松手才切换路由');
-      // 拖了半页多一点：两个方块都在满尺寸和缩小一档之间，别的还是小的
       for (final icon in [AppIcons.learn, AppIcons.practice]) {
         expect(tile(tester, icon), inExclusiveRange(small + 0.5, full - 0.5));
       }
@@ -246,7 +240,6 @@ void main() {
           .transformationController!
           .value
           .storage[12];
-      // 局部图本身可完整放入窗口，先放大制造可平移的内容，再验证手势归属。
       final transform = tester
           .widget<InteractiveViewer>(viewer)
           .transformationController!;
@@ -315,7 +308,6 @@ void main() {
   });
 
   group('留白：块与块、块与坞之间有空间感', () {
-    /// 两个块之间的空隙：横着挨在一起的取横向的，竖着挨在一起的取竖向的。
     List<double> gapsBetween(List<Rect> rects) {
       final gaps = <double>[];
       for (var i = 0; i < rects.length; i++) {
@@ -337,7 +329,6 @@ void main() {
       return gaps;
     }
 
-    // 1180 × 820 和 820 × 1180 够高（顶带到块、块到坞各 32）；1176 × 706 矮一档（各 24）
     for (final size in [
       const Size(1180, 820),
       const Size(820, 1180),

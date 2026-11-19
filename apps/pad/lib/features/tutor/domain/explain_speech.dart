@@ -2,23 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-/// 板书讲解的语音要用的纯逻辑（docs/product/features/explain.md「语音讲解」「字幕」）：
-/// 一拍的话怎么念、念到哪对回字幕的第几个字、暂停后从哪接着念、进来开不开语音。
-///
-/// 字数一律按 Unicode 码点（`runes`）数，和协议里 `at` 的数法一致。
-
-/// 一拍的话念出来的样子：公式换成读法；念的文字里每个字记着它对回 `say` 的第几个字。
 @immutable
 class SpokenText {
   const SpokenText._(this.text, this._source);
 
-  /// 念的文字。
   final String text;
 
-  /// `_source[i]`：念的文字第 i 个 UTF-16 单元对回 `say` 的码点位置；最后多一项是 `say` 的总字数。
   final List<int> _source;
 
-  /// `say` 里的公式（`$…$`、`$$…$$`）换成读法（[latexToSpeech]），`**` 去掉，其余照念。
   factory SpokenText.of(String say) {
     final runes = say.runes.toList();
     final out = StringBuffer();
@@ -37,7 +28,6 @@ class SpokenText {
       if (formula != null) {
         final (start, end) = formula;
         final delimiter = _isDouble(runes, start) ? 2 : 1;
-        // 没关上的公式（`$` 只有一个）一直到句末，后面没有要去掉的 `$`
         final closed =
             end - delimiter >= start + delimiter &&
             runes.sublist(end - delimiter, end).every((r) => r == 0x24);
@@ -45,7 +35,6 @@ class SpokenText {
           runes.sublist(start + delimiter, closed ? end - delimiter : end),
         );
         final spoken = latexToSpeech(latex);
-        // 公式里念到哪，按比例对回公式的源码：落在公式里的动作照样在念到它附近时触发
         for (var k = 0; k < spoken.length; k++) {
           out.write(spoken[k]);
           source.add(start + (k * (end - start) / spoken.length).floor());
@@ -55,12 +44,11 @@ class SpokenText {
       }
       final c = String.fromCharCode(runes[i]);
       if (c == r'\') {
-        // 公式外的反斜杠（`\$` 之类的转义）：不念
         i += i + 1 < runes.length && runes[i + 1] == 0x24 ? 2 : 1;
         continue;
       }
       if (c == '*' && i + 1 < runes.length && runes[i + 1] == 0x2A) {
-        i += 2; // **加粗**
+        i += 2;
         continue;
       }
       put(_plainSymbols[c] ?? c, i);
@@ -70,10 +58,8 @@ class SpokenText {
     return SpokenText._(out.toString(), List.unmodifiable(source));
   }
 
-  /// 念的文字念到第 [index] 个 UTF-16 单元时，`say` 说到了第几个字。
   int sourceAt(int index) => _source[index.clamp(0, text.length)];
 
-  /// `say` 的第 [chars] 个字在念的文字里从哪开始（接着念用）。
   int indexOf(int chars) {
     for (var i = 0; i < text.length; i++) {
       if (_source[i] >= chars) return i;
@@ -82,7 +68,6 @@ class SpokenText {
   }
 }
 
-/// 公式外面常见的数学符号也换成读法（模型偶尔不写 `$`）。等号、百分号语音引擎自己会念。
 const _plainSymbols = {
   '×': '乘',
   '÷': '除以',
@@ -96,15 +81,16 @@ const _plainSymbols = {
 };
 
 bool _isDouble(List<int> runes, int start) =>
-    start + 1 < runes.length && runes[start] == 0x24 && runes[start + 1] == 0x24;
+    start + 1 < runes.length &&
+    runes[start] == 0x24 &&
+    runes[start + 1] == 0x24;
 
-/// `say` 里的公式在哪（码点下标，含两边的 `$`，左闭右开）。`\$` 不算；没关上的公式到句末。
 List<(int, int)> formulaRanges(List<int> runes) {
   final out = <(int, int)>[];
   var i = 0;
   while (i < runes.length) {
     if (runes[i] == 0x5C) {
-      i += 2; // 反斜杠转义
+      i += 2;
       continue;
     }
     if (runes[i] != 0x24) {
@@ -115,7 +101,8 @@ List<(int, int)> formulaRanges(List<int> runes) {
     var k = i + delimiter;
     while (k < runes.length &&
         !(runes[k] == 0x24 &&
-            (delimiter == 1 || (k + 1 < runes.length && runes[k + 1] == 0x24)))) {
+            (delimiter == 1 ||
+                (k + 1 < runes.length && runes[k + 1] == 0x24)))) {
       k += runes[k] == 0x5C ? 2 : 1;
     }
     final end = math.min(k + delimiter, runes.length);
@@ -125,8 +112,6 @@ List<(int, int)> formulaRanges(List<int> runes) {
   return out;
 }
 
-/// 字幕里讲到哪：返回 `say` 的 UTF-16 下标，前面是讲到的（正文色），后面是还没讲到的（次要色）。
-/// 讲过一个公式的开头，整个公式都算讲到（公式是一个整体，不拆开着色）。
 int explainSpokenSplit(String say, int chars) {
   final runes = say.runes.toList();
   if (chars <= 0) return 0;
@@ -141,8 +126,6 @@ int explainSpokenSplit(String say, int chars) {
   return String.fromCharCodes(runes.take(split)).length;
 }
 
-/// 暂停后从哪接着念：[chars] 之前最近的一个逗号 / 句号之后，不从半个词开始；公式里面的标点不算。
-/// 一个都没有就从这句的开头念。
 int explainResumeFrom(String say, int chars) {
   final runes = say.runes.toList();
   final limit = chars.clamp(0, runes.length);
@@ -157,8 +140,6 @@ int explainResumeFrom(String say, int chars) {
 
 const _pauses = {'，', '。', '；', '：', '！', '？', ',', ';', ':', '!', '?', '、'};
 
-/// 进来时开不开语音（explain.md「语音讲解」，待定的决定 6 已定）：家长关了声音不开；
-/// 安静时段（21:30～7:00）、读屏开着时不开（读屏会念字幕）；其余看学生上次的选择。
 bool explainVoiceOnEntry({
   required bool parentAllows,
   required bool remembered,
@@ -166,9 +147,6 @@ bool explainVoiceOnEntry({
   required bool screenReader,
 }) => parentAllows && remembered && !quietHours && !screenReader;
 
-/// LaTeX 公式的中文读法：`80\times0.8=64` → “80乘0.8等于64”，`\frac{3}{4}` → “4分之3”，
-/// `x^2` → “x的平方”，`20\%` → “百分之20”，`90^\circ` → “90度”。数字和字母原样交给语音引擎念。
-/// 认不出的命令丢掉（宁可少念一个符号，不念出一串源码）。
 String latexToSpeech(String latex) {
   final percent = latex.replaceAllMapped(
     RegExp(r'(\d+(?:\.\d+)?)\s*\\?%'),
@@ -253,7 +231,6 @@ const _commands = {
   'degree': '度',
 };
 
-/// 念完它后面要是一个负号，那是“减”；否则（开头、运算符后面）是“负”。
 const _operators = {
   '加',
   '减',
@@ -282,7 +259,6 @@ class _LatexReader {
   final String s;
   int i = 0;
 
-  /// 刚念的是一个值（数、字母、括号里的东西）：后面的负号念“减”。
   bool _afterValue = false;
 
   String read({bool group = false}) {
@@ -357,7 +333,6 @@ class _LatexReader {
     }
   }
 
-  /// 命令或运算的一个参数：`{…}` 整组，或者一个字 / 一个命令。
   String _argument() {
     _skipSpaces();
     if (i >= s.length) return '';
@@ -378,11 +353,11 @@ class _LatexReader {
   };
 
   String _command() {
-    i++; // 反斜杠
+    i++;
     if (i >= s.length) return '';
     final name = RegExp('[A-Za-z]+').matchAsPrefix(s, i);
     if (name == null) {
-      i++; // `\,` `\;` `\!` `\{` 这类：不念
+      i++;
       return '';
     }
     i = name.end;
@@ -421,7 +396,6 @@ class _LatexReader {
         _afterValue = true;
         return '弧$arc';
       case 'left' || 'right':
-        // 后面跟着的括号不念
         if (i < s.length) i += s[i] == r'\' ? 2 : 1;
         return '';
       default:

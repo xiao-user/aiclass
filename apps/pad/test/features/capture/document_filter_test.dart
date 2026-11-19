@@ -5,14 +5,11 @@ import 'package:aiclass_pad/features/capture/data/document_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-/// 文稿滤镜（capture.md「设备端处理」）：白底黑字，去阴影，笔画不丢。
 void main() {
   const filter = DocumentFilter();
   const width = 480;
   const height = 320;
 
-  /// 一页"文稿"：灰色的纸，上面横着几行字（深色的条），可以叠阴影、噪点。
-  /// 返回红绿蓝字节，和哪些位置是纸、哪些是字。
   ({Uint8List rgb, List<bool> ink}) page({
     int paper = 200,
     int ink = 30,
@@ -26,7 +23,6 @@ void main() {
     final random = math.Random(7);
     for (var y = 0; y < height; y++) {
       for (var x = 0; x < width; x++) {
-        // 每 40 像素一行字，字条 [60, 360) 宽
         final row = (y - 30) % 40;
         final onInk =
             y >= 30 &&
@@ -52,8 +48,6 @@ void main() {
 
   Uint8List run(Uint8List rgb) => filter.grayPlane(rgb, width, height);
 
-  /// 纸（不是字、离字条也有一小段距离）的像素里，有多少比例接近白色。
-  /// 保留浅笔画后允许浅灰纸纹：不能把“每个噪点都洗成 250 以上”当作清晰度。
   double whiteShare(
     Uint8List gray,
     List<bool> ink, {
@@ -72,7 +66,6 @@ void main() {
     return white / paper;
   }
 
-  /// 字的像素里，有多少比例已经是黑的。
   double blackShare(
     Uint8List gray,
     List<bool> ink, {
@@ -105,12 +98,11 @@ void main() {
   });
 
   test('一半被阴影盖住（手、台灯）：两边都白底黑字，只有阴影边上窄窄一条不全白', () {
-    bool away(int x, int y) => (x - 240).abs() > 36; // 离阴影边 3 个格子以外
+    bool away(int x, int y) => (x - 240).abs() > 36;
     final p = page(shade: (x, y) => x < 240 ? 1 : 0.6);
     final gray = run(p.rgb);
     expect(whiteShare(gray, p.ink, where: away), greaterThan(0.98));
     expect(blackShare(gray, p.ink, where: away), greaterThan(0.9));
-    // 阴影边上只有一两列像素是灰的，也没有变成黑块：最暗的纸像素还是中灰
     var darkestPaper = 255;
     for (var i = 0; i < gray.length; i++) {
       if (!p.ink[i] && gray[i] < darkestPaper) darkestPaper = gray[i];
@@ -161,7 +153,6 @@ void main() {
     for (var x = 120; x < 380; x++) {
       sum += gray[250 * width + x];
     }
-    // 笔画一行的平均灰度明显比纸（255）暗，不是白的
     expect(sum / 260, lessThan(170));
     expect(gray[245 * width + 240], greaterThanOrEqualTo(250));
   });
@@ -199,7 +190,6 @@ void main() {
       }
     }
     expect(maxInside, lessThan(60));
-    // 块旁边的纸还是白的
     expect(gray[245 * width + 300], greaterThanOrEqualTo(250));
   });
 
@@ -217,12 +207,10 @@ void main() {
   });
 
   group('字很淡的页面（拍糊、分辨率低、铅笔字）', () {
-    // 不做淡字处理的算法（黑点保持默认值），用来对照
     const plain = DocumentFilter(clearInk: 5, faintInk: 6);
 
     Uint8List runPlain(Uint8List rgb) => plain.grayPlane(rgb, width, height);
 
-    /// 字的像素的平均灰度（0 黑～255 白）。
     double inkMean(Uint8List gray, List<bool> ink) {
       var sum = 0;
       var count = 0;
@@ -263,7 +251,6 @@ void main() {
     });
 
     test('淡字页的孤立点也可能是小数点：保留对比，不抹淡，不扩散到邻居', () {
-      // 页面下方的空白处，每隔 11 像素一个孤立的淡点（比纸暗两成）。
       final specks = [
         for (final y in [292, 304])
           for (var i = 0; i < 40; i++) y * width + 24 + 11 * i,
@@ -289,7 +276,6 @@ void main() {
     });
 
     test('淡的程度连续变化：字越淡，比黑点固定的算法多拉黑得越多', () {
-      // 最暗的字比纸暗到 0.45（清晰）、0.6、0.7（很淡）
       final darkening = <double>[];
       for (final ink in [118, 140, 161]) {
         final p = page(paper: 230, ink: ink, noise: 2);
@@ -352,12 +338,12 @@ void main() {
   test('不到 1% 的稀疏字：横竖斜细线、小数点、负号、分数线与上标保留相同深浅', () {
     final luma = Uint8List(width * height)..fillRange(0, width * height, 220);
     final points = <int>{
-      for (var x = 60; x < 100; x++) 60 * width + x, // 负号
+      for (var x = 60; x < 100; x++) 60 * width + x,
       for (var y = 80; y < 120; y++) y * width + 140,
       for (var i = 0; i < 40; i++) (90 + i) * width + 200 + i,
-      160 * width + 80, // 小数点
-      for (var x = 170; x < 210; x++) 180 * width + x, // 分数线
-      for (var x = 282; x < 286; x++) 100 * width + x, // 上标的顶边
+      160 * width + 80,
+      for (var x = 170; x < 210; x++) 180 * width + x,
+      for (var x = 282; x < 286; x++) 100 * width + x,
       for (var y = 100; y < 105; y++) y * width + 285,
     };
     for (final at in points) {
@@ -379,7 +365,7 @@ void main() {
       noise: 0,
       extra: (rgb, ink) {
         for (var n = 0; n < 4; n++) {
-          final value = 170 + n * 5; // 比纸暗 15%、12.5%、10%、7.5%。
+          final value = 170 + n * 5;
           for (var x = 100; x < 400; x++) {
             final i = ((240 + n * 8) * width + x) * 3;
             rgb[i] = rgb[i + 1] = rgb[i + 2] = value;
@@ -414,7 +400,6 @@ void main() {
     final rgb = page(shade: (x, y) => 0.7 + 0.3 * x / width).rgb;
     final luma = DocumentFilter.lumaPlane(rgb, width, height);
     expect(luma, hasLength(width * height));
-    // 亮度是红绿蓝按 BT.601 的加权：灰色的点就是它自己
     final gray = Uint8List.fromList([for (var i = 0; i < 27; i++) 100]);
     expect(DocumentFilter.lumaPlane(gray, 3, 3), everyElement(100));
     expect(
@@ -443,7 +428,6 @@ void main() {
     final jpeg = img.encodeJpg(result, quality: 85);
     final decoded = img.decodeJpg(jpeg)!;
     expect(decoded.getPixel(10, 10).r, greaterThanOrEqualTo(245));
-    // 灰度图压缩后不大（纸全白，字是黑条）
     expect(jpeg.length, lessThan(40 * 1024));
   });
 

@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/clock.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/session_encouragement.dart';
@@ -7,8 +9,7 @@ import '../../domain/tutor_protocol.dart';
 import '../../domain/tutor_session.dart';
 import '../tutor_labels.dart';
 
-/// 讲题结束卡：里程碑徽章 + 一句鼓励，用时、提示使用情况、是否独立完成、是否已加入复习计划。
-class SessionCompleteCard extends StatelessWidget {
+class SessionCompleteCard extends ConsumerWidget {
   const SessionCompleteCard({
     super.key,
     required this.session,
@@ -29,20 +30,18 @@ class SessionCompleteCard extends StatelessWidget {
   final VoidCallback onNextProblem;
   final VoidCallback onHome;
 
-  /// 主按钮的字和图标：默认是"再拍一道"；拍题讲题页里页面上还有没讲完的题时是"下一题"。
   final String? nextLabel;
 
-  /// 结果尚未到齐时占据主操作位置。
   final Widget? pendingNote;
   final String? homeLabel;
   final bool showHome;
   final IconData nextIcon;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final minutes =
-        ((session.completedAt ?? DateTime.now())
+        ((session.completedAt ?? ref.watch(clockProvider).now())
                     .difference(session.startedAt)
                     .inSeconds /
                 60)
@@ -52,8 +51,6 @@ class SessionCompleteCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 里程碑：一道题真的讲完了。徽章入场一次，配一句针对过程的鼓励；
-        // 没解出来（学生选了"今天先到这里"）不放徽章——它只给真的完成了的
         Row(
           children: [
             if (outcome.solved) ...[

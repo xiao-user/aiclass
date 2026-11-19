@@ -10,12 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 
-/// 复习里的"你当时的草稿"（review.md「当时的草稿」）：揭开答案以后才显示，
-/// 在误解卡（没有就在答案卡）下面；没有草稿的题和原来一样。
 void main() {
   const title = '你当时的草稿';
 
-  /// 两道今天到期的错题：先到期的先复习，所以第 1 题有来源讲题会话和草稿，第 2 题没有。
   Future<AppHarness> open(
     WidgetTester tester, {
     String? diagnosis,
@@ -96,7 +93,6 @@ void main() {
       top(tester, find.text(title)),
       lessThan(top(tester, find.text('你这次做得怎么样？'))),
     );
-    // 只读：点缩略图没有任何反应（还在这一题，没弹窗）
     await tester.tap(find.byType(InkThumbnail));
     await h.settle(6);
     expect(find.text('第 1 / 2 题'), findsOneWidget);

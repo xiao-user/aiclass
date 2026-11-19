@@ -34,15 +34,11 @@ import 'widgets/scan_result_animation.dart';
 
 enum _CameraStatus { initializing, ready, unavailable, permissionDenied }
 
-/// 顶部提示说的是什么：还没对准 / 整张纸都看得见了 / 在等拿稳、马上自动扫描。
 enum _Aim { searching, aimed, holding }
 
-/// 拍题相机页（docs/product/features/capture.md「相机页」）：拍整页，
-/// 预览里实时标出找到的纸张。
 class CameraCapturePage extends ConsumerStatefulWidget {
   const CameraCapturePage({super.key, this.openGallery = false});
 
-  /// 从首页「从相册导入」进入时，直接打开相册。
   final bool openGallery;
 
   @override
@@ -63,103 +59,71 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   bool _torchOn = false;
   bool _busy = false;
 
-  /// 相机拍下后的素材准备期只保留定格画面，不显示独立 loading。
   bool _cameraShot = false;
   int _sampleIndex = 0;
 
-  /// 预览所在的整块区域（预览铺满它）和相册入口：算"屏幕上看得见多少"、动画往哪里收都靠它们。
   final _stackKey = GlobalKey();
   final _galleryKey = GlobalKey();
 
-  // ---- 方向（capture.md「方向与画面」）----
-
-  /// 隔多久看一次界面朝哪：横屏左右翻转（转 180°）时屏幕尺寸不变，收不到"尺寸变了"的通知。
   static const _orientationInterval = Duration(milliseconds: 500);
   Timer? _orientationTimer;
   var _syncingOrientation = false;
 
-  // ---- 自动扫描（capture.md「自动扫描」）----
-
-  /// 拿稳了没有；拍过一次（自动拍、按快门都算）之前不会再触发。
   final _gate = SteadyGate();
 
-  /// 这台设备能做实时找边：自动扫描和顶部的开关都靠它。
   var _liveCapable = false;
   _Aim _aim = _Aim.searching;
 
-  /// 顶部提示条上临时换成的话（开关自动扫描时说明现在是开还是关）。
   String? _notice;
   Timer? _noticeTimer;
   static const _noticeDuration = Duration(seconds: 2);
 
-  /// 快门闪了几次：每拍一张换一个 key，闪一下。
   var _flash = 0;
 
-  /// 正在播放（或刚播完、还留在左下角）的扫描动画。
   _Scan? _scan;
   Timer? _scanClear;
 
-  /// 这一次拍照的扫描动画（准备素材 → 播放）；页面关掉、拍照失败时要撤掉。
   _ScanRun? _run;
 
-  /// 高分辨率照片解码与实际图片处理并行，不能用 1.5 秒门槛丢弃有效过渡。
-  /// 保留上限，异常时仍能进入讲题。
   static const _scanTimeout = Duration(seconds: 4);
 
-  /// 进了拍题讲题页以后，缩略图再留多久（拍题讲题页滑进来盖住相机页之后才撤掉）。
   static const _scanLinger = Duration(milliseconds: 700);
 
-  /// 取景帧超过这么久就不用了：纸可能已经挪了地方。
   static const _frameMaxAge = Duration(milliseconds: 1500);
 
-  // ---- 实时找边（capture.md「实时找边」）----
-
-  /// 找完一帧，隔多久再取下一帧：只留一点时间给界面。以前固定隔 0.2 秒，每秒只更新
-  /// 两三次，框跟不上手（capture.md「实时找边」）。
   static const _liveInterval = Duration(milliseconds: 30);
 
-  /// 相机打开后先等一会儿再取帧：曝光、对焦还没稳定，也让预览先显示出来。
   static const _liveStartDelay = Duration(milliseconds: 300);
 
-  /// 等一帧最多等多久（相机被系统收回时不会再来帧）。
   static const _frameTimeout = Duration(seconds: 2);
 
   final _tracker = QuadTracker();
   Timer? _liveTimer;
   bool _liveGrabbing = false;
 
-  /// 这台设备取不了帧（格式不认识、一直出错），不再尝试。
   bool _liveUnsupported = false;
 
-  /// 连续出错几次就不再尝试：实时标记只是辅助，不能一直报错、白白耗电。
   static const _maxLiveFailures = 5;
   var _liveFailures = 0;
   bool _liveMismatchLogged = false;
   int? _liveTurns;
 
-  /// 预览里正标着的纸张。
   LiveDocument? _live;
 
-  /// 最近一次找边用的那一帧（连同它要转几个 90°、宽高比、什么时候取的）：按快门的一瞬间，
-  /// 扫描动画的素材直接从它算，不等拍照、不解码 JPEG（capture.md「自动扫描」）。
   _LiveFrame? _lastFrame;
   var _liveFrames = 0;
   var _liveFound = 0;
   var _liveMillis = 0;
 
-  /// 开发环境在相机页角落显示实测的找边频率，方便在真机上核对（capture.md「实时找边」）。
   late final bool _showLiveRate;
   final _liveRate = _LiveRate();
 
-  /// 开发环境：最近一次拍照各步花了多久（按快门 → 动画开始 → 矫正完成），在真机上核对
-  /// "拍完直接进矫正"有没有做到。
   String? _shotTiming;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // dispose 里不能再用 ref，用到的先取好
     _analytics = ref.read(analyticsProvider);
     _detector = ref.read(liveDocumentDetectorProvider);
     _pipeline = ref.read(imagePipelineProvider);
@@ -169,7 +133,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     _analytics.track('capture_open', {
       'source': widget.openGallery ? 'gallery' : 'camera',
     });
-    // 构建阶段不能修改 Provider，放到首帧之后重置上一次的拍题流程
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(captureFlowProvider.notifier).reset();
@@ -191,7 +154,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     _noticeTimer?.cancel();
     _scanClear?.cancel();
     _run?.cancelled = true;
-    // 还在等动画播完的流程不用再等了（它醒来以后看到页面没了就收手）
     _scan?.dispose();
     unawaited(_controller?.dispose());
     if (_liveFrames > 0) {
@@ -226,7 +188,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
   }
 
-  /// 屏幕转了：马上让相机跟着转，不等下一次定时检查。
   @override
   void didChangeMetrics() => unawaited(_syncOrientation());
 
@@ -247,7 +208,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
             ? ResolutionPreset.max
             : ResolutionPreset.veryHigh,
         enableAudio: false,
-        // 实时找边要读预览帧：iOS 取 BGRA（不用换算颜色），安卓取 YUV（相机原生格式）
         imageFormatGroup: defaultTargetPlatform == TargetPlatform.iOS
             ? ImageFormatGroup.bgra8888
             : ImageFormatGroup.yuv420,
@@ -256,7 +216,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         await controller.setZoomLevel(1);
       }
-      // 先让相机按界面的方向取景，再显示预览：不然会先闪一下竖着的画面
       final following = await _followInterface(controller);
       if (!mounted) {
         await controller.dispose();
@@ -289,10 +248,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
   }
 
-  // ------------------------------------------------------------ 方向
-
-  /// 让相机按界面此刻的方向取景、拍照（capture.md「方向与画面」）。
-  /// 返回这个平台能不能报告界面方向（不能的平台——安卓、鸿蒙——保持插件自己的做法）。
   Future<bool> _followInterface(CameraController controller) async {
     final wanted = await _interface.read();
     if (wanted == null) return false;
@@ -306,10 +261,8 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       _log.info('lock orientation failed: ${e.code}');
       return true;
     } on FlutterError {
-      // 等锁定的时候相机被释放了（切到后台）：调试版里会报"用了已释放的对象"，不用管
       return true;
     }
-    // 转了屏：之前找到的纸的位置作废
     if (mounted && identical(controller, _controller)) {
       _tracker.reset();
       _gate.reset();
@@ -333,9 +286,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
   }
 
-  // ------------------------------------------------------------ 实时找边
-
-  /// 当前方向下预览帧要顺时针转几个 90°；这台设备不支持时为 null。
   int? _turnsFor(CameraController controller) =>
       LiveDocumentDetector.quarterTurns(
         platform: defaultTargetPlatform,
@@ -343,7 +293,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         orientation: _previewOrientation(controller),
       );
 
-  /// 预览画面按哪个方向显示（和 CameraPreview 的算法一致）。
   static DeviceOrientation _previewOrientation(CameraController controller) {
     final value = controller.value;
     return value.previewPauseOrientation ??
@@ -351,8 +300,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         value.deviceOrientation;
   }
 
-  /// 预览铺满屏幕以后看得见的那一块（按预览的整帧归一化）：两边多出来的被裁掉了，
-  /// 落在那里的角学生看不见，不能算"整张纸都拍进来了"。
   Rect _visibleArea(CameraController controller) {
     final size = _stackKey.currentContext?.size;
     if (size == null || size.isEmpty) return const Rect.fromLTRB(0, 0, 1, 1);
@@ -364,8 +311,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     _liveTimer = Timer(delay, () => unawaited(_detectLive()));
   }
 
-  /// 取一帧、找一次边，然后隔一会儿再来。拍照、看相册、后面的页面盖住相机页时
-  /// （[_busy]）只等着，不取帧。
   Future<void> _detectLive() async {
     final controller = _controller;
     if (!mounted || controller == null || _liveUnsupported) return;
@@ -410,12 +355,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       }
       _showLive(controller, detection, turns);
     } on TimeoutException {
-      // 相机被系统收回、切到后台时不会再来帧，过一会儿再试
       _log.info('live frame timed out');
     } catch (error) {
-      // 取帧、找边出错只影响实时标记，拍照照常
       _log.info('live detect failed: $error');
-      // 相机已经换掉（切过后台）时旧相机报的错不算
       if (identical(controller, _controller) &&
           ++_liveFailures >= _maxLiveFailures) {
         _liveUnsupported = true;
@@ -428,7 +370,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
   }
 
-  /// 开始推流，拿到第一帧就停：每一帧都要把整帧从原生拷过来，一直推流太费。
   Future<CameraImage> _grabFrame(CameraController controller) async {
     final first = Completer<CameraImage>();
     await controller.startImageStream((image) {
@@ -452,7 +393,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     LiveDetection detection,
     int turns,
   ) {
-    // 转了屏幕：之前的位置作废
     if (turns != _liveTurns) {
       _tracker.reset();
       _gate.reset();
@@ -460,7 +400,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
     var found = detection.quad;
     final previewAspect = previewAspectRatio(controller.value);
-    // 帧和预览的取景范围对不上（宽高比不同）时画出来的位置不准，宁可不画
     if (found != null &&
         !LiveDocument(
           found,
@@ -481,7 +420,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         ? null
         : LiveDocument(shown, aspectRatio: detection.aspectRatio);
 
-    // 整张纸在屏幕上都看得见了吗；自动扫描开着的话，是不是拿稳了
     final area = _visibleArea(controller);
     final autoScan = ref.read(preferencesProvider).autoScan;
     var steady = false;
@@ -503,35 +441,24 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         _aim = aim;
       });
     } else if (_showLiveRate) {
-      // 框没变，开发环境的频率显示照样刷新
       setState(() {});
     }
     if (steady) unawaited(_shoot(auto: true));
   }
 
-  // ------------------------------------------------------------ 拍照、相册
-
-  /// 拍照。[auto] 是拿稳以后自动拍（不是按快门）。
   Future<void> _shoot({required bool auto}) async {
     final controller = _controller;
     if (controller == null || _busy || controller.value.isTakingPicture) return;
     final watch = Stopwatch()..start();
-    // 预览里已经标出了纸张：照片上找不到时用这个位置
     final live = _live;
-    // 动画矫正预览里标出的纸，只拍到一部分的也一样（矫正的就是拍到的那部分，和进拍题讲题页
-    // 的一致）；预览没标出纸时改用拍下的照片找边，仍播放扫描过渡。开着"减少动态效果"时不播。
     final plan = live != null && !context.reduceMotion ? live : null;
     final animate = !context.reduceMotion;
-    // 预览里标出了纸、手里又有刚找边用的那一帧：动画的素材直接从这一帧算，按下的一瞬间
-    // 就开始矫正，不等拍照和解码照片（capture.md「自动扫描」）
     final frame = plan == null ? null : _usableFrame(plan);
-    // 拍过了：按快门拍的也算，同一张纸不会马上又被自动拍一次
     _gate.spend(live?.quad);
     _tracker.reset();
     setState(() {
       _busy = true;
       _cameraShot = true;
-      // 马上开始的动画从预览里标出的纸接过去，蓝框先留着
       if (frame == null) _live = null;
       _aim = _Aim.searching;
       _flash++;
@@ -544,7 +471,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       final file = await controller.takePicture();
       await _holdPreview(controller, hold: true);
       final bytes = await file.readAsBytes();
-      // 原始照片不保存（capture.md「隐私」）：相机插件把照片写在缓存目录里，读出来就删掉
       await _deleteQuietly(file.path);
       await _loadShot(
         bytes,
@@ -557,7 +483,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       );
     } on CameraException catch (e) {
       _log.warning('takePicture failed: ${e.code}');
-      // 动画已经开始的话撤掉，不能让它在没有照片的情况下一路播完
       instant?.cancelled = true;
       _clearScan();
       _showError();
@@ -576,7 +501,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
   }
 
-  /// 能直接拿来算动画素材的取景帧：够新，并且和预览里标出的纸是同一个取景范围。
   _LiveFrame? _usableFrame(LiveDocument plan) {
     final frame = _lastFrame;
     if (frame == null) return null;
@@ -585,7 +509,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     return frame;
   }
 
-  /// 原生暂停保留最后一帧，不增加另一套照片解码与素材等待。
   Future<void> _holdPreview(
     CameraController controller, {
     required bool hold,
@@ -597,7 +520,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         await controller.resumePreview();
       }
     } catch (error) {
-      // 暂停只是视觉衔接：平台不支持或相机已释放时不影响拍题。
       _log.info('preview ${hold ? 'pause' : 'resume'} unavailable: $error');
     }
   }
@@ -648,7 +570,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
   }
 
-  /// 相册、示例题目：找边、矫正、压缩，然后进拍题讲题页（识别在那边进行）。
   Future<void> _load(
     Uint8List bytes,
     CaptureSource source, {
@@ -676,11 +597,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     return loading;
   }
 
-  /// 相机拍下的照片（capture.md「自动扫描」）：找边、矫正、压缩在后台做，同时先算动画要的
-  /// 两张图（矫正 + 文稿滤镜）、播动画；动画播完、矫正也好了，直接进拍题讲题页。
-  ///
-  /// [run]：按下快门时已经从取景帧开始的动画；没有（预览里没标出完整的纸、取景帧不能用）
-  /// 就等照片拍下来，从照片算动画素材。
   Future<void> _loadShot(
     Uint8List bytes, {
     required LiveDocument? live,
@@ -693,7 +609,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     final scanRun =
         run ?? (animate ? _runScan(_prepareScan(bytes, plan), watch) : null);
     _run = scanRun;
-    // 动画是从取景帧算的：整页转正和动画最后一帧要一致，矫正沿用动画判断出的方向
     final turns = run == null ? null : (await run.ready).$1?.turns;
     final loading = _begin(
       bytes,
@@ -735,7 +650,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     await _enter(loading);
   }
 
-  /// 把"准备素材"和"播放"接起来：素材一好就开始播（不等照片），返回两个信号。
   _ScanRun _runScan(Future<(_Scan?, String?)> prepare, Stopwatch watch) {
     final run = _ScanRun();
     run.ready = prepare.then((result) {
@@ -754,7 +668,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     return run;
   }
 
-  /// 动画要的图，从取景帧直接算：不解码照片，几十到两百毫秒就好，按下快门的一瞬间就能开始。
   Future<(_Scan?, String?)> _prepareScanFromFrame(
     _LiveFrame frame,
     Quad quad,
@@ -765,7 +678,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
             frame.frame,
             quad,
             quarterTurns: frame.quarterTurns,
-            // 取景帧没有 EXIF：用这台设备上一张照片的焦距，矫正比例和拍题讲题页的整页一致
             focalRatio: ref.read(cameraFocalProvider),
           )
           .timeout(_scanTimeout);
@@ -777,14 +689,11 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       );
       return (null, 'timeout');
     } catch (error) {
-      // 动画只是锦上添花，出错不影响拍题
       _log.info('scan preview failed: $error');
       return (null, 'prepare_failed');
     }
   }
 
-  /// 动画要的图：照片转正后缩小，和矫正、加了文稿滤镜、转正的纸（在 isolate 里算），再变成能画的图。
-  /// 预览不能用时，改用照片找边。算不出来或等太久时才跳过动画。
   Future<(_Scan?, String?)> _prepareScan(
     Uint8List bytes,
     LiveDocument? document,
@@ -801,13 +710,11 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       );
       return (null, 'timeout');
     } catch (error) {
-      // 动画只是锦上添花，出错不影响拍题
       _log.info('scan preview failed: $error');
       return (null, 'prepare_failed');
     }
   }
 
-  /// 素材变成能画的图。
   Future<_Scan> _scanOf(ScanPreview preview) async {
     final photo = await decodeRawPixels(preview.photo);
     final paper = await decodeRawPixels(preview.paper);
@@ -820,7 +727,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     );
   }
 
-  /// 播放动画，等它播完；返回播没播。
   Future<bool> _play(_Scan scan) async {
     final thumbnail = _thumbnailRect();
     if (!mounted || thumbnail == null) {
@@ -833,7 +739,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     return mounted;
   }
 
-  /// 相册入口在整块预览区域里的位置：动画最后缩到这里。
   Rect? _thumbnailRect() {
     final stack = _stackKey.currentContext?.findRenderObject();
     final target = _galleryKey.currentContext?.findRenderObject();
@@ -846,7 +751,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     return target.localToGlobal(Offset.zero, ancestor: stack) & target.size;
   }
 
-  /// 等矫正好，进拍题讲题页；失败就提示。
   Future<void> _enter(Future<bool> loading) async {
     final release = _releaseSource;
     try {
@@ -857,7 +761,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         _showError();
         return;
       }
-      // 拍题讲题页滑进来盖住相机页以后，左下角的缩略图再撤掉
       _scanClear?.cancel();
       _scanClear = Timer(_scanLinger, _clearScan);
       await context.push(AppRoutes.solve);
@@ -898,7 +801,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     }
   }
 
-  /// 开关自动扫描：记在本机偏好里，顶部提示条上说一句现在是开还是关。
   void _toggleAutoScan() {
     final next = !ref.read(preferencesProvider).autoScan;
     unawaited(
@@ -924,7 +826,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     final autoScan = ref.watch(preferencesProvider.select((p) => p.autoScan));
     final controller = _controller;
 
-    // 取景界面是深色专属界面：整页用深色主题，文字、按钮、加载提示都自动取深色配色
     return AppDarkScope(
       child: AppScaffold(
         showHeader: false,
@@ -939,9 +840,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                 onGallery: _pickFromGallery,
                 onSample: showSample ? _useSample : null,
               )
-            // 切到后台时相机先释放，回来再打开；这段时间只显示黑底
             else if (controller != null)
-              // 铺满整个屏幕，不留黑边（capture.md「方向与画面」）
               CameraCoverPreview(
                 controller,
                 overlay: LiveQuadOverlay(quad: _live?.quad),
@@ -961,7 +860,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                         ),
                         Expanded(
                           child: Center(
-                            // 纸没拍全时也标出拍到的部分，提示仍是"把整页拍进来"
                             child: _HintPill(
                               text:
                                   _notice ??
@@ -973,7 +871,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                             ),
                           ),
                         ),
-                        // 没有实时找边的设备没有自动扫描，也不显示开关
                         if (_liveCapable && !_liveUnsupported)
                           AppIconButton(
                             kind: autoScan
@@ -1022,8 +919,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                 ),
               ),
             ),
-            // 相机准备素材时保留定格画面，直接衔接扫描；只阻止重复点击。
-            // 相册、示例导入仍有独立处理提示。
             if (_busy && _scan == null)
               if (_cameraShot)
                 const AbsorbPointer(child: SizedBox.expand())
@@ -1048,7 +943,6 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   }
 }
 
-/// 正在播的（或刚播完、缩略图还留在左下角的）扫描动画：用到的两张图，和播完的信号。
 class _Scan {
   _Scan({
     required this.photo,
@@ -1062,11 +956,9 @@ class _Scan {
   final ui.Image paper;
   final Quad quad;
 
-  /// 纸要顺时针转几个 90° 才是正的（设备端从字判断的）：矫正动画里一起转。
   final int turns;
   final double frameAspectRatio;
 
-  /// 缩略图落在哪（整块预览区域的坐标）：开始播之前由相机页量好。
   late Rect thumbnail;
   final done = Completer<void>();
   var _disposed = false;
@@ -1075,7 +967,6 @@ class _Scan {
     if (!done.isCompleted) done.complete();
   }
 
-  /// 不用了：等动画那一层撤掉（下一帧结束）再释放图片，免得它还在画的时候图片没了。
   void dispose() {
     if (_disposed) return;
     _disposed = true;
@@ -1087,22 +978,16 @@ class _Scan {
   }
 }
 
-/// 一次拍照的扫描动画：素材什么时候算好、什么时候播完。
 class _ScanRun {
-  /// 素材算好了（失败是 null 和原因）。
   late final Future<(_Scan?, String?)> ready;
 
-  /// 动画播完；没播成（素材没算出来、页面没了、被撤掉）是 false。
   late final Future<bool> played;
 
-  /// 按下快门到素材算好用了多久（毫秒）。
   int? readyMillis;
 
-  /// 拍照失败、页面关了：素材算好以后别再播。
   bool cancelled = false;
 }
 
-/// 最近一次实时找边用的那一帧，和找到它时的信息。
 class _LiveFrame {
   const _LiveFrame(
     this.frame, {
@@ -1113,15 +998,12 @@ class _LiveFrame {
 
   final CameraFrame frame;
 
-  /// 帧要顺时针转几个 90° 才和屏幕上的预览一致。
   final int quarterTurns;
 
-  /// 转正后的帧的宽高比（预览里的纸按它归一化）。
   final double aspectRatio;
   final DateTime at;
 }
 
-/// 最近几次实时找边的频率和耗时（开发环境显示）。
 class _LiveRate {
   static const _window = 10;
   final _times = <DateTime>[];
@@ -1139,7 +1021,6 @@ class _LiveRate {
     }
   }
 
-  /// 例如"7.8/s · 32+41 ms"：每秒更新几次 · 取一帧 + 找一次边各多少毫秒。不是给学生看的。
   String? get label {
     if (_times.length < 2) return null;
     final seconds = _times.last.difference(_times.first).inMicroseconds / 1e6;
@@ -1193,7 +1074,6 @@ class _ShutterBar extends StatelessWidget {
   final bool busy;
   final bool torchOn;
 
-  /// 相册按钮的位置标记：扫描动画最后缩到这里。
   final GlobalKey galleryKey;
   final VoidCallback onShoot;
   final VoidCallback onGallery;
@@ -1267,7 +1147,6 @@ class _ShutterBar extends StatelessWidget {
   }
 }
 
-/// 没有相机（模拟器、部分设备）或没有权限时的页面：仍然可以走完全流程。
 class _Placeholder extends StatelessWidget {
   const _Placeholder({
     required this.status,
@@ -1286,7 +1165,6 @@ class _Placeholder extends StatelessWidget {
       return const LoadingView();
     }
     final denied = status == _CameraStatus.permissionDenied;
-    // 外层整页已经是深色主题
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSizes.dialogNarrow),

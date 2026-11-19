@@ -19,7 +19,6 @@ class StudentAvatarView extends StatelessWidget {
       AppAvatar(image: AssetImage(_art(avatar).assetPath));
 }
 
-/// 引导和档案编辑共用的头像选择，不收集或推断学生性别。
 class StudentAvatarPicker extends StatelessWidget {
   const StudentAvatarPicker({
     super.key,

@@ -46,7 +46,6 @@ RemotePracticeRepository _repository(_Network network) =>
       ProblemImageStore(() async => Directory.systemTemp),
     );
 
-/// 逐题推题和判分多带的字段（ai-protocol.md 4.11「逐题推题」）：客户端发什么、怎么读。
 void main() {
   const skill = 'm8b-pythagorean.pythagorean-theorem';
 

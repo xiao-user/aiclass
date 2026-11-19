@@ -9,7 +9,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 按路径返回预设响应的网络层，同时记下每个请求。
 class _FakeNetwork implements HttpClientAdapter {
   _FakeNetwork(this.routes);
 
@@ -116,7 +115,6 @@ void main() {
         'http://10.0.0.8:8787',
       );
 
-      // 读回来：和启动时 bootstrap 做的一样
       final saved = await GatewayEndpointStore(store).load();
       expect(saved.baseUrl, 'http://10.0.0.8:8787');
       expect(saved.token, 'tok-1');

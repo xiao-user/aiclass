@@ -9,10 +9,6 @@ import '../forui/forui_overlays.dart';
 import '../tokens.dart';
 import 'app_button.dart';
 
-/// 提示条的宿主（在 `AppDesignScope` 里，位于导航器之上，不随页面跳转消失）。
-///
-/// 页面即将跳转、之后 `context` 不再可用时，先取这个句柄，再跳转，再提示：
-/// `final toaster = AppToaster.of(context); router.go(…); showAppToastOn(toaster, …);`
 class AppToaster {
   const AppToaster._(this._state);
 
@@ -22,14 +18,8 @@ class AppToaster {
       AppToaster._(FToaster.of(context));
 }
 
-/// 每个宿主当前显示的那一条（同一时间只显示一条）。
-///
-/// 按宿主记，而不是一个全局变量：宿主销毁时条目一起丢掉；
-/// 条目消失（到时间、被划掉、被替换）时 [FToasterEntry.dismiss] 里的状态已经释放，不能再碰它，所以要及时清掉。
 final _showing = Expando<FToasterEntry>('showing toast');
 
-/// 操作结果提示（底部浮起的提示条）：1～2 行文字，可带一个操作（如"撤销"）。
-/// 按语气着色并带图标：颜色之外再用图形表达含义。同一时间只显示一条。
 void showAppToast(
   BuildContext context,
   String message, {
@@ -48,7 +38,6 @@ void showAppToast(
   );
 }
 
-/// 用已经取到的 [AppToaster] 弹出提示条。
 void showAppToastOn(
   AppToaster toaster,
   String message, {
@@ -100,7 +89,6 @@ class _AppToast extends StatelessWidget {
     final colors = context.tone(tone);
     final scheme = Theme.of(context).colorScheme;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    // forui 的提示条宿主给的高度约束是松的上限，根部要用 IntrinsicHeight 按内容收紧
     return IntrinsicHeight(
       child: ConstrainedBox(
         constraints: BoxConstraints(

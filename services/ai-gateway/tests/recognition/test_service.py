@@ -67,7 +67,6 @@ async def test_all_bank_hits_make_no_classification_calls(tmp_path):
 
 
 async def test_mixed_page_classifies_only_misses_and_fills_the_correct_positions(tmp_path):
-    # 与关键词相反的分类，证明回填取自模型且不串题。
     model = ScriptedModel([json.dumps({"items": [["triangle"], ["equation"]]})])
     stems = [BANK_STEM, FIRST_STEM, BANK_STEM, SECOND_STEM]
     service = service_for(
@@ -113,7 +112,6 @@ async def test_single_prefetch_starts_before_classification_finishes(tmp_path):
         assert not completed.is_set()
         assert grade == Grade.grade8
         assert problem.knowledge_point_ids == []
-        # 裁图必须已完成，预热拿到的图地址和响应中的完全相同。
         file_id = problem.figures[0].url.rsplit("/", 1)[-1]
         assert (tmp_path / "files" / file_id).exists()
         prefetched.append(problem)

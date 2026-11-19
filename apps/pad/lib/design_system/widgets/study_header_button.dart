@@ -6,7 +6,6 @@ import '../app_tone.dart';
 import '../tokens.dart';
 import 'app_button.dart';
 
-/// Quiet white controls on a colored study header.
 class AppStudyHeaderButton extends StatelessWidget {
   const AppStudyHeaderButton({
     super.key,

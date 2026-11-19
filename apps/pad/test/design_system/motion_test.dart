@@ -80,7 +80,7 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.byType(PressDepth)) - const Offset(0, 2),
       );
-      await tester.pump(); // 动画从下一帧开始计时
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(
         childTopLeft(tester).dy - rest.dy,
@@ -122,7 +122,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       expect(childTopLeft(tester), rest);
       await gesture.up();
-      // 底边是一个带颜色的 DecoratedBox
       final edges = find.byWidgetPredicate(
         (w) =>
             w is DecoratedBox &&
@@ -174,7 +173,6 @@ void main() {
       await tester.pumpWidget(build(0));
       final rest = tester.getTopLeft(find.byKey(const Key('box')));
       await tester.pumpWidget(build(1));
-      // 衰减的正弦在 50 ms 时恰好过零，取 30 ms
       await tester.pump(const Duration(milliseconds: 30));
       expect(tester.getTopLeft(find.byKey(const Key('box'))), isNot(rest));
       await tester.pump(const Duration(milliseconds: 500));
@@ -276,7 +274,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 100));
       final mid = tester.getSize(find.byKey(const Key('pop')));
-      expect(mid, const Size(40, 40)); // 布局大小不变，变的是绘制
+      expect(mid, const Size(40, 40));
       await tester.pump(const Duration(seconds: 2));
       final scale = tester
           .widget<Transform>(
@@ -378,7 +376,7 @@ void main() {
         ),
       );
       expect(opacityOf(tester, const Key('item')), 0);
-      await tester.pump(const Duration(milliseconds: 1)); // 延迟到点，开始动画
+      await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(seconds: 2));
       expect(opacityOf(tester, const Key('item')), 1);
     });

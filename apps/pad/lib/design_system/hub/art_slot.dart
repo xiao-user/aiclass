@@ -2,10 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens.dart';
 
-/// 一块插图的"预订单"：名字、画什么、多大。素材没到位时不展示、不占用布局空间；
-/// 到位后把 [ready] 改成 true（并把 PNG 放进 `assets/art/<名字>.png`），页面不用改。
-///
-/// 清单和画法的要求见 docs/product/06-hub-style.md 第 7 节；`hub_test` 检查这里的每一项都在文档里。
 @immutable
 class ArtSlot {
   const ArtSlot(
@@ -16,23 +12,18 @@ class ArtSlot {
     this.ready = false,
   });
 
-  /// 文件名（不含扩展名），例如：`home/next-step`。
   final String name;
 
-  /// 画什么（给画师 / 生成素材的人看）。
   final String description;
 
-  /// 建议的像素大小（@2x）。
   final int width;
   final int height;
 
-  /// 素材文件已经放进 `assets/art/`。
   final bool ready;
 
   String get assetPath => 'assets/art/$name.png';
 }
 
-/// 全部插图位。**新增一个就在这里登记，再补进文档第 7 节的表。**
 abstract final class ArtSlots {
   static const dialogCompanion = ArtSlot(
     'dialog-companion',
@@ -344,8 +335,6 @@ abstract final class ArtSlots {
   ];
 }
 
-/// 插图素材：仅展示已就绪的图片；未就绪时不显示任何占位内容。
-/// 装饰性图片不参与读屏。父级可通过 [available] 决定是否分配空间。
 class AssetSlot extends StatelessWidget {
   const AssetSlot(
     this.slot, {
@@ -372,7 +361,6 @@ class AssetSlot extends StatelessWidget {
   }
 }
 
-/// 原图上的主题色仅从底部过渡到中部，上半部透明，不拦截点击。
 class HubArtBackdrop extends StatelessWidget {
   const HubArtBackdrop({super.key, required this.slot});
 

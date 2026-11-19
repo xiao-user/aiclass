@@ -1,7 +1,3 @@
-/// AI 讲解文字使用的轻量标记：`**加粗**`、行内公式 `$...$`、独立公式 `$$...$$`、`\$` 转义。
-///
-/// 只支持这几种，是有意为之：结构化内容块协议（见 docs/tech/ai-protocol.md）把列表、
-/// 大公式、图形都拆成了独立的块，文字块里不需要完整的 Markdown。
 sealed class RichSegment {
   const RichSegment();
 }
@@ -12,7 +8,6 @@ final class TextSegment extends RichSegment {
   final String text;
   final bool bold;
 
-  /// `parseRichText(withOffsets: true)` 时：[text] 的每个 UTF-16 单元来自原文的第几位（`\$` 记在 `$` 上）。
   final List<int>? sourceIndex;
 }
 
@@ -27,18 +22,14 @@ final class MathSegment extends RichSegment {
   final String latex;
   final bool display;
 
-  /// `parseRichText(withOffsets: true)` 时：这个公式在原文里的范围（含两边的 `$`，左闭右开）。
   final int sourceStart;
   final int sourceEnd;
 }
 
-/// 流式输出时公式还没收到结束的 `$`。
 final class PendingMathSegment extends RichSegment {
   const PendingMathSegment();
 }
 
-/// [withOffsets] 为 true 时每一段带上它在原文里的位置（题目上的标注要把原文范围换成排版位置，
-/// 见 `AppMarkedText`）；一般的显示不要传，省一份下标。
 List<RichSegment> parseRichText(
   String source, {
   bool streaming = false,

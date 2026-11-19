@@ -85,9 +85,7 @@ def test_summary_times_hint_turns_apart_and_counts_hints_by_source():
         ],
     }
     summary = summarize([row])
-    assert (
-        summary["first_content_seconds"]["interaction"]["count"] == 1
-    )  # 以前的数字不被提示回合拉低
+    assert summary["first_content_seconds"]["interaction"]["count"] == 1
     assert summary["first_content_seconds"]["hint"]["count"] == 2
     assert summary["hints"] == {"model": 1, "fallback": 1, "written": 1}
     assert summary["hint_reasons"] == {"fallback:new_numbers": 1, "written:level": 1}
@@ -126,7 +124,6 @@ def test_fixture_environment_isolated_and_uses_only_self_authored_records(settin
     assert json.loads((isolated.content_dir / "demo_tutor_scripts.json").read_text()) == {
         "problems": []
     }
-    # 隔离环境要真能建出应用（缺教材文件时 create_app 会直接失败，评测就起不来）
     assert create_app(isolated, router=ModelRouter({})) is not None
 
 
@@ -146,8 +143,8 @@ def test_summary_counts_the_answer_mode_of_each_next_question():
             turn({"kind": "choice", "choices": []}),
             turn({"kind": "number"}),
             turn({"kind": "text"}),
-            turn({"kind": "none"}),  # 没有下一问：不算
-            {"event": "start", "first_content_seconds": 1.0},  # 没记录 completed 的旧数据：不算
+            turn({"kind": "none"}),
+            {"event": "start", "first_content_seconds": 1.0},
         ],
     }
     assert summarize([row])["ask_kinds"] == {"choice": 2, "number": 1, "text": 1}

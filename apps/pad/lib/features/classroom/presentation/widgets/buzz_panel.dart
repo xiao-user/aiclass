@@ -7,9 +7,6 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 
-/// 抢答（D 的 US-16）：先"准备…"，到点亮起大按钮"抢！"，按过就只等结果。不计分。
-///
-/// 亮起的时刻按本机单调时钟算（中枢给的是"多少毫秒后亮"），各平板差不到一帧，网络慢的不吃亏。
 class ClassroomBuzzPanel extends StatefulWidget {
   const ClassroomBuzzPanel({
     super.key,
@@ -20,7 +17,6 @@ class ClassroomBuzzPanel extends StatefulWidget {
 
   final cp.BuzzState buzz;
 
-  /// 本机单调时钟（和 [cp.BuzzState.armAtMs] 同一个时钟）。
   final int Function() nowMs;
   final VoidCallback onPress;
 

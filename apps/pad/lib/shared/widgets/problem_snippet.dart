@@ -4,8 +4,6 @@ import '../../design_system/design_system.dart';
 import '../domain/problem.dart';
 import 'problem_view.dart';
 
-/// 枢纽页的块里的题干摘要：按剩下的高度决定放几行（最多 [maxLines]）；公式比一行高时多出来的部分直接裁掉，
-/// 不会报溢出。
 class ProblemSnippet extends StatelessWidget {
   const ProblemSnippet({
     super.key,

@@ -6,7 +6,6 @@ import '../tokens/book.dart';
 import '../tokens/shapes.dart';
 import '../tokens/spacing.dart';
 
-/// 实体的面，而非贴在封面四周的装饰条。
 enum AppBookSurfaceKind { cover, paper, spine }
 
 @immutable
@@ -16,8 +15,6 @@ class AppBookSurface {
   final List<Offset> points;
 }
 
-/// 纯几何：选择层级、相机、封皮悬边、内缩页块和圆弧书脊。
-/// 封面 Widget、所有实体面和命中区域共用 [transform]。
 class AppBookGeometry {
   AppBookGeometry({
     required this.size,
@@ -32,10 +29,8 @@ class AppBookGeometry {
   final double selection;
   final double distance;
 
-  /// 按下去的程度：0 = 没按，1 = 按到底（弹簧回弹时可以略小于 0 或大于 1）。
   final double pressAmount;
 
-  /// 书槽中心相对视口中央的实际距离，所有书本共用相机原点。
   final double? cameraOffset;
   double get position =>
       cameraOffset ?? distance * (size.width + AppBookMetrics.gap);
@@ -54,7 +49,6 @@ class AppBookGeometry {
   double get depth => AppBookMetrics.thickness * unit;
   double get skin => AppBookMetrics.coverThickness * unit;
 
-  /// 页块在前后封皮内部，三面有真实内缩；靠书脊的一侧由装订包住。
   Rect get pageBounds => Rect.fromLTRB(
     size.width * AppBookMetrics.spineShare,
     AppBookMetrics.pageInset * unit,
@@ -102,7 +96,6 @@ class AppBookGeometry {
   late final List<Offset> frontCorners = _rect(Offset.zero & size, 0);
   late final List<Offset> frontOutline = _outline(Offset.zero & size, 0);
 
-  // 与镜头无关的截面按尺寸缓存；滚动中只投影，不重新测量路径。
   late final _BookProfile _profile = _BookProfile.forSize(size);
   List<Offset> _outline(Rect rect, double z) => [
     for (final p
@@ -116,7 +109,6 @@ class AppBookGeometry {
       ...frontOutline,
       for (final face in surfaces) ...face.points,
     ]).map((p) => p + Offset(0, lift - press)).toList();
-    // 外接框的中心（凸包的点已经是极值，不必为取中心再建一条 Path）
     var left = double.infinity, top = double.infinity;
     var right = -double.infinity, bottom = -double.infinity;
     for (final p in outline) {
@@ -135,9 +127,6 @@ class AppBookGeometry {
     ];
   }
 
-  // 阴影来自完整实体的外轮廓，页块不会把未选中的短阴影全部遮住。
-  // 动画里每帧、每本书都要算好几次：不用 Set 去重（对象哈希很慢），排序后相邻去重即可，
-  // 结果和先去重再排序完全一样。
   static List<Offset> _hull(List<Offset> points) {
     final sorted = List<Offset>.of(points)..sort(_byXThenY);
     var count = 0;
@@ -170,7 +159,6 @@ class AppBookGeometry {
   static double _turn(Offset a, Offset b, Offset c) =>
       (b.dx - a.dx) * (c.dy - a.dy) - (b.dy - a.dy) * (c.dx - a.dx);
 
-  /// 纸页和封底也属于可点击实体；桌面投影和书本间的空隙不属于实体。
   bool contains(Offset point) =>
       (Path()..addPolygon(frontOutline, true)).contains(point) ||
       surfaces.any(
@@ -183,7 +171,6 @@ class AppBookGeometry {
     final result = <AppBookSurface>[];
     final cover = Offset.zero & size;
     void slab(Rect rect, double near, double far, AppBookSurfaceKind kind) {
-      // 凸实体截面的投影外壳，合并为一个面，避免逐小片绘制造成接缝。
       result.add(
         AppBookSurface(
           kind,
@@ -192,14 +179,12 @@ class AppBookGeometry {
       );
     }
 
-    // 封底的实体及页块先画，前封皮最后遮挡不可见的面。
     result.add(
       AppBookSurface(AppBookSurfaceKind.cover, _outline(cover, depth)),
     );
     slab(cover, depth - skin, depth, AppBookSurfaceKind.cover);
     slab(pageBounds, skin, depth - skin, AppBookSurfaceKind.paper);
 
-    // 各深度的装订截面共用封皮端角，包含上下端盖，合并为闭合凸外壳。
     final binding = <Offset>[];
     final bindingWidth = pageBounds.left + AppBookMetrics.pageInset * unit;
     for (var i = 0; i <= AppBookMetrics.spineSegments; i++) {
@@ -226,7 +211,6 @@ class AppBookGeometry {
   }
 }
 
-/// 不同实体层的轮廓来自同一封皮曲线。误差按曲率控制，不按整圈平均分点。
 class _BookProfile {
   _BookProfile(Size size) {
     final bounds = Offset.zero & size;
@@ -298,13 +282,9 @@ class _BookProfile {
     return List.unmodifiable(_simplify(points, AppBookMetrics.contourSimplify));
   }
 
-  /// 闭合折线的道格拉斯—普克简化：简化后离原折线最多 [tolerance]。
-  /// 密采样保证了圆角、窄小的装订角不被跨过；简化只去掉直边上的等距点和圆角里多余的点。
-  /// 每个尺寸只算一次（有缓存），不在动画帧里跑。
   static List<Offset> _simplify(List<Offset> ring, double tolerance) {
     final n = ring.length;
     if (n <= 4) return ring;
-    // 锚点：上下左右四个极值点。外接框保持原样，阴影 / 命中的中心不会因简化而偏移
     var left = 0, right = 0, top = 0, bottom = 0;
     for (var i = 1; i < n; i++) {
       if (ring[i].dx < ring[left].dx) left = i;
@@ -319,7 +299,6 @@ class _BookProfile {
     final pending = <(int, int)>[];
     for (var k = 0; k < anchors.length; k++) {
       keep[anchors[k]] = true;
-      // 相邻锚点之间的开链；最后一段绕回第一个锚点（下标超过 n-1 的按环绕取）
       pending.add((
         anchors[k],
         k + 1 < anchors.length ? anchors[k + 1] : anchors.first + n,

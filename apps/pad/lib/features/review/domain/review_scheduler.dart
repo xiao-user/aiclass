@@ -1,10 +1,8 @@
 import 'review_state.dart';
 
-/// 间隔复习调度，规则见 docs/product/features/review.md。纯函数，不依赖存储。
 class ReviewScheduler {
   const ReviewScheduler({this.intervals = const [1, 2, 4, 7, 15, 30]});
 
-  /// 间隔阶梯（天）。
   final List<int> intervals;
 
   int get lastLevel => intervals.length - 1;
@@ -49,7 +47,6 @@ class ReviewScheduler {
     }
   }
 
-  /// 按自然日计算：今天任何时间复习，下一次都在第 N 天的 0 点到期。
   static DateTime _dayAfter(DateTime now, int days) =>
       DateTime(now.year, now.month, now.day + days);
 }
@@ -66,9 +63,6 @@ class ReviewResult {
   final bool promoted;
 }
 
-/// 生成今天的复习队列：到期的题按到期时间排序、限制每日数量，再按知识点交错排列。
-///
-/// 用访问函数而不是具体类型，避免复习模块反向依赖错题本的数据结构。
 class ReviewQueueBuilder {
   const ReviewQueueBuilder({this.dailyLimit = 12});
 
@@ -90,7 +84,6 @@ class ReviewQueueBuilder {
     return interleave(due.take(dailyLimit).toList(), groupOf);
   }
 
-  /// 统计未来 [days] 天每天到期的数量（第 0 项是今天，包含已过期的）。
   List<int> forecast<T>(
     Iterable<T> items, {
     required DateTime now,
@@ -113,7 +106,6 @@ class ReviewQueueBuilder {
     return counts;
   }
 
-  /// 交错练习：按分组轮流取，尽量避免同一知识点连续出现。
   static List<T> interleave<T>(List<T> items, String Function(T) groupOf) {
     final groups = <String, List<T>>{};
     for (final item in items) {

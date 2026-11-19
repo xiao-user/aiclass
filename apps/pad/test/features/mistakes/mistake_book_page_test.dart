@@ -13,8 +13,6 @@ import '../../design_system/design_harness.dart' show shapeOf;
 import '../../helpers.dart';
 import '../../support/app_harness.dart';
 
-/// 错题列表（功能区，从错题本枢纽页点进来）：筛选块上的数量、复习提示、列表入场。
-/// 示例数据里有 3 道错题，其中 2 道今天到期。
 void main() {
   Future<AppHarness> open(WidgetTester tester, {FakeClock? clock}) async {
     final h = AppHarness(tester);
@@ -38,7 +36,6 @@ void main() {
 
   testWidgets('卡片上的错因和复习状态标签用语气的淡底，和错题详情一致', (tester) async {
     final h = await open(tester);
-    // 示例数据里没有已掌握的错题：把一道标成已掌握，「已掌握」标签也要检查到
     final repository = h.container.read(mistakeRepositoryProvider);
     final first = (await tester.runAsync(repository.getAll))!.first;
     await tester.runAsync(
@@ -93,7 +90,6 @@ void main() {
   });
 
   testWidgets('没有到期的错题：不显示复习提示', (tester) async {
-    // 时间拨回示例数据都还没到期的时候
     final h = await open(
       tester,
       clock: FakeClock(DateTime.now().subtract(const Duration(days: 10))),
@@ -103,10 +99,6 @@ void main() {
     await h.finish();
   });
 
-  // 页内换科目用 context.replace：go_router 对 replace 复用页面 key——沿用同一个页面状态、
-  // 不跑页面转场。这两个用例把"分组方式不丢、页面不重建"钉住，防止以后换成 pushReplacement / go。
-  // （下拉菜单在测试里连开两次，Flutter 的语义树会报内部断言——错因菜单同样，和换科目无关，
-  // 所以每个用例只开一次科目下拉。）
   testWidgets('页内换科目沿用同一个页面：分组方式不丢，限定科目后不显示全科复习提示', (tester) async {
     final h = await open(tester);
     expect(find.text('有 2 道错题到了复习时间'), findsOneWidget);
@@ -160,7 +152,6 @@ void main() {
     final h = AppHarness(tester);
     await h.start();
     h.go(AppRoutes.mistakeList);
-    // 刚进来的第一帧：还没开始动
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump(const Duration(milliseconds: 30));
     final first = find.textContaining('某商店');

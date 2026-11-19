@@ -114,9 +114,6 @@ def as_client(label: str):
         client_label.reset(token)
 
 
-# ---------------------------------------------------------------- 读题池
-
-
 def test_a_verified_record_round_trips_through_the_pool_file(tmp_path):
     path = tmp_path / "generated" / "items.jsonl"
     dump_pool(POOL, path)
@@ -130,7 +127,7 @@ def test_no_pool_file_means_an_empty_pool(tmp_path):
 @pytest.mark.parametrize(
     "change",
     [
-        {"id": "ai-000000000000"},  # 题号和内容对不上（手改过题干、选项或答案）
+        {"id": "ai-000000000000"},
         {"stem": "改过的题干"},
         {
             "verification": {
@@ -160,7 +157,7 @@ def test_no_pool_file_means_an_empty_pool(tmp_path):
             }
         },
         {"figures": [{"file": "cmm-1.jpg"}]},
-        {"kp": ["m9a-circle"]},  # 细则的章不在 kp 里
+        {"kp": ["m9a-circle"]},
         {"difficulty": None},
     ],
 )
@@ -169,9 +166,6 @@ def test_records_that_are_not_fully_verified_or_were_edited_are_skipped(tmp_path
     path = tmp_path / "items.jsonl"
     path.write_text(json.dumps({**good, **change}, ensure_ascii=False) + "\n", "utf-8")
     assert load_pool(path) == []
-
-
-# ---------------------------------------------------------------- 进练习
 
 
 def test_ai_problems_fill_in_only_after_the_bank_problems_of_the_same_band():
@@ -187,9 +181,7 @@ def test_one_template_gives_at_most_two_problems_in_a_set():
     families = [
         p.id for p in pset.problems if p.id in {r.id for r in POOL if r.template == "fam-a"}
     ]
-    assert (
-        len(pset.problems) == 3 and len(families) == 2
-    )  # fam-a 两道 + fam-b 一道，没有第三道 fam-a
+    assert len(pset.problems) == 3 and len(families) == 2
 
 
 def test_an_ai_problem_says_where_it_comes_from_and_still_hides_the_answer():
@@ -221,22 +213,19 @@ def test_checking_an_ai_problem_counts_as_evidence_and_says_it_is_ai():
     assert response.kp == ["m8a-fraction"] and response.difficulty == 1
 
 
-# ---------------------------------------------------------------- 举报、下架
-
-
 def test_two_different_clients_reporting_a_problem_take_it_down():
     svc = service()
     target = POOL[0].id
     with as_client("ipad-a"):
         assert svc.report(target, "wrong_answer").suspended is False
-        assert svc.report(target, "wrong_answer").suspended is False  # 同一个令牌报两次不算两个人
+        assert svc.report(target, "wrong_answer").suspended is False
     with as_client("ipad-b"):
         assert svc.report(target, "unclear").suspended is True
     assert svc.get_problems([target]) == []
     (pset,) = svc.recommend(skill_request(size=6))
     assert target not in {p.id for p in pset.problems}
     late = svc.check(CheckRequest(problem_id=target, answer=Answer(kind="number", value="1/9")))
-    assert late.correct and late.evidence is False  # 还在进行中的组里遇到：照常判分，不计学情
+    assert late.correct and late.evidence is False
 
 
 def test_reporting_an_unknown_problem_is_an_error():
@@ -271,7 +260,7 @@ def test_a_bank_problem_is_never_taken_down_by_its_answer_statistics():
 def test_reports_and_take_downs_survive_a_restart(tmp_path):
     first = PracticeQuality(tmp_path)
     first.report("bank-1", "wrong_answer", "ipad-a")
-    again = PracticeQuality(tmp_path)  # 重启：还记得 ipad-a 报过
+    again = PracticeQuality(tmp_path)
     assert again.report("bank-1", "wrong_answer", "ipad-b").suspended
     assert PracticeQuality(tmp_path).is_suspended("bank-1")
     rows = (tmp_path / "reports.jsonl").read_text("utf-8").splitlines()
@@ -305,7 +294,7 @@ def test_the_tutor_finds_an_ai_problem_by_id_but_photo_matching_never_sees_it():
 
     lookup = PoolLookup(LocalQuestionBank(BANK), POOL)
     found = lookup.by_id(POOL[0].id)
-    assert found is not None and found.reference.value == "1/9"  # 讲题用核验过的标准答案
+    assert found is not None and found.reference.value == "1/9"
     assert lookup.by_id("bank-1").problem.id == "bank-1"
-    assert lookup.search(POOL[0].stem) is None  # 识题检索只看题库
+    assert lookup.search(POOL[0].stem) is None
     assert len(lookup) == 2

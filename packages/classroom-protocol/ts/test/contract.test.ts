@@ -1,4 +1,3 @@
-// 契约测试：契约样例里的每一帧都要通过 schema，反例都要被拒；生成的文件要和 AsyncAPI 定义一致。
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Ajv, type ValidateFunction } from 'ajv';
@@ -35,7 +34,6 @@ interface Samples {
 const samplesPath = fileURLToPath(new URL('../../contract/contract-samples.json', import.meta.url));
 const samples = JSON.parse(readFileSync(samplesPath, 'utf8')) as Samples;
 
-// 中枢以后用同样的设置：allErrors 方便定位，格式（date-time）也校验。
 const ajv = new Ajv({ allErrors: true, discriminator: true });
 addFormats(ajv);
 ajv.addSchema(classroomSchema);

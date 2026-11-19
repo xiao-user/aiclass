@@ -3,8 +3,6 @@ import 'package:aiclass_pad/design_system/forui/superellipse_input_border.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 输入框的超椭圆边框（`design_system/forui/superellipse_input_border.dart`）：
-/// 和 `OutlineInputBorder` 一样画一圈描边，圆角是连续曲率的超椭圆。
 class _Painter extends CustomPainter {
   const _Painter(this.border);
 
@@ -76,7 +74,6 @@ void main() {
       final from = other.lerpFrom(border, 0.5)! as SuperellipseInputBorder;
       expect(from.borderSide.width, 3);
 
-      // 对面不是同一种边框：父类处理（不抛错）
       expect(() => border.lerpTo(const CircleBorder(), 0.5), returnsNormally);
       expect(() => border.lerpFrom(const CircleBorder(), 0.5), returnsNormally);
     });

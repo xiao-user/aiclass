@@ -5,9 +5,6 @@ import 'package:aiclass_pad/shared/domain/enums.dart';
 import 'package:aiclass_pad/shared/domain/knowledge_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 图谱（括号里是年级）：
-///   A 有理数(7) → B 运算(7) → C 因式分解(8) → D 分式(8)
-///                               C → E 方程(9) → F 二次函数(9)；G 概率(9) 没有前置
 KpGraph smallGraph() => KpGraph([
   const KnowledgePoint(id: 'A', name: '有理数', grade: Grade.grade7, chapter: '一'),
   const KnowledgePoint(
@@ -48,7 +45,6 @@ KpGraph smallGraph() => KpGraph([
   const KnowledgePoint(id: 'G', name: '概率', grade: Grade.grade9, chapter: '四'),
 ]);
 
-/// 掌握度为 [mastery]、证据量为 [n] 的知识点。
 KpMastery m(String id, double mastery, double n) =>
     KpMastery(kpId: id, theta: math.log(mastery / (1 - mastery)), n: n);
 

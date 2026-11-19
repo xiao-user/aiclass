@@ -46,7 +46,6 @@ async def test_page_boxes_are_refined_with_the_text_lines():
 
     assert lines.calls == 1
     first, second = (d.bbox for d in result.drafts)
-    # 题 1 的框从模型的偏下位置拉回到它的文字行（100～162）
     assert first[1] <= 100 and first[3] >= 162
     assert second[1] <= 330 and second[3] >= 392
     assert result.engine == "vlm" and result.rectified is False
@@ -101,7 +100,7 @@ async def test_slow_lines_are_given_up_on_after_the_model_has_read():
     result = await extractor.extract(PAGE, mode="page")
 
     assert [d.bbox for d in result.drafts] == model_boxes()
-    await asyncio.sleep(0)  # 让被取消的任务跑完
+    await asyncio.sleep(0)
     assert lines.cancelled
 
 
@@ -120,7 +119,7 @@ async def test_model_failure_still_raises_and_stops_the_line_reading():
 
     with pytest.raises(SkillError):
         await extractor.extract(PAGE, mode="page")
-    await asyncio.sleep(0.01)  # 让被取消的任务跑完
+    await asyncio.sleep(0.01)
     assert pending_line_reads() == []
 
 

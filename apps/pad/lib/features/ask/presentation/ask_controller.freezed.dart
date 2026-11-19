@@ -15,11 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AskViewState {
 
- TutorSession? get session;/// 正在取学情、还没开始（第一轮回复之前）。
- bool get loading;/// 已发出请求、这一轮回复还没结束。
- bool get responding;/// AI 正在做什么（"想想怎么讲"），收到第一块内容后清空。
- String? get statusText; List<TutorActivity> get activities; AppException? get error;/// 用于「重试」。
- StudentInput? get lastInput;
+ TutorSession? get session; bool get loading; bool get responding; String? get statusText; List<TutorActivity> get activities; AppException? get error; StudentInput? get lastInput;
 /// Create a copy of AskViewState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -250,11 +246,8 @@ class _AskViewState implements AskViewState {
   
 
 @override final  TutorSession? session;
-/// 正在取学情、还没开始（第一轮回复之前）。
 @override@JsonKey() final  bool loading;
-/// 已发出请求、这一轮回复还没结束。
 @override@JsonKey() final  bool responding;
-/// AI 正在做什么（"想想怎么讲"），收到第一块内容后清空。
 @override final  String? statusText;
  final  List<TutorActivity> _activities;
 @override@JsonKey() List<TutorActivity> get activities {
@@ -264,7 +257,6 @@ class _AskViewState implements AskViewState {
 }
 
 @override final  AppException? error;
-/// 用于「重试」。
 @override final  StudentInput? lastInput;
 
 /// Create a copy of AskViewState

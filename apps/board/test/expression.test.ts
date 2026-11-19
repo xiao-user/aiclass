@@ -1,4 +1,3 @@
-// 共用的算式求值：中枢判数值答案和画布画函数图都靠它。
 import { describe, expect, it } from 'vitest';
 import { compileExpression } from '../src/shared/expression';
 import { evaluateNumber } from '../src/main/hub/core/math';

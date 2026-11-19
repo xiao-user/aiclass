@@ -17,7 +17,6 @@ void main() {
 
     final mistakes = await LocalMistakeRepository(database).getAll();
     expect(mistakes, hasLength(3));
-    // 界面使用的是查询流
     expect(
       await LocalMistakeRepository(database).watchAll().first,
       hasLength(3),
@@ -34,7 +33,6 @@ void main() {
     final usage = await UsageRepository(database).since(DateTime(2026, 9, 26));
     expect(usage, hasLength(3));
 
-    // 再次调用不会重复写入
     await DemoSeeder(database, clock: clock).seed();
     expect(await LocalMistakeRepository(database).getAll(), hasLength(3));
   });

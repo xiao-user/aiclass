@@ -5,10 +5,6 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/design_system.dart';
 import '../../domain/capture_models.dart';
 
-/// 整页图片 + 每道题的半透明框（拍题讲题页的左边，capture.md「拍题讲题页」）。
-///
-/// 框的左上角标出题号；选中的框加粗加深，其余较浅；点框 = 选中这道题，和点题号条一样。
-/// 没有位置的题（没有框）只能从题号条选。可以双指放大看小字。
 class PageRegionsView extends StatelessWidget {
   const PageRegionsView({
     super.key,
@@ -23,16 +19,13 @@ class PageRegionsView extends StatelessWidget {
 
   final Uint8List bytes;
 
-  /// 图片的像素大小：按它的宽高比摆放，框的位置是相对它的 0～1。
   final Size size;
   final List<RecognizedProblem> problems;
 
-  /// 每道题的名字（"第 5 题"），读屏读它。和 [problems] 一一对应。
   final List<String> names;
   final int? selected;
   final ValueChanged<int> onSelect;
 
-  /// 整张图的读屏文字。
   final String semanticLabel;
 
   @override
@@ -83,7 +76,6 @@ class PageRegionsView extends StatelessWidget {
                                     color: brand.container.withValues(
                                       alpha: i == selected ? 0.45 : 0.18,
                                     ),
-                                    // 框住题目区域的线是这个控件的本意，不是装饰描边
                                     shape: AppShapes.of(
                                       AppRadii.control,
                                       side: BorderSide(

@@ -8,6 +8,7 @@ import '../shared/eye_care/eye_care_overlay.dart';
 import '../shared/feedback/feedback_providers.dart';
 import 'app_lifecycle_host.dart';
 import 'circle_ask_host.dart';
+import 'classroom_discovery_host.dart';
 import 'display_metrics_reporter.dart';
 import 'perf_host.dart';
 import 'router/app_router.dart';
@@ -28,11 +29,8 @@ class AiClassApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      // 固定简体中文：避免安卓上因系统语言不同而使用日文字形显示汉字
       locale: const Locale('zh', 'CN'),
       supportedLocales: AppLocalizations.supportedLocales,
-      // 系统文案（Material / Cupertino / Widgets / forui）用设计系统给的那一组；
-      // 生成的 AppLocalizations.localizationsDelegates 里是旧版框架里的那一套，不能用
       localizationsDelegates: [
         AppLocalizations.delegate,
         ...AppDesignScope.localizationsDelegates,
@@ -53,9 +51,12 @@ class AiClassApp extends ConsumerWidget {
                   feedback: ref.watch(appFeedbackProvider),
                   child: Stack(
                     children: [
-                      CircleAskHost(
+                      ClassroomDiscoveryHost(
                         router: router,
-                        child: child ?? const SizedBox.expand(),
+                        child: CircleAskHost(
+                          router: router,
+                          child: child ?? const SizedBox.expand(),
+                        ),
                       ),
                       if (warmFilter)
                         IgnorePointer(

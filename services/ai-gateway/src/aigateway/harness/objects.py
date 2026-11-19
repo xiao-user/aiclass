@@ -62,15 +62,15 @@ ObjectEvent = FieldStarted | FieldDelta | FieldDone | ItemDone | ObjectDone
 
 
 class _State(Enum):
-    SEEK = auto()  # 还没看到对象的 {
+    SEEK = auto()
     KEY_OR_END = auto()
     KEY = auto()
     COLON = auto()
     VALUE = auto()
-    STREAM = auto()  # 正在逐段交出一个文字字段
-    ITEMS = auto()  # 数组开头或逗号之后：等下一个直接元素（也容忍尾逗号）
+    STREAM = auto()
+    ITEMS = auto()
     ITEM = auto()
-    ITEM_END = auto()  # 元素已经交出，只能接逗号或数组结尾
+    ITEM_END = auto()
     DONE = auto()
 
 
@@ -111,7 +111,7 @@ def drop_trailing_commas(text: str) -> str:
     （2026-10-17 真实评测里一次备课因此多等了 33 秒）。字符串外、后面紧跟 } 或 ] 的逗号去掉，字符串里的不动。"""
     out: list[str] = []
     in_string = escaped = False
-    comma: int | None = None  # 上一个可能多余的逗号在 out 里的位置
+    comma: int | None = None
     for char in text:
         if in_string:
             out.append(char)
@@ -333,7 +333,7 @@ class ObjectStreamParser:
             char = self._buf[self._pos]
             if self._item_scalar and char in _SCALAR_END:
                 self._finish_item(events)
-                return True  # 分隔符留给 ITEM_END
+                return True
             self._item_text.append(char)
             self._pos += 1
             if self._item_string:
@@ -392,7 +392,7 @@ class ObjectStreamParser:
                 out.append(_SIMPLE_ESCAPES[nxt])
                 i += 2
             elif nxt in _CONTROL_ESCAPES:
-                if i + 2 >= len(buf):  # 要看下一个字符才知道是不是 LaTeX（\frac）
+                if i + 2 >= len(buf):
                     break
                 following = buf[i + 2]
                 latex = following.isascii() and following.isalpha()
@@ -400,14 +400,14 @@ class ObjectStreamParser:
                 i += 2
             elif nxt == "u":
                 code = buf[i + 2 : i + 6]
-                if not _is_hex(code):  # 已有的字符里就有不是十六进制的：不是转义，原样留下
+                if not _is_hex(code):
                     out.append("\\u")
                     i += 2
                     continue
                 if len(code) < 4:
                     break
                 point = int(code, 16)
-                if 0xD800 <= point < 0xDC00:  # 高代理项：和后面的低代理项合成一个字
+                if 0xD800 <= point < 0xDC00:
                     follow = buf[i + 6 : i + 12]
                     if len(follow) < 6 and _could_be_unicode_escape(follow):
                         break
@@ -419,7 +419,7 @@ class ObjectStreamParser:
                             continue
                 out.append("\ufffd" if 0xD800 <= point < 0xE000 else chr(point))
                 i += 6
-            else:  # \sqrt \( \div：LaTeX 的写法，原样留下
+            else:
                 out.append("\\" + nxt)
                 i += 2
         text = "".join(out)

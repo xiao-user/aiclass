@@ -50,7 +50,6 @@ void main() {
     await counter.countSet();
     expect((quota().done, quota().reached), (2, true));
 
-    // 家长改成不限：马上不再受限
     await container
         .read(parentSettingsProvider.notifier)
         .update((p) => p.copyWith(dailySetLimit: 0));
@@ -60,7 +59,6 @@ void main() {
         .update((p) => p.copyWith(dailySetLimit: 2));
     expect(quota().reached, isTrue);
 
-    // 隔天：今天的组数从 0 开始
     clock.value = DateTime(2026, 10, 10, 9);
     container.invalidate(practiceQuotaProvider);
     expect((quota().done, quota().reached), (0, false));

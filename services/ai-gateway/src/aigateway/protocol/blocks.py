@@ -124,12 +124,10 @@ class BoardAct(Wire):
     do: Literal["card", "write", "highlight", "underline", "circle", "mark"]
     at: int = Field(default=0, ge=0)
     card: str | None = None
-    # card：given 已知 / method 方法 / step 解题 / result 结论；write：text 文字行 / formula 公式行
     kind: str | None = None
     title: str | None = None
     line: str | None = None
     content: str | None = None
-    # mark：题目里的一段原话（题干里只出现一次，或在选项 option 里只出现一次）
     quote: str | None = None
     option: str | None = None
 
@@ -162,7 +160,6 @@ TutorBlock = Annotated[
 
 TUTOR_BLOCK = TypeAdapter(TutorBlock)
 
-# 可以边生成边显示的块；其余类型整块下发
 STREAMABLE_TYPES = frozenset({"text", "question", "hint", "feedback"})
 
 

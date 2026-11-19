@@ -16,34 +16,22 @@ import 'fast_warp.dart';
 import 'frame_sampler.dart';
 import 'page_orientation.dart';
 
-/// 设备端图片处理（docs/product/features/capture.md「设备端处理」）。
-///
-/// 纯 Dart 实现，所有平台（含鸿蒙）行为一致；每一步都放进后台 isolate，界面不卡顿。
-/// M2 可以把边缘检测、去阴影换成原生实现，接口不变。
 class ImagePipeline {
   const ImagePipeline();
 
-  /// 找边和框题的小图上限，正式矫正不经过这张预览。
   static const int previewMaxSide = 1920;
   static const int uploadMaxSide = 3000;
   static const int uploadJpegQuality = 92;
 
-  /// 扫描动画的素材大小上限：照片够清楚（和相机预览差不多）、纸够清楚（动画里纸只占半屏），
-  /// 再大只是让后台多算一会儿。
   static const int scanPhotoMaxSide = 1920;
   static const int scanPaperMaxSide = 1100;
 
-  /// 判断整页方向时，矫正出的灰度图的长边：字够清楚、判断只要几毫秒。
   static const int orientationSide = 1100;
 
-  /// 质量阈值，在长边 800 px 的灰度图上计算。需要用真机照片持续校准。
   static const double blurThreshold = 60;
   static const double darkThreshold = 70;
   static const double overexposedThreshold = 235;
 
-  /// 解码、按 EXIF 摆正，保留源像素；另生成找边和框题用的小图。
-  ///
-  /// [detectDocument]：顺带找出纸张的四个角（整页模式），结果放在 [PreparedImage.document]。
   Future<PreparedImage> prepare(
     Uint8List raw, {
     bool detectDocument = false,
@@ -86,17 +74,10 @@ class ImagePipeline {
       rotation: rotation,
       document: image.document?.rotatedClockwise(),
       detectMilliseconds: image.detectMilliseconds,
-      // 转 90° 焦距不变（预览的长边还是那么长）。
       focalLength: image.focalLength,
     );
   }
 
-  /// 透视矫正 + 质量检查 + 增强 + 压缩。
-  /// [filterDisplay]：上传不增强时，另出一张同尺寸文稿滤镜图供显示。
-  ///
-  /// 整页（[orient] 为 true）矫正的同时把纸转正（capture.md「整页方向」）：[turns] 是已经判断好的
-  /// （相机页的扫描动画判断过，要和动画的最后一帧一致），null 就在这里按纸上的字判断。
-  /// 单题、手写不转。
   Future<ProcessedImage> process(
     PreparedImage image,
     Quad quad, {
@@ -108,7 +89,6 @@ class ImagePipeline {
     _ProcessImage(quad, image.rotation, enhance, filterDisplay, orient, turns),
   );
 
-  /// 网关矫正图的显示版本：仅套滤镜，不缩放、不旋转、不再次矫正，题框坐标不变。
   Future<Uint8List> filterDocument(Uint8List bytes) => Isolate.run(() {
     final image = img.decodeImage(bytes);
     if (image == null) {
@@ -120,24 +100,12 @@ class ImagePipeline {
     );
   });
 
-  /// 自动扫描动画要的两张图（capture.md「自动扫描」）：摆正方向的照片，和按 [document]
-  /// 矫正、加文稿滤镜、转正之后的纸。
-  ///
-  /// [document] 是预览里找到的四边形（四个角都拍到或只拍到一部分），坐标按预览帧归一化；
-  /// 照片和预览的宽高比对不上（两边取景范围不同，[LiveDocument.fits]）时不能沿用预览坐标。
-  /// [detectFallback] 开启时在实际照片重新找边，规则和 [prepare] 一样（只拍到一部分的纸
-  /// 也框出拍到的部分），动画矫正的纸和进拍题讲题页的是同一张；找不到则扫描整张照片。
   Future<ScanPreview?> scanPreview(
     Uint8List raw,
     LiveDocument? document, {
     bool detectFallback = false,
   }) => Isolate.run(() => _scanPreview(raw, document, detectFallback));
 
-  /// 同上，素材直接从取景帧算（不等拍照、不解码 JPEG），拍下的一瞬间动画就能开始。
-  /// [frame] 是预览里最近一帧，[quarterTurns] 是它要转几个 90° 才和屏幕上的预览一致，
-  /// [quad] 是预览里标出的纸（按转正后的帧归一化）。帧的数据对不上时返回 null。
-  /// [focalRatio] 是相机焦距 ÷ 画面长边（取景帧没有 EXIF，用这台设备上一张照片的，见
-  /// [PreparedImage.focalLength]），算纸张真实的宽高比；不知道时为 null。
   Future<ScanPreview?> scanPreviewFromFrame(
     CameraFrame frame,
     Quad quad, {
@@ -179,8 +147,6 @@ class ImagePipeline {
     final oriented = img.bakeOrientation(decoded);
     final fits = document?.fits(oriented.width / oriented.height) ?? false;
     if (!fits && !detectFallback) return null;
-    // 照片上找边和真正矫正时（[_prepare]）同一个规则：以前这里只找四个角都拍到的纸，
-    // 只拍到半张纸时动画把整张照片矫正、加滤镜，进拍题讲题页却只有那张纸
     final quad = fits
         ? document!.quad
         : const DocumentDetector().detect(oriented) ??
@@ -191,7 +157,6 @@ class ImagePipeline {
       quarterTurns: 0,
       longSide: scanPhotoMaxSide,
     )!;
-    // 焦距是按 oriented 的像素算的，缩小以后按比例跟着缩
     final focal = _focalLength(decoded, oriented);
     return _preview(
       small,
@@ -200,8 +165,6 @@ class ImagePipeline {
     );
   }
 
-  /// 动画的两张图：[small] 是摆正方向、缩小后的照片，纸按 [quad]（归一化）矫正成灰度、
-  /// 加滤镜、判断方向、转正。
   static ScanPreview? _preview(
     SmallFrame small,
     Quad quad, {
@@ -216,7 +179,6 @@ class ImagePipeline {
       height: h.toDouble(),
       focalLength: focalLength,
     );
-    // 直接矫正成动画用的大小，不先矫正到全分辨率再缩小
     final flat = _flatPlane(
       DocumentFilter.lumaPlane(small.rgb, w, h),
       w,
@@ -258,9 +220,6 @@ class ImagePipeline {
     );
   }
 
-  /// 把亮度图 [luma]（[width]×[height]）里 [corners]（像素）围成的纸矫正成长边不超过
-  /// [longSide] 的灰度图，并加上文稿滤镜（纸白字黑）。纸的宽高比是 [size] 的。
-  /// 四个角塌了、算不出变换时返回 null。
   static ({Uint8List plane, int width, int height})? _flatPlane(
     Uint8List luma,
     int width,
@@ -289,7 +248,6 @@ class ImagePipeline {
     );
   }
 
-  /// 解码好的照片当一帧用：交给取样器缩小。
   static CameraFrame _frameOf(img.Image image) => CameraFrame(
     format: FrameFormat.rgb888,
     width: image.width,
@@ -342,7 +300,6 @@ class ImagePipeline {
     );
   }
 
-  /// 存储格式统一成不带调色板的 RGB8；透明的题目图先合到白色纸面再丢掉 alpha。
   static Uint8List _rgb8(img.Image image) {
     if (!image.hasPalette &&
         image.format == img.Format.uint8 &&
@@ -369,7 +326,6 @@ class ImagePipeline {
     return rgb;
   }
 
-  /// 只给预览缩一次图；后续旋转从这份小图像素生成，不再扫描整张源图。
   static img.Image _sourcePreview(Uint8List rgb, int width, int height) {
     final small = FrameSampler.sample(
       CameraFrame(
@@ -389,11 +345,8 @@ class ImagePipeline {
     );
   }
 
-  /// EXIF 里的 35 mm 等效焦距（FocalLengthIn35mmFilm）。
   static const int _exifFocal35mm = 0xA405;
 
-  /// 相机的等效焦距（EXIF）换成 [image] 这张图的像素，矫正时用来算纸张真实的宽高比；
-  /// 截图等没有 EXIF 时为 null。[decoded] 是刚解码出来的图（摆正方向之前，EXIF 还在）。
   static double? _focalLength(img.Image decoded, img.Image image) {
     final equivalent = decoded.exif.exifIfd[_exifFocal35mm]?.toInt() ?? 0;
     return equivalent > 0
@@ -418,7 +371,6 @@ class ImagePipeline {
     final p = [for (final c in quad.corners) Offset(c.dx * w, c.dy * h)];
     final focalLength = source.focalLength;
 
-    // 宽高比按透视算出纸张真实的比例，分辨率按较长的那组对边，尽量不丢细节
     final size = Perspective.outputSize(
       p,
       width: w.toDouble(),
@@ -430,8 +382,6 @@ class ImagePipeline {
       for (final c in p) _sourcePoint(c, rotation, sourceWidth, sourceHeight),
     ];
 
-    // 整页转正：先在小图上按字判断，再让矫正直接输出转好的（把四个角轮换一下、宽高互换），
-    // 不用再转一遍图。手动旋转只映射坐标，不复制整张源图。
     var quarter = (turns ?? 0) % 4;
     if (turns == null && orient) {
       final preview = source.preview;
@@ -463,8 +413,6 @@ class ImagePipeline {
       for (var j = 0; j < 4; j++) sourceCorners[(j - quarter + 4) % 4],
     ];
 
-    // 取样点超出图的边缘时贴着边缘取（整张图当四边形时角在 (w, h)，不会读到图外、出黑线）
-    // 四个角塌了、算不出变换时，当整张图；回退也保留手动旋转与整页转正。
     final whole = [
       for (final c in [
         Offset.zero,
@@ -503,7 +451,6 @@ class ImagePipeline {
     );
 
     final quality = measureQuality(image);
-    // 彩色上传图先编码，再生成显示图；已增强的单题直接复用上传图，不重复加滤镜。
     final original = enhance
         ? null
         : img.encodeJpg(image, quality: uploadJpegQuality);
@@ -523,7 +470,6 @@ class ImagePipeline {
     );
   }
 
-  /// 从旋转后的预览坐标回到 EXIF 摆正的源图坐标（用像素边界，不是像素中心）。
   static Offset _sourcePoint(
     Offset point,
     int rotation,
@@ -536,8 +482,6 @@ class ImagePipeline {
     _ => point,
   };
 
-  /// 原始矫正图的拍摄质量提示：清晰度用拉普拉斯方差，亮度用平均灰度。
-  /// 不把滤镜变白当过曝，也不把这个值当作滤镜 / JPEG 后细笔画保留的证明。
   static ImageQuality measureQuality(img.Image image) {
     final small = FrameSampler.sample(
       _frameOf(image),
@@ -582,7 +526,6 @@ class ImagePipeline {
     );
   }
 
-  /// 按相对位置（0～1）从整页里裁出一道题，存进错题本用（整页模式）。
   Future<Uint8List> cropRegion(Uint8List page, Rect region) =>
       Isolate.run(() => _cropRegion(page, region));
 
@@ -591,7 +534,6 @@ class ImagePipeline {
     if (page == null) {
       throw const UnknownException('unsupported image format');
     }
-    // 四周留一点边，题号、括号不会被切掉
     const margin = 0.01;
     final left = ((region.left - margin) * page.width)
         .clamp(0, page.width - 1)
@@ -616,7 +558,6 @@ class ImagePipeline {
   }
 }
 
-/// 每次拍题一个所有者：原始 RGB 和无损小图只在这个 isolate 内，重拍时可立即终止。
 class _ImageWorker implements PreparedImageSource {
   _ImageWorker(this._isolate, this._commands, this._replies);
 

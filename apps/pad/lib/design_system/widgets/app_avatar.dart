@@ -5,7 +5,6 @@ import '../app_colors.dart';
 import '../hub/hub_block_scope.dart';
 import '../tokens.dart';
 
-/// 学生头像：优先使用插画，首字和人形作为没有图片时的兜底。
 class AppAvatar extends StatelessWidget {
   const AppAvatar({
     super.key,
@@ -58,7 +57,6 @@ class AppAvatar extends StatelessWidget {
   }
 }
 
-/// 头像选择：显示实际头像，选中以品牌色圆形轮廓表示。
 class AppAvatarChoice extends StatelessWidget {
   const AppAvatarChoice({
     super.key,

@@ -22,10 +22,6 @@ import '../domain/practice_repository.dart';
 import 'practice_flow_controller.dart';
 import 'start_practice.dart';
 
-/// 一个知识点（一章）的页面：掌握度、先要学会的、「练这一章」、这一章的全部题目。
-///
-/// 数学之外的科目没有题库：下面不列题，列这一章的目录（课 / 节），能出题的条目点了就练它；打开时请网关
-/// 先出这一章的题（docs/product/features/subjects.md「点开一章」）。
 class KpPage extends ConsumerStatefulWidget {
   const KpPage({super.key, required this.kpId});
 
@@ -93,7 +89,6 @@ class _KpPageState extends ConsumerState<KpPage> {
     }
   }
 
-  /// 别的科目：请网关先出这一章的题，不等结果；失败了不提示（开始练时还会再出）。
   Future<void> _prefetch(
     PracticeRepository repository,
     Future<LearningService> servicePromise,
@@ -114,11 +109,10 @@ class _KpPageState extends ConsumerState<KpPage> {
         ),
       );
     } on Object {
-      // 预先出题只是为了少等一会儿
+      // Prefetch failures are handled when the learner opens the exercise.
     }
   }
 
-  /// 别的科目：练目录里的一条（细则）。
   Future<void> _practiceSkill(Skill skill) async {
     if (_starting) return;
     setState(() => _starting = true);
@@ -129,7 +123,6 @@ class _KpPageState extends ConsumerState<KpPage> {
     }
   }
 
-  /// 开始一组练习（这一章的一组，或者其中的一道）。
   Future<void> _practice({Problem? only}) async {
     if (_starting) return;
     setState(() => _starting = true);
@@ -147,7 +140,6 @@ class _KpPageState extends ConsumerState<KpPage> {
     }
   }
 
-  /// 只做其中一道题：一组只有一道。难度按中等算，判分之后以网关给的为准。
   PracticeSetPlan _single(Problem problem, DateTime now) {
     final kps = problem.knowledgePointIds.isEmpty
         ? [widget.kpId]
@@ -192,7 +184,6 @@ class _KpPageState extends ConsumerState<KpPage> {
       (m) => m.isActive && m.knowledgePointIds.contains(point.id),
     );
     final weak = snapshot?.graph.weakAncestor(point.id, snapshot.mastery);
-    // 别的科目：题由网关按需出，「练这一章」一直能点；下面列目录不列题
     final generated = point.subject != Subject.math;
     final contents = generated
         ? ref.watch(skillCatalogProvider).value?.ofKp(point.id) ??

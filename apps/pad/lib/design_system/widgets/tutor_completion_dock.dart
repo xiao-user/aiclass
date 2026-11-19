@@ -4,7 +4,6 @@ import '../app_colors.dart';
 import '../tokens.dart';
 import 'tutor_composer.dart';
 
-/// 从互动答题面板直接复制的独立结束面板，保留原外观、把手和高度行为。
 class AppTutorCompletionDock extends StatefulWidget {
   const AppTutorCompletionDock({
     super.key,

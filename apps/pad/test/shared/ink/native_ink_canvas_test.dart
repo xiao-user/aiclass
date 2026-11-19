@@ -12,18 +12,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 原生手写画布与 InkController 的同步（docs/tech/native-ink.md「分工」）。
-/// 用假的平台视图和通道代替 PencilKit：记录发给原生的命令，模拟原生发来的事件。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late List<MethodCall> toNative;
   late MethodChannel canvasChannel;
-  // 原生侧收到这个命令时报错（模拟原生画布出问题）
   String? failOn;
 
-  // 原生画布只在 iOS / 安卓上创建平台视图；由测试框架设置和还原目标平台
   final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
 
   setUp(() {
@@ -113,7 +109,6 @@ void main() {
     await fromNative(tester, 'strokeFinished', {'stroke': strokeMap('n1')});
     expect(controller.strokes.single.id, 'n1');
     expect(controller.strokes.single.points, hasLength(2));
-    // 笔迹本来就在原生画布上，不需要再发回去
     expect(toNative, isEmpty);
 
     controller.undo();
@@ -137,7 +132,6 @@ void main() {
     expect(controller.strokes, isEmpty);
     expect(methods(), ['removeStrokes']);
 
-    // 撤销擦除：笔迹要回到原来的位置，整体重新下发
     controller.undo();
     await tester.pump();
     expect(methods().last, 'addStroke');
@@ -152,8 +146,6 @@ void main() {
     expect((toNative.single.arguments as Map)['value'], isTrue);
   }, variant: ios);
 
-  /// 铅笔是 Dart 这边的笔触（更细、颜色向纸色靠近的实色），原生那边没有新工具：
-  /// 仍然是 `setTool(pen, 颜色, 粗细)`（docs/tech/native-ink.md「铅笔」）。
   group('铅笔', () {
     Map<Object?, Object?> lastTool() =>
         toNative.lastWhere((c) => c.method == 'setTool').arguments as Map;
@@ -300,7 +292,6 @@ void main() {
       expect(find.byType(InkCanvas), findsOneWidget);
     }, variant: ios);
 
-    /// 画布下面那层不透明的纸（`AppColors.paper`）。
     Finder paperUnder(Finder canvas) => find.descendant(
       of: canvas,
       matching: find.byWidgetPredicate(

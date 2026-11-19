@@ -15,8 +15,6 @@ import '../../tutor/tutor.dart';
 import '../data/classroom_storage.dart';
 import '../domain/classroom_outcome.dart';
 
-/// 课堂模式的状态：协议细节都在 [cp.ClientSession] 里，这里只管连接、加入、和学情 / 错题本的对接。
-/// docs/product/features/classroom.md；协议见 docs/classroom/F-protocol.md。
 enum ClassroomPhase {
   scanning,
   connecting,
@@ -29,7 +27,6 @@ enum ClassroomPhase {
   ended,
 }
 
-/// 只出现一次的提示（点名、抢答结果、作答被拒……），页面看到 [ClassroomNotice.id] 变了就弹一次。
 sealed class ClassroomNotice {
   const ClassroomNotice(this.id);
   final int id;
@@ -70,18 +67,13 @@ final class ClassroomState {
   final cp.JoinLink? link;
   final cp.JoinRejectReason? reason;
 
-  /// 断线后正在重连（作答先存在发件箱里）。
   final bool reconnecting;
 
-  /// 课上 AI 全关：有题开着、或者老师没放开平板（D 的 US-4）。课堂页盖住整个 App、圈选问 AI 在这一页不出现，
-  /// 页面里唯一的 AI 入口「AI 带我订正」据此决定出不出现。
   final bool aiLocked;
 
-  /// 老师推荐的课后练（章级知识点 ID）。
   final String? suggestion;
   final ClassroomNotice? notice;
 
-  /// 协议状态（[cp.ClientSession]）是可变对象，每次变化加一，界面据此重建。
   final int version;
 
   ClassroomState copyWith({
@@ -127,6 +119,7 @@ class ClassroomController extends Notifier<ClassroomState> {
   StreamSubscription<cp.HubFrame>? _frames;
   StreamSubscription<void>? _closed;
   Timer? _retry;
+  String? _autoSeat;
   int _attempt = 0;
   int _noticeId = 0;
   bool _closing = false;
@@ -137,22 +130,18 @@ class ClassroomController extends Notifier<ClassroomState> {
   final List<String> _batch = [];
   (cp.PresenceState, cp.PresencePage)? _presence;
 
-  /// 收到的帧按顺序处理：揭晓（写学情、错题本）和随后的改判 / 作废不能交错执行。
   Future<void> _effects = Future.value();
 
   cp.ClientSession? get session => _session;
 
-  /// 最近一次发出的那一道（或一组）题：页面据此决定显示作答、"已收卷"还是揭晓结果。
   List<String> get batch => List.unmodifiable(_batch);
 
   bool signalOn(cp.SignalKind signal) => _signals.contains(signal);
 
-  /// 本机单调时钟（倒计时、抢答亮起按它算，不用设备的钟表时间）。
   int get nowMs => _monotonic.elapsedMilliseconds;
 
   @override
   ClassroomState build() {
-    // 用 read 不用 watch：这些依赖变了也不能把正在上的课重置掉
     _storage = ref.read(classroomStorageProvider);
     _clock = ref.read(clockProvider);
     _mistakes = ref.read(mistakeRepositoryProvider);
@@ -178,8 +167,9 @@ class ClassroomController extends Notifier<ClassroomState> {
 
   int _nextNotice() => ++_noticeId;
 
-  /// 扫到（或粘贴了）加入链接：连大屏；绑过这块大屏就直接加入，没绑过先问座号。
-  Future<void> start(cp.JoinLink link) async {
+  Future<void> start(cp.JoinLink link, {String? seat}) async {
+    _autoSeat = seat;
+    _closing = false;
     await _teardownConnection();
     final storage = _storage;
     final installId = await storage.installId(_random);
@@ -252,6 +242,11 @@ class ClassroomController extends Notifier<ClassroomState> {
                 : ClassroomPhase.joining,
           ),
         );
+      } else if (_autoSeat != null) {
+        connection.send(
+          session.join(joinToken: link.joinToken, seat: _autoSeat),
+        );
+        _changed((s) => s.copyWith(phase: ClassroomPhase.joining));
       } else {
         _changed((s) => s.copyWith(phase: ClassroomPhase.needSeat));
       }
@@ -266,7 +261,6 @@ class ClassroomController extends Notifier<ClassroomState> {
     }
   }
 
-  /// 第一次加入：报座号，等老师在大屏上确认（家长确认在页面里先做）。
   void joinWithSeat(String seat) {
     final link = state.link;
     final session = _session;
@@ -320,7 +314,7 @@ class ClassroomController extends Notifier<ClassroomState> {
     try {
       connection.send(frame);
     } on Object {
-      // 断了：帧留在发件箱里，重连后再发
+      // The frame remains queued until the connection is restored.
     }
   }
 
@@ -336,7 +330,6 @@ class ClassroomController extends Notifier<ClassroomState> {
     unawaited(_persist());
   }
 
-  /// 新发的题和上一批还开着的题算一批；上一批都收了再发题，就是新的一批。
   void _trackBatch(cp.ClientSession session) {
     _batch.removeWhere((id) => session.itemStates[id] == cp.ItemState.voided);
     for (final open in session.openItems) {
@@ -368,7 +361,6 @@ class ClassroomController extends Notifier<ClassroomState> {
         _changed(
           (s) => s.copyWith(phase: ClassroomPhase.joined, reconnecting: false),
         );
-        // 重连后把发件箱里没被确认的帧按原样重发（id、seq 都不变）
         for (final pending in session.outbox) {
           _send(pending);
         }
@@ -377,7 +369,6 @@ class ClassroomController extends Notifier<ClassroomState> {
       case cp.PendingEffect():
         _changed((s) => s.copyWith(phase: ClassroomPhase.pending));
       case cp.RejectedEffect(:final reason):
-        // 绑定作废了（老师换了名册、换了大屏）：忘掉钥匙，重新报座号
         if (reason == cp.JoinRejectReason.seatUnknown) {
           await _storage.forgetBindingKey(link.fingerprint);
         }
@@ -391,7 +382,6 @@ class ClassroomController extends Notifier<ClassroomState> {
       case cp.CorrectedEffect(:final body, :final item):
         await _reveal(body, item, corrected: true);
       case cp.VoidedEffect(:final itemId):
-        // 作废：错题本里那条删掉；已经计入的掌握度不回滚（D 第 6 节）
         await _mistakes.delete(classroomRecordId(session.lessonId, itemId));
       case cp.AnswerAckEffect(:final ack):
         if (ack.status != cp.AnswerAckStatus.accepted &&
@@ -431,7 +421,6 @@ class ClassroomController extends Notifier<ClassroomState> {
       at: _clock.now(),
     );
     final record = outcome.record;
-    // 改判不重写学情：已经计入的掌握度不回滚（LearningService 按记录 ID 去重）
     if (record != null && !corrected) {
       final learning = await ref.read(learningServiceProvider.future);
       await learning.record(record);
@@ -461,7 +450,6 @@ class ClassroomController extends Notifier<ClassroomState> {
     }
   }
 
-  /// 课上的题 → 平板的题目对象（配图先下载到本机，错题本离开课堂也能看）。
   Future<Problem> problemOf(cp.ItemPublic item) async {
     final figures = <ProblemFigure>[];
     for (final figure in item.problem.figures) {
@@ -473,7 +461,6 @@ class ClassroomController extends Notifier<ClassroomState> {
     return problemFromItem(item, figures: figures);
   }
 
-  /// 取一张中枢上的图，存到本机，返回路径（取不到返回 null，页面只显示文字）。
   Future<String?> figurePath(String url) async {
     final cached = _files[url];
     if (cached != null) return cached;
@@ -502,15 +489,10 @@ class ClassroomController extends Notifier<ClassroomState> {
         'session': session.toJson(),
       });
     } on Object {
-      // 存不下就算了：在线时帧照样发出去
+      // An active connection can still send the frame from memory.
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 学生的操作
-  // ---------------------------------------------------------------------------
-
-  /// 学生第一次看到这道题（老师的格子里显示"看到了"）：每道题只报一次。
   void shown(String itemId) {
     if (_shown.add(itemId)) _send(_session?.shown(itemId));
   }
@@ -524,7 +506,6 @@ class ClassroomController extends Notifier<ClassroomState> {
     unawaited(_persist());
   }
 
-  /// 主观题拍照：先传到大屏（POST /upload），再交地址。
   Future<void> submitPhoto(
     String itemId,
     Uint8List bytes, {
@@ -551,7 +532,6 @@ class ClassroomController extends Notifier<ClassroomState> {
     _changed();
   }
 
-  /// 在线状态和所在页（老师的格子里显示"在答题 / 在看结果 / 离开"）：和上一次一样就不发。
   void presence(cp.PresenceState presence, cp.PresencePage page) {
     if (_presence == (presence, page)) return;
     _presence = (presence, page);
@@ -564,7 +544,6 @@ class ClassroomController extends Notifier<ClassroomState> {
     _send(_session?.buzzPress(buzz.buzzId));
   }
 
-  /// 被拒后重新报座号（座号不对、老师没确认、绑定作废）：连接还在就直接回到输座号，断了先重连。
   Future<void> reenterSeat() async {
     final connection = _connection;
     if (connection != null && connection.isOpen) {
@@ -574,8 +553,6 @@ class ClassroomController extends Notifier<ClassroomState> {
     }
   }
 
-  /// 「AI 带我订正」：用错题本里那条（揭晓时存的）开一个讲题会话，带上学生课上的作答。
-  /// 返回会话 ID；题目不在错题本里（答对了、不判分）返回 null。
   Future<String?> startCorrection(String itemId) async {
     final session = _session;
     final body = session?.revealed[itemId];
@@ -599,8 +576,6 @@ class ClassroomController extends Notifier<ClassroomState> {
     return created.id;
   }
 
-  /// 退出课堂（学生自己退出、下课回首页）：大屏格子显示"离开"，断开。页面随后离开，状态不再用；
-  /// 没下课的话发件箱还存着，重新扫码接着上。
   Future<void> exit() async {
     if (state.phase == ClassroomPhase.joined) {
       presence(cp.PresenceState.leftApp, cp.PresencePage.other);
@@ -608,7 +583,6 @@ class ClassroomController extends Notifier<ClassroomState> {
     await _teardownConnection();
   }
 
-  /// 回到扫码（二维码过期、连不上换一块大屏）。
   Future<void> rescan() async {
     await _teardownConnection();
     _session = null;
@@ -628,7 +602,6 @@ class ClassroomController extends Notifier<ClassroomState> {
   }
 }
 
-/// 课上的作答 → 讲题的 initialAttempt（ai-protocol 只认选择、数值、式子三种；其余不带）。
 TutorInitialAttempt? correctionAttemptOf(cp.Answer? answer) => switch (answer) {
   cp.AnswerChoice(:final option) => TutorInitialAttempt(
     kind: 'choice',
@@ -648,7 +621,6 @@ TutorInitialAttempt? correctionAttemptOf(cp.Answer? answer) => switch (answer) {
   _ => null,
 };
 
-/// 跟着课堂页走：离开课堂页（退出、下课回首页）连接就断开。
 final classroomControllerProvider =
     NotifierProvider.autoDispose<ClassroomController, ClassroomState>(
       ClassroomController.new,

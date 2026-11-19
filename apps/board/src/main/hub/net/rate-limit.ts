@@ -1,5 +1,3 @@
-// 令牌桶：每条连接每秒最多 rate 帧，允许突发到 burst（防止某台平板刷屏拖垮中枢）。
-
 export class TokenBucket {
   private tokens: number;
   private last: number;

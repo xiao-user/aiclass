@@ -1,9 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-/// 以板书正文为阅读基准；普通标题通过小幅字号差和字重区分，数值展示独立。
-/// 各角色的用途见 docs/product/03-design-system.md 第 2.2 节。
-///
-/// 页面里只用 `context.textStyles.<角色>`，不写 `fontSize`。
 abstract final class AppFontSizes {
   static const double readingBody = 18;
   static const double readingFormula = readingBody + 4;
@@ -11,7 +7,6 @@ abstract final class AppFontSizes {
   static const double displayMedium = 30;
   static const double displaySmall = 28;
 
-  /// 掌握度概览中的核心百分比数字。
   static const double masteryValue = 72;
   static const double headlineLarge = 24;
   static const double headlineMedium = 24;
@@ -25,7 +20,6 @@ abstract final class AppFontSizes {
   static const double labelLarge = 16;
   static const double labelMedium = 14;
 
-  /// 只用于徽标（如"AI 生成"），功能性文字不小于 [labelMedium]。
   static const double labelSmall = 13;
 
   static const double tutorOption = readingBody;
@@ -35,10 +29,8 @@ abstract final class AppFontSizes {
 abstract final class AppTypography {
   static const fontFamily = 'MaoKenTangYuan';
 
-  /// 用户选定的板书阅读样例使用中性中文；iPad 沿用原生 PingFang，其他平台用既有回退。
   static const readingFontFamily = 'PingFang SC';
 
-  /// 板书参考图的手写阅读字体，随 App 打包，缺字回退系统中文。
   static const lessonFontFamily = 'LessonHandwriting';
   static const fontAsset = 'assets/fonts/mao_ken_tang_yuan_beta.ttf';
   static const fontFamilyFallback = [

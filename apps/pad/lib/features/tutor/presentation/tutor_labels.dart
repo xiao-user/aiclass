@@ -11,8 +11,6 @@ extension TutorLabels on AppLocalizations {
         SessionEncouragement.unsolved => tutorCompleteEncourageUnsolved,
       };
 
-  /// 一条运行活动在界面上的一句话：网关给了学生可见的一句教学安排（`summary`）就用它，
-  /// 否则按技能和操作取固定的一句。讲题页的思考行和讲解前的全屏过程页共用。
   String activityLabel(TutorActivity item) {
     if (item.summary?.isNotEmpty ?? false) return item.summary!;
     if (item.operation == 'validation') return tutorActivityValidation;
@@ -20,8 +18,6 @@ extension TutorLabels on AppLocalizations {
     if (item.operation == 'prepare' && item.skill == 'tutor.local') {
       return tutorActivityLocal;
     }
-    // 现行网关的技能名：problem.solve、tutor.hint、tutor.wrapup、explain.script（2026-11-05 补上）；
-    // tutor.solve、tutor.review_question、tutor.respond、tutor.explain 是旧网关的，留着兼容
     return switch (item.skill) {
       'tutor.plan' => tutorActivityPrepare,
       'problem.solve' || 'tutor.solve' => tutorActivitySolve,
@@ -38,7 +34,6 @@ extension TutorLabels on AppLocalizations {
     };
   }
 
-  /// 过程页里的一行：失败的、转到后台继续的，在一句话后面补上状态。
   String activityLine(TutorActivity item) => switch (item.state) {
     'failed' => '${activityLabel(item)} · $tutorActivityFailed',
     'background' => '${activityLabel(item)} · $tutorActivityBackground',

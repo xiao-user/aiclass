@@ -48,17 +48,14 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-MAX_CHECKS = 6  # 一个会话最多出几道小题
-DECISION_TIMEOUT_S = 20.0  # 下一问定下来之前最多等这么久（同带练）
-MESSAGE_STALL_S = 10.0  # 讲解两个片段之间最多隔这么久
-NEXT_STEP_GRACE_S = 4.0  # 讲解说完以后，等「下一步」卡片最多这么久（两个事件之间）
-TAIL_GRACE_S = 1.5  # 卡片之后，等 reason 最多这么久（只供记账）
+MAX_CHECKS = 6
+DECISION_TIMEOUT_S = 20.0
+MESSAGE_STALL_S = 10.0
+NEXT_STEP_GRACE_S = 4.0
+TAIL_GRACE_S = 1.5
 MOVES = ("clarify", "diagnose", "explain", "wrap_up", "handoff")
-# 转讲题那一轮学生看到的话：程序写，模型这一轮写的讲解不发
 HANDOFF_TUTOR = "这是一道具体的题，我们用讲题一步一步做，你自己把它做出来。"
 HANDOFF_CAPTURE = "这是一道具体的题。把它拍下来，我们用讲题一步一步做，你自己把它做出来。"
-
-# ---------------------------------------------------------------- 输出结构
 
 
 class AskReading(BaseModel):
@@ -145,17 +142,14 @@ class AskDecision(BaseModel):
     reason: str = Field(default="", max_length=120, description="一句内部依据，写在最后")
 
 
-# ---------------------------------------------------------------- 输入
-
-
 @dataclass(frozen=True)
 class AskObservation:
     """这一轮发生了什么：给模型的描述，以及程序已经做了什么。"""
 
     kind: Literal["start", "answered", "chose", "said", "command", "closed"]
-    text: str  # 给模型看的一句描述（学生写的部分已经包好）
-    shown: str = ""  # 这一轮已经显示给学生的反馈
-    read: bool = False  # 要模型读学生的话
+    text: str
+    shown: str = ""
+    read: bool = False
 
 
 INSTRUCTIONS = """\
@@ -285,7 +279,7 @@ def _learning(agent: AskAgent) -> str:
 class AskTurnInput:
     agent: AskAgent
     observation: AskObservation
-    last: bool  # 这是会话的最后一轮
+    last: bool
 
 
 def _messages(data: AskTurnInput) -> list[ChatMessage]:
@@ -353,9 +347,6 @@ ASK_SKILL = Skill[AskTurnInput, AskDecision](
 )
 
 
-# ---------------------------------------------------------------- 一回合
-
-
 class Fallback(Exception):
     """下一问还没定下来就出了问题：这一轮走降级。`retry` 是告诉模型哪里不行的一句话（只有提议没过底线时才有），
     学生还什么都没看到时，Agent 拿着它重新决定一次。"""
@@ -373,17 +364,17 @@ class PlannedAsk:
     question: str = ""
     choices: tuple[str, ...] = ()
     step: ScriptStep | None = None
-    blocks: tuple[dict, ...] = ()  # 转讲题：固定的一句和卡片
-    problem: Any = None  # 转讲题带走的题（Problem）；None 是请他拍下来
+    blocks: tuple[dict, ...] = ()
+    problem: Any = None
 
 
 NO_ASK = PlannedAsk("none")
 
 
 class _Phase(Enum):
-    WAITING = auto()  # 下一问还没定下来
-    MESSAGE = auto()  # 讲解正在一句一句下发
-    TAIL = auto()  # 讲解说完了，只剩卡片和记账用的 reason
+    WAITING = auto()
+    MESSAGE = auto()
+    TAIL = auto()
 
 
 class AskStream:
@@ -403,16 +394,16 @@ class AskStream:
         self.trace = Trace(ASK_SKILL.name, session_id=agent.id)
         self.fields: dict[str, Any] = {}
         self.phase = _Phase.WAITING
-        self.held: list[str] = []  # 定下来之前收到的讲解
+        self.held: list[str] = []
         self.ask: PlannedAsk | None = None
         self.reading: AskReading | None = None
         self.sentences: SentenceFilter | None = None
         self.text_id: str | None = None
-        self.committed = False  # 学生已经看到了模型写的话：之后不能再换成降级
-        self.read_verdict: str | None = None  # 读出的判定已经记账、发了反馈块
+        self.committed = False
+        self.read_verdict: str | None = None
         self.read_shown = ""
         self.offered = False
-        self.done = False  # 转讲题：卡片发了就不再读下去
+        self.done = False
 
     def input(self) -> AskTurnInput:
         return AskTurnInput(self.agent, self.observation, self.last)
@@ -425,7 +416,7 @@ class AskStream:
             self.input(),
             stream_strings=("message",),
             trace=self.trace,
-            settle_usage=True,  # 读完需要的字段就关流；剩下的部分后台读完，让这次调用记上用量
+            settle_usage=True,
         )
         finished = False
         async with aclosing(stream) as source:
@@ -500,8 +491,6 @@ class AskStream:
                     out += self._begin()
         return out
 
-    # ------------------------------------------------------------ 读学生的话
-
     def _read(self, value: Any) -> list[TutorEvent]:
         """模型读出的判定：只在程序判不了、他又在答一道等着的小题时才算数（只记这道小题）。"""
         self.fields["read"] = value
@@ -519,8 +508,6 @@ class AskStream:
         events = self.agent.apply_reading(self.reply, self.turn, step, verdict)
         self.read_shown = self.agent.shown(events)
         return events
-
-    # ------------------------------------------------------------ 定下来：程序底线
 
     def _begin(self, *, final: bool = False) -> list[TutorEvent]:
         if self.phase is not _Phase.WAITING or not self._ready(final=final):
@@ -540,7 +527,7 @@ class AskStream:
                 "decision has no move", "上一次的输出里没有决定：要按字段顺序写出一个 JSON 对象。"
             )
         if "ask" not in fields and not final:
-            return False  # 等 ask 写完（可以是 null）：讲解要按它的答案过防泄露
+            return False
         move = fields["move"]
         if move not in MOVES:
             raise Fallback("decision has no valid move", "move 要从给出的几种里选一个。")
@@ -553,16 +540,12 @@ class AskStream:
         self.trace.event("step", "decision_ready")
         return True
 
-    # ------------------------------------------------------------ 下发
-
     def _start(self) -> list[TutorEvent]:
         assert self.ask is not None
-        # 焦点和诊断在这一轮定下来时才记账：没过底线重新决定的那一次不能留下痕迹（诊断会重复一条）
         self.agent.set_focus(self.fields.get("focus"))
         self.agent.note_diagnosis(self.fields.get("diagnosis"))
         out = self.reply.start()
         if self.ask.kind == "handoff":
-            # 转讲题：学生看到的是程序写的固定一句和卡片；模型这一轮写的话不发，也不再读下去
             out += self.reply.blocks_of(list(self.ask.blocks))
             self.agent.hand_off(self.ask)
             self.phase = _Phase.TAIL
@@ -624,7 +607,6 @@ class AskStream:
         agent = self.agent
         agent.record_decision("model", str(self.fields.get("reason") or ""), self.partial())
         agent.fallbacks = 0
-        # AI 判断这次讲完了（wrap_up）：这一轮照常下发讲解和卡片，然后收住会话
         return agent.finish_turn(self.turn, self.reply, close=self.fields.get("move") == "wrap_up")
 
     def partial(self) -> dict | None:
@@ -641,7 +623,6 @@ class AskStream:
             "message": self.sentences.text if self.sentences else "",
             "next_step": fields.get("next_step"),
             "reason": str(fields.get("reason") or "")[:120],
-            # 守卫拦下 / 改写的句子（评测用）：多说明生成侧要改
             "guards": sorted({f"{h.guard}:{h.reason}" for h in self.sentences.hits})
             if self.sentences
             else [],

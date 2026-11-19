@@ -1,13 +1,10 @@
-// 命令行跑中枢（不需要 Electron）：压测和学生端联调用。名册是 1..N 号，加入自动确认（--auto-confirm）。
-// 用法：npx tsx scripts/hub-cli.ts --students 56 --rounds 3 --auto-confirm --link-file /tmp/link
-// 输出：一行 JOIN_LINK=…，最后一行 STATS={…}（中枢这边看到的收齐时间、抢答结果）。
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ProtocolValidator } from '../src/main/hub/protocol-validator';
 import { HubService } from '../src/main/hub/service';
-import { plainSecretBox } from '../src/main/hub/store/secure-file';
+import { plainSecretBox } from './plain-secret-box';
 
 const { values } = parseArgs({
   options: {
@@ -54,10 +51,12 @@ async function main(): Promise<void> {
     selfCheck: true,
     onChange: () => {
       if (!values['auto-confirm'] || hub === undefined) return;
-      for (const pending of hub.pendingJoins()) hub.confirmJoin(pending.pendingId, true);
+      for (const pending of hub.pendingJoins()) {
+        void hub.confirmJoin(pending.pendingId, true).catch((error: unknown) => console.error(error));
+      }
     },
   });
-  hub.setRoster({
+  await hub.setRoster({
     className: '压测班',
     students: Array.from({ length: students }, (_, i) => ({ seat: String(i + 1), name: `学生${i + 1}` })),
   });

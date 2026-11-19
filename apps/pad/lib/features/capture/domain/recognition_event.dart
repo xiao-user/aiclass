@@ -5,7 +5,6 @@ import '../../../core/error/app_exception.dart';
 import '../../../shared/domain/problem.dart';
 import 'capture_models.dart';
 
-/// 协议错误不携带学生内容。仓库负责将它转为 ServerException。
 class RecognitionProtocolException implements Exception {
   const RecognitionProtocolException(this.message);
   final String message;
@@ -42,7 +41,6 @@ sealed class RecognitionEvent {
       this is RecognitionPageImage || this is RecognitionPageImageFailed;
   Map<String, dynamic> get wire;
 
-  /// 未知事件仍返回信封，折叠器必须检查它占用的 seq。
   static RecognitionEvent parse(String name, String data) {
     try {
       final json = jsonDecode(data) as Map<String, dynamic>;
@@ -83,7 +81,6 @@ sealed class RecognitionEvent {
           final p = json['problem'] as Map<String, dynamic>;
           final problem = Problem.fromJson(p);
           final info = p['recognition'] as Map<String, dynamic>?;
-          // region 只能由 regions 一次发齐。
           if (info?['region'] != null || problem.stem.trim().isEmpty) {
             throw const RecognitionProtocolException('invalid problem');
           }
@@ -382,7 +379,6 @@ Object? _omitNulls(Object? value) {
     };
   }
   if (value is List) return [for (final item in value) _omitNulls(item)];
-  // Problem.toJson may contain nested generated models.
   if (value is ProblemOption) return _omitNulls(value.toJson());
   if (value is ProblemFigure) return _omitNulls(value.toJson());
   return value;

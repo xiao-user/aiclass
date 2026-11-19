@@ -228,7 +228,6 @@ void main() {
       ),
       throwsA(isA<RecognitionProtocolException>()),
     );
-    // 没有别的校验会拦它：只有 recognitionId 的检查能拒绝
     final other = prefix();
     expect(
       () => other.apply(

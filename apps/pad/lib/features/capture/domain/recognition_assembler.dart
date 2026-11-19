@@ -6,7 +6,6 @@ import 'recognition_event.dart';
 
 enum RecognitionStatus { reading, complete, failed }
 
-/// 不可变领域快照。wire 始终由原始事件生成，不含下载路径、滤镜或学生编辑。
 class RecognitionSnapshot {
   const RecognitionSnapshot({
     this.recognitionId,
@@ -59,7 +58,6 @@ class RecognitionSnapshot {
   }
 }
 
-/// 同步、无 I/O 的状态折叠。先验证整条事件，再原子提交新快照。
 class RecognitionAssembler {
   RecognitionSnapshot _snapshot = const RecognitionSnapshot();
   RecognitionSnapshot get snapshot => _snapshot;
@@ -67,7 +65,6 @@ class RecognitionAssembler {
 
   RecognitionSnapshot apply(RecognitionEvent event) {
     final s = _snapshot;
-    // 本地下载完成不属于 wire 终态；done 后仍允许其完成。
     if (event.local) {
       if (event is RecognitionPageImage &&
           event.recognitionId == s.recognitionId &&

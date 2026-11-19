@@ -11,9 +11,6 @@ import '../data/mistake_providers.dart';
 import '../domain/mistake_shelf.dart';
 import 'mistake_book_controller.dart';
 
-/// 全部错题的科目目录，计数随错题数据库实时更新。
-/// 书上除了题数，有到期的还多一行「N 道待复习」；第一次显示停在上次打开的科目，
-/// 没有就停在待复习最多的那一科（docs/design/mistake-bookshelf.md）。
 class MistakeSubjectsPage extends ConsumerWidget {
   const MistakeSubjectsPage({super.key});
 
@@ -31,7 +28,6 @@ class MistakeSubjectsPage extends ConsumerWidget {
             entries,
             ref.watch(clockProvider).now(),
           );
-          // 书列相对全页视觉居中，不因上方标题栏而整体偏下。
           return Padding(
             padding: const EdgeInsets.only(bottom: AppScaffold.headerHeight),
             child: AppBookShelf(
@@ -52,7 +48,6 @@ class MistakeSubjectsPage extends ConsumerWidget {
               initialIndex: initialShelfIndex(
                 order: [for (final (subject, _) in _subjects) subject],
                 summaries: summaries,
-                // 只在书列第一次显示时用到，不订阅（打开某科时它会变，不该让目录重建）
                 lastOpened: ref.read(lastOpenedSubjectProvider),
               ),
               focusHint: l10n.mistakesShelfFocusHint,
@@ -72,7 +67,6 @@ class MistakeSubjectsPage extends ConsumerWidget {
     );
   }
 
-  /// 初中九科（[Subject.ordered] 的顺序），书的颜色五种轮着用，相邻的两本不同色。
   static const _subjects = [
     (Subject.math, AppBookColor.green),
     (Subject.chinese, AppBookColor.orange),

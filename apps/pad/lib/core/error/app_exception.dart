@@ -1,17 +1,11 @@
 import 'package:dio/dio.dart';
 
-/// 应用内统一的异常类型。
-///
-/// 数据层把各种底层错误（网络、插件、解析）转换成 [AppException]，
-/// 界面层只需要处理这一种类型，并通过 `l10n.errorMessage(e)` 转成给学生看的文字。
 sealed class AppException implements Exception {
   const AppException(this.debugMessage, {this.cause});
 
-  /// 给开发者看的信息，不直接展示给学生。
   final String debugMessage;
   final Object? cause;
 
-  /// 是否值得提供「重试」。
   bool get retryable => false;
 
   @override
@@ -96,7 +90,6 @@ final class UnauthorizedException extends AppException {
   const UnauthorizedException(super.debugMessage, {super.cause});
 }
 
-/// 内容安全审核拦截（学生输入或识别内容不合适）。
 final class ContentBlockedException extends AppException {
   const ContentBlockedException(super.debugMessage, {super.cause});
 }
@@ -129,12 +122,10 @@ final class ServerException extends AppException {
   bool get retryable => (statusCode ?? 500) >= 500;
 }
 
-/// 图片里没有识别出题目。
 final class RecognitionFailedException extends AppException {
   const RecognitionFailedException(super.debugMessage, {super.cause});
 }
 
-/// 要用的内容（比如一组练习的题）暂时取不到：换一组或稍后再试。
 final class ContentUnavailableException extends AppException {
   const ContentUnavailableException(super.debugMessage, {super.cause});
 

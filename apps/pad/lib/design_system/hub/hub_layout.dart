@@ -6,13 +6,6 @@ import '../motion/pop_in.dart';
 import '../tokens.dart';
 import '../window_size.dart';
 
-/// 枢纽页的留白（docs/product/06-hub-style.md 第 3.1 节）：一处给出，壳和页面都从这里取，不自己写数字。
-///
-/// 外边距 ≥ 块间隙 ≥ 块内边距：外圈比内圈松，块才像摆在画框里（有空间感，不挤）。
-/// 横向和块间隙只看窗口宽度（compact 单列、本来就紧，各收一级）；**竖向再看窗口高度**：
-/// 窗口够高（≥ [AppSizes.hubRoomyHeight]）用宽松档，顶带到第一排块、最后一排块到坞各 32；
-/// 更矮的窗口（华为 1176 × 706、iPad mini 1133 × 744）收回一档各 24，才装得下七年级 12 章的网格。
-/// 档位由窗口高度决定，不是内容多少：留白不为了多装内容而压缩。
 @immutable
 class HubInsets {
   const HubInsets._({
@@ -22,27 +15,20 @@ class HubInsets {
     required this.bottom,
   });
 
-  /// 左右边距：舞台、顶带、页面里自己排的筛选行都用它，标题和块的左边缘对齐。
   final double horizontal;
 
-  /// 块与块之间的间隙（横竖一致，主推块与小块之间也是）。
   final double gap;
 
-  /// 顶带到第一排块的距离。
   final double top;
 
-  /// 最后一排块到坞的距离；坞到屏幕底边也留这么多（有底部安全区时取较大者）。
   final double bottom;
 
-  /// 舞台的四周边距。
   EdgeInsets get stage =>
       EdgeInsets.fromLTRB(horizontal, top, horizontal, bottom);
 
-  /// 当前窗口的留白（按窗口的宽和高取档）。
   static HubInsets of(BuildContext context) =>
       resolve(MediaQuery.sizeOf(context));
 
-  /// 纯函数版：给窗口大小，返回这个窗口的留白（方便测试）。
   static HubInsets resolve(Size window) {
     final size = WindowSizeClass.fromWidth(window.width);
     final roomy = window.height >= AppSizes.hubRoomyHeight;
@@ -63,7 +49,6 @@ class HubInsets {
   }
 }
 
-/// 马赛克排好之后每个块的位置。
 @immutable
 class HubMosaicLayout {
   const HubMosaicLayout({
@@ -73,33 +58,17 @@ class HubMosaicLayout {
     required this.scrolls,
   });
 
-  /// 主推块的位置；没有主推块是 null。
   final Rect? hero;
 
-  /// 小块的位置，顺序和传入的块一致。
   final List<Rect> cells;
 
-  /// 内容的总高度：舞台装得下时等于舞台高度；装不下时是块保持最小高度所需要的高度。
   final double height;
 
-  /// 舞台装不下，要滚动（兜底）。
   final bool scrolls;
 }
 
-/// 横屏枢纽的主次组合：集中主任务或左右概览。
 enum HubMosaicArrangement { overview, centered }
 
-/// 排马赛克（纯函数，不碰界面，方便测试）。规则见 docs/product/06-hub-style.md 第 3.3 节。
-///
-/// - 横屏（expanded 及以上）：centered 主任务居中、入口分布左右；overview 主任务在左，
-///   只有一两张副卡时主区约 2/3 宽，更多副卡或宽度不足时采用 5/12 的两区网格；
-///   块数是奇数时第一块占两格。右边放不下一整排（每格至少 [minCellWidth]）时，
-///   主推块先让出宽度（最窄 [minHeroWidth]），还不够才少放一列、多放一行
-/// - 竖屏（medium）：上边是主推块（约占 1/3 高），下边是两列的小块
-/// - compact：单列，按顺序叠放
-///
-/// 舞台高度小于"每块的最小高度 × 行数 + 间隙"时 [HubMosaicLayout.scrolls] 为真，
-/// 块保持最小高度、总高度变大。
 HubMosaicLayout layoutMosaic({
   required Size area,
   required WindowSizeClass window,
@@ -163,7 +132,6 @@ HubMosaicLayout layoutMosaic({
               : (width - gap) * (count <= 2 ? 2 / 3 : 5 / 12)
         : 0.0;
     if (hasHero && count > 0) {
-      // 右边放不下一整排小块：主推块先让出一点宽度，免得为了几 dp 多出一行、把舞台撑得滚动
       final wanted = cols * minCellWidth + gap * (cols - 1);
       final room = width - gap - wanted;
       if (room < heroWidth) {
@@ -223,7 +191,6 @@ HubMosaicLayout layoutMosaic({
     );
   }
 
-  // compact：单列
   final items = count + (hasHero ? 1 : 0);
   final needed =
       (hasHero ? minHero : 0.0) +
@@ -231,7 +198,6 @@ HubMosaicLayout layoutMosaic({
       gap * math.max(0, items - 1);
   final height = math.max(available, needed);
   final extra = height - needed;
-  // 多出来的高度，主推块拿三成，其余平分
   final heroHeight = hasHero
       ? minHero + (count == 0 ? extra : extra * 0.3)
       : 0.0;
@@ -252,8 +218,6 @@ HubMosaicLayout layoutMosaic({
   return done(hero, cells, height);
 }
 
-/// 把 [count] 个块排进 [rows] × [cols] 的格子：从左到右、从上到下；
-/// 多出来的格子让第一块吃掉（横向占几格）。
 List<Rect> _fillGrid(Rect area, int count, int rows, int cols, double gap) {
   if (count == 0 || rows == 0 || cols == 0) return const [];
   final cellWidth = (area.width - gap * (cols - 1)) / cols;
@@ -279,8 +243,6 @@ List<Rect> _fillGrid(Rect area, int count, int rows, int cols, double gap) {
   return cells;
 }
 
-/// 等大的块网格的行列数：在放得下（每块不小于 [minCellWidth] × [minCellHeight]）的方案里，
-/// 取每块的长宽比最接近 [targetAspect] 的；放不下就按宽度定列数，行数照需要（会滚动）。
 ({int rows, int cols}) chooseGrid({
   required int count,
   required Size area,
@@ -294,7 +256,6 @@ List<Rect> _fillGrid(Rect area, int count, int rows, int cols, double gap) {
   var bestScore = double.infinity;
   for (var rows = 1; rows <= count; rows++) {
     final cols = (count / rows).ceil();
-    // 最后一行不能是空的
     if ((rows - 1) * cols >= count) continue;
     final cellWidth = (area.width - gap * (cols - 1)) / cols;
     final cellHeight = (area.height - gap * (rows - 1)) / rows;
@@ -315,10 +276,6 @@ List<Rect> _fillGrid(Rect area, int count, int rows, int cols, double gap) {
   return (rows: (count / cols).ceil(), cols: cols);
 }
 
-/// 枢纽页的舞台：一个可选的主推块 + 若干小块，排成一屏装得下的马赛克。
-///
-/// 块的位置和大小由 [layoutMosaic] 算；装得下时不滚动，装不下（compact、"特大"字号）才滚动。
-/// 每个块错开入场（[StaggerIn]）。放进 `Expanded` 里用。
 class HubMosaic extends StatelessWidget {
   const HubMosaic({
     super.key,
@@ -332,16 +289,12 @@ class HubMosaic extends StatelessWidget {
   final HubMosaicArrangement arrangement;
   final double minBlockHeight;
 
-  /// 主推块（整个页面唯一的行动胶囊所在）。
   final Widget? hero;
 
-  /// 小块，最多 6 个。
   final List<Widget> blocks;
 
-  /// 独立快捷卡横排；窄窗口换行，与主舞台共用滚动兜底。
   final List<Widget> shortcuts;
 
-  /// 一屏最多放几个小块。
   static const int maxBlocks = 6;
 
   @override
@@ -422,7 +375,6 @@ class HubMosaic extends StatelessWidget {
   }
 }
 
-/// 枢纽页里等大的块网格（章节）：行列数由 [chooseGrid] 按舞台大小定。
 class HubGrid extends StatelessWidget {
   const HubGrid({
     super.key,

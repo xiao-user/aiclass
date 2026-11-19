@@ -13,7 +13,6 @@ import '../../core/storage/secure_store.dart';
 import '../../core/utils/ids.dart';
 import 'profile_repository.dart';
 
-/// Keys are capabilities, not profile IDs. All operations share one serialized store.
 class LearningScopeStore {
   LearningScopeStore(this.store);
   final SecureStore store;
@@ -87,7 +86,6 @@ class LearningMemoryAccess {
   Future<Map<String, dynamic>> headers() async {
     try {
       final key = await store.key(binding);
-      // Deletion retries never add an extra network round-trip to starting a tutor.
       unawaited(flushPending());
       return {'X-Learning-Key': key};
     } on Object catch (error) {
@@ -124,7 +122,7 @@ class LearningMemoryAccess {
         await store.acknowledged(binding, key);
       }
     } on Object {
-      // Retain deletion intent durably. New requests already use a different scope.
+      // The saved deletion intent will be retried.
     }
   }
 }

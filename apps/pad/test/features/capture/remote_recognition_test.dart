@@ -14,7 +14,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'recognition_stream_mock_test.dart' show sameResult;
 
-/// 按路径返回预设响应的网络层。
 class _FakeGateway implements HttpClientAdapter {
   _FakeGateway(this.routes);
 
@@ -61,7 +60,6 @@ ResponseBody _png() => ResponseBody.fromBytes(
   },
 );
 
-/// 网关的识题响应（ai-protocol.md §3）。
 const _response = {
   'problems': [
     {
@@ -159,7 +157,6 @@ void main() {
       ..remove('/v1/files/fig_aaaa.png')
       ..remove('/v1/files/pg_bbbb.jpg');
     final result = await repository.recognize(image, mode: CaptureMode.page);
-    // 图保留地址、没有本地文件：界面提示没加载，网关讲题时凭地址取图
     final figure = result.problems.single.problem.figures.single;
     expect(figure.url, '/v1/files/fig_aaaa.png');
     expect(figure.localPath, isNull);

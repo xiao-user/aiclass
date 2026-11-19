@@ -7,20 +7,6 @@ import '../tokens.dart';
 import 'flipping_book.dart';
 import 'spring.dart';
 
-/// 书页里的光：等 AI 的一本书，光从书页缝里升起来。
-///
-/// 和 [FlippingBook] 是同一本书（同样的翻页、入场、暂停和"减少动态效果"处理），
-/// 在书的上下各加一层光：
-/// - 书后面是一圈很淡的环境光；
-/// - 书前面是书页开口的一线亮边、从书脊升起的光雾，和几颗慢慢升起的光点。
-///
-/// 过程页的主视觉就是这本书本身，没有大星光（2026-10-19：用户反馈星光出现在
-/// 书页上方太突兀，要完全去掉；光从书里出来才是一个整体）。
-///
-/// 大小固定：宽 [size]，高 [size] × [BookGlow.aspect]（1.22：书 0.9 + 上方升起的光 0.32）。
-/// 画布透明，背景由父级决定。[playing] 为 false 时暂停；初次暂停时是完整的光，
-/// 不是暗的；"减少动态效果"时是一张静止的画（书定格、光完整、光点停在半空）。
-/// `TickerMode` 关闭时暂停，恢复时不追赶隐藏期间的时间。
 class BookGlow extends StatefulWidget {
   const BookGlow({
     super.key,
@@ -29,16 +15,12 @@ class BookGlow extends StatefulWidget {
     this.semanticsLabel,
   });
 
-  /// 画面的宽。
   final double size;
 
-  /// 是否播放。暂停时保留当前画面；初次暂停时直接显示完整的光。
   final bool playing;
 
-  /// 独立使用时的读屏文字；不传就不读（旁边通常已经有一句文字说明）。
   final String? semanticsLabel;
 
-  /// 高 / 宽：书 + 上方升起的光。
   static const double aspect = 1.22;
 
   @override
@@ -47,7 +29,6 @@ class BookGlow extends StatefulWidget {
 
 class _BookGlowState extends State<BookGlow>
     with SingleTickerProviderStateMixin {
-  /// 静止画面停在哪一刻：光已经完全升起，几颗光点停在半空。
   static const double _stillSeconds = 4.2;
 
   final _clock = _GlowClock();
@@ -97,7 +78,6 @@ class _BookGlowState extends State<BookGlow>
     if (previous == null) return;
     final dt =
         (elapsed - previous).inMicroseconds / Duration.microsecondsPerSecond;
-    // 页面被挡住、切到后台再回来时会有很大的间隔：不要让光点一下子跳很远
     _clock.advance(dt.clamp(0.0, 0.1));
   }
 
@@ -120,7 +100,6 @@ class _BookGlowState extends State<BookGlow>
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // 书页后面的环境光：只在书的上方和两侧看得见
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
@@ -139,7 +118,6 @@ class _BookGlowState extends State<BookGlow>
             bottom: 0,
             child: FlippingBook(size: w, playing: widget.playing),
           ),
-          // 书页缝里的光：画在书的上面，像从书脊和页缝里透出来
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
@@ -166,8 +144,6 @@ class _BookGlowState extends State<BookGlow>
   }
 }
 
-/// 光的时钟。和书自己的 `_BookClock` 分开：书收起 / 展开时翻页速度会变，
-/// 光不需要跟着变，只要一直往上走。
 class _GlowClock extends ChangeNotifier {
   double seconds = 0;
 
@@ -182,7 +158,6 @@ class _GlowClock extends ChangeNotifier {
   }
 }
 
-/// 书页后面的环境光。
 class _AmbientPainter extends CustomPainter {
   _AmbientPainter({
     required this.clock,
@@ -221,7 +196,6 @@ class _AmbientPainter extends CustomPainter {
       old.unit != unit || old.bookTopY != bookTopY || old.bookH != bookH;
 }
 
-/// 从书页缝里透出来的光：书页开口处最亮，向上的光雾逐渐散开，再加几颗光点。
 class _GutterPainter extends CustomPainter {
   _GutterPainter({
     required this.clock,
@@ -245,7 +219,6 @@ class _GutterPainter extends CustomPainter {
     final sourceY = bookTopY + unit * 0.27;
     final topY = unit * 0.05;
 
-    // 书页开口的一线亮边：光的源头，不让光雾看起来像悬空的一团
     final rim = Rect.fromCenter(
       center: Offset(cx, sourceY - unit * 0.005),
       width: unit * 0.50,
@@ -263,7 +236,6 @@ class _GutterPainter extends CustomPainter {
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, unit * 0.010),
     );
 
-    // 书脊处的光晕：落在封面和翻动的页片上，让光看起来是从书里出来的
     final bloom = Rect.fromCircle(
       center: Offset(cx, sourceY - unit * 0.03),
       radius: unit * 0.32,
@@ -284,7 +256,6 @@ class _GutterPainter extends CustomPainter {
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, unit * 0.05),
     );
 
-    // 外层：散开的光雾
     _plume(
       canvas,
       cx: cx,
@@ -301,7 +272,6 @@ class _GutterPainter extends CustomPainter {
         )
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, unit * 0.020),
     );
-    // 内层：靠近书脊的亮芯
     _plume(
       canvas,
       cx: cx,
@@ -319,7 +289,6 @@ class _GutterPainter extends CustomPainter {
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, unit * 0.010),
     );
 
-    // 光点：从书页间升起，越往上越淡
     for (var i = 0; i < 6; i++) {
       final period = 2.8 + (i % 3) * 0.42;
       final phase = ((t / period) + i / 6) % 1;
@@ -405,7 +374,6 @@ class _GutterPainter extends CustomPainter {
       old.unit != unit || old.bookTopY != bookTopY || old.bookH != bookH;
 }
 
-/// 光的呼吸：两个不同长度的正弦叠在一起，不会和 1.8 秒的翻页节奏一起打拍子。
 double _breathe(double t) =>
     0.84 +
     0.10 * math.sin(t * 2 * math.pi / 3.7) +
@@ -416,6 +384,5 @@ double _smooth(double t) {
   return x * x * (3 - 2 * x);
 }
 
-/// 光点上升：起落慢、中间快。
 double _easeInOut(double t) =>
     t < 0.5 ? 4 * t * t * t : 1 - math.pow(-2 * t + 2, 3).toDouble() / 2;

@@ -20,7 +20,6 @@ class LocalPracticeSessionRepository implements PracticeSessionRepository {
     try {
       return PracticeSession.fromJson(json);
     } on Object {
-      // 版本升级后读不懂的旧数据：丢掉，不让它卡住练习首页
       await clear();
       return null;
     }

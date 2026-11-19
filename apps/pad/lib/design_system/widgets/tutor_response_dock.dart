@@ -4,7 +4,6 @@ import '../app_colors.dart';
 import '../tokens.dart';
 import 'tutor_composer.dart';
 
-/// Content-sized bottom sheet; only its accessible handle resizes it.
 class AppTutorResponseDock extends StatefulWidget {
   const AppTutorResponseDock({
     super.key,

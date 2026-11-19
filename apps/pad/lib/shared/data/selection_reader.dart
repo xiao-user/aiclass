@@ -8,8 +8,6 @@ import '../../core/config/app_config.dart';
 import '../../core/error/app_exception.dart';
 import '../../core/network/api_client.dart';
 
-/// 把一张图转写成文字（只转写，不解题）：圈选问 AI 和草稿纸识别共用
-/// （`POST /v1/ask/selections/read`，docs/tech/ai-protocol.md「全局圈选」）。
 final selectionReaderProvider = Provider<SelectionReader>(
   (ref) => SelectionReader(
     ref.watch(dioProvider),

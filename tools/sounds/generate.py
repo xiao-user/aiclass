@@ -36,7 +36,6 @@ def midi_hz(note: int) -> float:
     return 440.0 * 2 ** ((note - 69) / 12)
 
 
-# 五声音阶里的音（C 大调，怎么叠都不难听）
 C5, D5, E5, G5, A5 = (midi_hz(n) for n in (72, 74, 76, 79, 81))
 C6, D6, E6, G6, A6 = (midi_hz(n) for n in (84, 86, 88, 91, 93))
 C7 = midi_hz(96)
@@ -146,7 +145,7 @@ def build() -> dict[str, list[float]]:
 
     select = sweep(560, 320, 0.09, "sine", tau=0.022, attack=0.001, gain=1.0)
     rng = random.Random(3)
-    for i in range(n_samples(0.002)):  # 木块被磕到的那一点点"咔"
+    for i in range(n_samples(0.002)):
         select[i] += rng.uniform(-0.25, 0.25) * (1 - i / n_samples(0.002))
     sounds["select"] = select
 
@@ -181,7 +180,6 @@ def build() -> dict[str, list[float]]:
     return sounds
 
 
-# 每个声音的峰值（0～1）。wrong 比 correct 轻约 3 dB，不责备；tap 和 whoosh 最轻
 PEAKS = {
     "tap": 0.30,
     "select": 0.45,

@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 相机的方向跟着界面走（capture.md「方向与画面」）。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

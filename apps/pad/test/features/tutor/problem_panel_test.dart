@@ -8,9 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 题目卡不能把对话区、输入区挤没，也不能被左下角的草稿纸按钮盖住：带配图的长题限制高度，超出的在卡片里滚动。
 void main() {
-  // 一道很长的题：几百个字 + 四个选项
   final tall = Problem(
     id: 'cmm-258',
     type: ProblemType.choice,

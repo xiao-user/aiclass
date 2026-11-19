@@ -3,8 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../app_colors.dart';
 import '../tokens.dart';
 
-/// 识题等待的静态色雾：上方青蓝、左侧淡紫，底部回到冷白。
-/// 自己不排帧，也不接收指针；书页的循环不会让这一层重新绘制。
 class ThinkingBackground extends StatelessWidget {
   const ThinkingBackground({super.key});
 

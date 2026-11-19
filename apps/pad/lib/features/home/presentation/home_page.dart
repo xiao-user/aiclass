@@ -16,12 +16,6 @@ import '../../practice/practice.dart';
 import '../../review/review.dart';
 import '../../tutor/tutor.dart';
 
-/// 首页（枢纽页，docs/product/features/home.md、06-hub-style.md 第 4.1 节）：
-/// 3 秒内知道现在该做什么，拍题一步可达，一屏装得下，不滚动。
-///
-/// 一屏只有一个"下一步"：AI 为你选好的一组练习（主推块，整页唯一的行动胶囊）；
-/// 没做完的讲题、拍题、今日复习、最近错题是小块，每块只露一条状态，点进去才是功能区。
-/// 坞上没有拍题球（2026-10-10 去掉），拍题的入口就是首页上的拍题块。
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
@@ -99,7 +93,6 @@ class _TopBar extends ConsumerWidget {
 void _track(WidgetRef ref, String action) =>
     ref.read(analyticsProvider).track('home_action', {'action': action});
 
-/// 拍题独立卡：整块进入拍照页，选图由拍照页负责。
 class _CaptureBlock extends ConsumerWidget {
   const _CaptureBlock();
 
@@ -116,7 +109,6 @@ class _CaptureBlock extends ConsumerWidget {
   );
 }
 
-/// 没做完的讲题：单行题目摘要，整卡继续。
 class _ContinueBlock extends ConsumerWidget {
   const _ContinueBlock({required this.session});
 
@@ -141,7 +133,6 @@ class _ContinueBlock extends ConsumerWidget {
   }
 }
 
-/// 今日复习：待复习几道 + 开始；没有待复习时是"今天的复习完成了"。
 class _TodayBlock extends ConsumerWidget {
   const _TodayBlock({required this.due});
 
@@ -169,7 +160,6 @@ class _TodayBlock extends ConsumerWidget {
   }
 }
 
-/// 最近的一道错题：单行题干摘要，整卡查看详情。
 class _MistakesBlock extends ConsumerWidget {
   const _MistakesBlock({required this.latest});
 

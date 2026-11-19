@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../app_colors.dart';
 import '../tokens.dart';
 
-/// 翻页书封面与构思页片共用的透光材质。调用方决定轮廓与整体透明度。
 @immutable
 class ThinkingCoverMaterial {
   const ThinkingCoverMaterial({
@@ -27,7 +26,6 @@ class ThinkingCoverMaterial {
   final Color mint;
   final Color light;
 
-  /// 在调用方裁好的轮廓内绘制，与原翻页书封面使用相同的两层渐变。
   void paint(Canvas canvas, Rect face) {
     canvas.drawRect(
       face,

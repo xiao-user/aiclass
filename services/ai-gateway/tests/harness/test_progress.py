@@ -34,7 +34,7 @@ async def test_progress_is_actual_model_tool_and_validation_without_sensitive_da
     )
     before = len(events)
     await harness_with(ScriptedModel(['{"value":"1","reason":"r"}'])).run(SOLVE, "x")
-    assert len(events) == before  # Observer is scoped to one run.
+    assert len(events) == before
 
 
 async def test_shared_journal_replays_bounded_history_and_unsubscribe_does_not_stop_other_reader():

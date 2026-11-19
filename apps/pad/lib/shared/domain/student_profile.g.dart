@@ -14,6 +14,9 @@ _StudentProfile _$StudentProfileFromJson(Map<String, dynamic> json) =>
       textbook: $enumDecode(_$TextbookEditionEnumMap, json['textbook']),
       createdAt: DateTime.parse(json['createdAt'] as String),
       className: json['className'] as String? ?? '',
+      schoolName: json['schoolName'] as String? ?? '',
+      classroomSeat: json['classroomSeat'] as String? ?? '',
+      autoJoinClassroom: json['autoJoinClassroom'] as bool? ?? false,
       avatar:
           $enumDecodeNullable(
             _$StudentAvatarEnumMap,
@@ -31,6 +34,9 @@ Map<String, dynamic> _$StudentProfileToJson(_StudentProfile instance) =>
       'textbook': _$TextbookEditionEnumMap[instance.textbook]!,
       'createdAt': instance.createdAt.toIso8601String(),
       'className': instance.className,
+      'schoolName': instance.schoolName,
+      'classroomSeat': instance.classroomSeat,
+      'autoJoinClassroom': instance.autoJoinClassroom,
       'avatar': _$StudentAvatarEnumMap[instance.avatar]!,
     };
 

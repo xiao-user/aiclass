@@ -231,7 +231,6 @@ void main() {
     container.dispose();
     expect(() => controller.attachProblemImage('ignored.jpg'), returnsNormally);
     expect(store.session.problem.imagePath, isNull);
-    // 已主动销毁，换个空容器供 tearDown。
     container = ProviderContainer();
   });
 }

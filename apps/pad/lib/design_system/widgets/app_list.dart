@@ -5,19 +5,6 @@ import '../app_colors.dart';
 import '../layout/surface_scope.dart';
 import '../tokens.dart';
 
-/// 列表里的一行：左图标、标题、右侧内容，可点击；最小高度 [AppSizes.buttonLarge]。
-///
-/// 一组行放在一个 `AppCard(padding: EdgeInsets.symmetric(vertical: AppSpacing.xs), child: Column(…))` 里，
-/// **行与行之间不画线**，靠行高（最小 56）和行内间距分开；组与组之间留 [AppSpacing.l]（03 第 2.7 节）。
-///
-/// [subtitle] 只放真实数据（数量、日期、状态）或不可恢复 / 涉及隐私的后果说明；
-/// 标题已经说清的，不要再配一行解释（03 第 4 节）。
-///
-/// 行放在已经有内边距的卡片里时用 [flush]：行自己不留左右边距，文字和卡片里其他内容对齐。
-/// 没传 [onTap] 的行只是展示，不响应点击。
-///
-/// 这里没有用 forui 的 `FItem`：它的内容布局不接受"最小高度"约束（会触发布局断言），
-/// 而行高 56 是触控尺寸的要求。点击、焦点、读屏仍然用 forui 的 `FTappable`。
 class AppListTile extends StatelessWidget {
   const AppListTile({
     super.key,
@@ -96,7 +83,6 @@ class AppListTile extends StatelessWidget {
 
     ShapeDecoration fill(Color? color) =>
         ShapeDecoration(color: color, shape: AppShapes.control);
-    // 按下时比所在层的底色深一档（卡片里是块层，嵌入层里是嵌入层）
     final pressedFill = context.theme.colors.hover(
       context.surfaceLevel.fill(context.appColors),
     );
@@ -125,7 +111,6 @@ class AppListTile extends StatelessWidget {
   }
 }
 
-/// 带开关的一行：整行可点，点哪里都切换。
 class AppSwitchTile extends StatelessWidget {
   const AppSwitchTile({
     super.key,
@@ -142,7 +127,6 @@ class AppSwitchTile extends StatelessWidget {
   final Widget title;
   final Widget? subtitle;
 
-  /// 标题前面的图标（可选）。
   final Widget? leading;
   final bool flush;
 
@@ -165,7 +149,6 @@ class AppSwitchTile extends StatelessWidget {
   }
 }
 
-/// 带复选框的一行（同意条款等）：整行可点，复选框在左边。
 class AppCheckboxTile extends StatelessWidget {
   const AppCheckboxTile({
     super.key,

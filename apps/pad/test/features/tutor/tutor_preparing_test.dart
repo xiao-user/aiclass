@@ -19,7 +19,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../design_system/design_harness.dart' show disableAnimationsFor;
 import '../../support/app_harness.dart';
 
-/// 由测试手动推送事件的讲题服务：什么时候开始回话由测试决定。
 class _ScriptedTutor implements TutorRepository {
   @override
   Stream<TutorEvent> explainProblem({
@@ -70,7 +69,6 @@ class _ScriptedTutor implements TutorRepository {
   }) async {}
 }
 
-/// 讲解前的全屏 AI 过程页（docs/product/features/tutor.md「讲解前的全屏 AI 过程页」）。
 void main() {
   const stem = Problem(
     id: 'p1',
@@ -137,7 +135,6 @@ void main() {
         ),
       );
 
-  /// 摆上 [child]，等标题逐字显示、新的一行升起这些都走完。
   Future<void> pump(
     WidgetTester tester,
     Widget child, {
@@ -153,7 +150,6 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   }
 
-  /// 换一个 [child] 但不走时间：看动画走到一半的样子。
   Future<void> swap(WidgetTester tester, Widget child) =>
       tester.pumpWidget(app(child));
 
@@ -180,7 +176,6 @@ void main() {
       expect(rich('小明有 12 个苹果，吃了 5 个，还剩几个？'), findsOneWidget);
       expect(rich('A. 五个'), findsOneWidget);
       expect(rich('B. 七个'), findsOneWidget);
-      // 只有最上面那本书（书页里的光），没有任何一行步骤，也没有大星光
       expect(find.byType(AiStatusLine), findsNothing);
       expect(find.byType(BookGlow), findsOneWidget);
       expect(find.byType(AiSparkle), findsNothing);
@@ -235,7 +230,6 @@ void main() {
         AppIcons.hint,
         AppIcons.hint,
       ]);
-      // 书 + 正在做的那一行的小星光（大星光已经去掉）
       expect(find.byType(BookGlow), findsOneWidget);
       expect(find.byType(AiSparkle), findsOneWidget);
       expect(find.byIcon(AppIcons.check), findsOneWidget);
@@ -311,7 +305,6 @@ void main() {
       );
       expect(card.left, greaterThan(book.right));
       expect(card.left, greaterThan(title.right));
-      // 步骤卡挪到右栏：在题目卡上面，和它左右对齐
       expect(steps.left, greaterThanOrEqualTo(card.left));
       expect(steps.right, lessThanOrEqualTo(card.right));
       expect(steps.bottom, lessThan(card.top));
@@ -335,7 +328,6 @@ void main() {
       final problemCard = cardOf(find.text('题目'));
       expect(stepsCard.color, problemCard.color);
       expect(stepsCard.shape, problemCard.shape);
-      // 不分上下两块：右栏和书本在同一高度范围里
       expect(card.top, lessThan(book.bottom));
       expect(card.bottom, greaterThan(book.top));
       expect(find.byType(ThinkingBackground), findsOneWidget);
@@ -344,7 +336,6 @@ void main() {
       final corner = tester.getRect(back);
       expect(corner.left, lessThan(AppSpacing.xl));
       expect(corner.top, lessThan(AppSpacing.xl));
-      // 内容都在返回按钮那一条的右边，不会和它叠在一起
       expect(book.left, greaterThan(corner.right));
       expect(title.left, greaterThan(corner.right));
     });
@@ -439,7 +430,6 @@ void main() {
     var underTaps = 0;
     setUp(() => underTaps = 0);
 
-    /// 整屏撒几个点：页面中间、四个角附近、内容上下的空白。
     const spots = [
       Offset(590, 410),
       Offset(1150, 60),
@@ -458,7 +448,6 @@ void main() {
     Widget host({required bool active, VoidCallback? onBack}) => Stack(
       fit: StackFit.expand,
       children: [
-        // 下面的"讲题页"：整屏都接点击，覆盖层有没有接住就看它收到了几次
         GestureDetector(
           key: const ValueKey('under'),
           behavior: HitTestBehavior.opaque,
@@ -481,7 +470,6 @@ void main() {
       expect(underTaps, 0, reason: '过程页盖着，点到它的空白处不能落到下面的页面上');
 
       await swap(tester, host(active: false));
-      // 淡出的第一帧：过程页还在，已经不挡点击了
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
       expect(find.byType(TutorPreparingView), findsOneWidget);
@@ -612,7 +600,6 @@ void main() {
         findsOneWidget,
       );
 
-      // 备课好了、开始讲：只有内容块到了才算（回合刚开始、还没有内容时还盖着）
       tutor.events.add(const TutorEvent.turnStarted(turnId: 't1'));
       await h.settle(6);
       expect(find.byType(TutorPreparingView), findsOneWidget);
@@ -643,7 +630,6 @@ void main() {
 
     testWidgets('同一个技能的模型调用和校验更新同一行：过程页不出现两条一样的提示', (tester) async {
       final (h, tutor, _) = await open(tester);
-      // 网关对同一个技能（备课）的占位、模型调用、输出校验用同一个 activity.id、同一句话
       for (final (operation, state) in [
         ('prepare', 'running'),
         ('model', 'running'),

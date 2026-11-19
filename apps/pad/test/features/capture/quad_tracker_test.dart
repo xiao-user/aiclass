@@ -2,13 +2,11 @@ import 'package:aiclass_pad/features/capture/domain/capture_models.dart';
 import 'package:aiclass_pad/features/capture/domain/quad_tracker.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 实时找边的结果怎么变成预览里画的框（capture.md「实时找边」）。
 void main() {
   final start = DateTime(2026, 10, 1, 9);
   DateTime ms(int milliseconds) =>
       start.add(Duration(milliseconds: milliseconds));
 
-  /// 平滑时坐标有浮点误差，按位置比较。
   Matcher isAt(Quad expected) => predicate<Quad?>(
     (actual) =>
         actual != null &&
@@ -46,12 +44,9 @@ void main() {
     tracker
       ..update(paper(0), ms(0))
       ..update(paper(0), ms(100));
-    // 手抖、找边误差（1%）：只挪一半
     final jitter = tracker.update(paper(0.01), ms(200))!;
     expect(jitter.topLeft.dx, closeTo(0.2 + 0.01 * 0.5, 1e-9));
-    // 在移动平板（离现在画的位置 5%）：直接到新位置
     expect(tracker.update(paper(0.055), ms(300)), isAt(paper(0.055)));
-    // 中间（2.25%，在 1.5% 和 3% 正中）：挪四分之三
     final between = tracker.update(paper(0.0775), ms(400))!;
     expect(between.topLeft.dx, closeTo(0.255 + 0.0225 * 0.75, 1e-9));
   });
@@ -76,7 +71,6 @@ void main() {
     expect(tracker.update(null, ms(400)), isAt(paper(0)));
     expect(tracker.update(null, ms(700)), isAt(paper(0)));
     expect(tracker.update(null, ms(701)), isNull);
-    // 消失以后重新找到，也要连续两次
     expect(tracker.update(paper(0), ms(1000)), isNull);
   });
 

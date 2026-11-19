@@ -20,7 +20,6 @@ from .openai_compatible import OpenAICompatibleModel
 log = logging.getLogger(__name__)
 
 
-# 服务商说"没钱了"的报错（智谱 429 code 1113「余额不足或无可用资源包」等）：不是偶发故障，不充值不会好
 _BILLING_MARKERS = ("余额不足", "无可用资源包", "insufficient balance", "insufficient_quota")
 _BILLING_LOG_EVERY_S = 600.0
 
@@ -102,7 +101,6 @@ NO_IMAGE_NOTE = "（这道题带有配图，但你看不到图片：不要对图
 
 
 def _sees_images(model: ChatModel) -> bool:
-    # 没有声明的模型（测试用的脚本模型等）按"能看图"处理
     return getattr(model, "accepts_images", True)
 
 
@@ -132,7 +130,7 @@ class FallbackModel:
     async def stream(self, request: ChatRequest) -> AsyncIterator[ModelChunk]:
         candidates = [m for m in self._models if self._health.usable(m.name)] or self._models
         if request.has_images:
-            candidates = sorted(candidates, key=lambda m: not _sees_images(m))  # 稳定排序
+            candidates = sorted(candidates, key=lambda m: not _sees_images(m))
         last_error: Exception | None = None
         for model in candidates:
             started = False
@@ -218,7 +216,6 @@ class ModelRouter:
         self._tiers = {tier: list(models) for tier, models in tiers.items() if models}
         self._first_chunk_s = dict(first_chunk_s or {})
         self.health = health or ModelHealth()
-        # 用量统计：create_app 会接上；没接时不统计
         self.meter = meter
 
     @classmethod
@@ -244,7 +241,6 @@ class ModelRouter:
                         provider,
                         model_name,
                         timeout_s=settings.model_timeout_s,
-                        # light 档回应学生要快，vision 档照着抄题想了也不更准：都关闭深度思考
                         thinking=tier in (Tier.reasoning, Tier.verify, Tier.solve),
                         effort=_effort(settings, tier),
                         accepts_images=tier is Tier.vision or item.lower() in specs,
@@ -266,10 +262,10 @@ class ModelRouter:
     def _models(self, tier: Tier) -> list[ChatModel]:
         models = self._tiers.get(tier)
         if not models and tier is Tier.solve:
-            models = self._tiers.get(Tier.verify)  # 没单独配出题核验的模型：用 verify 档
+            models = self._tiers.get(Tier.verify)
             tier = Tier.verify
         if not models and tier is Tier.verify:
-            models = self._tiers.get(Tier.reasoning)  # 没单独配第二意见的模型：用 reasoning 档
+            models = self._tiers.get(Tier.reasoning)
         return models or []
 
     def available(self, tier: Tier) -> bool:

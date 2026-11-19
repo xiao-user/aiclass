@@ -5,8 +5,6 @@ import '../app_tone.dart';
 import '../motion/spring.dart';
 import '../tokens.dart';
 
-/// 判分反馈：inline 跟随答案排列，默认样式从底部弹簧升起。
-/// 答对是成功语气，答错是纠正语气（珊瑚橙，不是红）；图标 + 标题 + 文字，不只靠颜色。
 class AppFeedbackBar extends StatelessWidget {
   const AppFeedbackBar({
     super.key,
@@ -23,14 +21,11 @@ class AppFeedbackBar extends StatelessWidget {
   final IconData icon;
   final String title;
 
-  /// 标题下面的内容：一句具体的话，或者标准答案和解析要点。
   final Widget? body;
 
-  /// 按钮（「继续」是主按钮，放在最后）。
   final List<Widget> actions;
   final double maxWidth;
 
-  /// 跟随答案内容排列，不额外占固定底栏或包一层结果面板。
   final bool inline;
 
   @override
@@ -160,7 +155,6 @@ class AppFeedbackBar extends StatelessWidget {
       },
     );
 
-    // 浅色反馈承接选项状态，图标与文字表达结果。
     final bar = DecoratedBox(
       decoration: ShapeDecoration(
         color: colors.container,

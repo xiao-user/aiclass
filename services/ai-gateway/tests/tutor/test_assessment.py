@@ -55,13 +55,11 @@ def test_demo_answers_against_independent_math():
         item["problem"]["id"]: TutorScript.from_json(item["tutor"]) for item in records["problems"]
     }
     discount = scripts["demo-discount"]
-    # 原题售价 80*(1+20%)，标价再除八折；变式进价150、利润20%、九折。
     assert discount.finals[0].accept.value == float(Fraction(80) * Fraction(6, 5) / Fraction(4, 5))
     assert discount.variant.step.accept.value == float(
         Fraction(150) * Fraction(6, 5) / Fraction(9, 10)
     )
     quadratic = scripts["demo-quadratic"]
-    # x²-4x+3=(x-2)²-1=(x-1)(x-3)；变式 x²-6x+5=(x-3)²-4。
     for x in (-1, 0, 1, 2, 3, 5):
         assert x * x - 4 * x + 3 == (x - 2) ** 2 - 1 == (x - 1) * (x - 3)
     vertex = next(
@@ -71,7 +69,6 @@ def test_demo_answers_against_independent_math():
     assert quadratic.finals[1].accept.value == 3
     assert quadratic.variant.step.accept.value == 5 - 3**2
     triangle = scripts["demo-right-triangle"]
-    # 同一面积的两种表示；6²+8²=10²，5²+12²=13²。
     assert 6**2 + 8**2 == 10**2 and 5**2 + 12**2 == 13**2
     assert triangle.finals[0].accept.value == float(Fraction(6 * 8, 10))
     assert (

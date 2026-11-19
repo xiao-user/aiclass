@@ -1,5 +1,3 @@
-// 性能基础件：帧耗时监视（升降档与防抖）、环境动画时钟（帧率、停止、相位）、PerfScope。
-// 规则见 docs/tech/performance.md。
 import 'dart:ui' as ui;
 
 import 'package:aiclass_pad/design_system/design_system.dart';
@@ -9,14 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 const _ok = Duration(milliseconds: 8);
 const _slow = Duration(milliseconds: 30);
 
-/// 先喂 [AppPerf.warmupFrames] 个不计的帧。
 void _warmUp(FrameBudgetMonitor monitor) {
   for (var i = 0; i < AppPerf.warmupFrames; i++) {
     monitor.record(_slow, _slow);
   }
 }
 
-/// 喂 [frames] 帧，其中每 [every] 帧里有 1 帧卡。
 void _feed(FrameBudgetMonitor monitor, int frames, {required int every}) {
   for (var i = 0; i < frames; i++) {
     final janky = every > 0 && i % every == 0;
@@ -38,7 +34,7 @@ void main() {
       var notified = 0;
       monitor.addListener(() => notified++);
       _warmUp(monitor);
-      _feed(monitor, AppPerf.windowFrames, every: 4); // 25%
+      _feed(monitor, AppPerf.windowFrames, every: 4);
       expect(monitor.tier, PerfTier.balanced);
       expect(notified, 1);
       final change = monitor.lastChange!;
@@ -46,7 +42,6 @@ void main() {
       expect(change.to, PerfTier.balanced);
       expect(change.jankyFrames, greaterThanOrEqualTo(18));
       expect(change.toString(), startsWith('perf tier full -> balanced'));
-      // 窗口重新开始：新窗口没攒满之前不会再降
       _feed(monitor, AppPerf.windowFrames - 1, every: 1);
       expect(monitor.tier, PerfTier.balanced);
       _feed(monitor, 1, every: 1);
@@ -57,7 +52,7 @@ void main() {
     test('卡顿比例不到 20% 不降档', () {
       final monitor = FrameBudgetMonitor();
       _warmUp(monitor);
-      _feed(monitor, 600, every: 7); // 约 14%
+      _feed(monitor, 600, every: 7);
       expect(monitor.tier, PerfTier.full);
     });
 
@@ -110,7 +105,6 @@ void main() {
     });
 
     test('升档的边界：1800 帧里正好 36 帧卡（2%）可以升，多一帧攒够 1800 帧时还不升', () {
-      // 每 50 帧卡 1 帧 = 36 帧；每 49 帧卡 1 帧 = 37 帧。卡顿帧均匀分散，任何 90 帧的窗口都不到 20%
       final atEdge = FrameBudgetMonitor(initial: PerfTier.balanced);
       _warmUp(atEdge);
       _feed(atEdge, AppPerf.upgradeFrames, every: 50);
@@ -125,7 +119,7 @@ void main() {
     test('卡顿 3% 的一段不够升档', () {
       final monitor = FrameBudgetMonitor(initial: PerfTier.balanced);
       _warmUp(monitor);
-      _feed(monitor, AppPerf.upgradeFrames * 2, every: 33); // 约 3%
+      _feed(monitor, AppPerf.upgradeFrames * 2, every: 33);
       expect(monitor.tier, PerfTier.balanced);
     });
 

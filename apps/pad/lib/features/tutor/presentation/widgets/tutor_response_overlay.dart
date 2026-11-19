@@ -8,7 +8,6 @@ import '../../domain/tutor_protocol.dart';
 import '../tutor_controller.dart';
 import 'tutor_choice_list.dart';
 
-/// Lives at the page root, so the existing AI action panel spans both columns.
 class TutorResponseOverlay extends ConsumerWidget {
   const TutorResponseOverlay({
     super.key,
@@ -21,7 +20,6 @@ class TutorResponseOverlay extends ConsumerWidget {
   final Widget child;
   final VoidCallback? onSend;
 
-  /// 草稿纸开着：作答面板先不出现，免得盖住学生正在写的画布，收纸后再出现。
   final bool held;
   @override
   Widget build(BuildContext context, WidgetRef ref) {

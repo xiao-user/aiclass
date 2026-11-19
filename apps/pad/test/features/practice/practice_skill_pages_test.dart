@@ -30,14 +30,11 @@ class _RecordingAnalytics implements Analytics {
   ];
 }
 
-/// 「练这个细则」从图谱的细则详情进入：详情里的三个按钮、做题页上的细则标签、小结里的一行说明。
-/// 选题的规则在 practice_skill_test.dart（模拟服务）和网关的测试里。
 void main() {
   late _RecordingAnalytics analytics;
 
   setUp(() => analytics = _RecordingAnalytics());
 
-  /// 打开默认细则图谱。
   Future<AppHarness> startOnGraph(
     WidgetTester tester, {
     Size size = const Size(1180, 820),
@@ -55,13 +52,11 @@ void main() {
     return h;
   }
 
-  /// 点一个细则，等它的详情出来。
   Future<void> openSkill(AppHarness h, String name) async {
     await h.tester.tap(find.text(name));
     await h.settle(24);
   }
 
-  /// 用模拟题库里的标准答案作答当前这一题，点「检查」。
   Future<void> answer(AppHarness h) async {
     final flow = h.container.read(practiceFlowProvider) as FlowActive;
     final entry = mockBank.firstWhere((e) => e.id == flow.planned.id);
@@ -77,7 +72,6 @@ void main() {
     await h.settle(10);
   }
 
-  /// 一直做到小结页。
   Future<void> finishSet(AppHarness h) async {
     final total = (h.container.read(practiceFlowProvider) as FlowActive).total;
     for (var i = 0; i < total; i++) {
@@ -169,7 +163,7 @@ void main() {
       final flow = active(h);
       expect(flow.session.plan.skill, 'm7a-rational.opposite-number');
       expect(flow.session.plan.skillMatched, 1);
-      expect(flow.planned.id, 'mock-rat-2'); // 主要考相反数的那一道，不是最简单的
+      expect(flow.planned.id, 'mock-rat-2');
       expect(find.text('检查'), findsOneWidget);
       expect(find.text('练：相反数'), findsOneWidget);
       expect(find.textContaining('没有专门的题'), findsNothing);
@@ -190,7 +184,7 @@ void main() {
 
     testWidgets('这个细则没有专门的题：提示一句，照样给这一章的题，不挂细则标签', (tester) async {
       final h = await startOnGraph(tester);
-      await openSkill(h, '正数与负数'); // 模拟题库里没有题标着它
+      await openSkill(h, '正数与负数');
       await tester.ensureVisible(find.text('练这个细则'));
       await h.settle(8);
       await tester.tap(find.text('练这个细则'));
@@ -219,7 +213,6 @@ void main() {
       final flow = active(h);
       expect(flow.session.plan.skill, isNull);
       expect(flow.session.plan.skillMatched, 0);
-      // 整章从易到难
       expect(flow.planned.id, isNot('mock-rat-2'));
       expect(find.text('检查'), findsOneWidget);
       expect(find.textContaining('练：'), findsNothing);
@@ -233,7 +226,7 @@ void main() {
   group('做完一组', () {
     testWidgets('小结里说这一组有几题直接练它，其余是这一章的题', (tester) async {
       final h = await startOnGraph(tester);
-      await openSkill(h, '绝对值'); // 主要考它的 1 道、解答里用到它的 1 道，这一章一共 3 道
+      await openSkill(h, '绝对值');
       await tester.ensureVisible(find.text('练这个细则'));
       await h.settle(8);
       await tester.tap(find.text('练这个细则'));
@@ -244,13 +237,11 @@ void main() {
       await finishSet(h);
       expect(find.text('掌握度变化'), findsOneWidget);
       expect(find.text('这一组 2 题直接练「绝对值」，其余是这一章的题'), findsOneWidget);
-      // 小结里不再有做题时的标签
       expect(find.text('练：绝对值'), findsNothing);
       await h.finish();
     });
 
     testWidgets('整组都标着它：小结说这一组都在练它', (tester) async {
-      // 这个题库里这一章只有两道题，都和绝对值有关
       final bank = [
         for (final e in mockBank)
           if (e.id == 'mock-rat-3' || e.id == 'mock-rat-2') e,
@@ -297,7 +288,6 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final h = await startOnGraph(tester, size: const Size(480, 900));
-      // 列表是按需构建的：滚到这个细则再点
       await tester.scrollUntilVisible(
         find.text('绝对值'),
         120,
@@ -343,7 +333,6 @@ void main() {
         tester,
         overrides: [adaptivePracticeProvider.overrideWithValue(true)],
       );
-      // 这个细则不在默认显示的那一章：直接选中它，详情面板照样出来
       h.container
           .read(graphSelectionProvider.notifier)
           .select('m7a-linear-eq.solve-basic');
@@ -368,7 +357,6 @@ void main() {
         },
       ]);
 
-      // 一直做到小结：题是一道一道接上来的
       var answered = 0;
       while (h.container.read(practiceFlowProvider) is FlowActive) {
         expect(active(h).index, answered);

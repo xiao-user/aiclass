@@ -7,8 +7,6 @@ import '../../../../shared/domain/knowledge_point.dart';
 import '../../../learning/learning.dart';
 import '../graph_labels.dart';
 
-/// 图谱的列表视图：和地图同一份数据，按年级、学期分组。窄窗口、字号放大到 130% 以上、
-/// 读屏软件下自动用它；地图上能做的事这里都能做。
 class GraphList extends StatelessWidget {
   const GraphList({
     super.key,

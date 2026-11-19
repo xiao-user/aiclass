@@ -140,7 +140,6 @@ void main() {
     const left = 1232, top = 448, cropWidth = 256, cropHeight = 128;
     final photo = img.Image(width: width, height: height)
       ..clear(img.ColorRgb8(220, 220, 220));
-    // 稀疏的细线、点、小上标，位于整页中一个很小的区域。
     for (var x = 24; x < 224; x++) {
       photo.setPixelRgb(left + x, top + 40, 150, 150, 150);
     }
@@ -176,7 +175,6 @@ void main() {
     );
     expect(cropped.width, cropWidth);
     expect(cropped.height, cropHeight);
-    // 对照从源图直接裁取、只编码一次的结果：预览 JPEG 没有混进正式链路。
     final reference = img.copyCrop(
       photo,
       x: left,
