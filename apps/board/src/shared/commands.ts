@@ -62,6 +62,7 @@ export type BoardCommand =
   | { readonly c: 'item.void'; readonly itemId: string; readonly reason: VoidReason }
   | { readonly c: 'focus.set'; readonly mode: FocusMode; readonly message: string | null }
   | { readonly c: 'timer.set'; readonly seconds: number | null; readonly label: string | null }
+  | { readonly c: 'timer.pause' | 'timer.resume' }
   | { readonly c: 'pick'; readonly fromHands: boolean }
   | { readonly c: 'buzz.open'; readonly excludeWinners: boolean }
   | { readonly c: 'buzz.cancel' }
@@ -261,6 +262,9 @@ export function parseCommand(value: unknown): BoardCommand | undefined {
         (v['label'] === null || isString(v['label'], 20))
         ? (v as BoardCommand)
         : undefined;
+    case 'timer.pause':
+    case 'timer.resume':
+      return { c: v['c'] };
     case 'pick':
       return isBool(v['fromHands']) ? (v as BoardCommand) : undefined;
     case 'buzz.open':

@@ -58,6 +58,10 @@ function cspMeta(): Plugin {
 
 const EXCALIDRAW_FONTS = resolve(import.meta.dirname, 'node_modules/@excalidraw/excalidraw/dist/prod/fonts');
 const FONTS_ROUTE = '/excalidraw-assets/fonts';
+const RENDERER_SOURCE = resolve(import.meta.dirname, 'src/renderer/src');
+const CENTRAL_ICONS_INSTALLED = existsSync(
+  resolve(import.meta.dirname, 'node_modules/@central-icons-react/round-outlined-radius-3-stroke-2/package.json'),
+);
 
 function excalidrawFonts(): Plugin {
   let outDir = '';
@@ -87,7 +91,15 @@ export default defineConfig({
   main: { plugins: [nativeScreenCapture()] },
   preload: {},
   renderer: {
-    resolve: { alias: { '@': resolve(import.meta.dirname, 'src/renderer/src') } },
+    resolve: {
+      alias: {
+        '@/design/icons': resolve(
+          RENDERER_SOURCE,
+          CENTRAL_ICONS_INSTALLED ? 'design/icons.central.mjs' : 'design/icons.ts',
+        ),
+        '@': RENDERER_SOURCE,
+      },
+    },
     plugins: [
       tailwindcss(),
       cspMeta(),

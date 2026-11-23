@@ -68,6 +68,9 @@ async function main() {
       },
     });
   let app = await launch();
+  await app.evaluate(({ nativeTheme }) => {
+    nativeTheme.themeSource = 'light';
+  });
   const observe = (page: Page) => {
     page.on('pageerror', (error) => errors.push(String(error)));
     page.on('console', (message) => {
@@ -114,16 +117,19 @@ async function main() {
     const stats = practice.getByRole('dialog', { name: '练习统计', exact: true });
     await stats.getByText('还没有下发练习', { exact: true }).waitFor();
     if (
-      !(await stats.locator('.sheet-footer').evaluate((footer) => {
+      !(await stats.locator('footer').evaluate((footer) => {
+        const style = getComputedStyle(footer);
         return (
-          getComputedStyle(footer).getPropertyValue('-webkit-app-region') === 'drag' &&
+          style.getPropertyValue('-webkit-app-region') === 'drag' &&
+          style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+          style.boxShadow === 'none' &&
           [...footer.querySelectorAll('button')].every(
             (button) => getComputedStyle(button).getPropertyValue('-webkit-app-region') === 'no-drag',
           )
         );
       }))
     )
-      throw new Error('Statistics footer does not provide a clickable blank drag surface');
+      throw new Error('Statistics footer is not a flat, clickable drag surface');
     await stats.evaluate(async (element) => {
       await Promise.all(
         element
@@ -209,7 +215,9 @@ async function main() {
       );
       await student.next('join.accepted');
     }
-    await stats.locator('.exercise-headline').filter({ hasText: '0 / 3 人全部提交' }).waitFor();
+    const completed = stats.locator('.exercise-submission-metrics [data-tone="completion"] dd');
+    await completed.filter({ hasText: /^0 人$/ }).waitFor();
+    await stats.getByText('3 人参与', { exact: true }).waitFor();
     await stats.getByRole('button', { name: '关闭', exact: true }).click();
     view = await waitView(classroom, (view) => view.lesson?.items.length === 4);
     const ids = view.lesson!.items.map((item) => item.itemId);
@@ -237,21 +245,97 @@ async function main() {
     await waitView(classroom, (view) => view.lesson!.items.reduce((sum, item) => sum + item.submitted, 0) === 5);
     await classroom.getByRole('button', { name: '答题', exact: true }).click();
     await practice.getByRole('button', { name: '练习统计', exact: true }).click();
-    await stats.locator('.exercise-headline').filter({ hasText: '1 / 3 人全部提交' }).waitFor();
+    await completed.filter({ hasText: /^1 人$/ }).waitFor();
     const before = await practice.evaluate(() => window.board.report());
     if (before?.exercises[0]?.rate !== null || before.exercises[0]?.pending !== 5 || before.exercises[0]?.missing !== 7)
       throw new Error('Open statistics expose verdicts or confuse denominator');
     const completeAlias = `学生 ${before.exercises[0].students.findIndex((student) => student.seat === '1') + 1}`;
     const wrongAlias = `学生 ${before.exercises[0].students.findIndex((student) => student.seat === '2') + 1}`;
-    await stats.getByText('另有 1 人未参与本次练习', { exact: true }).waitFor();
+    const unassigned = stats.locator('.exercise-submission-metrics [data-tone="unassigned"]');
+    await unassigned.getByText('未参与', { exact: true }).waitFor();
+    await unassigned
+      .locator('dd')
+      .filter({ hasText: /^1 人$/ })
+      .waitFor();
     if (before.exercises[0].unassigned !== 1) throw new Error('Non-participants are not separated');
     const missingSwatch = stats.getByLabel('图表图例').getByText('未提交', { exact: true }).locator('i');
-    const missingBar = stats.locator('.exercise-class-chart [fill="var(--color-missing)"]').first();
+    const missingBar = stats.locator('.exercise-class-chart :is(path, rect)[fill="var(--color-missing)"]').first();
     await missingBar.waitFor({ state: 'attached' });
     const swatchColor = await missingSwatch.evaluate((node) => getComputedStyle(node).backgroundColor);
     const barColor = await missingBar.evaluate((node) => getComputedStyle(node).fill);
-    if (swatchColor !== barColor) throw new Error('Missing submissions use different colors in the legend and chart');
+    if (swatchColor !== barColor)
+      throw new Error(`Missing submissions use different colors in the legend and chart: ${swatchColor} / ${barColor}`);
+    await practice.waitForFunction(() => document.documentElement.classList.contains('light'));
+    const visualGrouping = await stats.evaluate((dialog) => {
+      const cards = [...dialog.querySelectorAll('.exercise-kpi, .exercise-panel')];
+      const reference = getComputedStyle(cards[0]!);
+      const tiles = [...dialog.querySelectorAll('.exercise-submission-metrics > div')];
+      const icons = [...dialog.querySelectorAll('.exercise-kpi-icon')];
+      const segments = [...dialog.querySelectorAll('.exercise-submission-bar > span')];
+      const columns = ['.exercise-overview > .exercise-kpi', '.exercise-analysis-grid > .exercise-panel'].map(
+        (selector) =>
+          [...dialog.querySelectorAll(selector)].map((element) => {
+            const { left, right } = element.getBoundingClientRect();
+            return { left, right };
+          }),
+      );
+      return {
+        surfacesMatch:
+          reference.boxShadow !== 'none' &&
+          cards.every((card) => {
+            const style = getComputedStyle(card);
+            return style.backgroundColor === reference.backgroundColor && style.boxShadow === reference.boxShadow;
+          }),
+        tileColors: tiles.map((tile) => getComputedStyle(tile).backgroundColor),
+        iconColors: icons.map((icon) => getComputedStyle(icon).color),
+        valueColors: tiles.map((tile) => getComputedStyle(tile.querySelector('dd')!).color),
+        segments: segments.map((segment) => ({
+          tone: segment.getAttribute('data-tone'),
+          width: segment.getBoundingClientRect().width,
+        })),
+        overview: columns[0]!,
+        analysis: columns[1]!,
+      };
+    });
+    if (
+      !visualGrouping.surfacesMatch ||
+      new Set(visualGrouping.tileColors).size !== 4 ||
+      new Set(visualGrouping.iconColors).size !== 5 ||
+      new Set(visualGrouping.valueColors).size !== 4 ||
+      visualGrouping.segments.map(({ tone }) => tone).join(',') !== 'completion,partial,missing,unassigned' ||
+      visualGrouping.segments.some(({ width }) => Math.abs(width - visualGrouping.segments[0]!.width) > 1) ||
+      visualGrouping.overview.length !== 2 ||
+      visualGrouping.analysis.length !== 2 ||
+      !visualGrouping.overview.every(
+        ({ left, right }, index) =>
+          Math.abs(left - visualGrouping.analysis[index]!.left) < 1 &&
+          Math.abs(right - visualGrouping.analysis[index]!.right) < 1,
+      )
+    )
+      throw new Error(`Statistics grouping or column alignment is incorrect: ${JSON.stringify(visualGrouping)}`);
+    const tableInsets = await stats.getByRole('table', { name: '题目统计', exact: true }).evaluate((table) => {
+      const card = table.closest('[data-slot="card"]')!.getBoundingClientRect();
+      const title = table.closest('[data-slot="card"]')!.querySelector('[data-slot="card-title"]')!;
+      const row = table.querySelector('tbody tr')!.getBoundingClientRect();
+      return {
+        title: title.getBoundingClientRect().left - card.left,
+        rowLeft: row.left - card.left,
+        rowRight: card.right - row.right,
+      };
+    });
+    if (
+      tableInsets.title <= 0 ||
+      Math.abs(tableInsets.rowLeft - tableInsets.title) > 1 ||
+      Math.abs(tableInsets.rowRight - tableInsets.title) > 1
+    )
+      throw new Error(`Question table does not use the card's content inset: ${JSON.stringify(tableInsets)}`);
     await shot(practice, '01-live-overview');
+    await stats
+      .locator('.exercise-attention')
+      .getByRole('button', { name: /^第 2 题/ })
+      .click();
+    await stats.getByRole('heading', { name: '第 2 题', exact: true }).waitFor();
+    await stats.getByRole('button', { name: '返回列表', exact: true }).click();
     await stats.getByRole('button', { name: '查看未完成', exact: true }).click();
     await stats.getByRole('tab', { name: '未完成', exact: true }).waitFor({ state: 'visible' });
     if (await stats.getByRole('button', { name: completeAlias, exact: true }).count())
@@ -264,6 +348,38 @@ async function main() {
     await stats.getByRole('button', { name: '第 1 题', exact: true }).click();
     if (await stats.locator('.exercise-option[data-correct]').count())
       throw new Error('Question options reveal a key before reveal');
+    const footer = stats.locator('.exercise-footer');
+    await footer.getByRole('button', { name: '上一题', exact: true }).waitFor();
+    await footer.getByRole('button', { name: '下一题', exact: true }).waitFor();
+    const footerControls = await footer.evaluate((element) => {
+      const mm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mm'));
+      const buttons = [...element.querySelectorAll('[data-slot="button"]')].map((button) => ({
+        size: button.getAttribute('data-size'),
+        height: button.getBoundingClientRect().height,
+      }));
+      const tabs = element.querySelector('[data-slot="tabs-list"]');
+      return {
+        mm,
+        buttons,
+        tabs: tabs
+          ? {
+              size: tabs.getAttribute('data-size'),
+              height: tabs.getBoundingClientRect().height,
+            }
+          : null,
+      };
+    });
+    if (
+      footerControls.buttons.some(
+        (button) => button.size !== 'lg' || Math.abs(button.height - 36 * footerControls.mm) > 1,
+      ) ||
+      !footerControls.tabs ||
+      footerControls.tabs.size !== 'lg' ||
+      Math.abs(footerControls.tabs.height - 36 * footerControls.mm) > 1
+    )
+      throw new Error(`Statistics footer controls do not use the shared L size: ${JSON.stringify(footerControls)}`);
+    if (await stats.locator('.exercise-question-header').getByRole('button').count())
+      throw new Error('Question navigation remains in the detail card');
     await stats.getByRole('button', { name: '讲评第 1 题', exact: true }).click();
     await practice.getByRole('button', { name: '揭晓', exact: true }).click();
     await waitView(practice, (view) => view.lesson!.items[0]!.status === 'revealed');
@@ -351,7 +467,7 @@ async function main() {
           '.exercise-question-counts',
           '.exercise-response-row',
           '.exercise-overview',
-          '.sheet-footer',
+          'footer',
           '.exercise-original',
           '.exercise-responses',
         ].map((selector) => {
@@ -404,9 +520,9 @@ async function main() {
       referenceBounds,
     );
     await practice.waitForFunction((width) => innerWidth === width, referenceBounds.width);
-    await stats.getByRole('button', { name: '下一题', exact: true }).click();
+    await footer.getByRole('button', { name: '下一题', exact: true }).click();
     await stats.getByLabel('原题', { exact: true }).getByRole('heading', { name: '第 2 题', exact: true }).waitFor();
-    await stats.getByRole('button', { name: '上一题', exact: true }).click();
+    await footer.getByRole('button', { name: '上一题', exact: true }).click();
     await stats.getByRole('tab', { name: '答错', exact: true }).click();
     await stats.getByRole('button', { name: '返回学生', exact: true }).click();
     await stats
@@ -469,16 +585,16 @@ async function main() {
     });
     await practice.waitForFunction(() => innerWidth === 900);
     await practice.waitForFunction(() =>
-      [...document.querySelectorAll('.exercise-statistics .sheet-footer button')].every((button) => {
+      [...document.querySelectorAll('.exercise-statistics footer button')].every((button) => {
         const box = button.getBoundingClientRect();
         return box.x >= 0 && box.right <= innerWidth && box.y >= 0 && box.bottom <= innerHeight;
       }),
     );
-    const controls = await stats.locator('.sheet-footer').evaluate((footer) =>
+    const controls = await stats.locator('footer').evaluate((footer) =>
       [...footer.querySelectorAll('button')].every((button) => {
         const box = button.getBoundingClientRect();
         return (
-          (button.getAttribute('data-slot') !== 'button' || button.getAttribute('data-size') === 'default') &&
+          (button.getAttribute('data-slot') !== 'button' || button.getAttribute('data-size') === 'lg') &&
           box.x >= 0 &&
           box.right <= innerWidth &&
           box.y >= 0 &&
@@ -494,7 +610,7 @@ async function main() {
       window.setBounds({ ...window.getBounds(), width: 390, height: 740 });
     });
     await practice.waitForFunction(() => innerWidth === 390);
-    const narrowFooter = await stats.locator('.sheet-footer').evaluate((footer) =>
+    const narrowFooter = await stats.locator('footer').evaluate((footer) =>
       [...footer.querySelectorAll('button')].every((button) => {
         const box = button.getBoundingClientRect();
         return box.x >= 0 && box.right <= innerWidth && box.y >= 0 && box.bottom <= innerHeight;
@@ -510,8 +626,18 @@ async function main() {
     );
     await waitView(practice, (view) => view.lesson?.items.length === 5);
     await practice.getByRole('button', { name: '练习统计', exact: true }).click();
-    await stats.getByRole('button', { name: '第 2 次练习 · 1 题', exact: true }).waitFor();
-    await stats.getByRole('button', { name: '第 2 次练习 · 1 题', exact: true }).click();
+    const exerciseSwitch = stats
+      .locator('.exercise-footer')
+      .getByRole('button', { name: '第 2 次练习 · 1 题', exact: true });
+    await exerciseSwitch.waitFor();
+    if (
+      await stats
+        .locator('.exercise-dialog-header')
+        .getByText(/次练习/)
+        .count()
+    )
+      throw new Error('Exercise context remains in the dialog header');
+    await exerciseSwitch.click();
     await practice
       .getByRole('dialog', { name: '选择练习', exact: true })
       .getByRole('button', { name: '第 1 次 · 4 题', exact: true })

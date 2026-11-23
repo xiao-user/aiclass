@@ -30,10 +30,17 @@ export interface WindowView {
   readonly displays: readonly { readonly id: number; readonly label: string; readonly current: boolean }[];
 }
 
+export interface SystemTimerState {
+  readonly endsAt: number | null;
+  readonly label: string | null;
+  readonly durationMs?: number;
+  readonly pausedMs?: number;
+}
+
 export interface BoardView {
   readonly prepared?: import('./prepared').PreparedSet;
   readonly preparation?: import('./prepared').PreparedIndex;
-  readonly timer?: { readonly endsAt: number | null; readonly label: string | null };
+  readonly timer?: SystemTimerState;
   readonly projection?: { readonly displayId: number | null; readonly error: string | null };
   readonly window?: WindowView;
   readonly gateway: { readonly url: string } | null;

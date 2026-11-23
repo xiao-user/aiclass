@@ -158,7 +158,7 @@ class SettingsPage extends ConsumerWidget {
                   children: [
                     AppListTile(
                       title: Text(l10n.settingsVersion),
-                      trailing: Text(config.appVersion),
+                      trailing: Text(config.fullVersion),
                     ),
                     AppListTile(title: Text(l10n.settingsAgreements)),
                   ],

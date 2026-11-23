@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Field, FieldLabel, FieldGroup, FieldSet, FieldLegend } from '@/components/ui/field';
 import { Checkbox } from '@/components/ui/checkbox';
 import { MathText } from '../../design/MathText';
@@ -164,146 +165,162 @@ export function ItemEditor(props: {
   };
   return (
     <EditorSurface plain={props.plain ?? false}>
-      {draft.figureUrl !== null &&
-        (draft.figureUrl.startsWith('/files/') ? (
-          <LocalImage
-            className="shot-preview"
-            url={draft.figureUrl}
-            alt={strings.sourceScreen}
-            {...(props.figureSize === undefined ? {} : { dimensions: props.figureSize })}
-          />
-        ) : (
-          <img className="shot-preview" src={draft.figureUrl} alt={strings.sourceScreen} />
-        ))}
-
-      <div className="row wrap">
-        {props.showIndex && <strong>{strings.itemN(props.index + 1)}</strong>}
-        <Segmented
-          wrap={props.compact === true || props.plain === true}
-          label={strings.kind}
-          value={draft.kind}
-          options={(Object.keys(strings.kinds) as ItemKind[]).map((kind) => ({
-            value: kind,
-            label: strings.kinds[kind],
-          }))}
-          onChange={(kind) => onChange({ kind, choice: null, multi: [], trueFalse: null, text: '' })}
-        />
-        <span className="grow" />
-        {!props.compact && (
-          <Button variant="secondary" onClick={() => void capture()}>
-            {draft.figureUrl === null ? strings.capture : strings.recapture}
-          </Button>
+      <div className={props.compact ? 'item-editor is-compact' : 'item-editor'}>
+        {draft.figureUrl !== null && (
+          <div className="item-editor-preview">
+            {draft.figureUrl.startsWith('/files/') ? (
+              <LocalImage
+                className="shot-preview"
+                url={draft.figureUrl}
+                alt={strings.sourceScreen}
+                {...(props.figureSize === undefined ? {} : { dimensions: props.figureSize })}
+              />
+            ) : (
+              <img className="shot-preview" src={draft.figureUrl} alt={strings.sourceScreen} />
+            )}
+          </div>
         )}
-        {props.onRemove !== undefined && (
-          <Button variant="secondary" onClick={props.onRemove}>
-            {strings.removeItem}
-          </Button>
+
+        <div className="item-editor-toolbar">
+          <div className="item-editor-kind">
+            {props.showIndex && <strong>{strings.itemN(props.index + 1)}</strong>}
+            <span className="item-editor-label">{strings.kind}</span>
+            <Segmented
+              wrap
+              label={strings.kind}
+              value={draft.kind}
+              options={(Object.keys(strings.kinds) as ItemKind[]).map((kind) => ({
+                value: kind,
+                label: strings.kinds[kind],
+              }))}
+              onChange={(kind) => onChange({ kind, choice: null, multi: [], trueFalse: null, text: '' })}
+            />
+          </div>
+          <span className="grow" />
+          <div className="item-editor-tools">
+            {!props.compact && (
+              <Button variant="secondary" onClick={() => void capture()}>
+                {draft.figureUrl === null ? strings.capture : strings.recapture}
+              </Button>
+            )}
+            {props.onRemove !== undefined && (
+              <Button variant="secondary" onClick={props.onRemove}>
+                {strings.removeItem}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {!props.compact && (
+          <Field>
+            <FieldLabel htmlFor="input-itemeditor-1">{strings.stem}</FieldLabel>
+            <Textarea
+              value={draft.stem}
+              maxLength={4000}
+              rows={3}
+              onChange={(event) => onChange({ stem: event.target.value })}
+              placeholder={strings.stemPlaceholder}
+              id="input-itemeditor-1"
+            />
+          </Field>
+        )}
+
+        <div className="item-editor-settings">
+          {hasOptions && (
+            <FieldSet className="item-editor-option-count">
+              <FieldLegend variant="label">{strings.optionCount}</FieldLegend>
+              <Segmented
+                wrap
+                label={strings.optionCount}
+                value={String(draft.optionCount)}
+                options={['2', '3', '4', '5', '6'].map((n) => ({ value: n, label: n }))}
+                onChange={(n) => onChange({ optionCount: Number(n), choice: null, multi: [] })}
+              />
+            </FieldSet>
+          )}
+          {draft.kind !== 'subjective' && (
+            <FieldSet className="item-editor-answer">
+              <FieldLegend variant="label">{strings.answer}</FieldLegend>
+              <div className="item-editor-answer-row">
+                {!draft.distributionOnly && draft.kind === 'choice' && (
+                  <Segmented
+                    wrap
+                    label={strings.answer}
+                    value={draft.choice ?? ''}
+                    options={OPTION_KEYS.slice(0, draft.optionCount).map((key) => ({
+                      value: key,
+                      label: key.toUpperCase(),
+                    }))}
+                    onChange={(choice) => onChange({ choice })}
+                  />
+                )}
+                {!draft.distributionOnly && draft.kind === 'multi_choice' && (
+                  <MultiSegmented
+                    label={strings.answer}
+                    value={draft.multi}
+                    options={OPTION_KEYS.slice(0, draft.optionCount).map((key) => ({
+                      value: key,
+                      label: key.toUpperCase(),
+                    }))}
+                    onChange={(multi) => onChange({ multi })}
+                  />
+                )}
+                {!draft.distributionOnly && draft.kind === 'true_false' && (
+                  <Segmented
+                    label={strings.answer}
+                    value={draft.trueFalse === null ? '' : String(draft.trueFalse)}
+                    options={[
+                      { value: 'true', label: strings.trueLabel },
+                      { value: 'false', label: strings.falseLabel },
+                    ]}
+                    onChange={(value) => onChange({ trueFalse: value === 'true' })}
+                  />
+                )}
+                {!draft.distributionOnly && (draft.kind === 'number' || draft.kind === 'expression') && (
+                  <Input
+                    aria-label={strings.answer}
+                    value={draft.text}
+                    maxLength={200}
+                    onChange={(event) => onChange({ text: event.target.value })}
+                    placeholder={strings.answerPlaceholder}
+                    id="input-itemeditor-2"
+                  />
+                )}
+                <Field orientation="horizontal" className="w-auto">
+                  <Checkbox
+                    id="check-itemeditor-3"
+                    checked={draft.distributionOnly}
+                    onCheckedChange={(checked) => onChange({ distributionOnly: checked === true })}
+                  />
+                  <FieldLabel htmlFor="check-itemeditor-3">{strings.keyNone}</FieldLabel>
+                </Field>
+              </div>
+            </FieldSet>
+          )}
+        </div>
+
+        {!props.compact && (
+          <FieldSet className="item-editor-knowledge">
+            <FieldLegend variant="label">{strings.kp}</FieldLegend>
+            <Segmented
+              label={strings.kp}
+              value={grade}
+              options={GRADES.map((g) => ({ value: g.id, label: g.label }))}
+              onChange={setGrade}
+            />
+            <MultiSegmented
+              label={strings.kp}
+              value={draft.kp}
+              options={KNOWLEDGE_POINTS.filter((point) => point.grade === grade).map((point) => ({
+                value: point.id,
+                label: point.name,
+                disabled: !draft.kp.includes(point.id) && draft.kp.length >= 3,
+              }))}
+              onChange={(kp) => onChange({ kp })}
+            />
+          </FieldSet>
         )}
       </div>
-      {!props.compact && (
-        <Field>
-          <Input
-            aria-label={strings.stem}
-            value={draft.stem}
-            maxLength={4000}
-            onChange={(event) => onChange({ stem: event.target.value })}
-            placeholder={strings.stemPlaceholder}
-            id="input-itemeditor-1"
-          />
-        </Field>
-      )}
-      {hasOptions && (
-        <FieldSet>
-          <FieldLegend variant="label">{strings.optionCount}</FieldLegend>
-          <Segmented
-            wrap={props.compact === true || props.plain === true}
-            label={strings.optionCount}
-            value={String(draft.optionCount)}
-            options={['2', '3', '4', '5', '6'].map((n) => ({ value: n, label: n }))}
-            onChange={(n) => onChange({ optionCount: Number(n), choice: null, multi: [] })}
-          />
-        </FieldSet>
-      )}
-      {draft.kind !== 'subjective' && (
-        <div className="row wrap">
-          <span className="field-label">{strings.answer}</span>
-          {!draft.distributionOnly && draft.kind === 'choice' && (
-            <Segmented
-              wrap={props.compact === true || props.plain === true}
-              label={strings.answer}
-              value={draft.choice ?? ''}
-              options={OPTION_KEYS.slice(0, draft.optionCount).map((key) => ({
-                value: key,
-                label: key.toUpperCase(),
-              }))}
-              onChange={(choice) => onChange({ choice })}
-            />
-          )}
-          {!draft.distributionOnly && draft.kind === 'multi_choice' && (
-            <MultiSegmented
-              label={strings.answer}
-              value={draft.multi}
-              options={OPTION_KEYS.slice(0, draft.optionCount).map((key) => ({
-                value: key,
-                label: key.toUpperCase(),
-              }))}
-              onChange={(multi) => onChange({ multi })}
-            />
-          )}
-          {!draft.distributionOnly && draft.kind === 'true_false' && (
-            <Segmented
-              label={strings.answer}
-              value={draft.trueFalse === null ? '' : String(draft.trueFalse)}
-              options={[
-                { value: 'true', label: strings.trueLabel },
-                { value: 'false', label: strings.falseLabel },
-              ]}
-              onChange={(value) => onChange({ trueFalse: value === 'true' })}
-            />
-          )}
-          {!draft.distributionOnly && (draft.kind === 'number' || draft.kind === 'expression') && (
-            <Field>
-              <Input
-                aria-label={strings.answer}
-                value={draft.text}
-                maxLength={200}
-                onChange={(event) => onChange({ text: event.target.value })}
-                placeholder={strings.answerPlaceholder}
-                id="input-itemeditor-2"
-              />
-            </Field>
-          )}
-          <Field orientation="horizontal" className="w-auto">
-            <Checkbox
-              id="check-itemeditor-3"
-              checked={draft.distributionOnly}
-              onCheckedChange={(checked) => onChange({ distributionOnly: checked === true })}
-            />
-            <FieldLabel htmlFor="check-itemeditor-3">{strings.keyNone}</FieldLabel>
-          </Field>
-        </div>
-      )}
-      {!props.compact && (
-        <FieldSet>
-          <FieldLegend variant="label">{strings.kp}</FieldLegend>
-          <Segmented
-            label={strings.kp}
-            value={grade}
-            options={GRADES.map((g) => ({ value: g.id, label: g.label }))}
-            onChange={setGrade}
-          />
-          <MultiSegmented
-            label={strings.kp}
-            value={draft.kp}
-            options={KNOWLEDGE_POINTS.filter((point) => point.grade === grade).map((point) => ({
-              value: point.id,
-              label: point.name,
-              disabled: !draft.kp.includes(point.id) && draft.kp.length >= 3,
-            }))}
-            onChange={(kp) => onChange({ kp })}
-          />
-        </FieldSet>
-      )}
     </EditorSurface>
   );
 }

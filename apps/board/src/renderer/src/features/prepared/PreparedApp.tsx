@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Checkbox } from '@/components/ui/checkbox';
-import { BookOpen, FolderClosed, FolderOpen, ScanLine, SquarePen } from 'lucide-react';
+import { IconBook, IconFolder1, IconFolderOpen, IconScreenCapture, IconPencilLine } from '@/design/icons';
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ItemDraftInput } from '../../../../shared/commands';
@@ -85,7 +85,7 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
                   onClick={() => void run({ c: 'prepared.select', folderId: item.id })}
                   disabled={busy}
                 >
-                  {item.id === folder.id ? <FolderOpen aria-hidden="true" /> : <FolderClosed aria-hidden="true" />}
+                  {item.id === folder.id ? <IconFolderOpen aria-hidden="true" /> : <IconFolder1 aria-hidden="true" />}
                   <span className="prepared-folder-name" title={item.name}>
                     {item.name}
                   </span>
@@ -152,7 +152,7 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
             <Empty className="prepared-empty">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <BookOpen aria-hidden="true" />
+                  <IconBook aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyTitle>还没有题目</EmptyTitle>
               </EmptyHeader>
@@ -205,6 +205,7 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
         <div className="prepared-footer-send">
           {removed && (
             <Button
+              size="lg"
               variant="secondary"
               onClick={() => {
                 const next = [...prepared.drafts];
@@ -218,34 +219,42 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
               撤销移除
             </Button>
           )}
-          <Button variant="default" onClick={() => setSending(true)} disabled={busy || !prepared.drafts.length}>
+          <Button
+            size="lg"
+            variant="default"
+            onClick={() => setSending(true)}
+            disabled={busy || !prepared.drafts.length}
+          >
             发送题目
           </Button>
           <WindowDragHint />
         </div>
         <nav className="prepared-add-tools" aria-label="添加题目">
           <Button
+            size="lg"
             variant="secondary"
             onClick={() => setAction('bank')}
             disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}
           >
-            <BookOpen aria-hidden="true" />
+            <IconBook aria-hidden="true" />
             从题库添加
           </Button>
           <Button
+            size="lg"
             variant="secondary"
             onClick={() => void captureScreen()}
             disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}
           >
-            <ScanLine aria-hidden="true" />
+            <IconScreenCapture aria-hidden="true" />
             截图添加
           </Button>
           <Button
+            size="lg"
             variant="secondary"
             onClick={() => setEditing({ index: -1, draft: emptyDraft('live') })}
             disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}
           >
-            <SquarePen aria-hidden="true" />
+            <IconPencilLine aria-hidden="true" />
             现场添加
           </Button>
         </nav>

@@ -18,11 +18,13 @@ export function Segmented<T extends string>(props: {
   readonly onChange: (value: T) => void;
   readonly label: string;
   readonly wrap?: boolean;
+  readonly size?: 'default' | 'lg';
 }) {
   return (
     <ToggleGroup
       type="single"
       variant="outline"
+      size={props.size}
       aria-label={props.label}
       value={props.value}
       className={props.wrap ? 'wrap' : ''}
@@ -111,14 +113,17 @@ export function HoldButton({
   children,
   onReveal,
   disabled = false,
+  size = 'default',
 }: {
   readonly children: ReactNode;
   readonly onReveal: (shown: boolean) => void;
   readonly disabled?: boolean;
+  readonly size?: 'default' | 'lg';
 }) {
   return (
     <Button
       variant="secondary"
+      size={size}
       disabled={disabled}
       onPointerDown={(event) => {
         if (event.button !== 0) return;

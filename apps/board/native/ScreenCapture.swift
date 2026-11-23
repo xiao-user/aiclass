@@ -25,11 +25,13 @@ struct Region {
         self.height = height
     }
 
-    func pixels(width: Int, height: Int) -> CGRect {
-        let left = floor(x * Double(width) / 100)
-        let top = floor(y * Double(height) / 100)
-        let right = min(Double(width), ceil((x + self.width) * Double(width) / 100))
-        let bottom = min(Double(height), ceil((y + self.height) * Double(height) / 100))
+    func pixels(in contentSize: CGSize, scale: CGFloat) -> CGRect {
+        let width = (contentSize.width * scale).rounded()
+        let height = (contentSize.height * scale).rounded()
+        let left = floor(x * width / 100)
+        let top = floor(y * height / 100)
+        let right = min(width, ceil((x + self.width) * width / 100))
+        let bottom = min(height, ceil((y + self.height) * height / 100))
         return CGRect(x: left, y: top, width: right - left, height: bottom - top)
     }
 }
@@ -45,7 +47,9 @@ struct ScreenCapture {
             let args = Array(CommandLine.arguments.dropFirst())
             if args == ["--self-test"] {
                 let region = try Region(["1", "123", "25", "20", "50", "40"])
-                guard region.pixels(width: 3840, height: 2160) == CGRect(x: 960, y: 432, width: 1920, height: 864)
+                let size = CGSize(width: 1920, height: 1080)
+                guard region.pixels(in: size, scale: 1) == CGRect(x: 480, y: 216, width: 960, height: 432),
+                      region.pixels(in: size, scale: 2) == CGRect(x: 960, y: 432, width: 1920, height: 864)
                 else { throw CaptureError.message("选区映射失败") }
                 for values in [["-1", "0", "20", "20"], ["0", "nan", "20", "20"], ["95", "0", "20", "20"]] {
                     guard (try? Region(["1", "123"] + values)) == nil else { throw CaptureError.message("无效选区被接受") }
@@ -78,15 +82,11 @@ struct ScreenCapture {
         let apps = content.applications.filter { $0.processID == region.excludedPID }
         guard !apps.isEmpty else { throw CaptureError.message("无法排除截屏工具窗口，请重新截屏") }
         let filter = SCContentFilter(display: display, excludingApplications: apps, exceptingWindows: [])
-        let pixelWidth = CGDisplayPixelsWide(display.displayID)
-        let pixelHeight = CGDisplayPixelsHigh(display.displayID)
-        let rect = region.pixels(width: pixelWidth, height: pixelHeight)
-        guard rect.width >= 8, rect.height >= 8 else { throw CaptureError.message("选区太小，请重新框选") }
+        let scale = CGFloat(filter.pointPixelScale)
+        let rect = region.pixels(in: filter.contentRect.size, scale: scale)
+        guard scale > 0, rect.width >= 8, rect.height >= 8 else { throw CaptureError.message("选区太小，请重新框选") }
         let config = SCStreamConfiguration()
-        config.sourceRect = CGRect(x: rect.minX * display.frame.width / CGFloat(pixelWidth),
-                                   y: rect.minY * display.frame.height / CGFloat(pixelHeight),
-                                   width: rect.width * display.frame.width / CGFloat(pixelWidth),
-                                   height: rect.height * display.frame.height / CGFloat(pixelHeight))
+        config.sourceRect = rect.applying(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
         config.width = Int(rect.width)
         config.height = Int(rect.height)
         config.showsCursor = false

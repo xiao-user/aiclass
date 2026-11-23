@@ -1,3 +1,4 @@
+import { IconCheckmark1 } from '@/design/icons';
 import type { ItemView } from '../../../../shared/board-view';
 import { AnswerBarChart } from '../report/Charts';
 
@@ -18,7 +19,9 @@ export function Distribution({ item }: { readonly item: ItemView }) {
         <div key={row.label} className="dist-row" data-correct={row.correct === true || undefined} role="row">
           <span className="dist-label" role="cell">
             {row.label}
-            {row.correct === true && <span aria-label="答对">✓</span>}
+            {row.correct === true && (
+              <IconCheckmark1 className="dist-correct" role="img" aria-label="答对" aria-hidden={false} />
+            )}
           </span>
           <div className="dist-bar-cell" role="cell">
             <AnswerBarChart

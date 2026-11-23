@@ -2,8 +2,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+typedef _Span = ({int start, int end});
+
 const _package = 'package:aiclass_pad/';
 const _clockFile = 'lib/core/utils/clock.dart';
+const _generatedL10n = 'lib/l10n/generated/';
+const _commentRoots = ['lib', 'test', 'integration_test', 'test_driver'];
+const _allowedComments = <String, Set<String>>{};
 
 final _directive = RegExp(
   r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
@@ -17,6 +22,15 @@ final _deferredCall = RegExp(
   r'Timer|periodic|addListener|addStatusListener|listen|then|whenComplete)\(',
 );
 final _contextUse = RegExp(r'\bcontext\b');
+final _toolDirective = RegExp(
+  r'^//\s*(?:ignore(?:_for_file)?:|coverage:ignore|dart format (?:off|on)\b|@dart\s*=)',
+);
+final _identifierChar = RegExp(r'[\w$]');
+final _generatedHeader = RegExp('generated|do not edit', caseSensitive: false);
+final _licenseHeader = RegExp('copyright|license|spdx', caseSensitive: false);
+final _recoveryClause = RegExp(
+  r'\}\s*(?:on\s+[\w<>?., ]+?(?:\s+catch\s*\([^()]*\))?|catch\s*\([^()]*\))\s*\{$',
+);
 
 List<String> featureBoundaryViolations(String path, String source) {
   final own = _feature.firstMatch(path)?.group(1);
@@ -88,6 +102,118 @@ List<String> cocoaPodsTraces(String iosDir) {
   return found;
 }
 
+List<String> commentViolations(
+  String path,
+  String source, {
+  Map<String, Set<String>> allowed = _allowedComments,
+}) {
+  if (path.startsWith(_generatedL10n)) return const [];
+  final comments = _dartComments(source);
+  if (comments.isEmpty) return const [];
+  final code = _blank(source, comments);
+  final firstCode = code.length - code.trimLeft().length;
+  String textOf(_Span comment) => source.substring(comment.start, comment.end);
+  if (comments.first.start < firstCode &&
+      _generatedHeader.hasMatch(textOf(comments.first))) {
+    return const [];
+  }
+  final licensed = _licenseHeader.hasMatch(source.substring(0, firstCode));
+  final found = <String>[];
+  for (final comment in comments) {
+    final text = textOf(comment);
+    final before = code.substring(0, comment.start).trimRight();
+    final tail = before.length > 300
+        ? before.substring(before.length - 300)
+        : before;
+    if (_toolDirective.hasMatch(text) ||
+        (comment.start < firstCode && licensed) ||
+        _recoveryClause.hasMatch(tail) ||
+        (allowed[path]?.contains(text.trim()) ?? false)) {
+      continue;
+    }
+    found.add(
+      '$path:${_lineOf(source, comment.start)}  ${text.split('\n').first}  ← '
+      '注释只留给许可、构建指令和代码里看不出来的兼容或故障恢复约定：意图用命名和代码结构表达；'
+      '故障恢复说明写在 catch / on 块的第一行；看不出来的兼容约定登记进本文件的 _allowedComments',
+    );
+  }
+  return found;
+}
+
+List<_Span> _dartComments(String source) =>
+    (_CommentScanner(source)..code(0, interpolation: false)).comments;
+
+class _CommentScanner {
+  _CommentScanner(this.source);
+
+  final String source;
+  final comments = <_Span>[];
+
+  int code(int start, {required bool interpolation}) {
+    var i = start;
+    var depth = 0;
+    while (i < source.length) {
+      final char = source[i];
+      if (source.startsWith('//', i)) {
+        final newline = source.indexOf('\n', i);
+        final end = newline == -1 ? source.length : newline;
+        comments.add((start: i, end: end));
+        i = end;
+      } else if (source.startsWith('/*', i)) {
+        var end = i + 2;
+        var level = 1;
+        while (end < source.length && level > 0) {
+          if (source.startsWith('/*', end)) {
+            level++;
+            end += 2;
+          } else if (source.startsWith('*/', end)) {
+            level--;
+            end += 2;
+          } else {
+            end++;
+          }
+        }
+        comments.add((start: i, end: end));
+        i = end;
+      } else if (char == "'" || char == '"') {
+        i = string(i, raw: _rawPrefixBefore(i));
+      } else if (char == '{') {
+        depth++;
+        i++;
+      } else if (char == '}') {
+        if (interpolation && depth == 0) return i + 1;
+        depth--;
+        i++;
+      } else {
+        i++;
+      }
+    }
+    return i;
+  }
+
+  int string(int start, {required bool raw}) {
+    final quote = source[start];
+    final close = source.startsWith(quote * 3, start) ? quote * 3 : quote;
+    var i = start + close.length;
+    while (i < source.length) {
+      if (source.startsWith(close, i)) return i + close.length;
+      if (!raw && source[i] == r'\') {
+        i += 2;
+      } else if (!raw && source.startsWith(r'${', i)) {
+        i = code(i + 2, interpolation: true);
+      } else {
+        i++;
+      }
+    }
+    return i;
+  }
+
+  bool _rawPrefixBefore(int quote) =>
+      quote > 0 &&
+      source[quote - 1] == 'r' &&
+      (quote < 2 || !_identifierChar.hasMatch(source[quote - 2]));
+}
+
 String? _resolve(String from, String uri) {
   if (uri.startsWith(_package)) return 'lib/${uri.substring(_package.length)}';
   if (uri.contains(':')) return null;
@@ -122,43 +248,35 @@ int _matching(String text, int open, String opening, String closing) {
   return text.length;
 }
 
-String _stripComments(String source) {
-  final out = StringBuffer();
-  var i = 0;
-  while (i < source.length) {
-    if (source.startsWith('//', i)) {
-      while (i < source.length && source[i] != '\n') {
-        out.write(' ');
-        i++;
-      }
-    } else if (source.startsWith('/*', i)) {
-      final end = source.indexOf('*/', i + 2);
-      final stop = end == -1 ? source.length : end + 2;
-      for (; i < stop; i++) {
-        out.write(source[i] == '\n' ? '\n' : ' ');
-      }
-    } else {
-      out.write(source[i]);
-      i++;
+String _stripComments(String source) => _blank(source, _dartComments(source));
+
+String _blank(String source, List<_Span> spans) {
+  final chars = source.split('');
+  for (final span in spans) {
+    for (var i = span.start; i < span.end; i++) {
+      if (chars[i] != '\n') chars[i] = ' ';
     }
   }
-  return out.toString();
+  return chars.join();
 }
 
 int _lineOf(String text, int offset) =>
     '\n'.allMatches(text.substring(0, offset)).length + 1;
 
-Map<String, String> _libSources() => {
-  for (final entity in Directory('lib').listSync(recursive: true))
-    if (entity is File &&
-        entity.path.endsWith('.dart') &&
-        !entity.path.endsWith('.g.dart') &&
-        !entity.path.endsWith('.freezed.dart'))
-      entity.path.replaceAll(r'\', '/'): entity.readAsStringSync(),
+Map<String, String> _dartSources(List<String> roots) => {
+  for (final root in roots)
+    if (Directory(root).existsSync())
+      for (final entity in Directory(root).listSync(recursive: true))
+        if (entity is File &&
+            entity.path.endsWith('.dart') &&
+            !entity.path.endsWith('.g.dart') &&
+            !entity.path.endsWith('.freezed.dart'))
+          entity.path.replaceAll(r'\', '/'): entity.readAsStringSync(),
 };
 
 void main() {
-  final sources = _libSources();
+  final sources = _dartSources(const ['lib']);
+  final commentSources = _dartSources(_commentRoots);
 
   List<String> scan(List<String> Function(String, String) rule) => [
     for (final entry in sources.entries) ...rule(entry.key, entry.value),
@@ -167,6 +285,11 @@ void main() {
   test('扫到了源码', () {
     expect(sources.length, greaterThan(300));
     expect(sources, contains(_clockFile));
+    expect(
+      commentSources.keys.where((path) => path.startsWith('test/')).length,
+      greaterThan(100),
+    );
+    expect(commentSources, contains('test/project_rules_test.dart'));
   });
 
   test('功能之间只经公开出口引用', () {
@@ -193,6 +316,14 @@ void main() {
           '\n${found.join('\n')}\n'
           '只支持 CocoaPods 的插件会让 Flutter 补回 Podfile：换一个带 Package.swift 的插件。',
     );
+  });
+
+  test('注释只留给许可、工具指令和故障恢复说明', () {
+    final found = [
+      for (final entry in commentSources.entries)
+        ...commentViolations(entry.key, entry.value),
+    ];
+    expect(found, isEmpty, reason: '\n${found.join('\n')}');
   });
 
   group('规则抓得住反例', () {
@@ -290,6 +421,92 @@ void main() {
           '#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"',
         );
       expect(cocoaPodsTraces(dir.path), hasLength(2));
+    });
+
+    test('解释性注释报错，许可头、工具指令、生成文件、catch 块第一行和字符串里的 // 不报', () {
+      const bad = r'''
+// 讲题页的小工具
+import 'dart:io';
+
+/// 讲题页
+class X {
+  final int seconds = 1; // 秒
+  /* 块注释 */
+  void f() {
+    // 先取数据
+    g();
+  }
+}
+
+extension on X {
+  // 扩展的第一行不算故障恢复
+}
+''';
+      final found = commentViolations(tutor, bad);
+      expect(found, hasLength(6));
+      expect(found.first, startsWith('$tutor:1  // 讲题页的小工具'));
+      expect(found.first, contains('catch / on 块的第一行'));
+      const ok = r'''
+// Copyright 2026 AIClass. Licensed under MIT.
+// ignore_for_file: avoid_print
+import 'dart:io';
+
+final url = 'https://example.com/a//b';
+final pattern = r'^//\s*';
+final nested = "${'/* 不是注释 */'}";
+final multi = """
+// 字符串里的一行
+""";
+
+Future<void> f() async {
+  try {
+    await g();
+  } on SocketException {
+    // 断网时等下次同步再发。
+  } on FormatException catch (error) {
+    // 两行的
+    // 恢复说明。
+  } catch (_) {
+    // 别的错误也不打断学生。
+  }
+  // ignore: unawaited_futures
+  h();
+}
+''';
+      expect(commentViolations(tutor, ok), isEmpty);
+      expect(
+        commentViolations(
+          tutor,
+          '// GENERATED FILE. DO NOT EDIT.\n/// 生成的说明\nconst a = 1;',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('看不出来的兼容约定登记后才放行', () {
+      const source = 'final legacy = true; // 旧版网关还会发这个字段\n';
+      expect(commentViolations(tutor, source), hasLength(1));
+      expect(
+        commentViolations(
+          tutor,
+          source,
+          allowed: {
+            tutor: {'// 旧版网关还会发这个字段'},
+          },
+        ),
+        isEmpty,
+      );
+    });
+
+    test('跨行字符串和插值里的 // 不当注释，_stripComments 只去掉真注释', () {
+      const source = r'''
+final a = '//';
+final b = "x${c ? '//' : "/*"}y"; // 真注释
+final d = r'\'; // 第二个
+''';
+      expect(_dartComments(source), hasLength(2));
+      expect(_stripComments(source), contains("'//'"));
+      expect(_stripComments(source), isNot(contains('真注释')));
     });
   });
 }

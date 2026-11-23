@@ -1,11 +1,7 @@
 import { join } from 'node:path';
+import type { SystemTimerState } from '../../shared/board-view';
 import { SecureJsonFile, type SecretBox } from '../hub/store/secure-file';
 import { SerialQueue } from '../serial-queue';
-
-export interface SystemTimerState {
-  readonly endsAt: number | null;
-  readonly label: string | null;
-}
 
 export class SystemTimer {
   private readonly writes = new SerialQueue();
@@ -27,9 +23,12 @@ export class SystemTimer {
       if (
         value &&
         (value.endsAt === null || (Number.isSafeInteger(value.endsAt) && value.endsAt > 0)) &&
-        (value.label === null || typeof value.label === 'string')
+        (value.label === null || typeof value.label === 'string') &&
+        (value.durationMs === undefined || (Number.isSafeInteger(value.durationMs) && value.durationMs > 0)) &&
+        (value.pausedMs === undefined ||
+          (value.endsAt === null && Number.isSafeInteger(value.pausedMs) && value.pausedMs > 0))
       ) {
-        timer.value = value;
+        timer.value = timer.withDuration(value);
         timer.saved = true;
       }
     } catch (error) {
@@ -47,13 +46,34 @@ export class SystemTimer {
     return this.value.endsAt === null ? null : Math.max(0, this.value.endsAt - this.clock());
   }
   set(seconds: number | null, label: string | null): Promise<void> {
-    return this.adopt({ endsAt: seconds === null ? null : this.clock() + seconds * 1000, label });
+    return this.writes.run(() => {
+      if (seconds === null) return this.save({ endsAt: null, label });
+      const durationMs = Math.max(1, Math.round(seconds * 1000));
+      return this.save({ endsAt: this.clock() + durationMs, label, durationMs });
+    });
+  }
+  pause(): Promise<void> {
+    return this.writes.run(async () => {
+      const pausedMs = this.remaining();
+      if (pausedMs !== null && pausedMs > 0) await this.save({ ...this.value, endsAt: null, pausedMs });
+    });
+  }
+  resume(): Promise<void> {
+    return this.writes.run(async () => {
+      const { pausedMs, ...state } = this.value;
+      if (pausedMs !== undefined) await this.save({ ...state, endsAt: this.clock() + pausedMs });
+    });
   }
   adopt(value: SystemTimerState): Promise<void> {
-    return this.writes.run(async () => {
-      await this.file.write(value);
-      this.value = value;
-      this.saved = true;
-    });
+    return this.writes.run(() => this.save(this.withDuration(value)));
+  }
+  private withDuration(value: SystemTimerState): SystemTimerState {
+    if (value.durationMs !== undefined || value.endsAt === null) return value;
+    return { ...value, durationMs: Math.max(1, value.endsAt - this.clock()) };
+  }
+  private async save(value: SystemTimerState): Promise<void> {
+    await this.file.write(value);
+    this.value = value;
+    this.saved = true;
   }
 }

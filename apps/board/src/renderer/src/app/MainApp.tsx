@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { QrCode, UserRoundPlus } from 'lucide-react';
+import { IconQrCode, IconUserAdd } from '@/design/icons';
 
 import { lazy, Suspense, useState } from 'react';
 import type { BoardView, StudentTile } from '../../../shared/board-view';
@@ -117,25 +117,27 @@ function LessonApp({ view, surface }: { readonly view: BoardView; readonly surfa
             <div className="class-text">{stage.kind === 'buzz' ? '抢答进行中' : '准备出题'}</div>
           </div>
         )}
-        {live && <TimerBadge lesson={lesson} />}
+        {live && <TimerBadge lesson={lesson} snapshotTime={view.now} />}
       </main>
       <footer className="bottom-dock window-footer">
         {showClassroomOverview && (
           <div className="classroom-join-actions" role="group" aria-label="入班操作">
             <Button
               variant={lesson.counts.roster === 0 ? 'default' : 'secondary'}
+              size="lg"
               aria-haspopup="dialog"
               onClick={() => setSheet({ kind: 'roster' })}
             >
-              <UserRoundPlus data-icon="inline-start" aria-hidden="true" />
+              <IconUserAdd data-icon="inline-start" aria-hidden="true" />
               补充学生
             </Button>
             <Button
               variant={lesson.counts.joined < lesson.counts.roster ? 'default' : 'secondary'}
+              size="lg"
               aria-haspopup="dialog"
               onClick={() => setSheet({ kind: 'join-code' })}
             >
-              <QrCode data-icon="inline-start" aria-hidden="true" />
+              <IconQrCode data-icon="inline-start" aria-hidden="true" />
               扫码补充
             </Button>
           </div>
@@ -143,19 +145,19 @@ function LessonApp({ view, surface }: { readonly view: BoardView; readonly surfa
         <nav className="tools" aria-label="授课工具">
           {practice ? (
             <>
-              <Button variant="secondary" onClick={() => void run({ c: 'prepared.review' })}>
+              <Button size="lg" variant="secondary" onClick={() => void run({ c: 'prepared.review' })}>
                 {strings.practiceSet}
               </Button>
 
-              <Button variant="secondary" onClick={() => setSheet({ kind: 'statistics' })}>
+              <Button size="lg" variant="secondary" onClick={() => setSheet({ kind: 'statistics' })}>
                 练习统计
               </Button>
 
-              <Button variant="secondary" onClick={() => void captureScreen()}>
+              <Button size="lg" variant="secondary" onClick={() => void captureScreen()}>
                 {strings.captureAdd}
               </Button>
 
-              <Button variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'canvas' })}>
+              <Button size="lg" variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'canvas' })}>
                 画布
               </Button>
 
@@ -171,34 +173,40 @@ function LessonApp({ view, surface }: { readonly view: BoardView; readonly surfa
               )}
 
               {live && !resultItem && stage.kind === 'open' && (
-                <Button variant="default" onClick={() => void run({ c: 'items.close' })}>
+                <Button size="lg" variant="default" onClick={() => void run({ c: 'items.close' })}>
                   收卷
                 </Button>
               )}
             </>
           ) : (
             <>
-              <Button variant="secondary" onClick={() => void run({ c: 'prepared.review' })}>
+              <Button size="lg" variant="secondary" onClick={() => void run({ c: 'prepared.review' })}>
                 备课
               </Button>
 
-              <Button variant="secondary" onClick={() => setSheet({ kind: 'setup' })}>
+              <Button size="lg" variant="secondary" onClick={() => setSheet({ kind: 'setup' })}>
                 课堂设置
               </Button>
 
-              <Button variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'practice' })}>
+              <Button size="lg" variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'practice' })}>
                 答题
               </Button>
 
-              <Button variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'canvas' })}>
+              <Button size="lg" variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'canvas' })}>
                 画布
               </Button>
 
-              <Button variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'timer' })}>
+              <Button size="lg" variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'timer' })}>
                 {strings.timerTool}
               </Button>
 
-              <Button variant="secondary" aria-expanded={more} onClick={() => setMore(!more)} disabled={!live}>
+              <Button
+                size="lg"
+                variant="secondary"
+                aria-expanded={more}
+                onClick={() => setMore(!more)}
+                disabled={!live}
+              >
                 更多
               </Button>
             </>
@@ -206,19 +214,21 @@ function LessonApp({ view, surface }: { readonly view: BoardView; readonly surfa
           {more && live && (
             <div className="tools-more">
               <Button
+                size="lg"
                 variant="ghost"
                 onClick={() => void run({ c: 'buzz.open', excludeWinners: false })}
                 disabled={busy}
               >
                 {strings.buzz}
               </Button>
-              <Button variant="ghost" onClick={() => setSheet({ kind: 'pick' })}>
+              <Button size="lg" variant="ghost" onClick={() => setSheet({ kind: 'pick' })}>
                 {strings.pick}
               </Button>
-              <Button variant="ghost" onClick={() => setSheet({ kind: 'report' })}>
+              <Button size="lg" variant="ghost" onClick={() => setSheet({ kind: 'report' })}>
                 {strings.report}
               </Button>
               <Button
+                size="lg"
                 variant="ghost"
                 onClick={() =>
                   void run({

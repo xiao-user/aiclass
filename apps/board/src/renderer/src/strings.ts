@@ -52,7 +52,7 @@ export const strings = {
   keyNone: '只看分布',
   trueLabel: '对',
   falseLabel: '错',
-  kp: '知识点（可不选，不选只记活动）',
+  kp: '知识点（可选）',
   timer: '倒计时',
   noLimit: '不限',
   allowChange: '收卷前可以改答案',

@@ -46,8 +46,8 @@ export function TimerSheet({ onClose }: { readonly onClose: () => void }) {
   );
 }
 
-export function TimerBadge({ lesson }: { readonly lesson: LessonView }) {
-  const now = useNow();
+export function TimerBadge({ lesson, snapshotTime }: { readonly lesson: LessonView; readonly snapshotTime: number }) {
+  const now = useNow({ snapshotTime });
   const endsAt = lesson.timer?.endsAt ?? null;
   if (endsAt === null || now > endsAt + 5000) return null;
   return (

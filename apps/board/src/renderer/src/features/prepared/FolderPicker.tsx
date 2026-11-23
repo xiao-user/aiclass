@@ -19,7 +19,7 @@ export function FolderPicker({
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>
-        <Button variant="secondary" aria-label="保存到文件夹" disabled={disabled}>
+        <Button size="lg" variant="secondary" aria-label="保存到文件夹" disabled={disabled}>
           {current?.name ?? '备课文件夹'}
         </Button>
       </PopoverTrigger>

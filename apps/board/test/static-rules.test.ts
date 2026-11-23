@@ -14,7 +14,7 @@ function walk(dir: string): string[] {
 }
 
 const sources = walk('src')
-  .filter((file) => /\.(ts|tsx|html|css)$/.test(file))
+  .filter((file) => /\.(ts|tsx|mjs|html|css)$/.test(file))
   .map((file) => ({ file, lines: readFileSync(join(ROOT, file), 'utf8').split('\n') }));
 
 interface Rule {
@@ -192,6 +192,16 @@ const CONTENT_COLORS = [
 
 const UI_RULES: readonly Rule[] = [
   {
+    name: '页面图标统一从 design/icons 引入',
+    files: (file) =>
+      file.startsWith('src/renderer/src/') &&
+      !file.startsWith('src/renderer/src/components/ui/') &&
+      file !== 'src/renderer/src/design/icons.ts' &&
+      file !== 'src/renderer/src/design/icons.central.mjs',
+    pattern: /['"](?:lucide-react(?:\/[^'"]+)?|@central-icons-react\/[^'"]+)['"]/,
+    bad: "import { Plus } from 'lucide-react';",
+  },
+  {
     name: '页面里不自己写按钮、输入框、弹层（用组件库的）',
     files: (file) => inPages(file) && !OWN_CONTROLS.includes(file),
     pattern: /<(button|input|textarea|select|dialog)\b/,
@@ -210,6 +220,16 @@ const UI_RULES: readonly Rule[] = [
 ];
 
 describe('界面约定', () => {
+  it('授权与备用图标入口提供相同的导出', () => {
+    const exports = (file: string) => {
+      const text = readFileSync(join(ROOT, 'src/renderer/src/design', file), 'utf8');
+      return [...text.matchAll(/\b(Icon\w+)\s*(?=[,}])/g)].map(([, name]) => name).sort();
+    };
+    const fallback = exports('icons.ts');
+    expect(fallback.length).toBeGreaterThan(0);
+    expect(exports('icons.central.mjs')).toEqual(fallback);
+  });
+
   for (const rule of UI_RULES) {
     it(rule.name, () => {
       expect(rule.pattern.test(rule.bad), '规则抓不住它自己的反例').toBe(true);

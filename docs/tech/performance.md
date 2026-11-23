@@ -65,7 +65,20 @@
    - 五页左右翻页（翻到图谱页那一下）。
 4. 不放心自动降档的阈值，改 `design_system/tokens/perf.dart` 里的 `AppPerf`。
 
-## 6. 取舍和没做的
+## 6. 基线（实测）
+
+发版前用同样的方法量一遍，加一行和上一行比。「包」一列抄设置 → 关于 → 版本（构建号和提交号由 `make build-ios` / `make build-info` 带进包里）。
+
+| 日期 | 包 | iOS release 包 | 压缩后 | Dart 代码 | 资源 | Flutter 引擎 | 冷启动（到首帧） |
+|---|---|---|---|---|---|---|---|
+| 2026-11-23 | `0.1.0+122.3aa20be8-dirty` | 56.2 MB | 32.2 MB | 14.5 MB | 29.4 MB | 10.0 MB | 没量：iPad 离线 |
+
+资源里字体占 15.6 MB（霞鹜文楷 Lite 13.3 MB、毛垦糖圆 2.3 MB），插图 6.7 MB，导航图 3.2 MB，forui 带的 Inter 字体 1.7 MB。
+
+- **包体**：在 `apps/pad` 里 `flutter build ios --release --no-codesign --analyze-size $(make -s build-info)`（再加上连网关的 `--dart-define`）。量 `build/ios/iphoneos/Runner.app` 的 `du -sk`，压缩后的大小用 `ditto -c -k --keepParent Runner.app runner.zip`，接近下载量（App Store 还会加密、按机型裁剪）。各个包占多少在 `~/.flutter-devtools/ios-code-size-analysis_*.json`，`dart devtools --appSizeBase=<那个文件>` 打开。
+- **冷启动**：真机连上并解锁，`flutter run --profile --trace-startup -d <设备> $(make -s build-info)`，结束后读 `build/start_up_info.json` 的 `timeToFirstFrameRasterizedMicros`（引擎启动到第一帧画出）。杀掉 App 重跑 3 次，取中位数。首帧之后首页还要等数据，所以它只是「冷启动到首页可操作 < 2 秒」（第 1 节）的下限。profile 包会覆盖设备上装的那一版。
+
+## 7. 取舍和没做的
 
 - **节点变淡是瞬时切换，没有逐点的淡入淡出**。以前每个节点一个 `AnimatedOpacity`，285 个节点就是 285 个离屏层（每帧 285 次 `saveLayer`），而且停着不动时也在。现在变淡乘进绘制的颜色里（球的 `opacity`、名称字的透明度），停着是零层；代价是选中 / 筛选时其余节点"一下变淡"而不是 280 ms 渐变。以后想要渐变，只在局部图（不到 25 个点）上做，全目录不做。
 - 细则目录 JSON（113 KB）仍在主线程解析：约十几毫秒，一次，只发生在启动；没有换成后台 isolate（要处理测试里的假时钟）。

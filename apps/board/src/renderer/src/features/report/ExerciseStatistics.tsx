@@ -14,7 +14,8 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { IconCircleCheck, IconCircleMinus, IconHourglass, IconTarget, IconUserRemove } from '@/design/icons';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ItemView, LessonView } from '../../../../shared/board-view';
@@ -90,6 +91,10 @@ export function ExerciseStatisticsSheet({
   const selection = trail.at(-1);
   const question =
     selection?.kind === 'question' ? exercise?.questions.find((item) => item.itemId === selection.id) : undefined;
+  const questionIndex =
+    question && exercise ? exercise.questions.findIndex((entry) => entry.itemId === question.itemId) : -1;
+  const previousQuestion = exercise?.questions[questionIndex - 1];
+  const nextQuestion = exercise?.questions[questionIndex + 1];
   const hasParticipants = !!exercise?.participants;
   const hasDetails = hasParticipants || exercise?.questions.some((item) => item.status === 'voided');
   const showNames = hasParticipants && (dimension === 'students' || selection?.kind === 'question');
@@ -113,6 +118,11 @@ export function ExerciseStatisticsSheet({
     const scrollTop = body.current?.scrollTop ?? 0;
     const focusId = document.activeElement?.id ?? '';
     setTrail((trail) => [...trail, { ...selection, fromFilter: filter, scrollTop, focusId }]);
+    setFilter('all');
+  };
+  const navigateQuestion = (id: string | undefined) => {
+    if (!id) return;
+    setTrail((trail) => [...trail.slice(0, -1), { ...trail.at(-1)!, id }]);
     setFilter('all');
   };
   const back = () => {
@@ -161,10 +171,7 @@ export function ExerciseStatisticsSheet({
         aria-describedby={undefined}
       >
         <DialogHeader className="exercise-dialog-header">
-          <div>
-            <DialogTitle>练习统计</DialogTitle>
-            <p>看清提交进度、作答缺口和下一道该讲的题</p>
-          </div>
+          <DialogTitle>练习统计</DialogTitle>
         </DialogHeader>
         <Tabs
           className="exercise-statistics-tabs"
@@ -174,14 +181,14 @@ export function ExerciseStatisticsSheet({
             reset();
           }}
         >
-          <DialogFooter className="sheet-footer">
+          <footer className="bottom-dock window-footer exercise-footer">
             <nav className="exercise-browse" aria-label="统计浏览">
               {exercise &&
                 (exercises.length > 1 ? (
                   <Popover onOpenChange={setPickerOpen} open={pickerOpen}>
                     <PopoverTrigger asChild>
-                      <Button variant="secondary">
-                        第 {exercise.number} 次练习 · {exercise.questions.length} 题
+                      <Button size="lg" variant="secondary">
+                        <span>第 {exercise.number} 次练习</span> · {exercise.questions.length} 题
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent
@@ -207,19 +214,43 @@ export function ExerciseStatisticsSheet({
                     </PopoverContent>
                   </Popover>
                 ) : (
-                  <span className="muted">
+                  <span className="exercise-current">
                     第 {exercise.number} 次练习 · {exercise.questions.length} 题
                   </span>
                 ))}
-
-              <TabsList aria-label="统计维度">
+              <TabsList size="lg" aria-label="统计维度">
                 <TabsTrigger value="questions">按题目</TabsTrigger>
                 <TabsTrigger value="students">按学生</TabsTrigger>
                 <TabsTrigger value="knowledge">按知识点</TabsTrigger>
               </TabsList>
 
+              {selection?.kind === 'question' && question && exercise && (
+                <div className="exercise-question-navigation" role="group" aria-label="题目切换">
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    onClick={() => navigateQuestion(previousQuestion?.itemId)}
+                    disabled={!previousQuestion}
+                  >
+                    上一题
+                  </Button>
+                  <span>
+                    {questionIndex + 1} / {exercise.questions.length}
+                  </span>
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    onClick={() => navigateQuestion(nextQuestion?.itemId)}
+                    disabled={!nextQuestion}
+                  >
+                    下一题
+                  </Button>
+                </div>
+              )}
+
               {hasParticipants && !selection && exercise && exercise.partial + exercise.notSubmitted > 0 && (
                 <Button
+                  size="lg"
                   variant="secondary"
                   onClick={() => {
                     setDimension('students');
@@ -230,11 +261,17 @@ export function ExerciseStatisticsSheet({
                   查看未完成
                 </Button>
               )}
-              {showNames && <HoldButton onReveal={setNames}>按住显示姓名</HoldButton>}
+              {showNames && (
+                <HoldButton size="lg" onReveal={setNames}>
+                  按住显示姓名
+                </HoldButton>
+              )}
               {hasDetails && !selection && (
                 <Popover onOpenChange={setMoreOpen} open={moreOpen}>
                   <PopoverTrigger asChild>
-                    <Button variant="secondary">更多</Button>
+                    <Button size="lg" variant="secondary">
+                      更多
+                    </Button>
                   </PopoverTrigger>
                   <PopoverContent
                     className="exercise-picker dialog-surface"
@@ -275,7 +312,7 @@ export function ExerciseStatisticsSheet({
             </nav>
             <div className="exercise-actions">
               {selection && (
-                <Button variant="secondary" onClick={back}>
+                <Button size="lg" variant="secondary" onClick={back}>
                   {trail.at(-2)?.kind === 'student'
                     ? '返回学生'
                     : trail.at(-2)?.kind === 'knowledge'
@@ -283,12 +320,19 @@ export function ExerciseStatisticsSheet({
                       : '返回列表'}
                 </Button>
               )}
-              {!loading && !error && !exercise && <Button onClick={() => openTool('prepared')}>打开备课</Button>}
+              {!loading && !error && !exercise && (
+                <Button size="lg" onClick={() => openTool('prepared')}>
+                  打开备课
+                </Button>
+              )}
               {exercise && !hasDetails && !view?.lesson?.ended && (
-                <Button onClick={() => openTool('classroom')}>查看课堂</Button>
+                <Button size="lg" onClick={() => openTool('classroom')}>
+                  查看课堂
+                </Button>
               )}
               {hasParticipants && canCollect && (
                 <Button
+                  size="lg"
                   onClick={() => {
                     setCollecting(true);
                     void run({ c: 'items.close' }).finally(() => setCollecting(false));
@@ -299,12 +343,16 @@ export function ExerciseStatisticsSheet({
                   收卷
                 </Button>
               )}
-              {canReview && <Button onClick={() => onReview(question.itemId)}>讲评第 {question.position} 题</Button>}
-              <Button variant="secondary" onClick={onClose}>
+              {canReview && (
+                <Button size="lg" onClick={() => onReview(question.itemId)}>
+                  讲评第 {question.position} 题
+                </Button>
+              )}
+              <Button size="lg" variant="secondary" onClick={onClose}>
                 关闭
               </Button>
             </div>
-          </DialogFooter>
+          </footer>
           <div ref={body} className="sheet-body">
             <TabsContent key={`${dimension}:${hasDetails}`} className="exercise-tab-content" value={dimension}>
               {loading ? (
@@ -336,7 +384,7 @@ export function ExerciseStatisticsSheet({
                 </Empty>
               ) : (
                 <>
-                  <ExerciseOverview exercise={exercise} />
+                  <ExerciseOverview exercise={exercise} compact={!!selection} />
 
                   {selection?.kind === 'question' && question ? (
                     <QuestionDetail
@@ -346,10 +394,6 @@ export function ExerciseStatisticsSheet({
                       names={names}
                       filter={filter}
                       setFilter={setFilter}
-                      onNavigate={(id) => {
-                        setTrail((trail) => [...trail.slice(0, -1), { ...trail.at(-1)!, id }]);
-                        setFilter('all');
-                      }}
                     />
                   ) : selection?.kind === 'student' ? (
                     <StudentDetail
@@ -359,7 +403,7 @@ export function ExerciseStatisticsSheet({
                       onQuestion={(id) => select({ kind: 'question', id })}
                     />
                   ) : selection?.kind === 'knowledge' ? (
-                    <Card className="exercise-panel exercise-data-panel">
+                    <Card className="exercise-panel">
                       <CardHeader>
                         <div>
                           <CardDescription>知识点下的逐题表现</CardDescription>
@@ -381,7 +425,7 @@ export function ExerciseStatisticsSheet({
                   ) : dimension === 'students' ? (
                     <>
                       <StudentInsights exercise={exercise} />
-                      <Card className="exercise-panel exercise-data-panel">
+                      <Card className="exercise-panel">
                         <CardHeader>
                           <div>
                             <CardDescription>按需筛选未完成、错题或未参与学生</CardDescription>
@@ -408,12 +452,9 @@ export function ExerciseStatisticsSheet({
                   ) : (
                     <>
                       <QuestionInsights exercise={exercise} onSelect={(id) => select({ kind: 'question', id })} />
-                      <Card className="exercise-panel exercise-data-panel">
+                      <Card className="exercise-panel">
                         <CardHeader>
-                          <div>
-                            <CardDescription>按正确率、未提交和作答人数比较</CardDescription>
-                            <CardTitle>题目明细</CardTitle>
-                          </div>
+                          <CardTitle>题目明细</CardTitle>
                         </CardHeader>
                         <CardContent>
                           <QuestionList
@@ -435,113 +476,111 @@ export function ExerciseStatisticsSheet({
   );
 }
 
-function ExerciseOverview({ exercise }: { readonly exercise: ExerciseStatistics }) {
+function ExerciseOverview({ exercise, compact }: { readonly exercise: ExerciseStatistics; readonly compact: boolean }) {
   const active = exercise.questions.filter((question) => question.status !== 'voided');
   const open = active.some((question) => question.status === 'open');
   const judged = exercise.right + exercise.wrong;
-  const completionRate = exercise.participants ? (exercise.complete / exercise.participants) * 100 : 0;
-  const partialRate = exercise.participants ? (exercise.partial / exercise.participants) * 100 : 0;
-  const missingRate = exercise.participants ? (exercise.notSubmitted / exercise.participants) * 100 : 0;
+  const submissions = [
+    { label: '全部提交', count: exercise.complete, tone: 'completion', icon: IconCircleCheck },
+    { label: '部分提交', count: exercise.partial, tone: 'partial', icon: IconHourglass },
+    { label: '未提交', count: exercise.notSubmitted, tone: 'missing', icon: IconCircleMinus },
+    { label: '未参与', count: exercise.unassigned, tone: 'unassigned', icon: IconUserRemove },
+  ];
   return (
-    <section className="exercise-overview" role="region" aria-label="本次练习统计">
-      <Card className="exercise-kpi exercise-kpi-primary">
+    <section className="exercise-overview" aria-label="本次练习统计">
+      <Card className="exercise-kpi">
         <CardHeader>
-          <div>
-            <CardDescription>完成进度</CardDescription>
-            <CardTitle>全部提交</CardTitle>
-          </div>
-          <Badge variant={open ? 'default' : 'secondary'}>
-            {!active.length ? '已作废' : open ? '作答中' : '已收卷'}
-          </Badge>
-        </CardHeader>
-        <CardContent>
-          <div className="exercise-completion" aria-label="本次练习完成情况">
-            <strong className="exercise-headline">
-              {exercise.complete}
-              <span> / {exercise.participants} 人全部提交</span>
+          <CardTitle>{compact ? '全部提交' : '提交进度'}</CardTitle>
+          {compact ? (
+            <strong className="exercise-compact-count">
+              {exercise.complete} / {exercise.participants} 人
             </strong>
-            {active.length > 0 && <Progress value={completionRate} aria-label="全部提交进度" />}
-            <div className="exercise-completion-counts">
-              <span>
-                <strong>{exercise.partial}</strong> 部分提交
-              </span>
-              <span>
-                <strong>{exercise.notSubmitted}</strong> 未提交
-              </span>
-              {exercise.unassigned > 0 && (
-                <span>
-                  <strong>{exercise.unassigned}</strong> 未参与
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="exercise-kpi-meta">
-            <span className="exercise-session-label">第 {exercise.number} 次练习</span>
-            <span>
-              {exercise.questions.length} 题 · {exercise.participants} 人参与
-            </span>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="exercise-kpi exercise-kpi-secondary">
-        <CardHeader>
-          <div>
-            <CardDescription>还差几题</CardDescription>
-            <CardTitle>部分提交</CardTitle>
-          </div>
-          <Badge variant="warning">{percent(partialRate / 100)}</Badge>
-        </CardHeader>
-        <CardContent>
-          <strong className="exercise-kpi-number">{exercise.partial}</strong>
-          <Progress value={partialRate} aria-label="部分提交占比" />
-          <span className="exercise-kpi-foot">已开始作答，仍需完成整套练习</span>
-        </CardContent>
-      </Card>
-
-      <Card className="exercise-kpi exercise-kpi-secondary">
-        <CardHeader>
-          <div>
-            <CardDescription>尚未进入作答</CardDescription>
-            <CardTitle>未提交</CardTitle>
-          </div>
-          <Badge variant="secondary">{percent(missingRate / 100)}</Badge>
-        </CardHeader>
-        <CardContent>
-          <strong className="exercise-kpi-number">{exercise.notSubmitted}</strong>
-          <Progress value={missingRate} aria-label="未提交占比" />
-          <span className="exercise-kpi-foot">
-            {exercise.unassigned > 0 ? `另有 ${exercise.unassigned} 人未参与本次练习` : '全部学生均已参与'}
-          </span>
-        </CardContent>
-      </Card>
-
-      <Card className="exercise-kpi exercise-kpi-accuracy">
-        <CardHeader>
-          <div>
-            <CardDescription>只看已判定作答</CardDescription>
-            <CardTitle>正确率</CardTitle>
-          </div>
-          {judged > 0 && <Badge variant="success">已判定 {judged} 份</Badge>}
-        </CardHeader>
-        <CardContent className="exercise-judgement">
-          {judged > 0 ? (
-            <>
-              <AccuracyChart right={exercise.right} wrong={exercise.wrong} />
-              <div className="exercise-judgement-copy">
-                <span className="exercise-state-right">答对 {exercise.right}</span>
-                <span className="exercise-state-wrong">答错 {exercise.wrong}</span>
-                {!open && exercise.pending > 0 && <span>未判定 {exercise.pending} 份</span>}
-                {exercise.late > 0 && <span>迟交未计入 {exercise.late} 份</span>}
-              </div>
-            </>
           ) : (
-            <div className="exercise-judgement-copy">
-              <strong>{open ? `已收到 ${exercise.submitted} 份作答` : '尚无已判定结果'}</strong>
-              <span>{open ? '收卷揭晓后生成正确率' : '未判定、迟交和作废不进入分母'}</span>
+            <div className="exercise-summary-meta">
+              <span>{exercise.participants} 人参与</span>
+              <Badge variant={open ? 'default' : 'secondary'}>
+                {!active.length ? '已作废' : open ? '作答中' : '已收卷'}
+              </Badge>
             </div>
           )}
-        </CardContent>
+        </CardHeader>
+        {!compact && (
+          <CardContent className="exercise-submission-summary">
+            <dl className="exercise-submission-metrics">
+              {submissions.map(({ label, count, tone, icon: Icon }) => (
+                <div key={tone} data-tone={tone}>
+                  <dt>
+                    <Icon className="exercise-kpi-icon" aria-hidden="true" />
+                    {label}
+                  </dt>
+                  <dd>
+                    {count}
+                    <span> 人</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {active.length > 0 && (
+              <div className="exercise-submission-bar" aria-hidden="true">
+                {submissions
+                  .filter(({ count }) => count > 0)
+                  .map(({ tone, count }) => (
+                    <span key={tone} data-tone={tone} style={{ flexGrow: count }} />
+                  ))}
+              </div>
+            )}
+          </CardContent>
+        )}
+      </Card>
+
+      <Card className="exercise-kpi exercise-kpi-accuracy" data-tone="accuracy">
+        <CardHeader>
+          <CardTitle>
+            {!compact && <IconTarget className="exercise-kpi-icon" aria-hidden="true" />}
+            正确率
+          </CardTitle>
+          {compact ? (
+            <strong className="exercise-compact-count">{percent(exercise.rate)}</strong>
+          ) : judged > 0 ? (
+            <span className="exercise-summary-meta">已判定 {judged} 份</span>
+          ) : null}
+        </CardHeader>
+        {!compact && (
+          <CardContent className="exercise-judgement">
+            {judged > 0 ? (
+              <>
+                <AccuracyChart right={exercise.right} wrong={exercise.wrong} />
+                <dl className="exercise-judgement-counts">
+                  <div>
+                    <dt>答对</dt>
+                    <dd className="exercise-state-right">{exercise.right}</dd>
+                  </div>
+                  <div>
+                    <dt>答错</dt>
+                    <dd className="exercise-state-wrong">{exercise.wrong}</dd>
+                  </div>
+                  {!open && exercise.pending > 0 && (
+                    <div>
+                      <dt>未判定</dt>
+                      <dd>{exercise.pending}</dd>
+                    </div>
+                  )}
+                  {exercise.late > 0 && (
+                    <div>
+                      <dt>迟交未计入</dt>
+                      <dd>{exercise.late}</dd>
+                    </div>
+                  )}
+                </dl>
+              </>
+            ) : (
+              <div className="exercise-judgement-copy">
+                <strong>{open ? `已收到 ${exercise.submitted} 份作答` : '尚无已判定结果'}</strong>
+                {open && <span>收卷揭晓后显示正确率</span>}
+              </div>
+            )}
+          </CardContent>
+        )}
       </Card>
     </section>
   );
@@ -574,12 +613,9 @@ function QuestionInsights({
     .slice(0, 3);
   return (
     <div className="exercise-analysis-grid">
-      <Card className="exercise-panel exercise-analysis exercise-analysis-wide">
+      <Card className="exercise-panel exercise-analysis">
         <CardHeader>
-          <div>
-            <CardDescription>按参与学生拆分每一题的作答状态</CardDescription>
-            <CardTitle>每题作答构成</CardTitle>
-          </div>
+          <CardTitle>每题作答构成</CardTitle>
           <ClassDistributionLegend />
         </CardHeader>
         <CardContent>
@@ -593,10 +629,7 @@ function QuestionInsights({
 
       <Card className="exercise-panel exercise-analysis exercise-attention">
         <CardHeader>
-          <div>
-            <CardDescription>按正确率和未提交情况排列</CardDescription>
-            <CardTitle>优先关注</CardTitle>
-          </div>
+          <CardTitle>优先关注</CardTitle>
         </CardHeader>
         <CardContent>
           {attention.length ? (
@@ -609,7 +642,7 @@ function QuestionInsights({
                   onClick={() => onSelect(question.itemId)}
                 >
                   <span className="exercise-attention-position">第 {question.position} 题</span>
-                  <strong>{questionState(question)}</strong>
+                  <Badge variant={question.rate !== null ? 'warning' : 'secondary'}>{questionState(question)}</Badge>
                   <span>
                     {question.submitted}/{question.expected} 已交 · {question.missing} 未交
                   </span>
@@ -866,7 +899,6 @@ function QuestionDetail({
   names,
   filter,
   setFilter,
-  onNavigate,
 }: {
   readonly exercise: ExerciseStatistics;
   readonly question: ExerciseQuestion;
@@ -874,7 +906,6 @@ function QuestionDetail({
   readonly names: boolean;
   readonly filter: Filter;
   readonly setFilter: (value: Filter) => void;
-  readonly onNavigate: (id: string) => void;
 }) {
   const item = lesson?.items.find((item) => item.itemId === question.itemId);
   const responses = exercise.students.map((student, index) => ({
@@ -896,9 +927,6 @@ function QuestionDetail({
       if (response.state === 'wrong') entry.wrong++;
       frequencies.set(response.answer, entry);
     }
-  const index = exercise.questions.findIndex((entry) => entry.itemId === question.itemId);
-  const previous = exercise.questions[index - 1];
-  const next = exercise.questions[index + 1];
   return (
     <div className="exercise-detail" aria-label="题目详情">
       <Card className="exercise-panel exercise-original" role="region" aria-label="原题">
@@ -909,17 +937,6 @@ function QuestionDetail({
           <span className="muted">
             {strings.kinds[question.kind]} · {questionState(question)}
           </span>
-          <div className="row exercise-question-navigation">
-            <Button variant="secondary" onClick={() => previous && onNavigate(previous.itemId)} disabled={!previous}>
-              上一题
-            </Button>
-            <span>
-              {index + 1} / {exercise.questions.length}
-            </span>
-            <Button variant="secondary" onClick={() => next && onNavigate(next.itemId)} disabled={!next}>
-              下一题
-            </Button>
-          </div>
         </div>
         {question.stem && (
           <div className="exercise-question-stem">
@@ -1080,7 +1097,7 @@ function StudentDetail({
   if (!student) return null;
   return (
     <section aria-label="学生详情">
-      <Card className="exercise-panel exercise-data-panel">
+      <Card className="exercise-panel">
         <CardHeader>
           <div>
             <CardDescription>逐题查看提交状态与可公开答案</CardDescription>
@@ -1176,7 +1193,7 @@ function KnowledgeSummary({
           />
         </CardContent>
       </Card>
-      <Card className="exercise-panel exercise-data-panel">
+      <Card className="exercise-panel">
         <CardHeader>
           <div>
             <CardDescription>点开知识点查看对应题目</CardDescription>

@@ -301,7 +301,7 @@ async function main() {
         inner: parseFloat(getComputedStyle(confirm).borderBottomRightRadius),
         gap: box.bottom - button.bottom,
         height: button.height,
-        referenceHeight: document.querySelector('.prepared-add-tools button')!.getBoundingClientRect().height,
+        referenceHeight: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing')) * 8,
         libraryDefault: [...dialog.querySelectorAll('.dialog-actions button')].every(
           (button) => button.getAttribute('data-size') === 'default',
         ),

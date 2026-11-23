@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { UsersRound } from 'lucide-react';
+import { IconPeople2 } from '@/design/icons';
 
 import type { LessonView, StudentTile } from '../../../../shared/board-view';
 import { run, toast } from '../../api';
@@ -18,68 +18,64 @@ export function JoinPanel({
   readonly onOpenStudent: (student: StudentTile) => void;
 }) {
   const { joined, roster, online } = lesson.counts;
+  const pendingCount = lesson.pending.length;
   return (
     <div className="classroom-overview">
-      <section className="classroom-attendance" aria-labelledby="attendance-heading">
-        <div className="attendance-progress">
+      <div className="classroom-admission">
+        <section className="classroom-attendance" aria-labelledby="attendance-heading">
           <h2 id="attendance-heading">学生入班</h2>
           <div className="attendance-count">
             <strong>{joined}</strong>
             <span>{roster > 0 ? `/ ${roster} 人已加入` : '人已加入'}</span>
           </div>
           {roster > 0 && <Progress value={(Math.min(joined, roster) / roster) * 100} aria-label="加入进度" />}
-        </div>
-        <div className="attendance-status">
-          <div>
-            <span className="attendance-dot" data-online={online > 0 || undefined} aria-hidden="true" />
-            <strong>{online}</strong>
-            <span className="attendance-label">在线</span>
+          <div className="attendance-status">
+            <div data-status={online > 0 ? 'online' : undefined}>
+              <strong>{online}</strong>
+              <span>在线</span>
+            </div>
+            <div data-status={pendingCount > 0 ? 'pending' : undefined}>
+              <strong>{pendingCount}</strong>
+              <span>待确认</span>
+            </div>
           </div>
-          <div>
-            <strong>{lesson.pending.length}</strong>
-            <span className="attendance-label">待确认</span>
-          </div>
-        </div>
-      </section>
-      {lesson.pending.length > 0 && (
-        <section className="classroom-requests" aria-labelledby="join-requests-heading">
-          <h2 id="join-requests-heading">待确认入班</h2>
-          <ul>
-            {lesson.pending.map((pending) => (
-              <li key={pending.pendingId} className="row wrap">
-                <span className="grow">
-                  {pending.seat} {pending.name ?? ''}{' '}
-                  {pending.rebind && <Badge variant="warning">{strings.rebind}</Badge>}
-                </span>
-                <Button
-                  variant="secondary"
-                  onClick={() => void run({ c: 'join.confirm', pendingId: pending.pendingId, accept: false })}
-                >
-                  {strings.decline}
-                </Button>
-                <Button
-                  variant="default"
-                  onClick={() => void run({ c: 'join.confirm', pendingId: pending.pendingId, accept: true })}
-                >
-                  {strings.confirm}
-                </Button>
-              </li>
-            ))}
-          </ul>
         </section>
-      )}
+        {pendingCount > 0 && (
+          <section className="classroom-requests" aria-labelledby="join-requests-heading">
+            <h2 id="join-requests-heading">待确认入班</h2>
+            <ul>
+              {lesson.pending.map((pending) => (
+                <li key={pending.pendingId} className="row wrap">
+                  <span className="grow">
+                    {pending.seat} {pending.name ?? ''}{' '}
+                    {pending.rebind && <Badge variant="warning">{strings.rebind}</Badge>}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    onClick={() => void run({ c: 'join.confirm', pendingId: pending.pendingId, accept: false })}
+                  >
+                    {strings.decline}
+                  </Button>
+                  <Button
+                    variant="default"
+                    onClick={() => void run({ c: 'join.confirm', pendingId: pending.pendingId, accept: true })}
+                  >
+                    {strings.confirm}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
       <section className="classroom-seats" aria-labelledby="classroom-seats-heading">
-        <div className="section-heading">
-          <h2 id="classroom-seats-heading">全班座位</h2>
-          {lesson.students.length > 0 && <span className="muted">{lesson.students.length} 个座位</span>}
-        </div>
+        <h2 id="classroom-seats-heading">全班座位</h2>
         {lesson.students.length > 0 ? (
           <StudentGrid students={lesson.students} onPick={onOpenStudent} />
         ) : (
           <div className="classroom-empty">
-            <UsersRound aria-hidden="true" />
+            <IconPeople2 aria-hidden="true" />
             <p>还没有学生名单</p>
-            <span>在底部补充学生，或让学生扫码加入。</span>
           </div>
         )}
       </section>

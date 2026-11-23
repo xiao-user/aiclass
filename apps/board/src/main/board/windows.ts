@@ -195,6 +195,8 @@ export class BoardWindows {
       const toolbarEntry = this.entries.get('toolbar');
       const display = this.display(popup ? toolbarEntry : this.entries.get(this.focused));
       const toolbar = kind === 'toolbar';
+      // ScreenCaptureKit can grow non-resizable windows on first capture (Electron #55908).
+      const macToolbar = toolbar && (this.setup.platform ?? process.platform) === 'darwin';
       const capture = kind === 'capture';
       const editor = kind === 'capture-editor';
       const floating = toolbar || popup || capture || editor;
@@ -224,7 +226,7 @@ export class BoardWindows {
             ...bounds,
             title: TITLES[kind],
             frame: false,
-            resizable: !floating,
+            resizable: !floating || macToolbar,
             minWidth: Math.min(toolbar ? 1 : floating ? 160 : 380, bounds.width),
             minHeight: Math.min(toolbar ? 1 : floating ? 64 : 360, bounds.height),
             show: false,
@@ -255,6 +257,7 @@ export class BoardWindows {
       const created = entry;
       this.entries.set(kind, created);
       if (toolbar) this.toolbarBase = bounds;
+      if (macToolbar) window.on('will-resize', (event) => event.preventDefault());
       if (floating) window.setVisibleOnAllWorkspaces(true);
       if (popup) {
         window.on('blur', () => this.expandToolbar(false));

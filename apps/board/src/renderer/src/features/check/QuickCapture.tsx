@@ -146,6 +146,7 @@ export function QuickCapture({
               <div className="capture-launch-settings" inert={busy}>
                 <Segmented
                   label="作答限时"
+                  size="lg"
                   value={timer}
                   onChange={setTimer}
                   options={['0', '30', '60', '120', '300'].map((value) => ({
@@ -162,10 +163,10 @@ export function QuickCapture({
                   <FieldLabel htmlFor="check-quickcapture-1">允许改答</FieldLabel>
                 </Field>
               </div>
-              <Button variant="secondary" onClick={() => setSettingsOpen(false)} disabled={busy}>
+              <Button size="lg" variant="secondary" onClick={() => setSettingsOpen(false)} disabled={busy}>
                 返回框选
               </Button>
-              <Button onClick={() => void launch()} disabled={busy}>
+              <Button size="lg" onClick={() => void launch()} disabled={busy}>
                 {busy ? '正在发布…' : '确认开始'}
               </Button>
             </>
@@ -185,15 +186,19 @@ export function QuickCapture({
               <span className="quick-capture-hint muted">
                 {atLimit ? `当前文件夹已满（${MAX_PREPARED_ITEMS} 题）` : '拖动框选题目'}
               </span>
-              <Button variant="secondary" onClick={finish}>
+              <Button size="lg" variant="secondary" onClick={finish}>
                 {quick && count > 0 ? '退出截题' : '取消截题'}
               </Button>
               {quick && count > 0 && (
-                <Button variant="secondary" onClick={() => void run({ c: 'prepared.review' })}>
+                <Button size="lg" variant="secondary" onClick={() => void run({ c: 'prepared.review' })}>
                   查看备课（{count}）
                 </Button>
               )}
-              {showStart && <Button onClick={openSettings}>开始练习（{count}）</Button>}
+              {showStart && (
+                <Button size="lg" onClick={openSettings}>
+                  开始练习（{count}）
+                </Button>
+              )}
             </>
           )}
         </footer>

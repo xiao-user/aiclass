@@ -25,7 +25,6 @@
   --primary-foreground: white;
   --primary-hover: var(--indigo-10);
   --primary-text: var(--indigo-11);
-  --primary-panel-end: var(--indigo-12);
   --secondary: var(--gray-3);
   --secondary-foreground: var(--foreground);
   --muted: var(--gray-3);
@@ -67,7 +66,6 @@
   --background: var(--gray-1);
   --popover: var(--gray-2);
   --primary-hover: color-mix(in oklab, var(--indigo-9), var(--indigo-10));
-  --primary-panel-end: var(--indigo-3);
   --ring: var(--indigo-11);
   --success: var(--green-11);
   --warning: var(--amber-11);

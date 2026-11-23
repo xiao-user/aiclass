@@ -12,4 +12,4 @@
 
 用命名和代码结构说明意图。注释留给许可、构建指令和无法从代码看出的兼容或故障恢复约定。
 
-规则写成检查，不写进文档：学生端 `apps/pad/test/design_system/design_rules_test.dart` 和 `apps/pad/test/project_rules_test.dart`，大屏端 `apps/board/test/static-rules.test.ts` 和 `apps/board/eslint.config.mjs`，网关 `services/ai-gateway/pyproject.toml` 的 ruff 和 `services/ai-gateway/tests/test_import_rules.py`。被纠正过的写法补一条检查，带一个会报错的反例。
+规则写成检查，不写进文档：学生端 `apps/pad/test/design_system/design_rules_test.dart` 和 `apps/pad/test/project_rules_test.dart`，大屏端 `apps/board/test/static-rules.test.ts` 和 `apps/board/eslint.config.mjs`，网关 `services/ai-gateway/pyproject.toml` 的 ruff 和 `services/ai-gateway/tests/test_project_rules.py`。被纠正过的写法补一条检查，带一个会报错的反例。

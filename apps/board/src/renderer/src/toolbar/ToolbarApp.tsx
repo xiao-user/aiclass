@@ -11,7 +11,7 @@ export function ToolbarApp() {
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [tools, setTools] = useState(loadToolOrder);
-  const now = useNow(500);
+  const now = useNow({ intervalMs: 500, snapshotTime: view?.now ?? 0 });
   const folded = view?.window?.toolbar.folded ?? false;
   const projectionError = view?.projection?.error;
   useEffect(() => {
@@ -20,8 +20,10 @@ export function ToolbarApp() {
   if (view === null) return null;
   const lesson = view.lesson;
   const live = lesson !== null && !lesson.ended;
-  const endsAt = view.timer?.endsAt ?? null;
-  const remaining = endsAt !== null ? formatSeconds(endsAt - now) : null;
+  const pausedMs = view.timer?.pausedMs;
+  const remainingMs = pausedMs ?? (view.timer?.endsAt ?? now) - now;
+  const timerDetail =
+    remainingMs > 0 ? `${pausedMs === undefined ? '' : '暂停 · '}${formatSeconds(remainingMs)}` : null;
   const task = toolbarTask(view);
   const perform = async (operation: () => Promise<void>) => {
     if (pending.current) return;
@@ -47,7 +49,7 @@ export function ToolbarApp() {
       if (task.collect && !(await run({ c: 'items.close' }))) return;
       await run({ c: 'window.open', kind: task.target });
     });
-  const foldedStatus = task?.collect ? task.detail : (remaining ?? (live && lesson.projecting ? '整屏投送中' : null));
+  const foldedStatus = task?.collect ? task.detail : (timerDetail ?? (live && lesson.projecting ? '整屏投送中' : null));
   const visibleTools = tools.filter((tool) => tool.id !== 'task' || task !== null);
   const buttons: ToolbarButton[] = visibleTools.map((tool) => {
     const common = {
@@ -108,7 +110,7 @@ export function ToolbarApp() {
           ...common,
           active: active ?? false,
           visible: state?.visible ?? false,
-          detail: kind === 'timer' ? remaining : null,
+          detail: kind === 'timer' ? timerDetail : null,
           description: state?.visible
             ? active
               ? '再次点击收起当前窗口'

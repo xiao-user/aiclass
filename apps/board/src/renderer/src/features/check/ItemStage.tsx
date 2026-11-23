@@ -222,6 +222,7 @@ export function ResultActions({ item, onDone }: { readonly item: ItemView; reado
       {revealed ? (
         <>
           <Button
+            size="lg"
             variant="secondary"
             onClick={() => void execute({ c: 'item.void', itemId: item.itemId, reason: 'wrong_key' })}
             disabled={busy}
@@ -229,13 +230,14 @@ export function ResultActions({ item, onDone }: { readonly item: ItemView; reado
             {strings.voidItem}
           </Button>
 
-          <Button variant="default" onClick={onDone} disabled={busy}>
+          <Button size="lg" variant="default" onClick={onDone} disabled={busy}>
             {strings.next}
           </Button>
         </>
       ) : (
         <>
           <Button
+            size="lg"
             variant="secondary"
             onClick={() => void execute({ c: 'item.void', itemId: item.itemId, reason: 'wrong_item' })}
             disabled={busy}
@@ -244,6 +246,7 @@ export function ResultActions({ item, onDone }: { readonly item: ItemView; reado
           </Button>
 
           <Button
+            size="lg"
             variant="default"
             onClick={() =>
               void execute({

@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldGroup } from '@/components/ui/field';
 import { Popover, PopoverTrigger, PopoverContent, PopoverTitle } from '@/components/ui/popover';
-import { Plus } from 'lucide-react';
+import { IconPlusMedium } from '@/design/icons';
 
 import { useState } from 'react';
 
@@ -31,7 +31,7 @@ export function FolderNameForm({
     >
       <PopoverTrigger asChild>
         <Button variant="secondary" disabled={busy}>
-          {create && <Plus aria-hidden="true" />}
+          {create && <IconPlusMedium aria-hidden="true" />}
           {create ? '新建文件夹' : '重命名'}
         </Button>
       </PopoverTrigger>

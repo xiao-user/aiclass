@@ -11,6 +11,8 @@ class AppConfig {
     required this.appVersion,
     required this.nativeInk,
     this.apiToken,
+    this.buildNumber,
+    this.gitCommit,
   });
 
   factory AppConfig.fromEnvironment() {
@@ -38,6 +40,8 @@ class AppConfig {
       ),
       nativeInk: const bool.fromEnvironment('NATIVE_INK', defaultValue: true),
       apiToken: const String.fromEnvironment('API_TOKEN'),
+      buildNumber: const String.fromEnvironment('BUILD_NUMBER'),
+      gitCommit: const String.fromEnvironment('GIT_SHA'),
     );
   }
 
@@ -49,6 +53,16 @@ class AppConfig {
   final bool nativeInk;
 
   final String? apiToken;
+  final String? buildNumber;
+  final String? gitCommit;
+
+  String get fullVersion {
+    final build = [
+      buildNumber,
+      gitCommit,
+    ].nonNulls.where((part) => part.isNotEmpty);
+    return build.isEmpty ? appVersion : '$appVersion+${build.join('.')}';
+  }
 
   bool get isProduction => environment == AppEnvironment.prod;
 

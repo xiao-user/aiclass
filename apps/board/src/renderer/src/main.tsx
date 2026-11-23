@@ -8,6 +8,7 @@ import './design/base.css';
 import './design/components.css';
 import './app/layout.css';
 import './app/preparation.css';
+import './app/item-editor.css';
 import './app/teaching-workspaces.css';
 import './app/statistics.css';
 import { ToolbarApp } from './toolbar/ToolbarApp';

@@ -20,6 +20,7 @@
   overflow: hidden;
   border-radius: var(--radius-xl);
   background: var(--background);
+  box-shadow: var(--shadow-sm);
 }
 .prepared-folders,
 .prepared-outline {
@@ -32,7 +33,7 @@
 }
 .prepared-folders {
   background: var(--background);
-  border-inline-end: 1px solid var(--sidebar-border);
+  border-inline-end: 1px solid color-mix(in oklab, var(--border) 45%, transparent);
 }
 .prepared-outline {
   background: var(--background);
@@ -41,7 +42,7 @@
   margin: 0;
   font-size: var(--text-sm);
   color: var(--muted-foreground);
-  font-weight: 600;
+  font-weight: 650;
 }
 .prepared-folder-list,
 .prepared-question-list {
@@ -86,6 +87,7 @@
   justify-content: flex-start;
 }
 .prepared-question-item {
+  position: relative;
   justify-content: flex-start;
   align-items: flex-start;
   text-align: start;
@@ -96,9 +98,21 @@
   width: 100%;
   padding: var(--gap);
   white-space: normal;
+  transition:
+    background-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
 }
 .prepared-question-item[aria-pressed='true'] {
   background: var(--primary-soft);
+}
+.prepared-question-item[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--gap);
+  inset-inline-start: calc(var(--spacing) * 0.75);
+  inline-size: calc(var(--spacing) * 0.75);
+  border-radius: var(--radius-full);
+  background: var(--primary);
 }
 .prepared-index {
   display: grid;
@@ -150,6 +164,7 @@
   --card-spacing: var(--prepared-card-padding);
   border-radius: calc(var(--radius-lg) + var(--prepared-card-padding));
   scroll-margin-block-start: var(--gap-l);
+  box-shadow: var(--shadow-sm);
 }
 .prepared-question + .prepared-question {
   margin-block-start: var(--gap-l);
@@ -172,11 +187,17 @@
 }
 .prepared-question-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--gap);
 }
-.prepared-question-heading > h3 {
+.prepared-question-heading > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+.prepared-question-heading h3 {
   margin: 0;
   color: var(--primary-text);
   font-size: var(--text-base);
@@ -333,7 +354,7 @@
   }
   .prepared-folders {
     border-inline-end: 0;
-    border-block-end: 1px solid var(--sidebar-border);
+    border-block-end: 1px solid var(--accent);
   }
   .prepared-folder-list {
     flex-direction: row;

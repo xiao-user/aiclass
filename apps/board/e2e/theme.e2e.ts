@@ -101,7 +101,12 @@ async function main(): Promise<void> {
       }
       for (const page of windows)
         await page.waitForFunction(() =>
-          document.getAnimations().every((animation) => animation.playState !== 'running'),
+          document
+            .getAnimations()
+            .every(
+              (animation) =>
+                animation.playState !== 'running' || animation.effect?.getComputedTiming().iterations === Infinity,
+            ),
         );
       const metrics = await panel.evaluate(() => {
         const style = getComputedStyle(document.documentElement);

@@ -304,7 +304,7 @@ async function main() {
       return { width: image.naturalWidth, height: image.naturalHeight };
     });
     const editorLayout = await editor.evaluate((dialog) => {
-      const image = dialog.querySelector('img')!.getBoundingClientRect();
+      const image = dialog.querySelector('.item-editor-preview .shot-preview')!.getBoundingClientRect();
       const fields = dialog.querySelector('[data-slot="toggle-group"]')!.getBoundingClientRect();
       const actions = [...dialog.querySelectorAll('.quick-capture-editor-actions button')].map((button) => ({
         box: button.getBoundingClientRect(),
@@ -312,9 +312,11 @@ async function main() {
         libraryDefault: button.getAttribute('data-size') === 'default',
       }));
       return {
-        imageFirst: dialog.querySelector('.quick-capture-editor-body')?.firstElementChild?.tagName === 'IMG',
-        imageBottom: image.bottom,
-        fieldsTop: fields.y,
+        previewLeft:
+          !!dialog.querySelector('.quick-capture-editor-body .item-editor-preview .shot-preview') &&
+          image.left < fields.left,
+        previewContained:
+          image.left >= dialog.getBoundingClientRect().left && image.right <= dialog.getBoundingClientRect().right,
         sameRow: actions.length === 2 && Math.abs(actions[0]!.box.y - actions[1]!.box.y) <= 1,
         sameRadius: actions[0]?.radius === actions[1]?.radius,
         sameSize:
@@ -324,8 +326,8 @@ async function main() {
       };
     });
     if (
-      !editorLayout.imageFirst ||
-      editorLayout.imageBottom > editorLayout.fieldsTop + 1 ||
+      !editorLayout.previewLeft ||
+      !editorLayout.previewContained ||
       !editorLayout.sameRow ||
       !editorLayout.sameRadius ||
       !editorLayout.sameSize
@@ -578,7 +580,7 @@ async function main() {
     }, displays);
     await practice.getByRole('button', { name: '随堂练', exact: true }).click();
     await prepared.getByRole('button', { name: '现场添加', exact: true }).click();
-    const stem = prepared.locator('input[placeholder="题干（截屏题可以不写）"]');
+    const stem = prepared.locator('textarea[placeholder="题干（截屏题可以不写）"]');
     await stem.fill('保留这道题的题干与答案');
     await prepared
       .getByRole('radiogroup', { name: '答案', exact: true })

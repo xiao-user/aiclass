@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "electron-vite dev",
+    "icons:install": "node --env-file-if-exists=.env.local scripts/install-central-icons.mjs",
     "build": "electron-vite build",
     "dist:mac": "npm run build && electron-builder --mac --arm64 && node scripts/sign-mac-adhoc.mts",
     "dist:win": "npm run build && electron-builder --win --publish never",

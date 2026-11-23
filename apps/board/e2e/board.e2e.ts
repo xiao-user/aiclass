@@ -77,9 +77,10 @@ async function assertTeachingFrame(page: Page): Promise<void> {
       clickableFooter: [...footer.querySelectorAll('button')].every(
         (button) => getComputedStyle(button).getPropertyValue('-webkit-app-region') === 'no-drag',
       ),
-      buttons: [...app.querySelectorAll('footer button, .timer-window-content button[data-slot="button"]')].map(
-        (button) => ({ size: button.getAttribute('data-size'), height: button.getBoundingClientRect().height }),
-      ),
+      buttons: [...app.querySelectorAll('footer button')].map((button) => ({
+        size: button.getAttribute('data-size'),
+        height: button.getBoundingClientRect().height,
+      })),
       mm,
     };
   });
@@ -87,7 +88,7 @@ async function assertTeachingFrame(page: Page): Promise<void> {
     !layout.draggableFooter ||
     !layout.clickableFooter ||
     layout.insets.some((inset) => Math.abs(inset - layout.insets[0]!) > 1) ||
-    layout.buttons.some((button) => button.size !== 'default' || Math.abs(button.height - 32 * layout.mm) > 1)
+    layout.buttons.some((button) => button.size !== 'lg' || Math.abs(button.height - 36 * layout.mm) > 1)
   )
     throw new Error(`Window insets, button heights or footer drag regions differ: ${JSON.stringify(layout)}`);
 }
@@ -187,9 +188,9 @@ async function checkCanvasControls(page: Page, label: string): Promise<void> {
     appearance.buttons.length !== 3 ||
     appearance.buttons.some(
       (button) =>
-        button.size !== 'icon' ||
-        Math.abs(button.width - 32 * appearance.mm) > 1 ||
-        Math.abs(button.height - 32 * appearance.mm) > 1,
+        button.size !== 'icon-lg' ||
+        Math.abs(button.width - 36 * appearance.mm) > 1 ||
+        Math.abs(button.height - 36 * appearance.mm) > 1,
     )
   )
     throw new Error(`Canvas window actions differ from standard buttons: ${JSON.stringify(appearance)}`);
@@ -348,6 +349,8 @@ async function main(): Promise<void> {
     const toolbar = app.windows().find((page) => page.url().includes('#toolbar'));
     if (toolbar === undefined) throw new Error('toolbar not found');
     await toolbar.getByRole('button', { name: '画布', exact: true }).waitFor();
+    const toolbarTimerDetail = toolbar.locator('[data-tool-id="timer"] .toolbar-tool-meta');
+    await toolbarTimerDetail.waitFor({ state: 'detached' });
     const nativeShadow = await app.evaluate(({ BrowserWindow }) => {
       const toolbar = BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().endsWith('#toolbar'))!;
       const classroom = BrowserWindow.getAllWindows().find((window) => !window.webContents.getURL().includes('#'))!;
@@ -358,18 +361,109 @@ async function main(): Promise<void> {
     if (!nativeShadow) throw new Error('Toolbar did not use the common native window shadow and opaque surface');
     await toolbar.getByRole('button', { name: '计时', exact: true }).click();
     const independentTimer = await toolWindow(app, 'timer');
+    await independentTimer.getByRole('button', { name: '自定义', exact: true }).click();
+    await independentTimer.getByRole('spinbutton', { name: '分钟', exact: true }).fill('1');
+    await independentTimer.getByRole('spinbutton', { name: '秒', exact: true }).fill('15');
+    await independentTimer.getByRole('button', { name: '设定时长', exact: true }).click();
+    if ((await independentTimer.getByRole('timer').innerText()) !== '01:15')
+      throw new Error('Custom timer duration did not update the preview');
     await independentTimer.getByRole('radio', { name: '2 分钟', exact: true }).click();
     await assertTeachingFrame(independentTimer);
-    await independentTimer.getByRole('button', { name: '开始计时', exact: true }).click();
+    await shot(independentTimer, 'timer-ready');
+    const timerLayout = await independentTimer.evaluate(() => {
+      const display = document.querySelector('.timer-display')!.getBoundingClientRect();
+      const dial = document.querySelector('.timer-dial')!.getBoundingClientRect();
+      const digits = document.querySelector('.timer-digits')!.getBoundingClientRect();
+      const elapsed = document.querySelector('.timer-elapsed')!.getBoundingClientRect();
+      const duration = document.querySelector('.timer-duration')!.getBoundingClientRect();
+      const durationStyle = getComputedStyle(document.querySelector('.timer-duration')!);
+      const ringStyle = getComputedStyle(document.querySelector('.timer-dial-track')!);
+      const digitsStyle = getComputedStyle(document.querySelector('.timer-digits')!);
+      return {
+        dialInside: dial.top >= display.top && dial.bottom <= display.bottom,
+        dialFitsWidth: dial.width <= display.width,
+        digitsInside:
+          digits.left >= dial.left + 4 &&
+          digits.right <= dial.right - 4 &&
+          digits.top >= dial.top + 4 &&
+          digits.bottom <= dial.bottom - 4 &&
+          digits.width <= dial.width - 48,
+        elapsedInside: elapsed.top >= display.top + 4 && elapsed.bottom <= display.bottom - 4,
+        durationVisible: duration.height > 0,
+        durationShadow: durationStyle.boxShadow,
+        horizontalProgress: document.querySelector('.timer-progress') !== null,
+        ringStroke: Number.parseFloat(ringStyle.strokeWidth),
+        dialSize: dial.width,
+        digitsFont: Number.parseFloat(digitsStyle.fontSize),
+      };
+    });
+    if (
+      !timerLayout.dialInside ||
+      !timerLayout.dialFitsWidth ||
+      !timerLayout.digitsInside ||
+      !timerLayout.elapsedInside ||
+      !timerLayout.durationVisible ||
+      timerLayout.durationShadow !== 'none' ||
+      timerLayout.horizontalProgress ||
+      timerLayout.ringStroke <= 4
+    )
+      throw new Error(`Timer hierarchy does not fit its window: ${JSON.stringify(timerLayout)}`);
+    const restoreTimerClock = await independentTimer.evaluateHandle(() => {
+      const realNow = Date.now;
+      Date.now = () => realNow() - 500;
+      return () => {
+        Date.now = realNow;
+      };
+    });
+    try {
+      await sleep(300);
+      await independentTimer.getByRole('button', { name: '开始计时', exact: true }).click();
+      await independentTimer.getByRole('button', { name: '暂停计时', exact: true }).waitFor();
+      await independentTimer.locator('.timer-duration').waitFor({ state: 'hidden' });
+      const digits = await independentTimer.getByRole('timer').innerText();
+      if (digits > '02:00') throw new Error(`Timer jumped above its starting duration: ${digits}`);
+    } finally {
+      await restoreTimerClock.evaluate((restore) => restore());
+      await restoreTimerClock.dispose();
+    }
     const independentState = await waitView(
       independentTimer,
       (view) => (view.lesson === null || view.lesson.ended) && (view.timer?.endsAt ?? 0) > Date.now(),
     );
     const independentDeadline = independentState.timer!.endsAt!;
+    await toolbarTimerDetail.filter({ hasText: /^[1-9]\d*(?::\d{2})?$/ }).waitFor();
+    await shot(toolbar, 'toolbar-timer-running');
     const initialDigits = await independentTimer.getByRole('timer').innerText();
     await sleep(1300);
     if ((await independentTimer.getByRole('timer').innerText()) === initialDigits)
       throw new Error('independent timer digits did not count down');
+    const runningTimerLayout = await independentTimer.evaluate(() => {
+      const display = document.querySelector('.timer-display')!.getBoundingClientRect();
+      const dial = document.querySelector('.timer-dial')!.getBoundingClientRect();
+      const digits = document.querySelector('.timer-digits')!.getBoundingClientRect();
+      const elapsed = document.querySelector('.timer-elapsed')!.getBoundingClientRect();
+      const digitsStyle = getComputedStyle(document.querySelector('.timer-digits')!);
+      return {
+        dialInside: dial.top >= display.top && dial.bottom <= display.bottom,
+        digitsInside:
+          digits.left >= dial.left + 4 &&
+          digits.right <= dial.right - 4 &&
+          digits.top >= dial.top + 4 &&
+          digits.bottom <= dial.bottom - 4 &&
+          digits.width <= dial.width - 48,
+        elapsedInside: elapsed.top >= display.top + 4 && elapsed.bottom <= display.bottom - 4,
+        dialSize: dial.width,
+        digitsFont: Number.parseFloat(digitsStyle.fontSize),
+      };
+    });
+    if (
+      !runningTimerLayout.dialInside ||
+      !runningTimerLayout.digitsInside ||
+      !runningTimerLayout.elapsedInside ||
+      runningTimerLayout.dialSize <= timerLayout.dialSize * 1.35 ||
+      runningTimerLayout.digitsFont <= timerLayout.digitsFont * 1.15
+    )
+      throw new Error(`Running timer is not classroom-scaled: ${JSON.stringify(runningTimerLayout)}`);
     await shot(independentTimer, 'timer-before-class-running');
     await assertWindowActions(independentTimer);
     await toolbar.getByRole('button', { name: '计时', exact: true }).click();
@@ -932,11 +1026,28 @@ async function main(): Promise<void> {
     await toolbar.reload();
     await toolbar.getByRole('button', { name: '课堂', exact: true }).waitFor();
     await toolbar.getByRole('button', { name: '课堂', exact: true }).click();
+    await timer.getByRole('button', { name: '暂停计时', exact: true }).click();
+    const pausedTimer = await waitView(timer, (view) => !!view.timer?.pausedMs && view.lesson?.timer?.endsAt === null);
+    await toolbarTimerDetail.filter({ hasText: /^暂停 · [1-9]\d*(?::\d{2})?$/ }).waitFor();
+    await timer.reload();
+    await timer.getByRole('button', { name: '继续计时', exact: true }).waitFor();
+    if ((await timer.evaluate(() => window.board.getView())).timer?.pausedMs !== pausedTimer.timer?.pausedMs)
+      throw new Error('Reload changed the paused duration');
+    await shot(timer, 'timer-paused');
+    await timer.getByRole('button', { name: '继续计时', exact: true }).click();
+    const resumedTimer = await waitView(timer, (view) => !!view.timer?.endsAt && !!view.lesson?.timer?.endsAt);
+    if (Math.abs(resumedTimer.timer!.endsAt! - Date.now() - pausedTimer.timer!.pausedMs!) > 1000)
+      throw new Error('Resuming timer did not use the paused duration');
     await timer.getByRole('button', { name: '结束计时', exact: true }).click();
-    await timer.evaluate(() => window.board.command({ c: 'timer.set', seconds: 1, label: null }));
-    await sleep(1300);
+    await toolbarTimerDetail.waitFor({ state: 'detached' });
+    await timer.evaluate(() => window.board.command({ c: 'timer.set', seconds: 2, label: null }));
+    await toolbarTimerDetail.waitFor();
+    await timer.getByText('时间到', { exact: true }).waitFor();
+    await toolbarTimerDetail.waitFor({ state: 'detached', timeout: 3000 });
+    await shot(toolbar, 'toolbar-timer-finished');
+    await shot(timer, 'timer-finished');
     await timer.getByRole('radio', { name: '2 分钟', exact: true }).click();
-    if ((await timer.getByRole('timer').innerText()) !== '2:00')
+    if ((await timer.getByRole('timer').innerText()) !== '02:00')
       throw new Error('expired timer does not preview new duration');
     await timer.reload();
     await timer.getByRole('button', { name: '开始计时', exact: true }).waitFor();
@@ -960,7 +1071,7 @@ async function main(): Promise<void> {
     if (await liveEditor.getByRole('button', { name: /^(窗口|收起)$/ }).count())
       throw new Error('Question editor contains window-level controls');
     await liveEditor
-      .locator('input[placeholder="题干（截屏题可以不写）"]')
+      .locator('textarea[placeholder="题干（截屏题可以不写）"]')
       .fill('一次函数 y = 2x + 1 的图像经过第几象限？');
     await liveEditor.getByRole('radiogroup', { name: '答案' }).getByRole('radio', { name: 'B' }).click();
     await shot(exercisePrep, '06-question-editor');
@@ -1060,9 +1171,9 @@ async function main(): Promise<void> {
       throw new Error('arranged windows overlap');
     if (canvasGeometry.top || practiceGeometry.top) throw new Error('content tools should not stay on top');
     await toolbar.getByRole('button', { name: '备课', exact: true }).click();
-    await liveEditor.locator('input[placeholder="题干（截屏题可以不写）"]').waitFor();
+    await liveEditor.locator('textarea[placeholder="题干（截屏题可以不写）"]').waitFor();
     if (
-      (await liveEditor.locator('input[placeholder="题干（截屏题可以不写）"]').inputValue()) !==
+      (await liveEditor.locator('textarea[placeholder="题干（截屏题可以不写）"]').inputValue()) !==
       '一次函数 y = 2x + 1 的图像经过第几象限？'
     )
       throw new Error('Draft lost when hidden');
@@ -1223,10 +1334,19 @@ async function main(): Promise<void> {
     await main.getByRole('dialog').getByRole('button', { name: '放到画布' }).click();
     await canvasTool(main, '插入题目');
     await shot(main, '15-canvas');
-    await app.evaluate(({ desktopCapturer, nativeImage, screen, systemPreferences }) => {
+    await app.evaluate(({ BrowserWindow, desktopCapturer, nativeImage, screen, systemPreferences }) => {
       systemPreferences.getMediaAccessStatus = () => 'granted';
-      desktopCapturer.getSources = () =>
-        Promise.resolve([
+      const toolbarWindow = BrowserWindow.getAllWindows().find((window) =>
+        window.webContents.getURL().endsWith('#toolbar'),
+      )!;
+      let firstCapture = true;
+      desktopCapturer.getSources = () => {
+        if (firstCapture && process.platform === 'darwin' && !toolbarWindow.isResizable()) {
+          const bounds = toolbarWindow.getBounds();
+          toolbarWindow.setBounds({ ...bounds, y: bounds.y - 32, height: bounds.height + 32 });
+        }
+        firstCapture = false;
+        return Promise.resolve([
           {
             id: 'screen:test:0',
             name: 'Test desktop',
@@ -1235,18 +1355,48 @@ async function main(): Promise<void> {
             thumbnail: nativeImage.createFromBitmap(Buffer.alloc(1600 * 900 * 4, 200), { width: 1600, height: 900 }),
           },
         ]);
+      };
     });
     const nativeToolbar = await app.browserWindow(toolbar);
     const toolbarBounds = () => nativeToolbar.evaluate((window: BrowserWindow) => window.getBounds());
     const toolbarBeforeProjection = await toolbarBounds();
+    await shot(toolbar, 'toolbar-before-first-projection');
     await toolbar.getByRole('button', { name: '投到平板', exact: true }).click();
     await waitView(main, (view) => view.lesson?.projecting === true);
     await toolbar.getByRole('button', { name: '停止投屏', exact: true }).waitFor();
-    if (JSON.stringify(await toolbarBounds()) !== JSON.stringify(toolbarBeforeProjection))
-      throw new Error('Projection changed the native toolbar bounds');
+    const toolbarOnFirstProjection = await toolbarBounds();
+    if (JSON.stringify(toolbarOnFirstProjection) !== JSON.stringify(toolbarBeforeProjection))
+      throw new Error(
+        `First projection changed the native toolbar bounds: ${JSON.stringify(toolbarOnFirstProjection)}`,
+      );
+    if (process.platform === 'darwin') {
+      const blocked = await nativeToolbar.evaluate((window: BrowserWindow) => {
+        const bounds = window.getBounds();
+        let prevented = false;
+        window.emit(
+          'will-resize',
+          {
+            preventDefault() {
+              prevented = true;
+            },
+          },
+          { ...bounds, height: bounds.height + 32 },
+          { edge: 'bottom' },
+        );
+        return prevented;
+      });
+      if (!blocked) throw new Error('The macOS toolbar allowed a manual resize');
+    }
     await checkToolbarDragRegion(toolbar);
     await assertToolbarStable();
     await shot(toolbar, 'toolbar-08-projecting');
+    await toolbar.getByRole('button', { name: '折叠', exact: true }).click();
+    await waitView(toolbar, (view) => view.window?.toolbar.folded === true);
+    await toolbar.getByRole('button', { name: '展开', exact: true }).click();
+    await waitView(toolbar, (view) => view.window?.toolbar.folded === false);
+    await assertToolbarStable();
+    if (JSON.stringify(await toolbarBounds()) !== JSON.stringify(toolbarBeforeProjection))
+      throw new Error('Expanding during projection changed the native toolbar bounds');
     await shot(main, '16-canvas-projecting');
     await canvasControls.getByRole('button', { name: '收起', exact: true }).click();
     await waitView(main, (view) => view.lesson?.projecting === true);
@@ -1264,6 +1414,8 @@ async function main(): Promise<void> {
     await shot(toolbar, '17-toolbar');
     await toolbar.getByRole('button', { name: '投到平板', exact: true }).click();
     await waitView(toolbar, (view) => view.lesson?.projecting === true);
+    if (JSON.stringify(await toolbarBounds()) !== JSON.stringify(toolbarBeforeProjection))
+      throw new Error('Restarting projection changed the native toolbar bounds');
     await toolbar.getByRole('button', { name: '更多', exact: true }).click();
     await popup.getByRole('button', { name: '下课', exact: true }).click();
     await popup.getByRole('button', { name: '确认下课', exact: true }).click();

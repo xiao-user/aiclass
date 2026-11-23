@@ -587,8 +587,12 @@ export class BoardController {
         return result(hub.voidItem(command.itemId, command.reason));
       case 'focus.set':
         return result(hub.setFocus(command.mode, command.message ?? undefined));
-      case 'timer.set': {
-        await this.timer.set(command.seconds, command.label);
+      case 'timer.set':
+      case 'timer.pause':
+      case 'timer.resume': {
+        if (command.c === 'timer.set') await this.timer.set(command.seconds, command.label);
+        else if (command.c === 'timer.pause') await this.timer.pause();
+        else await this.timer.resume();
         if (hub.lesson !== undefined && !hub.lesson.ended) this.syncTimerToLesson();
         this.publishView();
         return { ok: true };

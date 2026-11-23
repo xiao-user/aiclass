@@ -44,7 +44,11 @@ ResponseBody _json(Object body, [int status = 200]) => ResponseBody.fromString(
   },
 );
 
-AppConfig _config({String? token}) => AppConfig(
+AppConfig _config({
+  String? token,
+  String buildNumber = '',
+  String gitCommit = '',
+}) => AppConfig(
   environment: AppEnvironment.dev,
   apiBaseUrl: 'http://192.168.2.105:8787',
   useMockServices: false,
@@ -52,16 +56,19 @@ AppConfig _config({String? token}) => AppConfig(
   appVersion: 'test',
   nativeInk: false,
   apiToken: token,
+  buildNumber: buildNumber,
+  gitCommit: gitCommit,
 );
 
 ProviderContainer _container({
   String? token,
   GatewayOverride saved = const GatewayOverride(),
   SecureStore? store,
+  AppConfig? config,
 }) {
   final container = ProviderContainer(
     overrides: [
-      appConfigProvider.overrideWithValue(_config(token: token)),
+      appConfigProvider.overrideWithValue(config ?? _config(token: token)),
       initialGatewayOverrideProvider.overrideWithValue(saved),
       secureStoreProvider.overrideWithValue(store ?? InMemorySecureStore()),
     ],
@@ -180,6 +187,28 @@ void main() {
         ),
         'Bearer gateway-token',
       );
+    });
+  });
+
+  group('请求头里的版本', () {
+    test('带构建号和提交号，网关日志能看出是哪个包发的请求', () async {
+      final container = _container(
+        config: _config(buildNumber: '412', gitCommit: 'ab12cd34-dirty'),
+      );
+      final network = _FakeNetwork({'/ping': () => _json({})});
+      container.read(dioProvider).httpClientAdapter = network;
+
+      await container.read(dioProvider).get<void>('/ping');
+
+      expect(
+        network.requests.single.headers['X-App-Version'],
+        'test+412.ab12cd34-dirty',
+      );
+    });
+
+    test('没传构建信息时只有版本号', () {
+      expect(_config().fullVersion, 'test');
+      expect(_config(gitCommit: 'ab12cd34').fullVersion, 'test+ab12cd34');
     });
   });
 

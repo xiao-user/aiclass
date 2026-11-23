@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { board, run, useBoardView } from '../../api';
 import type { BoardView } from '../../../../shared/board-view';
@@ -86,6 +87,10 @@ function CaptureEditor({
   return (
     <>
       <section role="dialog" aria-label="设置题目" className="quick-capture-editor dialog-surface">
+        <header className="quick-capture-editor-heading">
+          <h2>设置题目</h2>
+          <Badge variant="secondary">截图题</Badge>
+        </header>
         <div ref={body} className="quick-capture-editor-body">
           {!image && (
             <div

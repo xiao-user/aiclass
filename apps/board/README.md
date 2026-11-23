@@ -30,6 +30,10 @@ cd apps/board && node node_modules/electron/install.js && npm run dev
 cd apps/board && npm run build && DART=~/development/flutter/bin/dart npx tsx e2e/board.e2e.ts /tmp/aiclass-shots
 ```
 
+## 安装 Central 图标
+
+在 `apps/board/.env.local` 填入 `CENTRAL_LICENSE_KEY`，文件不存在时从 `.env.example` 复制。然后在 `apps/board` 下运行 `npm run icons:install`。安装成功后重启开发进程或重新构建，页面图标就会切换为 Central。`npm ci` 会重建依赖目录，之后可再次运行图标安装命令。没有安装授权包的开发环境使用备用图标。
+
 ## macOS 版
 
 ```bash

@@ -23,7 +23,7 @@ final dioProvider = Provider<Dio>((ref) {
     ),
   );
   dio.interceptors.addAll([
-    RequestContextInterceptor(appVersion: config.appVersion),
+    RequestContextInterceptor(appVersion: config.fullVersion),
     AuthInterceptor(
       ref.watch(secureStoreProvider),
       gatewayToken: endpoint.token,

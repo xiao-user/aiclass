@@ -29,6 +29,41 @@ const base = {
   aiGenerated: false,
   figureUrls: [],
 } as const;
+const rosterSize = 32;
+const rosterNames = [
+  '林知夏',
+  '顾明远',
+  '周予安',
+  '陈思齐',
+  '许嘉禾',
+  '沈星澜',
+  '李沐辰',
+  '王雨桐',
+  '赵一诺',
+  '孙嘉宁',
+  '吴清和',
+  '郑可欣',
+  '冯亦舟',
+  '韩若溪',
+  '杨奕晨',
+  '朱语彤',
+  '何景澄',
+  '高书瑶',
+  '罗嘉树',
+  '谢安然',
+  '宋知远',
+  '唐若宁',
+  '徐子墨',
+  '胡可悦',
+  '郭承宇',
+  '马诗涵',
+  '蒋一航',
+  '杜念初',
+  '叶清妍',
+  '程慕白',
+  '余思源',
+  '潘梓涵',
+] as const;
 const templates: readonly ItemDraftInput[] = [
   {
     ...base,
@@ -120,6 +155,56 @@ const templates: readonly ItemDraftInput[] = [
     kp: ['m8a-triangle'],
     key: { kind: 'choice', option: 'c', answerLabel: 'C', keyStatus: 'teacher_confirmed' },
   },
+  {
+    ...base,
+    kind: 'number',
+    problemId: 'negative-fractions',
+    problemType: 'fill',
+    stem: '计算 $-\\frac{3}{4}\\div\\frac{1}{4}+2$。',
+    options: [],
+    kp: ['m7a-rational-ops'],
+    key: { kind: 'number', text: '-1', answerLabel: '−1', keyStatus: 'teacher_confirmed' },
+  },
+  {
+    ...base,
+    kind: 'choice',
+    problemId: 'line-intersection',
+    problemType: 'choice',
+    stem: '直线 $y=3x-2$ 与 $y=-x+6$ 相交，交点坐标是（　）。',
+    options: [
+      { key: 'a', text: '$(2,4)$' },
+      { key: 'b', text: '$(4,2)$' },
+      { key: 'c', text: '$(2,6)$' },
+      { key: 'd', text: '$(3,7)$' },
+    ],
+    kp: ['m8b-linear-function'],
+    key: { kind: 'choice', option: 'a', answerLabel: 'A', keyStatus: 'teacher_confirmed' },
+  },
+  {
+    ...base,
+    kind: 'multi_choice',
+    problemId: 'right-triangle',
+    problemType: 'choice',
+    stem: '下列哪几组长度可以组成直角三角形？',
+    options: [
+      { key: 'a', text: '$5, 12, 13$' },
+      { key: 'b', text: '$4, 5, 6$' },
+      { key: 'c', text: '$6, 8, 10$' },
+      { key: 'd', text: '$7, 8, 9$' },
+    ],
+    kp: ['m8b-pythagorean'],
+    key: { kind: 'multi_choice', options: ['a', 'c'], answerLabel: 'A、C', keyStatus: 'teacher_confirmed' },
+  },
+  {
+    ...base,
+    kind: 'true_false',
+    problemId: 'negative-slope',
+    problemType: 'choice',
+    stem: '在一次函数 $y=-3x+2$ 中，$y$ 随 $x$ 的增大而增大。',
+    options: [],
+    kp: ['m8b-linear-function'],
+    key: { kind: 'true_false', value: false, answerLabel: '错', keyStatus: 'teacher_confirmed' },
+  },
 ];
 
 type RunPlan = {
@@ -127,6 +212,7 @@ type RunPlan = {
   readonly label: string;
   readonly templates: readonly ItemDraftInput[];
   readonly participants: number;
+  readonly accuracyTargets: readonly number[];
   readonly submittedFor: (student: number) => number;
   readonly voided?: number;
   readonly late?: { readonly student: number; readonly question: number };
@@ -136,26 +222,53 @@ const runs: readonly RunPlan[] = [
     key: 'warmup',
     label: '基础热身',
     templates: [templates[0]!, templates[5]!, templates[6]!],
-    participants: 10,
-    submittedFor: (student) => (student < 7 ? 3 : student < 9 ? 2 : student === 9 ? 1 : 0),
+    participants: 12,
+    accuracyTargets: [96, 91, 78],
+    submittedFor: (student) => (student < 10 ? 3 : student === 10 ? 2 : 1),
   },
   {
     key: 'function',
     label: '函数与勾股',
-    templates: [templates[0]!, templates[1]!, templates[2]!, templates[3]!],
-    participants: 12,
-    submittedFor: (student) => (student < 7 ? 4 : student < 9 ? 3 : student === 9 ? 2 : student === 10 ? 1 : 0),
-    voided: 3,
+    templates: [templates[1]!, templates[10]!, templates[2]!, templates[3]!, templates[8]!],
+    participants: 18,
+    accuracyTargets: [92, 79, 53, 85, 58],
+    submittedFor: (student) => (student < 11 ? 5 : student < 15 ? 4 : student < 17 ? 2 : 0),
+  },
+  {
+    key: 'geometry',
+    label: '图形与推理',
+    templates: [templates[5]!, templates[6]!, templates[3]!, templates[9]!, templates[0]!, templates[7]!],
+    participants: 22,
+    accuracyTargets: [88, 52, 94, 64, 93, 75],
+    submittedFor: (student) => (student < 16 ? 6 : student < 20 ? 4 : student === 20 ? 2 : 0),
+  },
+  {
+    key: 'challenge',
+    label: '易错题专项',
+    templates: [templates[7]!, templates[8]!, templates[2]!, templates[10]!, templates[9]!, templates[4]!],
+    participants: 26,
+    accuracyTargets: [69, 42, 51, 82, 58, 0],
+    submittedFor: (student) => (student < 12 ? 6 : student < 19 ? 4 : student < 23 ? 2 : 0),
   },
   {
     key: 'mixed',
     label: '综合巩固',
-    templates: [templates[0]!, templates[5]!, templates[1]!, templates[2]!, templates[4]!, templates[3]!],
-    participants: 14,
-    submittedFor: (student) =>
-      student < 8 ? 6 : student === 8 ? 4 : student === 9 ? 3 : student === 10 ? 2 : student === 11 ? 1 : 0,
-    voided: 5,
-    late: { student: 13, question: 3 },
+    templates: [
+      templates[0]!,
+      templates[5]!,
+      templates[1]!,
+      templates[2]!,
+      templates[4]!,
+      templates[3]!,
+      templates[8]!,
+      templates[9]!,
+      templates[6]!,
+    ],
+    participants: 30,
+    accuracyTargets: [94, 90, 85, 57, 0, 91, 50, 73, 0],
+    submittedFor: (student) => (student < 17 ? 9 : student < 22 ? 7 : student < 27 ? 4 : student === 27 ? 2 : 0),
+    voided: 8,
+    late: { student: 29, question: 3 },
   },
 ];
 function draftsFor(run: RunPlan): ItemDraftInput[] {
@@ -164,30 +277,38 @@ function draftsFor(run: RunPlan): ItemDraftInput[] {
     problemId: `demo-${run.key}-${index + 1}`,
   }));
 }
-function isCorrect(run: number, question: number, student: number): boolean {
-  return (run * 2 + question * 3 + student * 2) % 5 !== 0;
+function submitsOnTime(run: RunPlan, question: number, student: number) {
+  return (question + student) % run.templates.length < run.submittedFor(student);
 }
-function answerFor(run: number, draft: ItemDraftInput, question: number, student: number): Answer {
-  const correct = isCorrect(run, question, student);
+
+function isCorrect(run: RunPlan, runIndex: number, question: number, student: number) {
+  return (runIndex * 17 + question * 23 + student * 37) % 100 < run.accuracyTargets[question]!;
+}
+
+function answerFor(draft: ItemDraftInput, correct: boolean, student: number): Answer {
   switch (draft.key.kind) {
     case 'choice': {
       const expected = draft.key.option;
-      const option = correct ? expected : (draft.options.find((item) => item.key !== expected)?.key ?? 'a');
+      const distractors = draft.options.filter((item) => item.key !== expected);
+      const option = correct ? expected : distractors[student % distractors.length]!.key;
       return { kind: 'choice', option };
     }
     case 'multi_choice': {
       const selected = [...draft.key.options];
-      const options = correct
-        ? selected
-        : [...selected, draft.options.find((item) => !selected.includes(item.key))!.key];
+      const distractors = draft.options.filter((item) => !selected.includes(item.key));
+      const wrong = distractors[student % distractors.length]!.key;
+      const options = correct ? selected : [[selected[0]!], [selected[1]!, wrong], [...selected, wrong]][student % 3]!;
       return { kind: 'multi_choice', options };
     }
     case 'true_false':
       return { kind: 'true_false', value: correct ? draft.key.value : !draft.key.value };
     case 'number':
-      return { kind: 'number', text: correct ? draft.key.text : `${Number(draft.key.text) + 1}` };
+      return {
+        kind: 'number',
+        text: correct ? draft.key.text : `${Number(draft.key.text) + [1, -1, 2][student % 3]!}`,
+      };
     case 'expression':
-      return { kind: 'expression', text: student % 3 === 0 ? 'x+1' : '2*x+1' };
+      return { kind: 'expression', text: ['2*x+1', '1+2*x', 'x+1', '2*x-1', '2*x+1'][student % 5]! };
     case 'none':
       return { kind: 'expression', text: student % 3 === 0 ? 'x+1' : '2*x+1' };
   }
@@ -219,7 +340,7 @@ type ExpectedRun = Counts & {
   readonly rate: number | null;
 };
 const rate = (counts: Counts) => (counts.right + counts.wrong ? counts.right / (counts.right + counts.wrong) : null);
-function expectedRun(run: RunPlan, runIndex: number, roster: number): ExpectedRun {
+function expectedRun(run: RunPlan, runIndex: number): ExpectedRun {
   const drafts = draftsFor(run);
   const questionCounts = drafts.map((_, question) => ({
     right: 0,
@@ -234,7 +355,6 @@ function expectedRun(run: RunPlan, runIndex: number, roster: number): ExpectedRu
   }));
   const students: (Counts & { readonly submitted: number; readonly total: number })[] = [];
   for (let student = 0; student < run.participants; student++) {
-    const initial = run.submittedFor(student);
     const studentCounts: MutableCounts & { submitted: number; total: number } = {
       right: 0,
       wrong: 0,
@@ -248,10 +368,10 @@ function expectedRun(run: RunPlan, runIndex: number, roster: number): ExpectedRu
       if (question === run.voided) continue;
       const late = run.late?.student === student && run.late.question === question;
       let state: keyof Counts;
-      if (late && question >= initial) state = 'late';
-      else if (question >= initial) state = 'missing';
+      if (late) state = 'late';
+      else if (!submitsOnTime(run, question, student)) state = 'missing';
       else if (drafts[question]!.key.kind === 'none') state = 'pending';
-      else state = (runIndex * 2 + question * 3 + student * 2) % 5 === 0 ? 'wrong' : 'right';
+      else state = isCorrect(run, runIndex, question, student) ? 'right' : 'wrong';
       studentCounts[state] += 1;
       questionCounts[question]![state] += 1;
       studentCounts.total += 1;
@@ -282,7 +402,7 @@ function expectedRun(run: RunPlan, runIndex: number, roster: number): ExpectedRu
     complete: students.filter((student) => student.total > 0 && student.submitted === student.total).length,
     partial: students.filter((student) => student.submitted > 0 && student.submitted < student.total).length,
     notSubmitted: students.filter((student) => student.total > 0 && student.submitted === 0).length,
-    unassigned: roster - run.participants,
+    unassigned: rosterSize - run.participants,
     submitted: totals.right + totals.wrong + totals.pending + totals.late,
     rate: rate(totals),
   };
@@ -431,12 +551,9 @@ async function main() {
     await command(classroom, {
       c: 'roster.set',
       className: '练习统计演示（虚构学生）',
-      text: [
-        '座号 姓名',
-        ...Array.from({ length: 14 }, (_, index) => `${index + 1} 演示学生${String(index + 1).padStart(2, '0')}`),
-      ].join('\n'),
+      text: ['座号 姓名', ...rosterNames.map((name, index) => `${index + 1} ${name}`)].join('\n'),
     });
-    const initial = await state(classroom, (view) => view.lesson?.students.length === 14);
+    const initial = await state(classroom, (view) => view.lesson?.students.length === rosterSize);
     const link = parseJoinLink(initial.lesson!.joinLink!)!;
     const senders: ((frame: Omit<ClientFrame, 'v' | 'id' | 'seq' | 'sentAt'>) => void)[] = [];
     const connectStudent = async (student: number) => {
@@ -486,34 +603,52 @@ async function main() {
         await sleep(20);
       }
     };
-    for (let student = 0; student < runs[0]!.participants; student++) await connectStudent(student);
-    const expected = runs.map((run, index) => expectedRun(run, index, 14));
+    const expected = runs.map(expectedRun);
     for (const [runIndex, run] of runs.entries()) {
       for (let student = senders.length; student < run.participants; student++) await connectStudent(student);
       const drafts = draftsFor(run);
+      const folderName = `第${runIndex + 1}次 · ${run.label}`;
+      await command(classroom, { c: 'prepared.create', name: folderName });
+      const created = await state(
+        classroom,
+        (view) => !!view.preparation?.folders.some((folder) => folder.name === folderName),
+      );
+      const folder = created.preparation!.folders.find((entry) => entry.name === folderName)!;
+      await command(classroom, {
+        c: 'prepared.save',
+        folderId: folder.id,
+        revision: folder.revision,
+        value: { drafts, allowChange: true, timerSeconds: null },
+      });
+      await state(
+        classroom,
+        (view) => view.preparation?.folders.find((entry) => entry.id === folder.id)?.count === drafts.length,
+      );
       const itemCount = (await classroom.evaluate(() => window.board.getView())).lesson?.items.length ?? 0;
-      await command(classroom, { c: 'items.open', drafts, allowChange: true, timerSeconds: null });
+      await command(classroom, { c: 'prepared.publish', folderId: folder.id });
       const issuedView = await state(classroom, (view) => view.lesson?.items.length === itemCount + drafts.length);
       const issued = issuedView.lesson!.items.slice(itemCount);
       const initial = drafts.map(
         (_, question) =>
-          Array.from({ length: run.participants }, (_, student) => student).filter(
-            (student) => run.submittedFor(student) > question,
+          Array.from({ length: run.participants }, (_, student) => student).filter((student) =>
+            submitsOnTime(run, question, student),
           ).length,
       );
       for (let student = 0; student < run.participants; student++) {
-        for (let question = 0; question < run.submittedFor(student); question++)
+        for (const [question, draft] of drafts.entries()) {
+          if (!submitsOnTime(run, question, student)) continue;
           senders[student]!({
             type: 'answer.submit',
             lessonId: link.lessonId,
             body: {
               itemId: issued[question]!.itemId,
               submissionId: randomUUID(),
-              answer: answerFor(runIndex, drafts[question]!, question, student),
+              answer: answerFor(draft, isCorrect(run, runIndex, question, student), student),
               elapsedMs: 16000 + runIndex * 7000 + student * 1730 + question * 9200,
               createdOffline: false,
             },
           });
+        }
       }
       await state(classroom, (view) =>
         issued.every((item, question) =>
@@ -528,7 +663,11 @@ async function main() {
           body: {
             itemId: issued[run.late.question]!.itemId,
             submissionId: randomUUID(),
-            answer: answerFor(runIndex, drafts[run.late.question]!, run.late.question, run.late.student),
+            answer: answerFor(
+              drafts[run.late.question]!,
+              isCorrect(run, runIndex, run.late.question, run.late.student),
+              run.late.student,
+            ),
             elapsedMs: 52000,
             createdOffline: true,
           },
@@ -554,14 +693,6 @@ async function main() {
     }
     await visual(classroom, 'classroom');
     if (verify) {
-      const current = await classroom.evaluate(() => window.board.getView());
-      const folder = current.preparation!.folders.find((entry) => entry.id === current.preparation!.activeId)!;
-      await command(classroom, {
-        c: 'prepared.save',
-        folderId: folder.id,
-        revision: folder.revision,
-        value: { ...current.prepared!, drafts: draftsFor(runs[2]!) },
-      });
       await command(classroom, { c: 'window.open', kind: 'prepared' });
       const prepared = await pageFor('prepared');
       await prepared.locator('.prepared-stem .math-formula').first().waitFor();
@@ -580,36 +711,35 @@ async function main() {
     await practice.getByRole('button', { name: '练习统计', exact: true }).click();
     const stats = practice.getByRole('dialog', { name: '练习统计', exact: true });
     await stats.getByRole('meter', { name: '已判定作答正确率' }).waitFor();
-    const chooseRun = async (number: number, questions: number) => {
-      await stats.getByRole('button', { name: /^第 \d+ 次练习 · \d+ 题$/ }).click();
-      const picker = practice.locator('[aria-label="选择练习"]');
-      await picker.getByRole('button', { name: `第 ${number} 次 · ${questions} 题`, exact: true }).click();
-      await stats
-        .locator('.exercise-session-label')
-        .filter({ hasText: `第 ${number} 次练习` })
-        .waitFor();
-    };
-    await stats.getByRole('button', { name: /^第 3 次练习 · 6 题$/ }).click();
+    const pickerButton = stats.getByRole('button', { name: /^第 \d+ 次练习 · \d+ 题$/ });
+    await pickerButton.click();
     const runPicker = practice.locator('[aria-label="选择练习"]');
     await runPicker.waitFor();
     await practice.screenshot({ path: join(output, 'run-picker.png') });
     await visual(practice, 'run-picker');
-    await runPicker.getByRole('button', { name: '第 1 次 · 3 题', exact: true }).click();
-    await stats.locator('.exercise-session-label').filter({ hasText: '第 1 次练习' }).waitFor();
-    await practice.screenshot({ path: join(output, 'run-1-overview.png') });
-    await visual(practice, 'run-1-overview');
-    await chooseRun(2, 4);
-    await practice.screenshot({ path: join(output, 'run-2-overview.png') });
-    await visual(practice, 'run-2-overview');
-    await chooseRun(3, 6);
-    await practice.screenshot({ path: join(output, 'overview.png') });
-    await visual(practice, 'overview');
+    for (const run of expected) {
+      if (!(await runPicker.isVisible())) await pickerButton.click();
+      await runPicker.waitFor({ state: 'visible' });
+      await runPicker
+        .getByRole('button', { name: `第 ${run.number} 次 · ${run.questions.length} 题`, exact: true })
+        .click();
+      await runPicker.waitFor({ state: 'hidden' });
+      await stats.getByText(`第 ${run.number} 次练习`, { exact: true }).waitFor();
+      const name = run.number === expected.length ? 'overview' : `run-${run.number}-overview`;
+      await practice.screenshot({ path: join(output, `${name}.png`) });
+      await visual(practice, name);
+    }
     await stats.getByRole('tab', { name: '按学生', exact: true }).click();
     await practice.screenshot({ path: join(output, 'students.png') });
     await stats.getByRole('tab', { name: '按知识点', exact: true }).click();
     await practice.screenshot({ path: join(output, 'knowledge.png') });
     await stats.getByRole('tab', { name: '按题目', exact: true }).click();
-    await stats.getByRole('button', { name: '第 1 题', exact: true }).click();
+    const reviewQuestion = exercise.questions
+      .filter((question) => question.wrong > 0)
+      .sort((a, b) => b.wrong - a.wrong)[0];
+    if (!reviewQuestion) throw new Error('综合巩固缺少可演示的错题');
+    const reviewLabel = `第 ${reviewQuestion.position} 题`;
+    await stats.getByRole('button', { name: reviewLabel, exact: true }).click();
     await stats.getByRole('tab', { name: '答错', exact: true }).click();
     await stats.locator('.exercise-response-row').first().waitFor();
     if (!verify)
@@ -624,7 +754,7 @@ async function main() {
     await practice.screenshot({ path: join(output, 'question-detail.png') });
     await visual(practice, 'question-detail');
     if (verify) {
-      await stats.getByRole('button', { name: '讲评第 1 题', exact: true }).click();
+      await stats.getByRole('button', { name: `讲评${reviewLabel}`, exact: true }).click();
       await stats.waitFor({ state: 'hidden' });
       await practice.getByRole('table', { name: '作答分布', exact: true }).waitFor();
       await visual(practice, 'review');
@@ -640,7 +770,7 @@ async function main() {
           dataDir: root,
           lessonId: link.lessonId,
           exerciseId: exercise.id,
-          roster: 14,
+          roster: rosterSize,
           latest: expected.at(-1),
           runs: exercises.map((entry, index) => ({
             id: entry.id,
@@ -665,7 +795,7 @@ async function main() {
       ) + '\n',
     );
     console.log(
-      `READY ${output}; 3次练习/14名册，最新${expected.at(-1)!.participants}人参与/${expected.at(-1)!.questions.length}题，${expected.at(-1)!.submitted}份提交，正确率${Math.round((expected.at(-1)!.rate ?? 0) * 100)}%；数据目录${root}`,
+      `READY ${output}; ${runs.length}次练习/${rosterSize}人名册，最新${exercise.participants}人参与/${exercise.questions.length}题，${exercise.submitted}份提交，正确率${Math.round((exercise.rate ?? 0) * 100)}%；数据目录${root}`,
     );
     for (const socket of sockets) socket.close();
     if (verify) {
