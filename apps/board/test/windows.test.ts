@@ -163,7 +163,7 @@ describe('独立工具窗口', () => {
   });
   it('截图时只预热原生答案窗，松手后按内容测量显示且不更改当前工具', () => {
     const windows = setup('win32');
-    const prepared = windows.open('prepared');
+    const prepared = windows.open('practice');
     ready(prepared);
     windows.beginCapture(1);
     const capture = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'capture')!;
@@ -182,7 +182,7 @@ describe('独立工具窗口', () => {
     expect(windows.sizeCaptureEditor(editor.getBounds().width, 360)).toBe(true);
     expect(editor.isVisible()).toBe(true);
     expect(editor.getBounds().height).toBe(360);
-    expect(windows.state().activeTool).toBe('prepared');
+    expect(windows.state().activeTool).toBe('practice');
     expect(windows.captureExcluded).toBe(true);
     windows.hideCaptureEditor();
     expect(editor.isVisible()).toBe(false);
@@ -238,7 +238,7 @@ describe('独立工具窗口', () => {
     expect(native(capture).setContentProtection).toHaveBeenCalledTimes(3);
     expect(native(practice).setContentProtection).not.toHaveBeenCalled();
   });
-  it.each(['practice', 'prepared'] as const)('选区结束恢复来源工具 %s 及原有排布', (kind) => {
+  it.each(['practice', 'classroom'] as const)('选区结束恢复来源工具 %s 及原有排布', (kind) => {
     vi.useFakeTimers();
     try {
       const windows = setup();
@@ -293,7 +293,7 @@ describe('独立工具窗口', () => {
   });
   it('原生内容焦点决定当前工具，控制条与更多面板的焦点不覆盖它', () => {
     const windows = setup();
-    const prepared = windows.open('prepared');
+    const prepared = windows.open('practice');
     ready(prepared);
     const canvas = windows.open('canvas');
     ready(canvas);
@@ -301,31 +301,31 @@ describe('独立工具窗口', () => {
     const toolbar = windows.open('toolbar');
     ready(toolbar);
     native(toolbar).handlers.get('focus')?.();
-    expect(windows.state().activeTool).toBe('prepared');
+    expect(windows.state().activeTool).toBe('practice');
     windows.toggle('canvas');
     expect(canvas.isVisible()).toBe(true);
     windows.expandToolbar(true);
     const popup = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'toolbar-panel')!;
     ready(popup);
     native(popup).handlers.get('focus')?.();
-    windows.toggle('prepared');
+    windows.toggle('practice');
     expect(prepared.isVisible()).toBe(true);
     expect(canvas.isVisible()).toBe(true);
     native(toolbar).handlers.get('focus')?.();
-    windows.toggle('prepared');
+    windows.toggle('practice');
     expect(prepared.isVisible()).toBe(false);
     expect(canvas.isVisible()).toBe(true);
   });
   it('当前工具被系统最小化时仍恢复，而不是再次收起', () => {
     const windows = setup();
-    const prepared = windows.open('prepared');
+    const prepared = windows.open('practice');
     ready(prepared);
     vi.spyOn(native(prepared), 'isMinimized').mockReturnValue(true);
     const restore = vi.spyOn(native(prepared), 'restore');
-    windows.toggle('prepared');
+    windows.toggle('practice');
     expect(restore).toHaveBeenCalledOnce();
     expect(prepared.isVisible()).toBe(true);
-    expect(windows.open('prepared')).toBe(prepared);
+    expect(windows.open('practice')).toBe(prepared);
   });
   it('首次点入口按需创建，加载中再点收起，加载完成不自行弹回', () => {
     const windows = setup();

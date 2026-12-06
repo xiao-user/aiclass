@@ -5,6 +5,7 @@ export interface ItemDraftInput {
   readonly kind: ItemKind;
   readonly source: ItemSource;
   readonly problemId: string;
+  readonly printedNumber?: number;
   readonly problemType: ProblemType;
   readonly stem: string;
   readonly options: readonly { readonly key: string; readonly text: string }[];
@@ -17,7 +18,7 @@ export interface ItemDraftInput {
 }
 
 export type WindowMode = 'toolbar' | 'full' | 'windowed';
-export const CONTENT_WINDOW_KINDS = ['classroom', 'practice', 'canvas', 'timer', 'prepared'] as const;
+export const CONTENT_WINDOW_KINDS = ['classroom', 'practice', 'canvas', 'timer'] as const;
 export type ContentWindowKind = (typeof CONTENT_WINDOW_KINDS)[number];
 export const WINDOW_KINDS = [...CONTENT_WINDOW_KINDS, 'toolbar'] as const;
 export type WindowKind = (typeof WINDOW_KINDS)[number];
@@ -38,7 +39,7 @@ export type BoardCommand =
       readonly revision?: number;
       readonly value: import('./prepared').PreparedSet;
     }
-  | { readonly c: 'prepared.publish'; readonly at?: number; readonly folderId?: string; readonly startLesson?: boolean }
+  | { readonly c: 'prepared.publish'; readonly folderId: string; readonly startLesson?: boolean }
   | { readonly c: 'capture.finish' }
   | { readonly c: 'capture.ready'; readonly at: number }
   | { readonly c: 'capture.editor.close'; readonly at: number }
@@ -117,6 +118,11 @@ function isDraft(value: unknown): value is ItemDraftInput {
     oneOf(value['kind'], KINDS) &&
     oneOf(value['source'], SOURCES) &&
     isString(value['problemId'], 64) &&
+    (value['printedNumber'] === undefined ||
+      (typeof value['printedNumber'] === 'number' &&
+        Number.isInteger(value['printedNumber']) &&
+        value['printedNumber'] >= 1 &&
+        value['printedNumber'] <= 9999)) &&
     oneOf(value['problemType'], PROBLEM_TYPES) &&
     isString(value['stem']) &&
     Array.isArray(value['options']) &&
@@ -182,10 +188,8 @@ export function parseCommand(value: unknown): BoardCommand | undefined {
         : undefined;
     }
     case 'prepared.publish':
-      return (v['folderId'] === undefined || (isString(v['folderId'], 64) && v['folderId'].length > 0)) &&
-        (v['at'] === undefined
-          ? isString(v['folderId'], 64) && v['folderId'].length > 0
-          : Number.isSafeInteger(v['at']) && (v['at'] as number) > 0) &&
+      return isString(v['folderId'], 64) &&
+        v['folderId'].length > 0 &&
         (v['startLesson'] === undefined || isBool(v['startLesson']))
         ? (v as BoardCommand)
         : undefined;

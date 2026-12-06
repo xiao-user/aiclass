@@ -1357,6 +1357,12 @@ export const classroomSchema: ClassroomSchemaDocument = {
         "source": {
           "$ref": "#/definitions/ItemSource"
         },
+        "printedNumber": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9999,
+          "description": "截图或纸质教案上的原题号"
+        },
         "problem": {
           "$ref": "#/definitions/ProblemPublic"
         },

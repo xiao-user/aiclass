@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import type { ArchiveIndex, ArchivedLesson } from '../shared/exercise-archive';
 import type { CanvasDelivery } from '../shared/canvas-inbox';
 import type { BoardView, LessonReport, StudentWorkFrame } from '../shared/board-view';
 import type { BoardCommand, CommandResult } from '../shared/commands';
@@ -27,10 +28,13 @@ const api: BoardApi = {
   getView: () => ipcRenderer.invoke(IPC.getView) as Promise<BoardView>,
   command: (command: BoardCommand) => ipcRenderer.invoke(IPC.command, command) as Promise<CommandResult>,
   setSurfaceBackground: (color: string) => ipcRenderer.invoke(IPC.surfaceBackground, color) as Promise<boolean>,
-  captureScreen: (quick = true) => ipcRenderer.invoke(IPC.capture, quick) as Promise<CaptureAnswer>,
+  captureScreen: (quick = true, batch = false) =>
+    ipcRenderer.invoke(IPC.capture, quick, batch) as Promise<CaptureAnswer>,
   cropCapture: (source, rect) => ipcRenderer.invoke(IPC.captureCrop, source, rect) as Promise<CaptureResult>,
   imagePreview: (url) => ipcRenderer.invoke(IPC.imagePreview, url) as Promise<string>,
   report: () => ipcRenderer.invoke(IPC.report) as Promise<LessonReport | null>,
+  archiveIndex: (offset) => ipcRenderer.invoke(IPC.archiveIndex, offset) as Promise<ArchiveIndex>,
+  archivedLesson: (lessonId) => ipcRenderer.invoke(IPC.archivedLesson, lessonId) as Promise<ArchivedLesson>,
   bank: (query) => ipcRenderer.invoke(IPC.bank, query) as Promise<BankAnswer>,
   onView: (listener) => subscribe<BoardView>(IPC_EVENTS.view, listener),
   onStudentWork: (listener) => subscribe<StudentWorkFrame>(IPC_EVENTS.studentWork, listener),

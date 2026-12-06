@@ -1,3 +1,5 @@
+import type { ArchiveIndex, ArchivedLesson } from '../../shared/exercise-archive';
+import type { ExerciseArchive } from './exercise-archive';
 import type { DiscoveredClass } from '../../shared/ipc-contract';
 
 export interface GatewaySettings {
@@ -149,6 +151,39 @@ export class GatewayClient {
     const body: unknown = await (await this.request(path, init)).json();
     if (!isRecord(body)) throw new GatewayError('网关的回复看不懂');
     return body;
+  }
+
+  async archiveIndex(offset: number): Promise<ArchiveIndex> {
+    const body = await this.json(`/v1/classroom/archives?offset=${offset}`);
+    if (!Array.isArray(body['lessons']) || typeof body['more'] !== 'boolean')
+      throw new GatewayError('练习历史格式不完整');
+    return { lessons: body['lessons'], more: body['more'] };
+  }
+
+  async archivedLesson(lessonId: string): Promise<ArchivedLesson> {
+    const body = await this.json(`/v1/classroom/archives/${encodeURIComponent(lessonId)}`);
+    if (body['lessonId'] !== lessonId || !Array.isArray(body['exercises']) || !Array.isArray(body['items']))
+      throw new GatewayError('练习历史格式不完整');
+    return { lessonId, exercises: body['exercises'], items: body['items'] };
+  }
+
+  async saveArchive(archive: ExerciseArchive): Promise<void> {
+    await this.request(`/v1/classroom/archives/${encodeURIComponent(archive.lessonId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(archive),
+    });
+  }
+
+  async saveArchiveFigure(name: string, bytes: Uint8Array): Promise<void> {
+    await this.request(`/v1/classroom/archive-figures/${encodeURIComponent(name)}`, {
+      method: 'PUT',
+      body: new Uint8Array(bytes),
+    });
+  }
+
+  async archiveFigure(name: string): Promise<Response> {
+    return this.request(`/v1/classroom/archive-figures/${encodeURIComponent(name)}`);
   }
 
   async classes(): Promise<DiscoveredClass[]> {

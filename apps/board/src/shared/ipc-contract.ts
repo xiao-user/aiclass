@@ -1,4 +1,5 @@
 import type { CanvasDelivery, CanvasImage } from './canvas-inbox';
+import type { ArchiveIndex, ArchivedLesson } from './exercise-archive';
 import type { CaptureSelection } from './capture';
 import type { BoardView, LessonReport, StudentWorkFrame } from './board-view';
 import type { BoardCommand, CommandResult, ItemDraftInput } from './commands';
@@ -12,6 +13,8 @@ export const IPC = {
   captureCrop: 'board:capture-crop',
   imagePreview: 'board:image-preview',
   report: 'board:report',
+  archiveIndex: 'board:archive-index',
+  archivedLesson: 'board:archived-lesson',
   bank: 'board:bank',
   canvasSend: 'board:canvas-send',
   canvasInbox: 'board:canvas-inbox',
@@ -110,10 +113,12 @@ export interface BoardApi {
   getView(): Promise<BoardView>;
   command(command: BoardCommand): Promise<CommandResult>;
   setSurfaceBackground(color: string): Promise<boolean>;
-  captureScreen(quick?: boolean): Promise<CaptureAnswer>;
+  captureScreen(quick?: boolean, batch?: boolean): Promise<CaptureAnswer>;
   cropCapture(source: { readonly at: number }, rect: CaptureSelection): Promise<CaptureResult | null>;
   imagePreview(url: string): Promise<string>;
   report(): Promise<LessonReport | null>;
+  archiveIndex(offset: number): Promise<ArchiveIndex>;
+  archivedLesson(lessonId: string): Promise<ArchivedLesson>;
   bank(query: BankQuery): Promise<BankAnswer>;
   onView(listener: (view: BoardView) => void): () => void;
   onStudentWork(listener: (frame: StudentWorkFrame) => void): () => void;

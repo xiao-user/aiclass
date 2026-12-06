@@ -1,13 +1,9 @@
 import { Button } from '@/components/ui/button';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Checkbox } from '@/components/ui/checkbox';
-
 import { useEffect, useRef, useState } from 'react';
 import type { CaptureSelection } from '../../../../shared/capture';
 import { DesktopSelection } from './DesktopSelection';
 import type { BoardView } from '../../../../shared/board-view';
 import { board, run, toast } from '../../api';
-import { Segmented } from '../../design/components';
 
 import { MAX_PREPARED_ITEMS, type PreparedSet, type PreparedIndex } from '../../../../shared/prepared';
 import { FolderPicker } from '../prepared/FolderPicker';
@@ -17,13 +13,11 @@ export function QuickCapture({
   source,
   prepared,
   index,
-  canPublish,
   editorId,
 }: {
   readonly source: Source;
   readonly prepared: PreparedSet;
   readonly index: PreparedIndex | undefined;
-  readonly canPublish: boolean;
   readonly editorId: number | null;
 }) {
   const [sourceAt, setSourceAt] = useState(source.at);
@@ -38,19 +32,13 @@ export function QuickCapture({
   const count = prepared.drafts.length;
   const folderId = source.folderId ?? index?.activeId;
   const atLimit = quick && count >= MAX_PREPARED_ITEMS;
-  const showStart = quick && count > 0 && canPublish;
   const [busy, setBusy] = useState(false);
-  const [timer, setTimer] = useState(String(prepared.timerSeconds ?? 0));
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [allowChange, setAllowChange] = useState(prepared.allowChange);
   const pending = useRef(false);
   const currentSource = useRef(source.at);
 
-  if (settingsOpen && !showStart) setSettingsOpen(false);
   if (sourceAt !== source.at) {
     setSourceAt(source.at);
     setSelectionEpoch((value) => value + 1);
-    setSettingsOpen(false);
     setBusy(false);
   }
   useEffect(() => {
@@ -60,7 +48,7 @@ export function QuickCapture({
   }, [source.at]);
 
   const select = async (value: CaptureSelection) => {
-    if (pending.current || editorOpen || settingsOpen || atLimit || value.width <= 0 || value.height <= 0) return;
+    if (pending.current || editorOpen || atLimit || value.width <= 0 || value.height <= 0) return;
     pending.current = true;
     setBusy(true);
     const at = source.at;
@@ -84,40 +72,11 @@ export function QuickCapture({
   const finish = () => {
     if (!pending.current) void run({ c: 'capture.finish' });
   };
-  const openSettings = () => {
-    setTimer(String(prepared.timerSeconds ?? 0));
-    setAllowChange(prepared.allowChange);
-    setSettingsOpen(true);
-  };
-  const launch = async () => {
-    if (pending.current || !settingsOpen || !showStart) return;
-    pending.current = true;
-    setBusy(true);
-    try {
-      const timerSeconds = Number(timer) || null;
-      if (timerSeconds !== prepared.timerSeconds || allowChange !== prepared.allowChange) {
-        const revision = index?.folders.find((item) => item.id === folderId)?.revision;
-        const saved = await run({
-          c: 'prepared.save',
-          at: source.at,
-          ...(folderId === undefined ? {} : { folderId }),
-          ...(revision === undefined ? {} : { revision }),
-          value: { ...prepared, timerSeconds, allowChange },
-        });
-        if (!saved) return;
-      }
-      if (await run({ c: 'prepared.publish', at: source.at })) await run({ c: 'capture.finish' });
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
-  };
   const escapeAction = useRef<() => void>(() => {});
   useEffect(() => {
     escapeAction.current = () => {
       if (editorOpen || pending.current) return;
-      if (settingsOpen) setSettingsOpen(false);
-      else finish();
+      finish();
     };
   });
   useEffect(() => {
@@ -134,43 +93,14 @@ export function QuickCapture({
         <div className="quick-capture-source">
           <DesktopSelection
             key={`${source.at}:${selectionEpoch}`}
-            disabled={busy || editorOpen || settingsOpen || atLimit}
+            disabled={busy || editorOpen || atLimit}
             onComplete={(value) => void select(value)}
           />
         </div>
       </div>
       {!editorOpen && (
         <footer className="bottom-dock quick-capture-dock" aria-label="截屏操作">
-          {settingsOpen ? (
-            <>
-              <div className="capture-launch-settings" inert={busy}>
-                <Segmented
-                  label="作答限时"
-                  size="lg"
-                  value={timer}
-                  onChange={setTimer}
-                  options={['0', '30', '60', '120', '300'].map((value) => ({
-                    value,
-                    label: value === '0' ? '不限时' : `${value} 秒`,
-                  }))}
-                />
-                <Field orientation="horizontal" className="w-auto">
-                  <Checkbox
-                    id="check-quickcapture-1"
-                    checked={allowChange}
-                    onCheckedChange={(checked) => setAllowChange(checked === true)}
-                  />
-                  <FieldLabel htmlFor="check-quickcapture-1">允许改答</FieldLabel>
-                </Field>
-              </div>
-              <Button size="lg" variant="secondary" onClick={() => setSettingsOpen(false)} disabled={busy}>
-                返回框选
-              </Button>
-              <Button size="lg" onClick={() => void launch()} disabled={busy}>
-                {busy ? '正在发布…' : '确认开始'}
-              </Button>
-            </>
-          ) : busy ? (
+          {busy ? (
             <span className="quick-capture-hint muted" role="status">
               正在读取截图…
             </span>
@@ -191,12 +121,7 @@ export function QuickCapture({
               </Button>
               {quick && count > 0 && (
                 <Button size="lg" variant="secondary" onClick={() => void run({ c: 'prepared.review' })}>
-                  查看备课（{count}）
-                </Button>
-              )}
-              {showStart && (
-                <Button size="lg" onClick={openSettings}>
-                  开始练习（{count}）
+                  查看题组（{count}）
                 </Button>
               )}
             </>

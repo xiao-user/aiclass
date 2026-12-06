@@ -18,6 +18,7 @@ export interface ExerciseResponse {
 export interface ExerciseQuestion extends ResponseCounts {
   readonly itemId: string;
   readonly position: number;
+  readonly printedNumber?: number;
   readonly stem: string;
   readonly kind: ItemKind;
   readonly kp: readonly string[];
@@ -37,6 +38,7 @@ export interface ExerciseStudent extends ResponseCounts {
   readonly responses: readonly ExerciseResponse[];
 }
 export interface ExerciseStatistics extends ResponseCounts {
+  readonly title?: string;
   readonly id: string;
   readonly number: number;
   readonly openedAt: number;

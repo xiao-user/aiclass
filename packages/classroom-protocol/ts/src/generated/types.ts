@@ -338,6 +338,8 @@ export interface ItemPublic {
   readonly itemId: ItemId;
   readonly kind: ItemKind;
   readonly source: ItemSource;
+  /** 截图或纸质教案上的原题号 */
+  readonly printedNumber?: number;
   readonly problem: ProblemPublic;
   /** 截屏题、现场题老师没选知识点时为空数组（只记活动） */
   readonly kp: readonly KpId[];

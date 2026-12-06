@@ -8,7 +8,6 @@ describe('工具条布局偏好', () => {
       'canvas',
       'practice',
       'classroom',
-      'prepared',
       'task',
       'screen',
       'courseware',
@@ -29,7 +28,7 @@ describe('工具条布局偏好', () => {
       'screen',
       'prepared',
     ];
-    expect(parseToolOrder(ids).map((tool) => tool.id)).toEqual(ids);
+    expect(parseToolOrder(ids).map((tool) => tool.id)).toEqual(ids.filter((id) => id !== 'prepared'));
   });
   it('重排可见按钮后，隐藏任务的位置和完整排序保留', () => {
     const visible = DEFAULT_TOOLS.filter((tool) => tool.id !== 'task').reverse();

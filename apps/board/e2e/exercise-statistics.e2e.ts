@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import WebSocket from 'ws';
-import { _electron as electron, type Page } from 'playwright-core';
+import { type Page } from 'playwright-core';
+import { launchBoard } from './launch-board';
 import type { ClientFrame, HubFrame, AnswerSubmitBody } from '@aiclass/classroom-protocol';
 import type { BoardView } from '../src/shared/board-view';
 import type { ItemDraftInput } from '../src/shared/commands';
@@ -56,7 +57,7 @@ async function main() {
   const errors: string[] = [];
   const students: Student[] = [];
   const launch = () =>
-    electron.launch({
+    launchBoard({
       args: ['.', `--user-data-dir=${join(root, 'chrome')}`],
       cwd: resolve(import.meta.dirname, '..'),
       env: {
@@ -111,11 +112,52 @@ async function main() {
       }),
     );
     if (!rosterResult.ok) throw new Error(rosterResult.error);
-    await classroom.getByRole('button', { name: '答题', exact: true }).click();
+    await classroom.getByRole('button', { name: '练习', exact: true }).click();
     const practice = await pageFor('practice');
+    const stats = practice.getByRole('region', { name: '练习统计', exact: true });
+    await practice.getByRole('region', { name: '练习题组', exact: true }).waitFor();
+    await shot(practice, '00-practice-library');
+    const drafts: ItemDraftInput[] = Array.from({ length: 4 }, (_, index) => ({
+      kind: 'choice',
+      source: 'teacher',
+      problemId: `stats-${index}`,
+      problemType: 'choice',
+      stem: `统计题 ${index + 1}：计算 $\\frac{1}{2}+\\frac{1}{2}$`,
+      options: [
+        { key: 'a', text: '0' },
+        { key: 'b', text: '1' },
+      ],
+      figureUrls: [],
+      kp: index === 0 ? ['m8b-linear-function'] : [],
+      difficulty: 1,
+      aiGenerated: false,
+      key:
+        index < 2
+          ? { kind: 'choice', option: 'b', answerLabel: 'B', keyStatus: 'teacher_confirmed' }
+          : { kind: 'none', answerLabel: '', keyStatus: 'unconfirmed' },
+    }));
+    const prepared = practice;
+    await prepared.evaluate(async (drafts) => {
+      const name = '分数运算练习';
+      const created = await window.board.command({ c: 'prepared.create', name });
+      if (!created.ok) throw new Error(created.error);
+      const folder = (await window.board.getView()).preparation!.folders.find((entry) => entry.name === name)!;
+      const saved = await window.board.command({
+        c: 'prepared.save',
+        folderId: folder.id,
+        revision: folder.revision,
+        value: { drafts, allowChange: true, timerSeconds: null },
+      });
+      if (!saved.ok) throw new Error(saved.error);
+    }, drafts);
+    await prepared.getByRole('button', { name: '分数运算练习（4）', exact: true }).waitFor();
+    await prepared.getByRole('button', { name: '开始练习', exact: true }).click();
+    await practice.getByRole('heading', { name: '分数运算练习', exact: true }).waitFor();
+    await shot(practice, '00-live-waiting');
+    if (await practice.getByRole('button', { name: '开始练习', exact: true }).count())
+      throw new Error('The running exercise can be launched again');
     await practice.getByRole('button', { name: '练习统计', exact: true }).click();
-    const stats = practice.getByRole('dialog', { name: '练习统计', exact: true });
-    await stats.getByText('还没有下发练习', { exact: true }).waitFor();
+    await stats.getByText('等待学生加入', { exact: true }).waitFor();
     if (
       !(await stats.locator('footer').evaluate((footer) => {
         const style = getComputedStyle(footer);
@@ -148,40 +190,12 @@ async function main() {
       );
     });
     if (!fullScreen) throw new Error('Statistics dialog does not fill its window');
-    await shot(practice, '00-no-exercise');
-    await stats.getByRole('button', { name: '打开备课', exact: true }).click();
-    await pageFor('prepared');
-    await stats.waitFor({ state: 'hidden' });
-    const drafts: ItemDraftInput[] = Array.from({ length: 4 }, (_, index) => ({
-      kind: 'choice',
-      source: 'teacher',
-      problemId: `stats-${index}`,
-      problemType: 'choice',
-      stem: `统计题 ${index + 1}：计算 $\\frac{1}{2}+\\frac{1}{2}$`,
-      options: [
-        { key: 'a', text: '0' },
-        { key: 'b', text: '1' },
-      ],
-      figureUrls: [],
-      kp: index === 0 ? ['m8b-linear-function'] : [],
-      difficulty: 1,
-      aiGenerated: false,
-      key:
-        index < 2
-          ? { kind: 'choice', option: 'b', answerLabel: 'B', keyStatus: 'teacher_confirmed' }
-          : { kind: 'none', answerLabel: '', keyStatus: 'unconfirmed' },
-    }));
-    await classroom.evaluate(
-      (drafts) => window.board.command({ c: 'items.open', drafts, allowChange: true, timerSeconds: null }),
-      drafts,
-    );
-    await practice.getByRole('button', { name: '练习统计', exact: true }).click();
-    await stats.getByText('等待学生加入', { exact: true }).waitFor();
+
     if ((await stats.getByRole('table').count()) || (await stats.getByLabel('本次练习统计', { exact: true }).count()))
       throw new Error('Zero participants rendered meaningless statistics');
     await shot(practice, '00-waiting-for-students');
     await stats.getByRole('button', { name: '查看课堂', exact: true }).click();
-    await stats.waitFor({ state: 'hidden' });
+    await stats.getByRole('button', { name: '返回作答进度', exact: true }).click();
     const link = parseJoinLink(view.lesson!.joinLink!)!;
     await practice.getByRole('button', { name: '练习统计', exact: true }).click();
     await stats.getByText('等待学生加入', { exact: true }).waitFor();
@@ -218,7 +232,7 @@ async function main() {
     const completed = stats.locator('.exercise-submission-metrics [data-tone="completion"] dd');
     await completed.filter({ hasText: /^0 人$/ }).waitFor();
     await stats.getByText('3 人参与', { exact: true }).waitFor();
-    await stats.getByRole('button', { name: '关闭', exact: true }).click();
+    await stats.getByRole('button', { name: '返回作答进度', exact: true }).click();
     view = await waitView(classroom, (view) => view.lesson?.items.length === 4);
     const ids = view.lesson!.items.map((item) => item.itemId);
     for (const id of ids) {
@@ -243,7 +257,8 @@ async function main() {
       },
     });
     await waitView(classroom, (view) => view.lesson!.items.reduce((sum, item) => sum + item.submitted, 0) === 5);
-    await classroom.getByRole('button', { name: '答题', exact: true }).click();
+    await classroom.getByRole('button', { name: '练习', exact: true }).click();
+    await shot(practice, '00-live-progress');
     await practice.getByRole('button', { name: '练习统计', exact: true }).click();
     await completed.filter({ hasText: /^1 人$/ }).waitFor();
     const before = await practice.evaluate(() => window.board.report());
@@ -338,14 +353,14 @@ async function main() {
     await stats.getByRole('button', { name: '返回列表', exact: true }).click();
     await stats.getByRole('button', { name: '查看未完成', exact: true }).click();
     await stats.getByRole('tab', { name: '未完成', exact: true }).waitFor({ state: 'visible' });
-    if (await stats.getByRole('button', { name: completeAlias, exact: true }).count())
+    if (await stats.getByRole('button', { name: `查看学生 · ${completeAlias}`, exact: true }).count())
       throw new Error('Incomplete shortcut includes completed student');
     await stats.getByRole('tab', { name: '按题目', exact: true }).click();
     await stats.getByRole('button', { name: '收卷', exact: true }).click();
     await waitView(practice, (view) => view.lesson?.items.every((item) => item.status === 'closed') === true);
     await stats.getByText('尚无已判定结果', { exact: true }).waitFor();
     await shot(practice, '01b-collected');
-    await stats.getByRole('button', { name: '第 1 题', exact: true }).click();
+    await stats.getByRole('button', { name: '查看题目 · 第 1 题', exact: true }).click();
     if (await stats.locator('.exercise-option[data-correct]').count())
       throw new Error('Question options reveal a key before reveal');
     const footer = stats.locator('.exercise-footer');
@@ -380,27 +395,36 @@ async function main() {
       throw new Error(`Statistics footer controls do not use the shared L size: ${JSON.stringify(footerControls)}`);
     if (await stats.locator('.exercise-question-header').getByRole('button').count())
       throw new Error('Question navigation remains in the detail card');
-    await stats.getByRole('button', { name: '讲评第 1 题', exact: true }).click();
-    await practice.getByRole('button', { name: '揭晓', exact: true }).click();
+    await stats.getByRole('button', { name: '讲解第 1 题', exact: true }).click();
+    await practice.getByRole('button', { name: '公布本题答案', exact: true }).click();
     await waitView(practice, (view) => view.lesson!.items[0]!.status === 'revealed');
-    await practice.getByRole('button', { name: '练习统计', exact: true }).click();
+    await practice.getByRole('table', { name: '作答分布', exact: true }).waitFor();
+    await shot(practice, '01c-explanation');
+    await practice.getByRole('button', { name: '下一题', exact: true }).click();
+    await practice.getByRole('button', { name: '上一题', exact: true }).click();
+    await practice.getByRole('button', { name: '返回统计', exact: true }).click();
+    await stats.getByRole('heading', { name: '第 1 题', exact: true }).waitFor();
     await stats.getByRole('tab', { name: '按学生', exact: true }).click();
-    await stats.getByRole('button', { name: completeAlias, exact: true }).waitFor();
+    await stats.getByRole('button', { name: `查看学生 · ${completeAlias}`, exact: true }).waitFor();
     if (/(甲同学|乙同学|丙同学|丁同学)/.test(await stats.innerText())) throw new Error('Names exposed on big screen');
-    const nameButton = stats.getByRole('button', { name: '按住显示姓名', exact: true });
-    const nameBox = (await nameButton.boundingBox())!;
-    await practice.mouse.move(nameBox.x + nameBox.width / 2, nameBox.y + nameBox.height / 2);
-    await practice.mouse.down();
-    await stats.getByRole('button', { name: '1 甲同学', exact: true }).waitFor();
-    await practice.mouse.up();
-    await stats.getByRole('button', { name: completeAlias, exact: true }).waitFor();
+    const browseCentered = await stats.locator('.exercise-browse').evaluate((nav) => {
+      const box = nav.getBoundingClientRect();
+      const footer = nav.closest('footer')!.getBoundingClientRect();
+      return Math.abs(box.left + box.width / 2 - (footer.left + footer.width / 2)) < 2;
+    });
+    if (!browseCentered) throw new Error('Statistics browsing controls are not centered');
+    await shot(practice, '02-students');
+    await stats.getByRole('button', { name: '显示姓名', exact: true }).click();
+    await stats.getByRole('button', { name: '查看学生 · 1 甲同学', exact: true }).waitFor();
+    await stats.getByRole('button', { name: '隐藏姓名', exact: true }).click();
+    await stats.getByRole('button', { name: `查看学生 · ${completeAlias}`, exact: true }).waitFor();
     await stats.getByRole('tab', { name: '未完成', exact: true }).click();
-    await stats.getByRole('button', { name: completeAlias, exact: true }).waitFor({ state: 'hidden' });
+    await stats.getByRole('button', { name: `查看学生 · ${completeAlias}`, exact: true }).waitFor({ state: 'hidden' });
     await stats.getByRole('tab', { name: '有错题', exact: true }).click();
-    await stats.getByRole('button', { name: wrongAlias, exact: true }).click();
+    await stats.getByRole('button', { name: `查看学生 · ${wrongAlias}`, exact: true }).click();
     await stats.getByLabel('学生详情', { exact: true }).waitFor();
     await shot(practice, '02-student-detail');
-    await stats.getByRole('button', { name: '第 1 题', exact: true }).click();
+    await stats.getByRole('button', { name: '查看题目 · 第 1 题', exact: true }).click();
     await stats.getByRole('tab', { name: '答错', exact: true }).click();
     await stats.getByText(wrongAlias, { exact: true }).waitFor();
     await stats.getByRole('img', { name: '作答 B：1 人，答对', exact: true }).waitFor();
@@ -525,15 +549,14 @@ async function main() {
     await footer.getByRole('button', { name: '上一题', exact: true }).click();
     await stats.getByRole('tab', { name: '答错', exact: true }).click();
     await stats.getByRole('button', { name: '返回学生', exact: true }).click();
-    await stats
-      .getByLabel('学生详情', { exact: true })
-      .getByText(`${wrongAlias} · 1/4 题已交`, { exact: true })
-      .waitFor();
+    const studentSummary = stats.getByRole('region', { name: '学生概况', exact: true });
+    await studentSummary.getByRole('heading', { name: wrongAlias, exact: true }).waitFor();
+    await studentSummary.getByText('1/4 题', { exact: true }).waitFor();
     await stats.getByRole('button', { name: '返回列表', exact: true }).click();
     if ((await stats.getByRole('tab', { name: '有错题', exact: true }).getAttribute('aria-selected')) !== 'true')
       throw new Error('Back lost student filter');
-    await stats.getByRole('button', { name: wrongAlias, exact: true }).click();
-    await stats.getByRole('button', { name: '第 1 题', exact: true }).click();
+    await stats.getByRole('button', { name: `查看学生 · ${wrongAlias}`, exact: true }).click();
+    await stats.getByRole('button', { name: '查看题目 · 第 1 题', exact: true }).click();
     await practice.evaluate((itemId) => window.board.command({ c: 'item.reveal', itemId, countLate: [] }), ids[1]!);
     await stats.locator('.exercise-kpi-accuracy').getByText('67%', { exact: true }).waitFor();
     const updated = (await practice.evaluate(() => window.board.report()))!.exercises[0]!;
@@ -572,7 +595,7 @@ async function main() {
     await stats.locator('.exercise-kpi-accuracy').getByText('67%', { exact: true }).waitFor();
     await shot(practice, '03b-question-comparison');
     await stats.getByRole('tab', { name: '按知识点', exact: true }).click();
-    await stats.getByRole('button', { name: '一次函数', exact: true }).waitFor();
+    await stats.getByRole('button', { name: '查看题目 · 一次函数', exact: true }).waitFor();
     await stats.getByRole('tab', { name: '按题目', exact: true }).focus();
     await stats.getByRole('tab', { name: '按题目', exact: true }).press('ArrowRight');
     await stats.getByRole('table', { name: '学生统计', exact: true }).waitFor();
@@ -602,7 +625,7 @@ async function main() {
         );
       }),
     );
-    if (!controls || (await stats.getByRole('button', { name: /^(收起|窗口)$/ }).count()))
+    if (!controls || (await stats.getByRole('button', { name: /^(收起|窗口)$/ }).count()) !== 2)
       throw new Error('Statistics footer violates window rules');
     await shot(practice, '05-small-statistics');
     await app.evaluate(({ BrowserWindow }) => {
@@ -619,32 +642,21 @@ async function main() {
     if (!narrowFooter) throw new Error('Narrow statistics footer clips controls');
     await shot(practice, '05b-narrow-statistics');
 
-    await stats.getByRole('button', { name: '关闭', exact: true }).click();
     await practice.evaluate(
       (draft) => window.board.command({ c: 'items.open', drafts: [draft], allowChange: true, timerSeconds: null }),
       drafts[0]!,
     );
     await waitView(practice, (view) => view.lesson?.items.length === 5);
     await practice.getByRole('button', { name: '练习统计', exact: true }).click();
-    const exerciseSwitch = stats
-      .locator('.exercise-footer')
-      .getByRole('button', { name: '第 2 次练习 · 1 题', exact: true });
+    const exerciseSwitch = stats.locator('.exercise-footer').getByRole('button', { name: '切换练习', exact: true });
     await exerciseSwitch.waitFor();
-    if (
-      await stats
-        .locator('.exercise-dialog-header')
-        .getByText(/次练习/)
-        .count()
-    )
-      throw new Error('Exercise context remains in the dialog header');
     await exerciseSwitch.click();
     await practice
       .getByRole('dialog', { name: '选择练习', exact: true })
-      .getByRole('button', { name: '第 1 次 · 4 题', exact: true })
+      .getByRole('button', { name: /^分数运算练习/ })
       .click();
     await stats.getByLabel('本次练习统计', { exact: true }).getByText('67%', { exact: true }).waitFor();
     await shot(practice, '06-switch-exercise');
-    await stats.getByRole('button', { name: '关闭', exact: true }).click();
     for (const student of students) student.ws.close();
     await app.close();
     app = await launch();
@@ -652,28 +664,26 @@ async function main() {
     app.on('window', observe);
     classroom = await pageFor('');
     await waitView(classroom, (view) => view.lesson?.lessonId === link.lessonId);
-    await classroom.getByRole('button', { name: '答题', exact: true }).click();
+    await classroom.getByRole('button', { name: '练习', exact: true }).click();
     const restoredPractice = await pageFor('practice');
-    await restoredPractice.getByRole('button', { name: '练习统计', exact: true }).click();
-    const restoredStats = restoredPractice.getByRole('dialog', { name: '练习统计', exact: true });
-    await restoredStats.getByRole('button', { name: '第 2 次练习 · 1 题', exact: true }).click();
+    await restoredPractice.getByRole('button', { name: /^(查看统计|练习统计)$/ }).click();
+    const restoredStats = restoredPractice.getByRole('region', { name: '练习统计', exact: true });
+    await restoredStats.getByRole('button', { name: '切换练习', exact: true }).click();
     await restoredPractice
       .getByRole('dialog', { name: '选择练习', exact: true })
-      .getByRole('button', { name: '第 1 次 · 4 题', exact: true })
+      .getByRole('button', { name: /^分数运算练习/ })
       .click();
     await restoredStats.getByLabel('本次练习统计', { exact: true }).getByText('67%', { exact: true }).waitFor();
     const restored = (await restoredPractice.evaluate(() => window.board.report()))!.exercises[0]!;
     if (restored.id !== updated.id || restored.right !== 2 || restored.wrong !== 1 || restored.missing !== 7)
       throw new Error('Statistics changed after restart');
     await shot(restoredPractice, '06-restored-statistics');
-    await restoredStats.getByRole('button', { name: '关闭', exact: true }).click();
     await restoredPractice.evaluate(() => window.board.command({ c: 'lesson.end' }));
-    await restoredPractice.getByRole('button', { name: '打开课堂', exact: true }).waitFor();
-    await restoredPractice.getByRole('button', { name: '练习统计', exact: true }).click();
-    await restoredStats.getByRole('button', { name: '第 2 次练习 · 1 题', exact: true }).click();
+    await restoredStats.getByRole('heading', { name: '第 2 次练习', exact: true }).waitFor();
+    await restoredStats.getByRole('button', { name: '切换练习', exact: true }).click();
     await restoredPractice
       .getByRole('dialog', { name: '选择练习', exact: true })
-      .getByRole('button', { name: '第 1 次 · 4 题', exact: true })
+      .getByRole('button', { name: /^分数运算练习/ })
       .click();
     await restoredStats.getByLabel('本次练习统计', { exact: true }).getByText('67%', { exact: true }).waitFor();
     await shot(restoredPractice, '07-ended-statistics');
@@ -682,7 +692,7 @@ async function main() {
       restoredPractice,
       (current) => !!current.lesson && current.lesson.lessonId !== link.lessonId && !current.lesson.ended,
     );
-    await restoredStats.waitFor({ state: 'hidden' });
+    await restoredPractice.getByRole('region', { name: '练习题组', exact: true }).waitFor();
     const nextLink = parseJoinLink(nextView.lesson!.joinLink!)!;
     const ws = new WebSocket(`wss://127.0.0.1:${nextView.hub.port}/classroom/v1`, { rejectUnauthorized: false });
     const nextStudent = new Student(ws);
@@ -742,7 +752,7 @@ async function main() {
     await restoredStats.getByRole('img', { name: '第 1 题缩略图', exact: true }).waitFor();
     if (await restoredStats.getByRole('img', { name: '第 100 题缩略图', exact: true }).count())
       throw new Error('Offscreen image eagerly loaded');
-    await restoredStats.getByRole('button', { name: '第 100 题', exact: true }).click();
+    await restoredStats.getByRole('button', { name: '查看题目 · 第 100 题', exact: true }).click();
     const image = restoredStats.getByRole('img', { name: '第 100 题配图 1', exact: true });
     await image.waitFor();
     const ratio = await image.evaluate((img) => {
@@ -752,6 +762,28 @@ async function main() {
     if (Math.abs(ratio - 1600 / 480) > 0.01) throw new Error('Long image distorted');
     if ((await restoredStats.locator('.sheet-body').evaluate((body) => body.scrollTop)) > 1)
       throw new Error('Question detail did not start at top');
+    const leftPane = restoredStats.getByRole('region', { name: '原题', exact: true });
+    const rightPane = restoredStats.getByRole('region', { name: '作答详情', exact: true });
+    const paneScroll = await rightPane.evaluate((pane) => pane.scrollTop);
+    await leftPane.hover();
+    await restoredPractice.mouse.wheel(0, 380);
+    await restoredPractice.waitForFunction(() => document.querySelector('.exercise-original')!.scrollTop > 100);
+    if ((await rightPane.evaluate((pane) => pane.scrollTop)) !== paneScroll)
+      throw new Error('Scrolling the original question also scrolled answers');
+    await rightPane
+      .getByRole('button', { name: /^查看学生/ })
+      .first()
+      .click();
+    const summary = restoredStats.getByRole('region', { name: '学生概况', exact: true });
+    const answers = restoredStats.getByRole('region', { name: '逐题作答', exact: true });
+    await answers.hover();
+    await restoredPractice.mouse.wheel(0, 400);
+    await restoredPractice.waitForFunction(() => document.querySelector('[aria-label="逐题作答"]')!.scrollTop > 100);
+    if ((await summary.evaluate((pane) => pane.scrollTop)) !== 0)
+      throw new Error('Scrolling individual answers also scrolled the student summary');
+    await shot(restoredPractice, '08a-student-split');
+    await restoredStats.getByRole('button', { name: '返回题目', exact: true }).click();
+    await restoredPractice.waitForFunction(() => document.querySelector('.exercise-original')!.scrollTop > 100);
     await shot(restoredPractice, '08-long-image-detail');
     await restoredStats.getByRole('button', { name: '返回列表', exact: true }).click();
     if ((await restoredStats.locator('.sheet-body').evaluate((body) => body.scrollTop)) < 1)
@@ -759,7 +791,7 @@ async function main() {
     const restoredFocusId = await restoredPractice.evaluate(() => document.activeElement?.id);
     if (
       restoredFocusId !==
-      (await restoredStats.getByRole('button', { name: '第 100 题', exact: true }).getAttribute('id'))
+      (await restoredStats.getByRole('button', { name: '查看题目 · 第 100 题', exact: true }).getAttribute('id'))
     )
       throw new Error('Back lost question keyboard focus');
     await shot(restoredPractice, '08b-long-list-return');

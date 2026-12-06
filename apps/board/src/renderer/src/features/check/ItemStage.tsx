@@ -27,30 +27,33 @@ export function OpenStage({ lesson, items }: { readonly lesson: LessonView; read
   return (
     <div className="collection-layout">
       <div className="col collection-summary">
-        <span className="section-label">作答进行中</span>
-        <h1>
-          {strings.practiceSet} <span>{items.length} 题</span>
-        </h1>
-        <div className="collection-count" aria-label={strings.submittedCount(submitted, total)}>
-          <strong>{submitted}</strong>
-          <span> / {total}</span>
-        </div>
-        <span className="classroom-count-label">份作答已收到</span>
-        <Progress value={total ? (submitted / total) * 100 : 0} aria-label="作答提交进度" />
-        <div className="collection-breakdown">
-          <div>
-            <strong>{complete}</strong>
-            <span>全部提交</span>
-          </div>
-          <div>
-            <strong>{partial}</strong>
-            <span>部分提交</span>
-          </div>
-          <div>
-            <strong>{joined.length - complete - partial}</strong>
-            <span>未提交</span>
-          </div>
-        </div>
+        <h2 className="section-label">提交进度 · {items.length} 题</h2>
+        {total > 0 ? (
+          <>
+            <div className="collection-count" aria-label={strings.submittedCount(submitted, total)}>
+              <strong>{submitted}</strong>
+              <span> / {total}</span>
+            </div>
+            <span className="classroom-count-label">份作答已收到</span>
+            <Progress value={total ? (submitted / total) * 100 : 0} aria-label="作答提交进度" />
+            <div className="collection-breakdown">
+              <div>
+                <strong>{complete}</strong>
+                <span>全部提交</span>
+              </div>
+              <div>
+                <strong>{partial}</strong>
+                <span>部分提交</span>
+              </div>
+              <div>
+                <strong>{joined.length - complete - partial}</strong>
+                <span>未提交</span>
+              </div>
+            </div>
+          </>
+        ) : (
+          <p className="classroom-count-label">等待学生加入</p>
+        )}
         {items.length === 1 && items[0]!.aiGenerated && <Badge variant="default">{strings.aiGenerated}</Badge>}
         {endsAt !== null && (
           <div className="collection-time">
@@ -83,7 +86,7 @@ export function ResultStage({ item }: { readonly item: ItemView }) {
     <div className="result-layout">
       <section className="result-question" aria-label="题目">
         <div className="row wrap result-question-meta">
-          <Badge variant="default">{item.position !== null ? strings.itemN(item.position) : '本题'}</Badge>
+          <Badge variant="default">{strings.itemN(item.printedNumber ?? item.position ?? 1)}</Badge>
           <span className="muted">{strings.kinds[item.kind]}</span>
           {item.kp.length > 0 && <span className="muted">{item.kp.map(kpName).join('、')}</span>}
           {item.aiGenerated && <Badge variant="default">{strings.aiGenerated}</Badge>}
@@ -106,12 +109,18 @@ export function ResultStage({ item }: { readonly item: ItemView }) {
             ))}
           </div>
         )}
+        {revealed && item.key.status !== 'unconfirmed' && item.key.label !== '不判分' && (
+          <div className="result-answer">
+            <strong>参考答案</strong>
+            <MathText text={item.key.label} />
+          </div>
+        )}
         {!item.stem && !item.figureUrls.length && !options.length && <p className="stage-stem">现场题</p>}
       </section>
       <section className="result-responses" aria-label="本题结果">
         <div className="section-heading">
           <h2>{item.distribution ? '作答分布' : '作答概况'}</h2>
-          <Badge variant="secondary">{revealed ? '已揭晓' : '已收卷'}</Badge>
+          <Badge variant="secondary">{revealed ? '已公布' : '已收卷'}</Badge>
         </div>
         <div className="result-headline" aria-label="本题统计">
           {judged > 0 && (
@@ -176,7 +185,7 @@ function PrivateList({ title, names }: { readonly title: string; readonly names:
   );
 }
 
-export function ResultActions({ item, onDone }: { readonly item: ItemView; readonly onDone: () => void }) {
+export function ResultActions({ item }: { readonly item: ItemView }) {
   const [countLate, setCountLate] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -219,47 +228,30 @@ export function ResultActions({ item, onDone }: { readonly item: ItemView; reado
         </Field>
       )}
 
-      {revealed ? (
-        <>
-          <Button
-            size="lg"
-            variant="secondary"
-            onClick={() => void execute({ c: 'item.void', itemId: item.itemId, reason: 'wrong_key' })}
-            disabled={busy}
-          >
-            {strings.voidItem}
-          </Button>
-
-          <Button size="lg" variant="default" onClick={onDone} disabled={busy}>
-            {strings.next}
-          </Button>
-        </>
-      ) : (
-        <>
-          <Button
-            size="lg"
-            variant="secondary"
-            onClick={() => void execute({ c: 'item.void', itemId: item.itemId, reason: 'wrong_item' })}
-            disabled={busy}
-          >
-            {strings.voidItem}
-          </Button>
-
-          <Button
-            size="lg"
-            variant="default"
-            onClick={() =>
-              void execute({
-                c: 'item.reveal',
-                itemId: item.itemId,
-                countLate: countLate ? item.privateLists.late.map((l) => l.ref) : [],
-              })
-            }
-            disabled={busy}
-          >
-            {strings.reveal}
-          </Button>
-        </>
+      <Button
+        size="lg"
+        variant="secondary"
+        onClick={() =>
+          void execute({ c: 'item.void', itemId: item.itemId, reason: revealed ? 'wrong_key' : 'wrong_item' })
+        }
+        disabled={busy}
+      >
+        作废本题
+      </Button>
+      {!revealed && (
+        <Button
+          size="lg"
+          onClick={() =>
+            void execute({
+              c: 'item.reveal',
+              itemId: item.itemId,
+              countLate: countLate ? item.privateLists.late.map((late) => late.ref) : [],
+            })
+          }
+          disabled={busy}
+        >
+          {item.key.label === '不判分' || item.key.status === 'unconfirmed' ? '确认作答结果' : '公布本题答案'}
+        </Button>
       )}
     </>
   );

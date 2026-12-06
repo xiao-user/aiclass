@@ -1,4 +1,5 @@
-import { _electron as electron, type Page } from 'playwright-core';
+import { type Page } from 'playwright-core';
+import { launchBoard } from './launch-board';
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -7,7 +8,7 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), 'aiclass-quick-'));
   const shots = resolve(process.argv[2] ?? '../../artifacts/quick-capture-e2e');
   mkdirSync(shots, { recursive: true });
-  const app = await electron.launch({
+  const app = await launchBoard({
     args: ['.', `--user-data-dir=${join(root, 'browser')}`],
     cwd: resolve(import.meta.dirname, '..'),
     env: {
@@ -52,14 +53,15 @@ async function main() {
         localStorage.setItem('aiclass.theme.v1', mode);
         window.dispatchEvent(new StorageEvent('storage', { key: 'aiclass.theme.v1', newValue: mode }));
       }, theme);
-    await classroom.getByRole('button', { name: '答题', exact: true }).click();
-    const practice = await pageFor('practice');
-    await practice.evaluate(() => {
+    await classroom.getByRole('button', { name: '练习', exact: true }).click();
+    const prepared = await pageFor('practice');
+    await prepared.evaluate(() => {
       const recorded: string[] = [];
       Object.defineProperty(window, '__quickErrors', { value: recorded });
       window.addEventListener('error', (event) => recorded.push(event.message));
     });
-    await practice.getByRole('button', { name: '截图添加' }).waitFor();
+    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
+    await prepared.getByRole('button', { name: '截图添加' }).waitFor();
     const normalBounds = await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
         .find((window) => window.webContents.getURL().endsWith('#practice'))!
@@ -161,7 +163,8 @@ async function main() {
         },
       );
     }, process.env['AICLASS_E2E_CAPTURE_PLATFORM'] === 'win32');
-    await practice.getByRole('button', { name: '截图添加' }).click();
+    await prepared.getByRole('button', { name: '截图添加' }).click();
+    await prepared.getByRole('button', { name: '截图', exact: true }).click();
     const capture = await pageFor('capture');
     const editorPage = await pageFor('capture-editor');
     const timings: { editorMs?: number; imageMs?: number } = {};
@@ -196,7 +199,7 @@ async function main() {
       throw new Error('Cancel is not in the bottom dock');
     const dock = capture.locator('.quick-capture-dock');
     const redundant = dock.getByRole('button', { name: /继续截题|收起备题|保存备题/ });
-    if ((await redundant.count()) || (await dock.getByRole('button', { name: /查看备课|开始练习/ }).count()))
+    if ((await redundant.count()) || (await dock.getByRole('button', { name: /查看题组|开始练习/ }).count()))
       throw new Error('Empty capture shows actions for saved questions');
     const painted = await capture.screenshot({ omitBackground: true, path: join(shots, '00-mask-before-pointer.png') });
     const alpha = await app.evaluate(({ nativeImage }, bytes) => {
@@ -229,7 +232,7 @@ async function main() {
         !(await capture.locator('.ReactCrop__crop-selection').isVisible())
       )
         throw new Error('Selection or mask vanished on release');
-      await editorPage.getByRole('dialog', { name: '设置题目', exact: true }).waitFor();
+      await editorPage.getByRole('dialog', { name: /^(设置题目|同图多题)$/ }).waitFor();
       if (process.env['AICLASS_E2E_HEADED'] === '1') {
         for (let attempt = 0; attempt < 100; attempt++) {
           if (
@@ -371,7 +374,7 @@ async function main() {
     if (Math.abs(cropped.width - 640) > 4 || Math.abs(cropped.height - 360) > 4)
       throw new Error(`Wrong crop size ${JSON.stringify(cropped)}`);
     await editor.getByRole('button', { name: '添加并继续' }).click();
-    await capture.getByRole('button', { name: '查看备课（1）' }).waitFor();
+    await capture.getByRole('button', { name: '查看题组（1）' }).waitFor();
     await app.evaluate(() => Reflect.set(globalThis, '__captureDelay', 1500));
     await select(0.1, 0.1, 0.2, 0.2, false);
     const cancelledEditor = (await capture.evaluate(() => window.board.getView())).captureEditor!.at;
@@ -420,14 +423,15 @@ async function main() {
     const savedRevision = (await capture.evaluate(() => window.board.getView())).preparation!.folders[0]!.revision;
     await dock.getByRole('button', { name: '退出截题', exact: true }).click();
     await dock.waitFor({ state: 'hidden' });
-    await practice.getByRole('button', { name: '截图添加', exact: true }).click();
-    await dock.getByRole('button', { name: '查看备课（1）' }).waitFor();
+    await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
+    await prepared.getByRole('button', { name: '截图', exact: true }).click();
+    await dock.getByRole('button', { name: '查看题组（1）' }).waitFor();
     if ((await capture.evaluate(() => window.board.getView())).preparation!.folders[0]!.revision !== savedRevision)
       throw new Error('Exiting capture rewrote saved questions');
     await select();
     await editor.getByRole('button', { name: '取消', exact: true }).click();
-    await capture.getByRole('button', { name: '查看备课（1）' }).click();
-    const prepared = await pageFor('prepared');
+    await capture.getByRole('button', { name: '查看题组（1）' }).click();
+    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     await prepared.getByRole('button', { name: '编辑第 1 题' }).click();
     const edit = prepared.getByRole('dialog', { name: '编辑备课题目' });
     await edit.getByRole('radio', { name: 'B', exact: true }).click();
@@ -437,24 +441,28 @@ async function main() {
     await prepared.getByRole('button', { name: '撤销移除' }).click();
     await prepared.getByRole('button', { name: '编辑第 1 题' }).waitFor();
     await shot(prepared, '02-review');
-    await practice.getByRole('button', { name: '截图添加', exact: true }).click();
+    await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
+    await prepared.getByRole('button', { name: '截图', exact: true }).click();
     await capture.getByRole('region', { name: '截图加题' }).waitFor();
     const before = await capture.evaluate(() => window.board.getView());
     if (before.lesson!.items.length) throw new Error('Question published before start');
-    await capture.getByRole('button', { name: '开始练习（1）' }).click();
-    const back = dock.getByRole('button', { name: '返回框选', exact: true });
-    await back.waitFor();
-    if (await dock.getByRole('button', { name: /查看备课|退出截题|保存到文件夹/ }).count())
-      throw new Error('Publish settings show unrelated capture actions');
-    await dock.getByRole('radio', { name: '30 秒', exact: true }).click();
-    await shot(capture, '10-publish-settings');
-    await back.click();
-    await dock.getByRole('button', { name: '开始练习（1）' }).click();
-    if (!(await dock.getByRole('radio', { name: '不限时', exact: true }).isChecked()))
+    if (await dock.getByRole('button', { name: /开始练习/ }).count())
+      throw new Error('Capture still exposes a second start action');
+    await dock.getByRole('button', { name: '查看题组（1）', exact: true }).click();
+    await dock.waitFor({ state: 'hidden' });
+    await prepared.getByRole('button', { name: '练习设置', exact: true }).click();
+    const settings = prepared.getByRole('dialog', { name: '练习设置', exact: true });
+    await settings.getByRole('radio', { name: '30 秒', exact: true }).click();
+    await shot(prepared, '10-publish-settings');
+    await settings.getByRole('button', { name: '取消', exact: true }).click();
+    await prepared.getByRole('button', { name: '练习设置', exact: true }).click();
+    if (!(await settings.getByRole('radio', { name: '不限时', exact: true }).isChecked()))
       throw new Error('Abandoned settings leaked into the next attempt');
-    await dock.getByRole('radio', { name: '30 秒', exact: true }).click();
-    await capture.getByRole('button', { name: '确认开始', exact: true }).click();
-    await capture.getByRole('region', { name: '截图加题' }).waitFor({ state: 'hidden' });
+    await settings.getByRole('radio', { name: '30 秒', exact: true }).click();
+    await settings.getByRole('button', { name: '保存设置', exact: true }).click();
+    await settings.waitFor({ state: 'hidden' });
+    await prepared.getByRole('button', { name: '开始练习', exact: true }).click();
+    await prepared.getByText('作答中', { exact: true }).waitFor();
     const after = await capture.evaluate(() => window.board.getView());
     if (after.lesson?.items.length !== 1 || after.lesson.items[0]?.source !== 'screenshot')
       throw new Error('Cropped question did not publish');
@@ -478,17 +486,15 @@ async function main() {
     );
     if (JSON.stringify(restoredBounds) !== JSON.stringify(normalBounds))
       throw new Error('Window geometry not restored');
-    await practice.getByRole('button', { name: '截图添加' }).click();
-    await capture.getByRole('region', { name: '截图加题' }).waitFor();
-    await image.waitFor();
-    if (await dock.getByRole('button', { name: /开始练习/ }).count())
-      throw new Error('Capture offered publishing while students were answering');
-    await capture.evaluate(() => window.board.command({ c: 'items.close' }));
-    await dock.getByRole('button', { name: '开始练习（1）' }).waitFor();
-    await capture.getByRole('button', { name: '查看备课（1）' }).click();
+    if (await prepared.getByRole('button', { name: /截图添加|开始练习/ }).count())
+      throw new Error('Live progress exposes library or start controls');
+    await prepared.getByRole('button', { name: '收卷', exact: true }).click();
+    await prepared.getByRole('button', { name: '返回题组', exact: true }).click();
+    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     await prepared.getByRole('button', { name: '删除文件夹', exact: true }).click();
     await prepared.getByRole('button', { name: '删除', exact: true }).click();
-    await practice.getByRole('button', { name: '截图添加' }).click();
+    await prepared.getByRole('button', { name: '截图添加' }).click();
+    await prepared.getByRole('button', { name: '截图', exact: true }).click();
     await image.waitFor();
     await select(0.7, 0.7, 0.25, 0.25);
     const edge = editorPage.getByRole('dialog', { name: '设置题目', exact: true });
@@ -525,9 +531,10 @@ async function main() {
       await edge.getByRole('button', { name: '添加并继续' }).click();
       await edge.waitFor({ state: 'hidden' });
     }
-    await capture.getByRole('button', { name: '查看备课（9）' }).waitFor();
+    await capture.getByRole('button', { name: '查看题组（9）' }).waitFor();
     if (await redundant.count()) throw new Error('Extra capture action returned after multiple questions');
-    await capture.getByRole('button', { name: '查看备课（9）' }).click();
+    await capture.getByRole('button', { name: '查看题组（9）' }).click();
+    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     await prepared.getByRole('button', { name: '删除文件夹', exact: true }).click();
     const deletion = prepared.getByRole('dialog');
     await deletion.getByRole('button', { name: '取消', exact: true }).click();
@@ -546,7 +553,8 @@ async function main() {
           workArea: { ...display.workArea, width: 900, height: 480 },
         }));
     }, displays);
-    await practice.getByRole('button', { name: '截图添加' }).click();
+    await prepared.getByRole('button', { name: '截图添加' }).click();
+    await prepared.getByRole('button', { name: '截图', exact: true }).click();
     await capture.getByRole('region', { name: '截图加题' }).waitFor();
     await image.waitFor();
     await select(0.7, 0.7, 0.25, 0.25);
@@ -567,7 +575,8 @@ async function main() {
       throw new Error('Large selection action leaves native editor');
     await edge.getByRole('button', { name: '添加并继续' }).click();
     await edge.waitFor({ state: 'hidden' });
-    await capture.getByRole('button', { name: '查看备课（1）' }).click();
+    await capture.getByRole('button', { name: '查看题组（1）' }).click();
+    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     await prepared.getByRole('button', { name: '编辑第 1 题' }).click();
     await prepared.getByRole('dialog', { name: '编辑备课题目' }).waitFor();
     await shot(prepared, '08-common-review-editor');
@@ -578,17 +587,16 @@ async function main() {
     await app.evaluate(({ screen }, originals) => {
       screen.getAllDisplays = () => originals;
     }, displays);
-    await practice.getByRole('button', { name: '随堂练', exact: true }).click();
-    await prepared.getByRole('button', { name: '现场添加', exact: true }).click();
+    await prepared.getByRole('button', { name: '编辑第 1 题', exact: true }).click();
     const stem = prepared.locator('textarea[placeholder="题干（截屏题可以不写）"]');
     await stem.fill('保留这道题的题干与答案');
     await prepared
       .getByRole('radiogroup', { name: '答案', exact: true })
       .getByRole('radio', { name: 'C', exact: true })
       .click();
-    await prepared.getByRole('button', { name: '截屏', exact: true }).click();
+    await prepared.getByRole('button', { name: '重截', exact: true }).click();
     await image.waitFor();
-    if (await capture.getByRole('button', { name: '查看备课（0）' }).count())
+    if (await capture.getByRole('button', { name: '查看题组（0）' }).count())
       throw new Error('Image replacement entered batch capture');
     await image.waitFor();
     const replacementBounds = (await image.boundingBox())!;
@@ -599,7 +607,7 @@ async function main() {
     await image.waitFor({ state: 'hidden' });
     await stem.waitFor();
     if ((await stem.inputValue()) !== '保留这道题的题干与答案') throw new Error('Capture erased draft');
-    if ((await prepared.evaluate(() => window.board.getView())).window?.activeTool !== 'prepared')
+    if ((await prepared.evaluate(() => window.board.getView())).window?.activeTool !== 'practice')
       throw new Error('Image replacement returned to a different window');
     if (
       !(await prepared
@@ -628,7 +636,7 @@ async function main() {
       throw new Error('Cancel captured the screen');
     if ((await replacement.getAttribute('data-file-url')) !== previousUrl)
       throw new Error('Cancel replaced existing image');
-    if ((await practice.evaluate(() => window.board.getView())).lastCapture !== null)
+    if ((await prepared.evaluate(() => window.board.getView())).lastCapture !== null)
       throw new Error('Cancel retained capture session');
     await prepared.getByRole('button', { name: '重截', exact: true }).click();
     await image.waitFor();
@@ -674,24 +682,51 @@ async function main() {
         throw new Error('Permission denial replaced an existing image');
       await prepared.keyboard.press('Escape');
       await prepared.getByRole('dialog').waitFor({ state: 'hidden' });
-      await assertOpensSettings(prepared, '截图添加');
-      await assertOpensSettings(practice, '截图添加');
+      await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
+      await assertOpensSettings(prepared, '截图');
       await app.evaluate(() => {
         Reflect.set(globalThis, '__captureAccess', 'granted');
       });
-      await practice.getByRole('button', { name: '截图添加', exact: true }).click();
+      await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
+      await prepared.getByRole('button', { name: '截图', exact: true }).click();
       await image.waitFor();
       await capture.keyboard.press('Escape');
       await image.waitFor({ state: 'hidden' });
-      if ((await app.evaluate(() => (Reflect.get(globalThis, '__settingsUrls') as string[]).length)) !== 3)
+      if ((await app.evaluate(() => (Reflect.get(globalThis, '__settingsUrls') as string[]).length)) !== 2)
         throw new Error('Authorized capture opened System Settings');
       console.log('macOS authorization, System Settings handoff, and retry: passed');
     }
+    await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
+    await prepared.getByRole('button', { name: '同图多题', exact: true }).click();
+    await image.waitFor();
+    const captureCount = await app.evaluate(() => Number(Reflect.get(globalThis, '__captureCalls')));
+    await select();
+    const batch = editorPage.getByRole('dialog', { name: '同图多题', exact: true });
+    await batch.getByRole('img', { name: '共用截图', exact: true }).waitFor();
+    await batch.getByRole('textbox', { name: '题号', exact: true }).fill('3、5');
+    await batch.getByRole('textbox', { name: '按题号顺序填写答案', exact: true }).fill('A C');
+    await shot(editorPage, '11-batch-answers');
+    await batch.getByRole('button', { name: '添加 2 题并继续', exact: true }).click();
+    await batch.waitFor({ state: 'hidden' });
+    if ((await app.evaluate(() => Number(Reflect.get(globalThis, '__captureCalls')))) !== captureCount + 1)
+      throw new Error('A single batch used more than one captured region');
+    const added = (await capture.evaluate(() => window.board.getView())).prepared!.drafts.slice(-2);
+    if (
+      added.length !== 2 ||
+      added[0]!.printedNumber !== 3 ||
+      added[1]!.printedNumber !== 5 ||
+      added[0]!.figureUrls.length !== 1 ||
+      added[0]!.figureUrls[0] !== added[1]!.figureUrls[0] ||
+      added[0]!.key.answerLabel !== 'A' ||
+      added[1]!.key.answerLabel !== 'C'
+    )
+      throw new Error('Batch draft did not preserve numbering, individual answers, and shared image');
+    await capture.keyboard.press('Escape');
     await prepared.keyboard.press('Escape');
-    await practice.evaluate(() => window.board.command({ c: 'lesson.end' }));
-    const browserErrors = await practice.evaluate(() => Reflect.get(window, '__quickErrors') as string[]);
+    await prepared.evaluate(() => window.board.command({ c: 'lesson.end' }));
+    const browserErrors = await prepared.evaluate(() => Reflect.get(window, '__quickErrors') as string[]);
     if (errors.length || browserErrors.length) throw new Error([...errors, ...browserErrors].join('\n'));
-    await shot(practice, '03-published');
+    await shot(prepared, '03-published');
     console.log(
       'screen capture, real crop, cancel, recapture, edit, undo, delayed publish and geometry restoration: passed',
     );

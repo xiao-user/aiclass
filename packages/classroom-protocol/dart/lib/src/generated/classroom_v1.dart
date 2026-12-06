@@ -1263,6 +1263,7 @@ final class ItemPublic {
     required this.itemId,
     required this.kind,
     required this.source,
+    this.printedNumber,
     required this.problem,
     required this.kp,
     required this.difficulty,
@@ -1275,6 +1276,7 @@ final class ItemPublic {
       itemId: _field(m, 'itemId', where, _asString),
       kind: _field(m, 'kind', where, ItemKind.fromWire),
       source: _field(m, 'source', where, ItemSource.fromWire),
+      printedNumber: _opt(m, 'printedNumber', where, _asInt),
       problem: _field(m, 'problem', where, ProblemPublic.fromJson),
       kp: _field(m, 'kp', where, _listOf(_asString)),
       difficulty: _field(m, 'difficulty', where, _asInt),
@@ -1287,6 +1289,9 @@ final class ItemPublic {
   final ItemKind kind;
 
   final ItemSource source;
+
+  /// 截图或纸质教案上的原题号
+  final int? printedNumber;
 
   final ProblemPublic problem;
 
@@ -1301,6 +1306,7 @@ final class ItemPublic {
         'itemId': itemId,
         'kind': kind.wire,
         'source': source.wire,
+        'printedNumber': ?printedNumber,
         'problem': problem.toJson(),
         'kp': kp,
         'difficulty': difficulty,
@@ -1314,16 +1320,17 @@ final class ItemPublic {
           itemId == other.itemId &&
           kind == other.kind &&
           source == other.source &&
+          printedNumber == other.printedNumber &&
           problem == other.problem &&
           _listEquals(kp, other.kp) &&
           difficulty == other.difficulty &&
           aiGenerated == other.aiGenerated;
 
   @override
-  int get hashCode => Object.hashAll(<Object?>['ItemPublic', itemId, kind, source, problem, _listHash(kp), difficulty, aiGenerated]);
+  int get hashCode => Object.hashAll(<Object?>['ItemPublic', itemId, kind, source, printedNumber, problem, _listHash(kp), difficulty, aiGenerated]);
 
   @override
-  String toString() => 'ItemPublic(itemId: $itemId, kind: $kind, source: $source, problem: $problem, kp: $kp, difficulty: $difficulty, aiGenerated: $aiGenerated)';
+  String toString() => 'ItemPublic(itemId: $itemId, kind: $kind, source: $source, printedNumber: $printedNumber, problem: $problem, kp: $kp, difficulty: $difficulty, aiGenerated: $aiGenerated)';
 }
 
 /// ai-protocol.md 第 3 节题目对象的子集（同样不含答案）

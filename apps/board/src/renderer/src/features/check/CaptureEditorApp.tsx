@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { board, run, useBoardView } from '../../api';
+import { MAX_PREPARED_ITEMS } from '../../../../shared/prepared';
+import { LocalImage } from '../../design/LocalImage';
+import { BatchFields, emptyBatch, parseBatch } from './BatchQuestions';
 import type { BoardView } from '../../../../shared/board-view';
 import { emptyDraft, ItemEditor, toInput, type Draft } from './ItemEditor';
 
@@ -18,11 +21,17 @@ function CaptureEditor({
   readonly editor: NonNullable<BoardView['captureEditor']>;
 }) {
   const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft('screenshot'), kind: editor.kind }));
+  const [batch, setBatch] = useState(emptyBatch);
+  const multiple = view.lastCapture?.batch === true;
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const body = useRef<HTMLDivElement>(null);
   const image = editor.image;
   const effective = { ...draft, figureUrl: image?.url ?? null };
+  const count = view.prepared?.drafts.length ?? 0;
+  const input = toInput(effective, count);
+  const parsed = multiple && image ? parseBatch(batch, MAX_PREPARED_ITEMS - count, image.url) : null;
+  const inputs = multiple ? (parsed?.items ?? []) : input ? [input] : [];
   const close = () => run({ c: 'capture.editor.close', at: editor.at });
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
@@ -58,12 +67,11 @@ function CaptureEditor({
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [editor.at, image?.url, editor.error, draft.kind]);
+  }, [editor.at, image?.url, editor.error, draft.kind, batch]);
   const save = async () => {
     const source = view.lastCapture;
     const prepared = view.prepared;
-    const input = toInput(effective, prepared?.drafts.length ?? 0);
-    if (pending.current || !source || !prepared || !image || !input) return;
+    if (pending.current || !source || !prepared || !image || !inputs.length) return;
     pending.current = true;
     setBusy(true);
     try {
@@ -75,7 +83,13 @@ function CaptureEditor({
           at: source.at,
           ...(folderId ? { folderId } : {}),
           ...(revision === undefined ? {} : { revision }),
-          value: { ...prepared, drafts: [...prepared.drafts, { ...input, problemId: `shot-${crypto.randomUUID()}` }] },
+          value: {
+            ...prepared,
+            drafts: [
+              ...prepared.drafts,
+              ...inputs.map((item) => ({ ...item, problemId: `shot-${crypto.randomUUID()}` })),
+            ],
+          },
         })
       )
         await close();
@@ -86,9 +100,13 @@ function CaptureEditor({
   };
   return (
     <>
-      <section role="dialog" aria-label="设置题目" className="quick-capture-editor dialog-surface">
+      <section
+        role="dialog"
+        aria-label={multiple ? '同图多题' : '设置题目'}
+        className="quick-capture-editor dialog-surface"
+      >
         <header className="quick-capture-editor-heading">
-          <h2>设置题目</h2>
+          <h2>{multiple ? '同图多题' : '设置题目'}</h2>
           <Badge variant="secondary">截图题</Badge>
         </header>
         <div ref={body} className="quick-capture-editor-body">
@@ -101,7 +119,26 @@ function CaptureEditor({
               {editor.error ?? '正在读取截图…'}
             </div>
           )}
-          {!editor.error && (
+          {!editor.error && multiple && (
+            <>
+              {image && (
+                <LocalImage
+                  className="shot-preview batch-capture-preview"
+                  url={image.url}
+                  alt="共用截图"
+                  dimensions={image}
+                />
+              )}
+              <BatchFields
+                value={batch}
+                onChange={setBatch}
+                paper={false}
+                items={parsed?.items ?? []}
+                error={parsed?.error ?? ''}
+              />
+            </>
+          )}
+          {!editor.error && !multiple && (
             <ItemEditor
               compact
               plain
@@ -119,8 +156,8 @@ function CaptureEditor({
             {editor.error ? '重新框选' : '取消'}
           </Button>
           {!editor.error && (
-            <Button onClick={() => void save()} disabled={busy || !image || !toInput(effective, 0)}>
-              添加并继续
+            <Button onClick={() => void save()} disabled={busy || !image || !inputs.length}>
+              {multiple ? (inputs.length ? `添加 ${inputs.length} 题并继续` : '添加题目') : '添加并继续'}
             </Button>
           )}
         </div>

@@ -724,15 +724,6 @@ body:has([data-slot='popover-content'][data-state='open']) .window-footer {
 .collection-summary {
   min-width: 0;
 }
-.collection-summary h1 {
-  font-size: var(--text-2xl);
-  margin: 0;
-}
-.collection-summary h1 > span {
-  color: var(--muted-foreground);
-  font-weight: 400;
-  font-size: var(--text-lg);
-}
 .collection-breakdown {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1036,39 +1027,6 @@ html[data-surface='capture'] body {
 .quick-capture-hint {
   align-self: center;
   padding-inline: var(--gap);
-}
-.capture-launch-settings {
-  display: flex;
-  align-items: center;
-  gap: var(--gap);
-  flex-wrap: wrap;
-  inline-size: max-content;
-  max-inline-size: calc(100dvw - var(--mm) * 48);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .capture-launch-settings {
-    transition: opacity 180ms var(--ease);
-  }
-  @starting-style {
-    .capture-launch-settings {
-      opacity: 0;
-    }
-  }
-  @supports (interpolate-size: allow-keywords) {
-    @media (min-width: 1001px) {
-      .capture-launch-settings {
-        interpolate-size: allow-keywords;
-        transition:
-          inline-size 240ms var(--ease),
-          opacity 180ms var(--ease);
-      }
-      @starting-style {
-        .capture-launch-settings {
-          inline-size: 0;
-        }
-      }
-    }
-  }
 }
 .quick-capture-list {
   background: var(--background);

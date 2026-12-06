@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import WebSocket from 'ws';
-import { _electron as electron, type Page } from 'playwright-core';
+import { type Page } from 'playwright-core';
+import { launchBoard } from './launch-board';
 import type { Answer, ClientFrame, HubFrame } from '@aiclass/classroom-protocol';
 import type { BoardView } from '../src/shared/board-view';
 import type { BoardCommand, ItemDraftInput } from '../src/shared/commands';
@@ -460,12 +461,12 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), 'aiclass-statistics-preview-'));
   const output = resolve(process.argv[2] ?? '../../artifacts/statistics-preview');
   mkdirSync(output, { recursive: true });
-  const app = await electron.launch({
+  const app = await launchBoard({
     args: ['.', `--user-data-dir=${join(root, 'chrome')}`],
     cwd: resolve(import.meta.dirname, '..'),
     env: {
       ...process.env,
-      AICLASS_HEADLESS: verify ? '1' : '0',
+      AICLASS_HEADLESS: '1',
       AICLASS_DATA_DIR: join(root, 'hub'),
       AICLASS_HUB_HOST: '127.0.0.1',
       AICLASS_HUB_PORT: '0',
@@ -693,8 +694,8 @@ async function main() {
     }
     await visual(classroom, 'classroom');
     if (verify) {
-      await command(classroom, { c: 'window.open', kind: 'prepared' });
-      const prepared = await pageFor('prepared');
+      await command(classroom, { c: 'prepared.review' });
+      const prepared = await pageFor('practice');
       await prepared.locator('.prepared-stem .math-formula').first().waitFor();
       await visual(prepared, 'preparation');
     }
@@ -708,10 +709,11 @@ async function main() {
     await command(classroom, { c: 'window.open', kind: 'practice' });
     const practice = await pageFor('practice');
     await command(practice, { c: 'window.mode', mode: 'full' });
-    await practice.getByRole('button', { name: '练习统计', exact: true }).click();
-    const stats = practice.getByRole('dialog', { name: '练习统计', exact: true });
+    const statisticsButton = practice.getByRole('button', { name: '查看统计', exact: true });
+    if (await statisticsButton.isVisible()) await statisticsButton.click();
+    const stats = practice.getByRole('region', { name: '练习统计', exact: true });
     await stats.getByRole('meter', { name: '已判定作答正确率' }).waitFor();
-    const pickerButton = stats.getByRole('button', { name: /^第 \d+ 次练习 · \d+ 题$/ });
+    const pickerButton = stats.getByRole('button', { name: '切换练习', exact: true });
     await pickerButton.click();
     const runPicker = practice.locator('[aria-label="选择练习"]');
     await runPicker.waitFor();
@@ -721,10 +723,13 @@ async function main() {
       if (!(await runPicker.isVisible())) await pickerButton.click();
       await runPicker.waitFor({ state: 'visible' });
       await runPicker
-        .getByRole('button', { name: `第 ${run.number} 次 · ${run.questions.length} 题`, exact: true })
+        .getByRole('button', {
+          name: `第${run.number}次 · ${run.label} ${run.questions.length} 题`,
+          exact: true,
+        })
         .click();
       await runPicker.waitFor({ state: 'hidden' });
-      await stats.getByText(`第 ${run.number} 次练习`, { exact: true }).waitFor();
+      await stats.getByText(`第${run.number}次 · ${run.label}`, { exact: true }).waitFor();
       const name = run.number === expected.length ? 'overview' : `run-${run.number}-overview`;
       await practice.screenshot({ path: join(output, `${name}.png`) });
       await visual(practice, name);
@@ -739,22 +744,13 @@ async function main() {
       .sort((a, b) => b.wrong - a.wrong)[0];
     if (!reviewQuestion) throw new Error('综合巩固缺少可演示的错题');
     const reviewLabel = `第 ${reviewQuestion.position} 题`;
-    await stats.getByRole('button', { name: reviewLabel, exact: true }).click();
+    await stats.getByRole('button', { name: `查看题目 · ${reviewLabel}`, exact: true }).click();
     await stats.getByRole('tab', { name: '答错', exact: true }).click();
     await stats.locator('.exercise-response-row').first().waitFor();
-    if (!verify)
-      await app.evaluate(({ BrowserWindow }) => {
-        const window = BrowserWindow.getAllWindows().find((window) =>
-          window.webContents.getURL().endsWith('#practice'),
-        )!;
-        window.setTitle('AIClass · 练习统计演示');
-        window.show();
-        window.focus();
-      });
     await practice.screenshot({ path: join(output, 'question-detail.png') });
     await visual(practice, 'question-detail');
     if (verify) {
-      await stats.getByRole('button', { name: `讲评${reviewLabel}`, exact: true }).click();
+      await stats.getByRole('button', { name: `讲解${reviewLabel}`, exact: true }).click();
       await stats.waitFor({ state: 'hidden' });
       await practice.getByRole('table', { name: '作答分布', exact: true }).waitFor();
       await visual(practice, 'review');
@@ -798,12 +794,8 @@ async function main() {
       `READY ${output}; ${runs.length}次练习/${rosterSize}人名册，最新${exercise.participants}人参与/${exercise.questions.length}题，${exercise.submitted}份提交，正确率${Math.round((exercise.rate ?? 0) * 100)}%；数据目录${root}`,
     );
     for (const socket of sockets) socket.close();
-    if (verify) {
-      writeFileSync(join(output, 'geometry.json'), JSON.stringify(geometry, null, 2));
-      await app.close();
-      return;
-    }
-    await new Promise<void>((done) => app.process().once('exit', () => done()));
+    if (verify) writeFileSync(join(output, 'geometry.json'), JSON.stringify(geometry, null, 2));
+    await app.close();
   } catch (error) {
     for (const socket of sockets) socket.close();
     await app.close();

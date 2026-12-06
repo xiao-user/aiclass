@@ -22,12 +22,14 @@ export function PreparedQuestion({
         ? strings.bankTitle
         : item.source === 'ai_variant'
           ? 'AI 变式'
-          : strings.sourceLive;
+          : item.printedNumber !== undefined
+            ? '线下教案'
+            : strings.sourceLive;
   return (
     <CardContent className="prepared-question-content">
       <header className="prepared-question-heading">
         <div>
-          <h3>第 {index + 1} 题</h3>
+          <h3>第 {item.printedNumber ?? index + 1} 题</h3>
           <Badge variant="secondary">{strings.kinds[item.kind]}</Badge>
           <Badge variant="outline">{source}</Badge>
         </div>
@@ -60,7 +62,7 @@ export function PreparedQuestion({
         <span className="muted prepared-answer">
           {item.key.keyStatus === 'unconfirmed' ? '答案待核对' : <MathText text={`答案：${item.key.answerLabel}`} />}
         </span>
-        <div className="prepared-preview-actions">{actions}</div>
+        {actions && <div className="prepared-preview-actions">{actions}</div>}
       </div>
     </CardContent>
   );

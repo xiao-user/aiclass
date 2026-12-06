@@ -13,9 +13,6 @@ export function CaptureApp() {
         editorId={view.captureEditor?.at ?? null}
         index={view.preparation}
         prepared={view.prepared ?? EMPTY_PREPARED}
-        canPublish={
-          view.lesson !== null && !view.lesson.ended && !view.lesson.items.some((item) => item.status === 'open')
-        }
       />
     </>
   );

@@ -33,6 +33,7 @@ from .bank import (
     load_bank_dir,
     merge_entries,
 )
+from .classroom.archives import Archives
 from .classroom.discovery import Discovery
 from .config import Settings
 from .content import (
@@ -94,6 +95,7 @@ log = logging.getLogger("aigateway")
 class Container:
     settings: Settings
     discovery: Discovery
+    archives: Archives
     harness: Harness
     tutor: TutorService
     ask: AskService
@@ -239,6 +241,7 @@ def build_container(
     return Container(
         settings=settings,
         discovery=Discovery(settings.data_dir / "classroom" / "discovery.sqlite3"),
+        archives=Archives(settings.data_dir / "classroom" / "exercises.sqlite3"),
         harness=harness,
         tutor=tutor_service,
         ask=ask_service,

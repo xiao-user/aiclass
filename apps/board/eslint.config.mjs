@@ -44,6 +44,20 @@ export default defineConfig(
     },
   },
   {
+    files: ['e2e/**/*.ts'],
+    ignores: ['e2e/launch-board.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'playwright-core', importNames: ['_electron'], message: '通过 launchBoard 启动隔离的测试应用。' },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['src/renderer/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
     rules: {

@@ -22,6 +22,7 @@ import {
 } from '../../shared/ipc-contract';
 import { prepareBankItems } from '../gateway/bank';
 import { GatewayClient, GatewayError, normalizeGatewayUrl } from '../gateway/client';
+import { ARCHIVE_IMAGE, ARCHIVE_LESSON_ID, ExerciseArchiveSync } from '../gateway/exercise-archive';
 import { GatewaySettingsStore } from '../gateway/settings';
 import { handleTrusted } from '../ipc';
 import { EventLog } from '../hub/store/event-log';
@@ -69,6 +70,7 @@ export function toItemDraft(input: ItemDraftInput): ItemDraft {
   const item: Omit<ItemPublic, 'itemId'> = {
     kind: input.kind,
     source: input.source,
+    ...(input.printedNumber === undefined ? {} : { printedNumber: input.printedNumber }),
     problem: {
       id: input.problemId,
       type: input.problemType,
@@ -100,11 +102,13 @@ export class BoardController {
   private readonly timer: SystemTimer;
   private readonly prepared: PreparedStore;
   private readonly gatewayStore: GatewaySettingsStore;
+  private readonly archive: ExerciseArchiveSync;
   private readonly canvasInbox = new CanvasInbox();
   private readonly projection: ScreenProjection;
   private projectionError: string | null = null;
   private resumable: boolean;
   private lastCapture: BoardView['lastCapture'] = null;
+  private practiceLibraryRevision = 0;
   private captureEditor: NonNullable<BoardView['captureEditor']> | null = null;
   private captureEditorSequence = 0;
   private captureKind: import('@aiclass/classroom-protocol').ItemKind = 'choice';
@@ -133,6 +137,7 @@ export class BoardController {
     this.timer = timer;
     this.prepared = prepared;
     this.gatewayStore = gatewayStore;
+    this.archive = new ExerciseArchiveSync(options.dataDir, options.box, hub.files, () => gatewayStore.settings);
     this.resumable = EventLog.unfinished(options.dataDir).length > 0;
     this.projection = new ScreenProjection({
       lesson: () => (this.hub.lesson?.ended === false ? this.hub.lesson.lessonId : undefined),
@@ -163,7 +168,7 @@ export class BoardController {
       ...(options.host === undefined ? {} : { host: options.host }),
       ...(options.addresses === undefined ? {} : { addresses: () => [...options.addresses!] }),
       ...(options.onlineJudge === undefined ? {} : { onlineJudge: options.onlineJudge }),
-      onChange: () => holder.controller?.scheduleView(),
+      onChange: () => holder.controller?.hubChanged(),
       onViewFrame: (ref, body) => holder.controller?.pushStudentWork(ref, body),
     });
     const controller = new BoardController(hub, options, timer, prepared, gatewayStore);
@@ -201,7 +206,13 @@ export class BoardController {
           ? this.prepared.folder(this.lastCapture.folderId)
           : this.prepared.state,
       preparation: this.prepared.index,
+      practiceLibraryRevision: this.practiceLibraryRevision,
     };
+  }
+
+  private hubChanged(): void {
+    this.archive.observe(this.hub.lesson, this.hub.classStore.roster);
+    this.scheduleView();
   }
 
   register(ipcMain: Pick<IpcMain, 'handle'>, allowedOrigins: readonly string[]): void {
@@ -218,10 +229,20 @@ export class BoardController {
         this.commandsInFlight.delete(operation);
       }
     });
-    handleTrusted(ipcMain, IPC.capture, allowedOrigins, ([quick], event) =>
-      this.capture(event.sender.id, quick !== false),
+    handleTrusted(ipcMain, IPC.capture, allowedOrigins, ([quick, batch], event) =>
+      this.capture(event.sender.id, quick !== false, batch === true),
     );
     handleTrusted(ipcMain, IPC.imagePreview, allowedOrigins, async ([url]) => {
+      if (typeof url === 'string' && url.startsWith('/archive/')) {
+        const name = ARCHIVE_IMAGE.exec(url.slice('/archive'.length))?.[1];
+        if (!name) throw new Error('图片无法读取');
+        const response = await this.gatewayClient().archiveFigure(name);
+        const mime = response.headers.get('Content-Type');
+        if (!mime || !/^image\/(png|jpeg|webp)$/.test(mime)) throw new Error('图片无法读取');
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (bytes.length > 32 * 1024 * 1024) throw new Error('图片无法读取');
+        return `data:${mime};base64,${bytes.toString('base64')}`;
+      }
       const file = typeof url === 'string' ? await this.hub.files.getAsync(url) : undefined;
       if (!file || file.bytes.length > 32 * 1024 * 1024) throw new Error('图片无法读取');
       return `data:${file.mime};base64,${file.bytes.toString('base64')}`;
@@ -322,6 +343,24 @@ export class BoardController {
       return collect();
     });
     handleTrusted(ipcMain, IPC.report, allowedOrigins, () => buildReport(this.hub));
+    handleTrusted(ipcMain, IPC.archiveIndex, allowedOrigins, ([offset]) => {
+      if (typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) throw new Error('无效的历史页码');
+      return this.gatewayClient().archiveIndex(offset);
+    });
+    handleTrusted(ipcMain, IPC.archivedLesson, allowedOrigins, async ([lessonId]) => {
+      if (typeof lessonId !== 'string' || !ARCHIVE_LESSON_ID.test(lessonId)) throw new Error('无效的课堂编号');
+      const lesson = await this.gatewayClient().archivedLesson(lessonId);
+      return {
+        ...lesson,
+        items: lesson.items.map((item) => ({
+          ...item,
+          figureUrls: item.figureUrls.flatMap((url) => {
+            const match = ARCHIVE_IMAGE.exec(url);
+            return match ? [`/archive${url}`] : [];
+          }),
+        })),
+      };
+    });
     handleTrusted(ipcMain, IPC.bank, allowedOrigins, ([value]) => this.bank(value));
     handleTrusted(ipcMain, IPC.canvasSend, allowedOrigins, ([scope, value]) => {
       this.canvasInbox.sync(this.hub.lesson?.lessonId ?? 'scratch');
@@ -354,8 +393,9 @@ export class BoardController {
     const hub = this.hub;
     switch (command.c) {
       case 'prepared.review':
+        this.practiceLibraryRevision++;
         this.cancelCapture();
-        this.options.windows.open('prepared');
+        this.options.windows.open('practice');
         return { ok: true };
       case 'prepared.create':
       case 'prepared.select':
@@ -423,26 +463,20 @@ export class BoardController {
         return { ok: true };
       }
       case 'prepared.publish': {
-        if (
-          command.at !== undefined &&
-          (this.options.windows.kindFor(senderId) !== 'capture' || this.lastCapture?.at !== command.at)
-        )
-          return { ok: false, error: '备题窗口已更新，请重新打开' };
         let prepared: ReturnType<PreparedStore['folder']>;
         try {
-          prepared = this.prepared.folder(
-            command.folderId ?? this.lastCapture?.folderId ?? this.prepared.index.activeId,
-          );
+          prepared = this.prepared.folder(command.folderId);
         } catch (error) {
           return { ok: false, error: error instanceof Error ? error.message : '备课文件夹无法读取' };
         }
         if (!prepared.drafts.length) return { ok: false, error: '请先添加题目' };
         if (!hub.lesson || hub.lesson.ended) {
-          if (!command.startLesson) return { ok: false, error: '当前不在课堂，请确认进入课堂后发送' };
+          if (!command.startLesson) return { ok: false, error: '当前不在课堂，请先上课再开始练习' };
           await this.enterDefaultLesson();
         }
         const sent = result(
           hub.openItems(prepared.drafts.map(toItemDraft), {
+            exerciseTitle: prepared.name,
             allowChange: prepared.allowChange,
             ...(prepared.timerSeconds === null ? {} : { timerMs: prepared.timerSeconds * 1000 }),
           }),
@@ -629,6 +663,7 @@ export class BoardController {
         const url = normalizeGatewayUrl(command.url);
         if (url === undefined) return { ok: false, error: '网关地址不对（要 http:// 或 https:// 开头）' };
         await this.gatewayStore.write({ url, token: command.token.trim() });
+        this.archive.sync();
         this.scheduleView();
         return { ok: true };
       }
@@ -769,7 +804,7 @@ export class BoardController {
     this.canvasInbox.sync(this.hub.lesson!.lessonId);
   }
 
-  private async capture(senderId: number, quick: boolean): Promise<CaptureAnswer> {
+  private async capture(senderId: number, quick: boolean, batch: boolean): Promise<CaptureAnswer> {
     if (this.capturing || this.requestingCaptureAccess || this.closing) return { ok: true, image: null };
     try {
       assertCapturePlatform(process.platform, process.getSystemVersion());
@@ -804,6 +839,7 @@ export class BoardController {
     this.lastCapture = {
       at: Math.max(Date.now(), (this.lastCapture?.at ?? 0) + 1),
       purpose: quick ? 'quick' : 'image',
+      ...(quick && batch ? { batch: true } : {}),
       review: false,
       folderId: this.prepared.index.activeId,
     };
@@ -951,5 +987,6 @@ export class BoardController {
     if (this.viewTimer !== undefined) clearTimeout(this.viewTimer);
     await Promise.allSettled(this.commandsInFlight);
     await this.hub.close();
+    await this.archive.close();
   }
 }

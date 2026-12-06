@@ -2,33 +2,58 @@ import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empt
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
-import { IconBook, IconFolder1, IconFolderOpen, IconScreenCapture, IconPencilLine } from '@/design/icons';
+import { IconBook, IconFolder1, IconFolderOpen, IconScreenCapture } from '@/design/icons';
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ItemDraftInput } from '../../../../shared/commands';
 import type { BoardView } from '../../../../shared/board-view';
-import { EMPTY_PREPARED, MAX_PREPARED_ITEMS } from '../../../../shared/prepared';
-import { captureScreen, run, useBoardView } from '../../api';
+import type { ArchivedLesson } from '../../../../shared/exercise-archive';
+import { EMPTY_PREPARED, MAX_PREPARED_ITEMS, type PreparedSet } from '../../../../shared/prepared';
+import { captureScreen, run } from '../../api';
 import { Segmented, Sheet } from '../../design/components';
 import { WindowControls, WindowDragHint } from '../../design/WindowControls';
 import { BankPicker } from '../check/BankPicker';
-import { emptyDraft, fromPrepared, ItemEditor, toInput, type Draft } from '../check/ItemEditor';
+import { BatchFields, emptyBatch, parseBatch } from '../check/BatchQuestions';
+import { fromPrepared, ItemEditor, toInput, type Draft } from '../check/ItemEditor';
+import { ExerciseHistory } from '../report/ExerciseHistory';
 import { PreparedQuestion } from './PreparedQuestion';
 import { FolderNameForm } from './FolderNameForm';
 import { MathText } from '../../design/MathText';
 import { strings } from '../../strings';
 
-export function PreparedApp() {
-  const view = useBoardView();
-  if (!view?.preparation) return null;
-  return <PreparedWorkspace key={view.preparation.activeId} view={view} />;
+export function PracticeLibrary({ view, onStatistics }: LibraryProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  if (!view.preparation) return null;
+  return (
+    <PreparedWorkspace
+      key={view.preparation.activeId}
+      view={view}
+      onStatistics={onStatistics}
+      isEditing={isEditing}
+      setIsEditing={setIsEditing}
+    />
+  );
 }
 
-function PreparedWorkspace({ view }: { readonly view: BoardView }) {
-  const [sending, setSending] = useState(false);
+interface LibraryProps {
+  readonly view: BoardView;
+  readonly onStatistics: (lesson: ArchivedLesson | null) => void;
+}
+
+function PreparedWorkspace({
+  view,
+  onStatistics,
+  isEditing,
+  setIsEditing,
+}: LibraryProps & {
+  readonly isEditing: boolean;
+  readonly setIsEditing: (editing: boolean) => void;
+}) {
   const [selectedId, setSelectedId] = useState<string>();
-  const [action, setAction] = useState<'delete' | 'bank' | null>(null);
+  const [action, setAction] = useState<'delete' | 'bank' | 'paper' | 'settings' | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<{ index: number; draft: Draft } | null>(null);
   const [removed, setRemoved] = useState<{ index: number; item: ItemDraftInput } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,9 +95,9 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
   return (
     <div className="app prepared-app">
       <div className="prepared-browser" key={folder.id}>
-        <section className="prepared-library" aria-label="备课资料">
-          <aside className="prepared-folders" aria-label="备课文件夹">
-            <h2 className="prepared-rail-title">文件夹</h2>
+        <section className="prepared-library" aria-label="练习题组">
+          <aside className="prepared-folders" aria-label="题组列表">
+            <h2 className="prepared-rail-title">题组</h2>
             <nav className="prepared-folder-list" aria-label="文件夹列表">
               {library.folders.map((item) => (
                 <Button
@@ -82,7 +107,7 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
                   aria-label={`${item.name}（${item.count}）`}
                   ref={item.id === folder.id ? selectedFolder : undefined}
                   aria-pressed={item.id === folder.id}
-                  onClick={() => void run({ c: 'prepared.select', folderId: item.id })}
+                  onClick={() => void execute(() => run({ c: 'prepared.select', folderId: item.id }))}
                   disabled={busy}
                 >
                   {item.id === folder.id ? <IconFolderOpen aria-hidden="true" /> : <IconFolder1 aria-hidden="true" />}
@@ -93,22 +118,24 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
                 </Button>
               ))}
             </nav>
-            <div className="prepared-folder-actions" role="group" aria-label="文件夹操作">
-              <FolderNameForm
-                create
-                initialName={new Date().toLocaleDateString('zh-CN')}
-                busy={busy}
-                onSave={(name) => execute(() => run({ c: 'prepared.create', name }))}
-              />
-              <FolderNameForm
-                initialName={folder.name}
-                busy={busy}
-                onSave={(name) => execute(() => run({ c: 'prepared.rename', folderId: folder.id, name }))}
-              />
-              <Button variant="secondary" onClick={() => setAction('delete')} disabled={busy}>
-                删除文件夹
-              </Button>
-            </div>
+            {isEditing && (
+              <div className="prepared-folder-actions" role="group" aria-label="文件夹操作">
+                <FolderNameForm
+                  create
+                  initialName={new Date().toLocaleDateString('zh-CN')}
+                  busy={busy}
+                  onSave={(name) => execute(() => run({ c: 'prepared.create', name }))}
+                />
+                <FolderNameForm
+                  initialName={folder.name}
+                  busy={busy}
+                  onSave={(name) => execute(() => run({ c: 'prepared.rename', folderId: folder.id, name }))}
+                />
+                <Button variant="secondary" onClick={() => setAction('delete')} disabled={busy}>
+                  删除文件夹
+                </Button>
+              </div>
+            )}
           </aside>
           <section className="prepared-outline" aria-labelledby="prepared-outline-title">
             <h2 className="prepared-rail-title" id="prepared-outline-title">
@@ -126,7 +153,7 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
                     key={item.problemId}
                     variant="ghost"
                     className="prepared-question-item"
-                    aria-label={`预览第 ${index + 1} 题`}
+                    aria-label={`预览第 ${item.printedNumber ?? index + 1} 题`}
                     aria-pressed={index === selectedIndex}
                     ref={index === selectedIndex ? selectedQuestion : undefined}
                     onClick={() => {
@@ -137,7 +164,7 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
                       else setSelectedId(item.problemId);
                     }}
                   >
-                    <span className="prepared-index">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="prepared-index">{String(item.printedNumber ?? index + 1).padStart(2, '0')}</span>
                     <span className="prepared-question-summary">
                       <MathText text={summary} />
                     </span>
@@ -165,34 +192,36 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
                   id={`prepared-question-${item.problemId}`}
                   className="prepared-question bg-background"
                   role="article"
-                  aria-label={`第 ${index + 1} 题`}
+                  aria-label={`第 ${item.printedNumber ?? index + 1} 题`}
                 >
                   <PreparedQuestion
                     item={item}
                     index={index}
                     actions={
-                      <>
-                        <Button
-                          variant="secondary"
-                          onClick={() => setEditing({ index, draft: fromPrepared(item) })}
-                          disabled={busy}
-                          aria-label={`编辑第 ${index + 1} 题`}
-                        >
-                          编辑
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          onClick={() =>
-                            void save(prepared.drafts.filter((_, i) => i !== index)).then((ok) => {
-                              if (ok) setRemoved({ index, item });
-                            })
-                          }
-                          disabled={busy}
-                          aria-label={`移除第 ${index + 1} 题`}
-                        >
-                          移除
-                        </Button>
-                      </>
+                      isEditing && (
+                        <>
+                          <Button
+                            variant="secondary"
+                            onClick={() => setEditing({ index, draft: fromPrepared(item) })}
+                            disabled={busy}
+                            aria-label={`编辑第 ${item.printedNumber ?? index + 1} 题`}
+                          >
+                            编辑
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            onClick={() =>
+                              void save(prepared.drafts.filter((_, i) => i !== index)).then((ok) => {
+                                if (ok) setRemoved({ index, item });
+                              })
+                            }
+                            disabled={busy}
+                            aria-label={`移除第 ${item.printedNumber ?? index + 1} 题`}
+                          >
+                            移除
+                          </Button>
+                        </>
+                      )
                     }
                   />
                 </Card>
@@ -202,8 +231,22 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
         </section>
       </div>
       <footer className="prepared-footer window-footer">
-        <div className="prepared-footer-send">
-          {removed && (
+        <div className="prepared-footer-actions">
+          {isEditing ? (
+            <Button size="lg" variant="secondary" onClick={() => setIsEditing(false)} disabled={busy}>
+              完成编辑
+            </Button>
+          ) : (
+            <>
+              {view.lesson?.items.length ? (
+                <Button size="lg" variant="secondary" onClick={() => onStatistics(null)} disabled={busy}>
+                  查看统计
+                </Button>
+              ) : null}
+              <ExerciseHistory lessonId={undefined} onSelect={onStatistics} />
+            </>
+          )}
+          {isEditing && removed && (
             <Button
               size="lg"
               variant="secondary"
@@ -219,47 +262,103 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
               撤销移除
             </Button>
           )}
-          <Button
-            size="lg"
-            variant="default"
-            onClick={() => setSending(true)}
-            disabled={busy || !prepared.drafts.length}
-          >
-            发送题目
-          </Button>
           <WindowDragHint />
         </div>
-        <nav className="prepared-add-tools" aria-label="添加题目">
-          <Button
-            size="lg"
-            variant="secondary"
-            onClick={() => setAction('bank')}
-            disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}
-          >
-            <IconBook aria-hidden="true" />
-            从题库添加
-          </Button>
-          <Button
-            size="lg"
-            variant="secondary"
-            onClick={() => void captureScreen()}
-            disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}
-          >
-            <IconScreenCapture aria-hidden="true" />
-            截图添加
-          </Button>
-          <Button
-            size="lg"
-            variant="secondary"
-            onClick={() => setEditing({ index: -1, draft: emptyDraft('live') })}
-            disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}
-          >
-            <IconPencilLine aria-hidden="true" />
-            现场添加
-          </Button>
-        </nav>
+        {isEditing ? (
+          <nav className="prepared-add-tools" aria-label="添加题目">
+            <Button
+              size="lg"
+              variant="secondary"
+              onClick={() => setAction('bank')}
+              disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}
+            >
+              <IconBook aria-hidden="true" />
+              从题库添加
+            </Button>
+            <Popover open={addOpen} onOpenChange={setAddOpen}>
+              <PopoverTrigger asChild>
+                <Button size="lg" variant="secondary" disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}>
+                  <IconScreenCapture aria-hidden="true" />
+                  截图添加
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                align="center"
+                aria-label="选择加题方式"
+                className="window-popover window-popover-content dialog-surface"
+              >
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onClick={() => {
+                    setAddOpen(false);
+                    void captureScreen();
+                  }}
+                >
+                  截图
+                </Button>
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onClick={() => {
+                    setAddOpen(false);
+                    void captureScreen(true, true);
+                  }}
+                >
+                  同图多题
+                </Button>
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onClick={() => {
+                    setAddOpen(false);
+                    setAction('paper');
+                  }}
+                >
+                  使用线下教案
+                </Button>
+              </PopoverContent>
+            </Popover>
+          </nav>
+        ) : (
+          <nav className="prepared-start-tools" aria-label="题组操作">
+            <Button size="lg" variant="secondary" onClick={() => setIsEditing(true)} disabled={busy}>
+              编辑题目
+            </Button>
+            {prepared.drafts.length > 0 && (
+              <Button size="lg" variant="secondary" onClick={() => setAction('settings')} disabled={busy}>
+                练习设置
+              </Button>
+            )}
+            <Button
+              size="lg"
+              onClick={() =>
+                void execute(() => run({ c: 'prepared.publish', folderId: folder.id, startLesson: !live }))
+              }
+              disabled={busy || !prepared.drafts.length}
+            >
+              {live ? '开始练习' : '上课并开始练习'}
+            </Button>
+          </nav>
+        )}
         <WindowControls view={view} />
       </footer>
+      {action === 'paper' && (
+        <PaperQuestions
+          busy={busy}
+          room={MAX_PREPARED_ITEMS - prepared.drafts.length}
+          onClose={() => setAction(null)}
+          onSave={(items) => {
+            const added = items.map((item) => ({ ...item, problemId: `paper-${crypto.randomUUID()}` }));
+            void save([...prepared.drafts, ...added]).then((ok) => {
+              if (!ok) return;
+              setSelectedId(added[0]?.problemId);
+              setAction(null);
+            });
+          }}
+        />
+      )}
       {action === 'bank' && (
         <BankPicker
           room={MAX_PREPARED_ITEMS - prepared.drafts.length}
@@ -306,7 +405,7 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
       )}
       {editing && (
         <Sheet
-          title={editing.index < 0 ? '添加题目' : '编辑备课题目'}
+          title="编辑备课题目"
           onClose={() => setEditing(null)}
           className="prepared-editor-dialog dialog-surface"
           footer={
@@ -320,18 +419,18 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
                 onClick={() => {
                   const input = toInput(editing.draft, Math.max(0, editing.index));
                   if (!input) return;
-                  const next =
-                    editing.index < 0
-                      ? [
-                          ...prepared.drafts,
-                          { ...input, problemId: `live-${crypto.randomUUID()}`, source: 'teacher' as const },
-                        ]
-                      : prepared.drafts.map((item, i) =>
-                          i === editing.index ? { ...input, problemId: item.problemId } : item,
-                        );
+                  const next = prepared.drafts.map((item, i) =>
+                    i === editing.index
+                      ? {
+                          ...input,
+                          problemId: item.problemId,
+                          ...(item.printedNumber === undefined ? {} : { printedNumber: item.printedNumber }),
+                        }
+                      : item,
+                  );
                   void save(next).then((ok) => {
                     if (ok) {
-                      setSelectedId(next[editing.index < 0 ? next.length - 1 : editing.index]!.problemId);
+                      setSelectedId(next[editing.index]!.problemId);
                       setEditing(null);
                     }
                   });
@@ -353,44 +452,84 @@ function PreparedWorkspace({ view }: { readonly view: BoardView }) {
           />
         </Sheet>
       )}
-      {sending && (
-        <SendFolder
-          key={folder.id}
-          folderId={folder.id}
-          revision={folder.revision}
-          name={folder.name}
+      {action === 'settings' && (
+        <PracticeSettings
           prepared={prepared}
-          live={live}
-          onClose={() => setSending(false)}
+          busy={busy}
+          onClose={() => setAction(null)}
+          onSave={(timerSeconds, allowChange) => {
+            void execute(() =>
+              run({
+                c: 'prepared.save',
+                folderId: folder.id,
+                revision: folder.revision,
+                value: { ...prepared, timerSeconds, allowChange },
+              }),
+            ).then((saved) => {
+              if (saved) setAction(null);
+            });
+          }}
         />
       )}
     </div>
   );
 }
 
-function SendFolder({
-  folderId,
-  revision,
-  name,
-  prepared,
-  live,
+function PaperQuestions({
+  room,
+  busy,
   onClose,
+  onSave,
 }: {
-  readonly folderId: string;
-  readonly revision: number;
-  readonly name: string;
-  readonly prepared: import('../../../../shared/prepared').PreparedSet;
-  readonly live: boolean;
+  readonly room: number;
+  readonly busy: boolean;
   readonly onClose: () => void;
+  readonly onSave: (items: readonly ItemDraftInput[]) => void;
+}) {
+  const [value, setValue] = useState(emptyBatch);
+  const { items, error } = parseBatch(value, room, null);
+  return (
+    <Sheet
+      title="使用线下教案"
+      size="md"
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            取消
+          </Button>
+          <Button disabled={busy || !items.length} onClick={() => onSave(items)}>
+            {items.length ? `添加 ${items.length} 题` : '添加题目'}
+          </Button>
+        </>
+      }
+    >
+      <BatchFields value={value} onChange={setValue} paper items={items} error={error} />
+    </Sheet>
+  );
+}
+
+function PracticeSettings({
+  prepared,
+  busy,
+  onClose,
+  onSave,
+}: {
+  readonly prepared: PreparedSet;
+  readonly busy: boolean;
+  readonly onClose: () => void;
+  readonly onSave: (timerSeconds: number | null, allowChange: boolean) => void;
 }) {
   const [timer, setTimer] = useState(String(prepared.timerSeconds ?? 0));
   const [allowChange, setAllowChange] = useState(prepared.allowChange);
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
   return (
     <Sheet
-      title={live ? `发送“${name}”` : '当前不在课堂，是否进入课堂并发送？'}
-      onClose={onClose}
+      title="练习设置"
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       size="md"
       className="prepared-confirm-dialog dialog-surface"
       footer={
@@ -399,42 +538,20 @@ function SendFolder({
             取消
           </Button>
 
-          <Button
-            variant="default"
-            onClick={() => {
-              if (pending.current) return;
-              pending.current = true;
-              setBusy(true);
-              void run({
-                c: 'prepared.save',
-                folderId,
-                revision,
-                value: { ...prepared, timerSeconds: timer === '0' ? null : Number(timer), allowChange },
-              })
-                .then(async (saved) => {
-                  if (saved && (await run({ c: 'prepared.publish', folderId, startLesson: !live }))) onClose();
-                })
-                .finally(() => {
-                  pending.current = false;
-                  setBusy(false);
-                });
-            }}
-            disabled={busy || !prepared.drafts.length}
-          >
-            {live ? '确认发送全部题目' : '进入课堂并发送'}
+          <Button onClick={() => onSave(Number(timer) || null, allowChange)} disabled={busy}>
+            保存设置
           </Button>
         </>
       }
     >
-      <div>共 {prepared.drafts.length} 道题</div>
       <Segmented
         wrap
         label="作答限时"
         value={timer}
         onChange={setTimer}
-        options={['0', '60', '300', '600', '1200', '2400'].map((value) => ({
+        options={['0', '30', '60', '120', '300', '600', '1200', '2400'].map((value) => ({
           value,
-          label: value === '0' ? '不限时' : `${Number(value) / 60} 分钟`,
+          label: Number(value) >= 60 ? `${Number(value) / 60} 分钟` : value === '30' ? '30 秒' : '不限时',
         }))}
       />
       <Field orientation="horizontal">

@@ -47,8 +47,8 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
   --chart-1: var(--primary);
-  --chart-2: var(--green-11);
-  --chart-3: var(--amber-11);
+  --chart-2: var(--green-9);
+  --chart-3: var(--amber-9);
   --chart-4: var(--muted-foreground);
   --chart-5: var(--destructive);
   --chart-missing: var(--gray-6);
@@ -69,6 +69,8 @@
   --ring: var(--indigo-11);
   --success: var(--green-11);
   --warning: var(--amber-11);
+  --chart-2: var(--green-11);
+  --chart-3: var(--amber-11);
 }
 @theme inline static {
   --color-background: var(--background);

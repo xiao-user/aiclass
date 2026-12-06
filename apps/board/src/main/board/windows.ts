@@ -41,8 +41,7 @@ interface ToolWindow {
 }
 const TITLES: Record<WindowRole, string> = {
   classroom: 'AIClass · 课堂',
-  practice: 'AIClass · 答题',
-  prepared: 'AIClass · 备课',
+  practice: 'AIClass · 练习',
   canvas: 'AIClass · 画布',
   timer: 'AIClass · 计时',
   toolbar: 'AIClass · 控制条',
@@ -258,7 +257,7 @@ export class BoardWindows {
       this.entries.set(kind, created);
       if (toolbar) this.toolbarBase = bounds;
       if (macToolbar) window.on('will-resize', (event) => event.preventDefault());
-      if (floating) window.setVisibleOnAllWorkspaces(true);
+      if (floating) window.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
       if (popup) {
         window.on('blur', () => this.expandToolbar(false));
         window.webContents.on('before-input-event', (event, input) => {

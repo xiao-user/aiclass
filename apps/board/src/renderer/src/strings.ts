@@ -29,7 +29,6 @@ export const strings = {
   stuck: '卡住了',
   submitted: '已交',
 
-  practiceSet: '随堂练',
   sourceLive: '现场出题',
   sourceScreen: '截屏题',
   captureAdd: '截图添加',
@@ -62,18 +61,15 @@ export const strings = {
   itemN: (n: number) => `第 ${n} 题`,
 
   submittedCount: (n: number, total: number) => `已交 ${n} / ${total}`,
-  collect: '收卷',
-  reveal: '揭晓',
   next: '继续',
   correct: '改判',
-  voidItem: '作废',
   privateHold: '按住看答案和名单',
   missing: '没交',
   wrong: '答错',
   late: '收卷后才到',
   countLate: '算上收卷后才到的作答',
   rightCount: (right: number, total: number) => `答对 ${right} / ${total}`,
-  keyUnconfirmed: '答案没核验，揭晓后只记活动',
+  keyUnconfirmed: '答案未确认，本题仅统计作答分布',
   aiGenerated: 'AI 生成',
   distributionHidden: '收卷后显示分布',
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardView, BuzzView } from '../src/shared/board-view';
 import { stageOf } from '../src/renderer/src/app/stage';
-const dismissed = { items: new Set<string>(), buzzes: new Set<string>() };
+const dismissed = new Set<string>();
 const view = (phase: BuzzView['phase']) =>
   ({ lesson: { ended: false, items: [], buzz: { buzzId: 'buzz-1', phase } } }) as unknown as BoardView;
-describe('独立答题窗口的流程', () => {
-  it('课堂窗口保留未看完的抢答结果，答题窗口不被旧结果阻塞', () => {
+describe('独立练习窗口的流程', () => {
+  it('课堂窗口保留未看完的抢答结果，练习窗口不被旧结果阻塞', () => {
     expect(stageOf(view('closed'), dismissed, 'classroom').kind).toBe('buzz');
     expect(stageOf(view('closed'), dismissed, 'practice').kind).toBe('join');
   });

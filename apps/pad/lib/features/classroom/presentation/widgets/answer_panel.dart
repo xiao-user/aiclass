@@ -117,9 +117,13 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
             tabs: [
               for (final (i, o) in items.indexed)
                 QuestionTab(
-                  label: '${i + 1}',
-                  selectedLabel: l10n.classroomItemN(i + 1),
-                  semanticsLabel: l10n.classroomItemN(i + 1),
+                  label: '${o.opened.item.printedNumber ?? i + 1}',
+                  selectedLabel: l10n.classroomItemN(
+                    o.opened.item.printedNumber ?? i + 1,
+                  ),
+                  semanticsLabel: l10n.classroomItemN(
+                    o.opened.item.printedNumber ?? i + 1,
+                  ),
                   done: o.mine?.accepted ?? false,
                 ),
             ],
@@ -134,6 +138,11 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
           ),
           const SizedBox(height: AppSpacing.l),
         ],
+        if (items.length == 1 && item.printedNumber != null)
+          Text(
+            l10n.classroomItemN(item.printedNumber!),
+            style: context.textStyles.titleMedium,
+          ),
         if (open.remainingMs(_controller.nowMs) != null)
           EverySecond(
             builder: (_) => Text(

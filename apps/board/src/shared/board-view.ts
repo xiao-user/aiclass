@@ -40,6 +40,7 @@ export interface SystemTimerState {
 export interface BoardView {
   readonly prepared?: import('./prepared').PreparedSet;
   readonly preparation?: import('./prepared').PreparedIndex;
+  readonly practiceLibraryRevision?: number;
   readonly timer?: SystemTimerState;
   readonly projection?: { readonly displayId: number | null; readonly error: string | null };
   readonly window?: WindowView;
@@ -56,6 +57,7 @@ export interface BoardView {
   readonly lastCapture: {
     readonly at: number;
     readonly purpose: 'quick' | 'image';
+    readonly batch?: boolean;
     readonly review?: boolean;
     readonly folderId?: string;
   } | null;
@@ -136,6 +138,8 @@ export interface ItemView {
   readonly figureUrls: readonly string[];
   readonly kp: readonly string[];
   readonly status: ItemStatus;
+  readonly exerciseTitle?: string;
+  readonly printedNumber?: number;
   readonly setId: string | null;
   readonly position: number | null;
   readonly openedAt: number;

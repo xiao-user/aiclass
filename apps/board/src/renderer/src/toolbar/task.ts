@@ -25,6 +25,6 @@ export function toolbarTask(view: BoardView): ToolbarTask | null {
     };
   }
   if (lesson.items.some((item) => item.status === 'closed'))
-    return { label: '查看结果', detail: '已收卷', target: 'practice', collect: false, primary: true };
+    return { label: '查看统计', detail: '已收卷', target: 'practice', collect: false, primary: true };
   return null;
 }

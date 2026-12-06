@@ -30,7 +30,7 @@ describe('控制条当前任务', () => {
   });
   it('收卷后只唤回结果，不能隐式揭晓；已揭晓后允许准备下一轮', () => {
     expect(toolbarTask(view({ items: [{ status: 'closed' }] }))).toMatchObject({
-      label: '查看结果',
+      label: '查看统计',
       target: 'practice',
       collect: false,
     });

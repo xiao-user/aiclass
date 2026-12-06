@@ -40,9 +40,9 @@ export function toast(message: string): void {
   for (const listener of toastListeners) listener(message);
 }
 
-export async function captureScreen(quick = true): Promise<CaptureResult | null> {
+export async function captureScreen(quick = true, batch = false): Promise<CaptureResult | null> {
   try {
-    const result = await board.captureScreen(quick);
+    const result = await board.captureScreen(quick, batch);
     if (result.ok) return result.image;
     toast(result.error);
   } catch (error) {

@@ -65,7 +65,6 @@ async function start(): Promise<void> {
       ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }])
       : null,
   );
-  if (headless) app.dock?.hide();
   lockDownSession(session.defaultSession, allowedOrigins);
   windows = new BoardWindows({
     entry: devServerUrl ?? APP_ENTRY,

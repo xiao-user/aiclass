@@ -1,4 +1,5 @@
-import { _electron as electron, type Page } from 'playwright-core';
+import { type Page } from 'playwright-core';
+import { launchBoard } from './launch-board';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -14,7 +15,7 @@ async function main() {
   const errors: string[] = [];
   let step = 'launch';
   async function launch() {
-    const instance = await electron.launch({
+    const instance = await launchBoard({
       args: ['.', `--user-data-dir=${join(root, 'browser')}`],
       cwd: resolve(import.meta.dirname, '..'),
       env: {
@@ -98,6 +99,10 @@ async function main() {
     const chunks: Buffer[] = [];
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
+      if (request.method === 'PUT' && path.startsWith('/v1/classroom/archive-figures/')) {
+        response.end();
+        return;
+      }
       const body = chunks.length
         ? (JSON.parse(Buffer.concat(chunks).toString()) as { ids?: string[]; problemIds?: string[] })
         : {};
@@ -173,8 +178,8 @@ async function main() {
   };
   const assertAddDock = async (page: Page) => {
     await page.getByRole('navigation', { name: '添加题目' }).waitFor();
-    const folders = page.getByRole('complementary', { name: '备课文件夹' });
-    if (await folders.getByRole('button', { name: /^发送/ }).count())
+    const folders = page.getByRole('complementary', { name: '题组列表' });
+    if (await folders.getByRole('button', { name: /^开始练习/ }).count())
       throw new Error('Folder rows still duplicate the send action');
     const management = folders.getByRole('group', { name: '文件夹操作' });
     const placement = await management.evaluate((group) => {
@@ -227,7 +232,7 @@ async function main() {
     });
     if (
       Math.abs(geometry.center - geometry.viewport / 2) > 1 ||
-      geometry.widths.length !== 3 ||
+      geometry.widths.length !== 2 ||
       Math.max(...geometry.widths) - Math.min(...geometry.widths) > 1 ||
       !geometry.touch ||
       !geometry.hideOnRight ||
@@ -244,14 +249,17 @@ async function main() {
     const initialLesson = state.lesson.lessonId;
     await classroom.evaluate(() => window.board.command({ c: 'lesson.end' }));
     const toolbar = await pageFor('toolbar');
-    await toolbar.getByRole('button', { name: '备课', exact: true }).click();
-    let prepared = await pageFor('prepared');
-    if (!(await prepared.title()).includes('备课')) throw new Error('Wrong page identity');
+    await toolbar.getByRole('button', { name: '练习', exact: true }).click();
+    let prepared = await pageFor('practice');
+    if (!(await prepared.title()).includes('练习')) throw new Error('Wrong page identity');
     await app.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().endsWith('#prepared'))!;
+      const window = BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().endsWith('#practice'))!;
       window.setBounds({ ...window.getBounds(), width: 1600, height: 900 });
     });
     await prepared.waitForFunction(() => innerWidth === 1600);
+    const initialStart = prepared.getByRole('button', { name: '上课并开始练习', exact: true });
+    if (!(await initialStart.isDisabled())) throw new Error('An empty group can start an exercise');
+    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     await assertAddDock(prepared);
     await prepared.screenshot({ path: join(shots, '00-empty-add-dock.png') });
 
@@ -324,6 +332,7 @@ async function main() {
     await nameInput.press('Enter');
     await waitState(prepared, (view) => view.preparation?.folders.some((folder) => folder.name === '今天') === true);
     await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
+    await prepared.getByRole('button', { name: '截图', exact: true }).click();
     const capture = await pageFor('capture');
     await capture.getByRole('region', { name: '截图加题' }).waitFor();
     const select = async (answer: string, portrait = false) => {
@@ -352,7 +361,7 @@ async function main() {
     await select('A');
     step = 'capture-portrait';
     await select('B', true);
-    await capture.getByRole('button', { name: '查看备课（2）', exact: true }).click();
+    await capture.getByRole('button', { name: '查看题组（2）', exact: true }).click();
     await capture.getByRole('region', { name: '截图加题' }).waitFor({ state: 'hidden' });
     state = await waitState(prepared, (view) => view.prepared?.drafts.length === 2);
     if (!state.lesson?.ended) throw new Error('Preparation unexpectedly restarted class');
@@ -417,7 +426,7 @@ async function main() {
       .locator('.prepared-question img')
       .first()
       .evaluate((image) => {
-        const reference = document.querySelector('.prepared-add-tools button')!;
+        const reference = document.querySelector('.prepared-start-tools button')!;
         return {
           inner: parseFloat(getComputedStyle(image).borderTopLeftRadius),
           reference: parseFloat(getComputedStyle(reference).borderTopLeftRadius),
@@ -427,22 +436,29 @@ async function main() {
       throw new Error(`Question image corners are inconsistent: ${JSON.stringify(pictureCorners)}`);
 
     await prepared.screenshot({ path: join(shots, '01-mixed-preparation.png') });
+    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     await prepared.getByRole('button', { name: '新建文件夹', exact: true }).click();
     await prepared.getByRole('textbox', { name: '文件夹名称' }).fill('明天');
     await prepared.getByRole('button', { name: '创建', exact: true }).click();
     await waitState(prepared, (view) => view.preparation?.activeId !== today && view.prepared?.drafts.length === 0);
-    step = 'manual-add';
-    await prepared.getByRole('button', { name: '现场添加', exact: true }).click();
-    const manual = prepared.getByRole('dialog', { name: '添加题目', exact: true });
-    await manual.getByRole('textbox').fill('明天的现场题');
-    await manual
-      .getByRole('radiogroup', { name: '答案', exact: true })
-      .getByRole('radio', { name: 'A', exact: true })
-      .click();
-    await manual.getByRole('button', { name: '保存题目', exact: true }).click();
-    await waitState(prepared, (view) => view.prepared?.drafts.length === 1);
-    await prepared.getByRole('button', { name: '编辑第 1 题', exact: true }).click();
-    await prepared.getByRole('dialog', { name: '编辑备课题目' }).getByRole('textbox').fill('明天的现场题（已修改）');
+    step = 'paper-add';
+    await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
+    await prepared.getByRole('button', { name: '使用线下教案', exact: true }).click();
+    const paper = prepared.getByRole('dialog', { name: '使用线下教案', exact: true });
+    await paper.getByRole('textbox', { name: '教案名称或页码（选填）', exact: true }).fill('明天 · 第 3 页');
+    await paper.getByRole('textbox', { name: '题号', exact: true }).fill('12');
+    await paper.getByRole('textbox', { name: '按题号顺序填写答案', exact: true }).fill('A');
+    await prepared.screenshot({ path: join(shots, '01d-paper-questions.png') });
+    await paper.getByRole('button', { name: '添加 1 题', exact: true }).click();
+    state = await waitState(prepared, (view) => view.prepared?.drafts.length === 1);
+    const paperItem = state.prepared!.drafts[0]!;
+    if (paperItem.printedNumber !== 12 || paperItem.figureUrls.length !== 0)
+      throw new Error('Printed number or paper question source was lost');
+    await prepared.getByRole('button', { name: '编辑第 12 题', exact: true }).click();
+    await prepared
+      .getByRole('dialog', { name: '编辑备课题目' })
+      .getByRole('textbox')
+      .fill('请对照纸质教案：明天 · 第 4 页');
     await prepared.getByRole('button', { name: '保存题目', exact: true }).click();
     await prepared.getByRole('button', { name: '重命名', exact: true }).click();
     const rename = prepared.getByRole('dialog', { name: '重命名文件夹', exact: true });
@@ -555,16 +571,19 @@ async function main() {
     }
     await prepared.getByRole('button', { name: '明天（1）', exact: true }).click();
     await waitState(prepared, (view) => view.prepared?.drafts.length === 1);
-    await prepared.getByRole('button', { name: '发送题目', exact: true }).click();
-    await prepared.getByRole('dialog').getByText('共 1 道题', { exact: true }).waitFor();
-    await prepared.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click();
+    if (await prepared.getByRole('button', { name: /开始练习/ }).count())
+      throw new Error('Editor exposes a second way to start');
+    await prepared.getByRole('button', { name: '完成编辑', exact: true }).click();
+    if ((await prepared.getByRole('article').count()) !== 1) throw new Error('Selected group did not update preview');
     await prepared.getByRole('button', { name: '今天（12）', exact: true }).click();
     await waitState(prepared, (view) => view.preparation?.activeId === today);
     step = 'send-settings';
-    await prepared.getByRole('button', { name: '发送题目', exact: true }).click();
-    let send = prepared.getByRole('dialog', { name: '当前不在课堂，是否进入课堂并发送？', exact: true });
+    await prepared.getByRole('button', { name: '预览第 3 题', exact: true }).click();
+    await waitAnchor(prepared, 3);
+    await prepared.screenshot({ path: join(shots, '02-practice-library.png') });
+    await prepared.getByRole('button', { name: '练习设置', exact: true }).click();
+    let send = prepared.getByRole('dialog', { name: '练习设置', exact: true });
     await send.waitFor();
-    await send.getByText('共 12 道题', { exact: true }).waitFor();
     await prepared.waitForFunction(() => !document.querySelector('[data-entering]'));
     const sendOverflow = await send.evaluate((dialog) => {
       const box = dialog.getBoundingClientRect();
@@ -587,18 +606,20 @@ async function main() {
     if (state.lesson!.lessonId === initialLesson) throw new Error('Ended class was incorrectly resumed');
     const savedFolder = state.preparation?.activeId;
     const taskToolbar = await pageFor('toolbar');
-    if (await taskToolbar.getByRole('button', { name: '出题', exact: true }).count())
+    if (await taskToolbar.getByRole('button', { name: /^(出题|备课)$/ }).count())
       throw new Error('Duplicate preparation entry remains');
-    await taskToolbar.getByRole('button', { name: '备课', exact: true }).click();
-    prepared = await pageFor('prepared');
-    await waitState(prepared, (view) => view.window?.activeTool === 'prepared');
+    await taskToolbar.getByRole('button', { name: '练习', exact: true }).click();
+    prepared = await pageFor('practice');
+    await waitState(prepared, (view) => view.window?.activeTool === 'practice');
     const recalled = await prepared.evaluate(() => window.board.getView());
     if (
       recalled.preparation?.activeId !== savedFolder ||
       recalled.prepared?.drafts.length !== 12 ||
-      recalled.window?.windows.find((window) => window.kind === 'practice')?.visible
+      !recalled.window?.windows.find((window) => window.kind === 'practice')?.visible ||
+      app.windows().some((page) => page.url().endsWith('#prepared'))
     )
       throw new Error('Toolbar task did not recall the saved preparation page');
+    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     await assertAddDock(prepared);
     state = await waitState(prepared, (view) => view.prepared?.drafts.length === 12);
     if (state.prepared!.drafts[1]?.key.answerLabel !== 'B') throw new Error('Restart lost answer');
@@ -685,14 +706,18 @@ async function main() {
     state = await waitState(classroom, (view) => !!view.lesson && !view.lesson.ended);
     if (state.lesson!.lessonId !== resumedId) throw new Error('Startup did not resume unfinished classroom');
     await classroom.evaluate(() => window.board.command({ c: 'lesson.end' }));
-    await classroom.getByRole('button', { name: '备课', exact: true }).click();
-    prepared = await pageFor('prepared');
+    await classroom.getByRole('button', { name: '练习', exact: true }).click();
+    prepared = await pageFor('practice');
     step = 'send-settings';
-    await prepared.getByRole('button', { name: '发送题目', exact: true }).click();
-    send = prepared.getByRole('dialog', { name: '当前不在课堂，是否进入课堂并发送？', exact: true });
+    await prepared.getByRole('button', { name: '练习设置', exact: true }).click();
+    send = prepared.getByRole('dialog', { name: '练习设置', exact: true });
     await send.getByRole('radio', { name: '1 分钟', exact: true }).click();
     await send.getByText('允许改答', { exact: true }).click();
-    await send.getByRole('button', { name: '进入课堂并发送', exact: true }).click();
+    await send.getByRole('button', { name: '保存设置', exact: true }).click();
+    await send.waitFor({ state: 'hidden' });
+    await prepared.getByRole('button', { name: '上课并开始练习', exact: true }).click();
+    await prepared.getByText('作答中', { exact: true }).waitFor();
+    await prepared.screenshot({ path: join(shots, '02-practice-progress.png') });
     state = await waitState(prepared, (view) => view.lesson?.items.length === 12 && !view.lesson.ended);
     if (state.lesson!.items.some((item) => !item.timerEndsAt || item.timerEndsAt < Date.now() + 50000))
       throw new Error('Time limits lost');
@@ -712,7 +737,13 @@ async function main() {
       state.lesson!.pending[0]!.pendingId,
     );
     await waitState(prepared, (view) => view.lesson?.items.every((item) => item.submitted === 1) === true);
+    await prepared.getByRole('button', { name: '收卷', exact: true }).click();
+    const statistics = prepared.getByRole('region', { name: '练习统计', exact: true });
+    await statistics.getByRole('heading', { name: '今天', exact: true }).waitFor();
+    await prepared.screenshot({ path: join(shots, '02-practice-statistics.png') });
     await prepared.evaluate(() => window.board.command({ c: 'lesson.end' }));
+    await statistics.getByRole('button', { name: '返回题组', exact: true }).click();
+    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     for (let i = 0; i < 200 && !simOutput.includes('SIM='); i++) await prepared.waitForTimeout(50);
     const summary = JSON.parse(
       simOutput
@@ -724,38 +755,41 @@ async function main() {
       throw new Error(`Student did not receive/answer entire folder: ${simOutput}`);
     step = 'small-window';
     await app.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().endsWith('#prepared'))!;
+      const window = BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().endsWith('#practice'))!;
       window.setBounds({ ...window.getBounds(), width: 900, height: 480 });
     });
     await prepared.getByRole('button', { name: '明天（1）', exact: true }).click();
     await prepared
       .getByRole('region', { name: '题目预览', exact: true })
-      .getByText('明天的现场题（已修改）', { exact: true })
+      .getByText('请对照纸质教案：明天 · 第 4 页', { exact: true })
       .waitFor();
     await assertAddDock(prepared);
     await prepared.screenshot({ path: join(shots, '03-small-preparation.png') });
     if (await prepared.locator('body').evaluate((body) => body.scrollWidth > innerWidth))
       throw new Error('Small preparation window overflows');
     await app.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().endsWith('#prepared'))!;
+      const window = BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().endsWith('#practice'))!;
       window.setBounds({ ...window.getBounds(), width: 390, height: 740 });
     });
     await prepared.waitForFunction(() => innerWidth === 390);
     await assertAddDock(prepared);
     await prepared.screenshot({ path: join(shots, '04-compact-add-dock.png') });
-    await prepared.getByRole('button', { name: '现场添加', exact: true }).click();
-    await prepared.getByRole('dialog', { name: '添加题目', exact: true }).waitFor();
-    const editorOverflow = await prepared.getByRole('dialog', { name: '添加题目', exact: true }).evaluate((dialog) => {
-      const box = dialog.getBoundingClientRect();
-      return [...dialog.querySelectorAll('button, input, [role="radio"]')].some((control) => {
-        const rect = control.getBoundingClientRect();
-        return rect.x < box.x || rect.right > box.right;
+    await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
+    await prepared.getByRole('button', { name: '使用线下教案', exact: true }).click();
+    await prepared.getByRole('dialog', { name: '使用线下教案', exact: true }).waitFor();
+    const editorOverflow = await prepared
+      .getByRole('dialog', { name: '使用线下教案', exact: true })
+      .evaluate((dialog) => {
+        const box = dialog.getBoundingClientRect();
+        return [...dialog.querySelectorAll('button, input, [role="radio"]')].some((control) => {
+          const rect = control.getBoundingClientRect();
+          return rect.x < box.x || rect.right > box.right;
+        });
       });
-    });
     if (editorOverflow) throw new Error('Editor controls overflow compact window');
 
     await prepared
-      .getByRole('dialog', { name: '添加题目', exact: true })
+      .getByRole('dialog', { name: '使用线下教案', exact: true })
       .getByRole('button', { name: '取消', exact: true })
       .click();
     await prepared.evaluate(async () => {
@@ -798,10 +832,10 @@ async function main() {
     );
   } catch (error) {
     for (const page of app.windows()) {
-      if (page.url().endsWith('#capture') || page.url().endsWith('#prepared')) {
+      if (page.url().endsWith('#capture') || page.url().endsWith('#practice')) {
         console.error(await page.locator('body').innerText());
         await page.screenshot({
-          path: join(shots, page.url().endsWith('#prepared') ? 'failure-prepared.png' : 'failure.png'),
+          path: join(shots, page.url().endsWith('#practice') ? 'failure-prepared.png' : 'failure.png'),
         });
       }
     }

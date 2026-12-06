@@ -268,7 +268,10 @@ export class HubService {
     this.buzzTimer = undefined;
   }
 
-  openItems(drafts: readonly ItemDraft[], options: { allowChange: boolean; timerMs?: number }): HubResult {
+  openItems(
+    drafts: readonly ItemDraft[],
+    options: { allowChange: boolean; timerMs?: number; exerciseTitle?: string },
+  ): HubResult {
     const specs: ItemSpec[] = [];
     for (const draft of drafts) {
       const item = { ...draft.item, itemId: newId('itm', this.random) } as ItemPublic;
@@ -279,22 +282,26 @@ export class HubService {
       specs.push({ item, key: draft.key, ...(draft.solution === undefined ? {} : { solution: draft.solution }) });
     }
     const setId = specs.length > 1 ? newId('set', this.random) : undefined;
-    return this.decide(
-      (lesson, now) =>
-        lesson.focus.mode === 'answering'
-          ? lesson.setFocus('answering', lesson.focus.message, now)
-          : lesson.setFocus('answering', undefined, now),
-      (lesson, now) =>
-        lesson.openItems(
-          specs,
-          {
-            allowChange: options.allowChange,
-            ...(options.timerMs === undefined ? {} : { timerMs: options.timerMs }),
-            ...(setId === undefined ? {} : { setId }),
-          },
-          now,
-        ),
-    );
+    return this.decide((lesson, now) => {
+      const opened = lesson.openItems(
+        specs,
+        {
+          allowChange: options.allowChange,
+          ...(options.timerMs === undefined ? {} : { timerMs: options.timerMs }),
+          ...(setId === undefined ? {} : { setId }),
+          ...(options.exerciseTitle === undefined ? {} : { exerciseTitle: options.exerciseTitle }),
+        },
+        now,
+      );
+      if (!opened.ok) return opened;
+      const focus = lesson.setFocus(
+        'answering',
+        lesson.focus.mode === 'answering' ? lesson.focus.message : undefined,
+        now,
+      );
+      if (!focus.ok) return focus;
+      return { ok: true, events: [...focus.events, ...opened.events] };
+    });
   }
 
   closeItems(itemIds?: readonly string[]): HubResult {

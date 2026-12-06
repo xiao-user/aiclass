@@ -1,6 +1,5 @@
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
-import { HoldButton } from '../../design/components';
 import {
   AccuracyChart,
   AnswerBarChart,
@@ -14,11 +13,12 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { IconCircleCheck, IconCircleMinus, IconHourglass, IconTarget, IconUserRemove } from '@/design/icons';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ItemView, LessonView } from '../../../../shared/board-view';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { ItemView } from '../../../../shared/board-view';
+import type { ArchivedLesson } from '../../../../shared/exercise-archive';
+import { ExerciseHistory } from './ExerciseHistory';
 import type {
   ExerciseQuestion,
   ExerciseStatistics,
@@ -52,33 +52,55 @@ const questionState = (question: ExerciseQuestion) => {
   if (question.rate !== null) return percent(question.rate);
   if (question.status === 'open') return '作答中';
   if (!question.submitted) return '暂无作答';
-  return question.status === 'closed' ? '待揭晓' : '未判定';
+  return question.status === 'closed' ? '待公布答案' : '未判定';
 };
 
-export function ExerciseStatisticsSheet({
-  onClose,
+const scrollAreas = (body: HTMLElement | null) =>
+  body ? [body, ...body.querySelectorAll<HTMLElement>('.exercise-detail-pane')] : [];
+
+const exerciseTitle = (exercise: ExerciseStatistics) => exercise.title || `第 ${exercise.number} 次练习`;
+
+export default function ExerciseStatistics({
+  controls,
+  hidden,
+  archive,
+  onArchiveChange,
+  onProgress,
   onReview,
+  onLibrary,
 }: {
-  readonly onClose: () => void;
+  readonly controls: ReactNode;
+  readonly hidden: boolean;
+  readonly archive: ArchivedLesson | null;
+  readonly onArchiveChange: (lesson: ArchivedLesson | null) => void;
+  readonly onProgress: (() => void) | undefined;
   readonly onReview: (itemId: string) => void;
+  readonly onLibrary: (() => void) | undefined;
 }) {
   const view = useBoardView();
-  const { report, error, loading, retry } = useLessonReport(view);
+  const { report, error: liveError, loading: liveLoading, retry } = useLessonReport(view);
+  const loading = !archive && liveLoading;
+  const error = archive ? null : liveError;
+  const items = archive?.items ?? view?.lesson?.items ?? [];
   const [selectedId, setSelectedId] = useState<string>();
   const [dimension, setDimension] = useState<Dimension>('questions');
   const [filter, setFilter] = useState<Filter>('all');
   const [trail, setTrail] = useState<
-    readonly (Selection & { readonly fromFilter: Filter; readonly scrollTop: number; readonly focusId: string })[]
+    readonly (Selection & {
+      readonly fromFilter: Filter;
+      readonly scroll: readonly number[];
+      readonly focusId: string;
+    })[]
   >([]);
   const body = useRef<HTMLDivElement>(null);
-  const restoreScroll = useRef(0);
+  const restoreScroll = useRef<readonly number[]>([]);
   const restoreFocus = useRef('');
   const [names, setNames] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [collecting, setCollecting] = useState(false);
   const [order, setOrder] = useState<{ exerciseId: string; ids: readonly string[] } | null>(null);
-  const exercises = report?.exercises ?? [];
+  const exercises = archive?.exercises ?? report?.exercises ?? [];
   const exercise = exercises.find((entry) => entry.id === selectedId) ?? exercises.at(-1);
   const [contextId, setContextId] = useState(exercise?.id);
   if (contextId !== exercise?.id) {
@@ -97,14 +119,23 @@ export function ExerciseStatisticsSheet({
   const nextQuestion = exercise?.questions[questionIndex + 1];
   const hasParticipants = !!exercise?.participants;
   const hasDetails = hasParticipants || exercise?.questions.some((item) => item.status === 'voided');
-  const showNames = hasParticipants && (dimension === 'students' || selection?.kind === 'question');
+  const showNames = hasParticipants && (selection ? selection.kind !== 'knowledge' : dimension === 'students');
   const canCollect =
     !!exercise &&
+    !archive &&
     !view?.lesson?.ended &&
     exercises.at(-1)?.id === exercise.id &&
     exercise.questions.some((item) => item.status === 'open');
   const canReview =
-    question && !view?.lesson?.ended && (question.status === 'closed' || question.status === 'revealed');
+    question &&
+    !archive &&
+    !onProgress &&
+    !view?.lesson?.ended &&
+    (question.status === 'closed' || question.status === 'revealed');
+  const firstReview =
+    !selection && !archive && !onProgress && !view?.lesson?.ended
+      ? exercise?.questions.find((item) => item.status === 'closed' || item.status === 'revealed')
+      : undefined;
   const sortedQuestions =
     exercise && order?.exerciseId === exercise.id
       ? [...exercise.questions].sort((a, b) => order.ids.indexOf(a.itemId) - order.ids.indexOf(b.itemId))
@@ -115,9 +146,9 @@ export function ExerciseStatisticsSheet({
     setNames(false);
   };
   const select = (selection: Selection) => {
-    const scrollTop = body.current?.scrollTop ?? 0;
+    const scroll = scrollAreas(body.current).map((area) => area.scrollTop);
     const focusId = document.activeElement?.id ?? '';
-    setTrail((trail) => [...trail, { ...selection, fromFilter: filter, scrollTop, focusId }]);
+    setTrail((trail) => [...trail, { ...selection, fromFilter: filter, scroll, focusId }]);
     setFilter('all');
   };
   const navigateQuestion = (id: string | undefined) => {
@@ -126,15 +157,10 @@ export function ExerciseStatisticsSheet({
     setFilter('all');
   };
   const back = () => {
-    restoreScroll.current = trail.at(-1)?.scrollTop ?? 0;
+    restoreScroll.current = trail.at(-1)?.scroll ?? [];
     restoreFocus.current = trail.at(-1)?.focusId ?? '';
     setFilter(trail.at(-1)?.fromFilter ?? 'all');
     setTrail((trail) => trail.slice(0, -1));
-  };
-  const openTool = (kind: 'classroom' | 'prepared') => {
-    void run({ c: 'window.open', kind }).then((ok) => {
-      if (ok) onClose();
-    });
   };
   useEffect(() => {
     const hide = () => setNames(false);
@@ -152,181 +178,216 @@ export function ExerciseStatisticsSheet({
         ? body.current?.querySelector<HTMLElement>('[data-exercise-heading]')
         : null;
     target?.focus({ preventScroll: true });
-    if (body.current) body.current.scrollTop = restoreScroll.current;
-    restoreScroll.current = 0;
+    const pending = new Map<HTMLElement, number>();
+    scrollAreas(body.current).forEach((area, index) => {
+      const top = restoreScroll.current[index] ?? 0;
+      area.scrollTop = top;
+      if (area.scrollTop + 1 < top && area.querySelector('img:not([loading="lazy"]), [role="status"]'))
+        pending.set(area, top);
+    });
+    restoreScroll.current = [];
     restoreFocus.current = '';
+    const container = body.current;
+    if (!container || !pending.size) return;
+    const listeners = new AbortController();
+    const retry = (event: Event) => {
+      if (!(event.target instanceof HTMLImageElement)) return;
+      for (const [area, top] of pending) {
+        if (!area.contains(event.target)) continue;
+        area.scrollTop = top;
+        if (area.scrollTop + 1 >= top) pending.delete(area);
+      }
+      if (!pending.size) listeners.abort();
+    };
+    container.addEventListener('load', retry, { capture: true, signal: listeners.signal });
+    for (const event of ['pointerdown', 'wheel', 'keydown'])
+      container.addEventListener(event, () => listeners.abort(), { signal: listeners.signal });
+    return () => listeners.abort();
   }, [exercise?.id, dimension, selection]);
 
   return (
-    <Dialog
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      open
+    <section
+      className="app exercise-statistics"
+      aria-label="练习统计"
+      data-detail={selection?.kind}
+      data-split={selection?.kind === 'question' || selection?.kind === 'student' || undefined}
+      hidden={hidden}
     >
-      <DialogContent
-        className="full-sheet exercise-statistics"
-        data-detail={!!selection || undefined}
-        showCloseButton={false}
-        aria-describedby={undefined}
+      <header className="topbar">
+        <h1 className="topbar-title grow">{exercise ? exerciseTitle(exercise) : '练习统计'}</h1>
+        {exercise && <Badge variant="secondary">统计</Badge>}
+      </header>
+      <Tabs
+        className="exercise-statistics-tabs"
+        value={dimension}
+        onValueChange={(key) => {
+          setDimension(key as Dimension);
+          reset();
+        }}
       >
-        <DialogHeader className="exercise-dialog-header">
-          <DialogTitle>练习统计</DialogTitle>
-        </DialogHeader>
-        <Tabs
-          className="exercise-statistics-tabs"
-          value={dimension}
-          onValueChange={(key) => {
-            setDimension(key as Dimension);
-            reset();
-          }}
-        >
-          <footer className="bottom-dock window-footer exercise-footer">
-            <nav className="exercise-browse" aria-label="统计浏览">
-              {exercise &&
-                (exercises.length > 1 ? (
-                  <Popover onOpenChange={setPickerOpen} open={pickerOpen}>
-                    <PopoverTrigger asChild>
-                      <Button size="lg" variant="secondary">
-                        <span>第 {exercise.number} 次练习</span> · {exercise.questions.length} 题
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      className="exercise-picker dialog-surface"
-                      side="top"
-                      align="start"
-                      aria-label="选择练习"
+        <footer className="bottom-dock window-footer exercise-footer">
+          <nav className="exercise-history" aria-label="练习记录">
+            {onLibrary && (
+              <Button size="lg" variant="secondary" onClick={onLibrary}>
+                返回题组
+              </Button>
+            )}
+            <ExerciseHistory
+              lessonId={archive?.lessonId}
+              onSelect={(lesson) => {
+                onArchiveChange(lesson);
+                setSelectedId(undefined);
+                reset();
+              }}
+            />
+            {exercise && exercises.length > 1 && (
+              <Popover onOpenChange={setPickerOpen} open={pickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button size="lg" variant="secondary">
+                    切换练习
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  className="exercise-picker dialog-surface"
+                  side="top"
+                  align="start"
+                  aria-label="选择练习"
+                >
+                  {exercises.map((entry) => (
+                    <Button
+                      className={entry.title ? 'exercise-history-row' : undefined}
+                      key={entry.id}
+                      variant="secondary"
+                      aria-pressed={entry.id === exercise.id}
+                      onClick={() => {
+                        setSelectedId(entry.id);
+                        reset();
+                        setPickerOpen(false);
+                      }}
                     >
-                      {exercises.map((entry) => (
-                        <Button
-                          key={entry.id}
-                          variant="secondary"
-                          aria-pressed={entry.id === exercise.id}
-                          onClick={() => {
-                            setSelectedId(entry.id);
-                            reset();
-                            setPickerOpen(false);
-                          }}
-                        >
-                          第 {entry.number} 次 · {entry.questions.length} 题
-                        </Button>
-                      ))}
-                    </PopoverContent>
-                  </Popover>
-                ) : (
-                  <span className="exercise-current">
-                    第 {exercise.number} 次练习 · {exercise.questions.length} 题
-                  </span>
-                ))}
+                      {entry.title ? (
+                        <>
+                          <span className="truncate">{entry.title}</span>
+                          <span className="muted">
+                            {exercises.some((other) => other.id !== entry.id && other.title === entry.title) &&
+                              `第 ${entry.number} 次 · `}
+                            {entry.questions.length} 题
+                          </span>
+                        </>
+                      ) : (
+                        `第 ${entry.number} 次 · ${entry.questions.length} 题`
+                      )}
+                    </Button>
+                  ))}
+                </PopoverContent>
+              </Popover>
+            )}
+          </nav>
+          <nav className="exercise-browse" aria-label="统计浏览">
+            {hasDetails && (
               <TabsList size="lg" aria-label="统计维度">
                 <TabsTrigger value="questions">按题目</TabsTrigger>
                 <TabsTrigger value="students">按学生</TabsTrigger>
                 <TabsTrigger value="knowledge">按知识点</TabsTrigger>
               </TabsList>
+            )}
 
-              {selection?.kind === 'question' && question && exercise && (
-                <div className="exercise-question-navigation" role="group" aria-label="题目切换">
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    onClick={() => navigateQuestion(previousQuestion?.itemId)}
-                    disabled={!previousQuestion}
-                  >
-                    上一题
-                  </Button>
-                  <span>
-                    {questionIndex + 1} / {exercise.questions.length}
-                  </span>
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    onClick={() => navigateQuestion(nextQuestion?.itemId)}
-                    disabled={!nextQuestion}
-                  >
-                    下一题
-                  </Button>
-                </div>
-              )}
-
-              {hasParticipants && !selection && exercise && exercise.partial + exercise.notSubmitted > 0 && (
+            {selection?.kind === 'question' && question && exercise && (
+              <div className="exercise-question-navigation" role="group" aria-label="题目切换">
                 <Button
                   size="lg"
                   variant="secondary"
-                  onClick={() => {
-                    setDimension('students');
-                    reset();
-                    setFilter('missing');
-                  }}
+                  onClick={() => navigateQuestion(previousQuestion?.itemId)}
+                  disabled={!previousQuestion}
                 >
-                  查看未完成
+                  上一题
                 </Button>
-              )}
-              {showNames && (
-                <HoldButton size="lg" onReveal={setNames}>
-                  按住显示姓名
-                </HoldButton>
-              )}
-              {hasDetails && !selection && (
-                <Popover onOpenChange={setMoreOpen} open={moreOpen}>
-                  <PopoverTrigger asChild>
-                    <Button size="lg" variant="secondary">
-                      更多
+                <span>
+                  {questionIndex + 1} / {exercise.questions.length}
+                </span>
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onClick={() => navigateQuestion(nextQuestion?.itemId)}
+                  disabled={!nextQuestion}
+                >
+                  下一题
+                </Button>
+              </div>
+            )}
+
+            {hasParticipants && !selection && exercise && exercise.partial + exercise.notSubmitted > 0 && (
+              <Button
+                size="lg"
+                variant="secondary"
+                onClick={() => {
+                  setDimension('students');
+                  reset();
+                  setFilter('missing');
+                }}
+              >
+                查看未完成
+              </Button>
+            )}
+            {showNames && (
+              <Button size="lg" variant="secondary" onClick={() => setNames((shown) => !shown)}>
+                {names ? '隐藏姓名' : '显示姓名'}
+              </Button>
+            )}
+            {hasDetails && !selection && (
+              <Popover onOpenChange={setMoreOpen} open={moreOpen}>
+                <PopoverTrigger asChild>
+                  <Button size="lg" variant="secondary">
+                    更多
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="exercise-picker dialog-surface" side="top" align="end" aria-label="统计设置">
+                  {dimension === 'questions' && !selection && exercise?.rate !== null && (
+                    <Button
+                      variant="secondary"
+                      aria-pressed={order?.exerciseId === exercise?.id}
+                      onClick={() => {
+                        setOrder(
+                          order?.exerciseId === exercise?.id
+                            ? null
+                            : {
+                                exerciseId: exercise!.id,
+                                ids: [...exercise!.questions]
+                                  .sort((a, b) => (a.rate ?? 2) - (b.rate ?? 2) || a.position - b.position)
+                                  .map((item) => item.itemId),
+                              },
+                        );
+                        setMoreOpen(false);
+                      }}
+                    >
+                      错题优先
                     </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    className="exercise-picker dialog-surface"
-                    side="top"
-                    align="end"
-                    aria-label="统计设置"
-                  >
-                    {dimension === 'questions' && !selection && exercise?.rate !== null && (
-                      <Button
-                        variant="secondary"
-                        aria-pressed={order?.exerciseId === exercise?.id}
-                        onClick={() => {
-                          setOrder(
-                            order?.exerciseId === exercise?.id
-                              ? null
-                              : {
-                                  exerciseId: exercise!.id,
-                                  ids: [...exercise!.questions]
-                                    .sort((a, b) => (a.rate ?? 2) - (b.rate ?? 2) || a.position - b.position)
-                                    .map((item) => item.itemId),
-                                },
-                          );
-                          setMoreOpen(false);
-                        }}
-                      >
-                        错题优先
-                      </Button>
-                    )}
-                    <strong>统计口径</strong>
-                    <p>
-                      正确率 = 答对 ÷
-                      已判定作答。未提交、未判定、未计入迟交和作废不算答错；部分作答的正确率不代表全班掌握情况。
-                    </p>
-                    <p>人数表示学生；份数表示逐题作答。收卷后加入且未作答的学生不计入该题分母。</p>
-                  </PopoverContent>
-                </Popover>
-              )}
-            </nav>
+                  )}
+                  <strong>统计口径</strong>
+                  <p>
+                    正确率 = 答对 ÷
+                    已判定作答。未提交、未判定、未计入迟交和作废不算答错；部分作答的正确率不代表全班掌握情况。
+                  </p>
+                  <p>人数表示学生；份数表示逐题作答。收卷后加入且未作答的学生不计入该题分母。</p>
+                </PopoverContent>
+              </Popover>
+            )}
+          </nav>
+          <div className="exercise-footer-end">
             <div className="exercise-actions">
               {selection && (
                 <Button size="lg" variant="secondary" onClick={back}>
                   {trail.at(-2)?.kind === 'student'
                     ? '返回学生'
-                    : trail.at(-2)?.kind === 'knowledge'
-                      ? '返回知识点'
-                      : '返回列表'}
+                    : trail.at(-2)?.kind === 'question'
+                      ? '返回题目'
+                      : trail.at(-2)?.kind === 'knowledge'
+                        ? '返回知识点'
+                        : '返回列表'}
                 </Button>
               )}
-              {!loading && !error && !exercise && (
-                <Button size="lg" onClick={() => openTool('prepared')}>
-                  打开备课
-                </Button>
-              )}
-              {exercise && !hasDetails && !view?.lesson?.ended && (
-                <Button size="lg" onClick={() => openTool('classroom')}>
+              {exercise && !hasDetails && canCollect && (
+                <Button size="lg" onClick={() => void run({ c: 'window.open', kind: 'classroom' })}>
                   查看课堂
                 </Button>
               )}
@@ -343,136 +404,146 @@ export function ExerciseStatisticsSheet({
                   收卷
                 </Button>
               )}
-              {canReview && (
-                <Button size="lg" onClick={() => onReview(question.itemId)}>
-                  讲评第 {question.position} 题
+              {firstReview && (
+                <Button size="lg" onClick={() => onReview(firstReview.itemId)}>
+                  开始讲解
                 </Button>
               )}
-              <Button size="lg" variant="secondary" onClick={onClose}>
-                关闭
-              </Button>
+              {canReview && (
+                <Button size="lg" onClick={() => onReview(question.itemId)}>
+                  讲解第 {question.printedNumber ?? question.position} 题
+                </Button>
+              )}
+              {onProgress && (
+                <Button size="lg" variant="secondary" onClick={onProgress}>
+                  返回作答进度
+                </Button>
+              )}
             </div>
-          </footer>
-          <div ref={body} className="sheet-body">
-            <TabsContent key={`${dimension}:${hasDetails}`} className="exercise-tab-content" value={dimension}>
-              {loading ? (
-                <div role="status">正在读取统计…</div>
-              ) : error ? (
-                <div className="row">
-                  <span role="alert">{error}</span>
-                  <Button variant="secondary" onClick={retry}>
-                    重试
-                  </Button>
-                </div>
-              ) : !exercise ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>还没有下发练习</EmptyTitle>
-                    <EmptyDescription>从备课发送题目后，在这里查看作答进度和结果。</EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : !hasDetails ? (
-                <Empty aria-label="等待参与">
-                  <EmptyHeader>
-                    <EmptyTitle>
-                      {view?.lesson?.ended || !canCollect ? '本次练习没有参与记录' : '等待学生加入'}
-                    </EmptyTitle>
-                    <EmptyDescription>
-                      第 {exercise.number} 次练习 · {exercise.questions.length} 题{canCollect ? '已下发' : '已结束'}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                <>
-                  <ExerciseOverview exercise={exercise} compact={!!selection} />
+            {controls}
+          </div>
+        </footer>
+        <div ref={body} className="sheet-body">
+          <TabsContent
+            key={`${dimension}:${hasDetails}`}
+            className="exercise-tab-content exercise-tabs-panel"
+            value={dimension}
+          >
+            {loading ? (
+              <div role="status">正在读取统计…</div>
+            ) : error ? (
+              <div className="row">
+                <span role="alert">{error}</span>
+                <Button variant="secondary" onClick={retry}>
+                  重试
+                </Button>
+              </div>
+            ) : !exercise ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>还没有开始练习</EmptyTitle>
+                  <EmptyDescription>从题组开始练习，或查看之前的练习。</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : !hasDetails ? (
+              <Empty aria-label="等待参与">
+                <EmptyHeader>
+                  <EmptyTitle>
+                    {view?.lesson?.ended || !canCollect ? '本次练习没有参与记录' : '等待学生加入'}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {exerciseTitle(exercise)} · {exercise.questions.length} 题{canCollect ? '已开始' : '已结束'}
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <>
+                <ExerciseOverview exercise={exercise} compact={!!selection} />
 
-                  {selection?.kind === 'question' && question ? (
-                    <QuestionDetail
-                      exercise={exercise}
-                      question={question}
-                      lesson={view?.lesson ?? null}
-                      names={names}
-                      filter={filter}
-                      setFilter={setFilter}
-                    />
-                  ) : selection?.kind === 'student' ? (
-                    <StudentDetail
-                      exercise={exercise}
-                      id={selection.id}
-                      names={names}
-                      onQuestion={(id) => select({ kind: 'question', id })}
-                    />
-                  ) : selection?.kind === 'knowledge' ? (
+                {selection?.kind === 'question' && question ? (
+                  <QuestionDetail
+                    exercise={exercise}
+                    question={question}
+                    items={items}
+                    names={names}
+                    filter={filter}
+                    setFilter={setFilter}
+                    onStudent={(id) => select({ kind: 'student', id })}
+                  />
+                ) : selection?.kind === 'student' ? (
+                  <StudentDetail
+                    exercise={exercise}
+                    id={selection.id}
+                    names={names}
+                    onQuestion={(id) => select({ kind: 'question', id })}
+                  />
+                ) : selection?.kind === 'knowledge' ? (
+                  <Card className="exercise-panel">
+                    <CardHeader>
+                      <div>
+                        <CardDescription>知识点下的逐题表现</CardDescription>
+                        <CardTitle>
+                          <span className="exercise-detail-heading" tabIndex={-1} data-exercise-heading>
+                            {kpName(selection.id)}
+                          </span>
+                        </CardTitle>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <QuestionList
+                        questions={exercise.questions.filter((item) => item.kp.includes(selection.id))}
+                        items={items}
+                        onSelect={(id) => select({ kind: 'question', id })}
+                      />
+                    </CardContent>
+                  </Card>
+                ) : dimension === 'students' ? (
+                  <>
+                    <StudentInsights exercise={exercise} />
                     <Card className="exercise-panel">
                       <CardHeader>
-                        <div>
-                          <CardDescription>知识点下的逐题表现</CardDescription>
-                          <CardTitle>
-                            <span className="exercise-detail-heading" tabIndex={-1} data-exercise-heading>
-                              {kpName(selection.id)}
-                            </span>
-                          </CardTitle>
-                        </div>
+                        <CardTitle>学生明细</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <Tabs value={filter} onValueChange={(key) => setFilter(key as Filter)}>
+                          <StudentFilter exercise={exercise} />
+                          <TabsContent key={filter} className="exercise-tab-content" value={filter}>
+                            <StudentList
+                              exercise={exercise}
+                              filter={filter}
+                              names={names}
+                              onSelect={(id) => select({ kind: 'student', id })}
+                            />
+                          </TabsContent>
+                        </Tabs>
+                      </CardContent>
+                    </Card>
+                  </>
+                ) : dimension === 'knowledge' ? (
+                  <KnowledgeSummary exercise={exercise} onSelect={(id) => select({ kind: 'knowledge', id })} />
+                ) : (
+                  <>
+                    <QuestionInsights exercise={exercise} onSelect={(id) => select({ kind: 'question', id })} />
+                    <Card className="exercise-panel">
+                      <CardHeader>
+                        <CardTitle>题目明细</CardTitle>
                       </CardHeader>
                       <CardContent>
                         <QuestionList
-                          questions={exercise.questions.filter((item) => item.kp.includes(selection.id))}
-                          lesson={view?.lesson ?? null}
+                          questions={sortedQuestions}
+                          items={items}
                           onSelect={(id) => select({ kind: 'question', id })}
                         />
                       </CardContent>
                     </Card>
-                  ) : dimension === 'students' ? (
-                    <>
-                      <StudentInsights exercise={exercise} />
-                      <Card className="exercise-panel">
-                        <CardHeader>
-                          <div>
-                            <CardDescription>按需筛选未完成、错题或未参与学生</CardDescription>
-                            <CardTitle>学生明细</CardTitle>
-                          </div>
-                        </CardHeader>
-                        <CardContent>
-                          <Tabs value={filter} onValueChange={(key) => setFilter(key as Filter)}>
-                            <StudentFilter exercise={exercise} />
-                            <TabsContent key={filter} className="exercise-tab-content" value={filter}>
-                              <StudentList
-                                exercise={exercise}
-                                filter={filter}
-                                names={names}
-                                onSelect={(id) => select({ kind: 'student', id })}
-                              />
-                            </TabsContent>
-                          </Tabs>
-                        </CardContent>
-                      </Card>
-                    </>
-                  ) : dimension === 'knowledge' ? (
-                    <KnowledgeSummary exercise={exercise} onSelect={(id) => select({ kind: 'knowledge', id })} />
-                  ) : (
-                    <>
-                      <QuestionInsights exercise={exercise} onSelect={(id) => select({ kind: 'question', id })} />
-                      <Card className="exercise-panel">
-                        <CardHeader>
-                          <CardTitle>题目明细</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <QuestionList
-                            questions={sortedQuestions}
-                            lesson={view?.lesson ?? null}
-                            onSelect={(id) => select({ kind: 'question', id })}
-                          />
-                        </CardContent>
-                      </Card>
-                    </>
-                  )}
-                </>
-              )}
-            </TabsContent>
-          </div>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+                  </>
+                )}
+              </>
+            )}
+          </TabsContent>
+        </div>
+      </Tabs>
+    </section>
   );
 }
 
@@ -576,7 +647,9 @@ function ExerciseOverview({ exercise, compact }: { readonly exercise: ExerciseSt
             ) : (
               <div className="exercise-judgement-copy">
                 <strong>{open ? `已收到 ${exercise.submitted} 份作答` : '尚无已判定结果'}</strong>
-                {open && <span>收卷揭晓后显示正确率</span>}
+                {active.some((question) => question.status === 'open' || question.status === 'closed') && (
+                  <span>公布答案后显示正确率</span>
+                )}
               </div>
             )}
           </CardContent>
@@ -590,7 +663,7 @@ function questionDistribution(exercise: ExerciseStatistics): ClassDistributionDa
   return exercise.questions
     .filter((question) => question.status !== 'voided')
     .map((question) => ({
-      label: `第${question.position}题`,
+      label: `第${question.printedNumber ?? question.position}题`,
       right: question.right,
       wrong: question.wrong,
       pending: question.pending + question.late,
@@ -641,11 +714,14 @@ function QuestionInsights({
                   className="exercise-attention-item"
                   onClick={() => onSelect(question.itemId)}
                 >
-                  <span className="exercise-attention-position">第 {question.position} 题</span>
+                  <span className="exercise-attention-position">
+                    第 {question.printedNumber ?? question.position} 题
+                  </span>
                   <Badge variant={question.rate !== null ? 'warning' : 'secondary'}>{questionState(question)}</Badge>
-                  <span>
+                  <span className="exercise-attention-detail">
                     {question.submitted}/{question.expected} 已交 · {question.missing} 未交
                   </span>
+                  <span className="exercise-attention-action">查看题目</span>
                 </Button>
               ))}
             </div>
@@ -713,17 +789,35 @@ function QuestionThumbnail({ url, position }: { readonly url: string; readonly p
   );
 }
 
+function DetailButton({
+  id,
+  label,
+  target,
+  onClick,
+}: {
+  readonly id: string;
+  readonly label: '查看题目' | '查看学生';
+  readonly target: string;
+  readonly onClick: () => void;
+}) {
+  return (
+    <Button id={id} size="lg" variant="secondary" aria-label={`${label} · ${target}`} onClick={onClick}>
+      {label}
+    </Button>
+  );
+}
+
 function QuestionList({
   questions,
-  lesson,
+  items,
   onSelect,
 }: {
   readonly questions: readonly ExerciseQuestion[];
-  readonly lesson: LessonView | null;
+  readonly items: readonly ItemView[];
   readonly onSelect: (id: string) => void;
 }) {
   const hasJudged = questions.some((question) => question.rate !== null);
-  const items = new Map(lesson?.items.map((item) => [item.itemId, item]));
+  const byId = new Map(items.map((item) => [item.itemId, item]));
   return (
     <Table
       className="exercise-table exercise-question-table"
@@ -737,6 +831,9 @@ function QuestionList({
           <TableHead scope="col">{hasJudged ? '正确率' : '状态'}</TableHead>
           {hasJudged && <TableHead scope="col">答错</TableHead>}
           <TableHead scope="col">未提交</TableHead>
+          <TableHead scope="col" className="exercise-table-action">
+            <span className="sr-only">操作</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -744,21 +841,18 @@ function QuestionList({
           <TableRow key={question.itemId} data-question-id={question.itemId}>
             <TableHead scope="row">
               <div className="exercise-question-identity">
-                <Button
-                  id={`exercise-question-${question.itemId}`}
-                  variant="secondary"
-                  onClick={() => onSelect(question.itemId)}
-                >
-                  第 {question.position} 题
-                </Button>
-                {items.get(question.itemId)?.figureUrls[0] && (
-                  <QuestionThumbnail url={items.get(question.itemId)!.figureUrls[0]!} position={question.position} />
+                <span className="exercise-question-number">第 {question.printedNumber ?? question.position} 题</span>
+                {byId.get(question.itemId)?.figureUrls[0] && (
+                  <QuestionThumbnail
+                    url={byId.get(question.itemId)!.figureUrls[0]!}
+                    position={question.printedNumber ?? question.position}
+                  />
                 )}
                 <div className="exercise-question-summary">
                   <MathText
                     text={
                       question.stem ||
-                      (items.get(question.itemId)?.figureUrls.length ? '截图题' : strings.kinds[question.kind])
+                      (byId.get(question.itemId)?.figureUrls.length ? '截图题' : strings.kinds[question.kind])
                     }
                   />
                 </div>
@@ -771,7 +865,10 @@ function QuestionList({
               <div className="exercise-question-rate">
                 <strong>{questionState(question)}</strong>
                 {question.rate !== null && (
-                  <Progress value={question.rate * 100} aria-label={`第 ${question.position} 题正确率`} />
+                  <Progress
+                    value={question.rate * 100}
+                    aria-label={`第 ${question.printedNumber ?? question.position} 题正确率`}
+                  />
                 )}
               </div>
             </TableCell>
@@ -781,6 +878,14 @@ function QuestionList({
               </TableCell>
             )}
             <TableCell data-label="未提交">{question.status === 'voided' ? '—' : `${question.missing} 人`}</TableCell>
+            <TableCell className="exercise-table-action">
+              <DetailButton
+                id={`exercise-question-${question.itemId}`}
+                label="查看题目"
+                target={`第 ${question.printedNumber ?? question.position} 题`}
+                onClick={() => onSelect(question.itemId)}
+              />
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -852,16 +957,15 @@ function StudentList({
             <TableHead scope="col">状态</TableHead>
           )}
           <TableHead scope="col">未提交</TableHead>
+          <TableHead scope="col" className="exercise-table-action">
+            <span className="sr-only">操作</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {students.map(({ student, index }) => (
           <TableRow key={student.id}>
-            <TableHead scope="row">
-              <Button id={`exercise-student-${student.id}`} variant="secondary" onClick={() => onSelect(student.id)}>
-                {studentLabel(student, index, names)}
-              </Button>
-            </TableHead>
+            <TableHead scope="row">{studentLabel(student, index, names)}</TableHead>
             <TableCell data-label="已交">
               {student.assigned ? `${student.submitted}/${student.total} 题` : '未参与'}
             </TableCell>
@@ -885,6 +989,14 @@ function StudentList({
               </TableCell>
             )}
             <TableCell data-label="未提交">{student.assigned ? `${student.missing} 题` : '—'}</TableCell>
+            <TableCell className="exercise-table-action">
+              <DetailButton
+                id={`exercise-student-${student.id}`}
+                label="查看学生"
+                target={studentLabel(student, index, names)}
+                onClick={() => onSelect(student.id)}
+              />
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -895,19 +1007,21 @@ function StudentList({
 function QuestionDetail({
   exercise,
   question,
-  lesson,
+  items,
   names,
   filter,
   setFilter,
+  onStudent,
 }: {
   readonly exercise: ExerciseStatistics;
   readonly question: ExerciseQuestion;
-  readonly lesson: LessonView | null;
+  readonly items: readonly ItemView[];
   readonly names: boolean;
   readonly filter: Filter;
   readonly setFilter: (value: Filter) => void;
+  readonly onStudent: (id: string) => void;
 }) {
-  const item = lesson?.items.find((item) => item.itemId === question.itemId);
+  const item = items.find((item) => item.itemId === question.itemId);
   const responses = exercise.students.map((student, index) => ({
     student,
     index,
@@ -928,11 +1042,16 @@ function QuestionDetail({
       frequencies.set(response.answer, entry);
     }
   return (
-    <div className="exercise-detail" aria-label="题目详情">
-      <Card className="exercise-panel exercise-original" role="region" aria-label="原题">
+    <section className="exercise-detail" aria-label="题目详情">
+      <Card
+        className="exercise-panel exercise-original exercise-detail-pane"
+        tabIndex={0}
+        role="region"
+        aria-label="原题"
+      >
         <div className="row wrap exercise-question-header">
           <h3 className="exercise-detail-heading" tabIndex={-1} data-exercise-heading>
-            <Badge variant="default">第 {question.position} 题</Badge>
+            <Badge variant="default">第 {question.printedNumber ?? question.position} 题</Badge>
           </h3>
           <span className="muted">
             {strings.kinds[question.kind]} · {questionState(question)}
@@ -947,7 +1066,7 @@ function QuestionDetail({
           <LocalImage
             key={url}
             url={url}
-            alt={`第 ${question.position} 题配图 ${index + 1}`}
+            alt={`第 ${question.printedNumber ?? question.position} 题配图 ${index + 1}`}
             className="prepared-figure"
           />
         ))}
@@ -974,7 +1093,12 @@ function QuestionDetail({
           )}
         </div>
       </Card>
-      <Card className="exercise-panel exercise-responses" role="region" aria-label="作答详情">
+      <Card
+        className="exercise-panel exercise-responses exercise-detail-pane"
+        tabIndex={0}
+        role="region"
+        aria-label="作答详情"
+      >
         <h3 className="exercise-panel-title">收到的作答</h3>
         {frequencies.size > 0 ? (
           <div className="exercise-distribution" aria-label="作答分布">
@@ -1054,6 +1178,12 @@ function QuestionDetail({
                         : stateLabels[response.state]}
                     </Badge>
                     {response.answer !== null && <MathText text={`作答：${response.answer}`} />}
+                    <DetailButton
+                      id={`exercise-response-${student.id}`}
+                      label="查看学生"
+                      target={studentLabel(student, index, names)}
+                      onClick={() => onStudent(student.id)}
+                    />
                   </div>
                 ))
               )}
@@ -1061,7 +1191,7 @@ function QuestionDetail({
           </TabsContent>
         </Tabs>
       </Card>
-    </div>
+    </section>
   );
 }
 function QuestionOptions({ item }: { readonly item: ItemView | undefined }) {
@@ -1096,38 +1226,72 @@ function StudentDetail({
   const student = exercise.students[index];
   if (!student) return null;
   return (
-    <section aria-label="学生详情">
-      <Card className="exercise-panel">
+    <section className="exercise-detail" aria-label="学生详情">
+      <Card className="exercise-panel exercise-detail-pane" role="region" aria-label="学生概况" tabIndex={0}>
         <CardHeader>
-          <div>
-            <CardDescription>逐题查看提交状态与可公开答案</CardDescription>
-            <CardTitle>
-              <span className="exercise-detail-heading" tabIndex={-1} data-exercise-heading>
-                {studentLabel(student, index, names)} ·{' '}
-                {student.assigned ? `${student.submitted}/${student.total} 题已交` : '未参与本次练习'}
-              </span>
-            </CardTitle>
-          </div>
+          <CardTitle>
+            <h3 className="exercise-detail-heading" tabIndex={-1} data-exercise-heading>
+              {studentLabel(student, index, names)}
+            </h3>
+          </CardTitle>
+          {!student.assigned && <CardDescription>未参与本次练习</CardDescription>}
+        </CardHeader>
+        {student.assigned && (
+          <CardContent>
+            <dl className="exercise-student-counts">
+              <div>
+                <dt>已交</dt>
+                <dd>
+                  {student.submitted}/{student.total} 题
+                </dd>
+              </div>
+              {exercise.rate !== null && (
+                <>
+                  <div>
+                    <dt>答对</dt>
+                    <dd>{student.right} 题</dd>
+                  </div>
+                  <div>
+                    <dt>答错</dt>
+                    <dd>{student.wrong} 题</dd>
+                  </div>
+                </>
+              )}
+              <div>
+                <dt>未提交</dt>
+                <dd>{student.missing} 题</dd>
+              </div>
+            </dl>
+          </CardContent>
+        )}
+      </Card>
+      <Card className="exercise-panel exercise-detail-pane" role="region" aria-label="逐题作答" tabIndex={0}>
+        <CardHeader>
+          <CardTitle>逐题作答</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="exercise-list">
-            {student.responses.map((response, index) => (
-              <div key={response.itemId} className="exercise-response-row">
-                <Button
-                  id={`exercise-question-${response.itemId}`}
-                  variant="secondary"
-                  onClick={() => onQuestion(response.itemId)}
-                >
-                  第 {exercise.questions[index]!.position} 题
-                </Button>
-                <span className={`exercise-state exercise-state-${response.state}`}>
-                  {exercise.questions[index]!.status === 'open' && response.state === 'pending'
-                    ? '已提交'
-                    : stateLabels[response.state]}
-                </span>
-                {response.answer !== null && <MathText text={`作答：${response.answer}`} />}
-              </div>
-            ))}
+            {student.responses.map((response, index) => {
+              const question = exercise.questions[index]!;
+              const title = `第 ${question.printedNumber ?? question.position} 题`;
+              return (
+                <div key={response.itemId} className="exercise-response-row">
+                  <strong>{title}</strong>
+                  {response.answer !== null && <MathText text={`作答：${response.answer}`} />}
+                  <span className={`exercise-state exercise-state-${response.state}`}>
+                    {question.status === 'open' && response.state === 'pending'
+                      ? '已提交'
+                      : stateLabels[response.state]}
+                  </span>
+                  <DetailButton
+                    id={`exercise-question-${response.itemId}`}
+                    label="查看题目"
+                    target={title}
+                    onClick={() => onQuestion(response.itemId)}
+                  />
+                </div>
+              );
+            })}
           </div>
         </CardContent>
       </Card>
@@ -1196,7 +1360,6 @@ function KnowledgeSummary({
       <Card className="exercise-panel">
         <CardHeader>
           <div>
-            <CardDescription>点开知识点查看对应题目</CardDescription>
             <CardTitle>知识点明细</CardTitle>
           </div>
         </CardHeader>
@@ -1208,21 +1371,28 @@ function KnowledgeSummary({
                 <TableHead scope="col">题目</TableHead>
                 <TableHead scope="col">正确率</TableHead>
                 <TableHead scope="col">已判定</TableHead>
+                <TableHead scope="col" className="exercise-table-action">
+                  <span className="sr-only">操作</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((row) => (
                 <TableRow key={row.id}>
-                  <TableHead scope="row">
-                    <Button id={`exercise-knowledge-${row.id}`} variant="secondary" onClick={() => onSelect(row.id)}>
-                      {row.label}
-                    </Button>
-                  </TableHead>
+                  <TableHead scope="row">{row.label}</TableHead>
                   <TableCell data-label="题目">{row.questions.length} 题</TableCell>
                   <TableCell data-label="正确率">
                     {percent(row.right + row.wrong ? row.right / (row.right + row.wrong) : null)}
                   </TableCell>
                   <TableCell data-label="已判定">{row.right + row.wrong} 份</TableCell>
+                  <TableCell className="exercise-table-action">
+                    <DetailButton
+                      id={`exercise-knowledge-${row.id}`}
+                      label="查看题目"
+                      target={row.label}
+                      onClick={() => onSelect(row.id)}
+                    />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

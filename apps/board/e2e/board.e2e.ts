@@ -4,9 +4,11 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { _electron as electron, type Page } from 'playwright-core';
+import { type ElectronApplication, type Page } from 'playwright-core';
+import { launchBoard } from './launch-board';
 import type { BrowserWindow } from 'electron';
 import type { BoardView } from '../src/shared/board-view';
+import type { ExerciseArchive } from '../src/main/gateway/exercise-archive';
 
 const boardDir = resolve(import.meta.dirname, '..');
 const dartDir = resolve(boardDir, '../../packages/classroom-protocol/dart');
@@ -26,8 +28,8 @@ async function waitView(page: Page, predicate: (view: BoardView) => boolean, tim
 }
 
 async function toolWindow(
-  app: Awaited<ReturnType<typeof electron.launch>>,
-  kind: 'canvas' | 'practice' | 'timer' | 'prepared' | 'toolbar-panel',
+  app: ElectronApplication,
+  kind: 'canvas' | 'practice' | 'timer' | 'toolbar-panel',
 ): Promise<Page> {
   for (let i = 0; i < 100; i++) {
     const page = app.windows().find((candidate) => candidate.url().endsWith(`#${kind}`));
@@ -261,6 +263,7 @@ async function fakeGateway(): Promise<{ url: string; tokens: string[]; close: ()
     answerStatus: 'corroborated',
   };
   const tokens: string[] = [];
+  const archives = new Map<string, ExerciseArchive>();
   const server = createServer((request, response) => {
     tokens.push(request.headers.authorization ?? '');
     const path = new URL(request.url ?? '/', 'http://gateway').pathname;
@@ -283,7 +286,19 @@ async function fakeGateway(): Promise<{ url: string; tokens: string[]; close: ()
         ],
       });
     else if (request.method === 'POST' && path === '/v1/classroom/discovery/rooms') send({ ok: true });
-    else {
+    else if (request.method === 'GET' && path === '/v1/classroom/archives')
+      send({ lessons: [...archives.values()], more: false });
+    else if (request.method === 'GET' && archives.has(path.split('/').at(-1) ?? ''))
+      send(archives.get(path.split('/').at(-1) ?? ''));
+    else if (request.method === 'PUT' && path.startsWith('/v1/classroom/archives/')) {
+      const chunks: Buffer[] = [];
+      request.on('data', (chunk: Buffer) => chunks.push(chunk));
+      request.on('end', () => {
+        const archive = JSON.parse(Buffer.concat(chunks).toString()) as ExerciseArchive;
+        archives.set(archive.lessonId, archive);
+        send({ ok: true });
+      });
+    } else {
       response.statusCode = 404;
       response.end();
     }
@@ -297,7 +312,7 @@ async function main(): Promise<void> {
   mkdirSync(shots, { recursive: true });
   const gateway = await fakeGateway();
   const work = mkdtempSync(join(tmpdir(), 'aiclass-e2e-'));
-  const app = await electron.launch({
+  const app = await launchBoard({
     args: ['.', `--user-data-dir=${join(work, 'chromium')}`],
     cwd: boardDir,
     env: {
@@ -471,18 +486,20 @@ async function main(): Promise<void> {
     if ((await independentTimer.evaluate(() => window.board.getView())).timer?.endsAt !== independentDeadline)
       throw new Error('classroom timer entry created a different clock');
     await toolbar.getByRole('button', { name: '计时', exact: true }).click();
-    await toolbar.getByRole('button', { name: '答题', exact: true }).click();
+    await toolbar.getByRole('button', { name: '练习', exact: true }).click();
     const preclassPractice = await toolWindow(app, 'practice');
+    await preclassPractice.getByRole('region', { name: '练习题组', exact: true }).waitFor();
     await assertTeachingFrame(preclassPractice);
     await shot(preclassPractice, 'practice-before-class');
-    const footerBackgrounds = await preclassPractice.locator('.tools > button').evaluateAll((buttons) =>
-      buttons.map((button) => ({
-        variant: (button as HTMLElement).dataset['variant'],
-        background: getComputedStyle(button).backgroundColor,
-      })),
+    const footerBackgrounds = await Promise.all(
+      ['查看历史', '窗口', '收起'].map((name) =>
+        preclassPractice.getByRole('button', { name, exact: true }).evaluate((button) => ({
+          variant: button.dataset['variant'],
+          background: getComputedStyle(button).backgroundColor,
+        })),
+      ),
     );
     if (
-      footerBackgrounds.length < 4 ||
       footerBackgrounds.some(
         (button) =>
           button.variant !== 'secondary' ||
@@ -492,12 +509,11 @@ async function main(): Promise<void> {
     )
       throw new Error(`Practice footer lost standard button backgrounds: ${JSON.stringify(footerBackgrounds)}`);
 
-    await preclassPractice.getByRole('button', { name: '打开课堂', exact: true }).click();
     if (await preclassPractice.getByRole('button', { name: '检查全班', exact: true }).count())
       throw new Error('Duplicate single-question entry remains');
-    if (await preclassPractice.getByRole('button', { name: '随堂练', exact: true }).isDisabled())
+    if (await preclassPractice.getByRole('button', { name: '编辑题目', exact: true }).isDisabled())
       throw new Error('Preparation is blocked outside class');
-    await toolbar.getByRole('button', { name: '答题', exact: true }).click();
+    await toolbar.getByRole('button', { name: '练习', exact: true }).click();
     await toolbar.getByRole('button', { name: '画布', exact: true }).click();
     const preclassCanvas = await toolWindow(app, 'canvas');
     await preclassCanvas.locator('.excalidraw').waitFor({ timeout: 30000 });
@@ -506,37 +522,37 @@ async function main(): Promise<void> {
     if (await preclassCanvas.getByRole('button', { name: '撤销', exact: true }).isDisabled())
       throw new Error('preclass canvas tool did not actually add content');
     await toolbar.getByRole('button', { name: '画布', exact: true }).click();
-    await toolbar.getByRole('button', { name: '备课', exact: true }).click();
-    const preparedTool = await toolWindow(app, 'prepared');
-    await preparedTool.getByRole('button', { name: '新建文件夹', exact: true }).waitFor();
+    await toolbar.getByRole('button', { name: '练习', exact: true }).click();
+    const preparedTool = await toolWindow(app, 'practice');
+    await preparedTool.getByRole('button', { name: '编辑题目', exact: true }).waitFor();
     await assertTeachingFrame(preparedTool);
     await assertWindowActions(preparedTool);
     const preparedWindow = await app.browserWindow(preparedTool);
     const preparedBounds = await preparedWindow.evaluate((window: BrowserWindow) => window.getBounds());
     await toolbar.getByRole('button', { name: '画布', exact: true }).click();
     await waitView(toolbar, (view) => view.window?.activeTool === 'canvas');
-    await toolbar.getByRole('button', { name: '备课', exact: true }).click();
+    await toolbar.getByRole('button', { name: '练习', exact: true }).click();
     await waitView(
       toolbar,
       (view) =>
-        view.window?.activeTool === 'prepared' &&
-        view.window.windows.filter((window) => ['prepared', 'canvas'].includes(window.kind) && window.visible)
+        view.window?.activeTool === 'practice' &&
+        view.window.windows.filter((window) => ['practice', 'canvas'].includes(window.kind) && window.visible)
           .length === 2,
     );
-    await toolbar.locator('[data-tool-id="prepared"][aria-pressed="true"]').waitFor();
+    await toolbar.locator('[data-tool-id="practice"][aria-pressed="true"]').waitFor();
     await shot(toolbar, 'toolbar-prepared-foreground');
-    await toolbar.getByRole('button', { name: '备课', exact: true }).click();
+    await toolbar.getByRole('button', { name: '练习', exact: true }).click();
     await waitView(
       toolbar,
-      (view) => view.window?.windows.find((window) => window.kind === 'prepared')?.visible === false,
+      (view) => view.window?.windows.find((window) => window.kind === 'practice')?.visible === false,
     );
-    await toolbar.getByRole('button', { name: '备课', exact: true }).click();
+    await toolbar.getByRole('button', { name: '练习', exact: true }).click();
     await waitView(
       toolbar,
-      (view) => view.window?.windows.find((window) => window.kind === 'prepared')?.visible === true,
+      (view) => view.window?.windows.find((window) => window.kind === 'practice')?.visible === true,
     );
     if (
-      (await toolWindow(app, 'prepared')) !== preparedTool ||
+      (await toolWindow(app, 'practice')) !== preparedTool ||
       JSON.stringify(await preparedWindow.evaluate((window: BrowserWindow) => window.getBounds())) !==
         JSON.stringify(preparedBounds)
     )
@@ -620,7 +636,7 @@ async function main(): Promise<void> {
     const widths = await toolbar
       .locator('.toolbar-tools .toolbar-tool')
       .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
-    if (widths.length !== 10 || Math.max(...widths) - Math.min(...widths) > 1)
+    if (widths.length !== 9 || Math.max(...widths) - Math.min(...widths) > 1)
       throw new Error('toolbar buttons are not equal width');
     const moreBox = (await toolbar.getByRole('button', { name: '更多', exact: true }).boundingBox())!;
     const firstBox = (await toolbar.getByRole('button', { name: '课堂', exact: true }).boundingBox())!;
@@ -802,7 +818,7 @@ async function main(): Promise<void> {
     await toolbar.waitForFunction(() => !document.querySelector('[data-tool-id="task"]'));
     if (await toolbar.getByRole('button', { name: '出题', exact: true }).count())
       throw new Error('Duplicate preparation task remains');
-    await toolbar.getByRole('button', { name: '备课', exact: true }).waitFor();
+    await toolbar.getByRole('button', { name: '练习', exact: true }).waitFor();
     if (Math.abs(started.lesson!.timer!.endsAt! - independentDeadline) > 100)
       throw new Error('starting lesson reset independent timer');
     await toolbar.getByRole('button', { name: '计时', exact: true }).click();
@@ -901,7 +917,9 @@ async function main(): Promise<void> {
     const exitDelays = await toolbar
       .locator('.toolbar-slot:not([data-tool-slot="fold"]) .toolbar-tool')
       .evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).transitionDelay));
-    if (exitDelays.length !== 8 || new Set(exitDelays).size !== 8) throw new Error('stagger transition not restored');
+    const foldingTools = defaultNames.filter((id) => id !== 'task' && id !== 'fold').length;
+    if (exitDelays.length !== foldingTools || new Set(exitDelays).size !== foldingTools)
+      throw new Error('stagger transition not restored');
     const opacitySamples = await toolbar
       .locator('.toolbar-slot:not([data-tool-slot="fold"]) .toolbar-tool')
       .evaluateAll(async (buttons) => {
@@ -923,7 +941,7 @@ async function main(): Promise<void> {
     );
     await toolbar.getByRole('button', { name: '更多', exact: true }).click();
     const popup = await toolWindow(app, 'toolbar-panel');
-    await popup.getByRole('button', { name: '画布与答题并排', exact: true }).waitFor();
+    await popup.getByRole('button', { name: '画布与练习并排', exact: true }).waitFor();
     const duringPanel = await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
         .find((item) => item.webContents.getURL().endsWith('#toolbar'))!
@@ -982,7 +1000,7 @@ async function main(): Promise<void> {
     await popup.keyboard.press('Escape');
     await waitView(toolbar, (view) => view.window?.toolbar.panelOpen === false);
     await toolbar.getByRole('button', { name: '更多', exact: true }).click();
-    await popup.getByRole('button', { name: '画布与答题并排', exact: true }).waitFor();
+    await popup.getByRole('button', { name: '画布与练习并排', exact: true }).waitFor();
     if (app.windows().filter((page) => page.url().endsWith('#toolbar-panel')).length !== 1)
       throw new Error('duplicate toolbar popup');
     await popup.getByRole('button', { name: '关闭', exact: true }).click();
@@ -1061,31 +1079,32 @@ async function main(): Promise<void> {
     await assertToolbarStable();
 
     const classroom = main;
-    await classroom.getByRole('button', { name: '答题', exact: true }).click();
+    await classroom.getByRole('button', { name: '练习', exact: true }).click();
     const practice = await toolWindow(app, 'practice');
     main = practice;
-    await practice.getByRole('button', { name: '随堂练', exact: true }).click();
-    const exercisePrep = await toolWindow(app, 'prepared');
-    await exercisePrep.getByRole('button', { name: '现场添加', exact: true }).click();
-    const liveEditor = exercisePrep.getByRole('dialog', { name: '添加题目', exact: true });
+    await practice.getByRole('button', { name: '编辑题目', exact: true }).click();
+    const exercisePrep = practice;
+    await exercisePrep.getByRole('button', { name: '截图添加', exact: true }).click();
+    await exercisePrep.getByRole('button', { name: '使用线下教案', exact: true }).click();
+    const liveEditor = exercisePrep.getByRole('dialog', { name: '使用线下教案', exact: true });
     if (await liveEditor.getByRole('button', { name: /^(窗口|收起)$/ }).count())
       throw new Error('Question editor contains window-level controls');
-    await liveEditor
-      .locator('textarea[placeholder="题干（截屏题可以不写）"]')
-      .fill('一次函数 y = 2x + 1 的图像经过第几象限？');
-    await liveEditor.getByRole('radiogroup', { name: '答案' }).getByRole('radio', { name: 'B' }).click();
+    await liveEditor.getByRole('textbox', { name: '教案名称或页码（选填）', exact: true }).fill('一次函数 · 第 3 页');
+    await liveEditor.getByRole('textbox', { name: '题号', exact: true }).fill('12');
+    await liveEditor.getByRole('textbox', { name: '按题号顺序填写答案', exact: true }).fill('B');
     await shot(exercisePrep, '06-question-editor');
-    await toolbar.getByRole('button', { name: '备课', exact: true }).click();
+    await toolbar.getByRole('button', { name: '练习', exact: true }).click();
     await waitView(
       practice,
-      (view) => view.window?.windows.find((window) => window.kind === 'prepared')?.visible === false,
+      (view) => view.window?.windows.find((window) => window.kind === 'practice')?.visible === false,
     );
-    if (
-      !(await practice.evaluate(() => window.board.getView())).window?.windows.find(
-        (window) => window.kind === 'practice',
-      )?.visible
-    )
-      throw new Error('Hiding question preparation also hid answering');
+    await toolbar.getByRole('button', { name: '练习', exact: true }).click();
+    await waitView(
+      practice,
+      (view) => view.window?.windows.find((window) => window.kind === 'practice')?.visible === true,
+    );
+    if (app.windows().some((page) => page.url().endsWith('#prepared')))
+      throw new Error('Editing created a separate preparation window');
     await classroom.getByRole('button', { name: '画布', exact: true }).click();
     const canvas = await toolWindow(app, 'canvas');
     await canvas.locator('.excalidraw').waitFor({ timeout: 30_000 });
@@ -1170,22 +1189,11 @@ async function main(): Promise<void> {
     if (canvasGeometry.bounds.x + canvasGeometry.bounds.width > practiceGeometry.bounds.x)
       throw new Error('arranged windows overlap');
     if (canvasGeometry.top || practiceGeometry.top) throw new Error('content tools should not stay on top');
-    await toolbar.getByRole('button', { name: '备课', exact: true }).click();
-    await liveEditor.locator('textarea[placeholder="题干（截屏题可以不写）"]').waitFor();
-    if (
-      (await liveEditor.locator('textarea[placeholder="题干（截屏题可以不写）"]').inputValue()) !==
-      '一次函数 y = 2x + 1 的图像经过第几象限？'
-    )
-      throw new Error('Draft lost when hidden');
-    if (
-      !(
-        (await liveEditor
-          .getByRole('radiogroup', { name: '答案' })
-          .getByRole('radio', { name: 'B' })
-          .getAttribute('aria-checked')) === 'true'
-      )
-    )
-      throw new Error('Draft answer lost');
+    const paperAnswers = liveEditor.getByRole('textbox', { name: '按题号顺序填写答案', exact: true });
+    await paperAnswers.waitFor();
+    if ((await paperAnswers.inputValue()) !== 'B') throw new Error('Paper answers lost when hidden');
+    if ((await liveEditor.getByRole('textbox', { name: '题号', exact: true }).inputValue()) !== '12')
+      throw new Error('Printed number lost when hidden');
     const windows = (await main.evaluate(() => window.board.getView())).window?.windows;
     for (const kind of ['canvas', 'practice', 'toolbar'])
       if (!windows?.find((item) => item.kind === kind)?.visible) throw new Error(`${kind} not independently visible`);
@@ -1214,11 +1222,13 @@ async function main(): Promise<void> {
       if (pending > 0) await sleep(100);
     }
     if (pending !== 0) throw new Error('canvas delivery never acknowledged');
-    await liveEditor.getByRole('button', { name: '保存题目', exact: true }).click();
+    await liveEditor.getByRole('button', { name: '添加 1 题', exact: true }).click();
     await liveEditor.waitFor({ state: 'hidden' });
-    await exercisePrep.getByRole('button', { name: '发送题目', exact: true }).click();
-    await exercisePrep.getByRole('button', { name: '确认发送全部题目', exact: true }).click();
-    await waitView(main, (view) => (view.lesson?.items[0]?.submitted ?? 0) >= 1);
+    await exercisePrep.getByRole('button', { name: '完成编辑', exact: true }).click();
+    await exercisePrep.getByRole('button', { name: '开始练习', exact: true }).click();
+    const paperExercise = await waitView(main, (view) => (view.lesson?.items[0]?.submitted ?? 0) >= 1);
+    if (paperExercise.lesson!.items[0]?.printedNumber !== 12 || paperExercise.lesson!.items[0]?.figureUrls.length)
+      throw new Error('Paper exercise did not preserve its printed number and empty figures');
     await shot(main, '07-collecting');
     await waitView(toolbar, (view) => view.lesson?.items[0]?.status === 'open');
     await assertToolbarStable();
@@ -1226,17 +1236,18 @@ async function main(): Promise<void> {
     await waitView(main, (view) => view.lesson?.items[0]?.submitted === STUDENTS);
     await toolbar.getByRole('button', { name: /^收卷/ }).click();
     await waitView(main, (view) => view.lesson?.items[0]?.status === 'closed');
+    await main.getByRole('button', { name: '开始讲解', exact: true }).click();
     const result = main.getByRole('region', { name: '本题结果' });
     await result.getByText('已收卷', { exact: true }).waitFor();
     if (await result.getByText('已判定正确率', { exact: true }).count())
       throw new Error('Result exposed accuracy before reveal');
     await shot(main, '08-distribution');
-    await toolbar.getByRole('button', { name: /^查看结果/ }).waitFor();
+    await toolbar.getByRole('button', { name: /^查看统计/ }).waitFor();
     await assertToolbarStable();
     await shot(toolbar, 'toolbar-07-results');
-    await main.getByRole('button', { name: '揭晓' }).click();
+    await main.getByRole('button', { name: '公布本题答案' }).click();
     await waitView(main, (view) => view.lesson?.items[0]?.status === 'revealed');
-    await result.getByText('已揭晓', { exact: true }).waitFor();
+    await result.getByText('已公布', { exact: true }).waitFor();
     const hold = main.getByRole('button', { name: '按住看答案和名单', exact: true });
     const privateContent = main.locator('.bottom-dock .hold-content');
     await hold.focus();
@@ -1251,7 +1262,7 @@ async function main(): Promise<void> {
     await main.keyboard.up('Space');
     await hold.blur();
     await shot(main, '09-revealed');
-    await main.getByRole('button', { name: '继续' }).click();
+    await main.getByRole('button', { name: '返回统计' }).click();
 
     main = classroom;
     await main.getByRole('button', { name: '更多', exact: true }).click();
@@ -1267,7 +1278,8 @@ async function main(): Promise<void> {
     await main.getByRole('button', { name: '关闭' }).click();
 
     main = practice;
-    await practice.getByRole('button', { name: '随堂练', exact: true }).click();
+    await practice.getByRole('button', { name: '返回题组', exact: true }).click();
+    await practice.getByRole('button', { name: '编辑题目', exact: true }).click();
     await exercisePrep.getByRole('button', { name: '新建文件夹', exact: true }).click();
     const folderForm = exercisePrep.getByRole('dialog', { name: '新建文件夹', exact: true });
     await folderForm.getByRole('textbox', { name: '文件夹名称' }).fill('题库练习');
@@ -1286,12 +1298,13 @@ async function main(): Promise<void> {
     await waitView(exercisePrep, (view) => view.prepared?.drafts.length === 1);
     if (await exercisePrep.getByRole('dialog').count()) throw new Error('Bank selection forced a second editor');
     await shot(exercisePrep, '12-bank-item');
-    await exercisePrep.getByRole('button', { name: '发送题目', exact: true }).click();
-    await exercisePrep.getByRole('button', { name: '确认发送全部题目', exact: true }).click();
+    await exercisePrep.getByRole('button', { name: '完成编辑', exact: true }).click();
+    await exercisePrep.getByRole('button', { name: '开始练习', exact: true }).click();
     await waitView(main, (view) => view.lesson?.items[1]?.submitted === STUDENTS, 30_000);
     await main.getByRole('button', { name: '收卷' }).click();
     await waitView(main, (view) => view.lesson?.items[1]?.status === 'closed');
-    await main.getByRole('button', { name: '揭晓' }).click();
+    await main.getByRole('button', { name: '开始讲解', exact: true }).click();
+    await main.getByRole('button', { name: '公布本题答案' }).click();
     const bankRevealed = await waitView(main, (view) => view.lesson?.items[1]?.status === 'revealed');
     await shot(main, '13-bank-revealed');
     const bankItem = bankRevealed.lesson!.items[1]!;
@@ -1299,7 +1312,7 @@ async function main(): Promise<void> {
       throw new Error(`bank item: source ${bankItem.source}, evidence ${String(bankItem.evidence)}`);
     }
     if (!gateway.tokens.includes('Bearer tok-board-0123456789')) throw new Error('gateway never got the board token');
-    await main.getByRole('button', { name: '继续' }).click();
+    await main.getByRole('button', { name: '返回统计' }).click();
 
     main = classroom;
     await main.getByRole('button', { name: '报告' }).first().click();
@@ -1427,6 +1440,31 @@ async function main(): Promise<void> {
     await classroom.getByRole('dialog', { name: '本节报告' }).waitFor();
     await shot(classroom, '19-ended-report');
     await classroom.getByRole('button', { name: '关闭', exact: true }).click();
+    await classroom.getByRole('button', { name: '练习', exact: true }).click();
+    await practice.getByRole('button', { name: '返回题组', exact: true }).click();
+    await practice.getByRole('button', { name: '编辑题目', exact: true }).click();
+    await practice.getByRole('button', { name: '重命名', exact: true }).click();
+    const rename = practice.getByRole('dialog', { name: '重命名文件夹', exact: true });
+    await rename.getByRole('textbox', { name: '文件夹名称' }).fill('下次题库练习');
+    await rename.getByRole('button', { name: '保存', exact: true }).click();
+    await practice.getByRole('button', { name: '下次题库练习（1）', exact: true }).waitFor();
+    await practice.getByRole('button', { name: '完成编辑', exact: true }).click();
+    await practice.waitForFunction(
+      async (lessonId) => {
+        const history = await window.board.archiveIndex(0);
+        return history.lessons.some((lesson) => lesson.lessonId === lessonId && lesson.endedAt !== null);
+      },
+      started.lesson!.lessonId,
+      { timeout: 15000 },
+    );
+    await practice.getByRole('button', { name: '查看历史', exact: true }).click();
+    await practice
+      .getByRole('dialog', { name: '练习历史', exact: true })
+      .getByRole('button', { name: /^一次函数（第 2 课时）/ })
+      .click();
+    await practice.getByRole('heading', { name: '题库练习', exact: true }).waitFor();
+    await shot(practice, '20-archived-practice');
+    await practice.getByRole('button', { name: '返回题组', exact: true }).click();
     await new Promise<void>((resolveExit) => {
       sim?.once('exit', () => resolveExit());
       setTimeout(resolveExit, 20_000);
