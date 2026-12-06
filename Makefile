@@ -75,7 +75,7 @@ ci-protocol: ci-node-toolchain ci-toolchain
 
 check-protocol:
 	cd packages/classroom-protocol/ts && $(NPM) run check
-	cd packages/classroom-protocol/dart && $(DART) pub get --enforce-lockfile && $(DART) analyze --fatal-infos && $(DART) test
+	cd packages/classroom-protocol/dart && export PUB_HOSTED_URL=https://pub.dev && $(DART) pub get --enforce-lockfile && $(DART) analyze --fatal-infos && $(DART) test
 
 ci-board: ci-node-toolchain
 	cd apps/board && ELECTRON_SKIP_BINARY_DOWNLOAD=1 $(NPM) ci
