@@ -103,6 +103,26 @@ classroom:
   script:
     - make ci-protocol ci-board
 
+board-windows:
+  stage: build
+  tags: [aiclass, windows]
+  when: manual
+  allow_failure: true
+  timeout: 25m
+  script:
+    - npm ci --prefix packages/classroom-protocol/ts
+    - Set-Location apps/board
+    - npm ci
+    - npm run build
+    - npx --no-install electron-builder --win --x64 --publish never
+    - |
+      $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+      $installer = "dist/AIClass-Setup-${version}-x64.exe"
+      $evidence = "../../.ci-artifacts/board-windows"
+      npx --no-install tsx e2e/release.e2e.ts "dist/win-unpacked/AIClass 课堂大屏.exe" dist/win-unpacked/resources/app.asar $evidence $installer
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      Copy-Item $installer $evidence
+
 android:
   extends: .dart-cache
   stage: build

@@ -1,0 +1,218 @@
+{
+  "lessonId": "les_test0000000001",
+  "title": null,
+  "className": "演示",
+  "startedAt": 1731300000000,
+  "endedAt": 1731300000100,
+  "revision": 6,
+  "exerciseCount": 1,
+  "exercises": [
+    {
+      "id": "itm_q001",
+      "number": 1,
+      "openedAt": 1731300000000,
+      "questions": [
+        {
+          "itemId": "itm_q001",
+          "position": 1,
+          "stem": "若 CD = 8，则 CE 的长是（　　）",
+          "kind": "choice",
+          "kp": ["m9a-circle"],
+          "status": "revealed",
+          "right": 1,
+          "wrong": 0,
+          "missing": 0,
+          "pending": 0,
+          "late": 0,
+          "expected": 1,
+          "submitted": 1,
+          "rate": 1
+        }
+      ],
+      "students": [
+        {
+          "id": "stu_seat001x",
+          "seat": "1",
+          "name": "甲",
+          "assigned": true,
+          "right": 1,
+          "wrong": 0,
+          "missing": 0,
+          "pending": 0,
+          "late": 0,
+          "submitted": 1,
+          "total": 1,
+          "rate": 1,
+          "responses": [
+            {
+              "itemId": "itm_q001",
+              "state": "right",
+              "answer": "B",
+              "elapsedMs": 1200
+            }
+          ]
+        }
+      ],
+      "right": 1,
+      "wrong": 0,
+      "missing": 0,
+      "pending": 0,
+      "late": 0,
+      "participants": 1,
+      "complete": 1,
+      "partial": 0,
+      "notSubmitted": 0,
+      "unassigned": 0,
+      "submitted": 1,
+      "rate": 1
+    }
+  ],
+  "items": [
+    {
+      "itemId": "itm_q001",
+      "kind": "choice",
+      "source": "bank",
+      "stem": "若 CD = 8，则 CE 的长是（　　）",
+      "options": [
+        {
+          "key": "a",
+          "text": "2"
+        },
+        {
+          "key": "b",
+          "text": "4"
+        },
+        {
+          "key": "c",
+          "text": "6"
+        }
+      ],
+      "figureUrls": ["/files/4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6.png"],
+      "kp": ["m9a-circle"],
+      "status": "revealed",
+      "setId": null,
+      "position": null,
+      "openedAt": 1731300000000,
+      "timerEndsAt": null,
+      "submitted": 1,
+      "late": 0,
+      "excludedLate": 0,
+      "distribution": [
+        {
+          "label": "A",
+          "count": 0,
+          "correct": null
+        },
+        {
+          "label": "B",
+          "count": 1,
+          "correct": true
+        },
+        {
+          "label": "C",
+          "count": 0,
+          "correct": null
+        }
+      ],
+      "result": {
+        "right": 1,
+        "wrong": 0,
+        "ungraded": 0
+      },
+      "evidence": "objective",
+      "key": {
+        "label": "B. 4",
+        "status": "corroborated"
+      },
+      "corrections": 0,
+      "aiGenerated": false,
+      "privateLists": {
+        "missing": [],
+        "wrong": [],
+        "late": []
+      }
+    }
+  ],
+  "events": [
+    {
+      "t": "item.opened",
+      "at": 1731300000000,
+      "item": {
+        "itemId": "itm_q001",
+        "kind": "choice",
+        "source": "bank",
+        "problem": {
+          "id": "cmm-718",
+          "type": "choice",
+          "stem": "若 CD = 8，则 CE 的长是（　　）",
+          "options": [
+            {
+              "key": "a",
+              "text": "2"
+            },
+            {
+              "key": "b",
+              "text": "4"
+            },
+            {
+              "key": "c",
+              "text": "6"
+            }
+          ],
+          "figures": [
+            {
+              "id": "figure-1",
+              "url": "/files/4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6.png",
+              "caption": "图"
+            }
+          ]
+        },
+        "kp": ["m9a-circle"],
+        "difficulty": 1,
+        "aiGenerated": false
+      },
+      "key": {
+        "kind": "choice",
+        "option": "b",
+        "answerLabel": "B. 4",
+        "keyStatus": "corroborated"
+      },
+      "allowChange": true
+    },
+    {
+      "t": "answer.accepted",
+      "at": 1731300000000,
+      "ref": "stu_seat001x",
+      "itemId": "itm_q001",
+      "submissionId": "3f2b6c1e-8d4a-4e2b-9c1d-000000000001",
+      "answer": {
+        "kind": "choice",
+        "option": "b"
+      },
+      "elapsedMs": 1200,
+      "createdOffline": true,
+      "lateAfterClose": false,
+      "seq": 1
+    },
+    {
+      "t": "item.closed",
+      "at": 1731300000100,
+      "itemId": "itm_q001"
+    },
+    {
+      "t": "item.revealed",
+      "at": 1731300000100,
+      "itemId": "itm_q001",
+      "verdicts": {
+        "stu_seat001x": true
+      },
+      "evidence": "objective",
+      "excludedLate": []
+    },
+    {
+      "t": "lesson.ended",
+      "at": 1731300000100
+    }
+  ],
+  "figures": ["/files/4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6.png"]
+}

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/network/gateway_endpoint.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
@@ -17,6 +18,7 @@ class _GatewayDialogState extends ConsumerState<GatewayDialog> {
   late final TextEditingController _token;
   GatewayCheck? _result;
   bool _testing = false;
+  String? _verifiedToken;
 
   @override
   void initState() {
@@ -47,10 +49,15 @@ class _GatewayDialogState extends ConsumerState<GatewayDialog> {
     setState(() {
       _testing = false;
       _result = result;
+      _verifiedToken = result is GatewayReachable ? token : null;
     });
   }
 
   Future<void> _save() async {
+    if (ref.read(appConfigProvider).isProduction &&
+        (_verifiedToken == null || _verifiedToken != _token.text.trim())) {
+      return;
+    }
     await ref
         .read(gatewayEndpointProvider.notifier)
         .update(baseUrl: _url.text, token: _token.text);
@@ -65,25 +72,36 @@ class _GatewayDialogState extends ConsumerState<GatewayDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final production = ref.watch(appConfigProvider).isProduction;
     final result = _result;
     return AppDialog(
-      title: l10n.devGateway,
+      title: production ? l10n.learningService : l10n.devGateway,
       maxWidth: AppSizes.dialogWide,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppTextField(
-            controller: _url,
-            label: l10n.devGatewayAddress,
-            hint: 'http://hongsegeming.local:8787',
-            keyboardType: TextInputType.url,
-          ),
-          const SizedBox(height: AppSpacing.l),
+          if (!production) ...[
+            AppTextField(
+              controller: _url,
+              label: l10n.devGatewayAddress,
+              keyboardType: TextInputType.url,
+            ),
+            const SizedBox(height: AppSpacing.l),
+          ],
           AppTextField(
             controller: _token,
-            label: l10n.devGatewayToken,
-            helper: l10n.devGatewayTokenHelper,
+            label: production
+                ? l10n.learningServiceToken
+                : l10n.devGatewayToken,
+            helper: production ? null : l10n.devGatewayTokenHelper,
+            onChanged: (_) {
+              if (_result == null) return;
+              setState(() {
+                _result = null;
+                _verifiedToken = null;
+              });
+            },
             obscureText: true,
           ),
           if (result != null) ...[
@@ -99,6 +117,10 @@ class _GatewayDialogState extends ConsumerState<GatewayDialog> {
                 tone: AppTone.corrective,
                 message: l10n.devGatewayUnauthorized,
               ),
+              GatewayWrongRole() => AppCallout(
+                tone: AppTone.corrective,
+                message: l10n.devGatewayWrongRole,
+              ),
               GatewayUnreachable() => AppCallout(
                 tone: AppTone.corrective,
                 message: l10n.devGatewayUnreachable,
@@ -108,13 +130,23 @@ class _GatewayDialogState extends ConsumerState<GatewayDialog> {
         ],
       ),
       actions: [
-        AppButton.text(onPressed: _useDefault, label: l10n.devGatewayDefault),
+        if (!production)
+          AppButton.text(onPressed: _useDefault, label: l10n.devGatewayDefault),
         AppButton.outline(
           onPressed: _testing ? null : _test,
           loading: _testing,
           label: l10n.devGatewayTest,
         ),
-        AppButton.primary(onPressed: _save, label: l10n.commonSave),
+        AppButton.primary(
+          onPressed:
+              _testing ||
+                  (production &&
+                      (_verifiedToken == null ||
+                          _verifiedToken != _token.text.trim()))
+              ? null
+              : _save,
+          label: l10n.commonSave,
+        ),
       ],
     );
   }

@@ -130,6 +130,7 @@ export function project(lesson: Lesson, event: DomainEvent): Outbound[] {
 }
 
 export function snapshotFor(lesson: Lesson, ref: StudentRef, rev: number, now: number): Snapshot {
+  const viewId = [...lesson.views].find((entry) => entry[1] === ref)?.[0];
   const items = [...lesson.items.values()];
   const timer = lesson.timer;
   const buzz = lesson.activeBuzz();
@@ -157,7 +158,8 @@ export function snapshotFor(lesson: Lesson, ref: StudentRef, rev: number, now: n
       state: item.status,
       ...(item.status === 'revealed' ? { revealed: itemRevealedBody(item, ref) } : {}),
     })),
-    beingViewed: [...lesson.views.values()].includes(ref),
+    beingViewed: viewId !== undefined,
+    ...(viewId === undefined ? {} : { viewId }),
     shared: lesson.share?.refs.includes(ref) ?? false,
     ...(lesson.scene === undefined ? {} : { scene: lesson.scene }),
     ...(buzz === undefined

@@ -18,11 +18,11 @@ export interface ItemDraftInput {
 }
 
 export type WindowMode = 'toolbar' | 'full' | 'windowed';
-export const CONTENT_WINDOW_KINDS = ['classroom', 'practice', 'canvas', 'timer'] as const;
+export const CONTENT_WINDOW_KINDS = ['classroom', 'practice', 'quiz', 'interactive', 'canvas', 'timer'] as const;
 export type ContentWindowKind = (typeof CONTENT_WINDOW_KINDS)[number];
 export const WINDOW_KINDS = [...CONTENT_WINDOW_KINDS, 'toolbar'] as const;
 export type WindowKind = (typeof WINDOW_KINDS)[number];
-export type WindowRole = WindowKind | 'toolbar-panel' | 'capture' | 'capture-editor';
+export type WindowRole = WindowKind | 'toolbar-panel' | 'capture';
 export type ToolbarPanelKind = 'more' | 'end' | 'quit';
 export type ToolbarOrientation = 'horizontal' | 'vertical';
 
@@ -42,8 +42,8 @@ export type BoardCommand =
   | { readonly c: 'prepared.publish'; readonly folderId: string; readonly startLesson?: boolean }
   | { readonly c: 'capture.finish' }
   | { readonly c: 'capture.ready'; readonly at: number }
-  | { readonly c: 'capture.editor.close'; readonly at: number }
-  | { readonly c: 'capture.editor.size'; readonly at: number; readonly width: number; readonly height: number }
+  | { readonly c: 'capture.pause'; readonly at: number }
+  | { readonly c: 'capture.resume'; readonly at: number }
   | { readonly c: 'class.select'; readonly school: string; readonly grade: string; readonly className: string }
   | { readonly c: 'roster.set'; readonly className?: string; readonly text: string }
   | { readonly c: 'lesson.start'; readonly title: string }
@@ -54,6 +54,7 @@ export type BoardCommand =
   | {
       readonly c: 'items.open';
       readonly drafts: readonly ItemDraftInput[];
+      readonly exerciseTitle?: string;
       readonly allowChange: boolean;
       readonly timerSeconds: number | null;
     }
@@ -196,22 +197,10 @@ export function parseCommand(value: unknown): BoardCommand | undefined {
     case 'capture.finish':
       return { c: 'capture.finish' };
     case 'capture.ready':
-    case 'capture.editor.close':
+    case 'capture.pause':
+    case 'capture.resume':
       return typeof v['at'] === 'number' && Number.isSafeInteger(v['at']) && v['at'] > 0
         ? { c: v['c'], at: v['at'] }
-        : undefined;
-    case 'capture.editor.size':
-      return Number.isSafeInteger(v['at']) &&
-        (v['at'] as number) > 0 &&
-        typeof v['width'] === 'number' &&
-        Number.isFinite(v['width']) &&
-        v['width'] > 0 &&
-        v['width'] <= 16000 &&
-        typeof v['height'] === 'number' &&
-        Number.isFinite(v['height']) &&
-        v['height'] > 0 &&
-        v['height'] <= 100000
-        ? (v as BoardCommand)
         : undefined;
     case 'class.select':
       return isString(v['school'], 80) &&
@@ -245,6 +234,7 @@ export function parseCommand(value: unknown): BoardCommand | undefined {
         v['drafts'].length >= 1 &&
         v['drafts'].length <= 100 &&
         v['drafts'].every(isDraft) &&
+        (v['exerciseTitle'] === undefined || isString(v['exerciseTitle'], 80)) &&
         isBool(v['allowChange']) &&
         (v['timerSeconds'] === null ||
           (typeof v['timerSeconds'] === 'number' && v['timerSeconds'] > 0 && v['timerSeconds'] <= 3600))

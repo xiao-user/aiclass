@@ -10,7 +10,7 @@ const rendererImportPattern = `^(?:node:|electron[/]|@electron[/]remote(?:$|[/])
 const rendererBoundaryMessage = '渲染进程通过 window.board 调用主进程。';
 
 export default defineConfig(
-  { ignores: ['out/**', 'dist/**', 'node_modules/**'] },
+  { ignores: ['out/**', 'dist/**', 'node_modules/**', 'quiz-demo/**'] },
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {

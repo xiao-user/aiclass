@@ -2,13 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/app_database.dart';
 import '../../../shared/ink/ink_models.dart';
+import '../../learning/learning.dart';
 import '../../tutor/tutor.dart';
 import '../domain/mistake_entry.dart';
 import '../domain/mistake_repository.dart';
 import 'local_mistake_repository.dart';
 
 final mistakeRepositoryProvider = Provider<MistakeRepository>(
-  (ref) => LocalMistakeRepository(ref.watch(appDatabaseProvider)),
+  (ref) => LocalMistakeRepository(
+    ref.watch(appDatabaseProvider),
+    sync: ref.watch(learningSyncJournalProvider),
+  ),
 );
 
 final allMistakesProvider = StreamProvider<List<MistakeEntry>>(

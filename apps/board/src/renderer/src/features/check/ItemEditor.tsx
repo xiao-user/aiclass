@@ -137,6 +137,7 @@ export function ItemEditor(props: {
   readonly compact?: boolean;
   readonly plain?: boolean;
   readonly figureSize?: { readonly width: number; readonly height: number };
+  readonly preview?: ReactNode;
   readonly index: number;
   readonly draft: Draft;
   readonly showIndex: boolean;
@@ -166,17 +167,19 @@ export function ItemEditor(props: {
   return (
     <EditorSurface plain={props.plain ?? false}>
       <div className={props.compact ? 'item-editor is-compact' : 'item-editor'}>
-        {draft.figureUrl !== null && (
+        {(props.preview !== undefined || draft.figureUrl !== null) && (
           <div className="item-editor-preview">
-            {draft.figureUrl.startsWith('/files/') ? (
+            {props.preview !== undefined ? (
+              props.preview
+            ) : draft.figureUrl!.startsWith('/files/') ? (
               <LocalImage
                 className="shot-preview"
-                url={draft.figureUrl}
+                url={draft.figureUrl!}
                 alt={strings.sourceScreen}
                 {...(props.figureSize === undefined ? {} : { dimensions: props.figureSize })}
               />
             ) : (
-              <img className="shot-preview" src={draft.figureUrl} alt={strings.sourceScreen} />
+              <img className="shot-preview" src={draft.figureUrl!} alt={strings.sourceScreen} />
             )}
           </div>
         )}
@@ -238,7 +241,9 @@ export function ItemEditor(props: {
               />
             </FieldSet>
           )}
-          {draft.kind !== 'subjective' && (
+          {draft.kind === 'subjective' ? (
+            <div className="item-editor-settings-placeholder muted">主观题无需预设答案，学生可直接作答</div>
+          ) : (
             <FieldSet className="item-editor-answer">
               <FieldLegend variant="label">{strings.answer}</FieldLegend>
               <div className="item-editor-answer-row">

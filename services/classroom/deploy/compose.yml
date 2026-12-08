@@ -1,0 +1,24 @@
+services:
+  classroom:
+    image: ${CLASSROOM_IMAGE:?Set the classroom image}
+    init: true
+    restart: unless-stopped
+    env_file: ${CLASSROOM_ENV_FILE:-classroom.env}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - classroom-data:/data
+    networks:
+      proxy:
+        aliases: [classroom]
+
+networks:
+  proxy:
+    external: true
+    name: ${CLASSROOM_PROXY_NETWORK:?Set the Caddy network name}
+
+volumes:
+  classroom-data:

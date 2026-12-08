@@ -5,26 +5,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
-
-
-class ArchiveSummary(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    lessonId: str = Field(pattern=r"^les_[A-Za-z0-9_-]{1,76}$")
-    title: str | None = None
-    className: str
-    startedAt: int = Field(ge=0)
-    endedAt: int | None = Field(default=None, ge=0)
-    revision: int = Field(ge=0)
-    exerciseCount: int = Field(ge=1)
-
-
-class Archive(ArchiveSummary):
-    exercises: list[dict] = Field(min_length=1)
-    items: list[dict] = Field(min_length=1)
-    events: list[dict] = Field(min_length=1)
-    figures: list[str] = Field(max_length=4096)
+from .archive_contract import Archive, ArchivedLesson, ArchiveIndex
 
 
 class Archives:
@@ -57,23 +38,42 @@ class Archives:
         finally:
             db.close()
 
-    def save(self, owner: str, archive: Archive) -> None:
-        summary = archive.model_dump_json(exclude={"exercises", "items", "events", "figures"})
+    def save(self, owner: str, archive: Archive, insert_only: bool = False) -> bool:
+        payload = archive.model_copy(update={"schemaVersion": archive.schemaVersion})
+        summary = archive.model_dump_json(
+            include={
+                "lessonId",
+                "title",
+                "className",
+                "startedAt",
+                "endedAt",
+                "revision",
+                "exerciseCount",
+            }
+        )
         with self.connect() as db:
+            values = (
+                owner,
+                archive.lessonId,
+                archive.startedAt,
+                archive.revision,
+                summary,
+                payload.model_dump_json(exclude_unset=True),
+            )
+            if insert_only:
+                cursor = db.execute(
+                    "INSERT INTO lesson VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(owner, id) DO NOTHING",
+                    values,
+                )
+                return cursor.rowcount == 1
             db.execute(
                 """INSERT INTO lesson VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(owner, id) DO UPDATE SET
                     revision=excluded.revision, summary=excluded.summary, payload=excluded.payload
                 WHERE excluded.revision >= lesson.revision""",
-                (
-                    owner,
-                    archive.lessonId,
-                    archive.startedAt,
-                    archive.revision,
-                    summary,
-                    archive.model_dump_json(),
-                ),
+                values,
             )
+            return True
 
     def list(self, owner: str, offset: int) -> dict:
         with self.connect() as db:
@@ -81,7 +81,9 @@ class Archives:
                 "SELECT summary FROM lesson WHERE owner=? ORDER BY started DESC, id DESC LIMIT 31 OFFSET ?",
                 (owner, offset),
             ).fetchall()
-        return {"lessons": [json.loads(row[0]) for row in rows[:30]], "more": len(rows) > 30}
+        return ArchiveIndex.model_validate(
+            {"lessons": [json.loads(row[0]) for row in rows[:30]], "more": len(rows) > 30}
+        ).model_dump(mode="json")
 
     def get(self, owner: str, lesson_id: str) -> dict | None:
         with self.connect() as db:
@@ -91,7 +93,18 @@ class Archives:
         if row is None:
             return None
         archive = json.loads(row[0])
-        return {key: archive[key] for key in ("lessonId", "exercises", "items")}
+        if not isinstance(archive, dict):
+            raise ValueError("Invalid stored archive")
+        detail = ArchivedLesson.model_validate(
+            {
+                key: archive[key]
+                for key in ("lessonId", "exercises", "items", "schemaVersion")
+                if key in archive
+            }
+        )
+        return detail.model_copy(update={"schemaVersion": detail.schemaVersion}).model_dump(
+            mode="json", exclude_unset=True
+        )
 
     def save_figure(self, owner: str, name: str, data: bytes) -> None:
         with self.connect() as db:

@@ -9,9 +9,15 @@ const pending = () => {
   return { promise, resolve };
 };
 afterEach(() => vi.useRealTimers());
-function setup(capture = vi.fn((_id: number) => Promise.resolve(frame))) {
+function setup(
+  capture = vi.fn((_id: number) => Promise.resolve(frame)),
+  publish = vi.fn(
+    (_frame: ScreenFrame, _lessonId: string, _signal: AbortSignal): { ok: true } | Promise<{ ok: true }> => ({
+      ok: true,
+    }),
+  ),
+) {
   let lesson: string | undefined = 'lesson-1';
-  const publish = vi.fn(() => ({ ok: true as const }));
   const failed = vi.fn();
   const projection = new ScreenProjection({ lesson: () => lesson, capture, publish, failed });
   return {
@@ -71,6 +77,24 @@ describe('整屏投送生命周期', () => {
     expect(await h.projection.start(42)).toEqual({ ok: false, error: '需要录屏权限' });
     expect(h.publish).not.toHaveBeenCalled();
     expect(h.failed).toHaveBeenCalledWith('需要录屏权限');
+  });
+  it('停止投屏取消正在上传的云帧，上传结束也不会安排下一帧', async () => {
+    vi.useFakeTimers();
+    let sent!: () => void;
+    const pending = new Promise<{ ok: true }>((resolve) => (sent = () => resolve({ ok: true })));
+    const publish = vi.fn((_frame: ScreenFrame, _lesson: string, _signal: AbortSignal) => pending);
+    const h = setup(undefined, publish);
+    const started = h.projection.start(42);
+    await vi.advanceTimersByTimeAsync(0);
+    const signal = publish.mock.calls[0]?.[2];
+    expect(signal?.aborted).toBe(false);
+    h.projection.stop();
+    expect(signal?.aborted).toBe(true);
+    sent();
+    expect((await started).ok).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(h.failed).not.toHaveBeenCalled();
   });
 });
 

@@ -89,7 +89,7 @@ jobs:
       - run: make ci-protocol ci-board
 
   board-windows:
-    name: Windows 大屏构建与截图备题
+    name: Windows 大屏候选包与课堂验证
     runs-on: windows-latest
     timeout-minutes: 25
     defaults:
@@ -116,6 +116,10 @@ jobs:
       - run: npx tsx e2e/quick-capture.e2e.ts "$env:RUNNER_TEMP/board-capture"
       - run: npx tsx e2e/prepared.e2e.ts "$env:RUNNER_TEMP/board-prepared"
       - run: npx electron-builder --win --x64 --publish never
+      - name: 验证候选包的课堂链路
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          npx --no-install tsx e2e/release.e2e.ts "dist/win-unpacked/AIClass 课堂大屏.exe" dist/win-unpacked/resources/app.asar "$env:RUNNER_TEMP/board-release" "dist/AIClass-Setup-${version}-x64.exe"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -123,5 +127,12 @@ jobs:
           path: |
             ${{ runner.temp }}/board-capture
             ${{ runner.temp }}/board-prepared
+            ${{ runner.temp }}/board-release
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: board-windows-candidate
+          path: |
             apps/board/dist/AIClass-Setup-*.exe
+            ${{ runner.temp }}/board-release/candidate.json
           retention-days: 7

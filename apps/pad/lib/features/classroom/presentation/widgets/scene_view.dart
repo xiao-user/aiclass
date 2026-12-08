@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,47 +17,81 @@ class ClassroomSceneView extends ConsumerStatefulWidget {
 }
 
 class _ClassroomSceneViewState extends ConsumerState<ClassroomSceneView> {
-  late Future<String?> _path = _load();
+  MemoryImage? _image;
+  Timer? _retry;
+  bool _loading = false;
 
-  Future<String?> _load() =>
-      ref.read(classroomControllerProvider.notifier).figurePath(widget.url);
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    if (_loading) return;
+    _retry?.cancel();
+    _retry = null;
+    _loading = true;
+    final controller = ref.read(classroomControllerProvider.notifier);
+    while (mounted) {
+      final url = widget.url;
+      final bytes = await controller.screenImage(url);
+      if (!mounted) return;
+      if (url != widget.url) continue;
+      final previous = _image;
+      setState(() {
+        _loading = false;
+        if (bytes != null) _image = MemoryImage(bytes);
+      });
+      if (previous != null && previous != _image) unawaited(previous.evict());
+      if (bytes == null) {
+        _retry = Timer(const Duration(seconds: 3), () {
+          unawaited(_load());
+        });
+      }
+      return;
+    }
+  }
 
   @override
   void didUpdateWidget(ClassroomSceneView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url) _path = _load();
+    if (oldWidget.url != widget.url && !_loading) unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    final image = _image;
+    if (image != null) unawaited(image.evict());
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<String?>(
-      future: _path,
-      builder: (context, snapshot) {
-        final path = snapshot.data;
-        if (path == null) {
-          return snapshot.connectionState == ConnectionState.done
-              ? EmptyView(
-                  icon: AppIcons.recognizeFailed,
-                  title: context.l10n.classroomLocked,
-                  tone: AppTone.neutral,
-                )
-              : const LoadingView();
-        }
-        return Semantics(
-          label: context.l10n.classroomScene,
-          image: true,
-          child: InteractiveViewer(
-            maxScale: 4,
-            child: Center(
-              child: Image.file(
-                File(path),
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-              ),
-            ),
+    final image = _image;
+    if (image == null) {
+      if (_loading) return const LoadingView();
+      return Center(
+        child: AppButton.secondary(
+          label: context.l10n.commonRetry,
+          onPressed: () => setState(() => unawaited(_load())),
+        ),
+      );
+    }
+    return Semantics(
+      label: context.l10n.classroomScene,
+      image: true,
+      child: InteractiveViewer(
+        maxScale: 4,
+        child: Center(
+          child: Image(
+            image: image,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

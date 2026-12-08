@@ -6,11 +6,13 @@ import type { BoardCommand, CommandResult, ItemDraftInput } from './commands';
 
 export const IPC = {
   getInfo: 'board:get-info',
+  connectCloud: 'board:connect-cloud',
   getView: 'board:get-view',
   command: 'board:command',
   surfaceBackground: 'board:surface-background',
   capture: 'board:capture',
   captureCrop: 'board:capture-crop',
+  captureCommit: 'board:capture-commit',
   imagePreview: 'board:image-preview',
   report: 'board:report',
   archiveIndex: 'board:archive-index',
@@ -105,6 +107,7 @@ export function parseBankQuery(value: unknown): BankQuery | undefined {
 }
 
 export interface BoardApi {
+  connectCloud(classroomToken: string, gatewayToken: string): Promise<CommandResult>;
   canvasSend(scope: string, image: CanvasImage): Promise<CommandResult>;
   canvasInbox(scope: string): Promise<readonly CanvasDelivery[]>;
   canvasAck(scope: string, ids: readonly string[]): Promise<void>;
@@ -115,11 +118,12 @@ export interface BoardApi {
   setSurfaceBackground(color: string): Promise<boolean>;
   captureScreen(quick?: boolean, batch?: boolean): Promise<CaptureAnswer>;
   cropCapture(source: { readonly at: number }, rect: CaptureSelection): Promise<CaptureResult | null>;
+  commitCapture(source: { readonly at: number }, bytes: Uint8Array): Promise<CaptureResult>;
   imagePreview(url: string): Promise<string>;
   report(): Promise<LessonReport | null>;
   archiveIndex(offset: number): Promise<ArchiveIndex>;
   archivedLesson(lessonId: string): Promise<ArchivedLesson>;
   bank(query: BankQuery): Promise<BankAnswer>;
   onView(listener: (view: BoardView) => void): () => void;
-  onStudentWork(listener: (frame: StudentWorkFrame) => void): () => void;
+  onStudentWork(listener: (frame: StudentWorkFrame | null) => void): () => void;
 }

@@ -15,8 +15,10 @@ function publish(view: BoardView): void {
   for (const listener of listeners) listener();
 }
 
-board.onView(publish);
-board.getView().then(publish, (error: unknown) => console.error(error));
+export function startBoardView(): void {
+  board.onView(publish);
+  board.getView().then(publish, (error: unknown) => console.error(error));
+}
 
 export function useBoardView(): BoardView | null {
   return useSyncExternalStore(

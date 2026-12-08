@@ -291,7 +291,7 @@ final class ClientSession {
       final body = item.revealed;
       if (body != null) _reveal(body, effects, corrected: false);
     }
-    viewId = snapshot.beingViewed ? (viewId ?? 'view_snapshot') : null;
+    viewId = snapshot.beingViewed ? (snapshot.viewId ?? viewId) : null;
     shared = snapshot.shared;
     scene = snapshot.scene;
     final snapshotBuzz = snapshot.buzz;

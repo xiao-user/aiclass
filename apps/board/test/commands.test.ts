@@ -19,12 +19,13 @@ const draft: ItemDraftInput = {
 };
 
 describe('parseCommand', () => {
-  it('原生答案窗测量与取消必须携带有效代次和有限尺寸', () => {
-    expect(parseCommand({ c: 'capture.editor.size', at: 1, width: 480, height: 640 })).toBeDefined();
-    for (const height of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 100001])
-      expect(parseCommand({ c: 'capture.editor.size', at: 1, width: 480, height })).toBeUndefined();
-    expect(parseCommand({ c: 'capture.editor.close', at: 1 })).toBeDefined();
-    expect(parseCommand({ c: 'capture.editor.close', at: 0 })).toBeUndefined();
+  it('截图翻页暂停与恢复必须携带有效代次', () => {
+    expect(parseCommand({ c: 'capture.pause', at: 1 })).toEqual({ c: 'capture.pause', at: 1 });
+    expect(parseCommand({ c: 'capture.resume', at: 1 })).toEqual({ c: 'capture.resume', at: 1 });
+    for (const at of [0, -1, 1.5, Number.NaN, '1']) {
+      expect(parseCommand({ c: 'capture.pause', at })).toBeUndefined();
+      expect(parseCommand({ c: 'capture.resume', at })).toBeUndefined();
+    }
   });
   it('截图就绪只接受有效会话时间标记', () => {
     expect(parseCommand({ c: 'capture.ready', at: 123 })).toEqual({ c: 'capture.ready', at: 123 });
@@ -96,7 +97,7 @@ describe('parseCommand', () => {
   });
 
   it('工具切换只允许内容窗口，不允许隐藏控制条或操作辅助弹窗', () => {
-    for (const kind of ['classroom', 'canvas', 'practice', 'timer'])
+    for (const kind of ['classroom', 'canvas', 'practice', 'quiz', 'interactive', 'timer'])
       expect(parseCommand({ c: 'window.toggle', kind })).toEqual({ c: 'window.toggle', kind });
     for (const kind of ['toolbar', 'toolbar-panel', 'shell', undefined])
       expect(parseCommand({ c: 'window.toggle', kind })).toBeUndefined();

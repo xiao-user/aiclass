@@ -81,6 +81,7 @@ export async function uploadExerciseArchive(
   archive: ExerciseArchive,
   files: FileStore,
   uploaded = new Set<string>(),
+  insertOnly = false,
 ): Promise<void> {
   for (const url of archive.figures) {
     if (uploaded.has(url)) continue;
@@ -89,7 +90,7 @@ export async function uploadExerciseArchive(
     await client.saveArchiveFigure(url.slice('/files/'.length), image.bytes);
     uploaded.add(url);
   }
-  await client.saveArchive(archive);
+  await client.saveArchive(archive, insertOnly);
 }
 
 export class ExerciseArchiveSync {

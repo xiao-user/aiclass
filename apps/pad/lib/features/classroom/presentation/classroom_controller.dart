@@ -140,6 +140,29 @@ class ClassroomController extends Notifier<ClassroomState> {
 
   int get nowMs => _monotonic.elapsedMilliseconds;
 
+  bool sendWork({
+    required cp.ItemId itemId,
+    required cp.Answer? draft,
+    required List<cp.InkOp> ink,
+  }) {
+    final session = _session;
+    final connection = _connection;
+    if (session == null ||
+        connection == null ||
+        !connection.isOpen ||
+        state.reconnecting) {
+      return false;
+    }
+    final frame = session.viewFrame(itemId: itemId, draft: draft, ink: ink);
+    if (frame == null) return false;
+    try {
+      connection.send(frame);
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
   @override
   ClassroomState build() {
     _storage = ref.read(classroomStorageProvider);
@@ -221,12 +244,13 @@ class ClassroomController extends Notifier<ClassroomState> {
         hosts: [host, ...link.hosts.where((h) => h != host)],
         port: link.port,
         fingerprint: link.fingerprint,
+        publicTls: link.publicTls,
         httpToken: _http?.httpToken ?? '',
       );
       session.connected = true;
       _frames = connection.frames.listen(_onFrame);
       _closed = connection.closed.listen((_) => _onClosed());
-      final key = await _storage.bindingKey(link.fingerprint);
+      final key = await _storage.bindingKey(link.bindingScope);
       if (!ref.mounted) return;
       if (key != null) {
         connection.send(
@@ -349,12 +373,13 @@ class ClassroomController extends Notifier<ClassroomState> {
     switch (effect) {
       case cp.JoinedEffect(:final bindingKey):
         if (bindingKey != null) {
-          await _storage.saveBindingKey(link.fingerprint, bindingKey);
+          await _storage.saveBindingKey(link.bindingScope, bindingKey);
         }
         _http = cp.HubHttp(
           hosts: _http?.hosts ?? link.hosts,
           port: link.port,
           fingerprint: link.fingerprint,
+          publicTls: link.publicTls,
           httpToken: session.httpToken ?? '',
         );
         _attempt = 0;
@@ -370,7 +395,7 @@ class ClassroomController extends Notifier<ClassroomState> {
         _changed((s) => s.copyWith(phase: ClassroomPhase.pending));
       case cp.RejectedEffect(:final reason):
         if (reason == cp.JoinRejectReason.seatUnknown) {
-          await _storage.forgetBindingKey(link.fingerprint);
+          await _storage.forgetBindingKey(link.bindingScope);
         }
         _changed(
           (s) => s.copyWith(phase: ClassroomPhase.rejected, reason: reason),
@@ -470,6 +495,20 @@ class ClassroomController extends Notifier<ClassroomState> {
       final path = await _storage.saveFile(url, await http.fetch(url));
       if (path != null) _files[url] = path;
       return path;
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<Uint8List?> screenImage(String url) async {
+    final http = _http;
+    if (http == null || http.httpToken.isEmpty) return null;
+    try {
+      return await http.fetch(
+        url,
+        maxBytes: 8 * 1024 * 1024,
+        timeout: const Duration(seconds: 18),
+      );
     } on Object {
       return null;
     }

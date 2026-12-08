@@ -23,6 +23,7 @@ export function cspFor(mode: CspMode, delivery: CspDelivery): string {
   const directives: Record<string, readonly string[]> = { ...BASE };
   if (mode === 'dev') {
     directives['style-src'] = ["'self'", "'unsafe-inline'"];
+    directives['img-src'] = ["'self'", 'data:', 'blob:', 'app://board'];
     directives['connect-src'] = ["'self'", 'ws://localhost:*'];
   }
   if (delivery === 'header') directives['frame-ancestors'] = ["'none'"];

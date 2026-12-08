@@ -10,10 +10,8 @@ import {
   type WindowRole,
 } from '../../shared/commands';
 import { secureWindowOptions } from '../security';
-import type { CaptureSelection } from '../../shared/capture';
 import {
   fitBounds,
-  captureEditorBounds,
   toolbarBounds,
   toolbarPresentationBounds,
   toolbarPopupBounds,
@@ -42,12 +40,13 @@ interface ToolWindow {
 const TITLES: Record<WindowRole, string> = {
   classroom: 'AIClass · 课堂',
   practice: 'AIClass · 练习',
+  quiz: 'AIClass · 随堂测练',
+  interactive: 'AIClass · 互动答题',
   canvas: 'AIClass · 画布',
   timer: 'AIClass · 计时',
   toolbar: 'AIClass · 控制条',
   'toolbar-panel': 'AIClass · 更多',
   capture: 'AIClass · 屏幕选区',
-  'capture-editor': 'AIClass · 设置题目',
 };
 export function pixelsPerMm(setup: WindowSetup, display = screen.getPrimaryDisplay()): number {
   if (setup.screenInches === undefined) return 1;
@@ -71,7 +70,6 @@ export class BoardWindows {
   private resizingToolbar = false;
   private captureRestore: { visible: WindowRole[] } | undefined;
   private capturePreparing = false;
-  private captureEditorLayout: { region: CaptureSelection; height?: number } | undefined;
   private changed: (immediate?: boolean) => void = () => {};
   constructor(setup: WindowSetup) {
     this.setup = setup;
@@ -142,8 +140,7 @@ export class BoardWindows {
   get captureExcluded(): boolean {
     return (
       (this.setup.platform ?? process.platform) === 'win32' &&
-      this.entries.get('capture')?.window.isContentProtected() === true &&
-      (!this.captureEditorVisible || this.entries.get('capture-editor')?.window.isContentProtected() === true)
+      this.entries.get('capture')?.window.isContentProtected() === true
     );
   }
   private readonly displaysChanged = (): void => {
@@ -167,7 +164,6 @@ export class BoardWindows {
   };
   private show(entry: ToolWindow): void {
     if (this.setup.headless || !entry.ready || !entry.visible || this.capturePreparing) return;
-    if (entry.kind === 'capture-editor' && this.captureEditorLayout?.height === undefined) return;
     if (
       entry.kind === 'toolbar-panel' &&
       (this.toolbarPanelSize?.panel !== this.toolbarPanel ||
@@ -197,8 +193,7 @@ export class BoardWindows {
       // ScreenCaptureKit can grow non-resizable windows on first capture (Electron #55908).
       const macToolbar = toolbar && (this.setup.platform ?? process.platform) === 'darwin';
       const capture = kind === 'capture';
-      const editor = kind === 'capture-editor';
-      const floating = toolbar || popup || capture || editor;
+      const floating = toolbar || popup || capture;
       const bounds =
         popup && toolbarEntry !== undefined
           ? toolbarPopupBounds(
@@ -218,7 +213,14 @@ export class BoardWindows {
                   width: Math.round(560 * pixelsPerMm(this.setup, display)),
                   height: Math.round(430 * pixelsPerMm(this.setup, display)),
                 })
-              : windowedBounds(this.work(display));
+              : kind === 'quiz' || kind === 'interactive'
+                ? windowedBounds(this.work(display), {
+                    x: 0,
+                    y: 0,
+                    width: Math.round(1360 * pixelsPerMm(this.setup, display)),
+                    height: Math.round(860 * pixelsPerMm(this.setup, display)),
+                  })
+                : windowedBounds(this.work(display));
       const window = new BrowserWindow(
         secureWindowOptions(
           {
@@ -229,13 +231,16 @@ export class BoardWindows {
             minWidth: Math.min(toolbar ? 1 : floating ? 160 : 380, bounds.width),
             minHeight: Math.min(toolbar ? 1 : floating ? 64 : 360, bounds.height),
             show: false,
-            backgroundColor: capture ? '#00000000' : this.setup.background,
+            backgroundColor: capture
+              ? '#00000000'
+              : kind === 'quiz' || kind === 'interactive'
+                ? '#eef2f8'
+                : this.setup.background,
             transparent: capture,
             hasShadow: !capture,
             roundedCorners: !capture,
             autoHideMenuBar: true,
             ...(popup && toolbarEntry !== undefined ? { parent: toolbarEntry.window } : {}),
-            ...(editor && this.entries.get('capture') ? { parent: this.entries.get('capture')!.window } : {}),
             ...(floating
               ? { alwaysOnTop: true, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false }
               : {}),
@@ -243,8 +248,7 @@ export class BoardWindows {
           { preload: this.setup.preload, devTools: this.setup.devTools },
         ),
       );
-      if ((capture || editor) && (this.setup.platform ?? process.platform) === 'win32')
-        window.setContentProtection(true);
+      if (capture && (this.setup.platform ?? process.platform) === 'win32') window.setContentProtection(true);
       entry = {
         kind,
         window,
@@ -284,8 +288,7 @@ export class BoardWindows {
       });
       window.on('focus', () => {
         this.focused = kind;
-        if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture' && kind !== 'capture-editor')
-          this.activeTool = kind;
+        if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture') this.activeTool = kind;
         this.changed();
       });
       window.on('minimize', () => {
@@ -318,17 +321,20 @@ export class BoardWindows {
       window.on('move', moved);
       window.on('resize', moved);
       if (toolbar) window.on('resized', () => this.finishToolbarResize());
-      const url = new URL(this.setup.entry);
-      url.searchParams.set('mm', pixelsPerMm(this.setup, display).toFixed(4));
-      url.hash = kind === 'classroom' ? '' : kind;
+      const isQuizDemo = kind === 'quiz' || kind === 'interactive';
+      const url = isQuizDemo
+        ? new URL(`/quiz-demo/index.html?module=${kind}`, this.setup.entry)
+        : new URL(this.setup.entry);
+      if (!isQuizDemo) {
+        url.searchParams.set('mm', pixelsPerMm(this.setup, display).toFixed(4));
+        url.hash = kind === 'classroom' ? '' : kind;
+      }
       void window.loadURL(url.toString());
     }
     entry.visible = true;
-    if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture' && kind !== 'capture-editor')
-      this.activeTool = kind;
+    if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture') this.activeTool = kind;
     this.show(entry);
-    if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture' && kind !== 'capture-editor')
-      this.openManaged('toolbar');
+    if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture') this.openManaged('toolbar');
     this.changed();
     return entry.window;
   }
@@ -348,10 +354,6 @@ export class BoardWindows {
   hide(senderId?: number): void {
     const entry = this.forSender(senderId) ?? this.entries.get('classroom');
     if (entry === undefined || entry.kind === 'toolbar') return;
-    if (entry.kind === 'capture-editor') {
-      this.hideCaptureEditor();
-      return;
-    }
     if (entry.kind === 'toolbar-panel') {
       this.expandToolbar(false);
       return;
@@ -365,18 +367,27 @@ export class BoardWindows {
     for (const entry of this.entries.values()) if (entry.kind !== 'toolbar') this.hide(entry.window.webContents.id);
     this.expandToolbar(false);
   }
+  warmCapture(): void {
+    if (this.entries.has('capture') || this.quitting) return;
+    this.capturePreparing = true;
+    try {
+      const window = this.openManaged('capture');
+      const entry = this.entries.get('capture')!;
+      entry.visible = false;
+      window.hide();
+    } finally {
+      this.capturePreparing = false;
+    }
+  }
   beginCapture(displayId: number): void {
     const display = screen.getAllDisplays().find((item) => item.id === displayId);
     if (!display) throw new Error('截图来源屏幕已断开');
     const visible = [...this.entries.values()]
-      .filter((entry) => entry.visible && entry.kind !== 'capture' && entry.kind !== 'capture-editor')
+      .filter((entry) => entry.visible && entry.kind !== 'capture')
       .map((entry) => entry.kind);
     this.capturePreparing = true;
     this.captureRestore ??= { visible };
     const window = this.openManaged('capture');
-    const editor = this.openManaged('capture-editor');
-    this.entries.get('capture-editor')!.displayId = displayId;
-    editor.setAlwaysOnTop(true, 'screen-saver');
     const entry = this.entries.get('capture')!;
     for (const other of this.entries.values()) {
       if (other.kind === 'capture') continue;
@@ -396,6 +407,36 @@ export class BoardWindows {
     const entry = this.entries.get('capture');
     if (entry) this.show(entry);
   }
+  pauseCapture(): void {
+    if (!this.captureRestore) return;
+    const entry = this.entries.get('capture');
+    if (!entry) return;
+    const display = this.display(entry);
+    const mm = pixelsPerMm(this.setup, display);
+    const work = display.workArea;
+    const width = Math.min(work.width - Math.round(24 * mm), Math.round(440 * mm));
+    const height = Math.round(76 * mm);
+    entry.window.setBounds({
+      x: Math.round(work.x + (work.width - width) / 2),
+      y: Math.round(work.y + work.height - height - 16 * mm),
+      width,
+      height,
+    });
+    entry.window.setAlwaysOnTop(true, 'screen-saver');
+    this.changed(true);
+  }
+  resumeCapture(displayId: number): void {
+    if (!this.captureRestore) return;
+    const display = screen.getAllDisplays().find((item) => item.id === displayId) ?? screen.getPrimaryDisplay();
+    const entry = this.entries.get('capture');
+    if (!entry) return;
+    entry.displayId = display.id;
+    entry.mode = 'full';
+    entry.window.setBounds(display.bounds);
+    entry.window.setAlwaysOnTop(true, 'screen-saver');
+    this.show(entry);
+    this.changed(true);
+  }
   finishCapture(): void {
     const previous = this.captureRestore;
     const foreground = this.activeTool;
@@ -407,57 +448,8 @@ export class BoardWindows {
       entry.visible = false;
       entry.window.hide();
     }
-    this.captureEditorLayout = undefined;
-    const editor = this.entries.get('capture-editor');
-    if (editor) {
-      editor.visible = false;
-      editor.window.hide();
-    }
-    for (const kind of previous.visible)
-      if (kind !== 'toolbar-panel' && kind !== 'capture' && kind !== 'capture-editor') this.open(kind);
+    for (const kind of previous.visible) if (kind !== 'toolbar-panel' && kind !== 'capture') this.open(kind);
     if (this.entries.get(foreground)?.visible) this.open(foreground);
-    this.changed(true);
-  }
-  get captureEditorVisible(): boolean {
-    return this.entries.get('capture-editor')?.visible === true;
-  }
-  openCaptureEditor(region: CaptureSelection): void {
-    if (!this.captureRestore) return;
-    const entry = this.entries.get('capture-editor')!;
-    this.captureEditorLayout = { region };
-    entry.visible = true;
-    const display = this.display(entry);
-    entry.window.setBounds(
-      captureEditorBounds(display.workArea, display.bounds, region, pixelsPerMm(this.setup, display)),
-    );
-    this.changed(true);
-  }
-  sizeCaptureEditor(width: number, height: number): boolean {
-    const entry = this.entries.get('capture-editor');
-    if (!entry?.visible || !this.captureEditorLayout || width !== entry.window.getBounds().width) return false;
-    this.captureEditorLayout.height = height;
-    const display = this.display(entry);
-    entry.window.setBounds(
-      captureEditorBounds(
-        display.workArea,
-        display.bounds,
-        this.captureEditorLayout.region,
-        pixelsPerMm(this.setup, display),
-        height,
-      ),
-    );
-    this.show(entry);
-    return true;
-  }
-  hideCaptureEditor(): void {
-    this.captureEditorLayout = undefined;
-    const entry = this.entries.get('capture-editor');
-    if (entry) {
-      entry.visible = false;
-      entry.window.hide();
-    }
-    const capture = this.entries.get('capture');
-    if (capture) this.show(capture);
     this.changed(true);
   }
   setMode(mode: WindowMode, senderId?: number): void {
@@ -466,7 +458,7 @@ export class BoardWindows {
       return;
     }
     const kind = this.kindFor(senderId);
-    if (kind === 'toolbar' || kind === 'toolbar-panel' || kind === 'capture' || kind === 'capture-editor') return;
+    if (kind === 'toolbar' || kind === 'toolbar-panel' || kind === 'capture') return;
     this.open(kind);
     const entry = this.entries.get(kind)!;
     if (entry.mode === 'windowed') entry.previousBounds = entry.window.getBounds();

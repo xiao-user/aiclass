@@ -11,6 +11,7 @@
 - 有练习进行时，「练习」打开作答进度，收卷后直接显示本次统计。统计页可讲解题目或返回题组，已保存的练习记录保留发布时的题目名称与内容。
 - 作答统计区分已判定、未提交、未判定、迟交及作废。正确率以已判定作答为分母，学生名单默认匿名。见[统计口径](R-exercise-statistics.md)。
 - 连接课堂网关后，已下发的练习、截图和作答记录会自动归档至网关的 `DATA_DIR/classroom/exercises.sqlite3`。从「练习 → 查看历史」打开。断网期间课堂照常运行，恢复连接后自动补传。
+  历史归档沿用 `/v1/classroom/archives`，旧版无 `schemaVersion` 的记录按 v1 读取。归档格式定义在 [网关归档契约](../../services/ai-gateway/src/aigateway/classroom/archive_contract.py)，修改后用 `archive_schema()` 更新大屏的 `archive-v1.schema.json`。网关测试会检查两者是否一致。
 
 ## 窗口
 

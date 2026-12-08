@@ -1,13 +1,15 @@
 import 'package:sembast/sembast.dart';
 
 import '../../../core/storage/app_database.dart';
+import '../../learning/learning.dart';
 import '../domain/mistake_entry.dart';
 import '../domain/mistake_repository.dart';
 
 class LocalMistakeRepository implements MistakeRepository {
-  LocalMistakeRepository(this._database);
+  LocalMistakeRepository(this._database, {this.sync});
 
   final AppDatabase _database;
+  final LearningSyncJournal? sync;
 
   static const _sortField = '_createdAtMs';
 
@@ -44,12 +46,23 @@ class LocalMistakeRepository implements MistakeRepository {
   }
 
   @override
-  Future<void> save(MistakeEntry entry) =>
-      AppDatabase.mistakes.record(entry.id).put(_db, {
-        ...entry.toJson(),
-        _sortField: entry.createdAt.millisecondsSinceEpoch,
-      });
+  Future<void> save(MistakeEntry entry) => _db.transaction((txn) async {
+    final json = entry.toJson();
+    await AppDatabase.mistakes.record(entry.id).put(txn, {
+      ...json,
+      _sortField: entry.createdAt.millisecondsSinceEpoch,
+    });
+    await sync?.record(
+      txn,
+      kind: LearningRecordKind.mistake,
+      id: entry.id,
+      payload: json,
+    );
+  });
 
   @override
-  Future<void> delete(String id) => AppDatabase.mistakes.record(id).delete(_db);
+  Future<void> delete(String id) => _db.transaction((txn) async {
+    await AppDatabase.mistakes.record(id).delete(txn);
+    await sync?.delete(txn, kind: LearningRecordKind.mistake, id: id);
+  });
 }

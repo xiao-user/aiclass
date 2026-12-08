@@ -16,7 +16,7 @@ export class SecureJsonFile<T> {
     this.box = box;
   }
 
-  async read(): Promise<T | undefined> {
+  async read(rotateKey = true): Promise<T | undefined> {
     let encrypted: Buffer;
     try {
       encrypted = await readFile(this.path);
@@ -26,7 +26,7 @@ export class SecureJsonFile<T> {
     }
     const { result, shouldReEncrypt } = await this.box.decrypt(encrypted);
     const value = JSON.parse(result) as T;
-    if (shouldReEncrypt) {
+    if (rotateKey && shouldReEncrypt) {
       try {
         await this.write(value);
       } catch (error) {

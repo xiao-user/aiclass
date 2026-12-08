@@ -8,6 +8,8 @@ describe('工具条布局偏好', () => {
       'canvas',
       'practice',
       'classroom',
+      'quiz',
+      'interactive',
       'task',
       'screen',
       'courseware',
@@ -25,6 +27,8 @@ describe('工具条布局偏好', () => {
       'courseware',
       'canvas',
       'practice',
+      'quiz',
+      'interactive',
       'screen',
       'prepared',
     ];

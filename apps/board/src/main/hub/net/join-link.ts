@@ -23,6 +23,11 @@ export function buildJoinLink(link: JoinLink): string {
   return `${JOIN_SCHEME}://join?${params.toString()}`;
 }
 
+export function buildCloudJoinLink(origin: URL, lessonId: string, joinToken: string): string {
+  const params = new URLSearchParams({ v: '2', o: origin.origin, l: lessonId, t: joinToken });
+  return `${JOIN_SCHEME}://join?${params.toString()}`;
+}
+
 export function parseJoinLink(text: string): JoinLink | undefined {
   let url: URL;
   try {

@@ -10,10 +10,21 @@ import '../domain/kp_graph.dart';
 import '../domain/learning_repository.dart';
 import '../domain/learning_service.dart';
 import '../domain/learning_snapshot.dart';
+import 'learning_sync_journal.dart';
 import 'local_learning_repository.dart';
 
+final learningSyncJournalProvider = Provider<LearningSyncJournal>(
+  (ref) => LearningSyncJournal(
+    ref.watch(appDatabaseProvider),
+    ref.watch(clockProvider),
+  ),
+);
+
 final learningRepositoryProvider = Provider<LearningRepository>(
-  (ref) => LocalLearningRepository(ref.watch(appDatabaseProvider)),
+  (ref) => LocalLearningRepository(
+    ref.watch(appDatabaseProvider),
+    sync: ref.watch(learningSyncJournalProvider),
+  ),
 );
 
 final kpGraphProvider = FutureProvider<KpGraph>((ref) async {

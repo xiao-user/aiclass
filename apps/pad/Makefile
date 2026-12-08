@@ -48,8 +48,8 @@ run:  ## 开发环境，使用模拟服务
 run-remote:  ## 开发环境，连接真实 AI 网关（地址和令牌也可以在 App 的开发者选项里改）
 	$(FLUTTER) run $(REMOTE) $(BUILD_INFO)
 
-build-ios:  ## 真机 release 包，连真实网关：make build-ios API_BASE_URL=http://hongsegeming.local:8787
-	$(FLUTTER) build ios --release $(REMOTE) $(BUILD_INFO) $(ARGS)
+build-ios:  ## 真机正式包，默认连接腾讯云
+	$(FLUTTER) build ios --release --dart-define=APP_ENV=prod $(BUILD_INFO) $(ARGS)
 
 build-info:  ## 打印构建号和提交号参数，在不是 git 仓库的编译副本里编包时，从这里取了接在 flutter build 后面
 	@echo $(BUILD_INFO)

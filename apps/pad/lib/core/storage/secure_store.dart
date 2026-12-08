@@ -13,6 +13,7 @@ abstract final class SecureKeys {
 
   static const gatewayUrl = 'gateway_url';
   static const gatewayToken = 'gateway_token';
+  static const productionGatewayAccess = 'production_gateway_access';
 }
 
 class PlatformSecureStore implements SecureStore {

@@ -1,11 +1,11 @@
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import { cp, mkdir } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { join, normalize, resolve } from 'node:path';
+import { extname, join, normalize, resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'electron-vite';
-import type { Plugin } from 'vite';
+import { build as viteBuild, type Plugin } from 'vite';
 import { excalidrawExtraTools } from './scripts/excalidraw-extra-tools';
 import { cspFor } from './src/main/csp';
 
@@ -87,6 +87,116 @@ function excalidrawFonts(): Plugin {
   };
 }
 
+const QUIZ_DEMO_ROOT = resolve(import.meta.dirname, 'quiz-demo');
+const QUIZ_DEMO_ROUTE = '/quiz-demo';
+const QUIZ_DEMO_MIME: Readonly<Record<string, string>> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+};
+const QUIZ_DEMO_BRIDGE = `window.addEventListener('classroom:window-action', (event) => {
+  const action = event?.detail?.action;
+  if (action === 'close' || action === 'min') {
+    event.preventDefault();
+    void window.board?.command({ c: 'window.hide' });
+  }
+});
+`;
+
+async function buildQuizDemo(outDir: string, mode: 'dev' | 'prod'): Promise<void> {
+  if (!existsSync(resolve(QUIZ_DEMO_ROOT, 'index.html'))) return;
+  const bridgeFile = 'host-bridge.js';
+  const htmlPlugin: Plugin = {
+    name: 'aiclass-quiz-demo-html',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: bridgeFile, source: QUIZ_DEMO_BRIDGE });
+    },
+    transformIndexHtml(html) {
+      const cleaned = html
+        .replace('<!-- figma:lang -->', 'zh-CN')
+        .replace('<!-- figma:title -->', '随堂测练 & 互动答题')
+        .replace('<!-- figma:head-start -->', '')
+        .replace(
+          '<!-- figma:head-end -->',
+          `<meta http-equiv="Content-Security-Policy" content="${cspFor(mode, 'meta')}" />`,
+        )
+        .replace('<!-- figma:body-start -->', '')
+        .replace('<!-- figma:body-end -->', `<script type="module" src="${QUIZ_DEMO_ROUTE}/${bridgeFile}"></script>`);
+      return cleaned;
+    },
+  };
+  await viteBuild({
+    configFile: false,
+    root: QUIZ_DEMO_ROOT,
+    base: `${QUIZ_DEMO_ROUTE}/`,
+    plugins: [tailwindcss(), htmlPlugin],
+    resolve: {
+      alias: {
+        '@': resolve(QUIZ_DEMO_ROOT, 'src'),
+      },
+    },
+    build: {
+      outDir,
+      emptyOutDir: true,
+      reportCompressedSize: false,
+      rollupOptions: {
+        onwarn(warning, warn) {
+          if (warning.code === 'MODULE_LEVEL_DIRECTIVE') return;
+          warn(warning);
+        },
+      },
+    },
+    logLevel: 'warn',
+  });
+}
+
+function quizDemoSubApp(): Plugin {
+  let outDir = '';
+  let devBuild: Promise<void> | undefined;
+  return {
+    name: 'aiclass-quiz-demo',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    async closeBundle() {
+      if (outDir !== '') await buildQuizDemo(join(outDir, 'quiz-demo'), 'prod');
+    },
+    configureServer(server) {
+      const devOutDir = resolve(import.meta.dirname, 'out/renderer/quiz-demo');
+      devBuild = buildQuizDemo(devOutDir, 'dev');
+      server.middlewares.use(QUIZ_DEMO_ROUTE, (request, response, next) => {
+        void (async () => {
+          try {
+            await devBuild;
+            const rawPath = decodeURIComponent((request.url ?? '/').split('?')[0] || '/');
+            const relative = rawPath.replace(/^\/+/, '') || 'index.html';
+            const file = normalize(join(devOutDir, relative));
+            if (!file.startsWith(devOutDir) || !existsSync(file) || !statSync(file).isFile()) {
+              next();
+              return;
+            }
+            const mime = QUIZ_DEMO_MIME[extname(file).toLowerCase()];
+            if (!mime) {
+              next();
+              return;
+            }
+            response.setHeader('content-type', mime);
+            createReadStream(file).pipe(response);
+          } catch (error) {
+            next(error);
+          }
+        })();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   main: { plugins: [nativeScreenCapture()] },
   preload: {},
@@ -104,6 +214,7 @@ export default defineConfig({
       tailwindcss(),
       cspMeta(),
       excalidrawFonts(),
+      quizDemoSubApp(),
       excalidrawExtraTools(resolve(import.meta.dirname, 'node_modules/@excalidraw/excalidraw/package.json')),
     ],
     optimizeDeps: {

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from ..classroom.archives import Archive
+from ..classroom.archive_contract import Archive
 from ..ops import client_label, client_role
 from ..protocol.classroom import KeysRequest, KeysResponse
 from .deps import get_container, rate_limit, require_auth, require_board
@@ -76,14 +76,21 @@ def list_archives(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict:
     response.headers["Cache-Control"] = "private, no-store"
-    return container.archives.list(owner, offset)
+    response.headers["X-AIClass-Archive-Capabilities"] = "insert-only"
+    try:
+        return container.archives.list(owner, offset)
+    except ValueError:
+        raise ApiError(422, "invalid_input", "课堂历史列表格式无效") from None
 
 
 @router.get("/archives/{lesson_id}")
 def read_archive(
     lesson_id: str, response: Response, container: ContainerDep, owner: ArchiveOwner
 ) -> dict:
-    result = container.archives.get(owner, lesson_id)
+    try:
+        result = container.archives.get(owner, lesson_id)
+    except ValueError:
+        raise ApiError(422, "invalid_input", "这次课堂的练习归档格式无效") from None
     if result is None:
         raise ApiError(404, "not_found", "找不到这次课堂")
     response.headers["Cache-Control"] = "private, no-store"
@@ -101,7 +108,11 @@ async def save_archive(
         raise ApiError(422, "invalid_input", "练习归档格式无效") from None
     if archive.lessonId != lesson_id or len(archive.exercises) != archive.exerciseCount:
         raise ApiError(422, "invalid_input", "练习归档与课堂不匹配")
-    await run_in_threadpool(container.archives.save, owner, archive)
+    inserted = await run_in_threadpool(
+        container.archives.save, owner, archive, request.headers.get("if-none-match") == "*"
+    )
+    if not inserted:
+        raise ApiError(412, "already_exists", "云端已经保存这次课堂")
     return Response(status_code=204)
 
 

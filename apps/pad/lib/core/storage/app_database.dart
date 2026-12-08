@@ -9,7 +9,7 @@ class AppDatabase {
 
   final Database db;
 
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
   int learningEpoch = 0;
   static const String fileName = 'aiclass.db';
 
@@ -33,6 +33,12 @@ class AppDatabase {
     'practice_sessions',
   );
 
+  static final learningOutbox = stringMapStoreFactory.store('learning_outbox');
+
+  static final learningSyncState = stringMapStoreFactory.store(
+    'learning_sync_state',
+  );
+
   static List<StoreRef<String, Map<String, Object?>>> get allStores => [
     profiles,
     settings,
@@ -44,6 +50,8 @@ class AppDatabase {
     kpMastery,
     practiceRecords,
     practiceSessions,
+    learningOutbox,
+    learningSyncState,
   ];
 
   static Future<AppDatabase> open({String? databasePath}) async {
@@ -120,7 +128,9 @@ class AppDatabase {
     }
   }
 
-  Future<void> clearLearningData() => _clear([
+  Future<void> clearLearningData({
+    Future<void> Function(Transaction)? updateSync,
+  }) => _clear([
     mistakes,
     tutorSessions,
     conversations,
@@ -129,18 +139,20 @@ class AppDatabase {
     kpMastery,
     practiceRecords,
     practiceSessions,
-  ]);
+  ], afterDelete: updateSync);
 
   Future<void> clearAll() => _clear(allStores);
 
   Future<void> _clear(
-    List<StoreRef<String, Map<String, Object?>>> stores,
-  ) async {
+    List<StoreRef<String, Map<String, Object?>>> stores, {
+    Future<void> Function(Transaction)? afterDelete,
+  }) async {
     learningEpoch++;
     await db.transaction((txn) async {
       for (final store in stores) {
         await store.delete(txn);
       }
+      await afterDelete?.call(txn);
     });
   }
 }

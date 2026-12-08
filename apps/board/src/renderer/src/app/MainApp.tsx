@@ -41,10 +41,23 @@ function LessonApp({ view }: { readonly view: BoardView }) {
   const busy = stage.kind === 'open' || stage.kind === 'buzz';
   const openStudent = (student: StudentTile) => setSheet({ kind: 'student', seat: student.seat });
   const sheetStudent = sheet?.kind === 'student' ? lesson?.students.find((s) => s.seat === sheet.seat) : undefined;
+  const connection = view.classroomConnection;
   return (
     <div className="app teaching-app classroom-app">
       <header className="topbar">
         <h1 className="topbar-title grow">{lesson?.title || view.roster.className || '课堂'}</h1>
+        {connection && (
+          <Badge variant={connection === 'connected' ? 'secondary' : 'warning'} role="status">
+            {
+              {
+                connected: '云课堂',
+                connecting: '正在连接云课堂',
+                offline: '云课堂连接中断',
+                unauthorized: '云课堂教师凭据无效',
+              }[connection]
+            }
+          </Badge>
+        )}
         {live && (
           <>
             {lesson.counts.hands > 0 && <Badge variant="default">{strings.hands(lesson.counts.hands)}</Badge>}
@@ -173,6 +186,7 @@ function LessonApp({ view }: { readonly view: BoardView }) {
       {sheet?.kind === 'report' && <ReportSheet onClose={() => setSheet(null)} />}
       {sheetStudent !== undefined && live && (
         <StudentWorkSheet
+          key={`${lesson.lessonId}:${sheetStudent.ref ?? sheetStudent.seat}`}
           lesson={lesson}
           student={sheetStudent}
           onClose={() => setSheet(null)}

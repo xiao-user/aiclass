@@ -8,7 +8,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../shared/domain/problem.dart';
+import '../../../../shared/ink/ink_canvas.dart';
 import '../../../../shared/ink/ink_controller.dart';
+import '../../../../shared/ink/ink_models.dart';
 import '../../../../shared/widgets/answer_area.dart';
 import '../../../../shared/widgets/problem_view.dart';
 import '../../../../shared/widgets/question_workspace.dart';
@@ -40,6 +42,8 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
   final Map<String, FocusNode> _focus = {};
   final Map<String, InkController> _scratch = {};
   final Set<String> _scratchOpen = {};
+  Timer? _workTimer;
+  ({String view, String item, int inkRevision, cp.Answer? draft})? _sentWork;
 
   ClassroomController get _controller =>
       ref.read(classroomControllerProvider.notifier);
@@ -51,6 +55,7 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
 
   @override
   void dispose() {
+    _workTimer?.cancel();
     for (final text in _texts.values) {
       text.dispose();
     }
@@ -62,6 +67,74 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
     }
     super.dispose();
   }
+
+  InkController _inkFor(String itemId) => _scratch.putIfAbsent(
+    itemId,
+    () => InkController()..onCommitted = _queueWork,
+  );
+
+  void _queueWork() {
+    if (widget.offline || _controller.session?.viewId == null) {
+      _workTimer?.cancel();
+      _workTimer = null;
+      _sentWork = null;
+      return;
+    }
+    _workTimer ??= Timer(const Duration(milliseconds: 180), () {
+      _workTimer = null;
+      if (!mounted || widget.offline) return;
+      final viewId = _controller.session?.viewId;
+      if (viewId == null) return;
+      final open = _current;
+      final item = open.opened.item.itemId;
+      final ink = _inkFor(item);
+      final draft = _drafts[item] ?? open.mine?.answer;
+      final snapshot = (
+        view: viewId,
+        item: item,
+        inkRevision: ink.revision,
+        draft: draft,
+      );
+      if (_sentWork == snapshot) return;
+      if (_controller.sendWork(
+        itemId: item,
+        draft: draft,
+        ink: _viewInk(ink.strokes),
+      )) {
+        _sentWork = snapshot;
+      }
+    });
+  }
+
+  List<cp.InkOp> _viewInk(List<InkStroke> strokes) {
+    final recent = <cp.InkOp>[];
+    var remaining = 20000;
+    for (final stroke in strokes.reversed.take(199)) {
+      if (remaining == 0) break;
+      if (stroke.points.isEmpty) continue;
+      final count = stroke.points.length.clamp(1, remaining.clamp(1, 2000));
+      final step = count == 1 ? 0 : (stroke.points.length - 1) / (count - 1);
+      recent.add(
+        cp.InkOpAdd(
+          strokeId: stroke.id,
+          color: InkPalette.recognition.resolve(stroke.color).toARGB32(),
+          width: stroke.width,
+          points: [
+            for (var i = 0; i < count; i++)
+              ..._wirePoint(stroke.points[(i * step).round()]),
+          ],
+        ),
+      );
+      remaining -= count;
+    }
+    return [const cp.InkOpClear(), ...recent.reversed];
+  }
+
+  List<double> _wirePoint(InkPoint point) => [
+    (point.x * 10).round() / 10,
+    (point.y * 10).round() / 10,
+    (point.pressure * 10).round() / 10,
+  ];
 
   TextEditingController _textFor(String itemId, String? initial) =>
       _texts.putIfAbsent(itemId, () => TextEditingController(text: initial));
@@ -103,7 +176,9 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
     final item = open.opened.item;
     final itemId = item.itemId;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _controller.shown(itemId);
+      if (!mounted) return;
+      _controller.shown(itemId);
+      _queueWork();
     });
     final index = items.indexOf(open);
     final mine = open.mine;
@@ -156,7 +231,7 @@ class _ClassroomAnsweringState extends ConsumerState<ClassroomAnswering> {
           child: QuestionWorkspace(
             scrollKey: itemId,
             scrollPrefix: 'classroom',
-            scratch: _scratch.putIfAbsent(itemId, InkController.new),
+            scratch: _inkFor(itemId),
             scratchOpen: _scratchOpen.contains(itemId),
             onScratchOpenChanged: (value) => setState(() {
               if (value) {

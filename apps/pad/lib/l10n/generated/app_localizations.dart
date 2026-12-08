@@ -1594,6 +1594,66 @@ abstract class AppLocalizations {
   /// **'想问什么，写在这里'**
   String get askInputHint;
 
+  /// No description provided for @askVoiceInput.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音输入'**
+  String get askVoiceInput;
+
+  /// No description provided for @askVoicePreparing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在准备录音…'**
+  String get askVoicePreparing;
+
+  /// No description provided for @askVoiceRecording.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在录音，说完后点「转成文字」。'**
+  String get askVoiceRecording;
+
+  /// No description provided for @askVoiceFinish.
+  ///
+  /// In zh, this message translates to:
+  /// **'转成文字'**
+  String get askVoiceFinish;
+
+  /// No description provided for @askVoiceTranscribing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在转成文字…'**
+  String get askVoiceTranscribing;
+
+  /// No description provided for @askVoicePermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在系统设置中允许 AIClass 访问麦克风。'**
+  String get askVoicePermission;
+
+  /// No description provided for @askVoiceRecordingFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'录音失败，请重新录音。'**
+  String get askVoiceRecordingFailed;
+
+  /// No description provided for @askVoiceInterrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'录音或转写已中断，请重新录音。'**
+  String get askVoiceInterrupted;
+
+  /// No description provided for @askVoiceNoSpeech.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有识别到语音，请重新录音。'**
+  String get askVoiceNoSpeech;
+
+  /// No description provided for @askVoiceTranscriptionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音转写失败，可以重试或继续打字。'**
+  String get askVoiceTranscriptionFailed;
+
   /// No description provided for @askInputCompletedHint.
   ///
   /// In zh, this message translates to:
@@ -2494,6 +2554,12 @@ abstract class AppLocalizations {
   /// **'学习数据已清除'**
   String get parentDataCleared;
 
+  /// No description provided for @parentCloudClearPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机已清除，连接原学习账号后将同步清除云端记录'**
+  String get parentCloudClearPending;
+
   /// No description provided for @pinEnterTitle.
   ///
   /// In zh, this message translates to:
@@ -2842,6 +2908,18 @@ abstract class AppLocalizations {
   /// **'网关地址与令牌'**
   String get devGateway;
 
+  /// No description provided for @learningService.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习服务'**
+  String get learningService;
+
+  /// No description provided for @learningServiceToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'学生访问令牌'**
+  String get learningServiceToken;
+
   /// No description provided for @devGatewayAddress.
   ///
   /// In zh, this message translates to:
@@ -2889,6 +2967,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'连上了，但令牌不对，或者还没填'**
   String get devGatewayUnauthorized;
+
+  /// No description provided for @devGatewayWrongRole.
+  ///
+  /// In zh, this message translates to:
+  /// **'这是大屏令牌，请填写学生访问令牌'**
+  String get devGatewayWrongRole;
 
   /// No description provided for @devGatewayUnreachable.
   ///

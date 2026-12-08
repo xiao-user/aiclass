@@ -10,6 +10,7 @@ import 'app_lifecycle_host.dart';
 import 'circle_ask_host.dart';
 import 'classroom_discovery_host.dart';
 import 'display_metrics_reporter.dart';
+import 'learning_sync_host.dart';
 import 'perf_host.dart';
 import 'router/app_router.dart';
 
@@ -41,37 +42,39 @@ class AiClassApp extends ConsumerWidget {
         return AppLifecycleHost(
           child: PerfHost(
             child: DisplayMetricsReporter(
-              child: MediaQuery(
-                data: media.copyWith(
-                  textScaler: TextScaler.linear(
-                    media.textScaler.scale(1) * textScale.factor,
+              child: LearningSyncHost(
+                child: MediaQuery(
+                  data: media.copyWith(
+                    textScaler: TextScaler.linear(
+                      media.textScaler.scale(1) * textScale.factor,
+                    ),
                   ),
-                ),
-                child: AppDesignScope(
-                  feedback: ref.watch(appFeedbackProvider),
-                  child: Stack(
-                    children: [
-                      ClassroomDiscoveryHost(
-                        router: router,
-                        child: CircleAskHost(
+                  child: AppDesignScope(
+                    feedback: ref.watch(appFeedbackProvider),
+                    child: Stack(
+                      children: [
+                        ClassroomDiscoveryHost(
                           router: router,
-                          child: child ?? const SizedBox.expand(),
-                        ),
-                      ),
-                      if (warmFilter)
-                        IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: AppPalette.warmFilter.withValues(
-                                alpha: 0.14,
-                              ),
-                              backgroundBlendMode: BlendMode.multiply,
-                            ),
-                            child: const SizedBox.expand(),
+                          child: CircleAskHost(
+                            router: router,
+                            child: child ?? const SizedBox.expand(),
                           ),
                         ),
-                      const EyeCareOverlay(),
-                    ],
+                        if (warmFilter)
+                          IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: AppPalette.warmFilter.withValues(
+                                  alpha: 0.14,
+                                ),
+                                backgroundBlendMode: BlendMode.multiply,
+                              ),
+                              child: const SizedBox.expand(),
+                            ),
+                          ),
+                        const EyeCareOverlay(),
+                      ],
+                    ),
                   ),
                 ),
               ),

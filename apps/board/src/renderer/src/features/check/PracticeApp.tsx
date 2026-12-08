@@ -14,7 +14,7 @@ const exerciseId = (item: ItemView) => item.setId ?? item.itemId;
 
 export function PracticeApp({ view }: { readonly view: BoardView }) {
   const latest = view.lesson?.items.at(-1);
-  const key = `${latest ? exerciseId(latest) : ''}:${view.practiceLibraryRevision ?? 0}`;
+  const key = latest ? exerciseId(latest) : '';
   return <PracticeExercise key={key} view={view} />;
 }
 
@@ -26,6 +26,15 @@ function PracticeExercise({ view }: { readonly view: BoardView }) {
   const [archive, setArchive] = useState<ArchivedLesson | null>(null);
   const [reviewId, setReviewId] = useState<string>();
   const [collecting, setCollecting] = useState(false);
+  const libraryRevision = view.practiceLibraryRevision ?? 0;
+  const [lastRevision, setLastRevision] = useState(libraryRevision);
+  if (libraryRevision !== lastRevision) {
+    setLastRevision(libraryRevision);
+    if (!collection) {
+      setPage('library');
+      setReviewId(undefined);
+    }
+  }
   const visible = view.window?.windows.find((window) => window.kind === 'practice')?.visible;
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {

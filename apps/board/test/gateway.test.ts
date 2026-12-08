@@ -1,3 +1,4 @@
+import oldArchive from './fixtures/legacy-exercise-archive.json';
 import { describe, expect, it } from 'vitest';
 import { draftFromBank, prepareBankItems } from '../src/main/gateway/bank';
 import { GatewayClient, normalizeGatewayUrl, type BankKey, type BankProblem } from '../src/main/gateway/client';
@@ -100,6 +101,27 @@ describe('GatewayClient', () => {
     expect(await client.file('/v1/problems/figures/718.png')).toEqual(PNG);
     await expect(client.file('http://evil.example.com/x.png')).rejects.toThrow('不在网关上');
   });
+});
+
+it('opens a legacy archive and checks nested history data before rendering', async () => {
+  const { lessonId, exercises, items } = oldArchive;
+  const path = `/v1/classroom/archives/${lessonId}`;
+  let response: unknown = { lessonId, exercises, items };
+  const client = new GatewayClient(
+    { url: 'http://localhost:8787', token: '' },
+    fakeFetch({ [`GET ${path}`]: () => json(response) }),
+  );
+
+  for (const version of [{}, { schemaVersion: 1 }]) {
+    response = { lessonId, exercises, items, ...version };
+    const report = await client.archivedLesson(lessonId);
+    expect(report.exercises[0]?.students[0]?.responses[0]).toMatchObject({ state: 'right', answer: 'B' });
+    expect(report.items[0]?.figureUrls).toEqual(oldArchive.figures);
+  }
+  response = { lessonId, exercises, items: [{ ...items[0], figureUrls: [12] }] };
+  await expect(client.archivedLesson(lessonId)).rejects.toThrow('练习历史格式无效');
+  response = { lessonId, exercises, items, schemaVersion: 2 };
+  await expect(client.archivedLesson(lessonId)).rejects.toThrow('练习历史格式无效');
 });
 
 describe('题库题 → 发题草稿', () => {

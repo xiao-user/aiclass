@@ -1,10 +1,9 @@
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
-import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
-import { IconBook, IconFolder1, IconFolderOpen, IconScreenCapture } from '@/design/icons';
+import { IconBook, IconFolder1, IconFolderOpen, IconScreenCapture, IconSettingsSliderHor } from '@/design/icons';
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ItemDraftInput } from '../../../../shared/commands';
@@ -15,7 +14,7 @@ import { captureScreen, run } from '../../api';
 import { Segmented, Sheet } from '../../design/components';
 import { WindowControls, WindowDragHint } from '../../design/WindowControls';
 import { BankPicker } from '../check/BankPicker';
-import { BatchFields, emptyBatch, parseBatch } from '../check/BatchQuestions';
+import { BatchFields, buildBatchItems, createBatchInput, type BatchInput } from '../check/BatchQuestions';
 import { fromPrepared, ItemEditor, toInput, type Draft } from '../check/ItemEditor';
 import { ExerciseHistory } from '../report/ExerciseHistory';
 import { PreparedQuestion } from './PreparedQuestion';
@@ -24,17 +23,8 @@ import { MathText } from '../../design/MathText';
 import { strings } from '../../strings';
 
 export function PracticeLibrary({ view, onStatistics }: LibraryProps) {
-  const [isEditing, setIsEditing] = useState(false);
   if (!view.preparation) return null;
-  return (
-    <PreparedWorkspace
-      key={view.preparation.activeId}
-      view={view}
-      onStatistics={onStatistics}
-      isEditing={isEditing}
-      setIsEditing={setIsEditing}
-    />
-  );
+  return <PreparedWorkspace key={view.preparation.activeId} view={view} onStatistics={onStatistics} />;
 }
 
 interface LibraryProps {
@@ -42,18 +32,9 @@ interface LibraryProps {
   readonly onStatistics: (lesson: ArchivedLesson | null) => void;
 }
 
-function PreparedWorkspace({
-  view,
-  onStatistics,
-  isEditing,
-  setIsEditing,
-}: LibraryProps & {
-  readonly isEditing: boolean;
-  readonly setIsEditing: (editing: boolean) => void;
-}) {
+function PreparedWorkspace({ view, onStatistics }: LibraryProps) {
   const [selectedId, setSelectedId] = useState<string>();
   const [action, setAction] = useState<'delete' | 'bank' | 'paper' | 'settings' | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<{ index: number; draft: Draft } | null>(null);
   const [removed, setRemoved] = useState<{ index: number; item: ItemDraftInput } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,6 +53,7 @@ function PreparedWorkspace({
   const library = view.preparation;
   const folder = library.folders.find((item) => item.id === library.activeId)!;
   const prepared = view.prepared ?? EMPTY_PREPARED;
+  const atLimit = prepared.drafts.length >= MAX_PREPARED_ITEMS;
   const selectedIndex = Math.max(
     0,
     prepared.drafts.findIndex((item) => item.problemId === selectedId),
@@ -118,24 +100,22 @@ function PreparedWorkspace({
                 </Button>
               ))}
             </nav>
-            {isEditing && (
-              <div className="prepared-folder-actions" role="group" aria-label="文件夹操作">
-                <FolderNameForm
-                  create
-                  initialName={new Date().toLocaleDateString('zh-CN')}
-                  busy={busy}
-                  onSave={(name) => execute(() => run({ c: 'prepared.create', name }))}
-                />
-                <FolderNameForm
-                  initialName={folder.name}
-                  busy={busy}
-                  onSave={(name) => execute(() => run({ c: 'prepared.rename', folderId: folder.id, name }))}
-                />
-                <Button variant="secondary" onClick={() => setAction('delete')} disabled={busy}>
-                  删除文件夹
-                </Button>
-              </div>
-            )}
+            <div className="prepared-folder-actions" role="group" aria-label="文件夹操作">
+              <FolderNameForm
+                create
+                initialName={new Date().toLocaleDateString('zh-CN')}
+                busy={busy}
+                onSave={(name) => execute(() => run({ c: 'prepared.create', name }))}
+              />
+              <FolderNameForm
+                initialName={folder.name}
+                busy={busy}
+                onSave={(name) => execute(() => run({ c: 'prepared.rename', folderId: folder.id, name }))}
+              />
+              <Button variant="secondary" onClick={() => setAction('delete')} disabled={busy}>
+                删除文件夹
+              </Button>
+            </div>
           </aside>
           <section className="prepared-outline" aria-labelledby="prepared-outline-title">
             <h2 className="prepared-rail-title" id="prepared-outline-title">
@@ -183,6 +163,19 @@ function PreparedWorkspace({
                 </EmptyMedia>
                 <EmptyTitle>还没有题目</EmptyTitle>
               </EmptyHeader>
+              <EmptyContent className="prepared-empty-actions">
+                <Button size="lg" onClick={() => void captureScreen()} disabled={busy}>
+                  <IconScreenCapture aria-hidden="true" />
+                  截图加题
+                </Button>
+                <Button size="lg" variant="secondary" onClick={() => setAction('bank')} disabled={busy}>
+                  <IconBook aria-hidden="true" />
+                  从题库添加
+                </Button>
+                <Button size="lg" variant="secondary" onClick={() => setAction('paper')} disabled={busy}>
+                  无题练习
+                </Button>
+              </EmptyContent>
             </Empty>
           ) : (
             <div className="prepared-detail">
@@ -198,30 +191,28 @@ function PreparedWorkspace({
                     item={item}
                     index={index}
                     actions={
-                      isEditing && (
-                        <>
-                          <Button
-                            variant="secondary"
-                            onClick={() => setEditing({ index, draft: fromPrepared(item) })}
-                            disabled={busy}
-                            aria-label={`编辑第 ${item.printedNumber ?? index + 1} 题`}
-                          >
-                            编辑
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            onClick={() =>
-                              void save(prepared.drafts.filter((_, i) => i !== index)).then((ok) => {
-                                if (ok) setRemoved({ index, item });
-                              })
-                            }
-                            disabled={busy}
-                            aria-label={`移除第 ${item.printedNumber ?? index + 1} 题`}
-                          >
-                            移除
-                          </Button>
-                        </>
-                      )
+                      <>
+                        <Button
+                          variant="secondary"
+                          onClick={() => setEditing({ index, draft: fromPrepared(item) })}
+                          disabled={busy}
+                          aria-label={`编辑第 ${item.printedNumber ?? index + 1} 题`}
+                        >
+                          编辑
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          onClick={() =>
+                            void save(prepared.drafts.filter((_, i) => i !== index)).then((ok) => {
+                              if (ok) setRemoved({ index, item });
+                            })
+                          }
+                          disabled={busy}
+                          aria-label={`移除第 ${item.printedNumber ?? index + 1} 题`}
+                        >
+                          移除
+                        </Button>
+                      </>
                     }
                   />
                 </Card>
@@ -232,21 +223,13 @@ function PreparedWorkspace({
       </div>
       <footer className="prepared-footer window-footer">
         <div className="prepared-footer-actions">
-          {isEditing ? (
-            <Button size="lg" variant="secondary" onClick={() => setIsEditing(false)} disabled={busy}>
-              完成编辑
+          {view.lesson?.items.length ? (
+            <Button size="lg" variant="secondary" onClick={() => onStatistics(null)} disabled={busy}>
+              查看统计
             </Button>
-          ) : (
-            <>
-              {view.lesson?.items.length ? (
-                <Button size="lg" variant="secondary" onClick={() => onStatistics(null)} disabled={busy}>
-                  查看统计
-                </Button>
-              ) : null}
-              <ExerciseHistory lessonId={undefined} onSelect={onStatistics} />
-            </>
-          )}
-          {isEditing && removed && (
+          ) : null}
+          <ExerciseHistory lessonId={undefined} onSelect={onStatistics} />
+          {removed && (
             <Button
               size="lg"
               variant="secondary"
@@ -257,108 +240,41 @@ function PreparedWorkspace({
                   if (ok) setRemoved(null);
                 });
               }}
-              disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}
+              disabled={busy || atLimit}
             >
               撤销移除
             </Button>
           )}
           <WindowDragHint />
         </div>
-        {isEditing ? (
-          <nav className="prepared-add-tools" aria-label="添加题目">
-            <Button
-              size="lg"
-              variant="secondary"
-              onClick={() => setAction('bank')}
-              disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}
-            >
-              <IconBook aria-hidden="true" />
-              从题库添加
+        <nav className="prepared-start-tools" aria-label="添加题目与练习操作">
+          <Button size="lg" variant="secondary" onClick={() => void captureScreen()} disabled={busy || atLimit}>
+            <IconScreenCapture aria-hidden="true" />
+            截图加题
+          </Button>
+          <Button size="lg" variant="secondary" onClick={() => setAction('bank')} disabled={busy || atLimit}>
+            <IconBook aria-hidden="true" />
+            从题库添加
+          </Button>
+          <Button size="lg" variant="secondary" onClick={() => setAction('paper')} disabled={busy || atLimit}>
+            无题练习
+          </Button>
+          {prepared.drafts.length > 0 && (
+            <Button size="lg" variant="secondary" onClick={() => setAction('settings')} disabled={busy}>
+              <IconSettingsSliderHor aria-hidden="true" />
+              练习设置
             </Button>
-            <Popover open={addOpen} onOpenChange={setAddOpen}>
-              <PopoverTrigger asChild>
-                <Button size="lg" variant="secondary" disabled={busy || prepared.drafts.length >= MAX_PREPARED_ITEMS}>
-                  <IconScreenCapture aria-hidden="true" />
-                  截图添加
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                side="top"
-                align="center"
-                aria-label="选择加题方式"
-                className="window-popover window-popover-content dialog-surface"
-              >
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  onClick={() => {
-                    setAddOpen(false);
-                    void captureScreen();
-                  }}
-                >
-                  截图
-                </Button>
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  onClick={() => {
-                    setAddOpen(false);
-                    void captureScreen(true, true);
-                  }}
-                >
-                  同图多题
-                </Button>
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  onClick={() => {
-                    setAddOpen(false);
-                    setAction('paper');
-                  }}
-                >
-                  使用线下教案
-                </Button>
-              </PopoverContent>
-            </Popover>
-          </nav>
-        ) : (
-          <nav className="prepared-start-tools" aria-label="题组操作">
-            <Button size="lg" variant="secondary" onClick={() => setIsEditing(true)} disabled={busy}>
-              编辑题目
-            </Button>
-            {prepared.drafts.length > 0 && (
-              <Button size="lg" variant="secondary" onClick={() => setAction('settings')} disabled={busy}>
-                练习设置
-              </Button>
-            )}
-            <Button
-              size="lg"
-              onClick={() =>
-                void execute(() => run({ c: 'prepared.publish', folderId: folder.id, startLesson: !live }))
-              }
-              disabled={busy || !prepared.drafts.length}
-            >
-              {live ? '开始练习' : '上课并开始练习'}
-            </Button>
-          </nav>
-        )}
+          )}
+          <Button
+            size="lg"
+            onClick={() => void execute(() => run({ c: 'prepared.publish', folderId: folder.id, startLesson: !live }))}
+            disabled={busy || !prepared.drafts.length}
+          >
+            {live ? '开始练习' : '上课并开始练习'}
+          </Button>
+        </nav>
         <WindowControls view={view} />
       </footer>
-      {action === 'paper' && (
-        <PaperQuestions
-          busy={busy}
-          room={MAX_PREPARED_ITEMS - prepared.drafts.length}
-          onClose={() => setAction(null)}
-          onSave={(items) => {
-            const added = items.map((item) => ({ ...item, problemId: `paper-${crypto.randomUUID()}` }));
-            void save([...prepared.drafts, ...added]).then((ok) => {
-              if (!ok) return;
-              setSelectedId(added[0]?.problemId);
-              setAction(null);
-            });
-          }}
-        />
-      )}
       {action === 'bank' && (
         <BankPicker
           room={MAX_PREPARED_ITEMS - prepared.drafts.length}
@@ -452,6 +368,30 @@ function PreparedWorkspace({
           />
         </Sheet>
       )}
+      {action === 'paper' && (
+        <PaperExerciseSheet
+          room={MAX_PREPARED_ITEMS - prepared.drafts.length}
+          startNumber={prepared.drafts.length + 1}
+          busy={busy}
+          onClose={() => setAction(null)}
+          onAdd={(items) => {
+            const next = [
+              ...prepared.drafts,
+              ...items.map((item) => ({
+                ...item,
+                figureUrls: [],
+                problemId: `paper-${crypto.randomUUID()}`,
+              })),
+            ];
+            void save(next).then((ok) => {
+              if (ok) {
+                setSelectedId(next[next.length - 1]?.problemId);
+                setAction(null);
+              }
+            });
+          }}
+        />
+      )}
       {action === 'settings' && (
         <PracticeSettings
           prepared={prepared}
@@ -475,38 +415,40 @@ function PreparedWorkspace({
   );
 }
 
-function PaperQuestions({
+function PaperExerciseSheet({
   room,
+  startNumber,
   busy,
   onClose,
-  onSave,
+  onAdd,
 }: {
   readonly room: number;
+  readonly startNumber: number;
   readonly busy: boolean;
   readonly onClose: () => void;
-  readonly onSave: (items: readonly ItemDraftInput[]) => void;
+  readonly onAdd: (items: readonly ItemDraftInput[]) => void;
 }) {
-  const [value, setValue] = useState(emptyBatch);
-  const { items, error } = parseBatch(value, room, null);
+  const [batch, setBatch] = useState<BatchInput>(() => createBatchInput(Math.min(1, room)));
+  const items = buildBatchItems(batch, room, null, startNumber);
   return (
     <Sheet
-      title="使用线下教案"
-      size="md"
+      title="无题练习"
       onClose={() => {
         if (!busy) onClose();
       }}
+      className="prepared-editor-dialog dialog-surface"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             取消
           </Button>
-          <Button disabled={busy || !items.length} onClick={() => onSave(items)}>
+          <Button onClick={() => onAdd(items)} disabled={busy || !items.length}>
             {items.length ? `添加 ${items.length} 题` : '添加题目'}
           </Button>
         </>
       }
     >
-      <BatchFields value={value} onChange={setValue} paper items={items} error={error} />
+      <BatchFields value={batch} onChange={setBatch} room={room} minCount={1} startNumber={startNumber} />
     </Sheet>
   );
 }

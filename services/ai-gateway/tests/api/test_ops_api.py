@@ -77,10 +77,16 @@ async def test_whoami_checks_the_token_without_calling_a_model(settings):
     async with client_for(app) as client:
         assert (await client.get("/v1/whoami")).status_code == 401
         ok = await client.get("/v1/whoami", headers=bearer("tok-aaaaaaaaaaaaaaaa"))
-        assert ok.status_code == 200 and ok.json() == {"client": "ipad-liu"}
+        assert ok.status_code == 200 and ok.json() == {
+            "client": "ipad-liu",
+            "role": "student",
+        }
     dev = create_app(settings, router=ModelRouter({}))
     async with client_for(dev) as client:
-        assert (await client.get("/v1/whoami")).json() == {"client": "dev"}
+        assert (await client.get("/v1/whoami")).json() == {
+            "client": "dev",
+            "role": "dev",
+        }
 
 
 async def test_heavy_endpoints_are_limited_per_client(settings):

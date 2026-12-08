@@ -30,6 +30,7 @@ class TutorInputBar extends StatefulWidget {
     this.showHint = true,
     this.quickReplies,
     this.textController,
+    this.leadingAction,
   });
 
   final AwaitingInput awaiting;
@@ -47,6 +48,7 @@ class TutorInputBar extends StatefulWidget {
   final List<TutorQuickReply>? quickReplies;
 
   final TextEditingController? textController;
+  final Widget? leadingAction;
 
   @override
   State<TutorInputBar> createState() => _TutorInputBarState();
@@ -182,11 +184,12 @@ class _TutorInputBarState extends State<TutorInputBar> {
                   const SizedBox(height: AppSpacing.s),
                   Row(
                     children: [
-                      AppTutorComposerButton(
-                        icon: AppIcons.keyboard,
-                        tooltip: l10n.tutorKeyboard,
-                        onPressed: _focus.requestFocus,
-                      ),
+                      widget.leadingAction ??
+                          AppTutorComposerButton(
+                            icon: AppIcons.keyboard,
+                            tooltip: l10n.tutorKeyboard,
+                            onPressed: _focus.requestFocus,
+                          ),
                       const SizedBox(width: AppSpacing.m),
                       Expanded(
                         child: AppTutorSurface(

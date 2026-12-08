@@ -1,6 +1,10 @@
 library;
 
 export 'data/learning_providers.dart';
+export 'data/learning_sync_journal.dart'
+    show LearningRecordKind, LearningSyncJournal;
+export 'data/learning_sync_service.dart'
+    show learningSyncOutboxCountProvider, learningSyncServiceProvider;
 export 'domain/elo_model.dart';
 export 'domain/graph_layout.dart';
 export 'domain/kp_graph.dart';

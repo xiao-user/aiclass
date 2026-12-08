@@ -29,8 +29,8 @@ cd services/ai-gateway && make setup OCR=1
 `deploy/` 里是 docker compose（网关 + Caddy 自动 HTTPS）和一键部署脚本：
 
 ```bash
-cd services/ai-gateway/deploy && cp gateway.env.example gateway.env   # 填好令牌、密钥
-GATEWAY_DOMAIN=api.example.com ./deploy.sh root@服务器IP
+cd services/ai-gateway/deploy
+GATEWAY_DOMAIN=api.example.com ./deploy.sh my-server
 ```
 
 选服务器、配置、运维、安全见 [docs/tech/deployment.md](../../docs/tech/deployment.md)。

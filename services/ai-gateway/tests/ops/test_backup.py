@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from aigateway.learning import LearningRecords
 from aigateway.main import create_app
 from aigateway.ops.backup import (
     BackupError,
@@ -52,6 +53,36 @@ def test_a_snapshot_restores_to_the_same_rows_and_files(tmp_path):
     assert (restored.directory / "usage" / "2026-11-23.jsonl").read_text() == '{"in": 1}\n'
     assert (restored.directory / "files").is_dir()
     assert not (restored.directory / "practice" / "cache.db-shm").exists()
+
+
+def test_cross_device_learning_records_survive_backup_and_restore(tmp_path):
+    data = make_data(tmp_path / "data")
+    learning = LearningRecords(data / "learning.sqlite3")
+    learning.apply(
+        "student/example",
+        0,
+        [
+            {
+                "kind": "practiceRecord",
+                "id": "practice-1",
+                "updatedAt": datetime.now().astimezone(),
+                "deleted": False,
+                "payload": {"id": "practice-1", "outcome": "independent"},
+            }
+        ],
+    )
+
+    archive = snapshot(data, tmp_path / "backups", now=NOW)
+    restored = restore(archive, tmp_path / "restored")
+
+    assert restored.rows["learning.sqlite3"]["learning_record"] == 1
+    generation, records, cursor, has_more = LearningRecords(
+        restored.directory / "learning.sqlite3"
+    ).read("student/example", after=0, limit=10)
+    assert generation == 0
+    assert [record.id for record in records] == ["practice-1"]
+    assert cursor == 1
+    assert has_more is False
 
 
 def test_a_snapshot_taken_during_an_open_write_holds_only_committed_rows(tmp_path):

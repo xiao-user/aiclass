@@ -1,0 +1,938 @@
+{
+  "$defs": {
+    "Archive": {
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Schemaversion",
+          "type": "integer"
+        },
+        "lessonId": {
+          "pattern": "^les_[A-Za-z0-9_-]{1,76}$",
+          "title": "Lessonid",
+          "type": "string"
+        },
+        "exercises": {
+          "items": {
+            "$ref": "#/$defs/ExerciseStatistics"
+          },
+          "minItems": 1,
+          "title": "Exercises",
+          "type": "array"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ItemView"
+          },
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "className": {
+          "title": "Classname",
+          "type": "string"
+        },
+        "startedAt": {
+          "minimum": 0,
+          "title": "Startedat",
+          "type": "integer"
+        },
+        "endedAt": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Endedat"
+        },
+        "revision": {
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "exerciseCount": {
+          "exclusiveMinimum": 0,
+          "title": "Exercisecount",
+          "type": "integer"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/ArchiveEvent"
+          },
+          "minItems": 1,
+          "title": "Events",
+          "type": "array"
+        },
+        "figures": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4096,
+          "title": "Figures",
+          "type": "array"
+        }
+      },
+      "required": [
+        "lessonId",
+        "exercises",
+        "items",
+        "className",
+        "startedAt",
+        "revision",
+        "exerciseCount",
+        "events",
+        "figures"
+      ],
+      "title": "Archive",
+      "type": "object"
+    },
+    "ArchiveEvent": {
+      "additionalProperties": true,
+      "properties": {
+        "t": {
+          "enum": [
+            "item.opened",
+            "item.closed",
+            "item.revealed",
+            "item.corrected",
+            "item.voided",
+            "answer.accepted",
+            "lesson.ended"
+          ],
+          "title": "T",
+          "type": "string"
+        },
+        "at": {
+          "minimum": 0,
+          "title": "At",
+          "type": "integer"
+        }
+      },
+      "required": ["t", "at"],
+      "title": "ArchiveEvent",
+      "type": "object"
+    },
+    "ArchiveIndex": {
+      "additionalProperties": true,
+      "properties": {
+        "lessons": {
+          "items": {
+            "$ref": "#/$defs/ArchiveSummary"
+          },
+          "title": "Lessons",
+          "type": "array"
+        },
+        "more": {
+          "title": "More",
+          "type": "boolean"
+        }
+      },
+      "required": ["lessons", "more"],
+      "title": "ArchiveIndex",
+      "type": "object"
+    },
+    "ArchiveSummary": {
+      "additionalProperties": true,
+      "properties": {
+        "lessonId": {
+          "pattern": "^les_[A-Za-z0-9_-]{1,76}$",
+          "title": "Lessonid",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "className": {
+          "title": "Classname",
+          "type": "string"
+        },
+        "startedAt": {
+          "minimum": 0,
+          "title": "Startedat",
+          "type": "integer"
+        },
+        "endedAt": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Endedat"
+        },
+        "revision": {
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "exerciseCount": {
+          "exclusiveMinimum": 0,
+          "title": "Exercisecount",
+          "type": "integer"
+        }
+      },
+      "required": ["lessonId", "className", "startedAt", "revision", "exerciseCount"],
+      "title": "ArchiveSummary",
+      "type": "object"
+    },
+    "ArchivedLesson": {
+      "additionalProperties": true,
+      "properties": {
+        "schemaVersion": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Schemaversion",
+          "type": "integer"
+        },
+        "lessonId": {
+          "pattern": "^les_[A-Za-z0-9_-]{1,76}$",
+          "title": "Lessonid",
+          "type": "string"
+        },
+        "exercises": {
+          "items": {
+            "$ref": "#/$defs/ExerciseStatistics"
+          },
+          "minItems": 1,
+          "title": "Exercises",
+          "type": "array"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ItemView"
+          },
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": ["lessonId", "exercises", "items"],
+      "title": "ArchivedLesson",
+      "type": "object"
+    },
+    "Distribution": {
+      "additionalProperties": true,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "correct": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Correct"
+        }
+      },
+      "required": ["label", "count", "correct"],
+      "title": "Distribution",
+      "type": "object"
+    },
+    "ExerciseQuestion": {
+      "additionalProperties": true,
+      "properties": {
+        "right": {
+          "minimum": 0,
+          "title": "Right",
+          "type": "integer"
+        },
+        "wrong": {
+          "minimum": 0,
+          "title": "Wrong",
+          "type": "integer"
+        },
+        "missing": {
+          "minimum": 0,
+          "title": "Missing",
+          "type": "integer"
+        },
+        "pending": {
+          "minimum": 0,
+          "title": "Pending",
+          "type": "integer"
+        },
+        "late": {
+          "minimum": 0,
+          "title": "Late",
+          "type": "integer"
+        },
+        "itemId": {
+          "title": "Itemid",
+          "type": "string"
+        },
+        "position": {
+          "exclusiveMinimum": 0,
+          "title": "Position",
+          "type": "integer"
+        },
+        "printedNumber": {
+          "default": null,
+          "exclusiveMinimum": 0,
+          "title": "Printednumber",
+          "type": "integer"
+        },
+        "stem": {
+          "title": "Stem",
+          "type": "string"
+        },
+        "kind": {
+          "enum": ["choice", "multi_choice", "true_false", "number", "expression", "subjective"],
+          "title": "Kind",
+          "type": "string"
+        },
+        "kp": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Kp",
+          "type": "array"
+        },
+        "status": {
+          "enum": ["open", "closed", "revealed", "voided"],
+          "title": "Status",
+          "type": "string"
+        },
+        "submitted": {
+          "minimum": 0,
+          "title": "Submitted",
+          "type": "integer"
+        },
+        "expected": {
+          "minimum": 0,
+          "title": "Expected",
+          "type": "integer"
+        },
+        "rate": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate"
+        }
+      },
+      "required": [
+        "right",
+        "wrong",
+        "missing",
+        "pending",
+        "late",
+        "itemId",
+        "position",
+        "stem",
+        "kind",
+        "kp",
+        "status",
+        "submitted",
+        "expected",
+        "rate"
+      ],
+      "title": "ExerciseQuestion",
+      "type": "object"
+    },
+    "ExerciseResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "itemId": {
+          "title": "Itemid",
+          "type": "string"
+        },
+        "state": {
+          "enum": ["right", "wrong", "missing", "pending", "late", "voided", "unassigned"],
+          "title": "State",
+          "type": "string"
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Answer"
+        },
+        "elapsedMs": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Elapsedms"
+        }
+      },
+      "required": ["itemId", "state", "answer", "elapsedMs"],
+      "title": "ExerciseResponse",
+      "type": "object"
+    },
+    "ExerciseStatistics": {
+      "additionalProperties": true,
+      "properties": {
+        "right": {
+          "minimum": 0,
+          "title": "Right",
+          "type": "integer"
+        },
+        "wrong": {
+          "minimum": 0,
+          "title": "Wrong",
+          "type": "integer"
+        },
+        "missing": {
+          "minimum": 0,
+          "title": "Missing",
+          "type": "integer"
+        },
+        "pending": {
+          "minimum": 0,
+          "title": "Pending",
+          "type": "integer"
+        },
+        "late": {
+          "minimum": 0,
+          "title": "Late",
+          "type": "integer"
+        },
+        "title": {
+          "default": null,
+          "title": "Title",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "number": {
+          "exclusiveMinimum": 0,
+          "title": "Number",
+          "type": "integer"
+        },
+        "openedAt": {
+          "minimum": 0,
+          "title": "Openedat",
+          "type": "integer"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/ExerciseQuestion"
+          },
+          "minItems": 1,
+          "title": "Questions",
+          "type": "array"
+        },
+        "students": {
+          "items": {
+            "$ref": "#/$defs/ExerciseStudent"
+          },
+          "title": "Students",
+          "type": "array"
+        },
+        "participants": {
+          "minimum": 0,
+          "title": "Participants",
+          "type": "integer"
+        },
+        "complete": {
+          "minimum": 0,
+          "title": "Complete",
+          "type": "integer"
+        },
+        "partial": {
+          "minimum": 0,
+          "title": "Partial",
+          "type": "integer"
+        },
+        "notSubmitted": {
+          "minimum": 0,
+          "title": "Notsubmitted",
+          "type": "integer"
+        },
+        "unassigned": {
+          "minimum": 0,
+          "title": "Unassigned",
+          "type": "integer"
+        },
+        "submitted": {
+          "minimum": 0,
+          "title": "Submitted",
+          "type": "integer"
+        },
+        "rate": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate"
+        }
+      },
+      "required": [
+        "right",
+        "wrong",
+        "missing",
+        "pending",
+        "late",
+        "id",
+        "number",
+        "openedAt",
+        "questions",
+        "students",
+        "participants",
+        "complete",
+        "partial",
+        "notSubmitted",
+        "unassigned",
+        "submitted",
+        "rate"
+      ],
+      "title": "ExerciseStatistics",
+      "type": "object"
+    },
+    "ExerciseStudent": {
+      "additionalProperties": true,
+      "properties": {
+        "right": {
+          "minimum": 0,
+          "title": "Right",
+          "type": "integer"
+        },
+        "wrong": {
+          "minimum": 0,
+          "title": "Wrong",
+          "type": "integer"
+        },
+        "missing": {
+          "minimum": 0,
+          "title": "Missing",
+          "type": "integer"
+        },
+        "pending": {
+          "minimum": 0,
+          "title": "Pending",
+          "type": "integer"
+        },
+        "late": {
+          "minimum": 0,
+          "title": "Late",
+          "type": "integer"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "seat": {
+          "title": "Seat",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "assigned": {
+          "title": "Assigned",
+          "type": "boolean"
+        },
+        "submitted": {
+          "minimum": 0,
+          "title": "Submitted",
+          "type": "integer"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "rate": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate"
+        },
+        "responses": {
+          "items": {
+            "$ref": "#/$defs/ExerciseResponse"
+          },
+          "title": "Responses",
+          "type": "array"
+        }
+      },
+      "required": [
+        "right",
+        "wrong",
+        "missing",
+        "pending",
+        "late",
+        "id",
+        "seat",
+        "name",
+        "assigned",
+        "submitted",
+        "total",
+        "rate",
+        "responses"
+      ],
+      "title": "ExerciseStudent",
+      "type": "object"
+    },
+    "ItemView": {
+      "additionalProperties": true,
+      "properties": {
+        "itemId": {
+          "title": "Itemid",
+          "type": "string"
+        },
+        "kind": {
+          "enum": ["choice", "multi_choice", "true_false", "number", "expression", "subjective"],
+          "title": "Kind",
+          "type": "string"
+        },
+        "source": {
+          "enum": ["bank", "screenshot", "teacher", "ai_variant"],
+          "title": "Source",
+          "type": "string"
+        },
+        "stem": {
+          "title": "Stem",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/Option"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "figureUrls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Figureurls",
+          "type": "array"
+        },
+        "kp": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Kp",
+          "type": "array"
+        },
+        "status": {
+          "enum": ["open", "closed", "revealed", "voided"],
+          "title": "Status",
+          "type": "string"
+        },
+        "exerciseTitle": {
+          "default": null,
+          "title": "Exercisetitle",
+          "type": "string"
+        },
+        "printedNumber": {
+          "default": null,
+          "exclusiveMinimum": 0,
+          "title": "Printednumber",
+          "type": "integer"
+        },
+        "setId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Setid"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Position"
+        },
+        "openedAt": {
+          "minimum": 0,
+          "title": "Openedat",
+          "type": "integer"
+        },
+        "timerEndsAt": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Timerendsat"
+        },
+        "submitted": {
+          "minimum": 0,
+          "title": "Submitted",
+          "type": "integer"
+        },
+        "late": {
+          "minimum": 0,
+          "title": "Late",
+          "type": "integer"
+        },
+        "excludedLate": {
+          "minimum": 0,
+          "title": "Excludedlate",
+          "type": "integer"
+        },
+        "distribution": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Distribution"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Distribution"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Result"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "enum": ["objective", "activity_only"],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Evidence"
+        },
+        "key": {
+          "$ref": "#/$defs/Key"
+        },
+        "corrections": {
+          "minimum": 0,
+          "title": "Corrections",
+          "type": "integer"
+        },
+        "aiGenerated": {
+          "title": "Aigenerated",
+          "type": "boolean"
+        },
+        "privateLists": {
+          "$ref": "#/$defs/PrivateLists"
+        }
+      },
+      "required": [
+        "itemId",
+        "kind",
+        "source",
+        "stem",
+        "options",
+        "figureUrls",
+        "kp",
+        "status",
+        "setId",
+        "position",
+        "openedAt",
+        "timerEndsAt",
+        "submitted",
+        "late",
+        "excludedLate",
+        "distribution",
+        "result",
+        "evidence",
+        "key",
+        "corrections",
+        "aiGenerated",
+        "privateLists"
+      ],
+      "title": "ItemView",
+      "type": "object"
+    },
+    "Key": {
+      "additionalProperties": true,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "status": {
+          "enum": ["corroborated", "verified", "teacher_confirmed", "unconfirmed"],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": ["label", "status"],
+      "title": "Key",
+      "type": "object"
+    },
+    "LateSubmission": {
+      "additionalProperties": true,
+      "properties": {
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": ["ref", "label"],
+      "title": "LateSubmission",
+      "type": "object"
+    },
+    "Option": {
+      "additionalProperties": true,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": ["key", "text"],
+      "title": "Option",
+      "type": "object"
+    },
+    "PrivateLists": {
+      "additionalProperties": true,
+      "properties": {
+        "missing": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "wrong": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Wrong",
+          "type": "array"
+        },
+        "late": {
+          "items": {
+            "$ref": "#/$defs/LateSubmission"
+          },
+          "title": "Late",
+          "type": "array"
+        }
+      },
+      "required": ["missing", "wrong", "late"],
+      "title": "PrivateLists",
+      "type": "object"
+    },
+    "Result": {
+      "additionalProperties": true,
+      "properties": {
+        "right": {
+          "minimum": 0,
+          "title": "Right",
+          "type": "integer"
+        },
+        "wrong": {
+          "minimum": 0,
+          "title": "Wrong",
+          "type": "integer"
+        },
+        "ungraded": {
+          "minimum": 0,
+          "title": "Ungraded",
+          "type": "integer"
+        }
+      },
+      "required": ["right", "wrong", "ungraded"],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  "title": "AIClass exercise archive v1"
+}

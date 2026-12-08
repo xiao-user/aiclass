@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/analytics/analytics.dart';
-import '../../../core/storage/app_database.dart';
 import '../../../core/utils/clock.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
@@ -130,14 +129,18 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
     );
     if (!ok || !mounted) return;
     final memory = ref.read(learningMemoryAccessProvider);
-    final database = ref.read(appDatabaseProvider);
+    final sync = ref.read(learningSyncServiceProvider);
     final images = ref.read(problemImageStoreProvider);
     await memory?.forget();
-    await database.clearLearningData();
+    final cleared = await sync.eraseAccount();
     await images.deleteAll();
     if (!mounted) return;
     ref.invalidate(weeklyReportProvider);
-    showAppToast(context, l10n.parentDataCleared, tone: AppTone.success);
+    showAppToast(
+      context,
+      cleared ? l10n.parentDataCleared : l10n.parentCloudClearPending,
+      tone: cleared ? AppTone.success : AppTone.neutral,
+    );
   }
 
   @override

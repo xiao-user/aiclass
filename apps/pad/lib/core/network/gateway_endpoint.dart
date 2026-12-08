@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,12 +31,21 @@ class GatewayOverride {
 }
 
 class GatewayEndpointStore {
-  const GatewayEndpointStore(this._store);
+  const GatewayEndpointStore(this._store, {this.production = false});
 
   final SecureStore _store;
+  final bool production;
 
   Future<GatewayOverride> load() async {
     try {
+      if (production) {
+        final saved = await _store.read(SecureKeys.productionGatewayAccess);
+        return switch (saved == null ? null : jsonDecode(saved)) {
+          {'url': final String url, 'token': final String token} =>
+            GatewayOverride(baseUrl: url, token: token),
+          _ => const GatewayOverride(),
+        };
+      }
       return GatewayOverride(
         baseUrl: await _store.read(SecureKeys.gatewayUrl),
         token: await _store.read(SecureKeys.gatewayToken),
@@ -45,6 +56,15 @@ class GatewayEndpointStore {
   }
 
   Future<void> save(GatewayOverride value) async {
+    if (production) {
+      await _write(
+        SecureKeys.productionGatewayAccess,
+        value.baseUrl == null || value.token == null
+            ? null
+            : jsonEncode({'url': value.baseUrl, 'token': value.token}),
+      );
+      return;
+    }
     await _write(SecureKeys.gatewayUrl, value.baseUrl);
     await _write(SecureKeys.gatewayToken, value.token);
   }
@@ -54,7 +74,10 @@ class GatewayEndpointStore {
 }
 
 final gatewayEndpointStoreProvider = Provider<GatewayEndpointStore>(
-  (ref) => GatewayEndpointStore(ref.watch(secureStoreProvider)),
+  (ref) => GatewayEndpointStore(
+    ref.watch(secureStoreProvider),
+    production: ref.watch(appConfigProvider).isProduction,
+  ),
 );
 
 final initialGatewayOverrideProvider = Provider<GatewayOverride>(
@@ -76,9 +99,12 @@ class GatewayEndpointController extends Notifier<GatewayEndpoint> {
   Future<void> update({String? baseUrl, String? token}) async {
     final config = ref.read(appConfigProvider);
     final store = ref.read(gatewayEndpointStoreProvider);
+    final credential = _blankToNull(token);
     final value = GatewayOverride(
-      baseUrl: normalizeBaseUrl(baseUrl),
-      token: _blankToNull(token),
+      baseUrl: config.isProduction
+          ? (credential == null ? null : config.apiBaseUrl)
+          : normalizeBaseUrl(baseUrl),
+      token: credential,
     );
     await store.save(value);
     if (!ref.mounted) return;
@@ -86,11 +112,18 @@ class GatewayEndpointController extends Notifier<GatewayEndpoint> {
   }
 }
 
-GatewayEndpoint _resolve(AppConfig config, GatewayOverride saved) =>
-    GatewayEndpoint(
-      baseUrl: saved.baseUrl ?? config.apiBaseUrl,
-      token: saved.token ?? _blankToNull(config.apiToken),
+GatewayEndpoint _resolve(AppConfig config, GatewayOverride saved) {
+  if (config.isProduction) {
+    return GatewayEndpoint(
+      baseUrl: config.apiBaseUrl,
+      token: saved.baseUrl == config.apiBaseUrl ? saved.token : null,
     );
+  }
+  return GatewayEndpoint(
+    baseUrl: saved.baseUrl ?? config.apiBaseUrl,
+    token: saved.token ?? _blankToNull(config.apiToken),
+  );
+}
 
 String? _blankToNull(String? text) {
   final trimmed = text?.trim() ?? '';
@@ -112,13 +145,18 @@ sealed class GatewayCheck {
 }
 
 final class GatewayReachable extends GatewayCheck {
-  const GatewayReachable({this.client});
+  const GatewayReachable({this.client, this.role});
 
   final String? client;
+  final String? role;
 }
 
 final class GatewayUnauthorized extends GatewayCheck {
   const GatewayUnauthorized();
+}
+
+final class GatewayWrongRole extends GatewayCheck {
+  const GatewayWrongRole();
 }
 
 final class GatewayUnreachable extends GatewayCheck {
@@ -142,6 +180,7 @@ Future<GatewayCheck> checkGateway(
       baseUrl: baseUrl,
       connectTimeout: const Duration(seconds: 6),
       receiveTimeout: const Duration(seconds: 8),
+      followRedirects: false,
       validateStatus: (_) => true,
     ),
   );
@@ -156,10 +195,15 @@ Future<GatewayCheck> checkGateway(
     switch (response.statusCode) {
       case 200:
         final data = response.data;
+        final role = data is Map<String, dynamic>
+            ? data['role'] as String?
+            : null;
+        if (role == 'board') return const GatewayWrongRole();
         return GatewayReachable(
           client: data is Map<String, dynamic>
               ? data['client'] as String?
               : null,
+          role: role,
         );
       case 401:
         return const GatewayUnauthorized();

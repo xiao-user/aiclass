@@ -68,6 +68,11 @@ async def require_board() -> None:
         raise ApiError(403, "forbidden", "board token required")
 
 
+async def require_student() -> None:
+    if client_role.get() not in ("student", "dev"):
+        raise ApiError(403, "forbidden", "student token required")
+
+
 def _bind_learning(request: Request) -> None:
     try:
         bind_learning_key(request.headers.get("x-learning-key"))

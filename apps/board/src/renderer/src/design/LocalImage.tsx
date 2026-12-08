@@ -1,5 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { board } from '../api';
+
+export function directImageSrc(url: string): string {
+  if (!url.startsWith('/')) return url;
+  return window.location.origin === 'app://board' ? url : `app://board${url}`;
+}
 
 export function LocalImage({
   url,
@@ -16,30 +21,16 @@ export function LocalImage({
   readonly dimensions?: { readonly width: number; readonly height: number };
   readonly lazy?: boolean;
 }) {
-  const placeholder = useRef<HTMLSpanElement>(null);
-  const [near, setNear] = useState(() => !lazy || !('IntersectionObserver' in window));
-  const [loaded, setLoaded] = useState<{ url: string; src: string } | null>(null);
+  const [fallback, setFallback] = useState<{ url: string; src: string } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [needFallback, setNeedFallback] = useState<string | null>(null);
+
   useEffect(() => {
-    if (!lazy || near || !placeholder.current) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setNear(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '50% 0px' },
-    );
-    observer.observe(placeholder.current);
-    return () => observer.disconnect();
-  }, [lazy, near]);
-  useEffect(() => {
-    if (lazy && !near) return;
+    if (needFallback !== url) return;
     let live = true;
     void board.imagePreview(url).then(
       (src) => {
-        if (live) setLoaded({ url, src });
+        if (live) setFallback({ url, src });
       },
       () => {
         if (live) setFailed(url);
@@ -48,26 +39,23 @@ export function LocalImage({
     return () => {
       live = false;
     };
-  }, [url, lazy, near]);
+  }, [url, needFallback]);
+
   if (failed === url) return <span role="alert">图片无法读取，请重新截图</span>;
-  if (loaded?.url !== url)
-    return (
-      <span
-        ref={placeholder}
-        role="status"
-        {...(className === undefined ? {} : { className })}
-        {...(dimensions === undefined ? {} : { style: { aspectRatio: `${dimensions.width} / ${dimensions.height}` } })}
-      >
-        正在读取截图…
-      </span>
-    );
+  const src = fallback?.url === url ? fallback.src : directImageSrc(url);
   return (
     <img
-      src={loaded.src}
+      src={src}
+      crossOrigin="anonymous"
       data-file-url={url}
       alt={alt}
       decoding="async"
       loading={lazy ? 'lazy' : 'eager'}
+      fetchPriority={lazy ? 'low' : 'high'}
+      onError={() => {
+        if (needFallback !== url) setNeedFallback(url);
+        else setFailed(url);
+      }}
       {...dimensions}
       {...(className === undefined ? {} : { className })}
       {...(draggable === undefined ? {} : { draggable })}

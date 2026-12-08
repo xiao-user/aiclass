@@ -39,11 +39,12 @@ async function main() {
     for (const page of instance.windows()) observe(page);
     instance.on('window', observe);
     await instance.firstWindow();
-    await instance.evaluate(({ desktopCapturer, nativeImage, screen }, forceWindows) => {
+    await instance.evaluate(({ desktopCapturer, nativeImage, screen, systemPreferences }, forceWindows) => {
       if (forceWindows && process.platform !== 'win32') {
         Object.defineProperty(process, 'platform', { value: 'win32' });
         process.getSystemVersion = () => '10.0.26100';
       }
+      systemPreferences.getMediaAccessStatus = () => 'granted';
       desktopCapturer.getSources = () => {
         if (process.platform !== 'win32') throw new Error('Unexpected Mac desktop capture');
         const thumbnail = nativeImage.createFromBitmap(Buffer.alloc(1600 * 900 * 4, 255), { width: 1600, height: 900 });
@@ -57,8 +58,16 @@ async function main() {
           })),
         );
       };
+      const cp = process.getBuiltinModule('child_process');
+      const realSpawn = cp.spawn;
+      Reflect.set(cp, 'spawn', (...spawnArgs: Parameters<typeof realSpawn>) => {
+        if (Array.isArray(spawnArgs[1]) && spawnArgs[1][0] === '--daemon') {
+          return realSpawn('__aiclass_e2e_no_daemon__', []);
+        }
+        return realSpawn(...spawnArgs);
+      });
       Reflect.set(
-        process.getBuiltinModule('child_process'),
+        cp,
         'execFile',
         (
           _file: string,
@@ -68,6 +77,12 @@ async function main() {
         ) => {
           if (process.platform === 'win32') throw new Error('Windows used the Mac capture helper');
           if (args[0] === '--request-access') return callback(null, 'granted\n', '');
+          if (args[0] === '--frame') {
+            const data = Buffer.alloc(1600 * 900 * 4, 255);
+            const jpg = nativeImage.createFromBitmap(data, { width: 1600, height: 900 }).toJPEG(94);
+            setTimeout(() => callback(null, jpg, Buffer.alloc(0)), 20);
+            return;
+          }
           if (Number(args[1]) !== process.pid) throw new Error('Missing excluded PID');
           const width = Math.ceil(Number(args[4]) * 16),
             height = Math.ceil(Number(args[5]) * 9);
@@ -177,7 +192,7 @@ async function main() {
     }, position);
   };
   const assertAddDock = async (page: Page) => {
-    await page.getByRole('navigation', { name: '添加题目' }).waitFor();
+    await page.getByRole('navigation', { name: '添加题目与练习操作' }).waitFor();
     const folders = page.getByRole('complementary', { name: '题组列表' });
     if (await folders.getByRole('button', { name: /^开始练习/ }).count())
       throw new Error('Folder rows still duplicate the send action');
@@ -207,11 +222,9 @@ async function main() {
       const windowActions = footer.querySelector('.window-controls')!.getBoundingClientRect();
       const hide = footer.querySelector('[aria-label="收起"]')!.getBoundingClientRect();
       return {
-        center: group.x + group.width / 2,
-        viewport: innerWidth,
         top: group.y,
         height: innerHeight,
-        widths: buttons.map((button) => button.width),
+        count: buttons.length,
         hideOnRight: hide.x + hide.width / 2 > innerWidth * 0.75 && Math.abs(hide.right - windowActions.right) <= 1,
         touch: buttons.every((button) => button.height >= 24 * mm),
         clipped: targets.some(
@@ -231,9 +244,7 @@ async function main() {
       };
     });
     if (
-      Math.abs(geometry.center - geometry.viewport / 2) > 1 ||
-      geometry.widths.length !== 2 ||
-      Math.max(...geometry.widths) - Math.min(...geometry.widths) > 1 ||
+      geometry.count < 3 ||
       !geometry.touch ||
       !geometry.hideOnRight ||
       geometry.clipped ||
@@ -259,7 +270,6 @@ async function main() {
     await prepared.waitForFunction(() => innerWidth === 1600);
     const initialStart = prepared.getByRole('button', { name: '上课并开始练习', exact: true });
     if (!(await initialStart.isDisabled())) throw new Error('An empty group can start an exercise');
-    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     await assertAddDock(prepared);
     await prepared.screenshot({ path: join(shots, '00-empty-add-dock.png') });
 
@@ -314,7 +324,7 @@ async function main() {
           (button) => button.getAttribute('data-size') === 'default',
         ),
         reference: parseFloat(
-          getComputedStyle(document.querySelector('.prepared-add-tools button')!).borderBottomRightRadius,
+          getComputedStyle(document.querySelector('.prepared-start-tools button')!).borderBottomRightRadius,
         ),
         fieldGap: field.x - box.x,
       };
@@ -331,10 +341,10 @@ async function main() {
     await prepared.screenshot({ path: join(shots, '00b-name-form.png') });
     await nameInput.press('Enter');
     await waitState(prepared, (view) => view.preparation?.folders.some((folder) => folder.name === '今天') === true);
-    await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
-    await prepared.getByRole('button', { name: '截图', exact: true }).click();
+    await prepared.locator('.prepared-footer').getByRole('button', { name: '截图加题', exact: true }).click();
     const capture = await pageFor('capture');
     await capture.getByRole('region', { name: '截图加题' }).waitFor();
+    await capture.locator('.capture-frame-img').waitFor();
     const select = async (answer: string, portrait = false) => {
       const area = (await capture.locator('.capture-desktop').boundingBox())!;
       await capture.mouse.move(area.width * 0.15, area.height * 0.15);
@@ -343,16 +353,8 @@ async function main() {
         steps: 10,
       });
       await capture.mouse.up();
-      const editorPage = await pageFor('capture-editor');
-      const editor = editorPage.getByRole('dialog', { name: '设置题目', exact: true });
-      const image = editor.locator('img');
-      await image.waitFor();
-      const ratio = await image.evaluate(async (element) => {
-        const img = element as HTMLImageElement;
-        await img.decode();
-        return Math.abs(img.width / img.height - img.naturalWidth / img.naturalHeight);
-      });
-      if (ratio > 0.01) throw new Error('Editor image lost aspect ratio');
+      const editor = capture.getByRole('dialog', { name: '设置题目', exact: true });
+      await editor.waitFor();
       await editor.getByRole('radio', { name: answer, exact: true }).click();
       await editor.getByRole('button', { name: '添加并继续', exact: true }).click();
       await editor.waitFor({ state: 'hidden' });
@@ -436,25 +438,25 @@ async function main() {
       throw new Error(`Question image corners are inconsistent: ${JSON.stringify(pictureCorners)}`);
 
     await prepared.screenshot({ path: join(shots, '01-mixed-preparation.png') });
-    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     await prepared.getByRole('button', { name: '新建文件夹', exact: true }).click();
     await prepared.getByRole('textbox', { name: '文件夹名称' }).fill('明天');
     await prepared.getByRole('button', { name: '创建', exact: true }).click();
     await waitState(prepared, (view) => view.preparation?.activeId !== today && view.prepared?.drafts.length === 0);
     step = 'paper-add';
-    await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
-    await prepared.getByRole('button', { name: '使用线下教案', exact: true }).click();
-    const paper = prepared.getByRole('dialog', { name: '使用线下教案', exact: true });
-    await paper.getByRole('textbox', { name: '教案名称或页码（选填）', exact: true }).fill('明天 · 第 3 页');
-    await paper.getByRole('textbox', { name: '题号', exact: true }).fill('12');
-    await paper.getByRole('textbox', { name: '按题号顺序填写答案', exact: true }).fill('A');
+    await prepared.locator('.prepared-footer').getByRole('button', { name: '无题练习', exact: true }).click();
+    const paper = prepared.getByRole('dialog', { name: '无题练习', exact: true });
+    await paper
+      .getByRole('radiogroup', { name: '第 1 题答案', exact: true })
+      .getByRole('radio', { name: 'A', exact: true })
+      .click();
     await prepared.screenshot({ path: join(shots, '01d-paper-questions.png') });
     await paper.getByRole('button', { name: '添加 1 题', exact: true }).click();
+    await paper.waitFor({ state: 'hidden' });
     state = await waitState(prepared, (view) => view.prepared?.drafts.length === 1);
     const paperItem = state.prepared!.drafts[0]!;
-    if (paperItem.printedNumber !== 12 || paperItem.figureUrls.length !== 0)
+    if (paperItem.printedNumber !== 1 || paperItem.figureUrls.length !== 0)
       throw new Error('Printed number or paper question source was lost');
-    await prepared.getByRole('button', { name: '编辑第 12 题', exact: true }).click();
+    await prepared.getByRole('button', { name: '编辑第 1 题', exact: true }).click();
     await prepared
       .getByRole('dialog', { name: '编辑备课题目' })
       .getByRole('textbox')
@@ -571,9 +573,6 @@ async function main() {
     }
     await prepared.getByRole('button', { name: '明天（1）', exact: true }).click();
     await waitState(prepared, (view) => view.prepared?.drafts.length === 1);
-    if (await prepared.getByRole('button', { name: /开始练习/ }).count())
-      throw new Error('Editor exposes a second way to start');
-    await prepared.getByRole('button', { name: '完成编辑', exact: true }).click();
     if ((await prepared.getByRole('article').count()) !== 1) throw new Error('Selected group did not update preview');
     await prepared.getByRole('button', { name: '今天（12）', exact: true }).click();
     await waitState(prepared, (view) => view.preparation?.activeId === today);
@@ -619,7 +618,6 @@ async function main() {
       app.windows().some((page) => page.url().endsWith('#prepared'))
     )
       throw new Error('Toolbar task did not recall the saved preparation page');
-    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     await assertAddDock(prepared);
     state = await waitState(prepared, (view) => view.prepared?.drafts.length === 12);
     if (state.prepared!.drafts[1]?.key.answerLabel !== 'B') throw new Error('Restart lost answer');
@@ -743,7 +741,6 @@ async function main() {
     await prepared.screenshot({ path: join(shots, '02-practice-statistics.png') });
     await prepared.evaluate(() => window.board.command({ c: 'lesson.end' }));
     await statistics.getByRole('button', { name: '返回题组', exact: true }).click();
-    await prepared.getByRole('button', { name: '编辑题目', exact: true }).click();
     for (let i = 0; i < 200 && !simOutput.includes('SIM='); i++) await prepared.waitForTimeout(50);
     const summary = JSON.parse(
       simOutput
@@ -774,11 +771,10 @@ async function main() {
     await prepared.waitForFunction(() => innerWidth === 390);
     await assertAddDock(prepared);
     await prepared.screenshot({ path: join(shots, '04-compact-add-dock.png') });
-    await prepared.getByRole('button', { name: '截图添加', exact: true }).click();
-    await prepared.getByRole('button', { name: '使用线下教案', exact: true }).click();
-    await prepared.getByRole('dialog', { name: '使用线下教案', exact: true }).waitFor();
+    await prepared.getByRole('button', { name: '编辑第 1 题', exact: true }).click();
+    await prepared.getByRole('dialog', { name: '编辑备课题目', exact: true }).waitFor();
     const editorOverflow = await prepared
-      .getByRole('dialog', { name: '使用线下教案', exact: true })
+      .getByRole('dialog', { name: '编辑备课题目', exact: true })
       .evaluate((dialog) => {
         const box = dialog.getBoundingClientRect();
         return [...dialog.querySelectorAll('button, input, [role="radio"]')].some((control) => {
@@ -789,7 +785,7 @@ async function main() {
     if (editorOverflow) throw new Error('Editor controls overflow compact window');
 
     await prepared
-      .getByRole('dialog', { name: '使用线下教案', exact: true })
+      .getByRole('dialog', { name: '编辑备课题目', exact: true })
       .getByRole('button', { name: '取消', exact: true })
       .click();
     await prepared.evaluate(async () => {
@@ -815,7 +811,7 @@ async function main() {
 
     step = 'bank-ipc-unavailable';
     await app.evaluate(({ ipcMain }, channel) => ipcMain.removeHandler(channel), IPC.bank);
-    await prepared.getByRole('button', { name: '从题库添加', exact: true }).click();
+    await prepared.locator('.prepared-footer').getByRole('button', { name: '从题库添加', exact: true }).click();
     const picker = prepared.getByRole('dialog', { name: '从题库选' });
     await picker.getByRole('radio', { name: '三角形', exact: true }).click();
     await picker.getByText('题库暂时无法读取，请重试', { exact: true }).waitFor();

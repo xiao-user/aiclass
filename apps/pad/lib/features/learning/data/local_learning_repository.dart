@@ -5,11 +5,13 @@ import '../domain/kp_mastery.dart';
 import '../domain/learning_repository.dart';
 import '../domain/mastery_model.dart';
 import '../domain/practice_record.dart';
+import 'learning_sync_journal.dart';
 
 class LocalLearningRepository implements LearningRepository {
-  LocalLearningRepository(this._database);
+  LocalLearningRepository(this._database, {this.sync});
 
   final AppDatabase _database;
+  final LearningSyncJournal? sync;
 
   static const _sortField = '_atMs';
 
@@ -32,15 +34,29 @@ class LocalLearningRepository implements LearningRepository {
       _db.transaction((txn) async {
         for (final m in items) {
           await AppDatabase.kpMastery.record(m.kpId).put(txn, m.toJson());
+          await sync?.record(
+            txn,
+            kind: LearningRecordKind.kpMastery,
+            id: m.kpId,
+            payload: m.toJson(),
+          );
         }
       });
 
   @override
-  Future<void> addRecord(PracticeRecord record) =>
-      AppDatabase.practiceRecords.record(record.id).put(_db, {
-        ...record.toJson(),
-        _sortField: record.at.millisecondsSinceEpoch,
-      });
+  Future<void> addRecord(PracticeRecord record) => _db.transaction((txn) async {
+    final json = record.toJson();
+    await AppDatabase.practiceRecords.record(record.id).put(txn, {
+      ...json,
+      _sortField: record.at.millisecondsSinceEpoch,
+    });
+    await sync?.record(
+      txn,
+      kind: LearningRecordKind.practiceRecord,
+      id: record.id,
+      payload: json,
+    );
+  });
 
   @override
   Future<PracticeRecord?> recordById(String id) async {
@@ -53,12 +69,25 @@ class LocalLearningRepository implements LearningRepository {
     PracticeRecord record,
     Iterable<KpMastery> changes,
   ) => _db.transaction((txn) async {
+    final json = record.toJson();
     await AppDatabase.practiceRecords.record(record.id).put(txn, {
-      ...record.toJson(),
+      ...json,
       _sortField: record.at.millisecondsSinceEpoch,
     });
+    await sync?.record(
+      txn,
+      kind: LearningRecordKind.practiceRecord,
+      id: record.id,
+      payload: json,
+    );
     for (final m in changes) {
       await AppDatabase.kpMastery.record(m.kpId).put(txn, m.toJson());
+      await sync?.record(
+        txn,
+        kind: LearningRecordKind.kpMastery,
+        id: m.kpId,
+        payload: m.toJson(),
+      );
     }
   });
 

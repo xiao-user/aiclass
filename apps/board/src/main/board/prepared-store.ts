@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { parsePreparedSet } from '../../shared/commands';
 import {
@@ -14,6 +14,28 @@ import { SerialQueue } from '../serial-queue';
 function folder(name: string, value: PreparedSet = EMPTY_PREPARED): PreparedFolder {
   return { ...value, id: randomUUID(), name: name.trim(), revision: 0, updatedAt: Date.now() };
 }
+export function parsePreparedFolder(value: unknown): PreparedFolder | undefined {
+  if (!value || typeof value !== 'object') return;
+  const item = value as Record<string, unknown>;
+  const content = parsePreparedSet(item);
+  if (
+    !content ||
+    typeof item['id'] !== 'string' ||
+    !item['id'].length ||
+    item['id'].length > 64 ||
+    typeof item['name'] !== 'string' ||
+    !item['name'].trim().length ||
+    item['name'].length > 80 ||
+    typeof item['revision'] !== 'number' ||
+    !Number.isSafeInteger(item['revision']) ||
+    item['revision'] < 0 ||
+    typeof item['updatedAt'] !== 'number' ||
+    !Number.isFinite(item['updatedAt'])
+  )
+    return;
+  return { ...content, id: item['id'], name: item['name'], revision: item['revision'], updatedAt: item['updatedAt'] };
+}
+
 function library(value: unknown): PreparedLibrary | undefined {
   if (!value || typeof value !== 'object') return;
   const data = value as Record<string, unknown>;
@@ -26,33 +48,9 @@ function library(value: unknown): PreparedLibrary | undefined {
     return;
   const folders: PreparedFolder[] = [];
   for (const raw of data['folders'] as unknown[]) {
-    if (!raw || typeof raw !== 'object') return;
-    const item = raw as Record<string, unknown>;
-    const content = parsePreparedSet(item);
-    if (
-      !content ||
-      typeof item['id'] !== 'string' ||
-      !item['id'].length ||
-      item['id'].length > 64 ||
-      typeof item['name'] !== 'string' ||
-      !item['name'].trim().length ||
-      item['name'].length > 80 ||
-      typeof item['revision'] !== 'number' ||
-      !Number.isSafeInteger(item['revision']) ||
-      item['revision'] < 0 ||
-      typeof item['updatedAt'] !== 'number' ||
-      !Number.isFinite(item['updatedAt'])
-    )
-      return;
-    folders.push({
-      drafts: content.drafts,
-      timerSeconds: content.timerSeconds,
-      allowChange: content.allowChange,
-      id: item['id'],
-      name: item['name'],
-      revision: item['revision'],
-      updatedAt: item['updatedAt'],
-    });
+    const parsed = parsePreparedFolder(raw);
+    if (!parsed) return;
+    folders.push(parsed);
   }
   if (
     typeof data['activeId'] !== 'string' ||
@@ -66,23 +64,27 @@ export class PreparedStore {
   private readonly writes = new SerialQueue();
   private readonly file: SecureJsonFile<PreparedLibrary>;
   private value: PreparedLibrary;
+  private transient: boolean;
 
-  private constructor(file: SecureJsonFile<PreparedLibrary>, value: PreparedLibrary) {
+  private constructor(file: SecureJsonFile<PreparedLibrary>, value: PreparedLibrary, transient = false) {
     this.file = file;
     this.value = value;
+    this.transient = transient;
   }
 
-  static async open(dataDir: string, box: SecretBox): Promise<PreparedStore> {
+  static async open(dataDir: string, box: SecretBox, strict = false): Promise<PreparedStore> {
     const file = new SecureJsonFile<PreparedLibrary>(join(dataDir, 'prepared.bin'), box);
     let raw: unknown;
     try {
       raw = await file.read();
     } catch (error) {
+      if (strict) throw error;
       console.warn('[prepared restore]', error);
     }
     const restored = library(raw);
     if (restored) return new PreparedStore(file, restored);
     const legacy = parsePreparedSet(raw);
+    if (strict && raw !== undefined && legacy === undefined) throw new Error('云端题组存储格式无效');
     const initial = legacy ? folder('已保存备题', legacy) : folder(new Date().toLocaleDateString('zh-CN'));
     const value = { version: 2, activeId: initial.id, folders: [initial] } as const;
     if (legacy !== undefined) {
@@ -92,7 +94,21 @@ export class PreparedStore {
         console.warn('[prepared migration]', error);
       }
     }
-    return new PreparedStore(file, value);
+    return new PreparedStore(file, value, raw === undefined);
+  }
+
+  static async readMigrationSource(dataDir: string, box: SecretBox): Promise<readonly PreparedFolder[]> {
+    const raw = await new SecureJsonFile<unknown>(join(dataDir, 'prepared.bin'), box).read(false);
+    if (raw === undefined) return [];
+    const restored = library(raw);
+    if (restored)
+      return [...restored.folders].sort(
+        (a, b) => Number(b.id === restored.activeId) - Number(a.id === restored.activeId),
+      );
+    const legacy = parsePreparedSet(raw);
+    if (!legacy) throw new Error('本机题组格式无法识别');
+    const hash = createHash('sha256').update(JSON.stringify(legacy)).digest('hex');
+    return [{ ...legacy, id: `legacy-${hash.slice(0, 48)}`, name: '已保存备题', revision: 0, updatedAt: 0 }];
   }
   get active(): PreparedFolder {
     return this.folder(this.value.activeId);
@@ -124,6 +140,21 @@ export class PreparedStore {
       if (next === this.value) return;
       await this.file.write(next);
       this.value = next;
+      this.transient = false;
+    });
+  }
+  importFolder(value: PreparedFolder): Promise<void> {
+    return this.commit(() => {
+      const existing = this.value.folders.find((folder) => folder.id === value.id);
+      if (existing) {
+        if (JSON.stringify(parsePreparedFolder(existing)) !== JSON.stringify(value))
+          throw new Error('云端已有同一题组的新版本，已保留云端版本');
+        return this.value;
+      }
+      if (this.value.folders.length >= 100) throw new Error('云端题组已满');
+      return this.transient
+        ? { ...this.value, activeId: value.id, folders: [value] }
+        : { ...this.value, folders: [...this.value.folders, value] };
     });
   }
   save(value: PreparedSet, id = this.value.activeId, revision?: number): Promise<void> {
