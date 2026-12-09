@@ -1,4 +1,4 @@
-"""每个任务一个分支：dev / main 上的提交和推送被钩子挡住；make land 按改动跑检查，推送任务分支并开合并请求。"""
+"""make land 按改动跑检查，推送任务分支并开合并请求。"""
 
 import os
 import re
@@ -8,7 +8,6 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-HOOKS = REPO / ".githooks"
 LAND = REPO / "tools" / "land.sh"
 TARGETS = (
     "check-gateway check-board check-protocol ci-pad ci-generated ci-ink ci-tooling lint-tools"
@@ -64,7 +63,6 @@ class BranchFlowTest(unittest.TestCase):
         self.git("commit", "--quiet", "-m", "start")
         self.git("remote", "add", "origin", str(self.remote))
         self.git("push", "--quiet", "origin", "dev")
-        self.git("config", "core.hooksPath", str(HOOKS))
         self.start = self.git("rev-parse", "HEAD").stdout.strip()
 
     def git(self, *args, cwd=None, check=True):
@@ -109,32 +107,6 @@ class BranchFlowTest(unittest.TestCase):
 
     def push_options(self):
         return set((self.remote / "push-options.txt").read_text().splitlines())
-
-    def test_commits_on_dev_and_main_are_refused(self):
-        for branch in ("dev", "main"):
-            with self.subTest(branch=branch):
-                self.git("switch", "--quiet", "-C", branch)
-                result = self.commit("docs/notes.md", f"on {branch}\n")
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("git switch -c task/", result.stderr)
-        self.assertEqual(self.git("rev-parse", "HEAD").stdout.strip(), self.start)
-
-    def test_commits_on_a_task_branch_or_a_detached_head_go_through(self):
-        self.git("switch", "--quiet", "-c", "task/notes")
-        self.assertEqual(self.commit("docs/notes.md", "task\n").returncode, 0)
-        self.git("switch", "--quiet", "--detach")
-        self.assertEqual(self.commit("docs/notes.md", "detached\n").returncode, 0)
-
-    def test_pushes_to_dev_or_main_are_refused_and_task_branches_go_through(self):
-        self.commit("docs/notes.md", "more\n", "--no-verify")
-        for refspec in ("HEAD:refs/heads/dev", "HEAD:refs/heads/main", ":refs/heads/dev"):
-            with self.subTest(refspec=refspec):
-                result = self.git("push", "origin", refspec, check=False)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("make land", result.stderr)
-        self.git("push", "--quiet", "origin", "HEAD:refs/heads/task/notes")
-        self.assertEqual(self.remote_branches(), ["dev", "task/notes"])
-        self.assertEqual(self.git("rev-parse", "dev", cwd=self.remote).stdout.strip(), self.start)
 
     def test_land_runs_the_checks_for_what_changed_and_opens_a_merge_request(self):
         self.git("switch", "--quiet", "-c", "task/gateway")
@@ -225,7 +197,7 @@ class ShellScriptTest(unittest.TestCase):
         self.assertFalse(BARE_VARIABLE_BEFORE_NON_ASCII.search('echo "$branch 不行"'))
 
     def test_shell_scripts_brace_variables_before_chinese_text(self):
-        scripts = [*HOOKS.iterdir(), *(REPO / "tools").glob("*.sh")]
+        scripts = list((REPO / "tools").glob("*.sh"))
         self.assertIn(LAND, scripts)
         for script in scripts:
             for number, line in enumerate(script.read_text().splitlines(), 1):

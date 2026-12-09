@@ -9,7 +9,7 @@ NPM ?= npm
 export PUB_HOSTED_URL ?= https://pub.flutter-io.cn
 export FLUTTER_STORAGE_BASE_URL ?= https://storage.flutter-io.cn
 
-.PHONY: ci-toolchain ci-python-toolchain ci-tooling ci-pad ci-gateway ci-ink ci-generated ci-android ci-ios ci-ios-integration ci-image ci-node-toolchain ci-protocol ci-board lint-tools check-gateway check-protocol check-board hooks land
+.PHONY: ci-toolchain ci-python-toolchain ci-tooling ci-pad ci-gateway ci-ink ci-generated ci-android ci-ios ci-ios-integration ci-image ci-node-toolchain ci-protocol ci-board lint-tools check-gateway check-protocol check-board land
 
 ci-toolchain:
 	@set -o pipefail; $(FLUTTER) --version --machine | $(PYTHON) -c 'import json,sys; actual=json.load(sys.stdin)["frameworkVersion"]; sys.exit(0 if actual == "3.47.5" else "Expected Flutter 3.47.5, got " + actual)'
@@ -83,9 +83,6 @@ ci-board: ci-node-toolchain
 
 check-board:
 	cd apps/board && $(NPM) run check
-
-hooks:
-	git config core.hooksPath .githooks
 
 land:
 	sh tools/land.sh

@@ -27,7 +27,7 @@ targets=$(printf '%s\n' "$changed" | awk '
   /^apps\/board\// { print "check-board" }
   /^packages\/native_ink\// { print "ci-ink"; print "ci-pad" }
   /^packages\/classroom-protocol\// { print "check-protocol"; print "check-board"; print "ci-pad" }
-  /^tools\// || /^\.githooks\// || /^Makefile$/ || /^\.gitlab-ci\.yml$/ { print "ci-tooling"; print "lint-tools" }
+  /^tools\// || /^Makefile$/ || /^\.gitlab-ci\.yml$/ { print "ci-tooling"; print "lint-tools" }
 ' | sort -u | tr '\n' ' ')
 
 if [ -n "$targets" ]; then
