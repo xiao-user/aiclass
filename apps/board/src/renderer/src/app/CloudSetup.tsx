@@ -4,20 +4,27 @@ import { Label } from '@/components/ui/label';
 import { IconEye, IconEyeOff, IconLink, IconRadio } from '@/design/icons';
 import { useState, type SubmitEvent } from 'react';
 
-function parseQuickBundle(raw: string): { teacher: string; gateway: string } | null {
+function parseQuickBundle(raw: string): { username: string; password: string } | null {
   const text = raw.trim();
   if (!text) return null;
   try {
     if (text.startsWith('{')) {
-      const parsed = JSON.parse(text) as { teacher?: unknown; gateway?: unknown };
-      if (typeof parsed.teacher === 'string' && typeof parsed.gateway === 'string') {
-        return { teacher: parsed.teacher.trim(), gateway: parsed.gateway.trim() };
+      const parsed = JSON.parse(text) as {
+        username?: unknown;
+        password?: unknown;
+        teacher?: unknown;
+        gateway?: unknown;
+      };
+      const u = parsed.username ?? parsed.teacher;
+      const p = parsed.password ?? parsed.gateway;
+      if (typeof u === 'string' && typeof p === 'string') {
+        return { username: u.trim(), password: p.trim() };
       }
     }
     const url = new URL(text);
-    const teacher = url.searchParams.get('teacher') ?? url.searchParams.get('t') ?? '';
-    const gateway = url.searchParams.get('gateway') ?? url.searchParams.get('g') ?? '';
-    if (teacher && gateway) return { teacher: teacher.trim(), gateway: gateway.trim() };
+    const username = url.searchParams.get('username') ?? url.searchParams.get('u') ?? '';
+    const password = url.searchParams.get('password') ?? url.searchParams.get('p') ?? '';
+    if (username && password) return { username: username.trim(), password: password.trim() };
   } catch {
     return null;
   }
@@ -25,8 +32,8 @@ function parseQuickBundle(raw: string): { teacher: string; gateway: string } | n
 }
 
 export function CloudSetup() {
-  const [teacher, setTeacher] = useState('');
-  const [gateway, setGateway] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showSecrets, setShowSecrets] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
@@ -37,25 +44,25 @@ export function CloudSetup() {
       const clip = await navigator.clipboard.readText();
       const parsed = parseQuickBundle(clip);
       if (!parsed) {
-        setError('剪贴板中未检测到一键配置链接，请直接粘贴或手动输入');
+        setError('剪贴板中未检测到一键登录链接，请直接输入教师账号与密码');
         return;
       }
-      setTeacher(parsed.teacher);
-      setGateway(parsed.gateway);
+      setUsername(parsed.username);
+      setPassword(parsed.password);
     } catch {
-      setError('无法读取剪贴板，请直接粘贴到输入框');
+      setError('无法读取剪贴板，请直接输入');
     }
   }
 
-  function handleTeacherChange(value: string) {
+  function handleUsernameChange(value: string) {
     const parsed = parseQuickBundle(value);
     if (parsed) {
-      setTeacher(parsed.teacher);
-      setGateway(parsed.gateway);
+      setUsername(parsed.username);
+      setPassword(parsed.password);
       setError(undefined);
       return;
     }
-    setTeacher(value);
+    setUsername(value);
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -64,7 +71,7 @@ export function CloudSetup() {
     setPending(true);
     setError(undefined);
     try {
-      const result = await window.board.connectCloud(teacher.trim(), gateway.trim());
+      const result = await window.board.connectCloud(username.trim(), password);
       if (!result.ok) setError(result.error);
     } catch {
       setError('暂时无法连接云课堂，请检查网络后重试');
@@ -81,58 +88,58 @@ export function CloudSetup() {
             <IconRadio className="size-6" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="font-serif text-2xl font-semibold">连接云课堂</h1>
-            <p className="text-sm text-muted-foreground">一次配置后自动加密保存并静默重连</p>
+            <h1 className="font-serif text-2xl font-semibold">登录云课堂</h1>
+            <p className="text-sm text-muted-foreground">统一账号一次登录，自动连通多房间云课堂与 AI 题库网关</p>
           </div>
         </div>
 
         <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl bg-secondary/70 px-4 py-3">
-          <span className="text-sm text-muted-foreground">已有管理员发来的一键配置链接？</span>
+          <span className="text-sm text-muted-foreground">有一键登录配置码？</span>
           <Button type="button" variant="secondary" onClick={() => void pasteQuickConfig()} disabled={pending}>
             <IconLink data-icon="inline-start" aria-hidden="true" />
-            一键粘贴导入
+            一键粘贴填入
           </Button>
         </div>
 
         <form className="grid gap-5" onSubmit={(event) => void submit(event)}>
           <div className="grid gap-2">
+            <Label htmlFor="cloud-username">教师账号</Label>
+            <Input
+              id="cloud-username"
+              type="text"
+              autoComplete="username"
+              className="h-12 rounded-xl text-base"
+              maxLength={128}
+              placeholder="输入教师账号"
+              value={username}
+              disabled={pending}
+              onChange={(event) => handleUsernameChange(event.target.value)}
+              required
+            />
+          </div>
+          <div className="grid gap-2">
             <div className="flex items-center justify-between">
-              <Label htmlFor="cloud-teacher">教师凭据</Label>
+              <Label htmlFor="cloud-password">登录密码</Label>
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => setShowSecrets((prev) => !prev)}
-                aria-label={showSecrets ? '隐藏凭据' : '显示凭据'}
+                aria-label={showSecrets ? '隐藏密码' : '显示密码'}
               >
                 {showSecrets ? <IconEyeOff className="size-4" /> : <IconEye className="size-4" />}
                 {showSecrets ? '隐藏' : '显示'}
               </Button>
             </div>
             <Input
-              id="cloud-teacher"
+              id="cloud-password"
               type={showSecrets ? 'text' : 'password'}
-              autoComplete="off"
+              autoComplete="current-password"
               className="h-12 rounded-xl text-base"
-              maxLength={512}
-              placeholder="粘贴教师凭据或一键配置链接"
-              value={teacher}
+              maxLength={128}
+              placeholder="输入至少 6 位密码"
+              value={password}
               disabled={pending}
-              onChange={(event) => handleTeacherChange(event.target.value)}
-              required
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="cloud-gateway">大屏网关凭据</Label>
-            <Input
-              id="cloud-gateway"
-              type={showSecrets ? 'text' : 'password'}
-              autoComplete="off"
-              className="h-12 rounded-xl text-base"
-              maxLength={256}
-              placeholder="粘贴大屏网关凭据"
-              value={gateway}
-              disabled={pending}
-              onChange={(event) => setGateway(event.target.value)}
+              onChange={(event) => setPassword(event.target.value)}
               required
             />
           </div>
@@ -145,9 +152,9 @@ export function CloudSetup() {
             size="lg"
             type="submit"
             className="h-12 rounded-full text-base font-semibold"
-            disabled={pending || !teacher.trim() || !gateway.trim()}
+            disabled={pending || !username.trim() || password.length < 6}
           >
-            {pending ? '正在验证并建立云端通道…' : '连接云课堂'}
+            {pending ? '正在登录并建立实时通道…' : '登录进入大屏'}
           </Button>
         </form>
       </div>

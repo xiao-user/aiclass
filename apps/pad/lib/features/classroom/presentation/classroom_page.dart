@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:classroom_protocol/classroom_protocol.dart' as cp;
 import 'package:flutter/services.dart';
@@ -14,7 +15,7 @@ import '../../../shared/data/profile_repository.dart';
 import '../../learning/learning.dart';
 import '../../practice/practice.dart';
 import '../../settings/settings.dart';
-import '../data/classroom_discovery.dart';
+import '../data/classroom_storage.dart';
 import 'classroom_controller.dart';
 import 'classroom_stage.dart';
 import 'widgets/join_views.dart';
@@ -65,11 +66,35 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
     });
     try {
       final dio = ref.read(dioProvider);
+      final storage = ref.read(classroomStorageProvider);
+      final profile = ref.read(currentProfileProvider);
+      final installId = await storage.installId(Random.secure());
       final response = await dio.post<Map<String, dynamic>>(
         '/v2/rooms/resolve-code',
-        data: {'code': code},
+        data: {
+          'code': code,
+          'installId': installId,
+          if (profile != null && profile.nickname.trim().isNotEmpty)
+            'displayName': profile.nickname.trim(),
+          if (profile != null && profile.classroomSeat.trim().isNotEmpty)
+            'seat': profile.classroomSeat.trim(),
+        },
       );
       final data = response.data;
+      final roomId = data?['roomId'] as String?;
+      final wsUrl = data?['wsUrl'] as String?;
+      final token = data?['accessToken'] as String?;
+      if (roomId != null && wsUrl != null && token != null && mounted) {
+        unawaited(
+          _controller.startV2(
+            wsUrl: wsUrl,
+            accessToken: token,
+            roomId: roomId,
+            seat: profile?.classroomSeat,
+          ),
+        );
+        return;
+      }
       final rawLink = data?['joinLink'] as String?;
       final parsed = rawLink == null ? null : cp.JoinLink.parse(rawLink);
       if (parsed != null && mounted) {
@@ -77,12 +102,7 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
         return;
       }
       if (mounted) {
-        final roomTitle = data?['title'] as String? ?? '云课堂';
-        showAppToast(
-          context,
-          '已找到「$roomTitle」，请使用扫码或账号登录进入',
-          tone: AppTone.brand,
-        );
+        setState(() => _codeError = '课堂口令响应不完整，请重试');
       }
     } on Object {
       if (mounted) setState(() => _codeError = '未找到该口令对应的课堂，请核对后重试');
@@ -229,7 +249,6 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
       );
     }
     final profile = ref.watch(currentProfileProvider);
-    final found = ref.watch(classroomDiscoveryProvider);
     final complete =
         profile != null &&
         profile.schoolName.trim().isNotEmpty &&
@@ -270,34 +289,12 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
                 style: context.textStyles.titleLarge,
               ),
               const SizedBox(height: AppSpacing.l),
-              if (found.hasError) Text(l10n.errorMessage(found.error!)),
-              if (!found.hasError && (found.value?.rooms.isEmpty ?? true))
-                Text(
-                  l10n.classroomDiscoverWaiting,
-                  style: context.textStyles.bodyLarge,
-                ),
-              for (final (index, link)
-                  in (found.value?.rooms ?? <cp.JoinLink>[]).indexed) ...[
-                AppButton.primary(
-                  label: found.value!.rooms.length == 1
-                      ? l10n.classroomJoinAction
-                      : '${l10n.classroomJoinAction} ${index + 1}',
-                  onPressed: () => unawaited(
-                    _controller.start(link, seat: found.value!.seat),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.m),
-              ],
             ],
             AppButton.secondary(
               label: l10n.classroomProfile,
               onPressed: () => unawaited(showEditProfileDialog(context, ref)),
             ),
             const SizedBox(height: AppSpacing.m),
-            AppButton.text(
-              label: l10n.classroomFind,
-              onPressed: () => ref.invalidate(classroomDiscoveryProvider),
-            ),
             AppButton.text(
               label: l10n.classroomUseLink,
               onPressed: () => setState(() => _useLink = true),

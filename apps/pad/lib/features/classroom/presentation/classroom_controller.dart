@@ -13,6 +13,7 @@ import '../../mistakes/mistakes.dart';
 import '../../review/review.dart';
 import '../../tutor/tutor.dart';
 import '../data/classroom_storage.dart';
+import '../data/classroom_v2_client.dart';
 import '../domain/classroom_outcome.dart';
 
 enum ClassroomPhase {
@@ -120,6 +121,7 @@ class ClassroomController extends Notifier<ClassroomState> {
   StreamSubscription<void>? _closed;
   Timer? _retry;
   String? _autoSeat;
+  cp.HubLink Function()? _v2Factory;
   int _attempt = 0;
   int _noticeId = 0;
   bool _closing = false;
@@ -190,7 +192,40 @@ class ClassroomController extends Notifier<ClassroomState> {
 
   int _nextNotice() => ++_noticeId;
 
-  Future<void> start(cp.JoinLink link, {String? seat}) async {
+  Future<void> startV2({
+    required String wsUrl,
+    required String accessToken,
+    required String roomId,
+    String? seat,
+  }) async {
+    final cleanId = roomId
+        .replaceAll(RegExp('[^A-Za-z0-9]'), '')
+        .padRight(14, '0');
+    final protocolLessonId =
+        'les_${cleanId.substring(0, cleanId.length > 20 ? 20 : cleanId.length)}';
+    final syntheticLink = cp.JoinLink.parse(
+      'aiclass-room://join?v=2&o=https://classroom.aiclass.local'
+      '&l=$protocolLessonId&t=V2CloudRoomJoinToken0001',
+    )!;
+    final resolvedSeat = (seat != null && seat.trim().isNotEmpty)
+        ? seat.trim()
+        : '1';
+    _v2Factory = () => V2ProtocolHubLink(
+      wsUrl: wsUrl,
+      accessToken: accessToken,
+      roomId: roomId,
+      protocolLessonId: protocolLessonId,
+      seat: resolvedSeat,
+    );
+    await start(syntheticLink, seat: resolvedSeat, keepV2Factory: true);
+  }
+
+  Future<void> start(
+    cp.JoinLink link, {
+    String? seat,
+    bool keepV2Factory = false,
+  }) async {
+    if (!keepV2Factory) _v2Factory = null;
     _autoSeat = seat;
     _closing = false;
     await _teardownConnection();
@@ -235,7 +270,7 @@ class ClassroomController extends Notifier<ClassroomState> {
     final link = state.link;
     final session = _session;
     if (link == null || session == null) return;
-    final connection = _connector(link);
+    final connection = _v2Factory?.call() ?? _connector(link);
     try {
       final host = await connection.connect();
       if (!ref.mounted) return;

@@ -326,7 +326,9 @@ export class PostgresRepository implements ClassroomRepository {
 
   async listClassMembers(classId: string): Promise<readonly ClassMemberRecord[]> {
     const res = await this.pool.query(
-      'SELECT class_id, user_id, seat, display_name FROM class_members WHERE class_id = $1 ORDER BY seat::int NULLS LAST, seat',
+      `SELECT class_id, user_id, seat, display_name FROM class_members
+       WHERE class_id = $1
+       ORDER BY CASE WHEN seat ~ '^[0-9]+$' THEN seat::int ELSE 999999 END, seat`,
       [classId],
     );
     return res.rows.map((r) => {

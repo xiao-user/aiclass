@@ -5,16 +5,20 @@ import type { CommandResult } from '../shared/commands';
 import { IPC, type BoardInfo } from '../shared/ipc-contract';
 import { APP_ENTRY, APP_ORIGIN, APP_SCHEME_PRIVILEGES, registerAppProtocol } from './app-protocol';
 import { BoardController } from './board/controller';
-import { classroomAccessFile, migrateLocalClassroom } from './board/cloud-migration';
 import { electronSecretBox } from './board/secret-box';
 import { BoardWindows } from './board/windows';
 import { RollingLogger } from './diagnostics';
-import { GatewayClient, GatewayError } from './gateway/client';
 import { GatewaySettingsStore } from './gateway/settings';
-import { CloudClassroomClient } from './hub/cloud-client';
-import type { SecretBox } from './hub/store/secure-file';
+import { SecureJsonFile, type SecretBox } from './hub/store/secure-file';
 import { handleTrusted } from './ipc';
+import { V2ClassroomAdapter } from './realtime/v2-adapter';
+import { RealtimeClassroomClient, type V2AuthSession } from './realtime/v2-client';
 import { hardenWebContents, lockDownSession, originOf, secureWindowOptions } from './security';
+
+interface StoredV2Access {
+  readonly origin: string;
+  readonly session: V2AuthSession;
+}
 
 const devServerUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
 const devOrigin = devServerUrl === undefined ? undefined : originOf(devServerUrl);
@@ -29,6 +33,10 @@ let cloudSetup: BrowserWindow | undefined;
 let closing: Promise<void> | undefined;
 let readyToQuit = false;
 let logger: RollingLogger | undefined;
+
+function v2AccessFile(dataDir: string, box: SecretBox): SecureJsonFile<StoredV2Access> {
+  return new SecureJsonFile(join(dataDir, 'v2-classroom.bin'), box);
+}
 
 process.on('uncaughtException', (error) => {
   logger?.log('error', 'uncaughtException', error);
@@ -90,32 +98,7 @@ async function start(): Promise<void> {
     logger?.log('info', 'power.resume');
     controller?.syncAfterWake();
   });
-  const migration = process.argv.find((argument) => argument.startsWith('--migrate-local-classroom='));
-  if (migration !== undefined) app.dock?.hide();
   const box = await electronSecretBox();
-  const cloudOrigin = process.env['AICLASS_CLASSROOM_ORIGIN'];
-  const cloudToken = process.env['AICLASS_CLASSROOM_TEACHER_TOKEN'];
-  if (migration !== undefined) {
-    const mode = migration.slice('--migrate-local-classroom='.length);
-    if (mode !== 'plan' && mode !== 'apply') throw new Error('迁移模式应为 plan 或 apply');
-    const gatewayOrigin = process.env['AICLASS_MIGRATION_GATEWAY_URL'] ?? cloudOrigin;
-    const gatewayToken = process.env['AICLASS_MIGRATION_GATEWAY_TOKEN'];
-    if (!cloudOrigin || !cloudToken || !gatewayOrigin || !gatewayToken || new URL(gatewayOrigin).protocol !== 'https:')
-      throw new Error('迁移需要云课堂 HTTPS 地址、教师凭据和网关大屏凭据');
-    console.log(
-      JSON.stringify(
-        await migrateLocalClassroom({
-          dataDir,
-          box,
-          classroom: { origin: cloudOrigin, token: cloudToken },
-          gateway: { url: gatewayOrigin, token: gatewayToken },
-          apply: mode === 'apply',
-        }),
-      ),
-    );
-    app.quit();
-    return;
-  }
   Menu.setApplicationMenu(
     process.platform === 'darwin'
       ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }])
@@ -130,22 +113,19 @@ async function start(): Promise<void> {
     }
     return windows?.setSurfaceBackground(event.sender.id, value) ?? false;
   });
+
   if (process.argv.includes('--configure-cloud')) {
     await openCloudSetup(dataDir, box);
     return;
   }
-  const local = process.argv.includes('--local-classroom');
-  const access = local
-    ? undefined
-    : cloudToken === undefined
-      ? await classroomAccessFile(dataDir, box).read()
-      : cloudOrigin
-        ? { origin: cloudOrigin, token: cloudToken }
-        : undefined;
-  if (app.isPackaged && !local && access === undefined) {
+
+  const accessFile = v2AccessFile(dataDir, box);
+  const stored = await accessFile.read();
+  if (app.isPackaged && stored === undefined) {
     await openCloudSetup(dataDir, box);
     return;
   }
+
   windows = new BoardWindows({
     entry: devServerUrl ?? APP_ENTRY,
     preload: join(__dirname, '../preload/index.js'),
@@ -155,14 +135,20 @@ async function start(): Promise<void> {
     headless,
     onRendererGone: (kind, details) => logger?.log('error', 'render-process-gone', { kind, ...details }),
   });
-  const port = devEnv('AICLASS_HUB_PORT');
-  const host = devEnv('AICLASS_HUB_HOST');
-  const cloud = access === undefined ? undefined : new CloudClassroomClient(access.origin, access.token);
+
+  const classroom =
+    stored === undefined
+      ? undefined
+      : new V2ClassroomAdapter(stored.origin, stored.session, (refreshed) => {
+          void accessFile.write({ origin: stored.origin, session: refreshed });
+          void GatewaySettingsStore.open(dataDir, box, true).then((gw) =>
+            gw.write({ url: stored.origin, token: refreshed.accessToken }),
+          );
+        });
+
   controller = await BoardController.create({
     dataDir,
-    ...(port === undefined ? {} : { port: Number(port) }),
-    ...(host === undefined ? {} : { host, addresses: [host] }),
-    ...(cloud === undefined ? {} : { cloud }),
+    ...(classroom === undefined ? {} : { classroom }),
     box,
     windows,
     selfCheck: !app.isPackaged,
@@ -206,7 +192,7 @@ async function openCloudSetup(dataDir: string, box: SecretBox): Promise<void> {
   let connecting = false;
   const setup = new BrowserWindow(
     secureWindowOptions(
-      { width: 520, height: 450, minWidth: 400, minHeight: 390, show: false, title: 'AIClass · 连接云课堂' },
+      { width: 560, height: 500, minWidth: 420, minHeight: 420, show: false, title: 'AIClass · 登录云课堂' },
       { preload: join(__dirname, '../preload/index.js'), devTools: !app.isPackaged },
     ),
   );
@@ -217,31 +203,27 @@ async function openCloudSetup(dataDir: string, box: SecretBox): Promise<void> {
     ipcMain,
     IPC.connectCloud,
     allowedOrigins,
-    async ([teacher, gateway], event): Promise<CommandResult> => {
-      if (event.sender !== setup.webContents || connecting) return { ok: false, error: '连接正在处理' };
-      if (typeof teacher !== 'string' || !/^[A-Za-z0-9_-]{32,128}$/.test(teacher))
-        return { ok: false, error: '请检查教师凭据' };
-      if (typeof gateway !== 'string' || !/^[!-~]{16,256}$/.test(gateway))
-        return { ok: false, error: '请检查大屏网关凭据' };
-      const cloudOrigin = process.env['AICLASS_CLASSROOM_ORIGIN']?.trim();
-      if (!cloudOrigin || !/^https:\/\//.test(cloudOrigin))
-        return { ok: false, error: '未配置云课堂 HTTPS 域名（请设置 AICLASS_CLASSROOM_ORIGIN）' };
+    async ([usernameRaw, passwordRaw], event): Promise<CommandResult> => {
+      if (event.sender !== setup.webContents || connecting) return { ok: false, error: '登录正在处理' };
+      const username = typeof usernameRaw === 'string' ? usernameRaw.trim() : '';
+      const password = typeof passwordRaw === 'string' ? passwordRaw : '';
+      if (!username || password.length < 6) {
+        return { ok: false, error: '请输入教师账号与至少 6 位登录密码' };
+      }
+      const cloudOrigin = process.env['AICLASS_CLASSROOM_ORIGIN']?.trim().replace(/\/+$/, '');
+      if (!cloudOrigin || !/^https?:\/\//.test(cloudOrigin)) {
+        return { ok: false, error: '请先通过环境变量 AICLASS_CLASSROOM_ORIGIN 配置云课堂地址' };
+      }
       connecting = true;
       try {
-        const classroom = new CloudClassroomClient(cloudOrigin, teacher);
-        await classroom.refresh();
-        const status = classroom.view().classroomConnection;
-        if (status !== 'connected')
-          return {
-            ok: false,
-            error: status === 'unauthorized' ? '教师凭据未通过验证' : '暂时连不上云课堂，请检查网络后重试',
-          };
-        const settings = { url: cloudOrigin, token: gateway };
-        await new GatewayClient(settings).archiveIndex(0);
-        await (await GatewaySettingsStore.open(dataDir, box, true)).write(settings);
-        await classroomAccessFile(dataDir, box).write({ origin: cloudOrigin, token: teacher });
+        const client = new RealtimeClassroomClient(cloudOrigin);
+        const authSession = await client.login(username, password);
+        await (
+          await GatewaySettingsStore.open(dataDir, box, true)
+        ).write({ url: cloudOrigin, token: authSession.accessToken });
+        await v2AccessFile(dataDir, box).write({ origin: cloudOrigin, session: authSession });
         app.relaunch({
-          args: process.argv.slice(1).filter((arg) => arg !== '--configure-cloud' && arg !== '--local-classroom'),
+          args: process.argv.slice(1).filter((arg) => arg !== '--configure-cloud'),
         });
         app.quit();
         return { ok: true };
@@ -249,9 +231,9 @@ async function openCloudSetup(dataDir: string, box: SecretBox): Promise<void> {
         return {
           ok: false,
           error:
-            error instanceof GatewayError
-              ? '大屏网关凭据未通过验证，请检查凭据或网络后重试'
-              : '暂时无法保存课堂连接，请重试',
+            error instanceof Error && error.message === 'invalid_credentials'
+              ? '账号或密码不正确'
+              : '无法连接云课堂服务器，请检查网络后重试',
         };
       } finally {
         connecting = false;

@@ -1,8 +1,31 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: ${POSTGRES_ENV_FILE:-postgres.env}
+    mem_limit: ${POSTGRES_MEM_LIMIT:-256m}
+    cpus: ${POSTGRES_CPUS:-0.5}
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - classroom-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aiclass -d aiclass"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      proxy:
+        aliases: [classroom-pg]
+
   classroom:
     image: ${CLASSROOM_IMAGE:?Set the classroom image}
     init: true
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     env_file: ${CLASSROOM_ENV_FILE:-classroom.env}
     read_only: true
     tmpfs:
@@ -25,3 +48,4 @@ networks:
 
 volumes:
   classroom-data:
+  classroom-pgdata:

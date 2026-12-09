@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import type {
   BoardView,
   ItemView,
@@ -7,10 +8,24 @@ import type {
   StudentWorkFrame,
 } from '../../shared/board-view';
 import type { BoardCommand, CommandResult } from '../../shared/commands';
-import type { PreparedFolder } from '../../shared/prepared';
+import { planRosterAddition } from '../../shared/roster-input';
 import type { ScreenFrame } from '../board/screen-projection';
 import type { FileStore } from '../hub/store/file-store';
 import { RealtimeClassroomClient, type V2AuthSession, type V2ConnectionState } from './v2-client';
+
+export interface ClassroomBackend {
+  readonly streaming: boolean;
+  view(): BoardView;
+  subscribe(onUpdate: () => void): () => void;
+  refresh(): Promise<void>;
+  execute(command: BoardCommand, files: FileStore): Promise<CommandResult>;
+  startWork(ref: string, onFrame: (frame: StudentWorkFrame | null) => void): Promise<CommandResult>;
+  stopWork(): Promise<CommandResult>;
+  publishScreen(frame: ScreenFrame): Promise<CommandResult>;
+  stopScreen(): void;
+  report(): Promise<LessonReport | null>;
+  close(): void;
+}
 
 const EMPTY_VIEW: BoardView = {
   gateway: null,
@@ -21,6 +36,21 @@ const EMPTY_VIEW: BoardView = {
   lastCapture: null,
   now: 0,
 };
+
+let qrCache: { text: string; rows: readonly string[] } | undefined;
+
+function buildQrRows(text: string): readonly string[] {
+  if (qrCache?.text === text) return qrCache.rows;
+  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' });
+  const rows: string[] = [];
+  for (let y = 0; y < modules.size; y += 1) {
+    let row = '';
+    for (let x = 0; x < modules.size; x += 1) row += modules.get(x, y) ? '1' : '0';
+    rows.push(row);
+  }
+  qrCache = { text, rows };
+  return rows;
+}
 
 function mapConnection(state: V2ConnectionState): NonNullable<BoardView['classroomConnection']> {
   if (state === 'connected') return 'connected';
@@ -36,6 +66,7 @@ export function projectV2SnapshotToLesson(raw: Record<string, unknown>, origin: 
   const rawItems = (raw['items'] as Record<string, unknown>[] | undefined) ?? [];
   const joinCode = typeof room['joinCode'] === 'string' ? room['joinCode'] : '';
   const roomId = typeof room['id'] === 'string' ? room['id'] : 'rm_live';
+  const joinLink = joinCode ? `${origin}/v2/join?code=${joinCode}` : null;
 
   const students: StudentTile[] = rawStudents.map((s) => ({
     seat: typeof s['seat'] === 'string' ? s['seat'] : '',
@@ -94,8 +125,8 @@ export function projectV2SnapshotToLesson(raw: Record<string, unknown>, origin: 
     title: typeof room['title'] === 'string' ? room['title'] : null,
     startedAt: typeof room['startedAt'] === 'number' ? room['startedAt'] : Date.now(),
     ended: room['status'] === 'ended',
-    joinLink: joinCode ? `${origin}/v2/join?code=${joinCode}` : null,
-    qr: null,
+    joinLink,
+    qr: joinLink ? buildQrRows(joinLink) : null,
     focus: {
       mode,
       message: typeof room['focusMessage'] === 'string' ? room['focusMessage'] : null,
@@ -131,17 +162,16 @@ export function projectV2SnapshotToLesson(raw: Record<string, unknown>, origin: 
   };
 }
 
-export class V2ClassroomAdapter {
+export class V2ClassroomAdapter implements ClassroomBackend {
   private readonly origin: string;
   private readonly client: RealtimeClassroomClient;
   private snapshot: BoardView = EMPTY_VIEW;
   private activeClassId: string | undefined;
   private activeRoomId: string | undefined;
-  private prepared: PreparedFolder | undefined;
   private workListener: ((frame: StudentWorkFrame | null) => void) | undefined;
   private readonly updateListeners = new Set<() => void>();
 
-  constructor(origin: string, session: V2AuthSession) {
+  constructor(origin: string, session: V2AuthSession, onSessionUpdated?: (session: V2AuthSession) => void) {
     this.origin = origin.replace(/\/+$/, '');
     this.client = new RealtimeClassroomClient(
       this.origin,
@@ -177,6 +207,7 @@ export class V2ClassroomAdapter {
           });
         },
         onState: () => this.emit(),
+        ...(onSessionUpdated ? { onSessionUpdated } : {}),
       },
       session,
     );
@@ -189,8 +220,7 @@ export class V2ClassroomAdapter {
   view(): BoardView {
     return {
       ...this.snapshot,
-      ...(this.prepared ? { prepared: this.prepared } : {}),
-      classroomConnection: mapConnection(this.client.connectionState),
+      classroomConnection: this.activeRoomId === undefined ? 'connected' : mapConnection(this.client.connectionState),
     };
   }
 
@@ -214,16 +244,45 @@ export class V2ClassroomAdapter {
     }
   }
 
+  private async ensureClassId(preferredName?: string): Promise<string> {
+    if (this.activeClassId) return this.activeClassId;
+    const existing = await this.client.listClasses();
+    if (existing[0]) {
+      this.activeClassId = existing[0].id;
+      return existing[0].id;
+    }
+    const created = await this.client.createClass(preferredName?.trim() || '默认班级');
+    this.activeClassId = created.id;
+    return created.id;
+  }
+
   async execute(command: BoardCommand, files: FileStore): Promise<CommandResult> {
     try {
       switch (command.c) {
+        case 'roster.set': {
+          const addition = planRosterAddition(command.text, this.snapshot.roster.students);
+          if ('error' in addition) return { ok: false, error: addition.error };
+          const classId = await this.ensureClassId(command.className);
+          await this.client.importRosterMembers(
+            classId,
+            addition.students.map((s) => ({ seat: s.seat, displayName: s.name })),
+          );
+          const merged = [...this.snapshot.roster.students, ...addition.students]
+            .map((s) => ({ seat: s.seat, name: s.name, bound: true }))
+            .sort((a, b) => Number(a.seat) - Number(b.seat));
+          this.snapshot = {
+            ...this.snapshot,
+            roster: {
+              className: command.className?.trim() || this.snapshot.roster.className || '默认班级',
+              students: merged,
+            },
+            now: Date.now(),
+          };
+          this.emit();
+          return { ok: true };
+        }
         case 'lesson.start': {
-          let classId = this.activeClassId;
-          if (!classId) {
-            const existing = await this.client.listClasses();
-            classId = existing[0]?.id ?? (await this.client.createClass('默认班级')).id;
-            this.activeClassId = classId;
-          }
+          const classId = await this.ensureClassId();
           const room = await this.client.startRoom(classId, command.title, true);
           this.activeRoomId = room.id;
           await this.client.connectRoom(room.id);
@@ -234,6 +293,14 @@ export class V2ClassroomAdapter {
           await this.client.endRoom(this.activeRoomId);
           this.client.disconnect();
           this.activeRoomId = undefined;
+          if (this.snapshot.lesson) {
+            this.snapshot = {
+              ...this.snapshot,
+              lesson: { ...this.snapshot.lesson, ended: true },
+              now: Date.now(),
+            };
+          }
+          this.emit();
           return { ok: true };
         }
         case 'focus.set':
@@ -295,11 +362,17 @@ export class V2ClassroomAdapter {
         case 'item.reveal':
           await this.client.sendCommand('item.reveal', { itemId: command.itemId });
           return { ok: true };
+        case 'item.correct':
+          await this.client.sendCommand('item.correct', { itemId: command.itemId, key: command.key });
+          return { ok: true };
+        case 'item.void':
+          await this.client.sendCommand('item.void', { itemId: command.itemId, reason: command.reason });
+          return { ok: true };
         default:
-          return { ok: false, error: 'unsupported_v2_command' };
+          return { ok: false, error: '课堂暂不支持此操作' };
       }
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : 'v2_command_failed' };
+      return { ok: false, error: error instanceof Error ? error.message : '云课堂操作失败' };
     }
   }
 
@@ -337,8 +410,8 @@ export class V2ClassroomAdapter {
     void this.client.sendCommand('screen.set', { mode: 'none', frameUrl: null }).catch(() => undefined);
   }
 
-  report(): Promise<LessonReport | undefined> {
-    return Promise.resolve(undefined);
+  report(): Promise<LessonReport | null> {
+    return Promise.resolve(null);
   }
 
   close(): void {
@@ -349,5 +422,219 @@ export class V2ClassroomAdapter {
 
   private emit(): void {
     for (const listener of this.updateListeners) listener();
+  }
+}
+
+export class LocalPreviewBackend implements ClassroomBackend {
+  private snapshot: BoardView = EMPTY_VIEW;
+  private readonly listeners = new Set<() => void>();
+  private seq = 1;
+
+  get streaming(): boolean {
+    return true;
+  }
+
+  view(): BoardView {
+    return { ...this.snapshot, now: Date.now() };
+  }
+
+  subscribe(onUpdate: () => void): () => void {
+    this.listeners.add(onUpdate);
+    return () => {
+      this.listeners.delete(onUpdate);
+    };
+  }
+
+  refresh(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  execute(command: BoardCommand): Promise<CommandResult> {
+    const now = Date.now();
+    switch (command.c) {
+      case 'roster.set': {
+        const addition = planRosterAddition(command.text, this.snapshot.roster.students);
+        if ('error' in addition) return Promise.resolve({ ok: false, error: addition.error });
+        const students = [...this.snapshot.roster.students, ...addition.students]
+          .map((s) => ({ seat: s.seat, name: s.name, bound: false }))
+          .sort((a, b) => Number(a.seat) - Number(b.seat));
+        this.snapshot = {
+          ...this.snapshot,
+          roster: { className: command.className?.trim() || this.snapshot.roster.className, students },
+        };
+        this.emit();
+        return Promise.resolve({ ok: true });
+      }
+      case 'lesson.start': {
+        const lessonId = `les_preview_${now}`;
+        const joinLink = `https://classroom.aiclass.local/v2/join?code=482916`;
+        this.snapshot = {
+          ...this.snapshot,
+          lesson: {
+            statisticsRevision: this.seq++,
+            lessonId,
+            title: command.title || '课堂预览',
+            startedAt: now,
+            ended: false,
+            joinLink,
+            qr: buildQrRows(joinLink),
+            focus: { mode: 'free', message: null },
+            timer: null,
+            students: this.snapshot.roster.students.map((s) => ({
+              seat: s.seat,
+              name: s.name,
+              ref: null,
+              online: false,
+              presence: null,
+              page: null,
+              hand: false,
+              stuck: false,
+              platform: null,
+              submittedOpen: 0,
+              openCount: 0,
+            })),
+            pending: [],
+            items: [],
+            buzz: null,
+            lastPick: null,
+            viewing: null,
+            share: null,
+            projecting: false,
+            counts: {
+              roster: this.snapshot.roster.students.length,
+              joined: 0,
+              online: 0,
+              hands: 0,
+              stuck: 0,
+            },
+            screenTime: { medianActiveMs: 0, overLimit: false },
+          },
+        };
+        this.emit();
+        return Promise.resolve({ ok: true });
+      }
+      case 'lesson.end':
+        if (!this.snapshot.lesson) return Promise.resolve({ ok: false, error: 'no_lesson' });
+        this.snapshot = {
+          ...this.snapshot,
+          lesson: { ...this.snapshot.lesson, ended: true },
+        };
+        this.emit();
+        return Promise.resolve({ ok: true });
+      case 'focus.set':
+        if (!this.snapshot.lesson) return Promise.resolve({ ok: false, error: 'no_lesson' });
+        this.snapshot = {
+          ...this.snapshot,
+          lesson: { ...this.snapshot.lesson, focus: { mode: command.mode, message: command.message } },
+        };
+        this.emit();
+        return Promise.resolve({ ok: true });
+      case 'timer.set':
+        if (!this.snapshot.lesson) return Promise.resolve({ ok: true });
+        this.snapshot = {
+          ...this.snapshot,
+          lesson: {
+            ...this.snapshot.lesson,
+            timer: command.seconds === null ? null : { endsAt: now + command.seconds * 1000, label: command.label },
+          },
+        };
+        this.emit();
+        return Promise.resolve({ ok: true });
+      case 'items.open': {
+        if (!this.snapshot.lesson) return Promise.resolve({ ok: false, error: 'no_lesson' });
+        const newItems: ItemView[] = command.drafts.map((d, idx) => ({
+          itemId: `itm_${now}_${idx}`,
+          kind: d.kind,
+          source: d.source,
+          stem: d.stem,
+          options: d.options,
+          figureUrls: d.figureUrls,
+          kp: d.kp,
+          status: 'open',
+          ...(command.exerciseTitle ? { exerciseTitle: command.exerciseTitle } : {}),
+          setId: command.drafts.length > 1 ? `set_${now}` : null,
+          position: idx + 1,
+          openedAt: now,
+          timerEndsAt: command.timerSeconds ? now + command.timerSeconds * 1000 : null,
+          submitted: 0,
+          late: 0,
+          excludedLate: 0,
+          distribution: null,
+          result: null,
+          evidence: null,
+          key: { label: '', status: 'teacher_confirmed' },
+          corrections: 0,
+          aiGenerated: d.aiGenerated,
+          privateLists: { missing: [], late: [], wrong: [] },
+        }));
+        this.snapshot = {
+          ...this.snapshot,
+          lesson: {
+            ...this.snapshot.lesson,
+            statisticsRevision: this.seq++,
+            focus: { mode: 'answering', message: null },
+            items: [...this.snapshot.lesson.items, ...newItems],
+          },
+        };
+        this.emit();
+        return Promise.resolve({ ok: true });
+      }
+      case 'items.close':
+        if (!this.snapshot.lesson) return Promise.resolve({ ok: false, error: 'no_lesson' });
+        this.snapshot = {
+          ...this.snapshot,
+          lesson: {
+            ...this.snapshot.lesson,
+            statisticsRevision: this.seq++,
+            items: this.snapshot.lesson.items.map((i) => (i.status === 'open' ? { ...i, status: 'closed' } : i)),
+          },
+        };
+        this.emit();
+        return Promise.resolve({ ok: true });
+      case 'item.reveal':
+        if (!this.snapshot.lesson) return Promise.resolve({ ok: false, error: 'no_lesson' });
+        this.snapshot = {
+          ...this.snapshot,
+          lesson: {
+            ...this.snapshot.lesson,
+            statisticsRevision: this.seq++,
+            items: this.snapshot.lesson.items.map((i) =>
+              i.itemId === command.itemId
+                ? { ...i, status: 'revealed', result: { right: 0, wrong: 0, ungraded: 0 } }
+                : i,
+            ),
+          },
+        };
+        this.emit();
+        return Promise.resolve({ ok: true });
+      default:
+        return Promise.resolve({ ok: true });
+    }
+  }
+
+  startWork(): Promise<CommandResult> {
+    return Promise.resolve({ ok: true });
+  }
+
+  stopWork(): Promise<CommandResult> {
+    return Promise.resolve({ ok: true });
+  }
+
+  publishScreen(): Promise<CommandResult> {
+    return Promise.resolve({ ok: true });
+  }
+
+  stopScreen(): void {}
+
+  report(): Promise<LessonReport | null> {
+    return Promise.resolve(null);
+  }
+
+  close(): void {
+    this.listeners.clear();
+  }
+
+  private emit(): void {
+    for (const fn of this.listeners) fn();
   }
 }

@@ -1,15 +1,139 @@
 import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Answer, AnswerKey } from '@aiclass/classroom-protocol';
+import type { ItemView } from '../../shared/board-view';
 import type { ArchiveSummary, ArchivedLesson } from '../../shared/exercise-archive';
-import type { DomainEvent, EventOf } from '../hub/core/events';
-import { Lesson } from '../hub/core/lesson';
+import type { DomainEvent, EventOf, StudentRef } from '../hub/core/events';
+import { answerText } from '../hub/core/judge';
+import { Lesson, type ItemState } from '../hub/core/lesson';
 import { buildExerciseStatistics } from '../hub/exercise-statistics';
 import type { FileStore } from '../hub/store/file-store';
 import type { Roster } from '../hub/store/roster';
 import { SecureJsonFile, type SecretBox } from '../hub/store/secure-file';
-import { buildLessonItems } from '../hub/view-model';
 import { SerialQueue } from '../serial-queue';
 import { GatewayClient, GatewayError, type GatewaySettings } from './client';
+
+function keyLabel(key: AnswerKey): string {
+  if (key.answerLabel !== '') return key.answerLabel;
+  switch (key.kind) {
+    case 'choice':
+      return key.option.toUpperCase();
+    case 'multi_choice':
+      return key.options.map((option) => option.toUpperCase()).join('、');
+    case 'true_false':
+      return key.value ? '对' : '错';
+    case 'number':
+    case 'expression':
+      return key.text;
+    case 'none':
+      return '不判分';
+  }
+}
+
+function answerLabel(answer: Answer): string {
+  switch (answer.kind) {
+    case 'choice':
+      return answer.option.toUpperCase();
+    case 'multi_choice':
+      return [...answer.options]
+        .sort()
+        .map((option) => option.toUpperCase())
+        .join('+');
+    case 'true_false':
+      return answer.value ? '对' : '错';
+    case 'number':
+    case 'expression':
+      return answer.text.trim();
+    case 'ink':
+      return '手写';
+    case 'photo':
+      return '照片';
+  }
+}
+
+function distributionOf(item: ItemState): ItemView['distribution'] {
+  if (item.status === 'open' || item.item.kind === 'subjective') return null;
+  const counts = new Map<string, { label: string; count: number; correct: boolean | null }>();
+  if (item.item.kind === 'choice') {
+    for (const option of item.item.problem.options)
+      counts.set(option.key, { label: option.key.toUpperCase(), count: 0, correct: null });
+  }
+  if (item.item.kind === 'true_false') {
+    counts.set('true', { label: '对', count: 0, correct: null });
+    counts.set('false', { label: '错', count: 0, correct: null });
+  }
+  for (const [ref, submission] of item.submissions) {
+    const key = answerText(submission.answer) ?? answerLabel(submission.answer);
+    const entry = counts.get(key) ?? { label: answerLabel(submission.answer), count: 0, correct: null };
+    entry.count += 1;
+    if (item.status === 'revealed' && item.evidence === 'objective') {
+      const verdict = item.verdicts?.get(ref);
+      if (verdict !== undefined && verdict !== null) entry.correct = verdict;
+    }
+    counts.set(key, entry);
+  }
+  const rows = [...counts.values()];
+  if (item.item.kind === 'choice' || item.item.kind === 'true_false') return rows;
+  rows.sort((a, b) => b.count - a.count);
+  if (rows.length <= 6) return rows;
+  const rest = rows.slice(5).reduce((sum, row) => sum + row.count, 0);
+  return [...rows.slice(0, 5), { label: '其他写法', count: rest, correct: null }];
+}
+
+function buildLessonItems(lesson: Lesson, nameOf: (seat: string) => string): ItemView[] {
+  const label = (ref: StudentRef) => {
+    const student = lesson.students.get(ref);
+    return student === undefined ? ref : `${student.seat} ${nameOf(student.seat)}`;
+  };
+  return [...lesson.items.values()].map((item) => {
+    const verdicts = item.verdicts;
+    const joined = [...lesson.students.values()]
+      .filter((student) => item.submissions.has(student.ref) || student.joinedAt <= (item.closedAt ?? Infinity))
+      .map((student) => student.ref);
+    let right = 0;
+    let wrong = 0;
+    for (const ref of joined) {
+      const verdict = item.evidence === 'objective' ? verdicts?.get(ref) : null;
+      if (verdict === true) right += 1;
+      else if (verdict === false) wrong += 1;
+    }
+    return {
+      itemId: item.itemId,
+      kind: item.item.kind,
+      ...(item.item.printedNumber === undefined ? {} : { printedNumber: item.item.printedNumber }),
+      source: item.item.source,
+      stem: item.item.problem.stem,
+      options: item.item.problem.options,
+      figureUrls: item.item.problem.figures.map((figure) => figure.url),
+      kp: item.item.kp,
+      status: item.status,
+      ...(item.exerciseTitle === undefined ? {} : { exerciseTitle: item.exerciseTitle }),
+      setId: item.setId ?? null,
+      position: item.position ?? null,
+      openedAt: item.openedAt,
+      timerEndsAt: item.timerEndsAt ?? null,
+      submitted: item.submissions.size,
+      late: [...item.submissions.values()].filter((submission) => submission.lateAfterClose).length,
+      excludedLate:
+        item.status === 'revealed'
+          ? item.excludedLate.size
+          : [...item.submissions.values()].filter((submission) => submission.lateAfterClose).length,
+      distribution: distributionOf(item),
+      result: item.status === 'revealed' ? { right, wrong, ungraded: item.submissions.size - right - wrong } : null,
+      evidence: item.evidence ?? null,
+      key: { label: keyLabel(item.key), status: item.key.keyStatus },
+      corrections: item.corrections,
+      aiGenerated: item.item.aiGenerated,
+      privateLists: {
+        missing: joined.filter((ref) => !item.submissions.has(ref)).map(label),
+        wrong: joined.filter((ref) => item.evidence === 'objective' && verdicts?.get(ref) === false).map(label),
+        late: [...item.submissions.entries()]
+          .filter(([, submission]) => submission.lateAfterClose)
+          .map(([ref]) => ({ ref, label: label(ref) })),
+      },
+    };
+  });
+}
 
 export const ARCHIVE_LESSON_ID = /^les_[A-Za-z0-9_-]{1,76}$/;
 export const ARCHIVE_IMAGE = /^\/files\/([0-9a-f]{64}\.(?:png|jpg|webp))$/;

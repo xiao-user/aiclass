@@ -15,7 +15,6 @@ from .api import (
     ask,
     classroom,
     client,
-    discovery,
     learning,
     practice,
     problems,
@@ -35,7 +34,6 @@ from .bank import (
     merge_entries,
 )
 from .classroom.archives import Archives
-from .classroom.discovery import Discovery
 from .config import Settings
 from .content import (
     load_knowledge_points,
@@ -97,7 +95,6 @@ log = logging.getLogger("aigateway")
 @dataclass
 class Container:
     settings: Settings
-    discovery: Discovery
     archives: Archives
     learning_records: LearningRecords
     harness: Harness
@@ -246,7 +243,6 @@ def build_container(
     )
     return Container(
         settings=settings,
-        discovery=Discovery(settings.data_dir / "classroom" / "discovery.sqlite3"),
         archives=Archives(settings.data_dir / "classroom" / "exercises.sqlite3"),
         learning_records=LearningRecords(settings.data_dir / "learning.sqlite3"),
         harness=harness,
@@ -319,7 +315,6 @@ def create_app(
     app.include_router(problems.router)
     app.include_router(practice.router)
     app.include_router(classroom.router)
-    app.include_router(discovery.router)
     app.include_router(recognitions.router)
     app.include_router(voice.router)
     app.include_router(admin.router)

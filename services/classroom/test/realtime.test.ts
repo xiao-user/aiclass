@@ -189,6 +189,20 @@ describe('Cloud-First Multi-Room Realtime Classroom v2', () => {
     expect(joinByCode.status).toBe(200);
     expect(joinByCode.data['roomId']).toBe(roomA['id']);
 
+    const guestResolve = await api('/v2/rooms/resolve-code', 'POST', {
+      code: roomA['joinCode'],
+      installId: 'pad_guest_install_12345',
+      seat: '09',
+      displayName: '访客小华',
+    });
+    expect(guestResolve.status).toBe(200);
+    expect(typeof guestResolve.data['accessToken']).toBe('string');
+    const guestWs = await createClient(wsUrl);
+    cleanups.push(() => guestWs.close());
+    guestWs.send({ type: 'auth', token: guestResolve.data['accessToken'], roomId: roomA['id'], seat: '09' });
+    const guestSnap = await guestWs.next((f) => f['type'] === 'room.snapshot');
+    expect(((guestSnap['snapshot'] as Record<string, unknown>)['room'] as Record<string, unknown>)['id']).toBe(roomA['id']);
+
     const teacherWs = await createClient(wsUrl);
     const studentWs = await createClient(wsUrl);
     cleanups.push(() => teacherWs.close(), () => studentWs.close());

@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+
+import 'package:classroom_protocol/classroom_protocol.dart' as cp;
 
 class LiveClassRoom {
   const LiveClassRoom({
@@ -11,6 +12,8 @@ class LiveClassRoom {
     required this.title,
     required this.joinCode,
     required this.autoAdmit,
+    this.wsUrl,
+    this.accessToken,
   });
 
   final String roomId;
@@ -19,6 +22,8 @@ class LiveClassRoom {
   final String title;
   final String joinCode;
   final bool autoAdmit;
+  final String? wsUrl;
+  final String? accessToken;
 
   factory LiveClassRoom.fromJson(Map<String, Object?> json) => LiveClassRoom(
     roomId: json['roomId']! as String,
@@ -27,34 +32,386 @@ class LiveClassRoom {
     title: json['title'] as String? ?? '',
     joinCode: json['joinCode'] as String? ?? '',
     autoAdmit: json['autoAdmit'] as bool? ?? true,
+    wsUrl: json['wsUrl'] as String?,
+    accessToken: json['accessToken'] as String?,
   );
 }
 
-class TrtcJoinToken {
-  const TrtcJoinToken({
-    required this.enabled,
-    this.sdkAppId,
-    this.strRoomId,
-    this.userId,
-    this.userSig,
-    this.role,
+class V2ProtocolHubLink implements cp.HubLink {
+  V2ProtocolHubLink({
+    required this.wsUrl,
+    required this.accessToken,
+    required this.roomId,
+    required this.protocolLessonId,
+    this.seat,
   });
 
-  final bool enabled;
-  final int? sdkAppId;
-  final String? strRoomId;
-  final String? userId;
-  final String? userSig;
-  final String? role;
+  final String wsUrl;
+  final String accessToken;
+  final String roomId;
+  final String protocolLessonId;
+  final String? seat;
 
-  factory TrtcJoinToken.fromJson(Map<String, Object?> json) => TrtcJoinToken(
-    enabled: json['enabled'] as bool? ?? false,
-    sdkAppId: (json['sdkAppId'] as num?)?.toInt(),
-    strRoomId: json['strRoomId'] as String?,
-    userId: json['userId'] as String?,
-    userSig: json['userSig'] as String?,
-    role: json['role'] as String?,
-  );
+  final _frames = StreamController<cp.HubFrame>.broadcast();
+  final _closed = StreamController<void>.broadcast();
+  final _knownItemStatus = <String, String>{};
+  final _submittedByItem = <String, (String, Map<String, Object?>)>{};
+  WebSocket? _ws;
+  bool _open = false;
+  bool _acceptedSent = false;
+  int _rev = 0;
+  int _lastClientSeq = 1;
+  int _frameCounter = 0;
+
+  @override
+  Stream<cp.HubFrame> get frames => _frames.stream;
+
+  @override
+  Stream<void> get closed => _closed.stream;
+
+  @override
+  bool get isOpen => _open;
+
+  @override
+  Future<String> connect() async {
+    final uri = Uri.parse(wsUrl);
+    final ws = await WebSocket.connect(wsUrl);
+    _ws = ws;
+    _open = true;
+    ws.listen(
+      (raw) {
+        if (raw is! String) return;
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, Object?>) {
+          _onServerFrame(decoded);
+        }
+      },
+      onDone: () {
+        _open = false;
+        if (!_closed.isClosed) _closed.add(null);
+      },
+      onError: (_) {
+        _open = false;
+        if (!_closed.isClosed) _closed.add(null);
+      },
+    );
+    return uri.host;
+  }
+
+  @override
+  void send(cp.ClientFrame frame) {
+    final ws = _ws;
+    if (!_open || ws == null) throw StateError('closed');
+    _lastClientSeq = frame.seq;
+    switch (frame) {
+      case cp.JoinRequestFrame(:final body):
+        ws.add(
+          jsonEncode({
+            'type': 'auth',
+            'token': accessToken,
+            'roomId': roomId,
+            'seat': ?(body.seat ?? seat),
+          }),
+        );
+        return;
+      case cp.AnswerSubmitFrame(:final body):
+        final ansJson = body.answer.toJson();
+        _submittedByItem[body.itemId] = (body.submissionId, ansJson);
+        ws.add(
+          jsonEncode({
+            'type': 'answer.submit',
+            'itemId': body.itemId,
+            'clientMsgId': body.submissionId,
+            'answer': ansJson,
+          }),
+        );
+      case cp.SignalSetFrame(:final body):
+        ws.add(
+          jsonEncode({
+            'type': 'signal.set',
+            body.signal == cp.SignalKind.hand ? 'hand' : 'stuck': body.on,
+          }),
+        );
+      case cp.PresenceUpdateFrame(:final body):
+        ws.add(
+          jsonEncode({
+            'type': 'presence.set',
+            'state': body.state == cp.PresenceState.background
+                ? 'background'
+                : 'active',
+          }),
+        );
+      case cp.BuzzPressFrame():
+        ws.add(jsonEncode({'type': 'buzz.tap'}));
+      case cp.ViewFrameFrame(:final body):
+        ws.add(
+          jsonEncode({
+            'type': 'work.frame',
+            'itemId': body.itemId,
+            'draft': body.draft?.toJson(),
+            'ink': [for (final op in body.ink ?? const <cp.InkOp>[]) op.toJson()],
+          }),
+        );
+      case _:
+        break;
+    }
+  }
+
+  void _onServerFrame(Map<String, Object?> frame) {
+    final type = frame['type'] as String? ?? '';
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+
+    if (type == 'admission.pending') {
+      _emit({
+        'v': 1,
+        'type': 'join.pending',
+        'id': _nextId(),
+        'lessonId': protocolLessonId,
+        'ack': _lastClientSeq,
+        'sentAt': nowIso,
+        'body': {'seat': (frame['seat'] as String?) ?? seat ?? '1'},
+      });
+      return;
+    }
+
+    if (type == 'room.snapshot') {
+      final snap = frame['snapshot'] as Map<String, Object?>?;
+      if (snap == null) return;
+      final room = (snap['room'] as Map<String, Object?>?) ?? const {};
+      final focusMode = (room['focusMode'] as String?) ?? 'free';
+      final items = (snap['items'] as List<Object?>? ?? const [])
+          .cast<Map<String, Object?>>();
+
+      if (!_acceptedSent) {
+        _acceptedSent = true;
+        final startedMs =
+            (room['startedAt'] as num?)?.toInt() ??
+            DateTime.now().millisecondsSinceEpoch;
+        _emit({
+          'v': 1,
+          'type': 'join.accepted',
+          'id': _nextId(),
+          'lessonId': protocolLessonId,
+          'ack': _lastClientSeq,
+          'sentAt': nowIso,
+          'body': {
+            'studentRef': 'stu_v20001',
+            'binding': 'existing',
+            'snapshot': {
+              'rev': _rev,
+              'lesson': {
+                'startedAt': DateTime.fromMillisecondsSinceEpoch(
+                  startedMs,
+                  isUtc: true,
+                ).toIso8601String(),
+              },
+              'focus': {'mode': focusMode},
+              'openItems': <Object?>[],
+              'items': <Object?>[],
+              'beingViewed': snap['viewingStudentId'] != null,
+              'shared': false,
+            },
+          },
+        });
+      }
+
+      _emit({
+        'v': 1,
+        'type': 'focus.set',
+        'id': _nextId(),
+        'lessonId': protocolLessonId,
+        'rev': ++_rev,
+        'sentAt': nowIso,
+        'body': {'mode': focusMode},
+      });
+
+      for (final item in items) {
+        final itemId = item['id'] as String? ?? '';
+        final status = item['status'] as String? ?? 'open';
+        if (itemId.isEmpty) continue;
+        final prev = _knownItemStatus[itemId];
+        if (prev == null) {
+          _knownItemStatus[itemId] = 'open';
+          _emit({
+            'v': 1,
+            'type': 'item.opened',
+            'id': _nextId(),
+            'lessonId': protocolLessonId,
+            'rev': ++_rev,
+            'sentAt': nowIso,
+            'body': {
+              'item': _toProtocolItem(item),
+              'allowChange': item['allowChange'] as bool? ?? true,
+            },
+          });
+        }
+        if (status == 'closed' && _knownItemStatus[itemId] == 'open') {
+          _knownItemStatus[itemId] = 'closed';
+          _emit({
+            'v': 1,
+            'type': 'item.closed',
+            'id': _nextId(),
+            'lessonId': protocolLessonId,
+            'rev': ++_rev,
+            'sentAt': nowIso,
+            'body': {'itemId': itemId, 'closedAt': nowIso},
+          });
+        }
+        if (status == 'revealed' && _knownItemStatus[itemId] != 'revealed') {
+          if (_knownItemStatus[itemId] == 'open') {
+            _emit({
+              'v': 1,
+              'type': 'item.closed',
+              'id': _nextId(),
+              'lessonId': protocolLessonId,
+              'rev': ++_rev,
+              'sentAt': nowIso,
+              'body': {'itemId': itemId, 'closedAt': nowIso},
+            });
+          }
+          _knownItemStatus[itemId] = 'revealed';
+          final rawKey = (item['key'] as Map<String, Object?>?) ?? const {'kind': 'none'};
+          final sub = _submittedByItem[itemId];
+          _emit({
+            'v': 1,
+            'type': 'item.revealed',
+            'id': _nextId(),
+            'lessonId': protocolLessonId,
+            'rev': ++_rev,
+            'sentAt': nowIso,
+            'body': {
+              'itemId': itemId,
+              'key': {
+                ...rawKey,
+                'answerLabel': (rawKey['answerLabel'] as String?) ?? '',
+                'keyStatus': 'teacher_confirmed',
+              },
+              if (sub != null)
+                'yours': {
+                  'submissionId': sub.$1,
+                  'answer': sub.$2,
+                  'correct': (item['mySubmission'] as Map<String, Object?>?)?['isCorrect'],
+                },
+              'evidence': rawKey['kind'] == 'none' ? 'distribution' : 'objective',
+            },
+          });
+        }
+      }
+      return;
+    }
+
+    if (type == 'answer.ack') {
+      final statusRaw = frame['status'] as String? ?? 'accepted';
+      final mappedStatus = switch (statusRaw) {
+        'accepted' || 'duplicate' => 'accepted',
+        'accepted_late' => 'accepted',
+        _ => 'rejected_locked',
+      };
+      _emit({
+        'v': 1,
+        'type': 'answer.ack',
+        'id': _nextId(),
+        'lessonId': protocolLessonId,
+        'ack': _lastClientSeq,
+        'sentAt': nowIso,
+        'body': {
+          'itemId': frame['itemId'],
+          'submissionId': frame['clientMsgId'],
+          'status': mappedStatus,
+          'lateAfterClose': statusRaw == 'accepted_late',
+        },
+      });
+      return;
+    }
+
+    if (type == 'work.watch') {
+      final active = frame['active'] as bool? ?? false;
+      _emit({
+        'v': 1,
+        'type': active ? 'view.started' : 'view.stopped',
+        'id': _nextId(),
+        'lessonId': protocolLessonId,
+        'rev': ++_rev,
+        'sentAt': nowIso,
+        'body': {'viewId': 'view_v201'},
+      });
+      return;
+    }
+
+    if (type == 'room.event') {
+      final ev = (frame['event'] as Map<String, Object?>?) ?? const {};
+      final evType = ev['type'] as String? ?? '';
+      if (evType == 'student.picked') {
+        _emit({
+          'v': 1,
+          'type': 'student.picked',
+          'id': _nextId(),
+          'lessonId': protocolLessonId,
+          'rev': ++_rev,
+          'sentAt': nowIso,
+          'body': <String, Object?>{},
+        });
+      } else if (evType == 'room.ended') {
+        _emit({
+          'v': 1,
+          'type': 'lesson.ended',
+          'id': _nextId(),
+          'lessonId': protocolLessonId,
+          'rev': ++_rev,
+          'sentAt': nowIso,
+          'body': {'endedAt': nowIso},
+        });
+      }
+    }
+  }
+
+  Map<String, Object?> _toProtocolItem(Map<String, Object?> raw) {
+    final kind = raw['kind'] as String? ?? 'choice';
+    final problemType = switch (kind) {
+      'choice' || 'multi_choice' || 'true_false' => 'choice',
+      'number' || 'expression' => 'fill',
+      _ => 'solve',
+    };
+    final figures = (raw['figureUrls'] as List<Object?>? ?? const []).cast<String>();
+    return {
+      'itemId': raw['id'],
+      'kind': kind,
+      'source': 'teacher',
+      'problem': {
+        'id': raw['id'],
+        'type': problemType,
+        'stem': raw['stem'] ?? '',
+        'options': raw['options'] ?? const <Object?>[],
+        'figures': [
+          for (var i = 0; i < figures.length; i++)
+            {'id': 'fig${i + 1}', 'url': figures[i]},
+        ],
+      },
+      'kp': const <String>[],
+      'difficulty': 1,
+      'aiGenerated': false,
+    };
+  }
+
+  String _nextId() {
+    _frameCounter += 1;
+    return '01JD3Q7Z${_frameCounter.toString().padLeft(18, '0')}';
+  }
+
+  void _emit(Map<String, Object?> json) {
+    if (_frames.isClosed) return;
+    final parsed = cp.HubFrame.fromJson(json);
+    if (parsed != null) _frames.add(parsed);
+  }
+
+  @override
+  Future<void> dispose() async {
+    _open = false;
+    await _ws?.close();
+    _ws = null;
+    await _frames.close();
+    await _closed.close();
+  }
 }
 
 class ClassroomV2Client {
@@ -70,40 +427,6 @@ class ClassroomV2Client {
   final HttpClient _http;
   String? accessToken;
   String? refreshToken;
-  WebSocket? _ws;
-  final _frames = StreamController<Map<String, Object?>>.broadcast();
-  int _lastSeq = 0;
-
-  Stream<Map<String, Object?>> get frames => _frames.stream;
-  int get lastSeq => _lastSeq;
-
-  Future<Map<String, Object?>> login({
-    required String username,
-    required String password,
-  }) async {
-    final data = await _requestJson(
-      'POST',
-      '/v2/auth/login',
-      body: {'username': username, 'password': password},
-      auth: false,
-    );
-    accessToken = data['accessToken'] as String?;
-    refreshToken = data['refreshToken'] as String?;
-    return data;
-  }
-
-  Future<void> refreshSession() async {
-    final rt = refreshToken;
-    if (rt == null || rt.isEmpty) throw StateError('missing_refresh_token');
-    final data = await _requestJson(
-      'POST',
-      '/v2/auth/refresh',
-      body: {'refreshToken': rt},
-      auth: false,
-    );
-    accessToken = data['accessToken'] as String?;
-    refreshToken = data['refreshToken'] as String?;
-  }
 
   Future<List<LiveClassRoom>> listLiveClasses() async {
     final data = await _requestJson('GET', '/v2/classes/live');
@@ -112,129 +435,7 @@ class ClassroomV2Client {
     return [for (final r in rooms) LiveClassRoom.fromJson(r)];
   }
 
-  Future<LiveClassRoom> joinByCode(String code) async {
-    final clean = code.replaceAll(RegExp(r'\s+'), '');
-    final data = await _requestJson(
-      'POST',
-      '/v2/rooms/join-by-code',
-      body: {'code': clean},
-    );
-    return LiveClassRoom.fromJson(data);
-  }
-
-  Future<TrtcJoinToken> requestTrtcToken(String roomId) async {
-    final data = await _requestJson(
-      'POST',
-      '/v2/rooms/${Uri.encodeComponent(roomId)}/rtc-token',
-      body: const <String, Object?>{},
-    );
-    return TrtcJoinToken.fromJson(data);
-  }
-
-  Future<String> uploadSubmissionPhoto(
-    Uint8List bytes, {
-    String mime = 'image/jpeg',
-  }) async {
-    final presign = await _requestJson(
-      'POST',
-      '/v2/media/presign-upload',
-      body: {'scope': 'submissions', 'mime': mime},
-    );
-    final uploadUrl = Uri.parse(presign['uploadUrl']! as String);
-    final req = await _http.putUrl(uploadUrl);
-    req.headers.set(HttpHeaders.contentTypeHeader, mime);
-    if (presign['mode'] == 'local' && accessToken != null) {
-      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
-    }
-    req.add(bytes);
-    final res = await req.close();
-    await res.drain<void>();
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw HttpException('media_upload_failed:${res.statusCode}');
-    }
-    return presign['readUrl']! as String;
-  }
-
-  Future<void> connectRoom(String roomId, {String? seat}) async {
-    final token = accessToken;
-    if (token == null || token.isEmpty) throw StateError('not_authenticated');
-    await _ws?.close();
-    final wsOrigin = _origin.replaceFirst(RegExp(r'^http'), 'ws');
-    final ws = await WebSocket.connect('$wsOrigin/v2/ws');
-    _ws = ws;
-    ws.listen(
-      (raw) {
-        if (raw is! String) return;
-        final decoded = jsonDecode(raw);
-        if (decoded is Map<String, Object?>) {
-          final seq = (decoded['seq'] as num?)?.toInt();
-          if (seq != null && seq > _lastSeq) _lastSeq = seq;
-          if (!_frames.isClosed) _frames.add(decoded);
-        }
-      },
-      onDone: () {
-        if (_ws == ws) _ws = null;
-      },
-    );
-    ws.add(
-      jsonEncode({
-        'type': 'auth',
-        'token': token,
-        'roomId': roomId,
-        if (_lastSeq > 0) 'afterSeq': _lastSeq,
-        if (seat != null && seat.isNotEmpty) 'seat': seat,
-      }),
-    );
-  }
-
-  void submitAnswer({
-    required String itemId,
-    required String clientMsgId,
-    required Map<String, Object?> answer,
-  }) {
-    _send({
-      'type': 'answer.submit',
-      'itemId': itemId,
-      'clientMsgId': clientMsgId,
-      'answer': answer,
-    });
-  }
-
-  void setSignal({bool? hand, bool? stuck}) {
-    _send({
-      'type': 'signal.set',
-      'hand': ?hand,
-      'stuck': ?stuck,
-    });
-  }
-
-  void tapBuzz() => _send({'type': 'buzz.tap'});
-
-  void sendWorkFrame({
-    required String itemId,
-    Map<String, Object?>? draft,
-    List<Object?> ink = const [],
-  }) {
-    _send({
-      'type': 'work.frame',
-      'itemId': itemId,
-      'draft': ?draft,
-      'ink': ink,
-    });
-  }
-
-  void _send(Map<String, Object?> frame) {
-    final ws = _ws;
-    if (ws == null || ws.readyState != WebSocket.open) {
-      throw StateError('ws_not_connected');
-    }
-    ws.add(jsonEncode(frame));
-  }
-
   Future<void> dispose() async {
-    await _ws?.close();
-    _ws = null;
-    await _frames.close();
     _http.close(force: true);
   }
 

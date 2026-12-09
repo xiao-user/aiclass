@@ -6,12 +6,14 @@ SSH_CONFIG=${GATEWAY_SSH_CONFIG:-$HOME/.ssh/aiclass-tencent.conf}
 SSH_HOST=${GATEWAY_SSH_HOST:-aiclass-tencent}
 
 echo "=== 1. Public HTTPS Health & Auth Gate ==="
-health_code=$(curl -sS -o /tmp/aiclass_ops_health -w '%{http_code}' "${ORIGIN}/healthz")
-echo "GET ${ORIGIN}/healthz -> HTTP ${health_code} $(cat /tmp/aiclass_ops_health)"
-rm -f /tmp/aiclass_ops_health
-test "$health_code" = "200"
+for hp in /healthz /v2/healthz; do
+  health_code=$(curl -sS -o /tmp/aiclass_ops_health -w '%{http_code}' "${ORIGIN}${hp}")
+  echo "GET ${ORIGIN}${hp} -> HTTP ${health_code} $(cat /tmp/aiclass_ops_health)"
+  rm -f /tmp/aiclass_ops_health
+  test "$health_code" = "200"
+done
 
-for p in /v1/whoami /classroom/v1/teacher; do
+for p in /v1/whoami /v2/auth/me; do
   code=$(curl -sS -o /dev/null -w '%{http_code}' "${ORIGIN}${p}")
   echo "GET ${ORIGIN}${p} (anon) -> HTTP ${code}"
   test "$code" = "401"

@@ -1,6 +1,11 @@
-import type { ItemPublic } from '@aiclass/classroom-protocol';
+import type { AnswerKey, ItemPublic } from '@aiclass/classroom-protocol';
 import type { ItemDraftInput } from '../../shared/commands';
-import type { ItemDraft } from './service';
+
+export interface ItemDraft {
+  readonly item: Omit<ItemPublic, 'itemId'>;
+  readonly key: AnswerKey;
+  readonly solution?: string;
+}
 
 export function toItemDraft(input: ItemDraftInput): ItemDraft {
   const item: Omit<ItemPublic, 'itemId'> = {

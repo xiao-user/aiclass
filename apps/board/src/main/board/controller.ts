@@ -5,7 +5,6 @@ import { captureFrameForPlatform, captureRegionForPlatform } from './region-capt
 import { MacCaptureDaemon, requestRegionCaptureAccess } from './region-capture';
 import { assertCapturePlatform } from '../../shared/capture-platform';
 import { PreparedStore } from './prepared-store';
-import type { ViewFrameBody } from '@aiclass/classroom-protocol';
 import type { BoardView, StudentWorkFrame } from '../../shared/board-view';
 import { EMPTY_PREPARED, folderModule, type PracticeModule } from '../../shared/prepared';
 import { parseCanvasImage } from '../../shared/canvas-inbox';
@@ -23,24 +22,19 @@ import {
 } from '../../shared/ipc-contract';
 import { prepareBankItems } from '../gateway/bank';
 import { GatewayClient, GatewayError, normalizeGatewayUrl } from '../gateway/client';
-import { ARCHIVE_IMAGE, ARCHIVE_LESSON_ID, ExerciseArchiveSync } from '../gateway/exercise-archive';
+import { ARCHIVE_IMAGE, ARCHIVE_LESSON_ID } from '../gateway/exercise-archive';
 import { GatewaySettingsStore } from '../gateway/settings';
 import { handleTrusted } from '../ipc';
-import { CloudClassroomClient } from '../hub/cloud-client';
-import { MAX_PROJECTION_BYTES } from '../hub/cloud-screen';
 import { FileStore, imageDimensions, sniffImage } from '../hub/store/file-store';
 import type { DynamicAppResource } from '../app-protocol';
-import { EventLog } from '../hub/store/event-log';
-import { planRosterAddition } from '../../shared/roster-input';
-import { HubService, type OnlineJudge } from '../hub/service';
-import { StudentWork } from '../hub/student-work';
 import { toItemDraft } from '../hub/item-draft';
 import { ProtocolValidator } from '../hub/protocol-validator';
 import type { SecretBox } from '../hub/store/secure-file';
-import { buildBoardView, buildReport } from '../hub/view-model';
+import { LocalPreviewBackend, type ClassroomBackend } from '../realtime/v2-adapter';
 import type { BoardWindows } from './windows';
 
 const VIEW_PUSH_MS = 100;
+const MAX_PROJECTION_BYTES = 192 * 1024;
 
 function macCaptureHelper(): string {
   return app.isPackaged
@@ -81,27 +75,20 @@ export interface ControllerOptions {
   readonly box: SecretBox;
   readonly windows: BoardWindows;
   readonly selfCheck: boolean;
-  readonly onlineJudge?: OnlineJudge;
-  readonly cloud?: CloudClassroomClient;
-  readonly port?: number;
-  readonly host?: string;
-  readonly addresses?: readonly string[];
+  readonly classroom?: ClassroomBackend;
 }
 
 export class BoardController {
   readonly files: FileStore;
-  private readonly hub: HubService | undefined;
+  private readonly classroom: ClassroomBackend;
   private readonly options: ControllerOptions;
   private readonly timer: SystemTimer;
-  private readonly prepared: PreparedStore | undefined;
+  private readonly prepared: PreparedStore;
   private readonly gatewayStore: GatewaySettingsStore;
-  private readonly archive: ExerciseArchiveSync | undefined;
-  private cloudTimer: NodeJS.Timeout | undefined;
-  private cloudUnsubscribe: (() => void) | undefined;
+  private classroomUnsubscribe: (() => void) | undefined;
   private readonly canvasInbox = new CanvasInbox();
   private readonly projection: ScreenProjection;
   private projectionError: string | null = null;
-  private resumable: boolean;
   private lastCapture: BoardView['lastCapture'] = null;
   private captureFrame: {
     readonly at: number;
@@ -113,7 +100,6 @@ export class BoardController {
   private readonly macCaptureDaemon: MacCaptureDaemon | undefined;
   private practiceLibraryRevision = 0;
   private practiceReviewTarget?: PracticeModule;
-  private readonly cloudFolderMeta = new Map<string, { readonly module?: PracticeModule; readonly subject?: string }>();
   private captureKind: import('@aiclass/classroom-protocol').ItemKind = 'choice';
   private captureOptionCount = 4;
   private capturing = false;
@@ -122,45 +108,33 @@ export class BoardController {
   private captureAbort: AbortController | undefined;
   private readonly preparedValidator = new ProtocolValidator();
   private captureSelected: ((result: CaptureResult | null) => void) | undefined;
-  private discoveryTimer: NodeJS.Timeout | undefined;
-  private discoveryBusy = false;
   private viewTimer: NodeJS.Timeout | undefined;
   private closing = false;
   private readonly commandsInFlight = new Set<Promise<CommandResult>>();
-  private readonly studentWork = new StudentWork();
 
   private constructor(
-    hub: HubService | undefined,
+    classroom: ClassroomBackend,
     options: ControllerOptions,
     timer: SystemTimer,
-    prepared: PreparedStore | undefined,
+    prepared: PreparedStore,
     gatewayStore: GatewaySettingsStore,
   ) {
-    this.hub = hub;
+    this.classroom = classroom;
     this.options = options;
     this.timer = timer;
     this.prepared = prepared;
     this.gatewayStore = gatewayStore;
-    this.files = hub?.files ?? new FileStore(options.dataDir);
+    this.files = new FileStore(options.dataDir);
     if (process.platform === 'darwin') this.macCaptureDaemon = new MacCaptureDaemon(macCaptureHelper());
-    if (hub)
-      this.archive = new ExerciseArchiveSync(options.dataDir, options.box, this.files, () => gatewayStore.settings);
-    this.resumable = hub !== undefined && EventLog.unfinished(options.dataDir).length > 0;
     this.projection = new ScreenProjection({
       lesson: () => {
-        const lesson = options.cloud?.view().lesson ?? hub?.lesson;
+        const lesson = this.classroom.view().lesson;
         return lesson?.ended === false ? lesson.lessonId : undefined;
       },
       capture: (displayId) => this.captureScreen(displayId),
-      publish: async (frame, lessonId, signal) =>
-        result(
-          options.cloud
-            ? await options.cloud.publishScreen(frame, lessonId, signal)
-            : hub!.setScene(frame.bytes, true, frame),
-        ),
+      publish: async (frame) => result(await this.classroom.publishScreen(frame)),
       failed: (message) => {
-        if (hub?.lesson?.ended === false) hub.clearScene();
-        void options.cloud?.stopScreen();
+        this.classroom.stopScreen();
         this.projectionError = message;
         this.scheduleView();
         console.error('[screen projection]', message);
@@ -169,34 +143,16 @@ export class BoardController {
   }
 
   static async create(options: ControllerOptions): Promise<BoardController> {
-    const holder: { controller?: BoardController } = {};
-    const [timer, prepared, gatewayStore, hub] = await Promise.all([
+    const [timer, prepared, gatewayStore] = await Promise.all([
       SystemTimer.open(options.dataDir, options.box),
-      options.cloud ? Promise.resolve(undefined) : PreparedStore.open(options.dataDir, options.box),
-      GatewaySettingsStore.open(options.dataDir, options.box, options.cloud !== undefined),
-      options.cloud
-        ? Promise.resolve(undefined)
-        : HubService.start({
-            paths: { root: options.dataDir },
-            box: options.box,
-            validator: new ProtocolValidator(),
-            selfCheck: options.selfCheck,
-            ...(options.port === undefined ? {} : { port: options.port }),
-            ...(options.host === undefined ? {} : { host: options.host }),
-            ...(options.addresses === undefined ? {} : { addresses: () => [...options.addresses!] }),
-            ...(options.onlineJudge === undefined ? {} : { onlineJudge: options.onlineJudge }),
-            onChange: () => holder.controller?.hubChanged(),
-            onViewFrame: (ref, body) => holder.controller?.pushStudentWork(ref, body),
-          }),
+      PreparedStore.open(options.dataDir, options.box),
+      GatewaySettingsStore.open(options.dataDir, options.box, options.classroom !== undefined),
     ]);
-    const controller = new BoardController(hub, options, timer, prepared, gatewayStore);
-    holder.controller = controller;
-    try {
-      if (hub) await controller.enterDefaultLesson(hub);
-    } catch (error) {
-      await controller.close();
-      throw error;
+    const classroom = options.classroom ?? new LocalPreviewBackend();
+    if (!options.classroom) {
+      await classroom.execute({ c: 'lesson.start', title: '课堂' }, new FileStore(options.dataDir));
     }
+    const controller = new BoardController(classroom, options, timer, prepared, gatewayStore);
     options.windows.onChange((immediate) => {
       if (controller.lastCapture && !options.windows.selectingScreen) controller.cancelCapture();
       if (immediate) controller.publishView();
@@ -204,60 +160,27 @@ export class BoardController {
     });
     if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') === 'granted')
       void controller.macCaptureDaemon?.warm();
-    if (options.cloud) {
-      const cloud = options.cloud;
-      controller.cloudUnsubscribe = cloud.subscribe(() => {
-        if (!controller.closing) void cloud.refresh().then(() => controller.publishView());
-      });
-      void controller.pollCloud(cloud);
-    } else {
-      controller.discoveryTimer = setInterval(() => void controller.refreshClass(), 15_000);
-      controller.discoveryTimer.unref();
-    }
-    return holder.controller;
+    controller.classroomUnsubscribe = classroom.subscribe(() => {
+      if (!controller.closing) controller.publishView();
+    });
+    void classroom.refresh().then(() => {
+      if (!controller.closing) controller.publishView();
+    });
+    return controller;
   }
 
   syncAfterWake(): void {
     if (this.closing) return;
     this.publishView();
-    if (this.options.cloud) void this.options.cloud.refresh().then(() => this.publishView());
-  }
-
-  private async pollCloud(cloud: CloudClassroomClient): Promise<void> {
-    await cloud.refresh();
-    if (this.closing) return;
-    this.publishView();
-    const intervalMs = cloud.streaming ? 15_000 : 1_500;
-    this.cloudTimer = setTimeout(() => void this.pollCloud(cloud), intervalMs);
-    this.cloudTimer.unref();
+    void this.classroom.refresh().then(() => this.publishView());
   }
 
   view(senderId?: number): BoardView {
     const settings = this.gatewayStore.settings;
     const gateway = settings === undefined ? null : { url: settings.url };
-    const cloud = this.options.cloud;
-    const local = this.prepared;
     const captureFolder = this.options.windows.kindFor(senderId) === 'capture' && this.lastCapture?.folderId;
-    const base = cloud?.view() ?? buildBoardView(this.hub!, Date.now(), this.resumable);
-    const prepared = captureFolder
-      ? (cloud?.preparedForCapture() ?? local?.folder(captureFolder))
-      : (base.prepared ?? local?.state);
-    const preparation = local
-      ? local.index
-      : base.preparation && this.cloudFolderMeta.size > 0
-        ? {
-            ...base.preparation,
-            folders: base.preparation.folders.map((item) => {
-              const meta = this.cloudFolderMeta.get(item.id);
-              if (!meta) return item;
-              return {
-                ...item,
-                ...(item.module === undefined && meta.module !== undefined ? { module: meta.module } : {}),
-                ...(item.subject === undefined && meta.subject !== undefined ? { subject: meta.subject } : {}),
-              };
-            }),
-          }
-        : base.preparation;
+    const base = this.classroom.view();
+    const prepared = captureFolder ? this.prepared.folder(captureFolder) : this.prepared.state;
     return {
       ...base,
       gateway,
@@ -265,8 +188,8 @@ export class BoardController {
       window: this.options.windows.state(senderId),
       projection: { displayId: this.projection.displayId ?? null, error: this.projectionError },
       timer: this.timer.state,
-      ...(captureFolder ? { prepared: prepared ?? EMPTY_PREPARED } : prepared ? { prepared } : {}),
-      ...(preparation ? { preparation } : {}),
+      ...(captureFolder ? { prepared: prepared ?? EMPTY_PREPARED } : { prepared }),
+      preparation: this.prepared.index,
       practiceLibraryRevision: this.practiceLibraryRevision,
       ...(this.practiceReviewTarget ? { practiceReviewTarget: this.practiceReviewTarget } : {}),
     };
@@ -275,8 +198,8 @@ export class BoardController {
   async resolveResource(pathname: string): Promise<DynamicAppResource | undefined> {
     if (pathname.startsWith('/capture-frame/')) {
       const at = Number(pathname.slice('/capture-frame/'.length));
-      if (!this.captureFrame || this.captureFrame.at !== at) return undefined;
-      return { bytes: this.captureFrame.bytes, mime: this.captureFrame.mime, immutable: false };
+      if (!Number.isSafeInteger(at) || this.captureFrame?.at !== at) return undefined;
+      return { bytes: this.captureFrame.bytes, mime: this.captureFrame.mime, immutable: true };
     }
     if (pathname.startsWith('/archive/')) {
       const name = ARCHIVE_IMAGE.exec(pathname.slice('/archive'.length))?.[1];
@@ -293,16 +216,11 @@ export class BoardController {
       }
     }
     if (pathname.startsWith('/files/')) {
-      const file = (await this.files.getAsync(pathname)) ?? (await this.options.cloud?.figure(pathname));
+      const file = await this.files.getAsync(pathname);
       if (!file || file.bytes.length > 32 * 1024 * 1024) return undefined;
       return { bytes: file.bytes, mime: file.mime, immutable: true };
     }
     return undefined;
-  }
-
-  private hubChanged(): void {
-    if (this.hub) this.archive?.observe(this.hub.lesson, this.hub.classStore.roster);
-    this.scheduleView();
   }
 
   register(ipcMain: Pick<IpcMain, 'handle'>, allowedOrigins: readonly string[]): void {
@@ -342,10 +260,14 @@ export class BoardController {
         if (bytes.length > 32 * 1024 * 1024) throw new Error('图片无法读取');
         return `data:${mime};base64,${bytes.toString('base64')}`;
       }
-      const file =
-        typeof url === 'string'
-          ? ((await this.files.getAsync(url)) ?? (await this.options.cloud?.figure(url)))
-          : undefined;
+      if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
+        const res = await fetch(url);
+        const mime = res.headers.get('Content-Type') ?? 'image/png';
+        const bytes = Buffer.from(await res.arrayBuffer());
+        if (!res.ok || bytes.length > 32 * 1024 * 1024) throw new Error('图片无法读取');
+        return `data:${mime};base64,${bytes.toString('base64')}`;
+      }
+      const file = typeof url === 'string' ? await this.files.getAsync(url) : undefined;
       if (!file || file.bytes.length > 32 * 1024 * 1024) throw new Error('图片无法读取');
       return `data:${file.mime};base64,${file.bytes.toString('base64')}`;
     });
@@ -448,9 +370,7 @@ export class BoardController {
         }
       }
     });
-    handleTrusted(ipcMain, IPC.report, allowedOrigins, () =>
-      this.hub ? buildReport(this.hub) : this.options.cloud!.report(),
-    );
+    handleTrusted(ipcMain, IPC.report, allowedOrigins, () => this.classroom.report());
     handleTrusted(ipcMain, IPC.archiveIndex, allowedOrigins, ([offset]) => {
       if (typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) throw new Error('无效的历史页码');
       return this.gatewayClient().archiveIndex(offset);
@@ -498,10 +418,6 @@ export class BoardController {
   }
 
   private async run(command: BoardCommand, senderId?: number): Promise<CommandResult> {
-    const {
-      hub,
-      options: { cloud },
-    } = this;
     switch (command.c) {
       case 'prepared.review': {
         const view = this.view(senderId);
@@ -518,40 +434,21 @@ export class BoardController {
       case 'prepared.rename':
       case 'prepared.delete': {
         try {
-          if (cloud) {
-            const applied = await this.runCloud(cloud, command);
-            if (!applied.ok) return applied;
-            if (command.c === 'prepared.create' && (command.module !== undefined || command.subject !== undefined)) {
-              const createdId = cloud.view().preparation?.activeId;
-              if (createdId) {
-                this.cloudFolderMeta.set(createdId, {
-                  ...(command.module === undefined ? {} : { module: command.module }),
-                  ...(command.subject === undefined ? {} : { subject: command.subject }),
-                });
-              }
-            }
-            if (command.c === 'prepared.delete') this.cloudFolderMeta.delete(command.folderId);
-          }
-          const local = this.prepared;
           if (command.c === 'prepared.create')
-            await local?.create(command.name, {
+            await this.prepared.create(command.name, {
               ...(command.module === undefined ? {} : { module: command.module }),
               ...(command.subject === undefined ? {} : { subject: command.subject }),
             });
           if (command.c === 'prepared.select') {
             const capture = this.options.windows.kindFor(senderId) === 'capture' ? this.lastCapture : null;
-            await local?.select(command.folderId);
+            await this.prepared.select(command.folderId);
             if (capture && this.lastCapture === capture) {
-              this.lastCapture = {
-                ...this.lastCapture,
-                folderId: command.folderId,
-              };
-              cloud?.captureFolder(command.folderId);
+              this.lastCapture = { ...this.lastCapture, folderId: command.folderId };
             }
           }
-          if (command.c === 'prepared.rename') await local?.rename(command.folderId, command.name);
+          if (command.c === 'prepared.rename') await this.prepared.rename(command.folderId, command.name);
           if (command.c === 'prepared.delete') {
-            await local?.delete(command.folderId);
+            await this.prepared.delete(command.folderId);
             if (this.lastCapture?.folderId === command.folderId) this.cancelCapture();
           }
           this.publishView();
@@ -564,10 +461,7 @@ export class BoardController {
         const fromCapture = this.options.windows.kindFor(senderId) === 'capture';
         if (
           command.at !== undefined &&
-          (!fromCapture ||
-            this.lastCapture?.at !== command.at ||
-            this.lastCapture.purpose !== 'quick' ||
-            (cloud && this.lastCapture.folderId !== command.folderId))
+          (!fromCapture || this.lastCapture?.at !== command.at || this.lastCapture.purpose !== 'quick')
         )
           return { ok: false, error: '备题窗口已更新，请重新打开' };
         const figureUrls = new Set<string>();
@@ -579,23 +473,18 @@ export class BoardController {
             this.preparedValidator.checkDefinition('AnswerKey', input.key) !== undefined
           )
             return { ok: false, error: '题目或答案格式有误' };
-          if (!cloud) for (const url of input.figureUrls) figureUrls.add(url);
+          for (const url of input.figureUrls) {
+            if (!url.startsWith('http://') && !url.startsWith('https://')) figureUrls.add(url);
+          }
         }
-        if (!cloud && figureUrls.size > 0) {
+        if (figureUrls.size > 0) {
           const checks = await Promise.all([...figureUrls].map((url) => this.files.hasAsync(url)));
           if (checks.some((exists) => !exists)) return { ok: false, error: '备题图片已丢失，请重新截题' };
         }
         if (command.at !== undefined && this.lastCapture?.at !== command.at)
           return { ok: false, error: '备题窗口已更新，请重新打开' };
         try {
-          if (cloud) {
-            if (command.at !== undefined && !cloud.preparedForCapture())
-              return { ok: false, error: '题组已更新，请重新选择' };
-            const saved = await this.runCloud(cloud, command);
-            if (!saved.ok) return saved;
-          } else {
-            await this.prepared!.save(command.value, command.folderId ?? this.lastCapture?.folderId, command.revision);
-          }
+          await this.prepared.save(command.value, command.folderId ?? this.lastCapture?.folderId, command.revision);
         } catch (error) {
           return { ok: false, error: error instanceof Error ? error.message : '备课未能保存，请重试' };
         }
@@ -616,42 +505,36 @@ export class BoardController {
         return { ok: true };
       }
       case 'prepared.publish': {
-        if (cloud) {
-          const sent = await this.runCloud(cloud, command);
-          if (sent.ok) {
-            const cView = this.view(senderId);
-            const active = cView.preparation?.folders.find(
-              (f) => f.id === (command.folderId ?? cView.preparation?.activeId),
-            );
-            this.options.windows.open(folderModule(active));
-          }
-          return sent;
-        }
-        let prepared: ReturnType<PreparedStore['folder']>;
+        let folder: ReturnType<PreparedStore['folder']>;
         try {
-          prepared = this.prepared!.folder(command.folderId);
+          folder = this.prepared.folder(command.folderId);
         } catch (error) {
           return { ok: false, error: error instanceof Error ? error.message : '备课文件夹无法读取' };
         }
         const drafts =
           command.problemIds === undefined
-            ? prepared.drafts
-            : prepared.drafts.filter((draft) => command.problemIds!.includes(draft.problemId));
+            ? folder.drafts
+            : folder.drafts.filter((draft) => command.problemIds!.includes(draft.problemId));
         if (!drafts.length) return { ok: false, error: '请先添加题目' };
-        if (hub && (!hub.lesson || hub.lesson.ended)) {
+        const liveLesson = this.classroom.view().lesson;
+        if (!liveLesson || liveLesson.ended) {
           if (!command.startLesson) return { ok: false, error: '当前不在课堂，请先上课再开始练习' };
-          await this.enterDefaultLesson(hub);
+          const started = await this.classroom.execute({ c: 'lesson.start', title: folder.name }, this.files);
+          if (!started.ok) return result(started);
         }
-        const open: BoardCommand = {
-          c: 'items.open',
-          drafts,
-          exerciseTitle: prepared.name,
-          allowChange: prepared.allowChange,
-          timerSeconds: prepared.timerSeconds,
-        };
-        const sent = await this.runLocalClassroom(hub!, open);
-        if (sent.ok) this.options.windows.open(folderModule(prepared));
-        return sent;
+        const sent = await this.classroom.execute(
+          {
+            c: 'items.open',
+            drafts,
+            exerciseTitle: folder.name,
+            allowChange: folder.allowChange,
+            timerSeconds: folder.timerSeconds,
+          },
+          this.files,
+        );
+        if (sent.ok) this.options.windows.open(folderModule(folder));
+        this.publishView();
+        return result(sent);
       }
       case 'capture.pause': {
         if (this.options.windows.kindFor(senderId) !== 'capture' || this.lastCapture?.at !== command.at)
@@ -688,7 +571,7 @@ export class BoardController {
         this.cancelCapture();
         return { ok: true };
       case 'join.copyLink': {
-        const link = cloud?.view().lesson?.joinLink ?? hub?.joinLink();
+        const link = this.classroom.view().lesson?.joinLink;
         if (!link) return { ok: false, error: '还没上课' };
         await clipboard.writeText(link);
         return { ok: true };
@@ -699,15 +582,17 @@ export class BoardController {
         if (command.c === 'timer.set') await this.timer.set(command.seconds, command.label);
         else if (command.c === 'timer.pause') await this.timer.pause();
         else await this.timer.resume();
-        if (hub?.lesson?.ended === false) this.syncTimerToLesson(hub);
-        if (cloud?.view().lesson?.ended === false) {
+        if (this.classroom.view().lesson?.ended === false) {
           const remaining = command.c === 'timer.pause' ? null : this.timer.remaining();
-          const synced = await this.runCloud(cloud, {
-            c: 'timer.set',
-            seconds: remaining !== null && remaining > 0 ? Math.ceil(remaining / 1000) : null,
-            label: this.timer.state.label,
-          });
-          if (!synced.ok) return synced;
+          const synced = await this.classroom.execute(
+            {
+              c: 'timer.set',
+              seconds: remaining !== null && remaining > 0 ? Math.ceil(remaining / 1000) : null,
+              label: this.timer.state.label,
+            },
+            this.files,
+          );
+          if (!synced.ok) return result(synced);
         }
         this.publishView();
         return { ok: true };
@@ -716,12 +601,10 @@ export class BoardController {
         const url = normalizeGatewayUrl(command.url);
         if (url === undefined) return { ok: false, error: '网关地址不对（要 http:// 或 https:// 开头）' };
         await this.gatewayStore.write({ url, token: command.token.trim() });
-        this.archive?.sync();
         this.scheduleView();
         return { ok: true };
       }
       case 'app.quit':
-        if (hub?.lesson?.ended === false) return { ok: false, error: '先下课再退出' };
         this.options.windows.prepareToQuit();
         setImmediate(() => app.quit());
         return { ok: true };
@@ -730,17 +613,15 @@ export class BoardController {
           return { ok: false, error: '请从系统控制条启动投屏' };
         this.projectionError = null;
         const applied = await this.projection.start(this.options.windows.displayFor(senderId).id);
-        if (cloud) await cloud.refresh();
         this.publishView();
         return applied;
       }
       case 'scene.clear': {
         this.projection.stop();
         this.projectionError = null;
-        const applied = cloud ? await cloud.stopScreen(true) : hub!.clearScene();
-        if (cloud) await cloud.refresh();
+        this.classroom.stopScreen();
         this.publishView();
-        return result(applied);
+        return { ok: true };
       }
       case 'window.toggle':
         this.options.windows.toggle(command.kind);
@@ -784,183 +665,19 @@ export class BoardController {
       case 'window.mode':
         this.options.windows.setMode(command.mode, senderId);
         return { ok: true };
-      default:
-        return cloud ? this.runCloud(cloud, command) : this.runLocalClassroom(hub!, command);
-    }
-  }
-
-  private async runCloud(cloud: CloudClassroomClient, command: BoardCommand): Promise<CommandResult> {
-    switch (command.c) {
       case 'view.start':
-        return result(await cloud.startWork(command.ref, (frame) => this.sendStudentWork(frame)));
+        return result(await this.classroom.startWork(command.ref, (frame) => this.sendStudentWork(frame)));
       case 'view.stop':
-        return cloud.stopWork();
+        return result(await this.classroom.stopWork());
       case 'lesson.start':
       case 'lesson.end':
         this.cancelCapture();
-        break;
-      case 'roster.set':
-      case 'prepared.create':
-      case 'prepared.select':
-      case 'prepared.rename':
-      case 'prepared.delete':
-      case 'prepared.save':
-      case 'prepared.publish':
-      case 'join.confirm':
-      case 'items.open':
-      case 'items.close':
-      case 'item.reveal':
-      case 'item.correct':
-      case 'item.void':
-      case 'focus.set':
-      case 'timer.set':
-      case 'pick':
-      case 'buzz.open':
-      case 'buzz.cancel':
-      case 'share.start':
-      case 'share.stop':
-      case 'practice.suggest':
-        break;
-      default:
-        return { ok: false, error: '云课堂暂不支持此操作' };
-    }
-    const applied = await cloud.execute(command, this.files);
-    this.publishView();
-    return result(applied);
-  }
-
-  private async runLocalClassroom(hub: HubService, command: BoardCommand): Promise<CommandResult> {
-    switch (command.c) {
-      case 'class.select': {
-        try {
-          const found = (await this.gatewayClient().classes()).find(
-            (group) =>
-              group.school === command.school && group.grade === command.grade && group.className === command.className,
-          );
-          if (found === undefined) return { ok: false, error: '这个班暂时没有在线学生' };
-          await hub.setRoster(() => {
-            const lesson = hub.lesson;
-            if (lesson !== undefined && !lesson.ended && (lesson.students.size > 0 || lesson.items.size > 0))
-              throw new Error('当前课堂已有学生或练习，下课后再切换班级');
-            return {
-              school: found.school,
-              grade: found.grade,
-              className: found.className,
-              students: found.students,
-            };
-          });
-          return { ok: true };
-        } catch (error) {
-          return { ok: false, error: error instanceof Error ? error.message : '发现班级失败' };
-        }
+        return result(await this.classroom.execute(command, this.files));
+      default: {
+        const applied = await this.classroom.execute(command, this.files);
+        this.publishView();
+        return result(applied);
       }
-      case 'roster.set': {
-        try {
-          await hub.setRoster((roster) => {
-            const addition = planRosterAddition(command.text, roster.students);
-            if ('error' in addition) throw new Error(addition.error);
-            if (addition.students.length === 0) return undefined;
-            return {
-              ...roster,
-              className: command.className ?? roster.className,
-              students: [...roster.students, ...addition.students].sort((a, b) => Number(a.seat) - Number(b.seat)),
-            };
-          });
-        } catch (error) {
-          return { ok: false, error: (error as Error).message };
-        }
-        return { ok: true };
-      }
-      case 'lesson.start': {
-        const started = result(hub.startLesson(command.title));
-        if (started.ok) {
-          this.resumable = false;
-          this.syncTimerToLesson(hub);
-          this.cancelCapture();
-          this.canvasInbox.sync(hub.lesson!.lessonId);
-          void this.refreshClass();
-        }
-        return started;
-      }
-      case 'lesson.resume': {
-        if (hub.lesson !== undefined && !hub.lesson.ended) return result({ ok: false, error: 'lesson_running' });
-        if (!hub.resumeUnfinished()) return { ok: false, error: '没有可以接着上的课' };
-        if (!this.timer.hasSaved && hub.lesson?.timer)
-          await this.timer.adopt({ endsAt: hub.lesson.timer.endsAt, label: hub.lesson.timer.label ?? null });
-        this.syncTimerToLesson(hub);
-        this.resumable = false;
-        return { ok: true };
-      }
-      case 'lesson.end': {
-        this.cancelCapture();
-        this.projection.stop();
-        this.projectionError = null;
-        const link = hub.joinLink();
-        const lesson = hub.lesson;
-        const roster = hub.classStore.roster;
-        const ended = result(hub.endLesson());
-        if (
-          ended.ok &&
-          link !== undefined &&
-          lesson !== undefined &&
-          roster.school !== undefined &&
-          roster.grade !== undefined
-        ) {
-          try {
-            void this.gatewayClient()
-              .publishRoom({
-                roomId: lesson.lessonId,
-                school: roster.school,
-                grade: roster.grade,
-                className: roster.className,
-                link,
-                active: false,
-              })
-              .catch((error: unknown) => console.warn('[classroom discovery]', error));
-          } catch {
-            // Classroom discovery is optional when the gateway is unavailable.
-          }
-        }
-        return ended;
-      }
-      case 'join.confirm':
-        return result(await hub.confirmJoin(command.pendingId, command.accept));
-      case 'items.open':
-        return result(
-          hub.openItems(command.drafts.map(toItemDraft), {
-            ...(command.exerciseTitle === undefined ? {} : { exerciseTitle: command.exerciseTitle }),
-            allowChange: command.allowChange,
-            ...(command.timerSeconds === null ? {} : { timerMs: command.timerSeconds * 1000 }),
-          }),
-        );
-      case 'items.close':
-        return result(hub.closeItems());
-      case 'item.reveal':
-        return result(await hub.reveal(command.itemId, command.countLate));
-      case 'item.correct':
-        return result(await hub.correct(command.itemId, command.key));
-      case 'item.void':
-        return result(hub.voidItem(command.itemId, command.reason));
-      case 'focus.set':
-        return result(hub.setFocus(command.mode, command.message ?? undefined));
-      case 'pick':
-        return result(hub.pickRandom(command.fromHands));
-      case 'buzz.open':
-        return result(hub.openBuzz(command.excludeWinners));
-      case 'buzz.cancel':
-        return result(hub.cancelBuzz());
-      case 'view.start':
-        return result(hub.startView(command.ref));
-      case 'view.stop':
-        return result(hub.stopView());
-      case 'share.start':
-        return result(hub.startShare(command.refs, command.anonymous));
-      case 'share.stop':
-        return result(hub.stopShare());
-      case 'practice.suggest':
-        return result(hub.suggestPractice(command.kp));
-      default:
-        return { ok: false, error: '课堂不支持此操作' };
     }
   }
 
@@ -971,7 +688,7 @@ export class BoardController {
       const client = this.gatewayClient();
       switch (query.q) {
         case 'classes':
-          return { ok: true, q: 'classes', classes: await client.classes() };
+          return { ok: true, q: 'classes', classes: [] };
         case 'kps':
           return { ok: true, q: 'kps', kps: await client.kps() };
         case 'list': {
@@ -1010,14 +727,13 @@ export class BoardController {
     const display = screen.getAllDisplays().find((item) => item.id === displayId);
     if (display === undefined) throw new Error('来源显示器已断开');
     const ratio = display.size.width / display.size.height;
-    const width = this.options.cloud ? Math.min(1600, Math.max(1, Math.round(1600 * ratio))) : 1600;
+    const width = Math.min(1600, Math.max(1, Math.round(1600 * ratio)));
     const sources = await desktopCapturer.getSources({
       types: ['screen'],
       thumbnailSize: { width, height: Math.max(1, Math.round(width / ratio)) },
     });
     const image = sources.find((source) => source.display_id === String(displayId))?.thumbnail;
     if (image === undefined || image.isEmpty()) throw new Error('无法读取当前屏幕，请检查屏幕录制权限');
-    if (!this.options.cloud) return { bytes: image.toPNG(), ...image.getSize() };
     const jpeg = image.toJPEG(80);
     if (jpeg.length <= MAX_PROJECTION_BYTES) return { bytes: jpeg, ...image.getSize() };
     const size = image.getSize();
@@ -1078,21 +794,11 @@ export class BoardController {
     abort?.abort();
     this.lastCapture = null;
     this.captureFrame = null;
-    this.options.cloud?.captureFolder(undefined);
     this.captureDisplayId = undefined;
     this.captureSelected?.(null);
     this.captureSelected = undefined;
     this.options.windows.finishCapture();
     this.publishView();
-  }
-  private async enterDefaultLesson(hub: HubService): Promise<void> {
-    if (hub.lesson && !hub.lesson.ended) return;
-    if (!hub.resumeUnfinished()) hub.startLesson();
-    if (!this.timer.hasSaved && hub.lesson?.timer)
-      await this.timer.adopt({ endsAt: hub.lesson.timer.endsAt, label: hub.lesson.timer.label ?? null });
-    this.resumable = false;
-    this.syncTimerToLesson(hub);
-    this.canvasInbox.sync(hub.lesson!.lessonId);
   }
 
   private async capture(
@@ -1105,8 +811,8 @@ export class BoardController {
     const senderKind = this.options.windows.kindFor(senderId);
     const captureModule: PracticeModule | undefined =
       senderKind === 'quiz' || senderKind === 'interactive' ? senderKind : undefined;
-    if (quick && this.prepared && captureModule && !context?.preferDaily) {
-      const active = this.prepared.index.folders.find((f) => f.id === this.prepared!.index.activeId);
+    if (quick && captureModule && !context?.preferDaily) {
+      const active = this.prepared.index.folders.find((f) => f.id === this.prepared.index.activeId);
       if (folderModule(active) !== captureModule) {
         const existing = this.prepared.index.folders.find((item) => folderModule(item) === captureModule);
         if (existing) {
@@ -1116,8 +822,7 @@ export class BoardController {
       }
     }
     const folderId = context?.preferDaily ? undefined : this.view(senderId).preparation?.activeId;
-    if (quick && !context?.preferDaily && folderId === undefined)
-      return { ok: false, error: '等待云端题组加载后再截题' };
+    if (quick && !context?.preferDaily && folderId === undefined) return { ok: false, error: '等待题组加载后再截题' };
     try {
       assertCapturePlatform(process.platform, process.getSystemVersion());
       if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') !== 'granted') {
@@ -1165,7 +870,6 @@ export class BoardController {
       defaultKind: this.captureKind,
       defaultOptionCount: this.captureOptionCount,
     };
-    this.options.cloud?.captureFolder(folderId);
     try {
       if (process.platform === 'darwin') {
         this.startFrameCapture(display, sessionAt);
@@ -1190,76 +894,13 @@ export class BoardController {
     return new GatewayClient(settings);
   }
 
-  private async refreshClass(): Promise<void> {
-    const hub = this.hub;
-    if (!hub || this.closing || this.discoveryBusy) return;
-    const roster = hub.classStore.roster;
-    const lesson = hub.lesson;
-    if (roster.school === undefined || roster.grade === undefined) return;
-    this.discoveryBusy = true;
-    try {
-      const client = this.gatewayClient();
-      const groups = await client.classes();
-      if (this.closing) return;
-      const found = groups.find(
-        (group) =>
-          group.school === roster.school && group.grade === roster.grade && group.className === roster.className,
-      );
-      if (found !== undefined) {
-        await hub.setRoster((current) => {
-          if (
-            current.school !== roster.school ||
-            current.grade !== roster.grade ||
-            current.className !== roster.className
-          )
-            return undefined;
-          const members = new Map(current.students.map((student) => [student.seat, student]));
-          for (const student of found.students) {
-            const bound = hub.classStore.bindingBySeat(student.seat);
-            if (bound === undefined || bound.installId === student.deviceId) members.set(student.seat, student);
-          }
-          return { ...current, students: [...members.values()].sort((a, b) => Number(a.seat) - Number(b.seat)) };
-        });
-      }
-      const current = hub.classStore.roster;
-      if (
-        !this.closing &&
-        lesson !== undefined &&
-        hub.lesson === lesson &&
-        current.school === roster.school &&
-        current.grade === roster.grade &&
-        current.className === roster.className
-      ) {
-        const link = hub.joinLink();
-        if (link !== undefined)
-          await client.publishRoom({
-            roomId: lesson.lessonId,
-            school: roster.school,
-            grade: roster.grade,
-            className: roster.className,
-            link,
-            active: !lesson.ended,
-          });
-      }
-    } catch {
-      // The next discovery poll retries without interrupting the local lesson.
-    } finally {
-      this.discoveryBusy = false;
-    }
-  }
-
-  private syncTimerToLesson(hub: HubService): void {
-    const remaining = this.timer.remaining();
-    hub.setTimer(remaining !== null && remaining > 0 ? remaining : null, this.timer.state.label ?? undefined);
-  }
-
   private scheduleView(): void {
     if (this.closing || this.viewTimer !== undefined) return;
     this.viewTimer = setTimeout(() => this.publishView(), VIEW_PUSH_MS);
   }
 
   private lessonScope(): string {
-    return this.hub?.lesson?.lessonId ?? this.options.cloud?.view().lesson?.lessonId ?? 'scratch';
+    return this.classroom.view().lesson?.lessonId ?? 'scratch';
   }
 
   private publishView(): void {
@@ -1270,19 +911,13 @@ export class BoardController {
     const view = this.view();
     if (view.lesson === null || view.lesson.ended) {
       this.projection.stop();
-      void this.options.cloud?.stopScreen();
+      this.classroom.stopScreen();
     }
     for (const window of this.options.windows.activeWindows())
       window.webContents.send(IPC_EVENTS.view, {
         ...view,
         window: this.options.windows.state(window.webContents.id),
       });
-  }
-
-  private pushStudentWork(ref: string, body: ViewFrameBody): void {
-    const hub = this.hub;
-    const frame = hub && this.studentWork.update(hub, ref, body);
-    if (frame) this.sendStudentWork(frame);
   }
 
   private sendStudentWork(frame: StudentWorkFrame | null): void {
@@ -1296,14 +931,12 @@ export class BoardController {
     this.captureAbort?.abort();
     this.macCaptureDaemon?.dispose();
     this.projection.stop();
-    if (this.discoveryTimer !== undefined) clearInterval(this.discoveryTimer);
     if (this.viewTimer !== undefined) clearTimeout(this.viewTimer);
     await Promise.allSettled(this.commandsInFlight);
     await this.files.flush();
-    clearTimeout(this.cloudTimer);
-    this.cloudUnsubscribe?.();
-    await Promise.all([this.options.cloud?.stopWork(), this.options.cloud?.stopScreen()]);
-    await this.hub?.close();
-    await this.archive?.close();
+    this.classroomUnsubscribe?.();
+    await this.classroom.stopWork();
+    this.classroom.stopScreen();
+    this.classroom.close();
   }
 }

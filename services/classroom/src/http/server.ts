@@ -361,6 +361,43 @@ export async function startClassroomServer(
       const room = await repo.findLiveRoomByCode(code);
       if (!room) return json(response, 404, { error: 'code_not_found' });
       const cls = await repo.getClassById(room.classId);
+
+      let guestToken: string | undefined;
+      const existingClaims = authenticate(request);
+      if (!existingClaims) {
+        const rawInstall = String(body['installId'] ?? '').trim();
+        const seat = String(body['seat'] ?? '').trim().slice(0, 12);
+        const rawName = String(body['displayName'] ?? '').trim().slice(0, 32);
+        if (/^[A-Za-z0-9_-]{8,64}$/.test(rawInstall)) {
+          const uname = `pad_${hashOpaqueToken(rawInstall).slice(0, 16)}`;
+          let guest = await repo.findUserByUsername(uname);
+          if (!guest) {
+            guest = await repo.createUser({
+              id: `usr_${randomUUID().replace(/-/g, '').slice(0, 14)}`,
+              username: uname,
+              displayName: rawName || (seat ? `${seat}号同学` : '课堂学生'),
+              role: 'student',
+              schoolId: cls?.schoolId ?? 'school_default',
+              passwordHash: hashPassword(generateOpaqueToken(16)),
+              createdAt: Date.now(),
+            });
+          }
+          guestToken = signJwt(
+            {
+              sub: guest.id,
+              username: guest.username,
+              name: rawName || guest.displayName,
+              role: 'student',
+              schoolId: guest.schoolId,
+              classIds: [room.classId],
+              ...(seat ? { seat } : {}),
+            },
+            config.jwtSecret,
+            config.accessTokenTtlSeconds * 4,
+          );
+        }
+      }
+
       return json(response, 200, {
         roomId: room.id,
         classId: room.classId,
@@ -369,6 +406,7 @@ export async function startClassroomServer(
         joinCode: room.joinCode,
         autoAdmit: room.autoAdmit,
         wsUrl: `${config.publicOrigin.replace(/^http/, 'ws')}/v2/ws`,
+        ...(guestToken ? { accessToken: guestToken } : {}),
       });
     }
 
@@ -487,9 +525,10 @@ export async function startClassroomServer(
           const seat = String(item.seat ?? '').trim();
           const displayName = String(item.displayName ?? '').trim().slice(0, 40);
           if (!seat || !displayName) continue;
-          let uid = item.userId;
+          let uid = item.userId ? (await repo.findUserById(item.userId))?.id : undefined;
           if (!uid) {
-            const username = `stu_${classId.slice(-6)}_${seat}`;
+            const safeSeat = seat.toLowerCase().replace(/[^a-z0-9_.-]/g, '_') || 'x';
+            const username = `stu_${classId.slice(-6)}_${safeSeat}`.slice(0, 32);
             let user = await repo.findUserByUsername(username);
             if (!user) {
               user = await repo.createUser({

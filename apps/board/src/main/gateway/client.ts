@@ -1,6 +1,5 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import type { ArchiveIndex, ArchivedLesson } from '../../shared/exercise-archive';
-import type { DiscoveredClass } from '../../shared/ipc-contract';
 import archiveSchema from './archive-v1.schema.json';
 import type { ExerciseArchive } from './exercise-archive';
 
@@ -205,51 +204,6 @@ export class GatewayClient {
 
   async archiveFigure(name: string): Promise<Response> {
     return this.request(`/v1/classroom/archive-figures/${encodeURIComponent(name)}`);
-  }
-
-  async classes(): Promise<DiscoveredClass[]> {
-    const body = await this.json('/v1/classroom/discovery/classes');
-    if (!Array.isArray(body['classes'])) throw new GatewayError('班级资料不完整');
-    return body['classes'].flatMap((value) => {
-      if (
-        !isRecord(value) ||
-        typeof value['school'] !== 'string' ||
-        typeof value['className'] !== 'string' ||
-        !['grade7', 'grade8', 'grade9'].includes(String(value['grade'])) ||
-        !Array.isArray(value['students'])
-      )
-        return [];
-      const students = value['students'].flatMap((student) => {
-        if (
-          !isRecord(student) ||
-          typeof student['deviceId'] !== 'string' ||
-          !/^[0-9a-f-]{36}$/i.test(student['deviceId']) ||
-          typeof student['seat'] !== 'string' ||
-          !/^[1-9][0-9]{0,2}$/.test(student['seat']) ||
-          typeof student['name'] !== 'string' ||
-          student['name'].trim() === '' ||
-          student['name'].length > 20
-        )
-          return [];
-        return [{ deviceId: student['deviceId'], seat: student['seat'], name: student['name'] }];
-      });
-      return [{ school: value['school'], grade: String(value['grade']), className: value['className'], students }];
-    });
-  }
-
-  async publishRoom(room: {
-    roomId: string;
-    school: string;
-    grade: string;
-    className: string;
-    link: string;
-    active: boolean;
-  }): Promise<void> {
-    await this.json('/v1/classroom/discovery/rooms', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(room),
-    });
   }
 
   async kps(): Promise<BankKp[]> {

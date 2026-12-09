@@ -483,6 +483,49 @@ export class RealtimeClassroomHub {
         ack(true);
         return;
       }
+      case 'item.correct': {
+        const itemId = String(frame['itemId'] ?? '');
+        const newKey = frame['key'] as AnswerKey | undefined;
+        const items = await this.repo.listRoomItems(runtime.room.id);
+        const target = items.find((i) => i.id === itemId);
+        if (!target || !newKey) {
+          ack(false, { error: 'item_not_found' });
+          return;
+        }
+        await this.repo.updateRoomItem({ ...target, key: newKey });
+        const subs = await this.repo.listSubmissions(runtime.room.id);
+        for (const sub of subs) {
+          if (sub.itemId === itemId) {
+            await this.repo.upsertSubmission({
+              ...sub,
+              clientMsgId: `${sub.clientMsgId}_regrade_${now}`,
+              isCorrect: judgeObjective(newKey, sub.answer),
+            });
+          }
+        }
+        runtime.room = { ...runtime.room, seq: runtime.room.seq + 1 };
+        await this.repo.updateRoom(runtime.room);
+        await this.recordAndBroadcast(runtime, 'item.corrected', { itemId, key: newKey });
+        await this.broadcastFreshSnapshots(runtime);
+        ack(true);
+        return;
+      }
+      case 'item.void': {
+        const itemId = String(frame['itemId'] ?? '');
+        const items = await this.repo.listRoomItems(runtime.room.id);
+        const target = items.find((i) => i.id === itemId);
+        if (!target) {
+          ack(false, { error: 'item_not_found' });
+          return;
+        }
+        await this.repo.updateRoomItem({ ...target, status: 'voided' });
+        runtime.room = { ...runtime.room, seq: runtime.room.seq + 1 };
+        await this.repo.updateRoom(runtime.room);
+        await this.recordAndBroadcast(runtime, 'item.voided', { itemId });
+        await this.broadcastFreshSnapshots(runtime);
+        ack(true);
+        return;
+      }
       case 'pick': {
         const fromHands = Boolean(frame['fromHands']);
         const online = [...runtime.students.values()];

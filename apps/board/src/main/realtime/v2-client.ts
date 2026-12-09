@@ -171,6 +171,13 @@ export class RealtimeClassroomClient {
     await this.httpJson(`/v2/classes/${encodeURIComponent(classId)}/members/generate`, 'POST', { count });
   }
 
+  async importRosterMembers(
+    classId: string,
+    members: readonly { readonly seat: string; readonly displayName: string }[],
+  ): Promise<void> {
+    await this.httpJson(`/v2/classes/${encodeURIComponent(classId)}/members/import`, 'POST', { members });
+  }
+
   async startRoom(classId: string, title: string, autoAdmit = true): Promise<V2RoomSummary> {
     const res = await this.httpJson('/v2/rooms', 'POST', { classId, title, autoAdmit });
     return res['room'] as V2RoomSummary;

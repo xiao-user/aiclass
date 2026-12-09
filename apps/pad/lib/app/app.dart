@@ -8,7 +8,6 @@ import '../shared/eye_care/eye_care_overlay.dart';
 import '../shared/feedback/feedback_providers.dart';
 import 'app_lifecycle_host.dart';
 import 'circle_ask_host.dart';
-import 'classroom_discovery_host.dart';
 import 'display_metrics_reporter.dart';
 import 'learning_sync_host.dart';
 import 'perf_host.dart';
@@ -53,12 +52,9 @@ class AiClassApp extends ConsumerWidget {
                     feedback: ref.watch(appFeedbackProvider),
                     child: Stack(
                       children: [
-                        ClassroomDiscoveryHost(
+                        CircleAskHost(
                           router: router,
-                          child: CircleAskHost(
-                            router: router,
-                            child: child ?? const SizedBox.expand(),
-                          ),
+                          child: child ?? const SizedBox.expand(),
                         ),
                         if (warmFilter)
                           IgnorePointer(
