@@ -29,6 +29,9 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    mem_limit: ${GATEWAY_MEM_LIMIT:-1536m}
+    cpus: ${GATEWAY_CPUS:-1.5}
+    pids_limit: 256
     security_opt:
       - no-new-privileges:true
 
@@ -46,6 +49,12 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+    read_only: true
+    mem_limit: ${CADDY_MEM_LIMIT:-256m}
+    cpus: ${CADDY_CPUS:-0.5}
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       gateway:
         condition: service_healthy

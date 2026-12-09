@@ -97,6 +97,7 @@ export class BoardController {
   private readonly gatewayStore: GatewaySettingsStore;
   private readonly archive: ExerciseArchiveSync | undefined;
   private cloudTimer: NodeJS.Timeout | undefined;
+  private cloudUnsubscribe: (() => void) | undefined;
   private readonly canvasInbox = new CanvasInbox();
   private readonly projection: ScreenProjection;
   private projectionError: string | null = null;
@@ -204,7 +205,11 @@ export class BoardController {
     if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') === 'granted')
       void controller.macCaptureDaemon?.warm();
     if (options.cloud) {
-      void controller.pollCloud(options.cloud);
+      const cloud = options.cloud;
+      controller.cloudUnsubscribe = cloud.subscribe(() => {
+        if (!controller.closing) void cloud.refresh().then(() => controller.publishView());
+      });
+      void controller.pollCloud(cloud);
     } else {
       controller.discoveryTimer = setInterval(() => void controller.refreshClass(), 15_000);
       controller.discoveryTimer.unref();
@@ -222,7 +227,8 @@ export class BoardController {
     await cloud.refresh();
     if (this.closing) return;
     this.publishView();
-    this.cloudTimer = setTimeout(() => void this.pollCloud(cloud), 750);
+    const intervalMs = cloud.streaming ? 15_000 : 1_500;
+    this.cloudTimer = setTimeout(() => void this.pollCloud(cloud), intervalMs);
     this.cloudTimer.unref();
   }
 
@@ -1295,6 +1301,7 @@ export class BoardController {
     await Promise.allSettled(this.commandsInFlight);
     await this.files.flush();
     clearTimeout(this.cloudTimer);
+    this.cloudUnsubscribe?.();
     await Promise.all([this.options.cloud?.stopWork(), this.options.cloud?.stopScreen()]);
     await this.hub?.close();
     await this.archive?.close();

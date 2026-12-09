@@ -270,6 +270,37 @@ export async function startCloudClassroom(options: CloudOptions): Promise<HubSer
   const commands = new SerialQueue();
   const work = new StudentWorkFeed();
   const screen = new CloudScreen();
+  const subscribers = new Set<ServerResponse>();
+  let changeSeq = 0;
+  const notifySubscribers = () => {
+    changeSeq += 1;
+    const payload = `data: {"seq":${changeSeq}}\n\n`;
+    for (const subscriber of subscribers) {
+      if (subscriber.writableEnded || subscriber.destroyed) {
+        subscribers.delete(subscriber);
+        continue;
+      }
+      try {
+        subscriber.write(payload);
+      } catch {
+        subscribers.delete(subscriber);
+      }
+    }
+  };
+  const keepalive = setInterval(() => {
+    for (const subscriber of subscribers) {
+      if (subscriber.writableEnded || subscriber.destroyed) {
+        subscribers.delete(subscriber);
+        continue;
+      }
+      try {
+        subscriber.write(': keepalive\n\n');
+      } catch {
+        subscribers.delete(subscriber);
+      }
+    }
+  }, 25_000);
+  keepalive.unref();
   let hub: HubService | undefined;
   let archive: ExerciseArchiveSync | undefined;
   const server = await HubService.start({
@@ -283,6 +314,7 @@ export async function startCloudClassroom(options: CloudOptions): Promise<HubSer
       if (!hub) return;
       work.sync(hub);
       screen.sync(hub);
+      notifySubscribers();
       if (!archive) return;
       archive.observe(hub.lesson, hub.classStore.roster);
       if (hub.lesson?.ended) archive.sync();
@@ -292,6 +324,11 @@ export async function startCloudClassroom(options: CloudOptions): Promise<HubSer
     },
     projectionFile: (url) => screen.file(url),
     onClose: async () => {
+      clearInterval(keepalive);
+      for (const subscriber of subscribers) {
+        if (!subscriber.writableEnded && !subscriber.destroyed) subscriber.end();
+      }
+      subscribers.clear();
       await commands.drain();
       work.clear();
       screen.clear();
@@ -327,6 +364,23 @@ export async function startCloudClassroom(options: CloudOptions): Promise<HubSer
         return send(response, 201, { url: await current.files.putAsync(bytes, extension) });
       }
       if (request.method === 'GET') {
+        if (query.has('events')) {
+          if (subscribers.size >= 16) return send(response, 429, { error: 'too_many_streams' });
+          response.writeHead(200, {
+            'content-type': 'text/event-stream; charset=utf-8',
+            'cache-control': 'no-store',
+            'x-accel-buffering': 'no',
+            'x-content-type-options': 'nosniff',
+          });
+          response.flushHeaders();
+          response.write(`: connected\ndata: {"seq":${changeSeq}}\n\n`);
+          subscribers.add(response);
+          const detach = () => subscribers.delete(response);
+          request.on('close', detach);
+          response.on('close', detach);
+          response.on('error', detach);
+          return;
+        }
         const figure = query.get('figure');
         if (figure !== null) {
           const file = await current.files.getAsync(figure);
@@ -373,6 +427,7 @@ export async function startCloudClassroom(options: CloudOptions): Promise<HubSer
       }
       if (migration !== null) {
         const result = await commands.run(() => importLocal(current, prepared, validator, migration, input));
+        if (result.ok) notifySubscribers();
         return send(response, result.ok ? 200 : 409, result);
       }
       const command = parseCommand(input);
@@ -390,6 +445,7 @@ export async function startCloudClassroom(options: CloudOptions): Promise<HubSer
       }
       const result = await commands.run(() => execute(current, prepared, validator, command));
       if (result === undefined) return send(response, 400, { error: 'bad_command' });
+      if (result.ok) notifySubscribers();
       send(response, result.ok ? 200 : 409, result);
     },
   });

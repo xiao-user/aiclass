@@ -3,5 +3,7 @@ handle @classroom {
 	request_body {
 		max_size 32MiB
 	}
-	reverse_proxy classroom:8789
+	reverse_proxy classroom:8789 {
+		flush_interval -1
+	}
 }

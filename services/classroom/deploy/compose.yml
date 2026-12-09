@@ -7,6 +7,9 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    mem_limit: ${CLASSROOM_MEM_LIMIT:-512m}
+    cpus: ${CLASSROOM_CPUS:-1.0}
+    pids_limit: 128
     security_opt:
       - no-new-privileges:true
     volumes:

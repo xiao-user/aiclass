@@ -5,10 +5,12 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import re
 import secrets
 import time
+from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -396,6 +398,41 @@ CLASSIFY_SKILL = Skill[ClassifyInput, ClassifyResult](
 )
 
 
+class _RecognitionCache:
+    """按图片内容哈希缓存识别结果，避免重复拍题反复消耗视觉模型与分类 Token。"""
+
+    def __init__(self, *, max_entries: int = 512, ttl_s: float = 86400.0) -> None:
+        self._max_entries = max(0, max_entries)
+        self._ttl_s = max(0.0, ttl_s)
+        self._items: OrderedDict[tuple[str, ...], tuple[float, RecognitionResponse]] = OrderedDict()
+        self.hits = 0
+        self.misses = 0
+
+    def get(self, key: tuple[str, ...]) -> RecognitionResponse | None:
+        if self._max_entries <= 0:
+            return None
+        entry = self._items.get(key)
+        if entry is None:
+            self.misses += 1
+            return None
+        expires_at, value = entry
+        if time.monotonic() > expires_at:
+            self._items.pop(key, None)
+            self.misses += 1
+            return None
+        self._items.move_to_end(key)
+        self.hits += 1
+        return value.model_copy(deep=True)
+
+    def put(self, key: tuple[str, ...], value: RecognitionResponse) -> None:
+        if self._max_entries <= 0 or not value.problems:
+            return
+        self._items[key] = (time.monotonic() + self._ttl_s, value.model_copy(deep=True))
+        self._items.move_to_end(key)
+        while len(self._items) > self._max_entries:
+            self._items.popitem(last=False)
+
+
 class RecognitionService:
     def __init__(
         self,
@@ -408,6 +445,8 @@ class RecognitionService:
         prefetch: Callable[[Problem, Grade, TextbookEdition], object] | None = None,
         deadline_s: float = 90.0,
         classify_concurrency: int = 3,
+        cache_max_entries: int = 512,
+        cache_ttl_s: float = 86400.0,
     ) -> None:
         self._extractor = extractor
         self._bank = bank
@@ -418,6 +457,11 @@ class RecognitionService:
         self._prefetch = prefetch
         self._deadline_s = deadline_s
         self._classify_concurrency = max(1, classify_concurrency)
+        self._cache = _RecognitionCache(max_entries=cache_max_entries, ttl_s=cache_ttl_s)
+
+    @property
+    def cache_stats(self) -> dict[str, int]:
+        return {"hits": self._cache.hits, "misses": self._cache.misses}
 
     async def recognize(
         self,
@@ -427,6 +471,22 @@ class RecognitionService:
         grade: Grade | None = None,
         textbook: TextbookEdition = TextbookEdition.pep,
     ) -> RecognitionResponse:
+        cache_key = (
+            hashlib.sha256(data).hexdigest(),
+            mode,
+            grade.value if grade is not None else "",
+            textbook.value,
+            self._extractor.name,
+        )
+        cached = self._cache.get(cache_key)
+        if cached is not None:
+            log.info(
+                "recognition cache hit (engine=%s, mode=%s, problems=%d)",
+                self._extractor.name,
+                mode,
+                len(cached.problems),
+            )
+            return cached
         image = limit(decode(data), MAX_SIDE[mode])
         extraction = await self._extractor.extract(image, mode=mode)
         page = extraction.page
@@ -456,7 +516,9 @@ class RecognitionService:
         knowledge = await self._classify([drafts[i].stem for i in missing])
         for index, ids in zip(missing, knowledge, strict=True):
             problems[index] = problems[index].model_copy(update={"knowledge_point_ids": ids})
-        return RecognitionResponse(problems=problems, page=page_info)
+        response = RecognitionResponse(problems=problems, page=page_info)
+        self._cache.put(cache_key, response)
+        return response
 
     async def recognize_stream(
         self,

@@ -50,6 +50,7 @@ export class CloudClassroomClient {
   private work: WorkRequest | undefined;
   private screen: ScreenShare | undefined;
   private readonly uploadedFigures = new Set<string>();
+  private sseConnected = false;
 
   constructor(origin: string, token: string) {
     const url = new URL(origin);
@@ -74,6 +75,81 @@ export class CloudClassroomClient {
 
   preparedForCapture(): PreparedFolder | undefined {
     return this.prepared?.id === this.captureFolderId ? this.prepared : this.captured;
+  }
+
+  get streaming(): boolean {
+    return this.sseConnected;
+  }
+
+  subscribe(onUpdate: () => void): () => void {
+    const abort = new AbortController();
+    let active = true;
+    const loop = async () => {
+      let backoffMs = 1_000;
+      while (active && !abort.signal.aborted) {
+        try {
+          const url = new URL(this.endpoint);
+          url.search = 'events';
+          const response = await fetch(url, {
+            method: 'GET',
+            headers: {
+              authorization: `Bearer ${this.token}`,
+              accept: 'text/event-stream',
+            },
+            redirect: 'error',
+            signal: abort.signal,
+          });
+          if (response.status === 401) {
+            this.connection = 'unauthorized';
+            await response.body?.cancel();
+            backoffMs = 15_000;
+          } else if (
+            !response.ok ||
+            !response.body ||
+            !(response.headers.get('content-type') ?? '').toLowerCase().startsWith('text/event-stream')
+          ) {
+            await response.body?.cancel();
+            this.sseConnected = false;
+            backoffMs = 30_000;
+          } else {
+            this.sseConnected = true;
+            backoffMs = 1_000;
+            const reader = response.body.getReader() as ReadableStreamDefaultReader<Uint8Array>;
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (active && !abort.signal.aborted) {
+              const chunk = await reader.read();
+              if (chunk.done) break;
+              buffer += decoder.decode(chunk.value, { stream: true });
+              let boundary = buffer.indexOf('\n\n');
+              while (boundary !== -1) {
+                const event = buffer.slice(0, boundary);
+                buffer = buffer.slice(boundary + 2);
+                if (event.includes('data:')) onUpdate();
+                boundary = buffer.indexOf('\n\n');
+              }
+            }
+            this.sseConnected = false;
+          }
+        } catch {
+          this.sseConnected = false;
+        }
+        if (!active || abort.signal.aborted) break;
+        try {
+          await sleep(backoffMs, undefined, { signal: abort.signal });
+        } catch {
+          break;
+        }
+        backoffMs = Math.min(10_000, backoffMs * 2);
+      }
+      this.sseConnected = false;
+    };
+    void loop();
+    return () => {
+      active = false;
+      this.sseConnected = false;
+      abort.abort();
+    };
   }
 
   refresh(): Promise<void> {
