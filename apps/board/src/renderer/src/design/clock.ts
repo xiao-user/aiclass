@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 
-export function useNow(intervalMs = 250): number {
+export function useNow({
+  intervalMs = 250,
+  snapshotTime = 0,
+}: { readonly intervalMs?: number; readonly snapshotTime?: number } = {}): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(timer);
   }, [intervalMs]);
-  return now;
+  return Math.max(now, snapshotTime);
 }
 
 export function formatSeconds(ms: number): string {

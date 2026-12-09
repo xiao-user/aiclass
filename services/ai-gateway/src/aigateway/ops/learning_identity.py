@@ -1,4 +1,4 @@
-"""Device-profile capability scope, not a student account or request-body identity."""
+"""Student account and device-profile learning scopes."""
 
 import hashlib
 import re
@@ -22,3 +22,9 @@ def bind_learning_key(key: str | None) -> None:
 
 def task_owner() -> str:
     return learning_owner.get() or client_label.get()
+
+
+def student_owner() -> str:
+    label = client_label.get()
+    digest = hashlib.sha256(label.encode()).hexdigest()
+    return "student/" + digest

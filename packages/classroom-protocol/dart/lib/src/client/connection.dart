@@ -23,7 +23,9 @@ abstract interface class HubLink {
 }
 
 final class HubConnection implements HubLink {
-  HubConnection(this.link, {this.connectTimeout = const Duration(seconds: 3)});
+  HubConnection(this.link, {Duration? connectTimeout})
+    : connectTimeout =
+          connectTimeout ?? Duration(seconds: link.publicTls ? 10 : 3);
 
   final JoinLink link;
 
@@ -65,9 +67,11 @@ final class HubConnection implements HubLink {
       link.fingerprint;
 
   Future<WebSocket> _handshake(String host) async {
-    final client = HttpClient()
-      ..connectionTimeout = connectTimeout
-      ..badCertificateCallback = (certificate, _, _) => _matches(certificate);
+    final client = HttpClient()..connectionTimeout = connectTimeout;
+    if (!link.publicTls) {
+      client.badCertificateCallback = (certificate, _, _) =>
+          _matches(certificate);
+    }
     try {
       final key = base64.encode(
         List<int>.generate(16, (_) => Random.secure().nextInt(256)),
@@ -81,6 +85,7 @@ final class HubConnection implements HubLink {
           path: '/classroom/v1',
         ),
       );
+      request.followRedirects = false;
       request.headers
         ..set(HttpHeaders.connectionHeader, 'Upgrade')
         ..set(HttpHeaders.upgradeHeader, 'websocket')
@@ -88,7 +93,7 @@ final class HubConnection implements HubLink {
         ..set('Sec-WebSocket-Key', key);
       final response = await request.close();
       final certificate = response.certificate;
-      if (certificate == null || !_matches(certificate)) {
+      if (!link.publicTls && (certificate == null || !_matches(certificate))) {
         throw const HandshakeException(
           'certificate does not match the fingerprint',
         );
@@ -102,7 +107,7 @@ final class HubConnection implements HubLink {
       }
       final socket = await response.detachSocket();
       return WebSocket.fromUpgradedSocket(socket, serverSide: false)
-        ..pingInterval = const Duration(seconds: 2);
+        ..pingInterval = Duration(seconds: link.publicTls ? 15 : 2);
     } finally {
       client.close();
     }

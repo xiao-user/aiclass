@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 import uuid
@@ -45,7 +44,7 @@ class Trace:
         record = asdict(self)
         record.pop("_start", None)
         record["total_ms"] = self._elapsed()
-        log.info(json.dumps(record, ensure_ascii=False, default=str))
+        log.info("trace", extra={"trace": record})
 
 
 def record_usage(span: Span, usage: Any) -> None:

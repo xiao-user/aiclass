@@ -285,6 +285,7 @@ export interface Snapshot {
   readonly openItems: readonly SnapshotOpenItem[];
   readonly items: readonly SnapshotItem[];
   readonly beingViewed: boolean;
+  readonly viewId?: ViewId;
   readonly shared: boolean;
   readonly scene?: Scene;
   /** 正在进行的抢答；armInMs 是从发快照时算起的剩余等待 */
@@ -338,6 +339,8 @@ export interface ItemPublic {
   readonly itemId: ItemId;
   readonly kind: ItemKind;
   readonly source: ItemSource;
+  /** 截图或纸质教案上的原题号 */
+  readonly printedNumber?: number;
   readonly problem: ProblemPublic;
   /** 截屏题、现场题老师没选知识点时为空数组（只记活动） */
   readonly kp: readonly KpId[];

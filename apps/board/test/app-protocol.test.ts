@@ -91,4 +91,31 @@ describe('协议处理器', () => {
     expect((await handler!({ url: 'app://board/missing.js' })).status).toBe(404);
     expect((await handler!({ url: 'app://board/..%2f..%2fetc%2fhosts.json' })).status).toBe(404);
   });
+
+  it('动态图片与冻结帧分别返回 immutable 和 no-store 缓存头', async () => {
+    let dynamicHandler: ((request: { url: string }) => Promise<Response>) | undefined;
+    registerAppProtocol(
+      {
+        handle: (_scheme, fn) => {
+          dynamicHandler = fn as unknown as typeof dynamicHandler;
+        },
+      },
+      dir,
+      (pathname) => {
+        if (pathname === '/files/abc.webp')
+          return Promise.resolve({ bytes: Buffer.from('w'), mime: 'image/webp', immutable: true });
+        if (pathname === '/capture-frame/1')
+          return Promise.resolve({ bytes: Buffer.from('f'), mime: 'image/jpeg', immutable: false });
+        return Promise.resolve(undefined);
+      },
+      'http://localhost:5173',
+    );
+    const fileRes = await dynamicHandler!({ url: 'app://board/files/abc.webp' });
+    expect(fileRes.status).toBe(200);
+    expect(fileRes.headers.get('cache-control')).toContain('immutable');
+    expect(fileRes.headers.get('access-control-allow-origin')).toBe('http://localhost:5173');
+    const frameRes = await dynamicHandler!({ url: 'app://board/capture-frame/1' });
+    expect(frameRes.status).toBe(200);
+    expect(frameRes.headers.get('cache-control')).toBe('no-store');
+  });
 });

@@ -897,6 +897,7 @@ final class Snapshot {
     required this.openItems,
     required this.items,
     required this.beingViewed,
+    this.viewId,
     required this.shared,
     this.scene,
     this.buzz,
@@ -912,6 +913,7 @@ final class Snapshot {
       openItems: _field(m, 'openItems', where, _listOf(SnapshotOpenItem.fromJson)),
       items: _field(m, 'items', where, _listOf(SnapshotItem.fromJson)),
       beingViewed: _field(m, 'beingViewed', where, _asBool),
+      viewId: _opt(m, 'viewId', where, _asString),
       shared: _field(m, 'shared', where, _asBool),
       scene: _opt(m, 'scene', where, Scene.fromJson),
       buzz: _opt(m, 'buzz', where, BuzzOpenedBody.fromJson),
@@ -934,6 +936,8 @@ final class Snapshot {
 
   final bool beingViewed;
 
+  final ViewId? viewId;
+
   final bool shared;
 
   final Scene? scene;
@@ -949,6 +953,7 @@ final class Snapshot {
         'openItems': [for (final e in openItems) e.toJson()],
         'items': [for (final e in items) e.toJson()],
         'beingViewed': beingViewed,
+        'viewId': ?viewId,
         'shared': shared,
         'scene': ?scene?.toJson(),
         'buzz': ?buzz?.toJson(),
@@ -965,15 +970,16 @@ final class Snapshot {
           _listEquals(openItems, other.openItems) &&
           _listEquals(items, other.items) &&
           beingViewed == other.beingViewed &&
+          viewId == other.viewId &&
           shared == other.shared &&
           scene == other.scene &&
           buzz == other.buzz;
 
   @override
-  int get hashCode => Object.hashAll(<Object?>['Snapshot', rev, lesson, focus, timer, _listHash(openItems), _listHash(items), beingViewed, shared, scene, buzz]);
+  int get hashCode => Object.hashAll(<Object?>['Snapshot', rev, lesson, focus, timer, _listHash(openItems), _listHash(items), beingViewed, viewId, shared, scene, buzz]);
 
   @override
-  String toString() => 'Snapshot(rev: $rev, lesson: $lesson, focus: $focus, timer: $timer, openItems: $openItems, items: $items, beingViewed: $beingViewed, shared: $shared, scene: $scene, buzz: $buzz)';
+  String toString() => 'Snapshot(rev: $rev, lesson: $lesson, focus: $focus, timer: $timer, openItems: $openItems, items: $items, beingViewed: $beingViewed, viewId: $viewId, shared: $shared, scene: $scene, buzz: $buzz)';
 }
 
 final class SnapshotLesson {
@@ -1263,6 +1269,7 @@ final class ItemPublic {
     required this.itemId,
     required this.kind,
     required this.source,
+    this.printedNumber,
     required this.problem,
     required this.kp,
     required this.difficulty,
@@ -1275,6 +1282,7 @@ final class ItemPublic {
       itemId: _field(m, 'itemId', where, _asString),
       kind: _field(m, 'kind', where, ItemKind.fromWire),
       source: _field(m, 'source', where, ItemSource.fromWire),
+      printedNumber: _opt(m, 'printedNumber', where, _asInt),
       problem: _field(m, 'problem', where, ProblemPublic.fromJson),
       kp: _field(m, 'kp', where, _listOf(_asString)),
       difficulty: _field(m, 'difficulty', where, _asInt),
@@ -1287,6 +1295,9 @@ final class ItemPublic {
   final ItemKind kind;
 
   final ItemSource source;
+
+  /// 截图或纸质教案上的原题号
+  final int? printedNumber;
 
   final ProblemPublic problem;
 
@@ -1301,6 +1312,7 @@ final class ItemPublic {
         'itemId': itemId,
         'kind': kind.wire,
         'source': source.wire,
+        'printedNumber': ?printedNumber,
         'problem': problem.toJson(),
         'kp': kp,
         'difficulty': difficulty,
@@ -1314,16 +1326,17 @@ final class ItemPublic {
           itemId == other.itemId &&
           kind == other.kind &&
           source == other.source &&
+          printedNumber == other.printedNumber &&
           problem == other.problem &&
           _listEquals(kp, other.kp) &&
           difficulty == other.difficulty &&
           aiGenerated == other.aiGenerated;
 
   @override
-  int get hashCode => Object.hashAll(<Object?>['ItemPublic', itemId, kind, source, problem, _listHash(kp), difficulty, aiGenerated]);
+  int get hashCode => Object.hashAll(<Object?>['ItemPublic', itemId, kind, source, printedNumber, problem, _listHash(kp), difficulty, aiGenerated]);
 
   @override
-  String toString() => 'ItemPublic(itemId: $itemId, kind: $kind, source: $source, problem: $problem, kp: $kp, difficulty: $difficulty, aiGenerated: $aiGenerated)';
+  String toString() => 'ItemPublic(itemId: $itemId, kind: $kind, source: $source, printedNumber: $printedNumber, problem: $problem, kp: $kp, difficulty: $difficulty, aiGenerated: $aiGenerated)';
 }
 
 /// ai-protocol.md 第 3 节题目对象的子集（同样不含答案）

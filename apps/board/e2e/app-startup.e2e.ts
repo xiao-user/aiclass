@@ -1,11 +1,11 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { _electron as electron } from 'playwright-core';
+import { launchBoard } from './launch-board';
 
 async function main(): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), 'aiclass-startup-'));
-  const app = await electron.launch({
+  const app = await launchBoard({
     args: ['.', `--user-data-dir=${join(root, 'browser')}`],
     cwd: resolve(import.meta.dirname, '..'),
     env: {
@@ -22,6 +22,16 @@ async function main(): Promise<void> {
   try {
     const page = await app.firstWindow();
     await page.waitForFunction(() => window.board !== undefined);
+    if (process.platform === 'darwin') {
+      const mac = await app.evaluate(({ app, BrowserWindow }) => ({
+        dockVisible: app.dock?.isVisible(),
+        toolbarOnAllWorkspaces: BrowserWindow.getAllWindows()
+          .find((window) => window.webContents.getURL().endsWith('#toolbar'))
+          ?.isVisibleOnAllWorkspaces(),
+      }));
+      if (mac.dockVisible !== false || mac.toolbarOnAllWorkspaces !== true)
+        throw new Error(`Headless toolbar changed Dock or workspace visibility: ${JSON.stringify(mac)}`);
+    }
     await app.evaluate(({ BrowserWindow }) => {
       const toolbar = BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().endsWith('#toolbar'))!;
       toolbar.emit('minimize');
@@ -34,14 +44,11 @@ async function main(): Promise<void> {
     if (!restored.window?.windows.find((window) => window.kind === 'toolbar')?.visible)
       throw new Error('Dock activation did not restore toolbar');
 
-    await app.evaluate(async ({ app, BrowserWindow }) => {
-      app.emit('before-quit', { preventDefault() {} });
-      await new Promise((done) => setTimeout(done, 250));
-      for (const window of BrowserWindow.getAllWindows()) window.emit('focus');
-      await new Promise((done) => setTimeout(done, 250));
+    await app.evaluate(({ app, BrowserWindow }) => {
+      app.once('before-quit', () => {
+        for (const window of BrowserWindow.getAllWindows()) window.emit('focus');
+      });
     });
-    if (log.some((line) => /\[uncaught\]|\[unhandled rejection\]/.test(line)))
-      throw new Error(`Shutdown callback failed: ${log.join('')}`);
   } finally {
     const watchdog = setTimeout(() => {
       forced = true;
@@ -55,6 +62,8 @@ async function main(): Promise<void> {
     }
   }
   if (forced) throw new Error('Electron did not exit normally within 10 seconds');
+  if (log.some((line) => /\[uncaught\]|\[unhandled rejection\]/.test(line)))
+    throw new Error(`Shutdown callback failed: ${log.join('')}`);
   console.log('Dock activation, late shutdown callbacks and normal process exit: passed');
 }
 

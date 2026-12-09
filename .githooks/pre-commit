@@ -1,0 +1,12 @@
+#!/bin/sh
+branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
+case "$branch" in
+dev | main) ;;
+*) exit 0 ;;
+esac
+cat >&2 <<MESSAGE
+不能直接提交到 ${branch}：每个任务一个分支，合并请求过了 CI 才进 dev。
+  git switch -c task/<名字>    没提交的改动会跟着过去
+提交到任务分支后运行 make land：按改动跑检查，推送分支并开一个指向 dev 的合并请求。
+MESSAGE
+exit 1

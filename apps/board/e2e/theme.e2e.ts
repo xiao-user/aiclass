@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { grayDark } from '@radix-ui/colors';
-import { _electron as electron, type Page } from 'playwright-core';
+import { type Page } from 'playwright-core';
+import { launchBoard } from './launch-board';
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const key = 'aiclass.theme.v1';
@@ -12,7 +12,7 @@ async function main(): Promise<void> {
   const output = resolve(process.argv[2] ?? '/tmp/aiclass-theme');
   mkdirSync(output, { recursive: true });
   const launch = () =>
-    electron.launch({
+    launchBoard({
       args: ['.', `--user-data-dir=${join(root, 'browser')}`],
       cwd: resolve(import.meta.dirname, '..'),
       env: {
@@ -73,11 +73,11 @@ async function main(): Promise<void> {
     await expectTheme(classroom, 'system', 'dark');
     await classroom.emulateMedia({ colorScheme: 'light' });
     await expectTheme(classroom, 'system', 'light');
-    for (const kind of ['prepared', 'practice', 'timer'] as const)
+    for (const kind of ['quiz', 'interactive', 'timer'] as const)
       await classroom.evaluate((kind) => window.board.command({ c: 'window.open', kind }), kind);
     const toolbar = await pageFor('toolbar');
-    const prepared = await pageFor('prepared');
-    const practice = await pageFor('practice');
+    const practice = await pageFor('quiz');
+    const interactive = await pageFor('interactive');
     const timer = await pageFor('timer');
     await timer.getByRole('radio', { name: '2 分钟', exact: true }).click();
     await timer.getByRole('button', { name: '开始计时', exact: true }).click();
@@ -85,11 +85,11 @@ async function main(): Promise<void> {
 
     await toolbar.getByRole('button', { name: '更多', exact: true }).click();
     const panel = await pageFor('toolbar-panel');
-    const windows = [classroom, toolbar, prepared, practice, timer, panel];
+    const windows = [classroom, toolbar, practice, interactive, timer, panel];
     for (const mode of ['dark', 'light'] as const) {
       await panel.getByRole('radio', { name: mode === 'dark' ? '深色' : '浅色', exact: true }).click();
       for (const page of windows) await expectTheme(page, mode, mode);
-      const expectedBackground = mode === 'dark' ? grayDark.gray1 : '#ffffff';
+      const expectedBackground = mode === 'dark' ? '#0f141e' : '#eef2f8';
       for (let attempt = 0; attempt < 120; attempt++) {
         const backgrounds = await nativeBackgrounds();
         if (backgrounds.every((background) => background.color === expectedBackground)) break;
@@ -101,7 +101,12 @@ async function main(): Promise<void> {
       }
       for (const page of windows)
         await page.waitForFunction(() =>
-          document.getAnimations().every((animation) => animation.playState !== 'running'),
+          document
+            .getAnimations()
+            .every(
+              (animation) =>
+                animation.playState !== 'running' || animation.effect?.getComputedTiming().iterations === Infinity,
+            ),
         );
       const metrics = await panel.evaluate(() => {
         const style = getComputedStyle(document.documentElement);
@@ -132,12 +137,13 @@ async function main(): Promise<void> {
             return [name, channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722] as const;
           }),
         );
+        const chartStep = document.documentElement.classList.contains('dark') ? 11 : 9;
         const aliases = [
           ['foreground', 'gray-12'],
           ['card', 'gray-2'],
           ['primary', 'indigo-9'],
-          ['chart-2', 'green-11'],
-          ['chart-3', 'amber-11'],
+          ['chart-2', `green-${chartStep}`],
+          ['chart-3', `amber-${chartStep}`],
           ['destructive', 'red-11'],
           ['backdrop', 'black-a7'],
         ];
@@ -192,7 +198,7 @@ async function main(): Promise<void> {
       evidence.push({ mode, ...metrics });
       await panel.screenshot({ path: join(output, `more-${mode}.png`) });
       await toolbar.screenshot({ path: join(output, `toolbar-${mode}.png`) });
-      await prepared.screenshot({ path: join(output, `prepared-${mode}.png`) });
+      await practice.screenshot({ path: join(output, `prepared-${mode}.png`) });
       const after = await timer.evaluate(() => window.board.getView());
       if (after.timer?.endsAt !== before.timer?.endsAt || after.lesson?.lessonId !== before.lesson?.lessonId)
         throw new Error('Changing appearance reset timer or lesson');
@@ -215,8 +221,8 @@ async function main(): Promise<void> {
     await classroom.emulateMedia({ colorScheme: 'light' });
     await expectTheme(classroom, 'system', 'light');
     await panel.getByRole('radio', { name: '浅色', exact: true }).click();
-    await prepared.reload();
-    await expectTheme(prepared, 'light', 'light');
+    await practice.reload();
+    await expectTheme(practice, 'light', 'light');
 
     await app.close();
     app = await launch();

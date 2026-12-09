@@ -19,11 +19,12 @@ AppConfig _config() => const AppConfig(
 
 Future<ProviderContainer> _open(
   WidgetTester tester,
-  GatewayChecker check,
-) async {
+  GatewayChecker check, {
+  AppConfig? config,
+}) async {
   final container = ProviderContainer(
     overrides: [
-      appConfigProvider.overrideWithValue(_config()),
+      appConfigProvider.overrideWithValue(config ?? _config()),
       secureStoreProvider.overrideWithValue(InMemorySecureStore()),
       gatewayCheckerProvider.overrideWithValue(check),
     ],
@@ -63,6 +64,35 @@ Future<ProviderContainer> _open(
 Finder _field(int index) => find.byType(EditableText).at(index);
 
 void main() {
+  testWidgets('公开版本只接收学生令牌，连接测试成功后保存', (tester) async {
+    final checked = <(String, String?)>[];
+    final container = await _open(
+      tester,
+      (url, token) async {
+        checked.add((url, token));
+        return const GatewayReachable();
+      },
+      config: const AppConfig(
+        environment: AppEnvironment.prod,
+        apiBaseUrl: cloudGatewayOrigin,
+        useMockServices: false,
+        seedDemoData: false,
+        appVersion: 'test',
+        nativeInk: false,
+      ),
+    );
+    expect(find.text('学习服务'), findsOneWidget);
+    expect(find.byType(EditableText), findsOneWidget);
+    await tester.enterText(_field(0), 'student-token');
+    await tester.tap(find.text('保存'), warnIfMissed: false);
+    expect(container.read(gatewayEndpointProvider).token, isNull);
+    await tester.tap(find.text('测试连接'));
+    await tester.pumpAndSettle();
+    expect(checked, [(cloudGatewayOrigin, 'student-token')]);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(container.read(gatewayEndpointProvider).token, 'student-token');
+  });
   testWidgets('显示当前地址，改完测试、保存后网络层换到新地址', (tester) async {
     final asked = <(String, String?)>[];
     final container = await _open(tester, (url, token) async {
@@ -127,6 +157,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('连不上这个地址'), findsOneWidget);
     expect(find.text('连上了，但令牌不对，或者还没填'), findsNothing);
+  });
+
+  testWidgets('大屏令牌不能保存为学生访问令牌', (tester) async {
+    final container = await _open(
+      tester,
+      (_, _) async => const GatewayWrongRole(),
+      config: const AppConfig(
+        environment: AppEnvironment.prod,
+        apiBaseUrl: cloudGatewayOrigin,
+        useMockServices: false,
+        seedDemoData: false,
+        appVersion: 'test',
+        nativeInk: false,
+      ),
+    );
+    await tester.enterText(_field(0), 'board-token');
+    await tester.tap(find.text('测试连接'));
+    await tester.pumpAndSettle();
+    expect(find.text('这是大屏令牌，请填写学生访问令牌'), findsOneWidget);
+    await tester.tap(find.text('保存'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(container.read(gatewayEndpointProvider).token, isNull);
   });
 
   testWidgets('恢复默认：清掉改过的地址', (tester) async {

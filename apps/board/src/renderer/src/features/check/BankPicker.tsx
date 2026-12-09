@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Field, FieldLabel, FieldGroup } from '@/components/ui/field';
 import { Checkbox } from '@/components/ui/checkbox';
 import { MathText } from '../../design/MathText';
@@ -129,99 +130,128 @@ export function BankPicker(props: {
         </>
       }
     >
-      <Segmented
-        label={strings.kp}
-        value={grade}
-        options={GRADES.map((g) => ({ value: g.id, label: g.label }))}
-        onChange={(next) => {
-          setGrade(next);
-          setKp(null);
-          setOffset(0);
-          setPage(null);
-          setError(null);
-        }}
-      />
-      <Segmented
-        wrap
-        label={strings.kp}
-        value={kp ?? ''}
-        options={KNOWLEDGE_POINTS.filter((point) => point.grade === grade).map((point) => ({
-          value: point.id,
-          label: point.name,
-        }))}
-        onChange={(next) => {
-          setKp(next);
-          setOffset(0);
-          setPage(null);
-          setError(null);
-        }}
-      />
-      {kp !== null && (
-        <Segmented
-          label={strings.kind}
-          value={type}
-          options={[
-            { value: 'choice', label: strings.bankChoice },
-            { value: 'fill', label: strings.bankFill },
-          ]}
-          onChange={(next) => {
-            setType(next);
-            setOffset(0);
-            setPage(null);
-            setError(null);
-          }}
-        />
-      )}
-      {error !== null && (
-        <div className="row wrap">
-          <span className="muted" role="status">
-            {error}
-          </span>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setError(null);
-              setRetry((attempt) => attempt + 1);
-            }}
-          >
-            重试
-          </Button>
-        </div>
-      )}
-      {kp !== null && page === null && error === null && <div className="muted">{strings.bankLoading}</div>}
-      {page !== null && page.problems.length === 0 && <div className="muted">{strings.bankEmpty}</div>}
-      {page !== null && page.problems.length > 0 && (
-        <FieldGroup className="bank-list">
-          {page.problems.map((problem) => (
-            <Field key={problem.id} className="bank-row" orientation="horizontal">
-              <Checkbox
-                id={`bank-${problem.id}`}
-                checked={chosen.includes(problem.id)}
-                disabled={!chosen.includes(problem.id) && chosen.length >= props.room}
-                onCheckedChange={() => toggle(problem.id)}
-                aria-label={problem.stem}
+      <div className="bank-picker-layout">
+        <aside className="bank-filters" aria-label="题库筛选">
+          <div className="bank-filter-section">
+            <strong>年级</strong>
+            <Segmented
+              label={strings.kp}
+              value={grade}
+              options={GRADES.map((g) => ({ value: g.id, label: g.label }))}
+              onChange={(next) => {
+                setGrade(next);
+                setKp(null);
+                setOffset(0);
+                setPage(null);
+                setError(null);
+              }}
+            />
+          </div>
+          <div className="bank-filter-section">
+            <strong>知识点</strong>
+            <Segmented
+              wrap
+              label={strings.kp}
+              value={kp ?? ''}
+              options={KNOWLEDGE_POINTS.filter((point) => point.grade === grade).map((point) => ({
+                value: point.id,
+                label: point.name,
+              }))}
+              onChange={(next) => {
+                setKp(next);
+                setOffset(0);
+                setPage(null);
+                setError(null);
+              }}
+            />
+          </div>
+          {kp !== null && (
+            <div className="bank-filter-section">
+              <strong>题型</strong>
+              <Segmented
+                label={strings.kind}
+                value={type}
+                options={[
+                  { value: 'choice', label: strings.bankChoice },
+                  { value: 'fill', label: strings.bankFill },
+                ]}
+                onChange={(next) => {
+                  setType(next);
+                  setOffset(0);
+                  setPage(null);
+                  setError(null);
+                }}
               />
-              <FieldLabel htmlFor={`bank-${problem.id}`} className="bank-row-content">
-                <span className="grow">
-                  <MathText text={problem.stem} />
-                  {(problem.options?.length ?? 0) > 0 && (
-                    <span className="bank-options">
-                      {problem.options!.map((option) => (
-                        <span key={option.key}>
-                          {option.key.toUpperCase()}. <MathText text={option.text} />
-                        </span>
-                      ))}
+            </div>
+          )}
+        </aside>
+
+        <section className="bank-results" aria-label="题库题目">
+          <header className="bank-results-header">
+            <strong>题目</strong>
+            {page !== null && <span>{page.total} 道</span>}
+          </header>
+          {kp === null && <div className="bank-empty">先选择知识点</div>}
+          {error !== null && (
+            <div className="bank-error">
+              <span role="status">{error}</span>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setError(null);
+                  setRetry((attempt) => attempt + 1);
+                }}
+              >
+                重试
+              </Button>
+            </div>
+          )}
+          {kp !== null && page === null && error === null && <div className="bank-empty">{strings.bankLoading}</div>}
+          {page !== null && page.problems.length === 0 && <div className="bank-empty">{strings.bankEmpty}</div>}
+          {page !== null && page.problems.length > 0 && (
+            <FieldGroup className="bank-list">
+              {page.problems.map((problem) => (
+                <Field
+                  key={problem.id}
+                  className="bank-row"
+                  orientation="horizontal"
+                  data-selected={chosen.includes(problem.id)}
+                >
+                  <Checkbox
+                    id={`bank-${problem.id}`}
+                    checked={chosen.includes(problem.id)}
+                    disabled={!chosen.includes(problem.id) && chosen.length >= props.room}
+                    onCheckedChange={() => toggle(problem.id)}
+                    aria-label={problem.stem}
+                  />
+                  <FieldLabel htmlFor={`bank-${problem.id}`} className="bank-row-content">
+                    <span className="bank-row-tags">
+                      <Badge variant="secondary">
+                        {problem.type === 'choice' ? strings.bankChoice : strings.bankFill}
+                      </Badge>
+                      {problem.figures > 0 && (
+                        <span className="muted bank-figure-count">{strings.bankFigures(problem.figures)}</span>
+                      )}
                     </span>
-                  )}
-                </span>
-                {problem.figures > 0 && (
-                  <span className="muted bank-figure-count">{strings.bankFigures(problem.figures)}</span>
-                )}
-              </FieldLabel>
-            </Field>
-          ))}
-        </FieldGroup>
-      )}
+                    <span className="grow bank-row-stem">
+                      <MathText text={problem.stem} />
+                      {(problem.options?.length ?? 0) > 0 && (
+                        <span className="bank-options">
+                          {problem.options!.map((option) => (
+                            <span key={option.key}>
+                              {option.key.toUpperCase()}. <MathText text={option.text} />
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  </FieldLabel>
+                </Field>
+              ))}
+            </FieldGroup>
+          )}
+        </section>
+      </div>
     </Sheet>
   );
 }

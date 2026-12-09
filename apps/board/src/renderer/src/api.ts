@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { BoardView } from '../../shared/board-view';
 import type { BoardCommand, CommandResult } from '../../shared/commands';
-import type { CaptureResult } from '../../shared/ipc-contract';
+import type { CaptureContext, CaptureResult } from '../../shared/ipc-contract';
 
 export const board = window.board;
 
@@ -15,8 +15,10 @@ function publish(view: BoardView): void {
   for (const listener of listeners) listener();
 }
 
-board.onView(publish);
-board.getView().then(publish, (error: unknown) => console.error(error));
+export function startBoardView(): void {
+  board.onView(publish);
+  board.getView().then(publish, (error: unknown) => console.error(error));
+}
 
 export function useBoardView(): BoardView | null {
   return useSyncExternalStore(
@@ -40,9 +42,13 @@ export function toast(message: string): void {
   for (const listener of toastListeners) listener(message);
 }
 
-export async function captureScreen(quick = true): Promise<CaptureResult | null> {
+export async function captureScreen(
+  quick = true,
+  batch = false,
+  context?: CaptureContext,
+): Promise<CaptureResult | null> {
   try {
-    const result = await board.captureScreen(quick);
+    const result = await board.captureScreen(quick, batch, context);
     if (result.ok) return result.image;
     toast(result.error);
   } catch (error) {

@@ -1,10 +1,13 @@
 import type { CaptureSelection } from '../../shared/capture';
 import { capturePixels } from '../../shared/capture';
+import type { CapturedFrame } from './region-capture';
 
 interface CaptureImage {
   isEmpty(): boolean;
   getSize(): { width: number; height: number };
   crop(rect: CaptureSelection): { toPNG(): Buffer };
+  toJPEG?(quality: number): Buffer;
+  toPNG?(): Buffer;
 }
 interface ScreenSource {
   readonly display_id: string;
@@ -21,6 +24,38 @@ export interface WindowsCaptureIO {
     types: ['screen'];
     thumbnailSize: { width: number; height: number };
   }): Promise<readonly ScreenSource[]>;
+}
+
+export async function captureWindowsFrame(
+  display: WindowsCaptureDisplay,
+  io: WindowsCaptureIO,
+  signal?: AbortSignal,
+): Promise<CapturedFrame> {
+  signal?.throwIfAborted();
+  if (!io.excluded()) throw new Error('截图工具窗口未能从采集中排除，请重新打开截屏');
+  const { width, height } = display.size;
+  const scale = display.scaleFactor;
+  if (![width, height, scale].every((value) => Number.isFinite(value) && value > 0))
+    throw new Error('选区或显示器尺寸无效');
+  const sources = await io.sources({
+    types: ['screen'],
+    thumbnailSize: {
+      width: Math.round(width * scale),
+      height: Math.round(height * scale),
+    },
+  });
+  signal?.throwIfAborted();
+  if (!io.excluded()) throw new Error('截图工具窗口状态已变化，请重新截屏');
+  const image = sources.find((source) => source.display_id === String(display.id))?.thumbnail;
+  if (!image || image.isEmpty()) throw new Error('无法读取来源显示器，请重新选择屏幕');
+  const size = image.getSize();
+  if (size.width < 8 || size.height < 8) throw new Error('无法读取来源显示器，请重新选择屏幕');
+  const jpeg = image.toJPEG?.(94);
+  const bytes =
+    jpeg && jpeg.length > 0 ? jpeg : image.toPNG ? image.toPNG() : image.crop({ x: 0, y: 0, ...size }).toPNG();
+  const mime = jpeg && jpeg.length > 0 ? 'image/jpeg' : 'image/png';
+  if (bytes.length > 64 * 1024 * 1024) throw new Error('屏幕画面过大，请重试');
+  return { bytes, mime, width: size.width, height: size.height };
 }
 
 export async function captureWindowsRegion(

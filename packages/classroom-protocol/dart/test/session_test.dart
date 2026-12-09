@@ -220,4 +220,29 @@ void main() {
       'nEXJLN1_G-BeMQv-MaPCOp5jOonCO4TzkM5gsPWEhrw',
     );
   });
+
+  test('公网入班链接使用 HTTPS 信任链和独立绑定范围', () {
+    const query = 'v=2&l=les_7Kq2Lm9Pz4Xw&t=Qm9hcmRMZXNzb25Ub2tlbjEyMw';
+    JoinLink? parse(String origin) => JoinLink.parse(
+      'aiclass-room://join?$query&o=${Uri.encodeQueryComponent(origin)}',
+    );
+    final link = parse('https://classroom.example.test')!;
+    expect(link.publicTls, isTrue);
+    expect(link.hosts, ['classroom.example.test']);
+    expect(link.port, 443);
+    expect(link.bindingScope, 'https://classroom.example.test');
+    expect(
+      parse('https://134.175.143.14')!.bindingScope,
+      'https://134.175.143.14',
+    );
+    for (final origin in [
+      'http://classroom.example.test',
+      'https://teacher@classroom.example.test',
+      'https://classroom.example.test/path',
+      'https://classroom.example.test?token=x',
+      'https://classroom.example.test#data',
+    ]) {
+      expect(parse(origin), isNull, reason: origin);
+    }
+  });
 }

@@ -92,3 +92,17 @@ cd apps/pad && make run-remote API_BASE_URL=http://localhost:8787
 | 形态 | 装在现有平板上的 App（非自有硬件） |
 | 首发 | 初中数学，人教版优先 |
 | 市场 | 国内，使用已备案的国产模型 |
+
+## 提交流程
+
+每个任务一个分支，合并请求过了 CI 才进 `dev`。
+
+```bash
+make hooks                  # 每个克隆做一次：dev / main 上不能直接提交和推送
+git switch -c task/<名字>    # 开始一个任务；几个会话同时改时，每个会话用自己的 worktree
+make land                   # 提交后：按改动跑检查，推送分支并开一个指向 dev 的合并请求
+```
+
+`make land` 要求分支已包含最新的 `origin/dev`（不然先 `git rebase origin/dev`），也不能有没提交的改动；它跑的检查和 CI 是同一套 Make 目标（`check-*` 不装依赖，`ci-*` 先装再查）。
+
+GitLab 上一次性设置：先注册带 `aiclass` 标签的 runner，再把 `dev` 设为保护分支（不允许直接推送），并在合并请求设置里勾选「流水线成功才能合并」。没有 runner 时别勾，不然所有合并请求都合不进去。

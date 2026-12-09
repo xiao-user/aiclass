@@ -48,6 +48,7 @@ export type DomainEvent = At &
         readonly solution?: string;
         readonly allowChange: boolean;
         readonly timerMs?: number;
+        readonly exerciseTitle?: string;
         readonly setId?: string;
         readonly position?: number;
       }

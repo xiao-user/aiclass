@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { captureWindowsRegion, type WindowsCaptureIO } from '../src/main/board/windows-region-capture';
+import {
+  captureWindowsFrame,
+  captureWindowsRegion,
+  type WindowsCaptureIO,
+} from '../src/main/board/windows-region-capture';
 import { assertCapturePlatform } from '../src/shared/capture-platform';
 import { captureRegionForPlatform } from '../src/main/board/region-capture-backend';
 
@@ -12,9 +16,11 @@ const display = {
 const region = { x: 20, y: 20, width: 30, height: 40 };
 function fixture() {
   const bytes = Buffer.from('cropped png');
+  const jpeg = Buffer.from('full jpeg');
   const encode = vi.fn(() => bytes);
+  const encodeJpeg = vi.fn(() => jpeg);
   const crop = vi.fn(() => ({ toPNG: encode }));
-  const image = { isEmpty: () => false, getSize: () => ({ width: 1600, height: 900 }), crop };
+  const image = { isEmpty: () => false, getSize: () => ({ width: 1600, height: 900 }), crop, toJPEG: encodeJpeg };
   const sources = vi.fn(() =>
     Promise.resolve([
       { display_id: '1', thumbnail: image },
@@ -22,7 +28,7 @@ function fixture() {
     ]),
   );
   const io = { excluded: vi.fn(() => true), sources };
-  return { io, sources, image, crop, encode, bytes };
+  return { io, sources, image, crop, encode, encodeJpeg, bytes, jpeg };
 }
 
 describe('Windows 区域采集', () => {
@@ -92,5 +98,12 @@ describe('Windows 区域采集', () => {
       expect(() => assertCapturePlatform('win32', version)).toThrow('Windows');
     expect(() => assertCapturePlatform('linux', '6.0.0')).toThrow();
     expect(() => assertCapturePlatform('darwin', '27.2.0')).not.toThrow();
+  });
+  it('冻结帧采集在进入截屏时优先用快速 JPEG 编码并返回实际图像尺寸', async () => {
+    const h = fixture();
+    const frame = await captureWindowsFrame(display, h.io);
+    expect(frame).toEqual({ bytes: h.jpeg, mime: 'image/jpeg', width: 1600, height: 900 });
+    expect(h.encodeJpeg).toHaveBeenCalledExactlyOnceWith(94);
+    expect(h.crop).not.toHaveBeenCalled();
   });
 });

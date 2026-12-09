@@ -42,6 +42,11 @@ ClassroomStage stageOf(cp.ClientSession session, List<String> batch) {
   if (session.openItems.isNotEmpty) {
     return AnsweringStage(List.of(session.openItems));
   }
+  final scene = session.scene;
+  final image = scene?.image;
+  if (scene != null && image != null && scene.kind != cp.SceneKind.blank) {
+    return SceneStage(image.url);
+  }
   final results = [
     for (final id in batch)
       if (session.revealed[id] case final body?)
@@ -50,11 +55,6 @@ ClassroomStage stageOf(cp.ClientSession session, List<String> batch) {
   if (results.isNotEmpty) return RevealStage(results);
   if (batch.any((id) => session.itemStates[id] == cp.ItemState.closed)) {
     return const ClosedStage();
-  }
-  final scene = session.scene;
-  final image = scene?.image;
-  if (scene != null && image != null && scene.kind != cp.SceneKind.blank) {
-    return SceneStage(image.url);
   }
   return IdleStage(session.focus);
 }

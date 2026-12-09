@@ -5,6 +5,7 @@ export interface ItemDraftInput {
   readonly kind: ItemKind;
   readonly source: ItemSource;
   readonly problemId: string;
+  readonly printedNumber?: number;
   readonly problemType: ProblemType;
   readonly stem: string;
   readonly options: readonly { readonly key: string; readonly text: string }[];
@@ -17,17 +18,22 @@ export interface ItemDraftInput {
 }
 
 export type WindowMode = 'toolbar' | 'full' | 'windowed';
-export const CONTENT_WINDOW_KINDS = ['classroom', 'practice', 'canvas', 'timer', 'prepared'] as const;
+export const CONTENT_WINDOW_KINDS = ['classroom', 'quiz', 'interactive', 'canvas', 'timer'] as const;
 export type ContentWindowKind = (typeof CONTENT_WINDOW_KINDS)[number];
 export const WINDOW_KINDS = [...CONTENT_WINDOW_KINDS, 'toolbar'] as const;
 export type WindowKind = (typeof WINDOW_KINDS)[number];
-export type WindowRole = WindowKind | 'toolbar-panel' | 'capture' | 'capture-editor';
+export type WindowRole = WindowKind | 'toolbar-panel' | 'capture';
 export type ToolbarPanelKind = 'more' | 'end' | 'quit';
 export type ToolbarOrientation = 'horizontal' | 'vertical';
 
 export type BoardCommand =
   | { readonly c: 'prepared.review' }
-  | { readonly c: 'prepared.create'; readonly name: string }
+  | {
+      readonly c: 'prepared.create';
+      readonly name: string;
+      readonly module?: import('./prepared').PracticeModule;
+      readonly subject?: string;
+    }
   | { readonly c: 'prepared.select'; readonly folderId: string }
   | { readonly c: 'prepared.rename'; readonly folderId: string; readonly name: string }
   | { readonly c: 'prepared.delete'; readonly folderId: string }
@@ -38,11 +44,16 @@ export type BoardCommand =
       readonly revision?: number;
       readonly value: import('./prepared').PreparedSet;
     }
-  | { readonly c: 'prepared.publish'; readonly at?: number; readonly folderId?: string; readonly startLesson?: boolean }
+  | {
+      readonly c: 'prepared.publish';
+      readonly folderId: string;
+      readonly startLesson?: boolean;
+      readonly problemIds?: readonly string[];
+    }
   | { readonly c: 'capture.finish' }
   | { readonly c: 'capture.ready'; readonly at: number }
-  | { readonly c: 'capture.editor.close'; readonly at: number }
-  | { readonly c: 'capture.editor.size'; readonly at: number; readonly width: number; readonly height: number }
+  | { readonly c: 'capture.pause'; readonly at: number }
+  | { readonly c: 'capture.resume'; readonly at: number }
   | { readonly c: 'class.select'; readonly school: string; readonly grade: string; readonly className: string }
   | { readonly c: 'roster.set'; readonly className?: string; readonly text: string }
   | { readonly c: 'lesson.start'; readonly title: string }
@@ -53,6 +64,7 @@ export type BoardCommand =
   | {
       readonly c: 'items.open';
       readonly drafts: readonly ItemDraftInput[];
+      readonly exerciseTitle?: string;
       readonly allowChange: boolean;
       readonly timerSeconds: number | null;
     }
@@ -62,6 +74,7 @@ export type BoardCommand =
   | { readonly c: 'item.void'; readonly itemId: string; readonly reason: VoidReason }
   | { readonly c: 'focus.set'; readonly mode: FocusMode; readonly message: string | null }
   | { readonly c: 'timer.set'; readonly seconds: number | null; readonly label: string | null }
+  | { readonly c: 'timer.pause' | 'timer.resume' }
   | { readonly c: 'pick'; readonly fromHands: boolean }
   | { readonly c: 'buzz.open'; readonly excludeWinners: boolean }
   | { readonly c: 'buzz.cancel' }
@@ -116,6 +129,11 @@ function isDraft(value: unknown): value is ItemDraftInput {
     oneOf(value['kind'], KINDS) &&
     oneOf(value['source'], SOURCES) &&
     isString(value['problemId'], 64) &&
+    (value['printedNumber'] === undefined ||
+      (typeof value['printedNumber'] === 'number' &&
+        Number.isInteger(value['printedNumber']) &&
+        value['printedNumber'] >= 1 &&
+        value['printedNumber'] <= 9999)) &&
     oneOf(value['problemType'], PROBLEM_TYPES) &&
     isString(value['stem']) &&
     Array.isArray(value['options']) &&
@@ -158,7 +176,12 @@ export function parseCommand(value: unknown): BoardCommand | undefined {
     case 'prepared.review':
       return { c: 'prepared.review' };
     case 'prepared.create':
-      return isString(v['name'], 80) && v['name'].trim().length > 0 ? (v as BoardCommand) : undefined;
+      return isString(v['name'], 80) &&
+        v['name'].trim().length > 0 &&
+        (v['module'] === undefined || oneOf(v['module'], ['quiz', 'interactive'] as const)) &&
+        (v['subject'] === undefined || isString(v['subject'], 32))
+        ? (v as BoardCommand)
+        : undefined;
     case 'prepared.select':
     case 'prepared.delete':
       return isString(v['folderId'], 64) && v['folderId'].length > 0 ? (v as BoardCommand) : undefined;
@@ -181,32 +204,22 @@ export function parseCommand(value: unknown): BoardCommand | undefined {
         : undefined;
     }
     case 'prepared.publish':
-      return (v['folderId'] === undefined || (isString(v['folderId'], 64) && v['folderId'].length > 0)) &&
-        (v['at'] === undefined
-          ? isString(v['folderId'], 64) && v['folderId'].length > 0
-          : Number.isSafeInteger(v['at']) && (v['at'] as number) > 0) &&
-        (v['startLesson'] === undefined || isBool(v['startLesson']))
+      return isString(v['folderId'], 64) &&
+        v['folderId'].length > 0 &&
+        (v['startLesson'] === undefined || isBool(v['startLesson'])) &&
+        (v['problemIds'] === undefined ||
+          (isStringArray(v['problemIds'], 100, 64) &&
+            v['problemIds'].length > 0 &&
+            v['problemIds'].every((id) => id.length > 0)))
         ? (v as BoardCommand)
         : undefined;
     case 'capture.finish':
       return { c: 'capture.finish' };
     case 'capture.ready':
-    case 'capture.editor.close':
+    case 'capture.pause':
+    case 'capture.resume':
       return typeof v['at'] === 'number' && Number.isSafeInteger(v['at']) && v['at'] > 0
         ? { c: v['c'], at: v['at'] }
-        : undefined;
-    case 'capture.editor.size':
-      return Number.isSafeInteger(v['at']) &&
-        (v['at'] as number) > 0 &&
-        typeof v['width'] === 'number' &&
-        Number.isFinite(v['width']) &&
-        v['width'] > 0 &&
-        v['width'] <= 16000 &&
-        typeof v['height'] === 'number' &&
-        Number.isFinite(v['height']) &&
-        v['height'] > 0 &&
-        v['height'] <= 100000
-        ? (v as BoardCommand)
         : undefined;
     case 'class.select':
       return isString(v['school'], 80) &&
@@ -240,6 +253,7 @@ export function parseCommand(value: unknown): BoardCommand | undefined {
         v['drafts'].length >= 1 &&
         v['drafts'].length <= 100 &&
         v['drafts'].every(isDraft) &&
+        (v['exerciseTitle'] === undefined || isString(v['exerciseTitle'], 80)) &&
         isBool(v['allowChange']) &&
         (v['timerSeconds'] === null ||
           (typeof v['timerSeconds'] === 'number' && v['timerSeconds'] > 0 && v['timerSeconds'] <= 3600))
@@ -261,6 +275,9 @@ export function parseCommand(value: unknown): BoardCommand | undefined {
         (v['label'] === null || isString(v['label'], 20))
         ? (v as BoardCommand)
         : undefined;
+    case 'timer.pause':
+    case 'timer.resume':
+      return { c: v['c'] };
     case 'pick':
       return isBool(v['fromHands']) ? (v as BoardCommand) : undefined;
     case 'buzz.open':

@@ -19,6 +19,8 @@
 
 **二维码**内容（`aiclass-room://join?…`）：大屏的所有本机地址和端口、`lessonId`、本节口令 `joinToken`（≥ 128 位随机数）、证书 SHA-256 指纹。学生端依次尝试地址，用 `wss` 连接，只认这个指纹（ADR-5）。
 
+独立云中枢使用 `aiclass-room://join?v=2&o=<HTTPS origin>&l=<lessonId>&t=<joinToken>`。平板通过系统可信证书连接同一 origin 下的 `/classroom/v1`，设备绑定按 origin 隔离。已有 v1 入班链接沿用证书指纹校验。两种入班链接使用同一套课堂帧。
+
 ```
 学生端                                   中枢
   │ join.request（座号 seat 或 bindingProof）│

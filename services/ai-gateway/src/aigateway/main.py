@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
 from fastapi import FastAPI
@@ -20,6 +21,7 @@ from .api import (
     problems,
     recognitions,
     tutor,
+    voice,
 )
 from .api.errors import install_error_handlers
 from .ask.catalog import Catalog
@@ -32,6 +34,7 @@ from .bank import (
     load_bank_dir,
     merge_entries,
 )
+from .classroom.archives import Archives
 from .classroom.discovery import Discovery
 from .config import Settings
 from .content import (
@@ -45,7 +48,11 @@ from .harness import Harness
 from .harness.manager import TaskManager
 from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
+from .learning import LearningRecords
 from .ops import RateLimiter, ReviewLog, UsageMeter
+from .ops.backup import BackupSchedule
+from .ops.logs import RequestLog
+from .ops.logs import configure as configure_logging
 from .practice import (
     GENERATE_LOG_FILE,
     POOL_FILE,
@@ -70,6 +77,7 @@ from .recognition.engines import (
     PaddleLineEngine,
     PaddleOrientationEngine,
 )
+from .recognition.engines.remote_lines import RemoteLineEngine
 from .recognition.files import FileStore
 from .recognition.service import (
     AutoExtractor,
@@ -90,6 +98,8 @@ log = logging.getLogger("aigateway")
 class Container:
     settings: Settings
     discovery: Discovery
+    archives: Archives
+    learning_records: LearningRecords
     harness: Harness
     tutor: TutorService
     ask: AskService
@@ -178,9 +188,11 @@ def build_container(
         lines is None
         and settings.ocr_refine_boxes
         and settings.ocr_engine in ("auto", "vlm", "paddle_first")
-        and PaddleLineEngine.installed()
     ):
-        lines = PaddleLineEngine(settings.ocr_model_size)
+        if settings.m1_ocr_url.strip():
+            lines = RemoteLineEngine(settings.m1_ocr_url, settings.m1_ocr_credential())
+        elif PaddleLineEngine.installed():
+            lines = PaddleLineEngine(settings.ocr_model_size)
     if (
         orientation is None
         and settings.ocr_orient_pages
@@ -235,6 +247,8 @@ def build_container(
     return Container(
         settings=settings,
         discovery=Discovery(settings.data_dir / "classroom" / "discovery.sqlite3"),
+        archives=Archives(settings.data_dir / "classroom" / "exercises.sqlite3"),
+        learning_records=LearningRecords(settings.data_dir / "learning.sqlite3"),
         harness=harness,
         tutor=tutor_service,
         ask=ask_service,
@@ -280,8 +294,11 @@ def create_app(
     orientation: OrientationEngine | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
-    logging.basicConfig(
-        level=settings.log_level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    configure_logging(
+        level=settings.log_level,
+        style=settings.log_format,
+        file=settings.log_file,
+        keep_days=settings.log_keep_days,
     )
     problems_found = settings.serving_problems()
     if problems_found and settings.app_env == "prod":
@@ -294,6 +311,7 @@ def create_app(
 
     app = FastAPI(title="AI 学习机网关", version="0.1.0")
     app.state.container = container
+    app.add_middleware(RequestLog)
     install_error_handlers(app)
     app.include_router(learning.router)
     app.include_router(tutor.router)
@@ -303,6 +321,7 @@ def create_app(
     app.include_router(classroom.router)
     app.include_router(discovery.router)
     app.include_router(recognitions.router)
+    app.include_router(voice.router)
     app.include_router(admin.router)
     app.include_router(client.router)
 
@@ -334,12 +353,25 @@ def create_app(
     if isinstance(container.orientation, PaddleOrientationEngine):
         threading.Thread(target=container.orientation.warm_up, daemon=True).start()
 
+    app.state.backups = None
+    if settings.backup_dir is not None:
+        app.state.backups = BackupSchedule(
+            settings.data_dir,
+            settings.backup_dir,
+            keep=settings.backup_keep,
+            every=timedelta(hours=settings.backup_interval_hours),
+        )
+        app.state.backups.start()
+
     log.info(
-        "gateway ready: env=%s models=%s ocr=%s lines=%s bank=%s",
-        settings.app_env,
-        container.harness.router.describe() or "offline",
-        container.engine.name if container.engine else "none",
-        container.lines.name if container.lines else "none",
-        container.bank_stats,
+        "gateway ready",
+        extra={
+            "env": settings.app_env,
+            "models": container.harness.router.describe() or "offline",
+            "ocr": container.engine.name if container.engine else "none",
+            "lines": container.lines.name if container.lines else "none",
+            "bank": container.bank_stats,
+            "backup_dir": str(settings.backup_dir) if settings.backup_dir else None,
+        },
     )
     return app

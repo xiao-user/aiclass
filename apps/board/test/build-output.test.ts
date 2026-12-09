@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -43,5 +43,16 @@ describe.skipIf(!built)('打包产物', () => {
     const main = read('main/index.js');
     expect(main).not.toContain('@aiclass/classroom-protocol');
     expect(main).toMatch(/require\(["']electron["']\)/);
+  });
+
+  it('公共渲染入口 chunk 体积不超性能预算（<= 550 KB）', () => {
+    const html = read('renderer/index.html');
+    const scripts = [...html.matchAll(/\bsrc="([^"]+\.js)"/g)].map((match) => match[1]!);
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const ref of scripts) {
+      const file = resolveAppFile(join(OUT, 'renderer'), new URL(ref, APP_ENTRY).toString());
+      expect(file, ref).toBeDefined();
+      expect(statSync(file!.path).size, `${ref} exceeded 550 KB entry budget`).toBeLessThanOrEqual(550 * 1024);
+    }
   });
 });

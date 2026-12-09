@@ -55,30 +55,60 @@ export function resolveAppFile(rootDir: string, requestUrl: string, pathImpl = n
   return mime === undefined ? undefined : { path: target, mime };
 }
 
-export function appResponseHeaders(mime: string): Record<string, string> {
+export function appResponseHeaders(
+  mime: string,
+  options?: { immutable?: boolean; corsOrigin?: string },
+): Record<string, string> {
   return {
     'content-type': mime,
     'content-security-policy': cspFor('prod', 'header'),
     'x-content-type-options': 'nosniff',
     'cross-origin-opener-policy': 'same-origin',
     'referrer-policy': 'no-referrer',
+    ...(options?.immutable === true
+      ? { 'cache-control': 'public, max-age=31536000, immutable' }
+      : options?.immutable === false
+        ? { 'cache-control': 'no-store' }
+        : {}),
+    ...(options?.corsOrigin ? { 'access-control-allow-origin': options.corsOrigin } : {}),
   };
 }
 
-export type HubFileResolver = (path: string) => { readonly bytes: Buffer; readonly mime: string } | undefined;
+export interface DynamicAppResource {
+  readonly bytes: Buffer;
+  readonly mime: string;
+  readonly immutable?: boolean;
+}
+
+export type HubFileResolver = (
+  path: string,
+) => DynamicAppResource | undefined | Promise<DynamicAppResource | undefined>;
 
 export function registerAppProtocol(
   protocol: Pick<Protocol, 'handle'>,
   rootDir: string,
   hubFiles?: HubFileResolver,
+  corsOrigin?: string,
 ): void {
   protocol.handle(APP_SCHEME, async (request) => {
     const url = new URL(request.url);
-    if (hubFiles !== undefined && url.host === APP_HOST && url.pathname.startsWith('/files/')) {
-      const hubFile = hubFiles(url.pathname);
+    if (
+      hubFiles !== undefined &&
+      url.host === APP_HOST &&
+      (url.pathname.startsWith('/files/') ||
+        url.pathname.startsWith('/capture-frame/') ||
+        url.pathname.startsWith('/archive/'))
+    ) {
+      const hubFile = await hubFiles(url.pathname);
       return hubFile === undefined
         ? new Response('Not found', { status: 404 })
-        : new Response(hubFile.bytes, { status: 200, headers: appResponseHeaders(hubFile.mime) });
+        : new Response(hubFile.bytes, {
+            status: 200,
+            headers: appResponseHeaders(hubFile.mime, {
+              immutable: hubFile.immutable ?? !url.pathname.startsWith('/capture-frame/'),
+              ...(corsOrigin ? { corsOrigin } : {}),
+            }),
+          });
     }
     const file = resolveAppFile(rootDir, request.url);
     if (file === undefined) return new Response('Not found', { status: 404 });

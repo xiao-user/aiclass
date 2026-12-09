@@ -158,9 +158,18 @@ class SettingsPage extends ConsumerWidget {
                   children: [
                     AppListTile(
                       title: Text(l10n.settingsVersion),
-                      trailing: Text(config.appVersion),
+                      trailing: Text(config.fullVersion),
                     ),
                     AppListTile(title: Text(l10n.settingsAgreements)),
+                    if (config.isProduction)
+                      AppListTile(
+                        leading: const Icon(AppIcons.gateway),
+                        title: Text(l10n.learningService),
+                        onTap: () => showAppDialog<void>(
+                          context: context,
+                          builder: (context) => const GatewayDialog(),
+                        ),
+                      ),
                   ],
                 ),
                 if (config.showDeveloperOptions)

@@ -20,7 +20,9 @@ export function StartLesson({ view }: { readonly view: BoardView }) {
   const live = view.lesson !== null && !view.lesson.ended;
   const [classes, setClasses] = useState<readonly DiscoveredClass[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const cloud = view.classroomConnection !== undefined;
   useEffect(() => {
+    if (cloud) return;
     let live = true;
     const refresh = async () => {
       const answer = await board.bank({ q: 'classes' });
@@ -38,12 +40,12 @@ export function StartLesson({ view }: { readonly view: BoardView }) {
       live = false;
       clearInterval(timer);
     };
-  }, [view.gateway?.url]);
+  }, [cloud, view.gateway?.url]);
   return (
     <div className="stage-center col">
       <Card className="start-card">
         <CardContent className="col">
-          <div className="start-class">{roster.className || '选择班级'}</div>
+          <div className="start-class">{roster.className || (cloud ? '准备上课' : '选择班级')}</div>
           <div className="class-choices">
             {classes.map((group) => (
               <Button
@@ -70,7 +72,7 @@ export function StartLesson({ view }: { readonly view: BoardView }) {
               </Button>
             ))}
           </div>
-          {classes.length === 0 && <div className="muted">{error ?? '等待学生上线'}</div>}
+          {!cloud && classes.length === 0 && <div className="muted">{error ?? '等待学生上线'}</div>}
           <div className="row wrap">
             <Button variant="secondary" onClick={() => setEditing(true)}>
               补充学生

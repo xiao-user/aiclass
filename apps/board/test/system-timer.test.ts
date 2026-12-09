@@ -42,3 +42,25 @@ it('停止后的重启不重新计时；损坏记录可重新设置', async () =
   await repaired.set(30, null);
   expect(repaired.remaining()).toBeGreaterThan(29000);
 });
+
+it('暂停时间在进程重启后固定，重复命令不会延长计时', async () => {
+  let now = 100000;
+  const dir = root();
+  const timer = await SystemTimer.open(dir, plainSecretBox, () => now);
+  await timer.set(75, null);
+  now += 12345;
+  await Promise.all([timer.pause(), timer.pause()]);
+  now += 180000;
+  const restored = await SystemTimer.open(dir, plainSecretBox, () => now);
+  expect(restored.state).toEqual({ endsAt: null, label: null, durationMs: 75000, pausedMs: 62655 });
+  expect(restored.remaining()).toBeNull();
+  await restored.resume();
+  const deadline = now + 62655;
+  now += 5000;
+  await restored.resume();
+  expect(restored.state).toEqual({ endsAt: deadline, label: null, durationMs: 75000 });
+  now = deadline;
+  await restored.pause();
+  expect(restored.remaining()).toBe(0);
+  expect(restored.state.pausedMs).toBeUndefined();
+});

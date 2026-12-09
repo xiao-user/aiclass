@@ -1,8 +1,6 @@
 # 网关 + Caddy（自动申请和续期 HTTPS 证书）。在本目录运行：
 #   cp gateway.env.example gateway.env   # 填好密钥、令牌
 #   GATEWAY_DOMAIN=api.example.com docker compose up -d --build
-# 没有域名时不设 GATEWAY_DOMAIN：只开 80 端口的 HTTP（用服务器 IP 访问，适合先试一试）。
-# 详见 docs/tech/deployment.md。
 services:
   gateway:
     build:
@@ -10,18 +8,22 @@ services:
       dockerfile: services/ai-gateway/Dockerfile
       args:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}
-    image: aiclass-gateway:latest
+    image: ${GATEWAY_IMAGE:-aiclass-gateway:latest}
     init: true
     restart: unless-stopped
-    env_file: gateway.env
+    env_file: ${GATEWAY_ENV_FILE:-gateway.env}
     environment:
       APP_ENV: prod
       AUTH_MODE: token
+      BACKUP_DIR: /backup
       TRUST_PROXY: "true" # 只有 Caddy 能连到网关：按它转发的 X-Forwarded-For 认客户端地址
     volumes:
       - gateway-data:/data # 识别图片、备课缓存、用量、复核队列
+      - gateway-backups:/backup
     expose:
       - "8787"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # 文件系统只读，只有 /data 和 /tmp 可写。要用 PaddleOCR（--build-arg OCR=1）时，它的模型缓存要写到 /data：
     # 加环境变量 HOME: /data
     read_only: true
@@ -31,13 +33,15 @@ services:
       - no-new-privileges:true
 
   caddy:
-    image: caddy:2-alpine
+    image: ${GATEWAY_CADDY_IMAGE:-caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0}
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "${GATEWAY_HTTP_PUBLISH:-80}:80"
+      - "${GATEWAY_HTTPS_PUBLISH:-443}:443"
     environment:
-      GATEWAY_DOMAIN: ${GATEWAY_DOMAIN:-:80}
+      GATEWAY_DOMAIN: ${GATEWAY_DOMAIN:?Set GATEWAY_DOMAIN to the gateway address}
+      GATEWAY_TLS_GLOBAL: ${GATEWAY_TLS_GLOBAL:-}
+      GATEWAY_TLS_DIRECTIVES: ${GATEWAY_TLS_DIRECTIVES:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -48,5 +52,6 @@ services:
 
 volumes:
   gateway-data:
+  gateway-backups:
   caddy-data:
   caddy-config:

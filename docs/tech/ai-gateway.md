@@ -463,8 +463,11 @@ S1 单测：逐字符切片、字符串中的 `{}[]`、反斜杠/转义引号/La
 | `PRACTICE_DAILY_HINT_CAP` / `PRACTICE_HINT_TIMEOUT_S` | 练习里「给我一个提示」：每个客户端每天最多让模型生成多少条（默认 200，0 = 不限；命中缓存的不算，超过后给通用提示、不报错）；生成一条最多等多少秒（默认 8，超时给通用提示） |
 | `BANK_DIR` | 导入的题库文件目录（默认 `content/bank`） |
 | `LOG_LEVEL` | 日志级别，默认 `INFO` |
+| `LOG_FORMAT` / `LOG_FILE` / `LOG_KEEP_DAYS` | 日志格式 `json`（默认）或 `text`；`LOG_FILE` 设了就同时写进这个文件（总是 JSON），每天零点轮转，留 14 天（第 9 节） |
+| `BACKUP_DIR` / `BACKUP_KEEP` / `BACKUP_INTERVAL_HOURS` | 学习数据的备份目录（放在仓库外面、不能放进 `DATA_DIR`；不设就不备份）、留几份（默认 30）、隔多久备一次（默认 24 小时，第 9 节） |
+| `MODEL_PRICES` | 模型单价，JSON：`{"服务商:模型名": [输入, 输出]}`，元 / 百万 token；`make report` 用来估花费，没配的模型只数 token |
 | `CONTENT_DIR` | 与客户端共用的内容文件目录 |
-| `DATA_DIR` | 识别图片、图形等文件的存放目录 |
+| `DATA_DIR` | 学习数据：带练会话与检查点（`harness.sqlite3`）、课堂在线名单、用量、复核队列、练习记录、备课缓存、识别图片；整个目录由 `BACKUP_DIR` 备份 |
 
 ## 8. 开发与测试
 
@@ -474,6 +477,8 @@ cd services/ai-gateway && make dev        # 本地启动，默认 http://localho
 cd services/ai-gateway && make check      # ruff + pytest
 cd services/ai-gateway && make eval ARGS="--suite solve plan --limit 60"   # AI 质量评测，见 ai-evals.md
 cd services/ai-gateway && make review     # 最近的人工复核队列
+cd services/ai-gateway && make report     # 用量、花费与延迟看板（HTML），见第 9 节
+cd services/ai-gateway && make backup     # 立刻备份学习数据；make restore-check 演练还原
 cd services/ai-gateway && make docker-build   # 构建部署镜像，见 deployment.md
 ```
 
@@ -496,7 +501,7 @@ cd services/ai-gateway && make docker-build   # 构建部署镜像，见 deploym
 
 测试都用离线假模型，不调用真实模型。真实模型的质量用评测工具量（[ai-evals.md](ai-evals.md)）。
 
-## 9. 运营：限流、预算、用量、复核
+## 9. 运营：限流、预算、用量、复核、日志、备份
 
 网关一旦离开自己的电脑，就要防两件事：别人拿你的模型额度，和一个写错的客户端把额度烧光。
 
@@ -510,6 +515,9 @@ cd services/ai-gateway && make docker-build   # 构建部署镜像，见 deploym
 | 管理接口 | `/v1/admin/usage`、`/v1/admin/review`、`/v1/admin/status`，凭 `ADMIN_TOKEN`；没配置就不开放（404）。学生令牌进不去 |
 | 客户端自检 | `GET /v1/whoami`：令牌对不对、返回标签；不调模型。设置页的"测试连接"用它 |
 | 健康检查 | `GET /healthz`；`APP_ENV=prod` 时只返回 `{"status":"ok"}` |
+| 日志 | 一行一个 JSON：时间、级别、来源、请求号、客户端标签和附加字段。请求号取客户端带来的 `X-Request-ID`（没有就生成），响应头带回；请求里起的后台任务继承它，技能运行记录（`aigateway.trace`）因此能和请求对上。每个请求结束记一行 `aigateway.request`：方法、路径、状态码、总耗时、首字节耗时、客户端版本（`X-App-Version`，平板带构建号和提交号）。`LOG_FILE` 按天轮转；`LOG_FORMAT=text` 给人在终端里看 |
+| 用量看板 | `make report`：最近 14 天（`ARGS="--days 30"`）的调用、token、估算花费（按 `MODEL_PRICES`；没配单价的模型单独列出，不计入合计）、各技能耗时 P50 / P95 和首字 P50、各接口的请求数和 4xx / 5xx、客户端版本、最近 20 条告警和错误。写到 `DATA_DIR/reports/usage.html`，一个自包含的页面 |
+| 学习数据备份 | 网关在跑就每 24 小时把 `DATA_DIR` 打成一个包放进 `BACKUP_DIR`（SQLite 用在线备份接口拿一致的快照，打包前逐库完整性检查，坏的不放进去），留最近 30 份；失败只记日志，过一小时再试。`make backup` 立刻备一次，`make restore-check` 把最新一份还原到临时目录、校验、和现在的数据对行数。真要还原：停网关 → 把 `DATA_DIR` 挪开 → `uv run python -m aigateway.ops.backup restore <包> <DATA_DIR>` → 起网关。备份和数据在同一块盘上，防误删、防写坏，不防丢电脑；要防就把 `BACKUP_DIR` 指到外接盘或别的机器 |
 
 模型额度大致的量级（GLM-5.3-Flash，每百万 token 输入 0.8 元、输出 2.8 元）：讲一道新题（备课 + 求解）约 1 万 token，约 2 分钱（实测 106 道初中题平均 1.08 万 token）；读一页题约 3 千 token，不到 1 分钱（实测 2.4 千～3.3 千）；回应学生一句话几百 token。每日预算设 300 万 token 约 5 元，足够几台平板的内测。
 

@@ -102,7 +102,7 @@ export function ToolbarPanel({
       </Field>
       <div className="toolbar-panel-tools">
         <Button variant="secondary" onClick={() => onCommand({ c: 'window.arrange' })} disabled={busy}>
-          画布与答题并排
+          画布与练习并排
         </Button>
         {live && view.lesson.projecting && (
           <Button variant="secondary" onClick={() => onCommand({ c: 'scene.clear' })} disabled={busy}>

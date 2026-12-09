@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import type { TLSSocket } from 'node:tls';
 import type { ClientFrame, HubFrame } from '@aiclass/classroom-protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
+import { startCloudClassroom } from '../../src/main/hub/cloud';
 import { seededRandom, uuid } from '../../src/main/hub/core/ids';
 import { ProtocolValidator } from '../../src/main/hub/protocol-validator';
 import { HubService, bindingProof } from '../../src/main/hub/service';
@@ -54,11 +55,13 @@ class Student {
     ws.on('message', (data) => this.frames.push(JSON.parse((data as Buffer).toString('utf8')) as HubFrame));
   }
 
-  static connect(port: number): Promise<Student> {
+  static connect(port: number, proxyBackend = false): Promise<Student> {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(`wss://127.0.0.1:${port}/classroom/v1`, { rejectUnauthorized: false });
+      const url = `${proxyBackend ? 'ws' : 'wss'}://127.0.0.1:${port}/classroom/v1`;
+      const ws = new WebSocket(url, { rejectUnauthorized: false });
       const student = new Student(ws);
       ws.on('upgrade', (response) => {
+        if (proxyBackend) return;
         const raw = (response.socket as TLSSocket).getPeerCertificate().raw;
         student.peerFingerprint = createHash('sha256').update(raw).digest('base64url');
       });
@@ -368,4 +371,106 @@ describe('中枢端到端', () => {
     expect(restarted.lesson!.items.get(opened.body.item.itemId)!.submissions.size).toBe(1);
     expect(restarted.closeItems()).toEqual({ ok: true });
   });
+});
+
+it('独立云中枢经教师接口开课，持久化作答后确认并在重启后判分', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'aiclass-cloud-'));
+  cleanups.push(() => rmSync(root, { recursive: true, force: true }));
+  const options = {
+    root,
+    origin: 'https://classroom.example.test',
+    teacherToken: 'T'.repeat(40),
+    storageKey: Buffer.alloc(32, 1),
+    port: 0,
+  };
+  let hub = await startCloudClassroom(options);
+  cleanups.push(() => hub.close());
+  const endpoint = () => `http://127.0.0.1:${hub.port}/classroom/v1/teacher`;
+  const headers = { authorization: `Bearer ${options.teacherToken}`, 'content-type': 'application/json' };
+  const command = async (body: Record<string, unknown>) =>
+    fetch(endpoint(), { method: 'POST', headers, body: JSON.stringify(body) });
+  expect((await fetch(endpoint())).status).toBe(401);
+  expect((await command({ c: 'app.quit' })).status).toBe(400);
+  const migrate = (kind: string, value: unknown) =>
+    fetch(`${endpoint()}?import=${kind}`, { method: 'POST', headers, body: JSON.stringify(value) });
+  const roster = { className: '演练班', students: [{ seat: '1', name: '云端学生' }] };
+  expect((await migrate('roster', roster)).status).toBe(200);
+  expect((await migrate('roster', roster)).status).toBe(200);
+  expect((await migrate('roster', { ...roster, className: '覆写' })).status).toBe(409);
+  expect((await command({ c: 'lesson.start', title: '云端练习' })).status).toBe(200);
+  const state = (await (await fetch(endpoint(), { headers })).json()) as { view: { lesson: { joinLink: string } } };
+  const invite = new URL(state.view.lesson.joinLink);
+  expect(invite.searchParams.get('v')).toBe('2');
+  expect(invite.searchParams.get('o')).toBe(options.origin);
+  const lessonId = invite.searchParams.get('l')!;
+  const student = await Student.connect(hub.port, true);
+  cleanups.push(() => student.close());
+  student.send({ ...joinRequest(hub, student, { seat: '1' }), lessonId });
+  await student.next('join.pending');
+  expect((await command({ c: 'join.confirm', pendingId: hub.pendingJoins()[0]!.pendingId, accept: true })).status).toBe(
+    200,
+  );
+  const joined = await student.next('join.accepted');
+  const { item, key } = choiceItem('unused');
+  const draft = {
+    kind: item.kind,
+    source: item.source,
+    problemId: item.problem.id,
+    problemType: item.problem.type,
+    stem: item.problem.stem,
+    options: item.problem.options,
+    figureUrls: [],
+    kp: item.kp,
+    difficulty: item.difficulty,
+    aiGenerated: item.aiGenerated,
+    key,
+  };
+  const folder = {
+    id: 'original-folder',
+    name: '本机练习',
+    revision: 3,
+    updatedAt: 1,
+    drafts: [draft],
+    allowChange: true,
+    timerSeconds: null,
+  };
+  expect((await migrate('prepared', folder)).status).toBe(200);
+  expect((await migrate('prepared', folder)).status).toBe(200);
+  expect((await migrate('prepared', { ...folder, name: '覆写' })).status).toBe(409);
+  expect((await command({ c: 'prepared.publish', folderId: folder.id })).status).toBe(200);
+  const opened = await student.next('item.opened');
+  expect(JSON.stringify(opened)).not.toContain('answerLabel');
+  const itemId = opened.body.item.itemId;
+  const submissionId = uuid();
+  student.send({
+    type: 'answer.submit',
+    lessonId,
+    body: { itemId, submissionId, answer: { kind: 'choice', option: 'b' }, elapsedMs: 1, createdOffline: false },
+  });
+  expect((await student.next('answer.ack')).body.status).toBe('accepted');
+  expect(readFileSync(join(root, 'lessons', lessonId, 'events.jsonl'), 'utf8')).toContain(submissionId);
+  await student.close();
+  await hub.close();
+  hub = await startCloudClassroom(options);
+  expect(hub.lesson?.lessonId).toBe(lessonId);
+  const recovered = await (await fetch(`${endpoint()}?view`, { headers })).json();
+  expect(recovered).toMatchObject({
+    prepared: { id: folder.id, name: folder.name, revision: 3 },
+    view: { preparation: { folders: [{ id: folder.id, count: 1 }] }, roster },
+  });
+  const restored = await Student.connect(hub.port, true);
+  cleanups.push(() => restored.close());
+  restored.send(joinRequest(hub, student, { bindingProof: bindingProof(joined.body.bindingKey!, lessonId) }));
+  await restored.next('join.accepted');
+  restored.send({
+    type: 'answer.submit',
+    lessonId,
+    body: { itemId, submissionId, answer: { kind: 'choice', option: 'b' }, elapsedMs: 1, createdOffline: false },
+  });
+  expect((await restored.next('answer.ack')).body.status).toBe('duplicate');
+  expect((await command({ c: 'items.close' })).status).toBe(200);
+  expect((await command({ c: 'item.reveal', itemId, countLate: [] })).status).toBe(200);
+  const report = (await (await fetch(endpoint(), { headers })).json()) as { report: object };
+  expect(report.report).toMatchObject({ joined: 1, title: '云端练习' });
+  expect(hub.lesson!.items.get(itemId)!.verdicts?.get(joined.body.studentRef)).toBe(true);
 });

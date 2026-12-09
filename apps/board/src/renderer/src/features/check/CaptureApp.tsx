@@ -6,17 +6,11 @@ export function CaptureApp() {
   const view = useBoardView();
   if (!view?.lastCapture) return null;
   return (
-    <>
-      <QuickCapture
-        key={view.lastCapture.folderId}
-        source={view.lastCapture}
-        editorId={view.captureEditor?.at ?? null}
-        index={view.preparation}
-        prepared={view.prepared ?? EMPTY_PREPARED}
-        canPublish={
-          view.lesson !== null && !view.lesson.ended && !view.lesson.items.some((item) => item.status === 'open')
-        }
-      />
-    </>
+    <QuickCapture
+      source={view.lastCapture}
+      index={view.preparation}
+      prepared={view.prepared ?? EMPTY_PREPARED}
+      mm={view.window?.mm ?? 1}
+    />
   );
 }

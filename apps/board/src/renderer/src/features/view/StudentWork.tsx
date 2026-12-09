@@ -40,14 +40,25 @@ export function StudentWorkSheet(props: {
   readonly onToCanvas: () => void;
 }) {
   const [frame, setFrame] = useState<StudentWorkFrame | null>(null);
+  const [ended, setEnded] = useState(false);
   const ref = props.student.ref;
   useEffect(() => {
     if (ref === null) return undefined;
-    void run({ c: 'view.start', ref });
     const off = board.onStudentWork((next) => {
-      if (next.ref === ref) setFrame(next);
+      if (next === null) {
+        setFrame(null);
+        setEnded(true);
+      } else if (next.ref === ref) {
+        setFrame(next);
+        setEnded(false);
+      }
+    });
+    let open = true;
+    void run({ c: 'view.start', ref }).then((ok) => {
+      if (!ok && open) setEnded(true);
     });
     return () => {
+      open = false;
       off();
       void run({ c: 'view.stop' });
     };
@@ -96,7 +107,9 @@ export function StudentWorkSheet(props: {
         </div>
       }
     >
-      <div className="muted">{strings.viewingHint}</div>
+      <div className="muted" role="status">
+        {ended ? '已停止查看' : frame === null ? '等待学生作答…' : strings.viewingHint}
+      </div>
       {frame?.draft !== null && frame?.draft !== undefined && <div className="class-text">{frame.draft}</div>}
       <InkView frame={frame} />
     </Sheet>

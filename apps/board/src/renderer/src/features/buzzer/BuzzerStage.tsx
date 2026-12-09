@@ -6,7 +6,7 @@ import { formatSeconds, useNow } from '../../design/clock';
 import { strings } from '../../strings';
 
 export function BuzzerStage(props: { readonly buzz: BuzzView; readonly onDone: () => void }) {
-  const now = useNow(100);
+  const now = useNow({ intervalMs: 100 });
   const { buzz } = props;
   const arming = buzz.phase !== 'closed' && now < buzz.armAt;
   return (

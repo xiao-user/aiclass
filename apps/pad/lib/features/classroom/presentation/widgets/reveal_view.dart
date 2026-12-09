@@ -81,7 +81,9 @@ class _ClassroomRevealViewState extends ConsumerState<ClassroomRevealView> {
         for (final (index, result) in widget.results.indexed) ...[
           if (index > 0) const SizedBox(height: AppSpacing.l),
           _ResultCard(
-            title: many ? l10n.classroomItemN(index + 1) : null,
+            title: many || result.item?.printedNumber != null
+                ? l10n.classroomItemN(result.item?.printedNumber ?? index + 1)
+                : null,
             body: result.body,
             fixable:
                 result.item != null &&

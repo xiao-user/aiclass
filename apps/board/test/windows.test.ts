@@ -18,6 +18,7 @@ const mock = vi.hoisted(() => {
       setBackgroundThrottling: vi.fn(),
     };
     readonly focus = vi.fn();
+    readonly destroy = vi.fn();
     visible = false;
     private bounds: { x: number; y: number; width: number; height: number };
     private background: string;
@@ -161,35 +162,30 @@ describe('独立工具窗口', () => {
     expect(windows.setSurfaceBackground(toolbar.webContents.id, 'not-a-color')).toBe(false);
     expect(windows.setSurfaceBackground(capture.webContents.id, '#ffffff')).toBe(false);
   });
-  it('截图时只预热原生答案窗，松手后按内容测量显示且不更改当前工具', () => {
+  it('单窗截屏支持预热、翻页暂缩到底部控制条与恢复全屏且不更改当前工具', () => {
     const windows = setup('win32');
-    const prepared = windows.open('prepared');
+    const prepared = windows.open('quiz');
     ready(prepared);
+    windows.warmCapture();
+    const warmed = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'capture')!;
+    ready(warmed);
+    expect(warmed.isVisible()).toBe(false);
     windows.beginCapture(1);
     const capture = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'capture')!;
-    const editor = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'capture-editor')!;
-    ready(capture);
-    ready(editor);
+    expect(capture).toBe(warmed);
+    expect(windows.captureExcluded).toBe(true);
     windows.revealCapture();
-    expect(editor.isVisible()).toBe(false);
-    expect(native(editor).options['transparent']).toBe(false);
-    expect(native(editor).options['hasShadow']).toBe(true);
-    expect(native(editor).options['parent']).toBe(capture);
-    expect(windows.captureExcluded).toBe(true);
-    windows.openCaptureEditor({ x: 80, y: 80, width: 18, height: 18 });
-    expect(editor.isVisible()).toBe(false);
-    expect(windows.sizeCaptureEditor(editor.getBounds().width + 1, 360)).toBe(false);
-    expect(windows.sizeCaptureEditor(editor.getBounds().width, 360)).toBe(true);
-    expect(editor.isVisible()).toBe(true);
-    expect(editor.getBounds().height).toBe(360);
-    expect(windows.state().activeTool).toBe('prepared');
-    expect(windows.captureExcluded).toBe(true);
-    windows.hideCaptureEditor();
-    expect(editor.isVisible()).toBe(false);
-    expect(windows.sizeCaptureEditor(editor.getBounds().width, 800)).toBe(false);
+    expect(capture.isVisible()).toBe(true);
+    expect(capture.getBounds()).toEqual(mock.primary.bounds);
+    expect(windows.state().activeTool).toBe('quiz');
+    windows.pauseCapture();
+    expect(capture.getBounds().width).toBeLessThan(mock.primary.bounds.width);
+    expect(capture.getBounds().height).toBeLessThan(200);
+    windows.resumeCapture(1);
+    expect(capture.getBounds()).toEqual(mock.primary.bounds);
     windows.finishCapture();
     expect(prepared.isVisible()).toBe(true);
-    expect(editor.isVisible()).toBe(false);
+    expect(capture.isVisible()).toBe(false);
   });
   it('更多等待内容测量后显示；确认页缩高，旧面板/宽度/发送方与关闭后的报告无效', () => {
     const windows = setup();
@@ -221,7 +217,7 @@ describe('独立工具窗口', () => {
   });
   it('Windows 选区窗显示前启用系统排除，每次恢复显示重新应用；普通工具不受影响', () => {
     const windows = setup('win32');
-    const practice = windows.open('practice');
+    const practice = windows.open('quiz');
     ready(practice);
     windows.beginCapture(1);
     const capture = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'capture')!;
@@ -238,7 +234,7 @@ describe('独立工具窗口', () => {
     expect(native(capture).setContentProtection).toHaveBeenCalledTimes(3);
     expect(native(practice).setContentProtection).not.toHaveBeenCalled();
   });
-  it.each(['practice', 'prepared'] as const)('选区结束恢复来源工具 %s 及原有排布', (kind) => {
+  it.each(['quiz', 'classroom'] as const)('选区结束恢复来源工具 %s 及原有排布', (kind) => {
     vi.useFakeTimers();
     try {
       const windows = setup();
@@ -273,7 +269,7 @@ describe('独立工具窗口', () => {
     const windows = setup();
     const canvas = windows.open('canvas');
     ready(canvas);
-    const practice = windows.open('practice');
+    const practice = windows.open('quiz');
     ready(practice);
     const bounds = canvas.getBounds();
     windows.toggle('canvas');
@@ -293,7 +289,7 @@ describe('独立工具窗口', () => {
   });
   it('原生内容焦点决定当前工具，控制条与更多面板的焦点不覆盖它', () => {
     const windows = setup();
-    const prepared = windows.open('prepared');
+    const prepared = windows.open('quiz');
     ready(prepared);
     const canvas = windows.open('canvas');
     ready(canvas);
@@ -301,31 +297,31 @@ describe('独立工具窗口', () => {
     const toolbar = windows.open('toolbar');
     ready(toolbar);
     native(toolbar).handlers.get('focus')?.();
-    expect(windows.state().activeTool).toBe('prepared');
+    expect(windows.state().activeTool).toBe('quiz');
     windows.toggle('canvas');
     expect(canvas.isVisible()).toBe(true);
     windows.expandToolbar(true);
     const popup = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'toolbar-panel')!;
     ready(popup);
     native(popup).handlers.get('focus')?.();
-    windows.toggle('prepared');
+    windows.toggle('quiz');
     expect(prepared.isVisible()).toBe(true);
     expect(canvas.isVisible()).toBe(true);
     native(toolbar).handlers.get('focus')?.();
-    windows.toggle('prepared');
+    windows.toggle('quiz');
     expect(prepared.isVisible()).toBe(false);
     expect(canvas.isVisible()).toBe(true);
   });
   it('当前工具被系统最小化时仍恢复，而不是再次收起', () => {
     const windows = setup();
-    const prepared = windows.open('prepared');
+    const prepared = windows.open('quiz');
     ready(prepared);
     vi.spyOn(native(prepared), 'isMinimized').mockReturnValue(true);
     const restore = vi.spyOn(native(prepared), 'restore');
-    windows.toggle('prepared');
+    windows.toggle('quiz');
     expect(restore).toHaveBeenCalledOnce();
     expect(prepared.isVisible()).toBe(true);
-    expect(windows.open('prepared')).toBe(prepared);
+    expect(windows.open('quiz')).toBe(prepared);
   });
   it('首次点入口按需创建，加载中再点收起，加载完成不自行弹回', () => {
     const windows = setup();
@@ -449,7 +445,7 @@ describe('独立工具窗口', () => {
     const windows = setup();
     const canvas = windows.open('canvas');
     ready(canvas);
-    const practice = windows.open('practice');
+    const practice = windows.open('quiz');
     ready(practice);
     const toolbar = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'toolbar')!;
     ready(toolbar);
@@ -468,7 +464,7 @@ describe('独立工具窗口', () => {
     const windows = setup();
     const canvas = windows.open('canvas');
     ready(canvas);
-    const practice = windows.open('practice');
+    const practice = windows.open('quiz');
     ready(practice);
     const bounds = canvas.getBounds();
     const preventDefault = vi.fn();
@@ -495,7 +491,7 @@ describe('独立工具窗口', () => {
   it('移动和铺满仅影响发出命令的窗口；拔屏回退不带走其他窗口', () => {
     const windows = setup();
     const canvas = windows.open('canvas');
-    const practice = windows.open('practice');
+    const practice = windows.open('quiz');
     const practiceBounds = practice.getBounds();
     windows.setMode('full', canvas.webContents.id);
     expect(windows.moveToDisplay(2, canvas.webContents.id)).toBe(true);
@@ -518,12 +514,12 @@ describe('独立工具窗口', () => {
     windows.arrange();
     const canvas = windows.open('canvas');
     ready(canvas);
-    const practice = windows.open('practice');
+    const practice = windows.open('quiz');
     ready(practice);
     expect(canvas.getBounds().x + canvas.getBounds().width).toBeLessThan(practice.getBounds().x);
     expect(classroom.isVisible()).toBe(true);
     windows.returnToCourseware();
-    for (const kind of ['classroom', 'canvas', 'practice'] as const)
+    for (const kind of ['classroom', 'canvas', 'quiz'] as const)
       expect(windows.state().windows.find((item) => item.kind === kind)?.visible).toBe(false);
     expect(windows.state().windows.find((item) => item.kind === 'toolbar')?.visible).toBe(true);
   });
@@ -546,7 +542,7 @@ describe('独立工具窗口', () => {
     });
     setups.push(windows);
     const canvas = windows.open('canvas');
-    const practice = windows.open('practice');
+    const practice = windows.open('quiz');
     windows.moveToDisplay(2, canvas.webContents.id);
     expect(windows.state(canvas.webContents.id).mm).toBeCloseTo(windows.state(practice.webContents.id).mm * 2);
   });
@@ -604,4 +600,49 @@ it('收起状态要求立即投递，随后才开始缩窗', () => {
   expect(updates.find((state) => state.folded)?.width).toBe(expandedWidth);
   expect(updates.find((state) => state.folded)?.immediate).toBe(true);
   expect(toolbar.getBounds().width).toBe(200);
+});
+
+it('渲染进程异常崩溃时自动重建并恢复可见窗口', () => {
+  const crashed: string[] = [];
+  const windows = new BoardWindows({
+    entry: 'app://board/index.html',
+    preload: '/preload.js',
+    devTools: false,
+    screenInches: 86,
+    background: '#111111',
+    headless: true,
+    onRendererGone: (kind, details) => crashed.push(`${kind}:${details.reason}`),
+  });
+  windows.start();
+  windows.open('quiz');
+  const firstQuiz = windows.all().find((w) => windows.kindFor(w.webContents.id) === 'quiz')!;
+  const gone = native(firstQuiz).inputHandlers.get('render-process-gone') as unknown as
+    ((event: unknown, details: { reason: string; exitCode: number }) => void) | undefined;
+  expect(gone).toBeDefined();
+  gone?.({}, { reason: 'oom', exitCode: 137 });
+  expect(crashed).toEqual(['quiz:oom']);
+  expect(native(firstQuiz).destroy).toHaveBeenCalledTimes(1);
+  const recovered = windows.all().find((w) => windows.kindFor(w.webContents.id) === 'quiz');
+  expect(recovered).toBeDefined();
+  expect(recovered?.webContents.id).not.toBe(firstQuiz.webContents.id);
+});
+
+it('重型隐藏窗口超过闲置阈值自动休眠释放内存，可见窗口不受影响', () => {
+  const windows = new BoardWindows({
+    entry: 'app://board/index.html',
+    preload: '/preload.js',
+    devTools: false,
+    screenInches: 86,
+    background: '#111111',
+    headless: true,
+    idleHibernateMs: 60_000,
+  });
+  windows.start();
+  windows.warm('canvas');
+  const canvas = windows.all().find((w) => windows.kindFor(w.webContents.id) === 'canvas')!;
+  expect(windows.hibernateIdle(Date.now() + 10_000)).toEqual([]);
+  expect(windows.hibernateIdle(Date.now() + 120_000)).toEqual(['canvas']);
+  expect(native(canvas).destroy).toHaveBeenCalledTimes(1);
+  expect(windows.all().some((w) => windows.kindFor(w.webContents.id) === 'canvas')).toBe(false);
+  expect(windows.all().some((w) => windows.kindFor(w.webContents.id) === 'classroom')).toBe(true);
 });

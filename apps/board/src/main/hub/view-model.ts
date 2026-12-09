@@ -114,12 +114,14 @@ function itemView(item: ItemState, lesson: Lesson, label: (ref: StudentRef) => s
   return {
     itemId: item.itemId,
     kind: item.item.kind,
+    ...(item.item.printedNumber === undefined ? {} : { printedNumber: item.item.printedNumber }),
     source: item.item.source,
     stem: item.item.problem.stem,
     options: item.item.problem.options,
     figureUrls: item.item.problem.figures.map((figure) => figure.url),
     kp: item.item.kp,
     status: item.status,
+    ...(item.exerciseTitle === undefined ? {} : { exerciseTitle: item.exerciseTitle }),
     setId: item.setId ?? null,
     position: item.position ?? null,
     openedAt: item.openedAt,
@@ -144,6 +146,14 @@ function itemView(item: ItemState, lesson: Lesson, label: (ref: StudentRef) => s
         .map(([ref]) => ({ ref, label: label(ref) })),
     },
   };
+}
+
+export function buildLessonItems(lesson: Lesson, nameOf: (seat: string) => string): ItemView[] {
+  const label = (ref: StudentRef) => {
+    const student = lesson.students.get(ref);
+    return student === undefined ? ref : `${student.seat} ${nameOf(student.seat)}`;
+  };
+  return [...lesson.items.values()].map((item) => itemView(item, lesson, label));
 }
 
 export function buildBoardView(
@@ -175,10 +185,6 @@ export function buildBoardView(
   if (lesson === undefined) return { ...base, lesson: null };
 
   const bySeat = new Map([...lesson.students.values()].map((student) => [student.seat, student]));
-  const label = (ref: StudentRef) => {
-    const student = lesson.students.get(ref);
-    return student === undefined ? ref : `${student.seat} ${nameOf(student.seat)}`;
-  };
   const openItems = lesson.openItemList();
   const students: StudentTile[] = roster.students.map((entry) => {
     const student = bySeat.get(entry.seat);
@@ -227,7 +233,7 @@ export function buildBoardView(
         name: hub.classStore.nameOf(pending.seat) ?? null,
         rebind: pending.rebind,
       })),
-      items: [...lesson.items.values()].map((item) => itemView(item, lesson, label)),
+      items: buildLessonItems(lesson, nameOf),
       buzz:
         buzz === undefined
           ? null

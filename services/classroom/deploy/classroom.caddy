@@ -1,0 +1,7 @@
+@classroom path /classroom/v1 /classroom/v1/teacher /files/* /upload
+handle @classroom {
+	request_body {
+		max_size 32MiB
+	}
+	reverse_proxy classroom:8789
+}

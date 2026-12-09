@@ -1,13 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { _electron as electron, type Page } from 'playwright-core';
+import { type Page } from 'playwright-core';
+import { launchBoard } from './launch-board';
 
 async function main(): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), 'aiclass-popup-fit-'));
   const output = resolve(process.argv[2] ?? '/tmp/aiclass-toolbar-popup-fit');
   mkdirSync(output, { recursive: true });
-  const app = await electron.launch({
+  const app = await launchBoard({
     args: ['.', `--user-data-dir=${join(root, 'browser')}`],
     cwd: resolve(import.meta.dirname, '..'),
     env: {
@@ -163,7 +164,7 @@ async function main(): Promise<void> {
       () => document.querySelector('[data-tool-id="more"]')?.getAttribute('aria-expanded') === 'false',
     );
     await toolbar.getByRole('button', { name: '更多', exact: true }).click();
-    await popup.getByRole('button', { name: '画布与答题并排', exact: true }).waitFor();
+    await popup.getByRole('button', { name: '画布与练习并排', exact: true }).waitFor();
     await fit(popup);
 
     await app.evaluate(({ screen }) => {

@@ -76,6 +76,7 @@ export interface ItemState {
   key: AnswerKey;
   solution: string | undefined;
   readonly allowChange: boolean;
+  readonly exerciseTitle: string | undefined;
   readonly setId: string | undefined;
   readonly position: number | undefined;
   readonly openedAt: number;
@@ -297,7 +298,12 @@ export class Lesson {
 
   openItems(
     specs: readonly ItemSpec[],
-    options: { readonly allowChange: boolean; readonly timerMs?: number; readonly setId?: string },
+    options: {
+      readonly allowChange: boolean;
+      readonly timerMs?: number;
+      readonly setId?: string;
+      readonly exerciseTitle?: string;
+    },
     now: number,
   ): Decision {
     if (this.ended) return fail('lesson_ended');
@@ -321,6 +327,7 @@ export class Lesson {
         ...(spec.solution === undefined ? {} : { solution: spec.solution }),
         allowChange: options.allowChange,
         ...(options.timerMs === undefined ? {} : { timerMs: options.timerMs }),
+        ...(options.exerciseTitle === undefined ? {} : { exerciseTitle: options.exerciseTitle }),
         ...(options.setId === undefined ? {} : { setId: options.setId, position: index + 1 }),
       })),
     );
@@ -579,6 +586,7 @@ export class Lesson {
           key: event.key,
           solution: event.solution,
           allowChange: event.allowChange,
+          exerciseTitle: event.exerciseTitle,
           setId: event.setId,
           position: event.position,
           openedAt: event.at,

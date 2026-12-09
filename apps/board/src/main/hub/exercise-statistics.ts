@@ -105,6 +105,7 @@ export function buildExerciseStatistics(
       return {
         itemId: item.itemId,
         position: item.position ?? i + 1,
+        ...(item.item.printedNumber === undefined ? {} : { printedNumber: item.item.printedNumber }),
         stem: item.item.problem.stem,
         kind: item.item.kind,
         kp: item.item.kp,
@@ -122,6 +123,7 @@ export function buildExerciseStatistics(
     return {
       id,
       number: index + 1,
+      ...(items[0]!.exerciseTitle === undefined ? {} : { title: items[0]!.exerciseTitle }),
       openedAt: items[0]!.openedAt,
       questions,
       students,

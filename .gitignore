@@ -12,3 +12,16 @@ __pycache__/
 
 .cache/
 .ci-artifacts/
+artifacts/
+apps/board/artifacts/
+output/
+docs/reviews/**/*.log
+docs/reviews/**/*.xml
+docs/reviews/**/*.tar.gz
+docs/reviews/**/*.patch
+docs/reviews/**/*.json
+docs/reviews/**/evidence/
+docs/reviews/**/probe-evidence/
+docs/reviews/**/checks/
+docs/reviews/**/implementation-checks/
+docs/reviews/**/first-pass/

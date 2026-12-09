@@ -14,7 +14,7 @@ function walk(dir: string): string[] {
 }
 
 const sources = walk('src')
-  .filter((file) => /\.(ts|tsx|html|css)$/.test(file))
+  .filter((file) => /\.(ts|tsx|mjs|html|css)$/.test(file))
   .map((file) => ({ file, lines: readFileSync(join(ROOT, file), 'utf8').split('\n') }));
 
 interface Rule {
@@ -129,6 +129,13 @@ const RULES: readonly Rule[] = [
     pattern: /<script(?![^>]*\bsrc=)[^>]*>/,
     bad: '<script>alert(1)</script>',
   },
+  {
+    name: '源码中不硬编码公网 IPv4 地址（改用域名或环境变量）',
+    files: all,
+    pattern:
+      /https?:\/\/(?!127\.0\.0\.1\b|0\.0\.0\.0\b|10\.\d+\.\d+\.\d+\b|192\.168\.\d+\.\d+\b)\d{1,3}(?:\.\d{1,3}){3}/,
+    bad: "const origin = 'https://134.175.143.14';",
+  },
 ];
 
 function violations(rule: Rule): string[] {
@@ -192,6 +199,16 @@ const CONTENT_COLORS = [
 
 const UI_RULES: readonly Rule[] = [
   {
+    name: '页面图标统一从 design/icons 引入',
+    files: (file) =>
+      file.startsWith('src/renderer/src/') &&
+      !file.startsWith('src/renderer/src/components/ui/') &&
+      file !== 'src/renderer/src/design/icons.ts' &&
+      file !== 'src/renderer/src/design/icons.central.mjs',
+    pattern: /['"](?:lucide-react(?:\/[^'"]+)?|@central-icons-react\/[^'"]+)['"]/,
+    bad: "import { Plus } from 'lucide-react';",
+  },
+  {
     name: '页面里不自己写按钮、输入框、弹层（用组件库的）',
     files: (file) => inPages(file) && !OWN_CONTROLS.includes(file),
     pattern: /<(button|input|textarea|select|dialog)\b/,
@@ -207,9 +224,31 @@ const UI_RULES: readonly Rule[] = [
     pattern: /#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch|oklab)\(/,
     bad: '.tile { color: #fff; }',
   },
+  {
+    name: '不用 overflow-x: hidden 掩盖横向溢出',
+    files: (file) => /^src\/renderer\/src\/.*\.css$/.test(file),
+    pattern: /\boverflow-x\s*:\s*hidden\b/,
+    bad: '.panel { overflow-x: hidden; }',
+  },
+  {
+    name: '不覆盖根 html 字号（尺寸统一走 --mm 标定）',
+    files: (file) => /^src\/renderer\/src\/.*\.css$/.test(file),
+    pattern: /(?:^|[},])\s*(?:html|:root)\s*\{[^}]*\bfont-size\s*:/,
+    bad: 'html { font-size: 14px; }',
+  },
 ];
 
 describe('界面约定', () => {
+  it('授权与备用图标入口提供相同的导出', () => {
+    const exports = (file: string) => {
+      const text = readFileSync(join(ROOT, 'src/renderer/src/design', file), 'utf8');
+      return [...text.matchAll(/\b(Icon\w+)\s*(?=[,}])/g)].map(([, name]) => name).sort();
+    };
+    const fallback = exports('icons.ts');
+    expect(fallback.length).toBeGreaterThan(0);
+    expect(exports('icons.central.mjs')).toEqual(fallback);
+  });
+
   for (const rule of UI_RULES) {
     it(rule.name, () => {
       expect(rule.pattern.test(rule.bad), '规则抓不住它自己的反例').toBe(true);

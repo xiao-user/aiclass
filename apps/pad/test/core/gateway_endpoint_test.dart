@@ -44,7 +44,11 @@ ResponseBody _json(Object body, [int status = 200]) => ResponseBody.fromString(
   },
 );
 
-AppConfig _config({String? token}) => AppConfig(
+AppConfig _config({
+  String? token,
+  String buildNumber = '',
+  String gitCommit = '',
+}) => AppConfig(
   environment: AppEnvironment.dev,
   apiBaseUrl: 'http://192.168.2.105:8787',
   useMockServices: false,
@@ -52,16 +56,19 @@ AppConfig _config({String? token}) => AppConfig(
   appVersion: 'test',
   nativeInk: false,
   apiToken: token,
+  buildNumber: buildNumber,
+  gitCommit: gitCommit,
 );
 
 ProviderContainer _container({
   String? token,
   GatewayOverride saved = const GatewayOverride(),
   SecureStore? store,
+  AppConfig? config,
 }) {
   final container = ProviderContainer(
     overrides: [
-      appConfigProvider.overrideWithValue(_config(token: token)),
+      appConfigProvider.overrideWithValue(config ?? _config(token: token)),
       initialGatewayOverrideProvider.overrideWithValue(saved),
       secureStoreProvider.overrideWithValue(store ?? InMemorySecureStore()),
     ],
@@ -93,6 +100,43 @@ void main() {
       expect(endpoint.token, 'from-settings');
     });
 
+    test('公开版本固定使用 HTTPS，并将凭据单独绑定到学习服务', () async {
+      const config = AppConfig(
+        environment: AppEnvironment.prod,
+        apiBaseUrl: cloudGatewayOrigin,
+        useMockServices: false,
+        seedDemoData: false,
+        appVersion: 'test',
+        nativeInk: false,
+        apiToken: 'build-token',
+      );
+      final store = InMemorySecureStore();
+      await GatewayEndpointStore(store).save(
+        const GatewayOverride(baseUrl: 'http://localhost:8787', token: 'local'),
+      );
+      final initial = await GatewayEndpointStore(
+        store,
+        production: true,
+      ).load();
+      final container = _container(
+        config: config,
+        store: store,
+        saved: initial,
+      );
+      final controller = container.read(gatewayEndpointProvider.notifier);
+      final endpoint = container.read(gatewayEndpointProvider);
+      expect(endpoint.baseUrl, cloudGatewayOrigin);
+      expect(endpoint.token, isNull);
+      await controller.update(baseUrl: 'http://localhost:8787', token: 'pad');
+      final restored = await GatewayEndpointStore(
+        store,
+        production: true,
+      ).load();
+      expect(restored.baseUrl, cloudGatewayOrigin);
+      expect(restored.token, 'pad');
+      expect(await store.read(SecureKeys.gatewayToken), 'local');
+      expect(container.read(dioProvider).options.followRedirects, isFalse);
+    });
     test('保存会整理地址、写入安全存储，并让 Dio 换到新地址', () async {
       final store = InMemorySecureStore();
       final container = _container(store: store);
@@ -183,14 +227,47 @@ void main() {
     });
   });
 
+  group('请求头里的版本', () {
+    test('带构建号和提交号，网关日志能看出是哪个包发的请求', () async {
+      final container = _container(
+        config: _config(buildNumber: '412', gitCommit: 'ab12cd34-dirty'),
+      );
+      final network = _FakeNetwork({'/ping': () => _json({})});
+      container.read(dioProvider).httpClientAdapter = network;
+
+      await container.read(dioProvider).get<void>('/ping');
+
+      expect(
+        network.requests.single.headers['X-App-Version'],
+        'test+412.ab12cd34-dirty',
+      );
+    });
+
+    test('没传构建信息时只有版本号', () {
+      expect(_config().fullVersion, 'test');
+      expect(_config(gitCommit: 'ab12cd34').fullVersion, 'test+ab12cd34');
+    });
+  });
+
   group('测试连接', () {
     test('连上了，并拿到令牌的标签', () async {
       final network = _FakeNetwork({
-        '/v1/whoami': () => _json({'client': 'ipad-liu'}),
+        '/v1/whoami': () => _json({'client': 'ipad-liu', 'role': 'student'}),
       });
       final result = await checkGateway('http://gw', 'tok', adapter: network);
       expect((result as GatewayReachable).client, 'ipad-liu');
+      expect(result.role, 'student');
       expect(network.requests.single.headers['Authorization'], 'Bearer tok');
+    });
+
+    test('大屏令牌不能当作学生令牌使用', () async {
+      final network = _FakeNetwork({
+        '/v1/whoami': () => _json({'client': 'board', 'role': 'board'}),
+      });
+      expect(
+        await checkGateway('http://gw', 'board-token', adapter: network),
+        isA<GatewayWrongRole>(),
+      );
     });
 
     test('开发模式的网关不要令牌，也能连上', () async {

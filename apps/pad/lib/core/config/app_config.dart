@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum AppEnvironment { dev, staging, prod }
+
+const cloudGatewayOrigin = 'https://134.175.143.14';
 
 class AppConfig {
   const AppConfig({
@@ -11,21 +14,34 @@ class AppConfig {
     required this.appVersion,
     required this.nativeInk,
     this.apiToken,
+    this.buildNumber,
+    this.gitCommit,
   });
 
   factory AppConfig.fromEnvironment() {
-    const envName = String.fromEnvironment('APP_ENV', defaultValue: 'dev');
+    const envName = String.fromEnvironment(
+      'APP_ENV',
+      defaultValue: kReleaseMode ? 'prod' : 'dev',
+    );
     final environment = AppEnvironment.values.firstWhere(
       (e) => e.name == envName,
       orElse: () => AppEnvironment.dev,
     );
     final isDev = environment == AppEnvironment.dev;
+    const configuredGateway = String.fromEnvironment('API_BASE_URL');
+    final origin = Uri.tryParse(configuredGateway);
+    final validOverride =
+        configuredGateway.isNotEmpty &&
+        (environment != AppEnvironment.prod ||
+            (origin != null &&
+                origin.scheme == 'https' &&
+                origin.host.isNotEmpty &&
+                origin.userInfo.isEmpty));
     return AppConfig(
       environment: environment,
-      apiBaseUrl: const String.fromEnvironment(
-        'API_BASE_URL',
-        defaultValue: 'https://api.aiclass.example.com',
-      ),
+      apiBaseUrl: validOverride
+          ? configuredGateway
+          : (isDev ? 'http://localhost:8787' : cloudGatewayOrigin),
       useMockServices: const bool.hasEnvironment('USE_MOCK')
           ? const bool.fromEnvironment('USE_MOCK')
           : isDev,
@@ -37,7 +53,11 @@ class AppConfig {
         defaultValue: '0.1.0',
       ),
       nativeInk: const bool.fromEnvironment('NATIVE_INK', defaultValue: true),
-      apiToken: const String.fromEnvironment('API_TOKEN'),
+      apiToken: environment == AppEnvironment.prod
+          ? null
+          : const String.fromEnvironment('API_TOKEN'),
+      buildNumber: const String.fromEnvironment('BUILD_NUMBER'),
+      gitCommit: const String.fromEnvironment('GIT_SHA'),
     );
   }
 
@@ -49,6 +69,16 @@ class AppConfig {
   final bool nativeInk;
 
   final String? apiToken;
+  final String? buildNumber;
+  final String? gitCommit;
+
+  String get fullVersion {
+    final build = [
+      buildNumber,
+      gitCommit,
+    ].nonNulls.where((part) => part.isNotEmpty);
+    return build.isEmpty ? appVersion : '$appVersion+${build.join('.')}';
+  }
 
   bool get isProduction => environment == AppEnvironment.prod;
 
