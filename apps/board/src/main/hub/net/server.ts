@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { createServer, type Server } from 'node:https';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { ClientFrame, HubFrame } from '@aiclass/classroom-protocol';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -48,13 +48,14 @@ export class Connection {
     return this.bucket.take(now);
   }
 
-  ping(now: number): void {
-    if (now - this.lastSeen > DEAD_AFTER_MS) this.socket.terminate();
+  ping(now: number, deadlineMs: number): void {
+    if (now - this.lastSeen > deadlineMs) this.socket.terminate();
     else if (this.open) this.socket.ping();
   }
 }
 
-export type FileResult = { readonly bytes: Buffer; readonly mime: string } | 'unauthorized' | 'not_found';
+export type FileResult =
+  { readonly bytes: Buffer; readonly mime: string; readonly cacheControl?: string } | 'unauthorized' | 'not_found';
 export type UploadResult = { readonly url: string } | 'unauthorized' | 'bad_type';
 
 export interface ServerHandlers {
@@ -70,31 +71,28 @@ function bearer(request: IncomingMessage): string | undefined {
   return /^Bearer ([A-Za-z0-9_-]{22,64})$/.exec(request.headers.authorization ?? '')?.[1];
 }
 
-function readBody(request: IncomingMessage, limit: number): Promise<Buffer | 'too_large'> {
+export function readBody(request: IncomingMessage, limit: number): Promise<Buffer | 'too_large'> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
     request.on('data', (chunk: Buffer) => {
       size += chunk.length;
-      if (size > limit) {
-        resolve('too_large');
-        request.destroy();
-        return;
-      }
-      chunks.push(chunk);
+      if (size <= limit) chunks.push(chunk);
+      else chunks.length = 0;
     });
-    request.on('end', () => resolve(Buffer.concat(chunks)));
+    request.on('end', () => resolve(size > limit ? 'too_large' : Buffer.concat(chunks)));
     request.on('error', reject);
   });
 }
 
 export interface ListenOptions {
-  readonly identity: TlsIdentity;
+  readonly identity?: TlsIdentity;
   readonly port: number;
   readonly host?: string;
   readonly handlers: ServerHandlers;
   readonly validator: ProtocolValidator;
   readonly clock?: () => number;
+  readonly teacherRequest?: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
 }
 
 export class HubServer {
@@ -122,15 +120,22 @@ export class HubServer {
       }
       this.wss.handleUpgrade(request, socket, head, (ws) => this.accept(ws, request));
     });
-    this.heartbeat = setInterval(() => {
-      const now = this.clock();
-      for (const connection of this.connections) connection.ping(now);
-    }, PING_EVERY_MS);
+    this.heartbeat = setInterval(
+      () => {
+        const now = this.clock();
+        const deadlineMs = options.identity === undefined ? 30_000 : DEAD_AFTER_MS;
+        for (const connection of this.connections) connection.ping(now, deadlineMs);
+      },
+      options.identity === undefined ? 5_000 : PING_EVERY_MS,
+    );
     this.heartbeat.unref();
   }
 
   static async listen(options: ListenOptions): Promise<HubServer> {
-    const https = createServer({ key: options.identity.key, cert: options.identity.cert, minVersion: 'TLSv1.2' });
+    const https =
+      options.identity === undefined
+        ? createServer()
+        : createHttpsServer({ key: options.identity.key, cert: options.identity.cert, minVersion: 'TLSv1.2' });
     https.requestTimeout = 15_000;
     https.headersTimeout = 10_000;
     const tryListen = (port: number) =>
@@ -145,12 +150,12 @@ export class HubServer {
         };
         https.once('error', onError);
         https.once('listening', onListening);
-        https.listen(port, options.host ?? '0.0.0.0');
+        https.listen(port, options.host ?? (options.identity === undefined ? '127.0.0.1' : '0.0.0.0'));
       });
     try {
       await tryListen(options.port);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+      if (options.identity === undefined || (error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
       await tryListen(0);
     }
     return new HubServer(https, options);
@@ -214,6 +219,10 @@ export class HubServer {
   private async handleHttp(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const path = new URL(request.url ?? '/', 'https://hub').pathname;
     const secure = { 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' };
+    if (path === '/classroom/v1/teacher' && this.options.teacherRequest !== undefined) {
+      await this.options.teacherRequest(request, response);
+      return;
+    }
     if (request.method === 'GET' && path === '/healthz') {
       response.writeHead(200, { ...secure, 'content-type': 'text/plain' }).end('ok');
       return;
@@ -224,7 +233,11 @@ export class HubServer {
       else if (result === 'not_found') response.writeHead(404, secure).end();
       else
         response
-          .writeHead(200, { ...secure, 'content-type': result.mime, 'cache-control': 'private, max-age=86400' })
+          .writeHead(200, {
+            ...secure,
+            'content-type': result.mime,
+            'cache-control': result.cacheControl ?? 'private, max-age=86400',
+          })
           .end(result.bytes);
       return;
     }

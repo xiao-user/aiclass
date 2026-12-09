@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>拍题、扫课堂二维码、课上拍照交作业时使用相机。照片只用于识别题目和交给老师。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>在「问 AI」中录音并转成可编辑的文字。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>课堂模式连接教室里的大屏；开发调试时连接电脑上的 AI 服务（识题、讲题）。</string>
 	<key>NSPhotoLibraryUsageDescription</key>

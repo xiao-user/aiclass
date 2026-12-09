@@ -74,24 +74,6 @@ cd apps/board && npm run dist:mac
 
 出题时点「从题库选」：选年级和知识点，翻选择题或填空题，勾几道放进来。答案键从网关的 `POST /v1/classroom/keys` 取（ai-protocol.md 4.14），配图存进中枢；数据集解析印证过的答案标"答案已印证"，其余标"答案没核验"，老师勾"核对过"才算进学生的学情。网关是 2026-11-12 之前启动的，要重启后才有这个接口，否则这里提示"网关上没有这个接口"。
 
-## 界面组件库
+## 打包安全
 
-界面用 **HeroUI 3**（基于 React Aria，样式是 Tailwind 4，构建时由 `@tailwindcss/vite` 编成静态 CSS），外观跟库的默认深色主题；选库的过程和实测见 [E 的 ADR-9](../../docs/classroom/E-adr.md)，尺寸要求见 [D 第 5.4 节](../../docs/classroom/D-prd.md)。
-
-- 页面里用库的按钮、标签、卡片、输入框、复选框，不自己再写；`src/renderer/src/design/` 放主题（`theme.css`：把库的变量换成毫米）、令牌和基础样式，以及几个在库的零件上薄包一层的组合件（`components.tsx`：分段选择、弹层 `Sheet`、提示条、按住揭晓）
-- **一屏一个主按钮**：库的 `Button` 默认就是主按钮（蓝底），其余按钮写 `variant="tertiary"`（中性灰底）
-- **尺寸按毫米**：不改根字号，主题里把 Tailwind 的间距、字号、圆角变量换成 `calc(var(--mm) * N)`，库里的 1 个默认像素 = 1 mm；全班可读的字用 `--t-class`、`--t-display`
-- **内容安全策略**：正式包 `style-src` 只有 `'self'` 和一条 `sha256-` 哈希（`src/main/csp.ts`，放行 React Aria 点按状态注入的固定样式）。升级 `@heroui/react`、`react-aria-components` 或 `react-aria` 后，`test/csp-style-hash.test.ts` 会先红（它从 `node_modules` 读出库实际注入的样式文本，重算哈希再比对）：更新 `csp.ts` 里的 `REACT_ARIA_PRESS_STYLE_HASH`，不要加 `unsafe-inline`；端到端测试把被拦当界面报错，是第二道
-
-## 目录和分层
-
-| 目录 | 运行在 | 能用什么 |
-|---|---|---|
-| `src/main/` | 主进程（Node） | Electron、Node；中枢在 `hub/`（纯 Node，不引 `electron`） |
-| `src/preload/` | 预加载（沙箱） | 只能引入 `electron` 和 `src/shared/`；只把列好的几个调用挂到 `window.board` |
-| `src/renderer/` | 渲染进程（沙箱、无 Node） | 只用浏览器能力和 `window.board`；不引入 `electron`、Node 模块 |
-| `src/shared/` | 三处共用 | 只放类型、常量和纯函数，不依赖 Node，也不依赖 DOM |
-
-协议类型从 `@aiclass/classroom-protocol` 引入（`packages/classroom-protocol/ts`，按源码打包进主进程），不要自己再写一份帧的类型。
-
-打包配置在 `electron-builder.yml`：Electron 的安全开关（不能当 Node 用、不认 `NODE_OPTIONS` 和调试参数、只从 asar 加载并校验完整性）在这里翻；主进程运行时只带 `dependencies` 里的几个包，界面的依赖都在 `devDependencies`（已经打进 `out/renderer`）。
+打包配置在 `electron-builder.yml`：主进程运行时只带 `dependencies` 里的包，界面的依赖都在 `devDependencies`（已打进 `out/renderer`）。目录分层边界与界面约定由 `eslint.config.mjs` 与 `test/static-rules.test.ts` 自动检查。

@@ -1,6 +1,8 @@
+import Ajv2020 from 'ajv/dist/2020.js';
 import type { ArchiveIndex, ArchivedLesson } from '../../shared/exercise-archive';
-import type { ExerciseArchive } from './exercise-archive';
 import type { DiscoveredClass } from '../../shared/ipc-contract';
+import archiveSchema from './archive-v1.schema.json';
+import type { ExerciseArchive } from './exercise-archive';
 
 export interface GatewaySettings {
   readonly url: string;
@@ -42,6 +44,11 @@ export class GatewayError extends Error {
 }
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+const archiveSchemas = new Ajv2020().addSchema(archiveSchema, 'archive-v1');
+const validArchiveIndex = archiveSchemas.compile<ArchiveIndex>({ $ref: 'archive-v1#/$defs/ArchiveIndex' });
+const validArchivedLesson = archiveSchemas.compile<ArchivedLesson>({ $ref: 'archive-v1#/$defs/ArchivedLesson' });
+const validArchive = archiveSchemas.compile<ExerciseArchive>({ $ref: 'archive-v1#/$defs/Archive' });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -154,23 +161,37 @@ export class GatewayClient {
   }
 
   async archiveIndex(offset: number): Promise<ArchiveIndex> {
-    const body = await this.json(`/v1/classroom/archives?offset=${offset}`);
-    if (!Array.isArray(body['lessons']) || typeof body['more'] !== 'boolean')
-      throw new GatewayError('练习历史格式不完整');
-    return { lessons: body['lessons'], more: body['more'] };
+    const body: unknown = await this.json(`/v1/classroom/archives?offset=${offset}`);
+    if (!validArchiveIndex(body)) throw new GatewayError('练习历史列表格式不完整');
+    return {
+      lessons: body.lessons.map((lesson) => ({
+        ...lesson,
+        title: lesson.title ?? null,
+        endedAt: lesson.endedAt ?? null,
+      })),
+      more: body.more,
+    };
+  }
+
+  async verifyArchiveImport(): Promise<void> {
+    const response = await this.request('/v1/classroom/archives?offset=0');
+    const supported = response.headers.get('X-AIClass-Archive-Capabilities') === 'insert-only';
+    await response.body?.cancel();
+    if (!supported) throw new GatewayError('网关尚未支持保留已有归档的导入');
   }
 
   async archivedLesson(lessonId: string): Promise<ArchivedLesson> {
-    const body = await this.json(`/v1/classroom/archives/${encodeURIComponent(lessonId)}`);
-    if (body['lessonId'] !== lessonId || !Array.isArray(body['exercises']) || !Array.isArray(body['items']))
-      throw new GatewayError('练习历史格式不完整');
-    return { lessonId, exercises: body['exercises'], items: body['items'] };
+    const body: unknown = await this.json(`/v1/classroom/archives/${encodeURIComponent(lessonId)}`);
+    if (!validArchivedLesson(body) || body.lessonId !== lessonId)
+      throw new GatewayError('练习历史格式无效，请检查大屏端和网关版本');
+    return { lessonId, exercises: body.exercises, items: body.items };
   }
 
-  async saveArchive(archive: ExerciseArchive): Promise<void> {
+  async saveArchive(archive: ExerciseArchive, insertOnly = false): Promise<void> {
+    if (!validArchive(archive)) throw new GatewayError('本地练习归档格式无效', 422);
     await this.request(`/v1/classroom/archives/${encodeURIComponent(archive.lessonId)}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(insertOnly ? { 'If-None-Match': '*' } : {}) },
       body: JSON.stringify(archive),
     });
   }

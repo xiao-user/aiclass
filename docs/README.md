@@ -50,5 +50,6 @@
 - [tech/textbook-catalog.md](tech/textbook-catalog.md)：人教版旧版 / 2022 课标修订系列的教材目录核对记录、来源可信度、31 个知识点的旧 / 新对照、待补材料；数据草稿在 `apps/pad/assets/data/textbooks/`
 - [tech/ai-evals.md](tech/ai-evals.md)：AI 质量评测：怎么量模型讲得对不对，当前基线
 - [tech/deployment.md](tech/deployment.md)：把 AI 网关部署到云上：架构、选服务器、配置、运维、安全
+- [tech/public-cloud-migration.md](tech/public-cloud-migration.md)：师生端、课堂、教学数据和 AI 的全量公网迁移方案
 - [tech/native-ink.md](tech/native-ink.md)：原生低延迟手写（PencilKit / Jetpack Ink）
 - [tech/harmonyos.md](tech/harmonyos.md)：鸿蒙适配策略与插件清单

@@ -21,6 +21,7 @@ from .api import (
     problems,
     recognitions,
     tutor,
+    voice,
 )
 from .api.errors import install_error_handlers
 from .ask.catalog import Catalog
@@ -47,6 +48,7 @@ from .harness import Harness
 from .harness.manager import TaskManager
 from .harness.models import ModelRouter
 from .harness.tools import MATH_TOOLS, ToolRegistry
+from .learning import LearningRecords
 from .ops import RateLimiter, ReviewLog, UsageMeter
 from .ops.backup import BackupSchedule
 from .ops.logs import RequestLog
@@ -75,6 +77,7 @@ from .recognition.engines import (
     PaddleLineEngine,
     PaddleOrientationEngine,
 )
+from .recognition.engines.remote_lines import RemoteLineEngine
 from .recognition.files import FileStore
 from .recognition.service import (
     AutoExtractor,
@@ -96,6 +99,7 @@ class Container:
     settings: Settings
     discovery: Discovery
     archives: Archives
+    learning_records: LearningRecords
     harness: Harness
     tutor: TutorService
     ask: AskService
@@ -184,9 +188,11 @@ def build_container(
         lines is None
         and settings.ocr_refine_boxes
         and settings.ocr_engine in ("auto", "vlm", "paddle_first")
-        and PaddleLineEngine.installed()
     ):
-        lines = PaddleLineEngine(settings.ocr_model_size)
+        if settings.m1_ocr_url.strip():
+            lines = RemoteLineEngine(settings.m1_ocr_url, settings.m1_ocr_credential())
+        elif PaddleLineEngine.installed():
+            lines = PaddleLineEngine(settings.ocr_model_size)
     if (
         orientation is None
         and settings.ocr_orient_pages
@@ -242,6 +248,7 @@ def build_container(
         settings=settings,
         discovery=Discovery(settings.data_dir / "classroom" / "discovery.sqlite3"),
         archives=Archives(settings.data_dir / "classroom" / "exercises.sqlite3"),
+        learning_records=LearningRecords(settings.data_dir / "learning.sqlite3"),
         harness=harness,
         tutor=tutor_service,
         ask=ask_service,
@@ -314,6 +321,7 @@ def create_app(
     app.include_router(classroom.router)
     app.include_router(discovery.router)
     app.include_router(recognitions.router)
+    app.include_router(voice.router)
     app.include_router(admin.router)
     app.include_router(client.router)
 

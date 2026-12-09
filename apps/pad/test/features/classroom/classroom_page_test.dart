@@ -4,9 +4,12 @@ import 'dart:io';
 
 import 'package:aiclass_pad/app/router/app_routes.dart';
 import 'package:aiclass_pad/features/classroom/data/classroom_storage.dart';
+import 'package:aiclass_pad/features/classroom/presentation/widgets/scene_view.dart';
 import 'package:aiclass_pad/features/learning/learning.dart';
 import 'package:aiclass_pad/features/mistakes/mistakes.dart';
 import 'package:aiclass_pad/shared/data/parent_pin_service.dart';
+import 'package:aiclass_pad/shared/ink/ink_models.dart';
+import 'package:aiclass_pad/shared/widgets/question_workspace.dart';
 import 'package:classroom_protocol/classroom_protocol.dart' as cp;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,6 +131,57 @@ void main() {
     expect(find.text('请看大屏'), findsOneWidget);
   }
 
+  testWidgets('老师查看时同步草稿和笔迹，停止后不再发送', (tester) async {
+    final h = await open(tester);
+    try {
+      await join(h, tester);
+      final opened = frameOf('single_choice_happy_path', 'item.opened');
+      hub.push(frameOf('single_choice_happy_path', 'focus.set'));
+      hub.push(opened);
+      await h.settle();
+      final workspace = tester.widget<QuestionWorkspace>(
+        find.byType(QuestionWorkspace),
+      );
+      final ink = workspace.scratch!;
+      ink.commitStroke('first', const [InkPoint(12, 16, 0.5)]);
+      await tester.tap(find.text('B'));
+      await h.settle();
+      expect(hub.sent.whereType<cp.ViewFrameFrame>(), isEmpty);
+
+      final rev = opened['rev']! as int;
+      final view = {
+        ...opened,
+        'type': 'view.started',
+        'rev': rev + 1,
+        'body': {'viewId': 'view_test'},
+      };
+      hub.push(view);
+      await h.settle();
+      expect(find.text('老师正在看你的作答'), findsOneWidget);
+      final body = hub.sent.whereType<cp.ViewFrameFrame>().single.body;
+      expect(body.viewId, 'view_test');
+      expect(body.itemId, 'itm_q001');
+      expect(body.draft, const cp.AnswerChoice(option: 'b'));
+      expect(body.ink!.first, isA<cp.InkOpClear>());
+      expect((body.ink!.last as cp.InkOpAdd).points, [12, 16, 0.5]);
+
+      ink.clear();
+      await h.settle();
+      expect(hub.sent.whereType<cp.ViewFrameFrame>().last.body.ink, [
+        const cp.InkOpClear(),
+      ]);
+      final count = hub.sent.whereType<cp.ViewFrameFrame>().length;
+      hub.push({...view, 'type': 'view.stopped', 'rev': rev + 2});
+      await h.settle();
+      ink.commitStroke('private', const [InkPoint(24, 32, 0.5)]);
+      await h.settle();
+      expect(find.text('老师正在看你的作答'), findsNothing);
+      expect(hub.sent.whereType<cp.ViewFrameFrame>(), hasLength(count));
+    } finally {
+      await h.finish();
+    }
+  });
+
   Future<cp.AnswerSubmitFrame> answer(
     AppHarness h,
     WidgetTester tester,
@@ -168,6 +222,56 @@ void main() {
     expect(find.text('已收卷，等老师揭晓'), findsOneWidget);
     return submit;
   }
+
+  testWidgets('投屏保留作答入口，收卷后显示画面，停止后恢复收卷状态', (tester) async {
+    final h = await open(tester);
+    try {
+      await join(h, tester);
+      final opened = frameOf('single_choice_happy_path', 'item.opened');
+      final rev = opened['rev']! as int;
+      hub.push(frameOf('single_choice_happy_path', 'focus.set'));
+      hub.push(opened);
+      final scene = {
+        ...opened,
+        'type': 'scene.changed',
+        'rev': rev + 1,
+        'body': {
+          'sceneId': 'scn_test',
+          'kind': 'image',
+          'follow': true,
+          'width': 1600,
+          'height': 900,
+          'image': {'url': '/files/${'f' * 64}.jpg'},
+        },
+      };
+      hub.push(scene);
+      await h.settle();
+      expect(find.text('交卷'), findsOneWidget);
+      expect(find.byType(ClassroomSceneView), findsNothing);
+      hub.push({
+        ...frameOf('single_choice_happy_path', 'item.closed'),
+        'rev': rev + 2,
+      });
+      await h.settle();
+      expect(find.byType(ClassroomSceneView), findsOneWidget);
+      hub.push({
+        ...scene,
+        'rev': rev + 3,
+        'body': {
+          'sceneId': 'scn_stop',
+          'kind': 'blank',
+          'follow': false,
+          'width': 1,
+          'height': 1,
+        },
+      });
+      await h.settle();
+      expect(find.byType(ClassroomSceneView), findsNothing);
+      expect(find.text('已收卷，等老师揭晓'), findsOneWidget);
+    } finally {
+      await h.finish();
+    }
+  });
 
   Json revealedFor(cp.AnswerSubmitFrame submit, {required bool correct}) {
     final frame = frameOf('single_choice_happy_path', 'item.revealed');

@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { grayDark } from '@radix-ui/colors';
 import { type Page } from 'playwright-core';
 import { launchBoard } from './launch-board';
 
@@ -74,10 +73,11 @@ async function main(): Promise<void> {
     await expectTheme(classroom, 'system', 'dark');
     await classroom.emulateMedia({ colorScheme: 'light' });
     await expectTheme(classroom, 'system', 'light');
-    for (const kind of ['practice', 'timer'] as const)
+    for (const kind of ['quiz', 'interactive', 'timer'] as const)
       await classroom.evaluate((kind) => window.board.command({ c: 'window.open', kind }), kind);
     const toolbar = await pageFor('toolbar');
-    const practice = await pageFor('practice');
+    const practice = await pageFor('quiz');
+    const interactive = await pageFor('interactive');
     const timer = await pageFor('timer');
     await timer.getByRole('radio', { name: '2 分钟', exact: true }).click();
     await timer.getByRole('button', { name: '开始计时', exact: true }).click();
@@ -85,11 +85,11 @@ async function main(): Promise<void> {
 
     await toolbar.getByRole('button', { name: '更多', exact: true }).click();
     const panel = await pageFor('toolbar-panel');
-    const windows = [classroom, toolbar, practice, timer, panel];
+    const windows = [classroom, toolbar, practice, interactive, timer, panel];
     for (const mode of ['dark', 'light'] as const) {
       await panel.getByRole('radio', { name: mode === 'dark' ? '深色' : '浅色', exact: true }).click();
       for (const page of windows) await expectTheme(page, mode, mode);
-      const expectedBackground = mode === 'dark' ? grayDark.gray1 : '#ffffff';
+      const expectedBackground = mode === 'dark' ? '#0f141e' : '#eef2f8';
       for (let attempt = 0; attempt < 120; attempt++) {
         const backgrounds = await nativeBackgrounds();
         if (backgrounds.every((background) => background.color === expectedBackground)) break;

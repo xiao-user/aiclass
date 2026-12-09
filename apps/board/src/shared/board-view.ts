@@ -38,9 +38,11 @@ export interface SystemTimerState {
 }
 
 export interface BoardView {
+  readonly classroomConnection?: 'connecting' | 'connected' | 'offline' | 'unauthorized';
   readonly prepared?: import('./prepared').PreparedSet;
   readonly preparation?: import('./prepared').PreparedIndex;
   readonly practiceLibraryRevision?: number;
+  readonly practiceReviewTarget?: import('./prepared').PracticeModule;
   readonly timer?: SystemTimerState;
   readonly projection?: { readonly displayId: number | null; readonly error: string | null };
   readonly window?: WindowView;
@@ -60,14 +62,14 @@ export interface BoardView {
     readonly batch?: boolean;
     readonly review?: boolean;
     readonly folderId?: string;
-  } | null;
-  readonly captureEditor?: {
-    readonly at: number;
-    readonly kind: import('@aiclass/classroom-protocol').ItemKind;
-    readonly width: number;
-    readonly height: number;
-    readonly image: { readonly url: string; readonly width: number; readonly height: number } | null;
-    readonly error: string | null;
+    readonly module?: import('./prepared').PracticeModule;
+    readonly subject?: string;
+    readonly preferDaily?: boolean;
+    readonly paused?: boolean;
+    readonly frame?: { readonly url: string; readonly width: number; readonly height: number } | null;
+    readonly frameError?: string | null;
+    readonly defaultKind?: ItemKind;
+    readonly defaultOptionCount?: number;
   } | null;
   readonly now: number;
 }

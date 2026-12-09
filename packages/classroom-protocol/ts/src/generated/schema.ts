@@ -1191,6 +1191,9 @@ export const classroomSchema: ClassroomSchemaDocument = {
         "beingViewed": {
           "type": "boolean"
         },
+        "viewId": {
+          "$ref": "#/definitions/ViewId"
+        },
         "shared": {
           "type": "boolean"
         },

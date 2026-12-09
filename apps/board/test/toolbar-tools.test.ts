@@ -3,11 +3,12 @@ import { DEFAULT_TOOLS, mergeToolOrder, parseToolOrder } from '../src/renderer/s
 
 describe('工具条布局偏好', () => {
   it('保留完整的自定义排列', () => {
-    expect(parseToolOrder(['timer', 'canvas', 'practice', 'classroom']).map((tool) => tool.id)).toEqual([
+    expect(parseToolOrder(['timer', 'canvas', 'quiz', 'classroom']).map((tool) => tool.id)).toEqual([
       'timer',
       'canvas',
-      'practice',
+      'quiz',
       'classroom',
+      'interactive',
       'task',
       'screen',
       'courseware',
@@ -15,7 +16,7 @@ describe('工具条布局偏好', () => {
       'fold',
     ]);
   });
-  it('所有按钮可跨原分区排序', () => {
+  it('所有按钮可跨原分区排序并忽略已废弃的 practice/prepared', () => {
     const ids = [
       'more',
       'task',
@@ -25,10 +26,14 @@ describe('工具条布局偏好', () => {
       'courseware',
       'canvas',
       'practice',
+      'quiz',
+      'interactive',
       'screen',
       'prepared',
     ];
-    expect(parseToolOrder(ids).map((tool) => tool.id)).toEqual(ids.filter((id) => id !== 'prepared'));
+    expect(parseToolOrder(ids).map((tool) => tool.id)).toEqual(
+      ids.filter((id) => id !== 'prepared' && id !== 'practice'),
+    );
   });
   it('重排可见按钮后，隐藏任务的位置和完整排序保留', () => {
     const visible = DEFAULT_TOOLS.filter((tool) => tool.id !== 'task').reverse();

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import dotenv_values
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     model_breaker_cooldown_s: float = 30.0
 
     ocr_engine: Literal["paddle", "vlm", "auto", "paddle_first", "fake"] = "auto"
+    m1_ocr_url: str = ""
+    m1_ocr_token: SecretStr = SecretStr("")
+    m1_ocr_token_file: Path | None = None
+    m1_voice_enabled: bool = False
     ocr_model_size: Literal["mobile", "server"] = "mobile"
     ocr_refine_boxes: bool = True
     ocr_orient_pages: bool = True
@@ -104,7 +108,7 @@ class Settings(BaseSettings):
 
     model_prices: dict[str, tuple[float, float]] = {}
 
-    @field_validator("log_file", "backup_dir", mode="before")
+    @field_validator("log_file", "backup_dir", "m1_ocr_token_file", mode="before")
     @classmethod
     def _optional_path(cls, value: object) -> object:
         """空着就是不开；`~` 展开成家目录。"""
@@ -112,6 +116,17 @@ class Settings(BaseSettings):
             value = value.strip()
             return Path(value).expanduser() if value else None
         return value
+
+    def m1_ocr_credential(self) -> str:
+        if self.m1_ocr_token_file is None:
+            return self.m1_ocr_token.get_secret_value()
+        try:
+            token = self.m1_ocr_token_file.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeError):
+            raise ValueError("M1_OCR_TOKEN_FILE is unreadable") from None
+        if not token:
+            raise ValueError("M1_OCR_TOKEN_FILE is empty")
+        return token
 
     @cached_property
     def providers(self) -> dict[str, ProviderConfig]:

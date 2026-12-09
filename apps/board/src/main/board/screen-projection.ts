@@ -8,13 +8,13 @@ export interface ScreenFrame {
 interface ProjectionIO {
   lesson(): string | undefined;
   capture(displayId: number): Promise<ScreenFrame>;
-  publish(frame: ScreenFrame): CommandResult;
+  publish(frame: ScreenFrame, lessonId: string, signal: AbortSignal): CommandResult | Promise<CommandResult>;
   failed(message: string): void;
 }
 export class ScreenProjection {
   private generation = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private active: { lessonId: string; displayId: number } | undefined;
+  private active: { lessonId: string; displayId: number; abort: AbortController } | undefined;
   private first: Promise<CommandResult> | undefined;
   private captureTail: Promise<void> = Promise.resolve();
   private readonly io: ProjectionIO;
@@ -26,6 +26,7 @@ export class ScreenProjection {
   }
   stop(): void {
     this.generation++;
+    this.active?.abort.abort();
     clearTimeout(this.timer);
     this.timer = undefined;
     this.active = undefined;
@@ -37,7 +38,8 @@ export class ScreenProjection {
     if (this.active?.displayId === displayId && this.active.lessonId === lessonId) return this.first ?? { ok: true };
     this.stop();
     const token = this.generation;
-    this.active = { lessonId, displayId };
+    const abort = new AbortController();
+    this.active = { lessonId, displayId, abort };
     const valid = () => token === this.generation && this.io.lesson() === lessonId;
     const frame = async (): Promise<CommandResult> => {
       if (!valid()) {
@@ -58,7 +60,11 @@ export class ScreenProjection {
           if (token === this.generation) this.stop();
           return { ok: false, error: '投屏已停止或课堂已切换' };
         }
-        const published = this.io.publish(image);
+        const published = await this.io.publish(image, lessonId, abort.signal);
+        if (!valid()) {
+          if (token === this.generation) this.stop();
+          return { ok: false, error: '投屏已停止或课堂已切换' };
+        }
         if (!published.ok) throw new Error(published.error);
         this.timer = setTimeout(() => {
           void frame();

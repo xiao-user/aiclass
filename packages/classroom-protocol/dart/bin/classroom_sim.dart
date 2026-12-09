@@ -96,6 +96,7 @@ final class Simulated {
             hosts: link.hosts,
             port: link.port,
             fingerprint: link.fingerprint,
+            publicTls: link.publicTls,
             httpToken: token,
           )
           .fetch(frame.body.image!.url)

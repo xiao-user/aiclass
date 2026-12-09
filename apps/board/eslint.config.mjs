@@ -44,6 +44,40 @@ export default defineConfig(
     },
   },
   {
+    files: ['src/main/hub/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['electron', 'electron/*', '@electron/*'], message: '中枢在纯 Node 中运行，不能引入 Electron。' },
+            { group: ['**/scripts/**', '**/test/**'], message: '正式源码不能引用测试或开发脚本。' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/shared/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: rendererImportPattern,
+              message: 'shared 只放跨进程纯类型与纯函数，不能引入 Node、Electron 或主/预加载进程模块。',
+            },
+            {
+              group: ['**/renderer/**', '**/scripts/**', '**/test/**'],
+              message: 'shared 不能反向依赖渲染进程、脚本或测试。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['e2e/**/*.ts'],
     ignores: ['e2e/launch-board.ts'],
     rules: {

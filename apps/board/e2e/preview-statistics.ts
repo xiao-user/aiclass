@@ -695,7 +695,7 @@ async function main() {
     await visual(classroom, 'classroom');
     if (verify) {
       await command(classroom, { c: 'prepared.review' });
-      const prepared = await pageFor('practice');
+      const prepared = await pageFor('quiz');
       await prepared.locator('.prepared-stem .math-formula').first().waitFor();
       await visual(prepared, 'preparation');
     }
@@ -706,8 +706,8 @@ async function main() {
     for (const [index, exercise] of exercises.entries())
       assertExercise(exercise as unknown as Record<string, unknown>, expected[index]!);
     const exercise = exercises.at(-1)!;
-    await command(classroom, { c: 'window.open', kind: 'practice' });
-    const practice = await pageFor('practice');
+    await command(classroom, { c: 'window.open', kind: 'quiz' });
+    const practice = await pageFor('quiz');
     await command(practice, { c: 'window.mode', mode: 'full' });
     const statisticsButton = practice.getByRole('button', { name: '查看统计', exact: true });
     if (await statisticsButton.isVisible()) await statisticsButton.click();

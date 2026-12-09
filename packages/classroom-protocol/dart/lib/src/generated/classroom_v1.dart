@@ -897,6 +897,7 @@ final class Snapshot {
     required this.openItems,
     required this.items,
     required this.beingViewed,
+    this.viewId,
     required this.shared,
     this.scene,
     this.buzz,
@@ -912,6 +913,7 @@ final class Snapshot {
       openItems: _field(m, 'openItems', where, _listOf(SnapshotOpenItem.fromJson)),
       items: _field(m, 'items', where, _listOf(SnapshotItem.fromJson)),
       beingViewed: _field(m, 'beingViewed', where, _asBool),
+      viewId: _opt(m, 'viewId', where, _asString),
       shared: _field(m, 'shared', where, _asBool),
       scene: _opt(m, 'scene', where, Scene.fromJson),
       buzz: _opt(m, 'buzz', where, BuzzOpenedBody.fromJson),
@@ -934,6 +936,8 @@ final class Snapshot {
 
   final bool beingViewed;
 
+  final ViewId? viewId;
+
   final bool shared;
 
   final Scene? scene;
@@ -949,6 +953,7 @@ final class Snapshot {
         'openItems': [for (final e in openItems) e.toJson()],
         'items': [for (final e in items) e.toJson()],
         'beingViewed': beingViewed,
+        'viewId': ?viewId,
         'shared': shared,
         'scene': ?scene?.toJson(),
         'buzz': ?buzz?.toJson(),
@@ -965,15 +970,16 @@ final class Snapshot {
           _listEquals(openItems, other.openItems) &&
           _listEquals(items, other.items) &&
           beingViewed == other.beingViewed &&
+          viewId == other.viewId &&
           shared == other.shared &&
           scene == other.scene &&
           buzz == other.buzz;
 
   @override
-  int get hashCode => Object.hashAll(<Object?>['Snapshot', rev, lesson, focus, timer, _listHash(openItems), _listHash(items), beingViewed, shared, scene, buzz]);
+  int get hashCode => Object.hashAll(<Object?>['Snapshot', rev, lesson, focus, timer, _listHash(openItems), _listHash(items), beingViewed, viewId, shared, scene, buzz]);
 
   @override
-  String toString() => 'Snapshot(rev: $rev, lesson: $lesson, focus: $focus, timer: $timer, openItems: $openItems, items: $items, beingViewed: $beingViewed, shared: $shared, scene: $scene, buzz: $buzz)';
+  String toString() => 'Snapshot(rev: $rev, lesson: $lesson, focus: $focus, timer: $timer, openItems: $openItems, items: $items, beingViewed: $beingViewed, viewId: $viewId, shared: $shared, scene: $scene, buzz: $buzz)';
 }
 
 final class SnapshotLesson {

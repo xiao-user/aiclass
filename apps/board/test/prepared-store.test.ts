@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { PreparedStore } from '../src/main/board/prepared-store';
 import { parseCommand } from '../src/shared/commands';
-import type { PreparedSet } from '../src/shared/prepared';
+import { defaultDailyPracticeName, type PreparedSet } from '../src/shared/prepared';
 import { plainSecretBox } from '../scripts/plain-secret-box';
 import { SecureJsonFile } from '../src/main/hub/store/secure-file';
 import { FileStore } from '../src/main/hub/store/file-store';
@@ -77,8 +77,8 @@ it('今天和明天文件夹隔离，重命名、选择、删除及整组设置�
   const reopened = await PreparedStore.open(dir, plainSecretBox);
   expect(reopened.index.activeId).toBe(today);
   expect(reopened.index.folders.map((item) => [item.name, item.count])).toEqual([
-    ['今天', 1],
     ['明天', 1],
+    ['今天', 1],
   ]);
   expect(reopened.folder(tomorrow).drafts[0]?.problemId).toBe('tomorrow');
   await reopened.delete(today);
@@ -86,6 +86,26 @@ it('今天和明天文件夹隔离，重命名、选择、删除及整组设置�
   await reopened.delete(tomorrow);
   expect((await PreparedStore.open(dir, plainSecretBox)).state.drafts).toHaveLength(0);
   expect(reopened.index.folders).toHaveLength(1);
+});
+it('随堂测练与互动答题模块分类及科目在保存和重启后严格隔离', async () => {
+  const dir = root();
+  const store = await PreparedStore.open(dir, plainSecretBox);
+  await store.create('互动快问', { module: 'interactive', subject: '数学' });
+  const interactiveId = store.active.id;
+  await store.save(prepared);
+  await store.create('随堂检测', { module: 'quiz', subject: '物理' });
+  const quizId = store.active.id;
+  const reopened = await PreparedStore.open(dir, plainSecretBox);
+  expect(reopened.folder(interactiveId).module).toBe('interactive');
+  expect(reopened.folder(interactiveId).subject).toBe('数学');
+  expect(reopened.folder(quizId).module).toBe('quiz');
+  expect(reopened.folder(quizId).subject).toBe('物理');
+  expect(reopened.index.folders.find((f) => f.id === interactiveId)?.module).toBe('interactive');
+  expect(reopened.index.folders.find((f) => f.id === quizId)?.module).toBe('quiz');
+  expect(defaultDailyPracticeName('interactive', '数学', new Date(2026, 11, 19))).toBe(
+    '2026年12月19日数学互动答题快速加题',
+  );
+  expect(defaultDailyPracticeName('quiz', '物理', new Date(2026, 11, 19))).toBe('2026年12月19日物理随堂测练快速加题');
 });
 it('旧单组备题原样迁移为文件夹，不丢来源、答案或设置', async () => {
   const dir = root();
@@ -114,6 +134,12 @@ it('拒绝旧窗口的覆盖写入；文件夹容量和题目顺序在恢复后�
 it('拒绝重复题号、过期会话形状和非法设置', () => {
   expect(parseCommand({ c: 'prepared.save', at: 123, value: prepared })).toBeDefined();
   expect(parseCommand({ c: 'prepared.save', at: 0, value: prepared })).toBeUndefined();
+  expect(parseCommand({ c: 'prepared.create', name: '互动测试', module: 'interactive', subject: '数学' })).toEqual({
+    c: 'prepared.create',
+    name: '互动测试',
+    module: 'interactive',
+    subject: '数学',
+  });
   expect(
     parseCommand({
       c: 'prepared.save',

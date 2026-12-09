@@ -8,6 +8,7 @@ import type {
   HubReplyFrame,
   ItemPublic,
   JoinRequestFrame,
+  Scene,
   ViewFrameBody,
   VoidReason,
 } from '@aiclass/classroom-protocol';
@@ -25,8 +26,8 @@ import { ClassStore, type Roster } from './store/roster';
 import { normalizeSeat } from '../../shared/roster-input';
 import type { SecretBox } from './store/secure-file';
 import { loadOrCreateIdentity, type TlsIdentity } from './net/identity';
-import { DEFAULT_PORT, buildJoinLink, lanAddresses } from './net/join-link';
-import { HubServer, type Connection, type FileResult, type UploadResult } from './net/server';
+import { DEFAULT_PORT, buildCloudJoinLink, buildJoinLink, lanAddresses } from './net/join-link';
+import { HubServer, type Connection, type FileResult, type ListenOptions, type UploadResult } from './net/server';
 
 export type HubResult = { readonly ok: true } | { readonly ok: false; readonly error: LessonError | HubError };
 export type HubError =
@@ -65,8 +66,12 @@ export interface HubOptions {
   readonly addresses?: () => string[];
   readonly onlineJudge?: OnlineJudge;
   readonly onChange?: () => void;
+  readonly onClose?: () => Promise<void>;
   readonly onViewFrame?: (ref: StudentRef, body: ViewFrameBody) => void;
+  readonly projectionFile?: (url: string) => FileResult | undefined;
   readonly selfCheck?: boolean;
+  readonly publicOrigin?: URL;
+  readonly teacherRequest?: ListenOptions['teacherRequest'];
   readonly buzz?: { readonly armMinMs: number; readonly armMaxMs: number; readonly windowMs: number };
 }
 
@@ -122,16 +127,17 @@ export class HubService {
   static async start(options: HubOptions): Promise<HubService> {
     const [classData, identity] = await Promise.all([
       ClassStore.open(options.paths.root, options.box),
-      loadOrCreateIdentity(identityFile(options.paths, options.box)),
+      options.publicOrigin === undefined ? loadOrCreateIdentity(identityFile(options.paths, options.box)) : undefined,
     ]);
     const service = new HubService(options, classData);
     service.identity = identity;
     service.server = await HubServer.listen({
-      identity: service.identity,
+      ...(identity === undefined ? {} : { identity }),
       port: options.port ?? DEFAULT_PORT,
       ...(options.host === undefined ? {} : { host: options.host }),
       validator: options.validator,
       clock: service.clock,
+      ...(options.teacherRequest === undefined ? {} : { teacherRequest: options.teacherRequest }),
       handlers: {
         connected: () => undefined,
         frame: (connection, frame) => service.onFrame(connection, frame),
@@ -167,6 +173,8 @@ export class HubService {
   joinLink(): string | undefined {
     const lesson = this.lessonValue;
     if (lesson === undefined || lesson.ended) return undefined;
+    if (this.options.publicOrigin !== undefined)
+      return buildCloudJoinLink(this.options.publicOrigin, lesson.lessonId, lesson.joinToken);
     return buildJoinLink({
       hosts: this.addresses(),
       port: this.port,
@@ -196,6 +204,7 @@ export class HubService {
     if (this.buzzTimer !== undefined) clearTimeout(this.buzzTimer);
     this.log?.close();
     await this.server?.close();
+    await this.options.onClose?.();
   }
 
   setRoster(update: Roster | ((current: Roster) => Roster | undefined)): Promise<void> {
@@ -404,6 +413,15 @@ export class HubService {
     );
   }
 
+  projectScreen(scene: Omit<Scene, 'sceneId'>): HubResult {
+    const lesson = this.lessonValue;
+    if (lesson === undefined) return { ok: false, error: 'no_lesson' };
+    const change = lesson.setScene({ ...scene, sceneId: newId('scn', this.random) }, this.clock());
+    if (!change.ok) return change;
+    this.commit(change.events, false);
+    return { ok: true };
+  }
+
   suggestPractice(kp: string, skill?: string, refs?: readonly StudentRef[]): HubResult {
     return this.decide((lesson, now) => lesson.suggestPractice(kp, skill, refs, now));
   }
@@ -499,7 +517,7 @@ export class HubService {
         this.commit(lesson.buzzPress(ref, frame.body.buzzId, now).events);
         return;
       case 'view.frame':
-        if ([...lesson.views.entries()].some(([viewId, who]) => viewId === frame.body.viewId && who === ref)) {
+        if (!lesson.ended && lesson.views.get(frame.body.viewId) === ref) {
           this.options.onViewFrame?.(ref, frame.body);
         }
         return;
@@ -625,7 +643,7 @@ export class HubService {
 
   private serveFile(url: string, httpToken: string | undefined): FileResult {
     if (httpToken === undefined || !this.httpTokens.has(httpToken)) return 'unauthorized';
-    return this.files.get(url) ?? 'not_found';
+    return this.options.projectionFile?.(url) ?? this.files.get(url) ?? 'not_found';
   }
 
   private acceptUpload(bytes: Buffer, httpToken: string | undefined): UploadResult {
@@ -646,12 +664,16 @@ export class HubService {
     return { ok: true };
   }
 
-  private commit(events: readonly DomainEvent[]): void {
+  private commit(events: readonly DomainEvent[], persist = true): void {
     const lesson = this.lessonValue;
     if (events.length === 0 || lesson === undefined) return;
+    if (persist && this.options.publicOrigin !== undefined) {
+      if (this.log === undefined) throw new Error('cloud lesson log is unavailable');
+      this.log.append(events);
+    }
     for (const event of events) {
       lesson.apply(event);
-      this.unflushed.push(event);
+      if (persist && this.options.publicOrigin === undefined) this.unflushed.push(event);
       for (const out of project(lesson, event)) this.sendEvent(out);
       this.afterEvent(event);
     }

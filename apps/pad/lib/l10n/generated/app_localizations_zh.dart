@@ -801,6 +801,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get askInputHint => '想问什么，写在这里';
 
   @override
+  String get askVoiceInput => '语音输入';
+
+  @override
+  String get askVoicePreparing => '正在准备录音…';
+
+  @override
+  String get askVoiceRecording => '正在录音，说完后点「转成文字」。';
+
+  @override
+  String get askVoiceFinish => '转成文字';
+
+  @override
+  String get askVoiceTranscribing => '正在转成文字…';
+
+  @override
+  String get askVoicePermission => '请在系统设置中允许 AIClass 访问麦克风。';
+
+  @override
+  String get askVoiceRecordingFailed => '录音失败，请重新录音。';
+
+  @override
+  String get askVoiceInterrupted => '录音或转写已中断，请重新录音。';
+
+  @override
+  String get askVoiceNoSpeech => '没有识别到语音，请重新录音。';
+
+  @override
+  String get askVoiceTranscriptionFailed => '语音转写失败，可以重试或继续打字。';
+
+  @override
   String get askInputCompletedHint => '这个问题聊完了，点「问新问题」接着问';
 
   @override
@@ -1310,6 +1340,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get parentDataCleared => '学习数据已清除';
 
   @override
+  String get parentCloudClearPending => '本机已清除，连接原学习账号后将同步清除云端记录';
+
+  @override
   String get pinEnterTitle => '请家长输入 PIN';
 
   @override
@@ -1489,6 +1522,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devGateway => '网关地址与令牌';
 
   @override
+  String get learningService => '学习服务';
+
+  @override
+  String get learningServiceToken => '学生访问令牌';
+
+  @override
   String get devGatewayAddress => '网关地址';
 
   @override
@@ -1513,6 +1552,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devGatewayUnauthorized => '连上了，但令牌不对，或者还没填';
+
+  @override
+  String get devGatewayWrongRole => '这是大屏令牌，请填写学生访问令牌';
 
   @override
   String get devGatewayUnreachable => '连不上这个地址：检查地址、网络，以及网关有没有在运行';

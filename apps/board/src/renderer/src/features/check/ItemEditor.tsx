@@ -17,6 +17,7 @@ import { strings } from '../../strings';
 import { LocalImage } from '../../design/LocalImage';
 
 const OPTION_KEYS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
+const QUICK_KINDS: readonly ItemKind[] = ['choice', 'multi_choice', 'true_false', 'subjective'];
 export interface Draft {
   readonly source: 'live' | 'screenshot';
   readonly kind: ItemKind;
@@ -27,7 +28,6 @@ export interface Draft {
   readonly multi: readonly string[];
   readonly trueFalse: boolean | null;
   readonly text: string;
-  readonly distributionOnly: boolean;
   readonly kp: readonly string[];
   readonly bank: ItemDraftInput | null;
   readonly confirmed: boolean;
@@ -43,7 +43,6 @@ export const emptyDraft = (source: Draft['source']): Draft => ({
   multi: [],
   trueFalse: null,
   text: '',
-  distributionOnly: false,
   kp: [],
   bank: null,
   confirmed: false,
@@ -69,13 +68,11 @@ export function fromPrepared(input: ItemDraftInput): Draft {
     multi: key.kind === 'multi_choice' ? key.options : [],
     trueFalse: key.kind === 'true_false' ? key.value : null,
     text: key.kind === 'number' || key.kind === 'expression' ? key.text : '',
-    distributionOnly: key.kind === 'none',
   };
 }
 
 function keyOf(draft: Draft): AnswerKey | null {
-  const unconfirmed = { kind: 'none', answerLabel: '', keyStatus: 'unconfirmed' } as const;
-  if (draft.distributionOnly || draft.kind === 'subjective') return unconfirmed;
+  if (draft.kind === 'subjective') return { kind: 'none', answerLabel: '', keyStatus: 'unconfirmed' };
   const status = 'teacher_confirmed' as const;
   switch (draft.kind) {
     case 'choice':
@@ -137,6 +134,7 @@ export function ItemEditor(props: {
   readonly compact?: boolean;
   readonly plain?: boolean;
   readonly figureSize?: { readonly width: number; readonly height: number };
+  readonly preview?: ReactNode;
   readonly index: number;
   readonly draft: Draft;
   readonly showIndex: boolean;
@@ -166,17 +164,19 @@ export function ItemEditor(props: {
   return (
     <EditorSurface plain={props.plain ?? false}>
       <div className={props.compact ? 'item-editor is-compact' : 'item-editor'}>
-        {draft.figureUrl !== null && (
+        {(props.preview !== undefined || draft.figureUrl !== null) && (
           <div className="item-editor-preview">
-            {draft.figureUrl.startsWith('/files/') ? (
+            {props.preview !== undefined ? (
+              props.preview
+            ) : draft.figureUrl!.startsWith('/files/') ? (
               <LocalImage
                 className="shot-preview"
-                url={draft.figureUrl}
+                url={draft.figureUrl!}
                 alt={strings.sourceScreen}
                 {...(props.figureSize === undefined ? {} : { dimensions: props.figureSize })}
               />
             ) : (
-              <img className="shot-preview" src={draft.figureUrl} alt={strings.sourceScreen} />
+              <img className="shot-preview" src={draft.figureUrl!} alt={strings.sourceScreen} />
             )}
           </div>
         )}
@@ -189,7 +189,7 @@ export function ItemEditor(props: {
               wrap
               label={strings.kind}
               value={draft.kind}
-              options={(Object.keys(strings.kinds) as ItemKind[]).map((kind) => ({
+              options={(props.compact ? QUICK_KINDS : (Object.keys(strings.kinds) as ItemKind[])).map((kind) => ({
                 value: kind,
                 label: strings.kinds[kind],
               }))}
@@ -238,11 +238,13 @@ export function ItemEditor(props: {
               />
             </FieldSet>
           )}
-          {draft.kind !== 'subjective' && (
+          {draft.kind === 'subjective' ? (
+            <div className="item-editor-settings-placeholder muted">作答题无需预设答案，学生可直接作答</div>
+          ) : (
             <FieldSet className="item-editor-answer">
               <FieldLegend variant="label">{strings.answer}</FieldLegend>
               <div className="item-editor-answer-row">
-                {!draft.distributionOnly && draft.kind === 'choice' && (
+                {draft.kind === 'choice' && (
                   <Segmented
                     wrap
                     label={strings.answer}
@@ -254,7 +256,7 @@ export function ItemEditor(props: {
                     onChange={(choice) => onChange({ choice })}
                   />
                 )}
-                {!draft.distributionOnly && draft.kind === 'multi_choice' && (
+                {draft.kind === 'multi_choice' && (
                   <MultiSegmented
                     label={strings.answer}
                     value={draft.multi}
@@ -265,7 +267,7 @@ export function ItemEditor(props: {
                     onChange={(multi) => onChange({ multi })}
                   />
                 )}
-                {!draft.distributionOnly && draft.kind === 'true_false' && (
+                {draft.kind === 'true_false' && (
                   <Segmented
                     label={strings.answer}
                     value={draft.trueFalse === null ? '' : String(draft.trueFalse)}
@@ -276,7 +278,7 @@ export function ItemEditor(props: {
                     onChange={(value) => onChange({ trueFalse: value === 'true' })}
                   />
                 )}
-                {!draft.distributionOnly && (draft.kind === 'number' || draft.kind === 'expression') && (
+                {(draft.kind === 'number' || draft.kind === 'expression') && (
                   <Input
                     aria-label={strings.answer}
                     value={draft.text}
@@ -286,14 +288,6 @@ export function ItemEditor(props: {
                     id="input-itemeditor-2"
                   />
                 )}
-                <Field orientation="horizontal" className="w-auto">
-                  <Checkbox
-                    id="check-itemeditor-3"
-                    checked={draft.distributionOnly}
-                    onCheckedChange={(checked) => onChange({ distributionOnly: checked === true })}
-                  />
-                  <FieldLabel htmlFor="check-itemeditor-3">{strings.keyNone}</FieldLabel>
-                </Field>
               </div>
             </FieldSet>
           )}

@@ -751,6 +751,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/SnapshotItem' }
         beingViewed: { type: boolean }
+        viewId: { $ref: '#/components/schemas/ViewId' }
         shared: { type: boolean }
         scene: { $ref: '#/components/schemas/Scene' }
         buzz:

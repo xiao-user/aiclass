@@ -19,6 +19,7 @@ final dioProvider = Provider<Dio>((ref) {
       connectTimeout: const Duration(seconds: 10),
       sendTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
+      followRedirects: !config.isProduction,
       headers: {'Accept': 'application/json'},
     ),
   );
@@ -27,6 +28,7 @@ final dioProvider = Provider<Dio>((ref) {
     AuthInterceptor(
       ref.watch(secureStoreProvider),
       gatewayToken: endpoint.token,
+      useDeviceToken: !config.isProduction,
     ),
     if (!config.isProduction)
       LogInterceptor(
@@ -58,17 +60,20 @@ class RequestContextInterceptor extends Interceptor {
 }
 
 class AuthInterceptor extends Interceptor {
-  AuthInterceptor(this._store, {this.gatewayToken});
+  AuthInterceptor(this._store, {this.gatewayToken, this.useDeviceToken = true});
 
   final SecureStore _store;
   final String? gatewayToken;
+  final bool useDeviceToken;
 
   @override
   Future<void> onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    final token = gatewayToken ?? await _store.read(SecureKeys.accessToken);
+    final token =
+        gatewayToken ??
+        (useDeviceToken ? await _store.read(SecureKeys.accessToken) : null);
     if (token != null) options.headers['Authorization'] = 'Bearer $token';
     handler.next(options);
   }

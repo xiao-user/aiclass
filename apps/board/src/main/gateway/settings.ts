@@ -13,8 +13,8 @@ export class GatewaySettingsStore {
     this.value = value;
   }
 
-  static async open(dataDir: string, box: SecretBox): Promise<GatewaySettingsStore> {
-    const file = new SecureJsonFile<GatewaySettings>(join(dataDir, 'gateway.bin'), box);
+  static async open(dataDir: string, box: SecretBox, cloud = false): Promise<GatewaySettingsStore> {
+    const file = new SecureJsonFile<GatewaySettings>(join(dataDir, cloud ? 'gateway-cloud.bin' : 'gateway.bin'), box);
     let settings: GatewaySettings | undefined;
     try {
       const stored = await file.read();

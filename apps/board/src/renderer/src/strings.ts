@@ -43,7 +43,7 @@ export const strings = {
     true_false: '判断',
     number: '数值',
     expression: '式子',
-    subjective: '主观题',
+    subjective: '作答',
   },
   optionCount: '选项数',
   answer: '答案',

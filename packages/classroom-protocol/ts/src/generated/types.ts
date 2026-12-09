@@ -285,6 +285,7 @@ export interface Snapshot {
   readonly openItems: readonly SnapshotOpenItem[];
   readonly items: readonly SnapshotItem[];
   readonly beingViewed: boolean;
+  readonly viewId?: ViewId;
   readonly shared: boolean;
   readonly scene?: Scene;
   /** 正在进行的抢答；armInMs 是从发快照时算起的剩余等待 */

@@ -100,6 +100,43 @@ void main() {
       expect(endpoint.token, 'from-settings');
     });
 
+    test('公开版本固定使用 HTTPS，并将凭据单独绑定到学习服务', () async {
+      const config = AppConfig(
+        environment: AppEnvironment.prod,
+        apiBaseUrl: cloudGatewayOrigin,
+        useMockServices: false,
+        seedDemoData: false,
+        appVersion: 'test',
+        nativeInk: false,
+        apiToken: 'build-token',
+      );
+      final store = InMemorySecureStore();
+      await GatewayEndpointStore(store).save(
+        const GatewayOverride(baseUrl: 'http://localhost:8787', token: 'local'),
+      );
+      final initial = await GatewayEndpointStore(
+        store,
+        production: true,
+      ).load();
+      final container = _container(
+        config: config,
+        store: store,
+        saved: initial,
+      );
+      final controller = container.read(gatewayEndpointProvider.notifier);
+      final endpoint = container.read(gatewayEndpointProvider);
+      expect(endpoint.baseUrl, cloudGatewayOrigin);
+      expect(endpoint.token, isNull);
+      await controller.update(baseUrl: 'http://localhost:8787', token: 'pad');
+      final restored = await GatewayEndpointStore(
+        store,
+        production: true,
+      ).load();
+      expect(restored.baseUrl, cloudGatewayOrigin);
+      expect(restored.token, 'pad');
+      expect(await store.read(SecureKeys.gatewayToken), 'local');
+      expect(container.read(dioProvider).options.followRedirects, isFalse);
+    });
     test('保存会整理地址、写入安全存储，并让 Dio 换到新地址', () async {
       final store = InMemorySecureStore();
       final container = _container(store: store);
@@ -215,11 +252,22 @@ void main() {
   group('测试连接', () {
     test('连上了，并拿到令牌的标签', () async {
       final network = _FakeNetwork({
-        '/v1/whoami': () => _json({'client': 'ipad-liu'}),
+        '/v1/whoami': () => _json({'client': 'ipad-liu', 'role': 'student'}),
       });
       final result = await checkGateway('http://gw', 'tok', adapter: network);
       expect((result as GatewayReachable).client, 'ipad-liu');
+      expect(result.role, 'student');
       expect(network.requests.single.headers['Authorization'], 'Bearer tok');
+    });
+
+    test('大屏令牌不能当作学生令牌使用', () async {
+      final network = _FakeNetwork({
+        '/v1/whoami': () => _json({'client': 'board', 'role': 'board'}),
+      });
+      expect(
+        await checkGateway('http://gw', 'board-token', adapter: network),
+        isA<GatewayWrongRole>(),
+      );
     });
 
     test('开发模式的网关不要令牌，也能连上', () async {

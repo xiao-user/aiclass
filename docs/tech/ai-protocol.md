@@ -41,7 +41,7 @@
 | POST | `/v1/ask/sessions/{sessionId}/cancel` | 答疑：停止正在生成的回复（4.12） | 204 |
 | GET | `/v1/files/{fileId}` | 识题时裁出的图形（几何图、函数图），7 天内有效 | 图片 |
 | GET | `/v1/problems/figures/{name}` | 题库题的配图（导入题库时存下来的，长期有效；识题命中题库时 `figures[].url` 指向这里） | 图片 |
-| GET | `/v1/whoami` | 令牌自检：令牌对不对、返回令牌的标签；不调用模型（设置页"测试连接"用） | JSON |
+| GET | `/v1/whoami` | 令牌自检：返回令牌标签和 `student` / `board` / `dev` 角色；不调用模型（设置页"测试连接"用） | JSON |
 | GET | `/v1/tutor/sessions/{sessionId}` | 会话快照（换设备恢复，M2） | JSON |
 | POST | `/v1/problems/{problemId}/variants` | 生成变式题（复习用，M2） | JSON |
 
@@ -635,6 +635,10 @@ POST /v1/classroom/keys            // 只接受大屏令牌（AUTH_BOARD_TOKENS�
 - 每次取用记一条日志（令牌标签、取了几道、几道没有），不记答案本身；和其他接口一样限流
 - 学生端没有对应的实现（这是老师端接口），模拟服务也不用实现
 
+### 4.16 语音转写
+
+`POST /v1/voice/transcriptions?language=auto` 使用网关令牌。请求体为 `Content-Type: audio/wav` 的 16 kHz、16 位、单声道 PCM WAV，最长 120 秒。语言可选 `auto`、`zh`、`en`、`ja`、`ko`、`yue`。响应为 `{"text":"转写结果"}`，空文本表示未识别到可用语音。网关转发至 M1 的媒体服务，媒体凭据和转发地址保存在服务端，语音请求不写入题目附件库。超限返回 413，转写服务不可用返回 503。
+
 ## 5. 错误
 
 HTTP 错误的响应体：
@@ -696,6 +700,18 @@ TutorContext 新增 teachingPolicyVersion（默认 0；新客户端创建为 1�
 DELETE /v1/learning/memory：同一认证与 X-Learning-Key，204 清除此作用域在网关上的全部带练记录（检查点、对话、回放事件、预算）；该作用域进行中的一轮被停止且不能提交，之后这些会话返回 session_not_found。清除操作幂等；无学习凭据不影响任何人。客户端清数据时轮换凭据，离线清除留待下一次联网重试。
 
 2026-10-17 起网关不再保存跨任务的学习记录（原来的“已核验带练记录”）：学情只在设备上，客户端每次开始讲题都带掌握度、薄弱点、错因的快照（`TutorContext`），见 [learning-agent-runtime.md](learning-agent-runtime.md) 第 2 节。
+
+### 学生账号学习记录同步（2026-12-07）
+
+学生令牌标签是试点账号 ID。同一标签签发的不同设备令牌共享一份云端学习记录；不同标签严格隔离。大屏令牌访问学习记录返回 403。`X-Learning-Key` 仍只隔离设备上的讲题运行，不参与账号学习记录同步。
+
+`POST /v1/learning/records` 接收 `{accountId, generation, records}`，每批最多 100 条。`accountId` 来自拉取响应，必须与当前认证账号相符，旧版上传请求可省略。记录类型为 `practiceRecord`、`kpMastery` 或 `mistake`；单条 payload 最大 512 KiB，`updatedAt` 必须带时区且不能超过服务端时间 5 分钟。服务端按 `updatedAt` 做最后写入胜出，时间相同时按内容摘要确定结果，并返回每条记录的权威版本。删除保留墓碑，避免另一台设备把已删除错题重新带回来。
+
+`GET /v1/learning/records?after=<cursor>&limit=<1..200>` 按服务端递增游标返回 `{accountId, generation, records, cursor, hasMore}`。响应禁止缓存。客户端先握手，再上传发件箱，最后增量拉取；拉取不会覆盖仍有本地待提交版本的记录。
+
+`POST /v1/learning/records/clear` 接收 `{accountId, generation}`。账号匹配、代次相同时，服务端在一个事务内清除数据并推进代次，返回 `{generation}`。重复提交旧代次返回当前代次并保留这期间的新数据。账号不符、提交未来代次或上传旧代次返回 409。旧版 `DELETE /v1/learning/records` 保留兼容。
+
+客户端在同一事务中清除本机记录与待上传数据，并保存原账号和代次。原账号恢复连接后补交清除请求。云端确认这次清除后，设备上传清除后新产生的本机记录。其他设备发现云端代次已推进时丢弃旧队列和副本，从云端恢复。
 
 
 ## 全局圈选（2026-10-21）

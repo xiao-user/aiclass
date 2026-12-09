@@ -129,6 +129,13 @@ const RULES: readonly Rule[] = [
     pattern: /<script(?![^>]*\bsrc=)[^>]*>/,
     bad: '<script>alert(1)</script>',
   },
+  {
+    name: '源码中不硬编码公网 IPv4 地址（改用域名或环境变量）',
+    files: all,
+    pattern:
+      /https?:\/\/(?!127\.0\.0\.1\b|0\.0\.0\.0\b|10\.\d+\.\d+\.\d+\b|192\.168\.\d+\.\d+\b)\d{1,3}(?:\.\d{1,3}){3}/,
+    bad: "const origin = 'https://134.175.143.14';",
+  },
 ];
 
 function violations(rule: Rule): string[] {
@@ -216,6 +223,18 @@ const UI_RULES: readonly Rule[] = [
       !file.startsWith('src/renderer/src/components/ui/'),
     pattern: /#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch|oklab)\(/,
     bad: '.tile { color: #fff; }',
+  },
+  {
+    name: '不用 overflow-x: hidden 掩盖横向溢出',
+    files: (file) => /^src\/renderer\/src\/.*\.css$/.test(file),
+    pattern: /\boverflow-x\s*:\s*hidden\b/,
+    bad: '.panel { overflow-x: hidden; }',
+  },
+  {
+    name: '不覆盖根 html 字号（尺寸统一走 --mm 标定）',
+    files: (file) => /^src\/renderer\/src\/.*\.css$/.test(file),
+    pattern: /(?:^|[},])\s*(?:html|:root)\s*\{[^}]*\bfont-size\s*:/,
+    bad: 'html { font-size: 14px; }',
   },
 ];
 

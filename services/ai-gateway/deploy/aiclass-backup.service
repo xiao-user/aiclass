@@ -1,0 +1,12 @@
+[Unit]
+Description=AIClass encrypted classroom and gateway backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+EnvironmentFile=/etc/aiclass/backup.env
+RuntimeDirectory=aiclass-backup
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 /usr/local/lib/aiclass/cloud-backup.py take --gateway ${AICLASS_BACKUP_GATEWAY} --classroom ${AICLASS_BACKUP_CLASSROOM} --recipients /etc/aiclass/backup.recipients --output /var/lib/aiclass-backups --scratch /run/aiclass-backup

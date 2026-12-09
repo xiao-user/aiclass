@@ -54,6 +54,14 @@ export class ClassStore {
     return new ClassStore(file, (await file.read()) ?? { roster: EMPTY_ROSTER, bindings: [] });
   }
 
+  static async readRoster(root: string, box: SecretBox): Promise<Roster> {
+    const file = new SecureJsonFile<StoredData>(join(root, 'class.bin'), box);
+    const roster = (await file.read(false))?.roster ?? EMPTY_ROSTER;
+    const error = validateRoster(roster);
+    if (error) throw new Error(error);
+    return roster;
+  }
+
   get roster(): Roster {
     return this.data.roster;
   }

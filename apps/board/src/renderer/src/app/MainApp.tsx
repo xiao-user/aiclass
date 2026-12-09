@@ -2,32 +2,31 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { IconQrCode, IconUserAdd } from '@/design/icons';
 
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import type { BoardView, StudentTile } from '../../../shared/board-view';
 import { run, useBoardView } from '../api';
 import { Sheet as Panel } from '../design/components';
 import { WindowControls } from '../design/WindowControls';
 import { strings } from '../strings';
-import { BuzzerStage } from '../features/buzzer/BuzzerStage';
-import { PracticeApp } from '../features/check/PracticeApp';
 import { JoinCodeSheet, JoinPanel } from '../features/lesson/JoinPanel';
 import { RosterEditor, StartLesson } from '../features/lesson/StartLesson';
-import { ReportSheet } from '../features/report/Report';
 import { PickSheet, TimerBadge } from '../features/tools/Tools';
-import { StudentWorkSheet } from '../features/view/StudentWork';
 import { stageOf } from './stage';
 
+const BuzzerStage = lazy(() => import('../features/buzzer/BuzzerStage').then((m) => ({ default: m.BuzzerStage })));
+const PracticeReport = lazy(() =>
+  import('../features/practice/PracticeReport').then((m) => ({ default: m.PracticeReport })),
+);
+const StudentWorkSheet = lazy(() =>
+  import('../features/view/StudentWork').then((m) => ({ default: m.StudentWorkSheet })),
+);
+
 type Sheet = { kind: 'pick' | 'report' | 'setup' | 'join-code' | 'roster' } | { kind: 'student'; seat: string } | null;
-type Surface = 'classroom' | 'practice';
-export function MainApp({ surface = 'classroom' }: { readonly surface?: Surface }) {
+export function MainApp() {
   const view = useBoardView();
   if (view === null) return null;
   const lessonId = view.lesson?.lessonId ?? 'scratch';
-  return surface === 'practice' ? (
-    <PracticeApp key={lessonId} view={view} />
-  ) : (
-    <LessonApp key={`${lessonId}:${view.lesson?.ended ?? false}`} view={view} />
-  );
+  return <LessonApp key={`${lessonId}:${view.lesson?.ended ?? false}`} view={view} />;
 }
 
 function LessonApp({ view }: { readonly view: BoardView }) {
@@ -41,10 +40,23 @@ function LessonApp({ view }: { readonly view: BoardView }) {
   const busy = stage.kind === 'open' || stage.kind === 'buzz';
   const openStudent = (student: StudentTile) => setSheet({ kind: 'student', seat: student.seat });
   const sheetStudent = sheet?.kind === 'student' ? lesson?.students.find((s) => s.seat === sheet.seat) : undefined;
+  const connection = view.classroomConnection;
   return (
     <div className="app teaching-app classroom-app">
       <header className="topbar">
         <h1 className="topbar-title grow">{lesson?.title || view.roster.className || '课堂'}</h1>
+        {connection && (
+          <Badge variant={connection === 'connected' ? 'secondary' : 'warning'} role="status">
+            {
+              {
+                connected: '云课堂',
+                connecting: '正在连接云课堂',
+                offline: '云课堂连接中断',
+                unauthorized: '云课堂教师凭据无效',
+              }[connection]
+            }
+          </Badge>
+        )}
         {live && (
           <>
             {lesson.counts.hands > 0 && <Badge variant="default">{strings.hands(lesson.counts.hands)}</Badge>}
@@ -75,10 +87,12 @@ function LessonApp({ view }: { readonly view: BoardView }) {
             <JoinPanel lesson={lesson} onOpenStudent={openStudent} />
           ) : (
             lesson.buzz !== null && (
-              <BuzzerStage
-                buzz={lesson.buzz}
-                onDone={() => setDismissedBuzzes(new Set([...dismissedBuzzes, lesson.buzz!.buzzId]))}
-              />
+              <Suspense fallback={null}>
+                <BuzzerStage
+                  buzz={lesson.buzz}
+                  onDone={() => setDismissedBuzzes(new Set([...dismissedBuzzes, lesson.buzz!.buzzId]))}
+                />
+              </Suspense>
             )
           ))}
         {live && <TimerBadge lesson={lesson} snapshotTime={view.now} />}
@@ -111,8 +125,12 @@ function LessonApp({ view }: { readonly view: BoardView }) {
             课堂设置
           </Button>
 
-          <Button size="lg" variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'practice' })}>
-            练习
+          <Button size="lg" variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'quiz' })}>
+            随堂测练
+          </Button>
+
+          <Button size="lg" variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'interactive' })}>
+            互动答题
           </Button>
 
           <Button size="lg" variant="secondary" onClick={() => void run({ c: 'window.open', kind: 'canvas' })}>
@@ -170,14 +188,25 @@ function LessonApp({ view }: { readonly view: BoardView }) {
           <StartLesson view={view} />
         </Panel>
       )}
-      {sheet?.kind === 'report' && <ReportSheet onClose={() => setSheet(null)} />}
+      {sheet?.kind === 'report' && (
+        <Panel title="课堂练习报告" onClose={() => setSheet(null)}>
+          <div className="h-[min(78dvh,760px)] overflow-hidden rounded-2xl border border-line">
+            <Suspense fallback={null}>
+              <PracticeReport view={view} embedded onBack={() => setSheet(null)} />
+            </Suspense>
+          </div>
+        </Panel>
+      )}
       {sheetStudent !== undefined && live && (
-        <StudentWorkSheet
-          lesson={lesson}
-          student={sheetStudent}
-          onClose={() => setSheet(null)}
-          onToCanvas={() => setSheet(null)}
-        />
+        <Suspense fallback={null}>
+          <StudentWorkSheet
+            key={`${lesson.lessonId}:${sheetStudent.ref ?? sheetStudent.seat}`}
+            lesson={lesson}
+            student={sheetStudent}
+            onClose={() => setSheet(null)}
+            onToCanvas={() => setSheet(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

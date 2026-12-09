@@ -26,14 +26,10 @@ describe('控制条当前任务', () => {
           ],
         }),
       ),
-    ).toMatchObject({ label: '收卷', detail: '已交 6/12', collect: true, target: 'practice' });
+    ).toMatchObject({ label: '收卷', detail: '已交 6/12', collect: true, target: 'quiz' });
   });
-  it('收卷后只唤回结果，不能隐式揭晓；已揭晓后允许准备下一轮', () => {
-    expect(toolbarTask(view({ items: [{ status: 'closed' }] }))).toMatchObject({
-      label: '查看统计',
-      target: 'practice',
-      collect: false,
-    });
+  it('收卷后控制条不重复展示查看统计入口，已揭晓后允许准备下一轮', () => {
+    expect(toolbarTask(view({ items: [{ status: 'closed' }] }))).toBeNull();
     expect(toolbarTask(view({ items: [{ status: 'revealed' }] }))).toBeNull();
   });
   it('抢答进行中唤回现有轮次，旧抢答结果不阻塞出题', () => {

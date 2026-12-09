@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -8,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
 import '../../../core/analytics/analytics.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/utils/ids.dart';
 import '../../../design_system/design_system.dart';
@@ -23,7 +25,9 @@ import '../../practice/practice.dart' hide NextStepBlock;
 import '../../tutor/domain/tutor_block.dart';
 import '../../tutor/domain/tutor_protocol.dart';
 import '../../tutor/tutor.dart';
+import '../data/voice_transcription.dart';
 import 'ask_controller.dart';
+import 'voice_input_dialog.dart';
 
 class AskPage extends ConsumerStatefulWidget {
   const AskPage({
@@ -63,6 +67,7 @@ class _AskPageState extends ConsumerState<AskPage> {
   bool _scratchOpen = false;
   final _input = TextEditingController();
   final _focus = FocusNode();
+  bool _dictating = false;
   bool _responseShown = false;
 
   @override
@@ -102,6 +107,35 @@ class _AskPageState extends ConsumerState<AskPage> {
       _scratchOpen = false;
     });
     _input.clear();
+  }
+
+  Future<void> _dictate() async {
+    if (_dictating) return;
+    final session = _start;
+    final createRecorder = ref.read(voiceRecorderProvider);
+    final transcription = ref.read(voiceTranscriptionProvider);
+    _dictating = true;
+    final String? text;
+    try {
+      FocusManager.instance.primaryFocus?.unfocus();
+      text = await showAppDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => VoiceInputDialog(
+          createRecorder: createRecorder,
+          transcription: transcription,
+        ),
+      );
+    } finally {
+      _dictating = false;
+    }
+    if (!mounted || _start != session || text == null) return;
+    final draft = _input.text.trimRight();
+    final updated = draft.isEmpty ? text : '$draft $text';
+    _input.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: updated.length),
+    );
   }
 
   void _onNextStep(NextStepBlock block) {
@@ -158,6 +192,19 @@ class _AskPageState extends ConsumerState<AskPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final start = _start;
+    final voiceAvailable =
+        widget.onClose == null &&
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) &&
+        ref.watch(serviceModeProvider) == ServiceMode.remote;
+    final voice = voiceAvailable
+        ? AppTutorComposerButton(
+            icon: AppIcons.wave,
+            tooltip: l10n.askVoiceInput,
+            onPressed: _dictate,
+          )
+        : null;
     final back = AppIconButton(
       tooltip: l10n.commonBack,
       icon: AppIcons.arrowBack,
@@ -168,7 +215,7 @@ class _AskPageState extends ConsumerState<AskPage> {
       return AppScaffold(
         title: Text(l10n.askTitle),
         leading: back,
-        body: _Intro(input: _input, focus: _focus, onAsk: _ask),
+        body: _Intro(input: _input, focus: _focus, onAsk: _ask, voice: voice),
       );
     }
 
@@ -206,6 +253,7 @@ class _AskPageState extends ConsumerState<AskPage> {
         TutorInputBar(
           key: const ValueKey('ask-composer'),
           textController: _input,
+          leadingAction: vm.responding ? null : voice,
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.l,
             AppSpacing.l,
@@ -476,11 +524,17 @@ class _AskPageState extends ConsumerState<AskPage> {
 }
 
 class _Intro extends StatelessWidget {
-  const _Intro({required this.input, required this.focus, required this.onAsk});
+  const _Intro({
+    required this.input,
+    required this.focus,
+    required this.onAsk,
+    required this.voice,
+  });
 
   final TextEditingController input;
   final FocusNode focus;
   final ValueChanged<String> onAsk;
+  final Widget? voice;
 
   @override
   Widget build(BuildContext context) {
@@ -522,7 +576,12 @@ class _Intro extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                _NewQuestionBar(input: input, focus: focus, onAsk: onAsk),
+                _NewQuestionBar(
+                  input: input,
+                  focus: focus,
+                  onAsk: onAsk,
+                  voice: voice,
+                ),
               ],
             ),
           ),
@@ -537,17 +596,23 @@ class _NewQuestionBar extends StatelessWidget {
     required this.input,
     required this.focus,
     required this.onAsk,
+    required this.voice,
   });
 
   final TextEditingController input;
   final FocusNode focus;
   final ValueChanged<String> onAsk;
+  final Widget? voice;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Row(
       children: [
+        if (voice case final button?) ...[
+          button,
+          const SizedBox(width: AppSpacing.m),
+        ],
         Expanded(
           child: AppTextField(
             controller: input,
