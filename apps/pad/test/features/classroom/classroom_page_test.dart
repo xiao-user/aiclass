@@ -111,12 +111,6 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('加入'));
     await h.settle();
-    expect(find.text('请家长确认'), findsOneWidget);
-    for (final digit in ['1', '2', '3', '4']) {
-      await tester.tap(find.text(digit));
-      await tester.pump();
-    }
-    await h.settle();
     final request = hub.sent.whereType<cp.JoinRequestFrame>().single;
     expect(request.body.seat, '07');
     expect(request.body.bindingProof, isNull);

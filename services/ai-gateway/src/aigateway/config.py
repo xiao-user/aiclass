@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     auth_mode: Literal["dev", "token"] = "dev"
     auth_tokens: str = ""
     auth_board_tokens: str = ""
+    aiclass_jwt_secret: SecretStr = SecretStr("")
     admin_token: str = ""
     trust_proxy: bool = False
 

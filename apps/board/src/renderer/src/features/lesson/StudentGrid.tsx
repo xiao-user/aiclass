@@ -1,7 +1,7 @@
 import type { StudentTile } from '../../../../shared/board-view';
 import { strings } from '../../strings';
 
-function status(student: StudentTile, classroom: boolean): { tone: string; text: string } {
+export function studentTileStatus(student: StudentTile, classroom: boolean): { tone: string; text: string } {
   if (classroom && student.ref === null) return { tone: 'unjoined', text: '未加入' };
   if (student.ref === null || !student.online) return { tone: 'off', text: classroom ? '离线' : strings.offline };
   if (student.presence !== 'active') return { tone: 'left', text: strings.left };
@@ -19,20 +19,26 @@ export function StudentGrid(props: {
   readonly onPick?: (student: StudentTile) => void;
 }) {
   return (
-    <ul className="student-grid" role="list">
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))] gap-3" role="list">
       {props.students.map((student) => {
-        const { tone, text } = status(student, props.onPick !== undefined);
+        const { tone, text } = studentTileStatus(student, props.onPick !== undefined);
+        const disabled = props.onPick === undefined || student.ref === null;
         return (
           <li key={student.seat}>
             <button
               type="button"
-              className={`tile tile-${tone}`}
-              disabled={props.onPick === undefined || student.ref === null}
+              className={`tile tile-${tone} flex min-h-[88px] w-full flex-col items-start justify-between rounded-2xl border border-line/60 px-3.5 py-3 text-left transition hover:border-primary/40`}
+              disabled={disabled}
               onClick={() => props.onPick?.(student)}
-              aria-label={`${student.seat} 号座位 ${text}`.trim()}
+              aria-label={`${student.seat} 号 ${student.name} ${text}`.trim()}
             >
-              <span className="tile-seat">{student.seat}</span>
-              {text !== '' && <span className="tile-status">{text}</span>}
+              <div className="flex w-full items-center justify-between gap-2">
+                <span className="font-mono text-xl font-bold tabular-nums">{student.seat}</span>
+                {text !== '' && (
+                  <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] font-medium">{text}</span>
+                )}
+              </div>
+              <span className="mt-2 w-full truncate text-sm font-medium">{student.name}</span>
             </button>
           </li>
         );

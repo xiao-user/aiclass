@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
+import json
+import time
 from typing import TYPE_CHECKING
 
 from fastapi import Header, Request
@@ -28,6 +32,48 @@ def _client_ip(request: Request, *, trust_proxy: bool) -> str:
     return request.client.host if request.client else "-"
 
 
+_JWT_HEADER_B64 = base64.urlsafe_b64encode(b'{"alg":"HS256","typ":"JWT"}').rstrip(b"=").decode()
+
+
+def _b64url_decode(segment: str) -> bytes:
+    padding = "=" * (-len(segment) % 4)
+    return base64.urlsafe_b64decode(segment + padding)
+
+
+def _verify_unified_jwt(token: str, secret: str) -> tuple[str, str] | None:
+    if len(secret) < 32:
+        return None
+    parts = token.split(".")
+    if len(parts) != 3 or parts[0] != _JWT_HEADER_B64:
+        return None
+    signing_input = f"{parts[0]}.{parts[1]}".encode()
+    expected = (
+        base64.urlsafe_b64encode(hmac.new(secret.encode(), signing_input, hashlib.sha256).digest())
+        .rstrip(b"=")
+        .decode()
+    )
+    if not hmac.compare_digest(expected.encode(), parts[2].encode()):
+        return None
+    try:
+        payload = json.loads(_b64url_decode(parts[1]).decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    sub = payload.get("sub")
+    role = payload.get("role")
+    exp = payload.get("exp")
+    if not isinstance(sub, str) or not sub or not isinstance(exp, (int, float)):
+        return None
+    if exp <= time.time():
+        return None
+    if role in ("teacher", "admin"):
+        return f"jwt:{sub}", "board"
+    if role == "student":
+        return f"jwt:{sub}", "student"
+    return None
+
+
 def _match_token(token: str, tokens: dict[str, str]) -> str | None:
     """常数时间比较，返回令牌的标签。"""
     found: str | None = None
@@ -46,11 +92,17 @@ async def require_auth(request: Request, authorization: str | None = Header(defa
         _bind_learning(request)
         return
     token = (authorization or "").removeprefix("Bearer ").strip()
-    label = _match_token(token, settings.tokens) if token else None
+    label: str | None = None
     role = "student"
-    if label is None and token:
-        label = _match_token(token, settings.board_tokens)
-        role = "board"
+    if token:
+        jwt_identity = _verify_unified_jwt(token, settings.aiclass_jwt_secret.get_secret_value())
+        if jwt_identity is not None:
+            label, role = jwt_identity
+        else:
+            label = _match_token(token, settings.tokens)
+            if label is None:
+                label = _match_token(token, settings.board_tokens)
+                role = "board"
     if label is None:
         ip = _client_ip(request, trust_proxy=settings.trust_proxy)
         wait = container.limiter.hit(ip, "auth-fail", AUTH_FAILURES_PER_MIN)

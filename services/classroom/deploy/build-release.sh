@@ -8,11 +8,11 @@ if [[ -e $target ]]; then
 fi
 
 here=$(cd "$(dirname "$0")" && pwd)
-repo=$(cd "$here/../../.." && pwd)
+service_dir=$(cd "$here/.." && pwd)
 mkdir -m 700 "$target"
 target=$(cd "$target" && pwd)
-npm --prefix "$repo/apps/board" run classroom:build
-cp "$repo/apps/board/out/classroom/service.mjs" "$target/"
+npm --prefix "$service_dir" run build
+cp "$service_dir/dist/service.mjs" "$target/"
 cp "$here/"{Dockerfile,compose.yml,classroom.caddy} "$target/"
 (
   cd "$target"
