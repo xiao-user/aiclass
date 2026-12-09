@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:classroom_protocol/classroom_protocol.dart' as cp;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../core/network/api_client.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/profile_repository.dart';
@@ -27,6 +29,9 @@ class ClassroomPage extends ConsumerStatefulWidget {
 
 class _ClassroomPageState extends ConsumerState<ClassroomPage> {
   late final AppLifecycleListener _lifecycle;
+  final _codeController = TextEditingController();
+  String? _codeError;
+  bool _resolvingCode = false;
   cp.BuzzResult? _buzzResult;
   Timer? _buzzTimer;
   bool _useLink = false;
@@ -43,8 +48,47 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _codeController.dispose();
     _buzzTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _joinByCode() async {
+    final code = _codeController.text.replaceAll(RegExp(r'\s+'), '');
+    if (!RegExp(r'^\d{6}$').hasMatch(code) || _resolvingCode) {
+      setState(() => _codeError = '请输入大屏上的 6 位数字口令');
+      return;
+    }
+    setState(() {
+      _resolvingCode = true;
+      _codeError = null;
+    });
+    try {
+      final dio = ref.read(dioProvider);
+      final response = await dio.post<Map<String, dynamic>>(
+        '/v2/rooms/resolve-code',
+        data: {'code': code},
+      );
+      final data = response.data;
+      final rawLink = data?['joinLink'] as String?;
+      final parsed = rawLink == null ? null : cp.JoinLink.parse(rawLink);
+      if (parsed != null && mounted) {
+        unawaited(_controller.start(parsed));
+        return;
+      }
+      if (mounted) {
+        final roomTitle = data?['title'] as String? ?? '云课堂';
+        showAppToast(
+          context,
+          '已找到「$roomTitle」，请使用扫码或账号登录进入',
+          tone: AppTone.brand,
+        );
+      }
+    } on Object {
+      if (mounted) setState(() => _codeError = '未找到该口令对应的课堂，请核对后重试');
+    } finally {
+      if (mounted) setState(() => _resolvingCode = false);
+    }
   }
 
   void _onLifecycle(AppLifecycleState lifecycle) {
@@ -196,6 +240,30 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text('6 位课堂口令入班', style: context.textStyles.titleLarge),
+            const SizedBox(height: AppSpacing.m),
+            AppTextField(
+              controller: _codeController,
+              hint: '输入大屏上的 6 位数字口令',
+              errorText: _codeError,
+              maxLength: 7,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]')),
+              ],
+              textInputAction: TextInputAction.go,
+              onChanged: (_) => setState(() => _codeError = null),
+              onSubmitted: (_) => unawaited(_joinByCode()),
+            ),
+            const SizedBox(height: AppSpacing.m),
+            AppButton.primary(
+              label: '口令进入课堂',
+              loading: _resolvingCode,
+              onPressed: _codeController.text.replaceAll(' ', '').length == 6
+                  ? () => unawaited(_joinByCode())
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.xxl),
             if (complete) ...[
               Text(
                 '${profile.schoolName} · ${l10n.gradeLabel(profile.grade)} · ${profile.className}',

@@ -352,6 +352,26 @@ export async function startClassroomServer(
       });
     }
 
+    if (method === 'POST' && path === '/v2/rooms/resolve-code') {
+      if (!allowRate(`resolve:${clientIp(request)}`, 12, 0.2)) return json(response, 429, { error: 'rate_limited' });
+      const body = await parseJsonBody(request, response);
+      if (!body) return;
+      const code = String(body['code'] ?? '').replace(/\s+/g, '');
+      if (!/^\d{6}$/.test(code)) return json(response, 400, { error: 'bad_code' });
+      const room = await repo.findLiveRoomByCode(code);
+      if (!room) return json(response, 404, { error: 'code_not_found' });
+      const cls = await repo.getClassById(room.classId);
+      return json(response, 200, {
+        roomId: room.id,
+        classId: room.classId,
+        className: cls?.name ?? '课堂',
+        title: room.title,
+        joinCode: room.joinCode,
+        autoAdmit: room.autoAdmit,
+        wsUrl: `${config.publicOrigin.replace(/^http/, 'ws')}/v2/ws`,
+      });
+    }
+
     if (method === 'GET' && path.startsWith('/v2/media/object/')) {
       const key = decodeURIComponent(path.slice('/v2/media/object/'.length));
       const file = await media.getLocal(key);
