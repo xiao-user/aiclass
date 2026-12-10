@@ -210,9 +210,10 @@ async function openCloudSetup(dataDir: string, box: SecretBox): Promise<void> {
       if (!username || password.length < 6) {
         return { ok: false, error: '请输入教师账号与至少 6 位登录密码' };
       }
-      const cloudOrigin = process.env['AICLASS_CLASSROOM_ORIGIN']?.trim().replace(/\/+$/, '');
+      const envOrigin = process.env['AICLASS_CLASSROOM_ORIGIN'] ?? import.meta.env.MAIN_VITE_CLASSROOM_ORIGIN;
+      const cloudOrigin = envOrigin?.trim().replace(/\/+$/, '');
       if (!cloudOrigin || !/^https?:\/\//.test(cloudOrigin)) {
-        return { ok: false, error: '请先通过环境变量 AICLASS_CLASSROOM_ORIGIN 配置云课堂地址' };
+        return { ok: false, error: '请先通过环境变量 AICLASS_CLASSROOM_ORIGIN 或 .env.local 配置云课堂地址' };
       }
       connecting = true;
       try {
