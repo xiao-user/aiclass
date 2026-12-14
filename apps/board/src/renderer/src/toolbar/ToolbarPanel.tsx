@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
-import { Field, FieldLabel } from '@/components/ui/field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { IconStop, IconWindowApp } from '@/design/icons';
 
 import type { BoardView } from '../../../shared/board-view';
 import type { BoardCommand, ToolbarPanelKind } from '../../../shared/commands';
@@ -57,6 +57,7 @@ export function ToolbarPanel({
         )}
       </Sheet>
     );
+  const displays = view.window?.displays ?? [];
   return (
     <Sheet
       bodyRef={bodyRef}
@@ -67,82 +68,102 @@ export function ToolbarPanel({
       onClose={onClose}
       footer={
         <div className="toolbar-panel-footer">
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
             关闭
           </Button>
           <span className="grow" />
           {live && (
-            <Button variant="secondary" onClick={() => onPanel('end')} disabled={busy}>
+            <Button variant="outline" onClick={() => onPanel('end')} disabled={busy}>
               下课
             </Button>
           )}
-          <Button variant="secondary" onClick={() => onPanel('quit')} disabled={busy}>
+          <Button variant="destructive" onClick={() => onPanel('quit')} disabled={busy}>
             退出应用
           </Button>
         </div>
       }
     >
-      <ThemeControl />
-      <Field>
-        <FieldLabel id="toolbar-orientation-label">方向调整</FieldLabel>
-        <ToggleGroup
-          type="single"
-          value={view.window?.toolbar.orientation ?? 'horizontal'}
-          onValueChange={(orientation) => {
-            if (orientation === 'horizontal' || orientation === 'vertical')
-              onCommand({ c: 'window.toolbar.orientation', orientation });
-          }}
-          aria-labelledby="toolbar-orientation-label"
-          variant="outline"
-          disabled={busy}
-        >
-          <ToggleGroupItem value="horizontal">横向</ToggleGroupItem>
-          <ToggleGroupItem value="vertical">竖向</ToggleGroupItem>
-        </ToggleGroup>
-      </Field>
-      <div className="toolbar-panel-tools">
-        <Button variant="secondary" onClick={() => onCommand({ c: 'window.arrange' })} disabled={busy}>
-          画布与练习并排
-        </Button>
-        {live && view.lesson.projecting && (
-          <Button variant="secondary" onClick={() => onCommand({ c: 'scene.clear' })} disabled={busy}>
-            停止投屏
-          </Button>
-        )}
-      </div>
-      <div className="toolbar-panel-placement" role="group" aria-label="控制条位置">
-        {(
-          [
-            { anchor: 'left', label: '靠左' },
-            { anchor: 'center', label: '居中' },
-            { anchor: 'right', label: '靠右' },
-          ] as const
-        ).map(({ anchor, label }) => (
-          <Button
-            key={anchor}
-            variant="secondary"
-            onClick={() => onCommand({ c: 'window.anchor', anchor })}
-            disabled={busy}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-      {(view.window?.displays.length ?? 0) > 1 && (
-        <div className="window-options" role="group" aria-label="控制条显示器">
-          {view.window!.displays.map((display) => (
-            <Button
-              key={display.id}
-              variant="secondary"
-              aria-pressed={display.current}
-              onClick={() => onCommand({ c: 'window.move', displayId: display.id })}
+      <div className="flex flex-col gap-3">
+        <div className="divide-y divide-line/70 overflow-hidden rounded-xl border border-line/80 bg-paper/70">
+          <ThemeControl inline />
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span id="toolbar-orientation-label" className="text-sm font-medium text-ink">
+              控制条方向
+            </span>
+            <ToggleGroup
+              type="single"
+              value={view.window?.toolbar.orientation ?? 'horizontal'}
+              onValueChange={(orientation) => {
+                if (orientation === 'horizontal' || orientation === 'vertical')
+                  onCommand({ c: 'window.toolbar.orientation', orientation });
+              }}
+              aria-labelledby="toolbar-orientation-label"
+              variant="outline"
               disabled={busy}
             >
-              {display.label}
-            </Button>
-          ))}
+              <ToggleGroupItem value="horizontal">横向</ToggleGroupItem>
+              <ToggleGroupItem value="vertical">竖向</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="text-sm font-medium text-ink">停靠位置</span>
+            <div className="flex items-center gap-1.5" role="group" aria-label="控制条位置">
+              {(
+                [
+                  { anchor: 'left', label: '靠左' },
+                  { anchor: 'center', label: '居中' },
+                  { anchor: 'right', label: '靠右' },
+                ] as const
+              ).map(({ anchor, label }) => (
+                <Button
+                  key={anchor}
+                  variant="outline"
+                  onClick={() => onCommand({ c: 'window.anchor', anchor })}
+                  disabled={busy}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
         </div>
-      )}
+
+        <div className="flex flex-col gap-2">
+          <span className="px-1 text-xs font-medium text-muted-foreground">快捷操作</span>
+          <div className="toolbar-panel-tools">
+            <Button variant="outline" size="lg" onClick={() => onCommand({ c: 'window.arrange' })} disabled={busy}>
+              <IconWindowApp className="size-4" />
+              画布与练习并排
+            </Button>
+            {live && view.lesson.projecting && (
+              <Button variant="destructive" size="lg" onClick={() => onCommand({ c: 'scene.clear' })} disabled={busy}>
+                <IconStop className="size-4" />
+                停止投屏
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {displays.length > 1 && (
+          <div className="flex flex-col gap-2">
+            <span className="px-1 text-xs font-medium text-muted-foreground">切换显示器</span>
+            <div className="window-options" role="group" aria-label="控制条显示器">
+              {displays.map((display) => (
+                <Button
+                  key={display.id}
+                  variant={display.current ? 'default' : 'outline'}
+                  aria-pressed={display.current}
+                  onClick={() => onCommand({ c: 'window.move', displayId: display.id })}
+                  disabled={busy}
+                  className="truncate"
+                >
+                  {display.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </Sheet>
   );
 }

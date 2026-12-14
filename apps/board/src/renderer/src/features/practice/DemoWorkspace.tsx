@@ -726,32 +726,31 @@ export default function DemoWorkspace({
 
           {page === 'list' && (
             <Header
-              title={pageTitle.list}
               showBack={false}
               onTool={onTool}
-              actions={
-                <div className="flex items-center gap-1.5">
-                  {surface === 'interactive' && demoQuickActions}
-                  {exitPill}
-                </div>
-              }
-              center={
-                <div className="flex items-center gap-3">
+              left={
+                <div className="flex items-center gap-2">
                   <FilterSelect
                     label="科目"
                     value={subject}
                     onChange={setSubject}
-                    options={subjects.map((x) => ({ value: x, label: x }))}
+                    options={subjects.map((x) => ({ value: x, label: x === '全部' ? '全部科目' : x }))}
                   />
                   <FilterSelect
                     label="状态"
                     value={statusFilter}
                     onChange={setStatusFilter}
                     options={[
-                      { value: 'all', label: '全部' },
+                      { value: 'all', label: '全部状态' },
                       ...Object.entries(statusMeta).map(([value, m]) => ({ value, label: m.label })),
                     ]}
                   />
+                </div>
+              }
+              center={
+                <div className="flex items-center gap-2">
+                  {surface === 'interactive' && demoQuickActions}
+                  {exitPill}
                 </div>
               }
             />

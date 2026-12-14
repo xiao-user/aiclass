@@ -98,6 +98,7 @@
     linear-gradient(to bottom, rgb(255 255 255 / 0.35) 1px, transparent 1px);
   --radius: calc(var(--spacing) * 2.5);
   --radius-full: 9999px;
+  --control-radius: var(--radius-full);
 }
 
 .dark {
@@ -218,6 +219,7 @@
   --radius-2xl: calc(var(--radius) + var(--spacing) * 2);
   --radius-3xl: calc(var(--radius) + var(--spacing) * 4);
   --radius-4xl: calc(var(--radius) + var(--spacing) * 6);
+  --radius-control: var(--control-radius);
   --shadow-card:
     0 1px 2px color-mix(in srgb, var(--elevation-color) 4%, transparent),
     0 8px 24px -12px color-mix(in srgb, var(--elevation-color) 8%, transparent);

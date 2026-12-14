@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { RawButton, RawSelect } from '@/components/ui/primitives';
-import { IconChevronDown, IconSparkles } from '@/design/icons';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { IconSparkles } from '@/design/icons';
 
 export function DistributionBar({
   parts,
@@ -94,6 +95,8 @@ export function AiChip({
   );
 }
 
+const EMPTY_SELECT_VALUE = '__empty__';
+
 export function ActionButton({
   children,
   icon,
@@ -107,23 +110,13 @@ export function ActionButton({
   variant: 'accent' | 'ink' | 'outline' | 'ghost' | 'danger';
   disabled?: boolean;
 }) {
-  const styles = {
-    accent: 'bg-primary text-primary-foreground shadow-accent hover:brightness-110',
-    ink: 'bg-ink text-surface hover:opacity-90',
-    outline: 'border border-line bg-surface text-ink-2 hover:border-faint hover:text-ink',
-    ghost: 'text-ink-2 hover:bg-line-2 hover:text-ink',
-    danger: 'text-wrong hover:bg-wrong-soft',
-  };
+  const mapped =
+    variant === 'accent' ? 'default' : variant === 'ink' ? 'secondary' : variant === 'danger' ? 'destructive' : variant;
   return (
-    <RawButton
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`flex items-center gap-1.5 rounded-full py-2 pr-5 pl-4 text-sm font-medium whitespace-nowrap transition disabled:pointer-events-none disabled:opacity-40 ${styles[variant]}`}
-    >
+    <Button type="button" size="lg" variant={mapped} onClick={onClick} disabled={disabled}>
       {icon}
       {children}
-    </RawButton>
+    </Button>
   );
 }
 
@@ -138,25 +131,20 @@ export function FilterSelect({
   options: { value: string; label: string }[];
   onChange: (v: string) => void;
 }) {
+  const safeValue = value === '' ? EMPTY_SELECT_VALUE : value;
   return (
-    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-      <span className="hidden sm:inline">{label}</span>
-      <span className="relative">
-        <RawSelect
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          aria-label={label}
-          className="appearance-none rounded-full border border-line bg-surface py-1.5 pr-9 pl-4 text-sm font-medium text-ink shadow-xs transition outline-none hover:border-faint focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </RawSelect>
-        <IconChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
-      </span>
-    </label>
+    <Select value={safeValue} onValueChange={(next) => onChange(next === EMPTY_SELECT_VALUE ? '' : next)}>
+      <SelectTrigger size="lg" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value || EMPTY_SELECT_VALUE} value={o.value === '' ? EMPTY_SELECT_VALUE : o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 

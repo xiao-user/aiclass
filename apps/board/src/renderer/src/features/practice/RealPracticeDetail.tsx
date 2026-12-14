@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ItemDraftInput } from '../../../../shared/commands';
 import type { PreparedSet } from '../../../../shared/prepared';
+import { Button } from '@/components/ui/button';
 import { RawButton } from '@/components/ui/primitives';
 import { IconCheckmark1, IconClose, IconFileText, IconPlay, IconTrash } from '@/design/icons';
 import { LocalImage } from '@/design/LocalImage';
@@ -124,15 +125,17 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
               </RawButton>
 
               <div className="flex w-full items-center justify-end gap-2.5 md:w-auto">
-                <RawButton
+                <Button
                   type="button"
+                  variant="outline"
+                  size="icon-lg"
                   aria-label="删除此题"
                   title="删除此题"
                   onClick={() => onRemoveDraft(draft.problemId)}
-                  className="grid size-10 place-items-center rounded-full border border-line text-ink-2 transition hover:border-wrong/40 hover:bg-wrong-soft hover:text-wrong"
+                  className="hover:border-wrong/40 hover:bg-wrong-soft hover:text-wrong"
                 >
                   <IconTrash className="size-4" />
-                </RawButton>
+                </Button>
                 <ActionButton
                   variant="accent"
                   disabled={hasLive}
@@ -157,27 +160,24 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <RawButton
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-lg"
                 onClick={() => setPicked([])}
                 aria-label="取消选择"
-                className="grid size-10 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"
+                className="text-white/70 hover:bg-white/10 hover:text-white"
               >
                 <IconClose className="size-4" />
-              </RawButton>
-              <RawButton
-                type="button"
-                disabled={hasLive}
-                onClick={() => onStart(selected)}
-                className="flex items-center gap-1.5 rounded-full bg-primary py-2.5 pr-5 pl-4 text-sm font-semibold text-primary-foreground shadow-accent transition hover:brightness-110 disabled:opacity-40"
-              >
+              </Button>
+              <Button type="button" size="lg" disabled={hasLive} onClick={() => onStart(selected)}>
                 <IconPlay className="size-3.5 fill-current" />
                 {selected.length === total
                   ? '整份开始'
                   : selected.length === 1
                     ? '开始作答'
                     : `一起作答 ${selected.length} 题`}
-              </RawButton>
+              </Button>
             </div>
           </div>
         </div>
@@ -188,14 +188,9 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
 
 function Pill({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
-    <RawButton
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="rounded-full bg-surface px-4 py-2 text-sm font-medium text-ink-2 ring-1 ring-line transition ring-inset hover:text-ink hover:ring-faint disabled:opacity-40"
-    >
+    <Button type="button" variant="outline" size="lg" onClick={onClick} disabled={disabled}>
       {children}
-    </RawButton>
+    </Button>
   );
 }
 

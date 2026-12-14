@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ExerciseStatistics } from '../../../../shared/exercise-statistics';
 import type { PracticeModule, PreparedFolderSummary } from '../../../../shared/prepared';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RawButton } from '@/components/ui/primitives';
 import {
   IconBarChart,
@@ -115,14 +117,10 @@ export default function RealPracticeList({
         <div className="grid place-items-center rounded-[28px] border border-dashed border-line bg-surface/60 py-20 text-center">
           <IconFileText className="size-8 text-faint" />
           <p className="mt-3 text-sm text-muted-foreground">暂无{module === 'quiz' ? '随堂测练' : '互动答题'}</p>
-          <RawButton
-            type="button"
-            onClick={handlers.onCreate}
-            className="mt-5 flex items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground shadow-accent transition hover:brightness-110"
-          >
+          <Button type="button" size="lg" onClick={handlers.onCreate} className="mt-5">
             <IconPlusMedium className="size-4" />
             创建练习
-          </RawButton>
+          </Button>
         </div>
       )}
     </div>
@@ -151,14 +149,6 @@ function RealPracticeCard({
   const interactive = module === 'interactive';
   const hasData = run !== undefined;
   const [menu, setMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: PointerEvent) => !menuRef.current?.contains(e.target as Node) && setMenu(false);
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [menu]);
 
   const item = (fn: () => void) => () => {
     setMenu(false);
@@ -258,39 +248,29 @@ function RealPracticeCard({
             开始练习
           </ActionButton>
         )}
-        <div ref={menuRef} className="relative">
-          <RawButton
-            type="button"
-            aria-label="更多操作"
-            aria-haspopup="menu"
-            aria-expanded={menu}
-            onClick={() => setMenu((v) => !v)}
-            className="grid size-10 place-items-center rounded-full text-ink-2 transition hover:bg-line-2"
-          >
-            <IconMoreHorizontal className="size-5" />
-          </RawButton>
-          {menu && (
-            <div
-              role="menu"
-              className="animate-rise absolute top-full right-0 mt-2 w-48 rounded-2xl border border-line bg-surface p-1.5 shadow-pop"
+        <Popover open={menu} onOpenChange={setMenu}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-lg" aria-label="更多操作">
+              <IconMoreHorizontal className="size-5" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-44 gap-0.5 p-1">
+            <MenuItem icon={<IconEye className="size-4" />} onClick={item(() => onPreview(folder))}>
+              预览题目
+            </MenuItem>
+            <MenuItem icon={<IconPencilLine className="size-4" />} onClick={item(() => onRename(folder))}>
+              重命名
+            </MenuItem>
+            <MenuItem
+              icon={<IconTrash className="size-4" />}
+              danger
+              disabled={isLive}
+              onClick={item(() => onDelete(folder))}
             >
-              <MenuItem icon={<IconEye className="size-4" />} onClick={item(() => onPreview(folder))}>
-                预览题目
-              </MenuItem>
-              <MenuItem icon={<IconPencilLine className="size-4" />} onClick={item(() => onRename(folder))}>
-                重命名
-              </MenuItem>
-              <MenuItem
-                icon={<IconTrash className="size-4" />}
-                danger
-                disabled={isLive}
-                onClick={item(() => onDelete(folder))}
-              >
-                删除练习
-              </MenuItem>
-            </div>
-          )}
-        </div>
+              删除练习
+            </MenuItem>
+          </PopoverContent>
+        </Popover>
       </div>
     </article>
   );
@@ -310,17 +290,16 @@ function MenuItem({
   disabled?: boolean;
 }) {
   return (
-    <RawButton
+    <Button
       role="menuitem"
       type="button"
+      variant={danger ? 'destructive' : 'ghost'}
       disabled={disabled}
       onClick={onClick}
-      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm transition disabled:pointer-events-none disabled:opacity-40 ${
-        danger ? 'text-wrong hover:bg-wrong-soft' : 'text-ink-2 hover:bg-line-2'
-      }`}
+      className="w-full justify-start"
     >
       {icon}
       {children}
-    </RawButton>
+    </Button>
   );
 }

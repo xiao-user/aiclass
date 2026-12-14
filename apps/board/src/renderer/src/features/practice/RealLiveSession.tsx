@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemView, LessonView } from '../../../../shared/board-view';
-import { RawButton } from '@/components/ui/primitives';
+import { Button } from '@/components/ui/button';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { IconCheckmark1, IconClock, IconEye, IconEyeOff, IconFlag } from '@/design/icons';
 import { LocalImage } from '@/design/LocalImage';
 import { MathText } from '@/design/MathText';
@@ -186,25 +187,21 @@ export default function RealLiveSession({ lesson, openItems, onEnd, onTool }: Pr
               <h2 id="roster-title" className="font-serif text-xl font-semibold">
                 学生作答状态
               </h2>
-              <div
-                role="radiogroup"
+              <ToggleGroup
+                type="single"
+                variant="outline"
                 aria-label="筛选"
-                className="flex rounded-full bg-surface p-1 ring-1 ring-line ring-inset"
+                value={filter}
+                onValueChange={(next) => {
+                  if (next === 'all' || next === 'done' || next === 'todo') setFilter(next);
+                }}
               >
                 {filters.map((f) => (
-                  <RawButton
-                    key={f.key}
-                    role="radio"
-                    aria-checked={filter === f.key}
-                    onClick={() => setFilter(f.key)}
-                    className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                      filter === f.key ? 'bg-hero text-hero-fg' : 'text-muted-foreground hover:text-ink'
-                    }`}
-                  >
+                  <ToggleGroupItem key={f.key} value={f.key}>
                     {f.label} <span className="tabular-nums opacity-70">{f.n}</span>
-                  </RawButton>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
             </div>
 
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))] gap-3">
@@ -253,27 +250,28 @@ export default function RealLiveSession({ lesson, openItems, onEnd, onTool }: Pr
         title="课堂作答"
         onTool={onTool}
         center={
-          <RawButton
+          <Button
             type="button"
+            size="lg"
+            variant="outline"
             onClick={() => setShowQuestions((v) => !v)}
             aria-pressed={showQuestions}
-            className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink-2 transition hover:border-faint hover:text-ink"
           >
             {showQuestions ? <IconEyeOff className="size-4" /> : <IconEye className="size-4" />}
             {showQuestions ? '隐藏题目' : '显示题目'}
-          </RawButton>
+          </Button>
         }
         actions={
-          <RawButton
+          <Button
             type="button"
+            size="lg"
+            variant={confirming ? 'destructive' : 'default'}
             onClick={end}
-            className={`mr-2 flex items-center gap-2 rounded-full py-2 pr-5 pl-4 text-sm font-medium text-white transition ${
-              confirming ? 'bg-wrong hover:brightness-110' : 'bg-primary shadow-accent hover:brightness-110'
-            }`}
+            className="mr-2"
           >
             <IconFlag className="size-4" />
             {confirming ? `仍有 ${todoCount} 人未提交，确认结束` : '结束答题'}
-          </RawButton>
+          </Button>
         }
       />
     </div>

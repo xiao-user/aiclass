@@ -1,6 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { RawSelect } from '@/components/ui/primitives';
-import { IconChevronDown } from '@/design/icons';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ItemKind } from '@aiclass/classroom-protocol';
 import { captureEditorAnchor, type CaptureSelection } from '../../../../shared/capture';
@@ -506,29 +505,30 @@ export function QuickCapture({
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-4 py-2.5">
             <span className="text-xs font-medium text-muted-foreground">保存位置</span>
-            <span className="relative min-w-0 flex-1">
-              <RawSelect
+            <div className="min-w-0 flex-1">
+              <Select
                 value={resolvedTargetId}
                 disabled={busy}
-                aria-label="保存位置"
-                onChange={(event) => {
-                  const nextId = event.target.value;
+                onValueChange={(nextId) => {
                   setTargetId(nextId);
                   if (nextId !== NEW_DAILY_TARGET) {
                     void run({ c: 'prepared.select', folderId: nextId });
                   }
                 }}
-                className="w-full appearance-none rounded-full border border-border bg-background py-1.5 pr-9 pl-3.5 text-sm font-medium text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {!existingDaily && <option value={NEW_DAILY_TARGET}>{dailyName}（新建）</option>}
-                {moduleFolders.map((folder) => (
-                  <option key={folder.id} value={folder.id}>
-                    {folder.name}（{folder.count} 题）
-                  </option>
-                ))}
-              </RawSelect>
-              <IconChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            </span>
+                <SelectTrigger aria-label="保存位置" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {!existingDaily && <SelectItem value={NEW_DAILY_TARGET}>{dailyName}（新建）</SelectItem>}
+                  {moduleFolders.map((folder) => (
+                    <SelectItem key={folder.id} value={folder.id}>
+                      {folder.name}（{folder.count} 题）
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <footer className="quick-capture-editor-footer">
             <Segmented
@@ -540,10 +540,30 @@ export function QuickCapture({
               ]}
               onChange={(next) => {
                 setMode(next);
-                if (next === 'batch' && batch.count < 2) setBatch(createBatchInput(Math.min(2, room)));
+                if (next === 'batch') {
+                  const kind = normalizeQuickKind(draft.kind);
+                  if (kind === 'choice' || kind === 'multi_choice' || kind === 'true_false' || kind === 'subjective') {
+                    setBatch(
+                      createBatchInput(Math.max(2, Math.min(batch.count, room)), {
+                        kind,
+                        optionCount: draft.optionCount,
+                        firstAnswer: {
+                          choice: draft.choice,
+                          multi: draft.multi,
+                          trueFalse: draft.trueFalse,
+                        },
+                      }),
+                    );
+                  } else if (batch.count < 2) {
+                    setBatch(createBatchInput(Math.min(2, room)));
+                  }
+                }
               }}
             />
             <div className="dialog-actions quick-capture-editor-actions">
+              <Button variant="secondary" onClick={finish} disabled={busy}>
+                取消
+              </Button>
               <Button variant="secondary" onClick={clearSelection} disabled={busy}>
                 重选
               </Button>

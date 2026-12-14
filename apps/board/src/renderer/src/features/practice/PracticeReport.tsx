@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardView, LessonReport } from '../../../../shared/board-view';
 import { board, run, toast } from '@/api';
-import { RawButton } from '@/components/ui/primitives';
+import { Button } from '@/components/ui/button';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { IconCheckmark1, IconClock, IconEye, IconFileText, IconPencilLine, IconTrash } from '@/design/icons';
 import DetailDialog from './DetailDialog';
+import GroupView from './GroupView';
 import Header, { type Mode } from './Header';
 import Overview from './Overview';
 import QuestionsView from './QuestionsView';
+import ScoreDialog, { type ScoreTarget } from './ScoreDialog';
 import StudentView from './StudentView';
 import { adaptExerciseReport, formatTimestamp, makeRealDetailBuckets } from './real-adapter';
 import { buildReportCsv, reportCsvFilename } from './report-export';
@@ -30,6 +33,8 @@ export function PracticeReport({
   const [exerciseId, setExerciseId] = useState<string>(initialExerciseId ?? '');
   const [mode, setMode] = useState<Mode>('question');
   const [detail, setDetail] = useState<number | null>(null);
+  const [scoreTarget, setScoreTarget] = useState<ScoreTarget | null>(null);
+  const [scores, setScores] = useState<Record<string, number>>({});
   const mainRef = useRef<HTMLElement>(null);
   const invoker = useRef<HTMLElement | null>(null);
 
@@ -149,40 +154,42 @@ export function PracticeReport({
                   renderActions={(q) => (
                     <div className="flex flex-wrap items-center gap-1.5">
                       {q.canReveal && (
-                        <RawButton
-                          type="button"
-                          onClick={() => void handleReveal(q)}
-                          className="flex items-center gap-1.5 rounded-full bg-correct-soft px-3.5 py-1.5 text-xs font-semibold text-correct transition hover:brightness-95"
-                        >
+                        <Button type="button" variant="secondary" onClick={() => void handleReveal(q)}>
                           <IconEye className="size-3.5" /> 公布答案
-                        </RawButton>
+                        </Button>
                       )}
                       {q.revealed && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-line-2 px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-line-2 px-2.5 py-1 text-xs font-medium text-muted-foreground">
                           <IconCheckmark1 className="size-3.5 text-correct" /> 已公布
                         </span>
                       )}
                       {q.canVoid && (
-                        <RawButton
-                          type="button"
-                          onClick={() => void handleVoid(q)}
-                          className="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-wrong transition hover:bg-wrong-soft"
-                        >
+                        <Button type="button" variant="destructive" onClick={() => void handleVoid(q)}>
                           <IconTrash className="size-3.5" /> 作废
-                        </RawButton>
+                        </Button>
                       )}
-                      <RawButton
-                        type="button"
-                        onClick={() => void handleToCanvas()}
-                        className="flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 transition hover:border-faint hover:text-ink"
-                      >
+                      <Button type="button" variant="outline" onClick={() => void handleToCanvas()}>
                         <IconPencilLine className="size-3.5" /> 去画布讲解
-                      </RawButton>
+                      </Button>
                     </div>
                   )}
                 />
               )}
-              {mode === 'student' && <StudentView students={adapted.students} questions={adapted.questions} />}
+              {mode === 'student' && (
+                <StudentView
+                  students={adapted.students}
+                  questions={adapted.questions}
+                  onScore={(name) => setScoreTarget({ type: 'student', name })}
+                  scores={scores}
+                />
+              )}
+              {mode === 'group' && (
+                <GroupView
+                  students={adapted.students}
+                  onScore={(name) => setScoreTarget({ type: 'group', name })}
+                  scores={scores}
+                />
+              )}
             </>
           ) : (
             <div className="grid place-items-center rounded-[28px] border border-dashed border-line bg-surface/60 py-24 text-center">
@@ -197,20 +204,16 @@ export function PracticeReport({
         <Header
           title={adapted?.title ?? '练习报告'}
           mode={mode}
-          modes={['question', 'student']}
+          modes={['question', 'group', 'student']}
           onMode={setMode}
           showBack={Boolean(onBack || onTool)}
           onTool={handleTool}
           actions={
             adapted && adapted.questions.length > 0 ? (
-              <RawButton
-                type="button"
-                onClick={handleExportCsv}
-                className="mr-1 flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink-2 transition hover:border-faint hover:text-ink"
-              >
+              <Button type="button" size="lg" variant="outline" onClick={handleExportCsv} className="mr-1">
                 <IconFileText className="size-4" />
                 导出成绩单
-              </RawButton>
+              </Button>
             ) : undefined
           }
         />
@@ -218,31 +221,28 @@ export function PracticeReport({
 
       {embedded && (
         <div className="flex items-center justify-center border-t border-line bg-paper/90 px-5 py-3 backdrop-blur-xl">
-          <div
-            role="tablist"
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="lg"
             aria-label="查看方式"
-            className="flex rounded-full bg-line-2 p-1 ring-1 ring-line ring-inset"
+            value={mode}
+            onValueChange={(next) => {
+              if (next === 'question' || next === 'group' || next === 'student') setMode(next);
+            }}
           >
             {(
               [
                 { m: 'question', label: '按题目查看' },
+                { m: 'group', label: '按小组查看' },
                 { m: 'student', label: '按学生查看' },
               ] as const
             ).map((t) => (
-              <RawButton
-                key={t.m}
-                type="button"
-                role="tab"
-                aria-selected={mode === t.m}
-                onClick={() => setMode(t.m)}
-                className={`rounded-full px-5 py-1.5 text-sm font-medium transition ${
-                  mode === t.m ? 'bg-surface text-ink shadow-sm' : 'text-muted-foreground hover:text-ink'
-                }`}
-              >
+              <ToggleGroupItem key={t.m} value={t.m}>
                 {t.label}
-              </RawButton>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         </div>
       )}
 
@@ -254,6 +254,17 @@ export function PracticeReport({
         onClose={() => {
           setDetail(null);
           if (invoker.current?.isConnected) invoker.current.focus();
+        }}
+      />
+      <ScoreDialog
+        target={scoreTarget}
+        current={scoreTarget ? (scores[scoreTarget.name] ?? 0) : 0}
+        onClose={() => setScoreTarget(null)}
+        onConfirm={(delta, reason) => {
+          if (!scoreTarget) return;
+          setScores((prev) => ({ ...prev, [scoreTarget.name]: (prev[scoreTarget.name] ?? 0) + delta }));
+          toast(`已为 ${scoreTarget.name} ${delta > 0 ? `+${delta}` : delta} 分${reason ? `（${reason}）` : ''}`);
+          setScoreTarget(null);
         }}
       />
     </div>

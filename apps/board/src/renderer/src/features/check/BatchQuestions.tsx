@@ -1,9 +1,10 @@
+import { useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
-import { IconMinusMedium, IconPlusMedium } from '@/design/icons';
-import type { ReactNode } from 'react';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { IconCheckmark1, IconMinusMedium, IconPlusMedium, IconTrash } from '@/design/icons';
 import type { ItemDraftInput } from '../../../../shared/commands';
-import { MultiSegmented, Segmented } from '../../design/components';
+import { Segmented } from '../../design/components';
 import { strings } from '../../strings';
 import { emptyDraft, toInput } from './ItemEditor';
 
@@ -26,12 +27,22 @@ const OPTION_KEYS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
 const TOUCH_KINDS: readonly TouchBatchKind[] = ['choice', 'multi_choice', 'true_false', 'subjective'];
 const EMPTY_ROW: BatchAnswerRow = { choice: null, multi: [], trueFalse: null };
 
-export function createBatchInput(count = 2): BatchInput {
+export function createBatchInput(
+  count = 2,
+  options?: {
+    readonly kind?: TouchBatchKind;
+    readonly optionCount?: number;
+    readonly firstAnswer?: Partial<BatchAnswerRow>;
+  },
+): BatchInput {
+  const rows: BatchAnswerRow[] = Array.from({ length: count }, (_, idx) =>
+    idx === 0 && options?.firstAnswer ? { ...EMPTY_ROW, ...options.firstAnswer } : EMPTY_ROW,
+  );
   return {
-    kind: 'choice',
+    kind: options?.kind ?? 'choice',
     count,
-    optionCount: 4,
-    answers: Array.from({ length: count }, () => EMPTY_ROW),
+    optionCount: options?.optionCount ?? 4,
+    answers: rows,
   };
 }
 
@@ -39,6 +50,22 @@ function resizeAnswers(answers: readonly BatchAnswerRow[], count: number): reado
   if (answers.length === count) return answers;
   if (answers.length > count) return answers.slice(0, count);
   return [...answers, ...Array.from({ length: count - answers.length }, () => EMPTY_ROW)];
+}
+
+function isRowComplete(kind: TouchBatchKind, row: BatchAnswerRow): boolean {
+  if (kind === 'subjective') return true;
+  if (kind === 'choice') return row.choice !== null;
+  if (kind === 'multi_choice') return row.multi.length > 0;
+  return row.trueFalse !== null;
+}
+
+function clampAnswersToOptionCount(answers: readonly BatchAnswerRow[], optionCount: number): readonly BatchAnswerRow[] {
+  const valid = new Set<string>(OPTION_KEYS.slice(0, optionCount));
+  return answers.map((row) => ({
+    ...row,
+    choice: row.choice !== null && valid.has(row.choice) ? row.choice : null,
+    multi: row.multi.filter((key) => valid.has(key)),
+  }));
 }
 
 export function buildBatchItems(
@@ -94,15 +121,25 @@ export function BatchFields({
   const count = Math.max(minCount, Math.min(value.count, maxCount));
   const rows = resizeAnswers(value.answers, count);
   const hasOptions = value.kind === 'choice' || value.kind === 'multi_choice';
-  const quickCounts = (minCount === 1 ? [1, 2, 3, 4, 5, 6] : [2, 3, 4, 5, 6]).filter((n) => n <= maxCount);
   const optionList = OPTION_KEYS.slice(0, value.optionCount).map((key) => ({
     value: key,
     label: key.toUpperCase(),
   }));
+  const completedCount = rows.filter((row) => isRowComplete(value.kind, row)).length;
+  const addBtnRef = useRef<HTMLButtonElement>(null);
 
-  const setCount = (nextCount: number) => {
+  const setCount = (nextCount: number, scrollIntoView = false) => {
     const clamped = Math.max(minCount, Math.min(maxCount, nextCount));
     onChange({ ...value, count: clamped, answers: resizeAnswers(rows, clamped) });
+    if (scrollIntoView) {
+      requestAnimationFrame(() => addBtnRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    }
+  };
+
+  const removeRow = (index: number) => {
+    if (count <= minCount) return;
+    const next = rows.filter((_, i) => i !== index);
+    onChange({ ...value, count: next.length, answers: next });
   };
 
   const updateRow = (index: number, patch: Partial<BatchAnswerRow>) => {
@@ -134,44 +171,6 @@ export function BatchFields({
       </div>
 
       <div className="item-editor-settings batch-editor-settings">
-        <FieldSet className="item-editor-option-count">
-          <FieldLegend variant="label">题数</FieldLegend>
-          <div className="batch-count-bar">
-            <Segmented
-              wrap
-              label="题数"
-              value={quickCounts.includes(count) ? String(count) : ''}
-              options={quickCounts.map((n) => ({ value: String(n), label: String(n) }))}
-              onChange={(n) => setCount(Number(n))}
-            />
-            <div className="batch-count-stepper" role="group" aria-label="微调题数">
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                aria-label="减少一题"
-                disabled={count <= minCount}
-                onClick={() => setCount(count - 1)}
-              >
-                <IconMinusMedium aria-hidden="true" />
-              </Button>
-              <span className="batch-count-value" aria-live="polite">
-                {count} 题
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                aria-label="增加一题"
-                disabled={count >= maxCount}
-                onClick={() => setCount(count + 1)}
-              >
-                <IconPlusMedium aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-        </FieldSet>
-
         {hasOptions && (
           <FieldSet className="item-editor-option-count">
             <FieldLegend variant="label">{strings.optionCount}</FieldLegend>
@@ -180,61 +179,168 @@ export function BatchFields({
               label={strings.optionCount}
               value={String(value.optionCount)}
               options={['2', '3', '4', '5', '6'].map((n) => ({ value: n, label: n }))}
-              onChange={(n) =>
+              onChange={(n) => {
+                const nextOptionCount = Number(n);
                 onChange({
                   ...value,
-                  optionCount: Number(n),
-                  answers: Array.from({ length: count }, () => EMPTY_ROW),
-                })
-              }
+                  optionCount: nextOptionCount,
+                  answers: clampAnswersToOptionCount(rows, nextOptionCount),
+                });
+              }}
             />
           </FieldSet>
         )}
 
         {value.kind === 'subjective' ? (
-          <div className="item-editor-settings-placeholder muted">
-            将添加 {count} 道主观题，无需预设答案，学生可直接作答
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/70 bg-paper/60 px-4 py-3">
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-ink">主观题数量</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">无需预设答案，学生可直接自由作答</div>
+            </div>
+            <div className="flex items-center gap-2" role="group" aria-label="主观题数量">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="减少一题"
+                disabled={count <= minCount}
+                onClick={() => setCount(count - 1)}
+              >
+                <IconMinusMedium className="size-4" aria-hidden="true" />
+              </Button>
+              <span className="min-w-12 text-center text-sm font-semibold text-ink tabular-nums">{count} 题</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="增加一题"
+                disabled={count >= maxCount}
+                onClick={() => setCount(count + 1)}
+              >
+                <IconPlusMedium className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
           </div>
         ) : (
           <FieldSet className="item-editor-answer">
-            <FieldLegend variant="label">{strings.answer}</FieldLegend>
-            <div className="batch-answer-rows" role="group" aria-label="逐题选择答案">
+            <div className="flex items-center justify-between gap-2">
+              <FieldLegend variant="label">{strings.answer}</FieldLegend>
+              <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                {completedCount === count
+                  ? `已设 ${count}/${count} 题`
+                  : `已设 ${completedCount}/${count} 题，还差 ${count - completedCount} 题`}
+              </span>
+            </div>
+            <div className="flex flex-col gap-2" role="group" aria-label="逐题选择答案">
               {rows.map((row, index) => {
-                const label = `第 ${startNumber + index} 题`;
+                const number = startNumber + index;
+                const label = `第 ${number} 题`;
+                const done = isRowComplete(value.kind, row);
                 return (
-                  <div key={index} className="batch-answer-row">
-                    <span className="batch-answer-index">{label}</span>
-                    {value.kind === 'choice' && (
-                      <Segmented
-                        wrap
-                        label={`${label}答案`}
-                        value={row.choice ?? ''}
-                        options={optionList}
-                        onChange={(choice) => updateRow(index, { choice })}
-                      />
-                    )}
-                    {value.kind === 'multi_choice' && (
-                      <MultiSegmented
-                        label={`${label}答案`}
-                        value={row.multi}
-                        options={optionList}
-                        onChange={(multi) => updateRow(index, { multi })}
-                      />
-                    )}
-                    {value.kind === 'true_false' && (
-                      <Segmented
-                        label={`${label}答案`}
-                        value={row.trueFalse === null ? '' : String(row.trueFalse)}
-                        options={[
-                          { value: 'true', label: strings.trueLabel },
-                          { value: 'false', label: strings.falseLabel },
-                        ]}
-                        onChange={(v) => updateRow(index, { trueFalse: v === 'true' })}
-                      />
-                    )}
+                  <div
+                    key={index}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors ${
+                      done ? 'border-line/70 bg-paper/60' : 'border-line bg-surface'
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex w-14 shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap tabular-nums ${
+                        done ? 'text-ink' : 'text-muted-foreground'
+                      }`}
+                    >
+                      {done && <IconCheckmark1 className="size-3.5 shrink-0 text-correct" aria-hidden="true" />}
+                      {label}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      {value.kind === 'choice' && (
+                        <ToggleGroup
+                          type="single"
+                          variant="outline"
+                          spacing={1}
+                          aria-label={`${label}答案`}
+                          value={row.choice ?? ''}
+                          onValueChange={(choice) => {
+                            if (choice) updateRow(index, { choice });
+                          }}
+                          className="batch-answer-options flex-nowrap"
+                        >
+                          {optionList.map((option) => (
+                            <ToggleGroupItem key={option.value} value={option.value} className="size-8 px-0">
+                              {option.label}
+                            </ToggleGroupItem>
+                          ))}
+                        </ToggleGroup>
+                      )}
+                      {value.kind === 'multi_choice' && (
+                        <ToggleGroup
+                          type="multiple"
+                          variant="outline"
+                          spacing={1}
+                          aria-label={`${label}答案`}
+                          value={[...row.multi]}
+                          onValueChange={(multi) => updateRow(index, { multi })}
+                          className="batch-answer-options flex-nowrap"
+                        >
+                          {optionList.map((option) => (
+                            <ToggleGroupItem key={option.value} value={option.value} className="size-8 px-0">
+                              {option.label}
+                            </ToggleGroupItem>
+                          ))}
+                        </ToggleGroup>
+                      )}
+                      {value.kind === 'true_false' && (
+                        <ToggleGroup
+                          type="single"
+                          variant="outline"
+                          spacing={1}
+                          aria-label={`${label}答案`}
+                          value={row.trueFalse === null ? '' : String(row.trueFalse)}
+                          onValueChange={(v) => {
+                            if (v) updateRow(index, { trueFalse: v === 'true' });
+                          }}
+                          className="batch-answer-options flex-nowrap"
+                        >
+                          <ToggleGroupItem value="true" className="h-8 px-3">
+                            {strings.trueLabel}
+                          </ToggleGroupItem>
+                          <ToggleGroupItem value="false" className="h-8 px-3">
+                            {strings.falseLabel}
+                          </ToggleGroupItem>
+                        </ToggleGroup>
+                      )}
+                    </div>
+                    <div className="flex w-8 shrink-0 justify-end">
+                      {count > minCount && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`删除${label}`}
+                          title={`删除${label}`}
+                          onClick={() => removeRow(index)}
+                          className="text-muted-foreground hover:bg-wrong-soft hover:text-wrong"
+                        >
+                          <IconTrash className="size-4" aria-hidden="true" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
+              {count < maxCount ? (
+                <Button
+                  ref={addBtnRef}
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCount(count + 1, true)}
+                  className="mt-0.5 w-full border-dashed"
+                >
+                  <IconPlusMedium className="size-4" aria-hidden="true" />
+                  添加一题
+                </Button>
+              ) : (
+                <div className="pt-1 text-center text-xs text-muted-foreground">单次最多添加 {maxCount} 题</div>
+              )}
             </div>
           </FieldSet>
         )}

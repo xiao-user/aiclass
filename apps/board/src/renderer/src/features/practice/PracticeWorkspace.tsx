@@ -12,7 +12,7 @@ import {
   type PreparedFolderSummary,
 } from '../../../../shared/prepared';
 import { board, captureScreen, run, toast, useBoardView } from '@/api';
-import { RawButton } from '@/components/ui/primitives';
+import { Button } from '@/components/ui/button';
 import {
   IconBeaker,
   IconBook,
@@ -107,14 +107,15 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
     return [...set];
   }, [moduleFolders]);
 
-  const dailyName = useMemo(() => defaultDailyPracticeName(surface, subjectFilter), [surface, subjectFilter]);
+  const activeSubject = subjectFilter === 'all' ? DEFAULT_PRACTICE_SUBJECT : subjectFilter;
+  const dailyName = useMemo(() => defaultDailyPracticeName(surface, activeSubject), [surface, activeSubject]);
   const existingDaily = useMemo(() => moduleFolders.find((f) => f.name === dailyName), [moduleFolders, dailyName]);
 
   const liveTitle = hasLive ? (openItems[0]?.exerciseTitle?.trim() ?? null) : null;
   const filteredFolders = useMemo(
     () =>
       moduleFolders.filter((f) => {
-        if ((f.subject ?? DEFAULT_PRACTICE_SUBJECT) !== subjectFilter) return false;
+        if (subjectFilter !== 'all' && (f.subject ?? DEFAULT_PRACTICE_SUBJECT) !== subjectFilter) return false;
         if (statusFilter === 'all') return true;
         const isLive = liveTitle !== null && liveTitle === f.name.trim();
         const hasData = matchingRunForFolder(f, exercises) !== undefined;
@@ -131,7 +132,11 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
     [allFolders, view.preparation?.activeId],
   );
   const effectivePage: Page =
-    page === 'detail' && activeSummary && folderModule(activeSummary) !== surface ? 'list' : page;
+    page === 'live' && !hasLive
+      ? 'list'
+      : page === 'detail' && activeSummary && folderModule(activeSummary) !== surface
+        ? 'list'
+        : page;
 
   if (demoMode && !hasLive) {
     return (
@@ -151,17 +156,17 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
         if (activeSummary?.id !== existingDaily.id) {
           await run({ c: 'prepared.select', folderId: existingDaily.id });
         }
-        await captureScreen(true, false, { subject: subjectFilter, preferDaily: false });
+        await captureScreen(true, false, { subject: activeSubject, preferDaily: false });
       } else {
-        await captureScreen(true, false, { subject: subjectFilter, preferDaily: true });
+        await captureScreen(true, false, { subject: activeSubject, preferDaily: true });
       }
       return;
     }
     if (!activeSummary || folderModule(activeSummary) !== surface) {
-      await captureScreen(true, false, { subject: subjectFilter, preferDaily: true });
+      await captureScreen(true, false, { subject: activeSubject, preferDaily: true });
       return;
     }
-    await captureScreen(true, false, { subject: activeSummary.subject ?? subjectFilter, preferDaily: false });
+    await captureScreen(true, false, { subject: activeSummary.subject ?? activeSubject, preferDaily: false });
   };
 
   const handleOpenPaper = (fromDetail = false) => {
@@ -257,7 +262,7 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
         c: 'prepared.create',
         name: paperNewName || dailyName,
         module: surface,
-        subject: subjectFilter,
+        subject: activeSubject,
       });
       if (!created) return;
     } else if (targetId !== activeSummary?.id) {
@@ -362,12 +367,12 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
     );
   }
 
-  if (page === 'report') {
+  if (page === 'report' || (page === 'live' && !hasLive && exercises.length > 0)) {
     return (
       <Suspense fallback={null}>
         <PracticeReport
           view={view}
-          initialExerciseId={reportExerciseId}
+          initialExerciseId={page === 'live' ? null : reportExerciseId}
           onBack={() => setPage('list')}
           onTool={handleTool}
         />
@@ -378,22 +383,14 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
   const quickActions =
     surface === 'interactive' ? (
       <div className="flex items-center gap-2">
-        <RawButton
-          type="button"
-          onClick={() => void handleOpenCapture()}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground shadow-accent transition hover:brightness-110"
-        >
+        <Button type="button" size="lg" onClick={() => void handleOpenCapture()}>
           <IconScreenCapture className="size-4" />
           截图加题
-        </RawButton>
-        <RawButton
-          type="button"
-          onClick={() => handleOpenPaper(effectivePage === 'detail')}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink-2 transition hover:border-faint hover:bg-line-2/50 hover:text-ink"
-        >
+        </Button>
+        <Button type="button" size="lg" variant="outline" onClick={() => handleOpenPaper(effectivePage === 'detail')}>
           <IconFileText className="size-4" />
           无题练习
-        </RawButton>
+        </Button>
         <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
       </div>
     ) : null;
@@ -448,38 +445,16 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
 
       {page === 'list' && (
         <Header
-          title="练习列表"
           showBack={false}
           onTool={handleTool}
-          actions={
+          left={
             <div className="flex items-center gap-2">
-              {quickActions}
-              <RawButton
-                type="button"
-                onClick={() => setCreateOpen(true)}
-                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-hero px-4 text-sm font-semibold whitespace-nowrap text-hero-fg shadow-card transition hover:opacity-90"
-              >
-                <IconPlusMedium className="size-4" />
-                创建练习
-              </RawButton>
-              <RawButton
-                type="button"
-                onClick={() => setDemoMode(true)}
-                className="mr-1 flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-faint/70 px-3 text-xs font-medium whitespace-nowrap text-muted-foreground transition hover:border-ink-2 hover:text-ink"
-              >
-                <IconBeaker className="size-3.5" />
-                <span className="hidden sm:inline">演示数据</span>
-              </RawButton>
-            </div>
-          }
-          center={
-            <div className="flex items-center gap-3">
               {subjects.length > 1 && (
                 <FilterSelect
                   label="科目"
                   value={subjectFilter}
                   onChange={setSubjectFilter}
-                  options={subjects.map((x) => ({ value: x, label: x }))}
+                  options={[{ value: 'all', label: '全部科目' }, ...subjects.map((x) => ({ value: x, label: x }))]}
                 />
               )}
               <FilterSelect
@@ -487,12 +462,25 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
                 value={statusFilter}
                 onChange={(v) => setStatusFilter(v as typeof statusFilter)}
                 options={[
-                  { value: 'all', label: '全部' },
+                  { value: 'all', label: '全部状态' },
                   { value: 'live', label: '作答中' },
                   { value: 'answered', label: '已答' },
                   { value: 'unanswered', label: '未答' },
                 ]}
               />
+            </div>
+          }
+          center={
+            <div className="flex items-center gap-2">
+              {quickActions}
+              <Button type="button" size="lg" variant="default" onClick={() => setCreateOpen(true)}>
+                <IconPlusMedium className="size-4" />
+                创建练习
+              </Button>
+              <Button type="button" size="lg" variant="outline" onClick={() => setDemoMode(true)}>
+                <IconBeaker className="size-3.5" />
+                <span className="hidden sm:inline">演示数据</span>
+              </Button>
             </div>
           }
         />
@@ -504,59 +492,35 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
           onTool={handleTool}
           center={
             <div className="flex items-center gap-2">
-              <RawButton
-                type="button"
-                onClick={() => void handleOpenCapture()}
-                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink-2 transition hover:border-faint hover:text-ink"
-              >
+              <Button type="button" size="lg" variant="outline" onClick={() => void handleOpenCapture()}>
                 <IconScreenCapture className="size-4" />
                 截图加题
-              </RawButton>
-              <RawButton
-                type="button"
-                onClick={() => setBankOpen(true)}
-                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink-2 transition hover:border-faint hover:text-ink"
-              >
+              </Button>
+              <Button type="button" size="lg" variant="outline" onClick={() => setBankOpen(true)}>
                 <IconBook className="size-4" />
                 从题库添加
-              </RawButton>
-              <RawButton
-                type="button"
-                onClick={() => handleOpenPaper(true)}
-                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink-2 transition hover:border-faint hover:text-ink"
-              >
+              </Button>
+              <Button type="button" size="lg" variant="outline" onClick={() => handleOpenPaper(true)}>
                 <IconFileText className="size-4" />
                 无题练习
-              </RawButton>
-              <RawButton
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink-2 transition hover:border-faint hover:text-ink"
-              >
+              </Button>
+              <Button type="button" size="lg" variant="outline" onClick={() => setSettingsOpen(true)}>
                 <IconSettingsSliderHor className="size-4" />
                 练习设置
-              </RawButton>
+              </Button>
             </div>
           }
           actions={
             hasLive ? (
-              <RawButton
-                type="button"
-                onClick={() => setPage('live')}
-                className="mr-1 flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold whitespace-nowrap text-primary-foreground shadow-accent transition hover:brightness-110"
-              >
+              <Button type="button" size="lg" onClick={() => setPage('live')} className="mr-1">
                 <IconPlay className="size-3.5 fill-current" />
                 返回作答
-              </RawButton>
+              </Button>
             ) : activeFolder.drafts.length > 0 ? (
-              <RawButton
-                type="button"
-                onClick={() => void handleStartDetail()}
-                className="mr-1 flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold whitespace-nowrap text-primary-foreground shadow-accent transition hover:brightness-110"
-              >
+              <Button type="button" size="lg" onClick={() => void handleStartDetail()} className="mr-1">
                 <IconPlay className="size-3.5 fill-current" />
                 整份开始练习
-              </RawButton>
+              </Button>
             ) : undefined
           }
         />
@@ -565,7 +529,7 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
       <CreatePracticeDialog
         open={createOpen}
         defaultModule={surface}
-        defaultSubject={subjectFilter}
+        defaultSubject={activeSubject}
         onClose={() => setCreateOpen(false)}
         onCreate={handleCreate}
       />

@@ -64,6 +64,10 @@
   background: var(--card);
 }
 
+.batch-editor-settings {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .item-editor-option-count,
 .item-editor-answer,
 .item-editor-knowledge {
@@ -78,6 +82,10 @@
 
 .item-editor [data-slot='toggle-group'] {
   flex-wrap: wrap;
+}
+
+.item-editor .batch-answer-options[data-slot='toggle-group'] {
+  flex-wrap: nowrap;
 }
 
 .item-editor.is-compact .item-editor-settings {

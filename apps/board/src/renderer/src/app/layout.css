@@ -395,9 +395,14 @@ button,
   margin: 0 calc(-1 * var(--window-inset)) calc(-1 * var(--window-inset));
   padding: 0 var(--window-inset) var(--window-inset);
 }
-.window-footer :is(button, a[href], input, select, textarea, [role='button'], [role='tab']),
+.window-footer-flush {
+  margin: 0;
+  padding: 0;
+}
+.window-footer :is(button, a[href], input, select, textarea, [role='button'], [role='tab'], [role='combobox']),
 body:has([data-slot='dialog-overlay'][data-state='open']) .window-footer:not(.full-sheet *),
-body:has([data-slot='popover-content'][data-state='open']) .window-footer {
+body:has([data-slot='popover-content'][data-state='open']) .window-footer,
+body:has([data-slot='select-content'][data-state='open']) .window-footer {
   -webkit-app-region: no-drag;
 }
 .window-drag {
@@ -432,12 +437,15 @@ body:has([data-slot='popover-content'][data-state='open']) .window-footer {
 }
 
 .toolbar-shell {
+  --secondary: var(--paper);
   -webkit-app-region: drag;
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: var(--background);
-  border-radius: calc(var(--radius-lg) + var(--gap));
+  background: var(--surface);
+}
+.dark .toolbar-shell {
+  --secondary: color-mix(in srgb, var(--line-2) 55%, var(--surface));
 }
 .toolbar {
   width: 100%;
@@ -466,7 +474,7 @@ body:has([data-slot='popover-content'][data-state='open']) .window-footer {
   width: calc(var(--mm) * 5);
   height: calc(var(--mm) * 28);
   border-radius: var(--radius-full);
-  background: var(--muted);
+  background: color-mix(in srgb, var(--muted) 62%, var(--faint));
 }
 .toolbar-tools {
   display: grid;
@@ -492,6 +500,7 @@ body:has([data-slot='popover-content'][data-state='open']) .window-footer {
   flex-direction: column;
   gap: calc(var(--spacing) * 0.25);
   padding: calc(var(--spacing) * 0.75);
+  border-radius: var(--radius-lg);
 }
 .toolbar-tool[data-open='true']::after {
   content: '';
