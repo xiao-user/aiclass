@@ -135,7 +135,9 @@ export class RealtimeClassroomClient {
   ): Promise<
     { readonly status: 'pending' | 'expired' } | { readonly status: 'approved'; readonly session: V2AuthSession }
   > {
-    const res = await fetch(`${this.origin}/v2/auth/device-poll?deviceCode=${encodeURIComponent(deviceCode)}`);
+    const res = await fetch(`${this.origin}/v2/auth/device-poll?deviceCode=${encodeURIComponent(deviceCode)}`, {
+      signal: AbortSignal.timeout(12_000),
+    });
     if (res.status === 404) return { status: 'expired' };
     const data = (await res.json()) as Record<string, unknown>;
     if (data['status'] === 'approved') {
@@ -204,6 +206,7 @@ export class RealtimeClassroomClient {
         ...(presigned.mode === 'local' ? { authorization: `Bearer ${token}` } : {}),
       },
       body: Buffer.from(bytes),
+      signal: AbortSignal.timeout(25_000),
     });
     if (!put.ok) throw new Error(`media_upload_failed:${put.status}`);
     return presigned.readUrl;
@@ -368,6 +371,7 @@ export class RealtimeClassroomClient {
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(15_000),
     });
     const data = (await res.json()) as Record<string, unknown>;
     if (!res.ok) {

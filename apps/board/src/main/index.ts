@@ -63,13 +63,13 @@ if (app.requestSingleInstanceLock()) {
       return;
     }
     event.preventDefault();
-    closing ??= controller
-      .close()
-      .catch((error: unknown) => console.error('[board shutdown]', error))
-      .finally(() => {
-        readyToQuit = true;
-        app.quit();
-      });
+    closing ??= Promise.race([
+      controller.close().catch((error: unknown) => console.error('[board shutdown]', error)),
+      new Promise<void>((resolve) => setTimeout(resolve, 3_000)),
+    ]).finally(() => {
+      readyToQuit = true;
+      app.quit();
+    });
   });
   void app
     .whenReady()
@@ -171,19 +171,14 @@ async function start(): Promise<void> {
   controller.register(ipcMain, allowedOrigins);
   windows.start();
   if (!headless) {
-    const scheduleWarm = (
-      delayMs: number,
-      kinds: readonly ('capture' | 'quiz' | 'interactive' | 'toolbar-panel' | 'timer' | 'canvas')[],
-    ) => {
+    const scheduleWarm = (delayMs: number, kinds: readonly ('capture' | 'toolbar-panel')[]) => {
       const handle = setTimeout(() => {
         for (const kind of kinds) windows?.warm(kind);
       }, delayMs);
       handle.unref();
     };
-    scheduleWarm(150, ['capture']);
-    scheduleWarm(450, ['quiz', 'interactive']);
-    scheduleWarm(900, ['toolbar-panel', 'timer']);
-    scheduleWarm(1600, ['canvas']);
+    scheduleWarm(400, ['capture']);
+    scheduleWarm(1200, ['toolbar-panel']);
   }
 }
 

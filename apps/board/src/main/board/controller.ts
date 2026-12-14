@@ -261,7 +261,7 @@ export class BoardController {
         return `data:${mime};base64,${bytes.toString('base64')}`;
       }
       if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
         const mime = res.headers.get('Content-Type') ?? 'image/png';
         const bytes = Buffer.from(await res.arrayBuffer());
         if (!res.ok || bytes.length > 32 * 1024 * 1024) throw new Error('图片无法读取');
