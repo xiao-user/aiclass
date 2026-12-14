@@ -178,17 +178,18 @@ export class BoardWindows {
   };
   private show(entry: ToolWindow): void {
     if (this.setup.headless || !entry.ready || !entry.visible || this.capturePreparing) return;
-    if (
-      entry.kind === 'toolbar-panel' &&
-      (this.toolbarPanelSize?.panel !== this.toolbarPanel ||
-        this.toolbarPanelSize.width !== entry.window.getBounds().width)
-    )
-      return;
-    if (entry.kind === 'capture' && (this.setup.platform ?? process.platform) === 'win32')
-      entry.window.setContentProtection(true);
+    const win32 = (this.setup.platform ?? process.platform) === 'win32';
+    const widthMismatch =
+      this.toolbarPanelSize !== undefined &&
+      (win32
+        ? Math.abs(this.toolbarPanelSize.width - entry.window.getBounds().width) > 4
+        : this.toolbarPanelSize.width !== entry.window.getBounds().width);
+    if (entry.kind === 'toolbar-panel' && (this.toolbarPanelSize?.panel !== this.toolbarPanel || widthMismatch)) return;
+    if (entry.kind === 'capture' && win32) entry.window.setContentProtection(true);
     if (entry.window.isMinimized()) entry.window.restore();
     if (entry.kind === 'toolbar') entry.window.showInactive();
     else {
+      if (entry.kind === 'toolbar-panel' && win32) entry.window.setAlwaysOnTop?.(true, 'pop-up-menu');
       entry.window.show();
       entry.window.focus();
     }
@@ -251,7 +252,9 @@ export class BoardWindows {
             hasShadow: !capture,
             roundedCorners: !capture,
             autoHideMenuBar: true,
-            ...(popup && toolbarEntry !== undefined ? { parent: toolbarEntry.window } : {}),
+            ...(popup && (this.setup.platform ?? process.platform) === 'darwin' && toolbarEntry !== undefined
+              ? { parent: toolbarEntry.window }
+              : {}),
             ...(floating
               ? { alwaysOnTop: true, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false }
               : {}),
@@ -575,15 +578,18 @@ export class BoardWindows {
   }
   sizeToolbarPanel(panel: ToolbarPanelKind, width: number, height: number, senderId?: number): boolean {
     const popup = this.forSender(senderId);
+    const currentWidth = popup?.window.getBounds().width ?? -1;
+    const win32 = (this.setup.platform ?? process.platform) === 'win32';
+    const widthOk = win32 ? Math.abs(width - currentWidth) <= 4 : width === currentWidth;
     if (
       !this.toolbarPanelOpen ||
       popup?.kind !== 'toolbar-panel' ||
       !popup.visible ||
       panel !== this.toolbarPanel ||
-      width !== popup.window.getBounds().width
+      !widthOk
     )
       return false;
-    this.toolbarPanelSize = { panel, width, height };
+    this.toolbarPanelSize = { panel, width: currentWidth, height };
     this.positionToolbarPanel();
     if (!popup.window.isVisible()) this.show(popup);
     return true;

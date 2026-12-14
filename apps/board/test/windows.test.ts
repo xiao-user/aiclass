@@ -215,6 +215,18 @@ describe('独立工具窗口', () => {
     expect(windows.sizeToolbarPanel('more', width, 280, popup.webContents.id)).toBe(true);
     expect(popup.isVisible()).toBe(true);
   });
+  it('Windows 下更多弹窗不挂 parent 防止父窗唤醒白框，并容忍 DPI 1px 宽度偏差', () => {
+    const windows = setup('win32');
+    windows.start();
+    windows.expandToolbar(true);
+    const popup = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'toolbar-panel')!;
+    expect(native(popup).options.parent).toBeUndefined();
+    native(popup).handlers.get('ready-to-show')?.();
+    expect(popup.isVisible()).toBe(false);
+    const width = popup.getBounds().width;
+    expect(windows.sizeToolbarPanel('more', width - 1, 280, popup.webContents.id)).toBe(true);
+    expect(popup.isVisible()).toBe(true);
+  });
   it('Windows 选区窗显示前启用系统排除，每次恢复显示重新应用；普通工具不受影响', () => {
     const windows = setup('win32');
     const practice = windows.open('quiz');

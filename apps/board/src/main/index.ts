@@ -171,14 +171,10 @@ async function start(): Promise<void> {
   controller.register(ipcMain, allowedOrigins);
   windows.start();
   if (!headless) {
-    const scheduleWarm = (delayMs: number, kinds: readonly ('capture' | 'toolbar-panel')[]) => {
-      const handle = setTimeout(() => {
-        for (const kind of kinds) windows?.warm(kind);
-      }, delayMs);
-      handle.unref();
-    };
-    scheduleWarm(400, ['capture']);
-    scheduleWarm(1200, ['toolbar-panel']);
+    const handle = setTimeout(() => {
+      windows?.warm('capture');
+    }, 400);
+    handle.unref();
   }
 }
 
