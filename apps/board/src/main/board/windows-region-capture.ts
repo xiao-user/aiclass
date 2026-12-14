@@ -46,7 +46,10 @@ export async function captureWindowsFrame(
   });
   signal?.throwIfAborted();
   if (!io.excluded()) throw new Error('截图工具窗口状态已变化，请重新截屏');
-  const image = sources.find((source) => source.display_id === String(display.id))?.thumbnail;
+  const matched =
+    sources.find((source) => source.display_id === String(display.id)) ??
+    (sources.length === 1 && sources[0]?.display_id === '' ? sources[0] : undefined);
+  const image = matched?.thumbnail;
   if (!image || image.isEmpty()) throw new Error('无法读取来源显示器，请重新选择屏幕');
   const size = image.getSize();
   if (size.width < 8 || size.height < 8) throw new Error('无法读取来源显示器，请重新选择屏幕');
@@ -82,7 +85,10 @@ export async function captureWindowsRegion(
   });
   signal?.throwIfAborted();
   if (!io.excluded()) throw new Error('截图工具窗口状态已变化，请重新截屏');
-  const image = sources.find((source) => source.display_id === String(display.id))?.thumbnail;
+  const matched =
+    sources.find((source) => source.display_id === String(display.id)) ??
+    (sources.length === 1 && sources[0]?.display_id === '' ? sources[0] : undefined);
+  const image = matched?.thumbnail;
   if (!image || image.isEmpty()) throw new Error('无法读取来源显示器，请重新选择屏幕');
   const size = image.getSize();
   const rect = capturePixels(region, size.width, size.height);

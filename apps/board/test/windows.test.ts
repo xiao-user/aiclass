@@ -121,7 +121,7 @@ vi.mock('electron', () => ({
 import { BoardWindows } from '../src/main/board/windows';
 
 const setups: BoardWindows[] = [];
-function setup(platform?: NodeJS.Platform) {
+function setup(platform?: NodeJS.Platform, systemVersion?: string) {
   const windows = new BoardWindows({
     entry: 'app://board/index.html',
     preload: '/preload.js',
@@ -130,6 +130,7 @@ function setup(platform?: NodeJS.Platform) {
     background: '#111113',
     headless: false,
     ...(platform ? { platform } : {}),
+    ...(systemVersion ? { systemVersion } : {}),
   });
   setups.push(windows);
   return windows;
@@ -228,7 +229,7 @@ describe('独立工具窗口', () => {
     expect(popup.isVisible()).toBe(true);
   });
   it('Windows 选区窗显示前启用系统排除，每次恢复显示重新应用；普通工具不受影响', () => {
-    const windows = setup('win32');
+    const windows = setup('win32', '10.0.22631');
     const practice = windows.open('quiz');
     ready(practice);
     windows.beginCapture(1);
@@ -245,6 +246,27 @@ describe('独立工具窗口', () => {
     windows.revealCapture();
     expect(native(capture).setContentProtection).toHaveBeenCalledTimes(3);
     expect(native(practice).setContentProtection).not.toHaveBeenCalled();
+  });
+  it('Windows 10 2004 以下跳过系统排除并保持隐藏抓帧，恢复截屏先隐藏再等待帧就绪', () => {
+    const windows = setup('win32', '10.0.17763');
+    const practice = windows.open('quiz');
+    ready(practice);
+    windows.beginCapture(1);
+    const capture = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'capture')!;
+    expect(native(capture).setContentProtection).not.toHaveBeenCalled();
+    expect(capture.isVisible()).toBe(false);
+    expect(windows.captureExcluded).toBe(true);
+    ready(capture);
+    expect(capture.isVisible()).toBe(false);
+    windows.revealCapture();
+    expect(capture.isVisible()).toBe(true);
+    expect(windows.captureExcluded).toBe(false);
+    windows.pauseCapture();
+    windows.resumeCapture(1);
+    expect(capture.isVisible()).toBe(false);
+    expect(windows.captureExcluded).toBe(true);
+    windows.revealCapture();
+    expect(capture.isVisible()).toBe(true);
   });
   it.each(['quiz', 'classroom'] as const)('选区结束恢复来源工具 %s 及原有排布', (kind) => {
     vi.useFakeTimers();

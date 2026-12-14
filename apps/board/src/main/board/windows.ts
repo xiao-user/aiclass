@@ -1,5 +1,6 @@
 import { BrowserWindow, screen, systemPreferences, type Display } from 'electron';
 import type { WindowView } from '../../shared/board-view';
+import { supportsWindowsCaptureExclusion } from '../../shared/capture-platform';
 import {
   WINDOW_KINDS,
   type ContentWindowKind,
@@ -21,6 +22,7 @@ import {
 
 export interface WindowSetup {
   readonly platform?: NodeJS.Platform;
+  readonly systemVersion?: string;
   readonly entry: string;
   readonly preload: string;
   readonly devTools: boolean;
@@ -151,11 +153,19 @@ export class BoardWindows {
   get selectingScreen(): boolean {
     return this.captureRestore !== undefined && this.entries.get('capture')?.visible === true;
   }
+  private get winCaptureExclusionSupported(): boolean {
+    if ((this.setup.platform ?? process.platform) !== 'win32') return false;
+    const version =
+      this.setup.systemVersion ??
+      (process.platform === 'win32' && typeof process.getSystemVersion === 'function'
+        ? process.getSystemVersion()
+        : '10.0.22631');
+    return supportsWindowsCaptureExclusion(version);
+  }
   get captureExcluded(): boolean {
-    return (
-      (this.setup.platform ?? process.platform) === 'win32' &&
-      this.entries.get('capture')?.window.isContentProtected() === true
-    );
+    if ((this.setup.platform ?? process.platform) !== 'win32') return false;
+    const entry = this.entries.get('capture');
+    return entry === undefined || entry.window.isContentProtected() === true || !entry.window.isVisible();
   }
   private readonly displaysChanged = (): void => {
     for (const entry of this.entries.values()) {
@@ -185,7 +195,7 @@ export class BoardWindows {
         ? Math.abs(this.toolbarPanelSize.width - entry.window.getBounds().width) > 4
         : this.toolbarPanelSize.width !== entry.window.getBounds().width);
     if (entry.kind === 'toolbar-panel' && (this.toolbarPanelSize?.panel !== this.toolbarPanel || widthMismatch)) return;
-    if (entry.kind === 'capture' && win32) entry.window.setContentProtection(true);
+    if (entry.kind === 'capture' && this.winCaptureExclusionSupported) entry.window.setContentProtection(true);
     if (entry.window.isMinimized()) entry.window.restore();
     if (entry.kind === 'toolbar') entry.window.showInactive();
     else {
@@ -262,7 +272,7 @@ export class BoardWindows {
           { preload: this.setup.preload, devTools: this.setup.devTools },
         ),
       );
-      if (capture && (this.setup.platform ?? process.platform) === 'win32') window.setContentProtection(true);
+      if (capture && this.winCaptureExclusionSupported) window.setContentProtection(true);
       entry = {
         kind,
         window,
@@ -360,6 +370,7 @@ export class BoardWindows {
     entry.hiddenAt = undefined;
     if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture') this.activeTool = kind;
     if (kind === 'quiz' || kind === 'interactive') this.lastPracticeKind = kind;
+    if (kind === 'toolbar-panel' && !createdNow) this.positionToolbarPanel();
     this.show(entry);
     if (kind !== 'toolbar' && kind !== 'toolbar-panel' && kind !== 'capture') this.openManaged('toolbar');
     this.changed(wasHidden);
@@ -458,6 +469,10 @@ export class BoardWindows {
     const display = screen.getAllDisplays().find((item) => item.id === displayId) ?? screen.getPrimaryDisplay();
     const entry = this.entries.get('capture');
     if (!entry) return;
+    if ((this.setup.platform ?? process.platform) === 'win32' && !this.winCaptureExclusionSupported) {
+      this.capturePreparing = true;
+      entry.window.hide();
+    }
     entry.displayId = display.id;
     entry.mode = 'full';
     entry.window.setBounds(display.bounds);

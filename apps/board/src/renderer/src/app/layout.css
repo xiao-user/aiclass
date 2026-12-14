@@ -399,6 +399,9 @@ button,
   margin: 0;
   padding: 0;
 }
+.window-footer-flush .window-drag {
+  min-width: calc(var(--mm) * 44);
+}
 .window-footer :is(button, a[href], input, select, textarea, [role='button'], [role='tab'], [role='combobox']),
 body:has([data-slot='dialog-overlay'][data-state='open']) .window-footer:not(.full-sheet *),
 body:has([data-slot='popover-content'][data-state='open']) .window-footer,

@@ -91,13 +91,19 @@ describe('Windows 区域采集', () => {
     await expect(captureWindowsRegion(display, { ...region, width: 200 }, h.io)).rejects.toThrow();
     expect(h.sources).not.toHaveBeenCalled();
   });
-  it('支持 Windows 10 2004+ 和 Windows 11，拒绝只会产生黑块的旧版本及未知平台', () => {
-    for (const version of ['10.0.19041', '10.0.19045', '10.0.22631', '10.0.26100.1'])
+  it('支持全版本 Windows 10（含 LTSC 1809/1909）和 Windows 11，拒绝 Win7 及未知平台', () => {
+    for (const version of ['10.0.17763', '10.0.18363', '10.0.19041', '10.0.19045', '10.0.22631', '10.0.26100.1'])
       expect(() => assertCapturePlatform('win32', version)).not.toThrow();
-    for (const version of ['6.1.7601', '10.0.18363', '10.x.19045', '', '10.0'])
+    for (const version of ['6.1.7601', '10.x.19045', '', '10.0'])
       expect(() => assertCapturePlatform('win32', version)).toThrow('Windows');
     expect(() => assertCapturePlatform('linux', '6.0.0')).toThrow();
     expect(() => assertCapturePlatform('darwin', '27.2.0')).not.toThrow();
+  });
+  it('单屏远程桌面返回空 display_id 时可安全回退到唯一屏幕源', async () => {
+    const h = fixture();
+    h.sources.mockResolvedValue([{ display_id: '', thumbnail: h.image }]);
+    const frame = await captureWindowsFrame(display, h.io);
+    expect(frame.bytes).toBe(h.jpeg);
   });
   it('冻结帧采集在进入截屏时优先用快速 JPEG 编码并返回实际图像尺寸', async () => {
     const h = fixture();

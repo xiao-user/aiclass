@@ -3,7 +3,7 @@ import { capturePixels, type CaptureSelection } from '../../shared/capture';
 import { join } from 'node:path';
 import { captureFrameForPlatform, captureRegionForPlatform } from './region-capture-backend';
 import { MacCaptureDaemon, requestRegionCaptureAccess } from './region-capture';
-import { assertCapturePlatform } from '../../shared/capture-platform';
+import { assertCapturePlatform, supportsWindowsCaptureExclusion } from '../../shared/capture-platform';
 import { PreparedStore } from './prepared-store';
 import type { BoardView, StudentWorkFrame } from '../../shared/board-view';
 import { EMPTY_PREPARED, folderModule, type PracticeModule } from '../../shared/prepared';
@@ -564,6 +564,10 @@ export class BoardController {
       case 'capture.ready':
         if (this.options.windows.kindFor(senderId) !== 'capture' || this.lastCapture?.at !== command.at)
           return { ok: false, error: '截图已更新' };
+        if (process.platform === 'win32' && !supportsWindowsCaptureExclusion(process.getSystemVersion())) {
+          if (this.lastCapture.frame || this.lastCapture.frameError) this.options.windows.revealCapture();
+          return { ok: true };
+        }
         this.options.windows.revealCapture();
         return { ok: true };
       case 'capture.finish':
@@ -732,7 +736,10 @@ export class BoardController {
       types: ['screen'],
       thumbnailSize: { width, height: Math.max(1, Math.round(width / ratio)) },
     });
-    const image = sources.find((source) => source.display_id === String(displayId))?.thumbnail;
+    const matched =
+      sources.find((source) => source.display_id === String(displayId)) ??
+      (sources.length === 1 && sources[0]?.display_id === '' ? sources[0] : undefined);
+    const image = matched?.thumbnail;
     if (image === undefined || image.isEmpty()) throw new Error('无法读取当前屏幕，请检查屏幕录制权限');
     const jpeg = image.toJPEG(80);
     if (jpeg.length <= MAX_PROJECTION_BYTES) return { bytes: jpeg, ...image.getSize() };
@@ -749,20 +756,28 @@ export class BoardController {
     this.captureAbort?.abort();
     const abort = new AbortController();
     this.captureAbort = abort;
-    void captureFrameForPlatform({
-      platform: process.platform,
-      systemVersion: process.getSystemVersion(),
-      display,
-      signal: abort.signal,
-      helper: macCaptureHelper(),
-      ...(this.macCaptureDaemon ? { daemon: this.macCaptureDaemon } : {}),
-      excludedPid: process.pid,
-      windows: {
-        excluded: () => this.options.windows.captureExcluded,
-        sources: (options) => desktopCapturer.getSources(options),
-      },
-      parseDimensions: imageDimensions,
-    }).then(
+    const winLegacy = process.platform === 'win32' && !supportsWindowsCaptureExclusion(process.getSystemVersion());
+    const runCapture = async () => {
+      if (winLegacy) {
+        await new Promise((resolve) => setTimeout(resolve, 90));
+        abort.signal.throwIfAborted();
+      }
+      return captureFrameForPlatform({
+        platform: process.platform,
+        systemVersion: process.getSystemVersion(),
+        display,
+        signal: abort.signal,
+        helper: macCaptureHelper(),
+        ...(this.macCaptureDaemon ? { daemon: this.macCaptureDaemon } : {}),
+        excludedPid: process.pid,
+        windows: {
+          excluded: () => this.options.windows.captureExcluded,
+          sources: (options) => desktopCapturer.getSources(options),
+        },
+        parseDimensions: imageDimensions,
+      });
+    };
+    void runCapture().then(
       (frame) => {
         if (this.captureAbort === abort) this.captureAbort = undefined;
         if (this.lastCapture?.at !== sessionAt || this.lastCapture.paused) return;
@@ -773,6 +788,7 @@ export class BoardController {
           frameError: null,
         };
         this.publishView();
+        if (winLegacy) this.options.windows.revealCapture();
       },
       (error: unknown) => {
         if (this.captureAbort === abort) this.captureAbort = undefined;
@@ -783,6 +799,7 @@ export class BoardController {
           frameError: error instanceof Error ? error.message : '无法读取屏幕画面，请重试',
         };
         this.publishView();
+        if (winLegacy) this.options.windows.revealCapture();
       },
     );
   }
