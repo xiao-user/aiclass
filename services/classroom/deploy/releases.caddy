@@ -1,0 +1,7 @@
+handle_path /releases/* {
+	root * /var/lib/aiclass-releases
+	file_server
+	header *.yml Cache-Control "no-cache, no-store, must-revalidate"
+	header *.exe Cache-Control "public, max-age=86400"
+	header *.blockmap Cache-Control "public, max-age=86400"
+}

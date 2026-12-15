@@ -6,6 +6,11 @@ body,
   overflow: hidden;
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

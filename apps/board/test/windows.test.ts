@@ -118,7 +118,7 @@ vi.mock('electron', () => ({
     removeListener: (event: string) => mock.events.delete(event),
   },
 }));
-import { BoardWindows } from '../src/main/board/windows';
+import { BoardWindows, pixelsPerMm } from '../src/main/board/windows';
 
 const setups: BoardWindows[] = [];
 function setup(platform?: NodeJS.Platform, systemVersion?: string) {
@@ -579,6 +579,24 @@ describe('独立工具窗口', () => {
     const practice = windows.open('quiz');
     windows.moveToDisplay(2, canvas.webContents.id);
     expect(windows.state(canvas.webContents.id).mm).toBeCloseTo(windows.state(practice.webContents.id).mm * 2);
+  });
+  it('高缩放小逻辑屏下毫米系数保留 0.85 下限，避免按钮和字体过小', () => {
+    const mm = pixelsPerMm(
+      {
+        entry: 'app://board/index.html',
+        preload: '/preload.js',
+        devTools: false,
+        screenInches: 86,
+        background: '#111113',
+        headless: false,
+      },
+      {
+        ...mock.primary,
+        id: 9,
+        size: { width: 1280, height: 720 },
+      } as unknown as Parameters<typeof pixelsPerMm>[1],
+    );
+    expect(mm).toBe(0.85);
   });
 });
 

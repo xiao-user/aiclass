@@ -1,6 +1,9 @@
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { app, clipboard, desktopCapturer, nativeImage, screen, shell, systemPreferences, type IpcMain } from 'electron';
 import { capturePixels, type CaptureSelection } from '../../shared/capture';
-import { join } from 'node:path';
 import { captureFrameForPlatform, captureRegionForPlatform } from './region-capture-backend';
 import { MacCaptureDaemon, requestRegionCaptureAccess } from './region-capture';
 import { assertCapturePlatform, supportsWindowsCaptureExclusion } from '../../shared/capture-platform';
@@ -36,10 +39,36 @@ import type { BoardWindows } from './windows';
 const VIEW_PUSH_MS = 100;
 const MAX_PROJECTION_BYTES = 192 * 1024;
 
+const execFileAsync = promisify(execFile);
+
 function macCaptureHelper(): string {
   return app.isPackaged
     ? join(process.resourcesPath, 'native/screen-capture')
     : join(__dirname, '../native/screen-capture');
+}
+
+function winCaptureHelper(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'native/ScreenCapture.exe')
+    : join(__dirname, '../native/ScreenCapture.exe');
+}
+
+async function runWinNativeFrame(
+  rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+  signal?: AbortSignal,
+): Promise<
+  { readonly bytes: Buffer; readonly mime: string; readonly width: number; readonly height: number } | undefined
+> {
+  const helper = winCaptureHelper();
+  if (!existsSync(helper)) return undefined;
+  const { stdout } = await execFileAsync(
+    helper,
+    ['frame', String(rect.x), String(rect.y), String(rect.width), String(rect.height)],
+    { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024, windowsHide: true, ...(signal ? { signal } : {}) },
+  );
+  if (!Buffer.isBuffer(stdout) || stdout.length < 16) return undefined;
+  const dims = imageDimensions(stdout) ?? { width: rect.width, height: rect.height };
+  return { bytes: stdout, mime: 'image/jpeg', width: dims.width, height: dims.height };
 }
 
 const ERROR_TEXT: Readonly<Record<string, string>> = {
@@ -762,16 +791,21 @@ export class BoardController {
         await new Promise((resolve) => setTimeout(resolve, 90));
         abort.signal.throwIfAborted();
       }
+      const physicalBounds =
+        process.platform === 'win32' && typeof screen.dipToScreenRect === 'function'
+          ? screen.dipToScreenRect(null, display.bounds)
+          : undefined;
       return captureFrameForPlatform({
         platform: process.platform,
         systemVersion: process.getSystemVersion(),
-        display,
+        display: physicalBounds ? { ...display, physicalBounds } : display,
         signal: abort.signal,
         helper: macCaptureHelper(),
         ...(this.macCaptureDaemon ? { daemon: this.macCaptureDaemon } : {}),
         excludedPid: process.pid,
         windows: {
           excluded: () => this.options.windows.captureExcluded,
+          ...(process.platform === 'win32' ? { nativeFrame: runWinNativeFrame } : {}),
           sources: (options) => desktopCapturer.getSources(options),
         },
         parseDimensions: imageDimensions,

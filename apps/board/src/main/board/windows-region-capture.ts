@@ -17,9 +17,15 @@ export interface WindowsCaptureDisplay {
   readonly id: number;
   readonly size: { readonly width: number; readonly height: number };
   readonly scaleFactor: number;
+  readonly bounds?: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  readonly physicalBounds?: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 }
 export interface WindowsCaptureIO {
   excluded(): boolean;
+  nativeFrame?(
+    rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+    signal?: AbortSignal,
+  ): Promise<CapturedFrame | undefined>;
   sources(options: {
     types: ['screen'];
     thumbnailSize: { width: number; height: number };
@@ -37,6 +43,26 @@ export async function captureWindowsFrame(
   const scale = display.scaleFactor;
   if (![width, height, scale].every((value) => Number.isFinite(value) && value > 0))
     throw new Error('选区或显示器尺寸无效');
+  if (io.nativeFrame) {
+    const physical = display.physicalBounds ?? {
+      x: Math.round((display.bounds?.x ?? 0) * scale),
+      y: Math.round((display.bounds?.y ?? 0) * scale),
+      width: Math.round(width * scale),
+      height: Math.round(height * scale),
+    };
+    if (physical.width >= 8 && physical.height >= 8) {
+      try {
+        const fast = await io.nativeFrame(physical, signal);
+        signal?.throwIfAborted();
+        if (fast && fast.bytes.length > 0 && fast.width >= 8 && fast.height >= 8) {
+          if (!io.excluded()) throw new Error('截图工具窗口状态已变化，请重新截屏');
+          return fast;
+        }
+      } catch (error) {
+        if (signal?.aborted) throw error;
+      }
+    }
+  }
   const sources = await io.sources({
     types: ['screen'],
     thumbnailSize: {

@@ -54,7 +54,7 @@ const TITLES: Record<WindowRole, string> = {
 };
 export function pixelsPerMm(setup: WindowSetup, display = screen.getPrimaryDisplay()): number {
   if (setup.screenInches === undefined) return 1;
-  return Math.hypot(display.size.width, display.size.height) / (setup.screenInches * 25.4);
+  return Math.max(0.85, Math.hypot(display.size.width, display.size.height) / (setup.screenInches * 25.4));
 }
 
 export class BoardWindows {

@@ -4,11 +4,13 @@ import { app, BrowserWindow, ipcMain, Menu, nativeTheme, powerMonitor, protocol,
 import type { CommandResult } from '../shared/commands';
 import { IPC, type BoardInfo } from '../shared/ipc-contract';
 import { APP_ENTRY, APP_ORIGIN, APP_SCHEME_PRIVILEGES, registerAppProtocol } from './app-protocol';
+import { resolveUpdateFeedUrl, startSilentAutoUpdater } from './auto-update';
 import { BoardController } from './board/controller';
 import { electronSecretBox } from './board/secret-box';
 import { BoardWindows } from './board/windows';
 import { RollingLogger } from './diagnostics';
 import { GatewaySettingsStore } from './gateway/settings';
+import { recordGpuCrash, shouldDisableHardwareAcceleration } from './gpu-fallback';
 import { SecureJsonFile, type SecretBox } from './hub/store/secure-file';
 import { handleTrusted } from './ipc';
 import { V2ClassroomAdapter } from './realtime/v2-adapter';
@@ -33,6 +35,9 @@ let cloudSetup: BrowserWindow | undefined;
 let closing: Promise<void> | undefined;
 let readyToQuit = false;
 let logger: RollingLogger | undefined;
+let disposeUpdater: (() => void) | undefined;
+let softwareGpuFallbackActive = false;
+const gpuFallbackPath = join(app.getPath('userData'), 'gpu-fallback.json');
 
 function v2AccessFile(dataDir: string, box: SecretBox): SecureJsonFile<StoredV2Access> {
   return new SecureJsonFile(join(dataDir, 'v2-classroom.bin'), box);
@@ -48,6 +53,14 @@ process.on('unhandledRejection', (reason) => {
 });
 
 protocol.registerSchemesAsPrivileged([APP_SCHEME_PRIVILEGES]);
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.aiclass.board');
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+  if (shouldDisableHardwareAcceleration(gpuFallbackPath)) {
+    softwareGpuFallbackActive = true;
+    app.disableHardwareAcceleration();
+  }
+}
 app.enableSandbox();
 
 if (app.requestSingleInstanceLock()) {
@@ -57,6 +70,8 @@ if (app.requestSingleInstanceLock()) {
   app.on('activate', focusCurrent);
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', (event) => {
+    disposeUpdater?.();
+    disposeUpdater = undefined;
     windows?.prepareToQuit();
     if (controller === undefined || readyToQuit) {
       windows?.dispose();
@@ -85,6 +100,7 @@ if (app.requestSingleInstanceLock()) {
 async function start(): Promise<void> {
   const dataDir = devEnv('AICLASS_DATA_DIR') ?? join(app.getPath('userData'), 'hub');
   logger = new RollingLogger(join(app.getPath('userData'), 'logs'));
+  if (softwareGpuFallbackActive) logger.log('warn', 'gpu-fallback.enabled-at-startup');
   app.on('child-process-gone', (_event, details) => {
     if (details.reason !== 'clean-exit') {
       logger?.log('error', 'child-process-gone', {
@@ -92,6 +108,12 @@ async function start(): Promise<void> {
         reason: details.reason,
         exitCode: details.exitCode,
       });
+      if (process.platform === 'win32' && details.type === 'GPU') {
+        const result = recordGpuCrash(gpuFallbackPath);
+        if (result.fallbackActivated) {
+          logger?.log('warn', 'gpu-fallback.activated', { recentCrashes: result.recentCrashes });
+        }
+      }
     }
   });
   powerMonitor.on('resume', () => {
@@ -170,6 +192,16 @@ async function start(): Promise<void> {
   }));
   controller.register(ipcMain, allowedOrigins);
   windows.start();
+  const updateFeedUrl = resolveUpdateFeedUrl({
+    explicitUrl: process.env['AICLASS_UPDATE_URL'] ?? import.meta.env.MAIN_VITE_UPDATE_URL,
+    classroomOrigin:
+      stored?.origin ?? process.env['AICLASS_CLASSROOM_ORIGIN'] ?? import.meta.env.MAIN_VITE_CLASSROOM_ORIGIN,
+  });
+  disposeUpdater = startSilentAutoUpdater({
+    enabled: app.isPackaged && process.platform === 'win32' && !headless,
+    ...(updateFeedUrl ? { feedUrl: updateFeedUrl } : {}),
+    logger,
+  });
   if (!headless) {
     const handle = setTimeout(() => {
       windows?.warm('capture');

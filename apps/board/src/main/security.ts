@@ -52,6 +52,7 @@ export function isTrustedSender(
 }
 
 export function hardenWebContents(contents: WebContents, allowedOrigins: readonly string[]): void {
+  void contents.setVisualZoomLevelLimits?.(1, 1);
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   contents.on('will-navigate', (event) => {
     if (!isAllowedUrl(event.url, allowedOrigins)) event.preventDefault();
@@ -60,6 +61,9 @@ export function hardenWebContents(contents: WebContents, allowedOrigins: readonl
     if (!isAllowedUrl(event.url, allowedOrigins)) event.preventDefault();
   });
   contents.on('will-attach-webview', (event) => event.preventDefault());
+  contents.on('context-menu', (event, params) => {
+    if (!params?.isEditable) event.preventDefault();
+  });
 }
 
 export const NETWORK_URL_PATTERNS = ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'];

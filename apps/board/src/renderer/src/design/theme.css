@@ -211,7 +211,7 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
-  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', serif;
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
   --radius-sm: calc(var(--radius) - var(--spacing));
   --radius-md: calc(var(--radius) - var(--spacing) * 0.5);
   --radius-lg: var(--radius);

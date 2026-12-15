@@ -21,6 +21,7 @@ electronFuses:
   grantFileProtocolExtraPrivileges: false
   resetAdHocDarwinSignature: true
 mac:
+  icon: build/icon.icns
   extraResources:
     - from: out/native
       to: native
@@ -34,6 +35,10 @@ mac:
     NSLocalNetworkUsageDescription: 学生平板通过局域网连到这台电脑上的课堂。
     NSScreenCaptureUsageDescription: 框选屏幕上的题目并添加到备课。
 win:
+  icon: build/icon.ico
+  extraResources:
+    - from: out/native/ScreenCapture.exe
+      to: native/ScreenCapture.exe
   target:
     - target: nsis
       arch: [x64, arm64]
@@ -43,3 +48,14 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: AIClass 课堂大屏
+  uninstallDisplayName: AIClass 课堂大屏
+  language: '2052'
+  unicode: true
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+publish:
+  - provider: generic
+    url: https://releases.aiclass.invalid/board/

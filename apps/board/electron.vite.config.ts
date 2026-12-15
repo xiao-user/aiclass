@@ -12,29 +12,57 @@ import { cspFor } from './src/main/csp';
 const CSP_PLACEHOLDER = '<!-- csp -->';
 
 function nativeScreenCapture(): Plugin {
-  const source = resolve(import.meta.dirname, 'native/ScreenCapture.swift');
+  const macSource = resolve(import.meta.dirname, 'native/ScreenCapture.swift');
+  const winSource = resolve(import.meta.dirname, 'native/ScreenCaptureWin.c');
   return {
     name: 'aiclass-native-capture',
     buildStart() {
-      this.addWatchFile(source);
+      this.addWatchFile(macSource);
+      this.addWatchFile(winSource);
     },
     async closeBundle() {
-      if (process.platform !== 'darwin') return;
-      const output = resolve(import.meta.dirname, 'out/native/screen-capture');
-      await mkdir(resolve(output, '..'), { recursive: true });
       const run = promisify(execFile);
-      await run('/usr/bin/xcrun', [
-        'swiftc',
-        '-O',
-        '-parse-as-library',
-        '-target',
-        `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos12.0`,
-        source,
-        '-o',
-        output,
-      ]);
-      await run(output, ['--self-test']);
-      await run('/usr/bin/codesign', ['--force', '--sign', '-', output]);
+      const nativeDir = resolve(import.meta.dirname, 'out/native');
+      await mkdir(nativeDir, { recursive: true });
+      if (process.platform === 'darwin') {
+        const output = resolve(nativeDir, 'screen-capture');
+        await run('/usr/bin/xcrun', [
+          'swiftc',
+          '-O',
+          '-parse-as-library',
+          '-target',
+          `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos12.0`,
+          macSource,
+          '-o',
+          output,
+        ]);
+        await run(output, ['--self-test']);
+        await run('/usr/bin/codesign', ['--force', '--sign', '-', output]);
+      }
+      if (existsSync(winSource)) {
+        const winOut = resolve(nativeDir, 'ScreenCapture.exe');
+        try {
+          await run('zig', [
+            'cc',
+            '-target',
+            'x86_64-windows-gnu',
+            '-O2',
+            '-s',
+            winSource,
+            '-o',
+            winOut,
+            '-luser32',
+            '-lgdi32',
+            '-lole32',
+            '-loleaut32',
+            '-lwindowscodecs',
+            '-luuid',
+          ]);
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException)?.code;
+          if (code !== 'ENOENT') throw error;
+        }
+      }
     },
   };
 }
