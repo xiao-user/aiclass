@@ -67,7 +67,7 @@ export function toolbarBounds(
 ): Bounds {
   const vertical = orientation === 'vertical';
   const width = Math.round(Math.min(work.width, vertical ? Math.max(112, 128 * mm) : Math.max(620, 1040 * mm)));
-  const height = Math.round(Math.min(work.height, vertical ? 620 * mm : Math.max(80, 80 * mm)));
+  const height = Math.round(Math.min(work.height, vertical ? 620 * mm : Math.max(52, 60 * mm)));
   return fitBounds(
     {
       x: previous?.x ?? (vertical ? work.x + work.width - width - 16 : Math.round(work.x + (work.width - width) / 2)),
@@ -89,7 +89,7 @@ export function toolbarPresentationBounds(
   if (presentation === 'bar') return fitBounds(base, work);
   const vertical = orientation === 'vertical';
   const width = vertical ? base.width : Math.min(base.width, Math.round(200 * mm));
-  const height = Math.min(base.height, Math.round((vertical ? 96 : 64) * mm));
+  const height = Math.min(base.height, Math.round((vertical ? 96 : 52) * mm));
   return fitBounds(
     { x: base.x + Math.round((base.width - width) / 2), y: base.y + base.height - height, width, height },
     work,

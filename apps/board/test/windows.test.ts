@@ -406,7 +406,7 @@ describe('独立工具窗口', () => {
     const toolbar = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'toolbar')!;
     windows.expandToolbar(true);
     windows.moveToDisplay(2, toolbar.webContents.id);
-    expect(toolbar.getBounds().height).toBe(80);
+    expect(toolbar.getBounds().height).toBe(60);
     const popup = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'toolbar-panel')!;
     expect(popup.getBounds().x).toBeLessThan(0);
     expect(toolbar.getBounds().x).toBeLessThan(0);
@@ -590,7 +590,7 @@ it('折叠短条居中，移动后展开以短条中心恢复', () => {
   windows.foldToolbar(true);
   const folded = toolbar.getBounds();
   expect(folded.width).toBe(200);
-  expect(folded.height).toBe(64);
+  expect(folded.height).toBe(52);
   expect(folded.x + folded.width / 2).toBe(base.x + base.width / 2);
   expect(folded.y + folded.height).toBe(base.y + base.height);
   toolbar.setBounds({ ...folded, x: folded.x + 60 });
@@ -610,7 +610,7 @@ it.each(['darwin', 'win32'] as const)('控制条与课堂共用不透明原生�
   expect(native(toolbar).options['hasShadow']).toBe(true);
   expect(native(toolbar).options['roundedCorners']).toBe(true);
   expect(bounds.width).toBe(1040);
-  expect(bounds.height).toBe(80);
+  expect(bounds.height).toBe(60);
   windows.foldToolbar(true);
   expect(toolbar.getBounds().width).toBe(200);
   windows.foldToolbar(false);

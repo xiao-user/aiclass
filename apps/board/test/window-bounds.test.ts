@@ -35,9 +35,9 @@ describe('多窗口边界', () => {
       const base = toolbarBounds(work, mm);
       const folded = toolbarPresentationBounds(work, mm, base, 'folded');
       expect(base.width).toBe(1040 * mm);
-      expect(base.height).toBe(80 * mm);
+      expect(base.height).toBe(60 * mm);
       expect(folded.width).toBe(200 * mm);
-      expect(folded.height).toBe(64 * mm);
+      expect(folded.height).toBe(52 * mm);
       expect(base.y + base.height).toBe(work.y + work.height - 16);
       expect(folded.y + folded.height).toBe(base.y + base.height);
     }
