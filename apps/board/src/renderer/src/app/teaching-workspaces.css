@@ -20,14 +20,14 @@
   background: var(--background);
 }
 .classroom-attendance {
-  background: var(--primary-soft);
+  background: var(--brand-3);
 }
 .classroom-overview h2 {
   font-size: var(--text-lg);
   font-weight: 650;
 }
 .classroom-attendance h2 {
-  color: var(--primary-text);
+  color: var(--brand-11);
 }
 .attendance-count {
   display: flex;
@@ -43,11 +43,11 @@
 }
 .attendance-count span {
   font-size: var(--text-lg);
-  color: var(--muted-foreground);
+  color: var(--slate-11);
 }
 .classroom-attendance [data-slot='progress'] {
   height: var(--gap);
-  background: color-mix(in oklab, var(--primary) 18%, var(--background));
+  background: color-mix(in oklab, var(--brand-9) 18%, var(--background));
 }
 .attendance-status {
   display: grid;
@@ -61,7 +61,7 @@
   padding: var(--gap);
   border-radius: var(--radius-lg);
   background: var(--background);
-  color: var(--muted-foreground);
+  color: var(--slate-11);
   overflow-wrap: anywhere;
 }
 .attendance-status strong {
@@ -69,15 +69,15 @@
   line-height: 1.1;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  color: var(--foreground);
+  color: var(--slate-12);
 }
 .attendance-status [data-status='online'] {
-  background: var(--success-soft);
-  color: var(--success);
+  background: var(--green-3);
+  color: var(--green-11);
 }
 .attendance-status [data-status='pending'] {
-  background: var(--warning-soft);
-  color: var(--warning);
+  background: var(--amber-3);
+  color: var(--amber-11);
 }
 .attendance-status [data-status] strong {
   color: inherit;
@@ -89,7 +89,7 @@
 .classroom-requests li {
   padding: var(--gap);
   border-radius: var(--radius-lg);
-  background: var(--muted);
+  background: var(--slate-4);
 }
 .classroom-requests li > span {
   overflow-wrap: anywhere;
@@ -114,22 +114,22 @@
   font-size: var(--text-sm);
 }
 .classroom-seats .tile-unjoined {
-  background: var(--muted);
-  color: var(--muted-foreground);
+  background: var(--slate-4);
+  color: var(--slate-11);
 }
 .classroom-seats .tile-off {
-  background: var(--warning-soft);
-  color: var(--warning);
+  background: var(--amber-3);
+  color: var(--amber-11);
   opacity: 1;
 }
 .classroom-seats .tile-on {
-  background: var(--success-soft);
+  background: var(--green-3);
 }
 .classroom-seats .tile-on .tile-status {
   display: flex;
   align-items: center;
   gap: var(--spacing);
-  color: var(--success);
+  color: var(--green-11);
 }
 .classroom-seats .tile-on .tile-status::before {
   content: '';
@@ -153,7 +153,7 @@
   gap: var(--gap);
   min-height: 8rem;
   text-align: center;
-  color: var(--muted-foreground);
+  color: var(--slate-11);
 }
 .classroom-empty svg {
   width: var(--text-3xl);

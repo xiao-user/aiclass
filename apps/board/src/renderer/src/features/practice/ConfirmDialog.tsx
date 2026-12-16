@@ -34,7 +34,7 @@ export default function ConfirmDialog({ config, onClose }: { config: ConfirmConf
             <DialogHeader>
               <div className="flex items-center gap-3">
                 <span
-                  className={`grid size-9 shrink-0 place-items-center rounded-lg ${danger ? 'bg-wrong-soft text-wrong' : 'bg-primary-soft text-primary'}`}
+                  className={`grid size-9 shrink-0 place-items-center rounded-lg ${danger ? 'bg-red-3 text-red-11' : 'bg-brand-3 text-primary'}`}
                 >
                   {danger ? <IconAlertTriangle className="size-4" /> : <IconInfo className="size-4" />}
                 </span>

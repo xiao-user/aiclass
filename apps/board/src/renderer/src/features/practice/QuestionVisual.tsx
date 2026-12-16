@@ -9,17 +9,17 @@ export function QuestionVisual({ q, variant = 'full' }: { q: QuestionDef; varian
     const Icon = q.source === 'paper' ? IconFileText : IconZap;
     return (
       <span
-        className={`inline-flex items-center gap-2.5 rounded-2xl bg-line-2 text-ink-2 ${variant === 'thumb' ? 'px-3.5 py-2 text-sm' : 'px-5 py-4 text-[17px]'}`}
+        className={`inline-flex items-center gap-2.5 rounded-2xl bg-muted text-muted-foreground ${variant === 'thumb' ? 'px-3.5 py-2 text-sm' : 'px-5 py-4 text-[17px]'}`}
       >
         <Icon className="size-4 shrink-0 text-primary" />
         {q.source === 'paper' ? (
           <span>
             对照{where}
-            <b className="mx-1.5 font-semibold text-ink">题号 {q.label}</b>
+            <b className="mx-1.5 font-semibold text-foreground">题号 {q.label}</b>
           </span>
         ) : (
           <span>
-            <b className="mr-1.5 font-semibold text-ink">题号 {q.label}</b>
+            <b className="mr-1.5 font-semibold text-foreground">题号 {q.label}</b>
             {q.type}
           </span>
         )}
@@ -50,7 +50,7 @@ function ScreenshotView({ q, variant }: { q: QuestionDef; variant: 'full' | 'thu
           src={q.image}
           alt={`题号 ${q.label}`}
           draggable={false}
-          className="max-h-[420px] max-w-full rounded-xl bg-line-2 ring-1 ring-line"
+          className="max-h-[420px] max-w-full rounded-xl bg-muted ring-1 ring-border"
         />
         {q.label && <b className="shrink-0 self-start text-sm font-semibold text-muted-foreground">题号 {q.label}</b>}
       </span>
@@ -58,7 +58,7 @@ function ScreenshotView({ q, variant }: { q: QuestionDef; variant: 'full' | 'thu
   return (
     <span className="inline-flex items-center gap-3 align-middle">
       <span
-        className={`relative block shrink-0 overflow-hidden rounded-xl bg-line-2 ring-1 ring-line ${thumb ? '' : 'max-h-[460px] w-full max-w-[760px]'}`}
+        className={`relative block shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-border ${thumb ? '' : 'max-h-[460px] w-full max-w-[760px]'}`}
         style={wrapStyle}
       >
         <img
@@ -87,18 +87,18 @@ export function CustomChoices({ q }: { q: QuestionDef }) {
           <span
             key={letter}
             className={`flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-[15px] font-medium ${
-              on ? 'border-correct/30 bg-correct-soft text-ink' : 'border-line text-ink-2'
+              on ? 'border-green-11/30 bg-green-3 text-foreground' : 'border-border text-muted-foreground'
             }`}
           >
             {!judge && (
               <b
-                className={`grid size-7 place-items-center rounded-full text-xs ${on ? 'bg-correct text-white' : 'bg-line-2'}`}
+                className={`grid size-7 place-items-center rounded-full text-xs ${on ? 'bg-green-11 text-white' : 'bg-muted'}`}
               >
                 {letter}
               </b>
             )}
             {judge && choice}
-            {on && <IconCheckmark1 aria-hidden="true" className="size-4 text-correct" />}
+            {on && <IconCheckmark1 aria-hidden="true" className="size-4 text-green-11" />}
           </span>
         );
       })}

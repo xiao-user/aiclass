@@ -391,12 +391,12 @@ function PracticeShell({ surface, view }: { readonly surface: PracticeModule; re
           <IconFileText className="size-4" />
           无题练习
         </Button>
-        <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+        <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
       </div>
     ) : null;
 
   return (
-    <div className="flex h-full flex-col bg-canvas text-ink">
+    <div className="flex h-full flex-col bg-background text-foreground">
       <main ref={mainRef} className="scrollbar-thin overscroll-contain relative min-h-0 flex-1 overflow-y-auto">
         {hasLive && (
           <RealSessionBanner

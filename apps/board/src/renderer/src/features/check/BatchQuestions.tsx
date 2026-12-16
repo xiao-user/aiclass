@@ -192,9 +192,9 @@ export function BatchFields({
         )}
 
         {value.kind === 'subjective' ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/70 bg-paper/60 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-slate-2/60 px-4 py-3">
             <div className="min-w-0">
-              <div className="text-sm font-medium text-ink">主观题数量</div>
+              <div className="text-sm font-medium text-foreground">主观题数量</div>
               <div className="mt-0.5 text-xs text-muted-foreground">无需预设答案，学生可直接自由作答</div>
             </div>
             <div className="flex items-center gap-2" role="group" aria-label="主观题数量">
@@ -208,7 +208,9 @@ export function BatchFields({
               >
                 <IconMinusMedium className="size-4" aria-hidden="true" />
               </Button>
-              <span className="min-w-12 text-center text-sm font-semibold text-ink tabular-nums">{count} 题</span>
+              <span className="min-w-12 text-center text-sm font-semibold text-foreground tabular-nums">
+                {count} 题
+              </span>
               <Button
                 type="button"
                 variant="outline"
@@ -240,15 +242,15 @@ export function BatchFields({
                   <div
                     key={index}
                     className={`flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors ${
-                      done ? 'border-line/70 bg-paper/60' : 'border-line bg-surface'
+                      done ? 'border-border/70 bg-slate-2/60' : 'border-border bg-card'
                     }`}
                   >
                     <span
                       className={`inline-flex w-14 shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap tabular-nums ${
-                        done ? 'text-ink' : 'text-muted-foreground'
+                        done ? 'text-foreground' : 'text-muted-foreground'
                       }`}
                     >
-                      {done && <IconCheckmark1 className="size-3.5 shrink-0 text-correct" aria-hidden="true" />}
+                      {done && <IconCheckmark1 className="size-3.5 shrink-0 text-green-11" aria-hidden="true" />}
                       {label}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -318,7 +320,7 @@ export function BatchFields({
                           aria-label={`删除${label}`}
                           title={`删除${label}`}
                           onClick={() => removeRow(index)}
-                          className="text-muted-foreground hover:bg-wrong-soft hover:text-wrong"
+                          className="text-muted-foreground hover:bg-red-3 hover:text-red-11"
                         >
                           <IconTrash className="size-4" aria-hidden="true" />
                         </Button>

@@ -66,10 +66,10 @@ export default function RealLiveSession({ lesson, openItems, onEnd, onTool }: Pr
   const title = openItems[0]?.exerciseTitle?.trim() || lesson.title?.trim() || '随堂练习';
 
   return (
-    <div className="flex h-full flex-col bg-canvas text-ink">
+    <div className="flex h-full flex-col bg-background text-foreground">
       <main className="scrollbar-thin overscroll-contain relative min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1480px] space-y-6 px-5 pt-6 pb-16 md:px-8 md:pt-8">
-          <section className="relative overflow-hidden rounded-[28px] bg-hero p-6 text-hero-fg shadow-card md:p-8">
+          <section className="relative overflow-hidden rounded-[28px] bg-hero p-6 text-white shadow-card md:p-8">
             <div
               aria-hidden="true"
               className="hero-glow pointer-events-none absolute -top-40 right-10 size-[420px] rounded-full opacity-50 blur-3xl"
@@ -116,7 +116,7 @@ export default function RealLiveSession({ lesson, openItems, onEnd, onTool }: Pr
           {showQuestions && (
             <section
               aria-label="题目"
-              className="animate-rise rounded-[28px] border border-line bg-surface p-5 shadow-card md:p-6"
+              className="animate-rise rounded-[28px] border border-border bg-card p-5 shadow-card md:p-6"
             >
               <div className="mb-4 flex items-baseline justify-between">
                 <h2 className="font-serif text-lg font-semibold">{single ? '当前题目' : '题目'}</h2>
@@ -130,7 +130,7 @@ export default function RealLiveSession({ lesson, openItems, onEnd, onTool }: Pr
                   <div className="min-w-0 flex-1">
                     <Chip>{KIND_LABEL[openItems[0].kind] ?? openItems[0].kind}</Chip>
                     {openItems[0].stem && (
-                      <div className="mt-3 text-[17px] leading-8 text-ink">
+                      <div className="mt-3 text-[17px] leading-8 text-foreground">
                         <MathText text={openItems[0].stem} />
                       </div>
                     )}
@@ -141,7 +141,7 @@ export default function RealLiveSession({ lesson, openItems, onEnd, onTool }: Pr
                             key={`${url}-${idx}`}
                             url={url}
                             alt="题目配图"
-                            className="max-h-[340px] rounded-2xl border border-line object-contain"
+                            className="max-h-[340px] rounded-2xl border border-border object-contain"
                           />
                         ))}
                       </div>
@@ -151,7 +151,7 @@ export default function RealLiveSession({ lesson, openItems, onEnd, onTool }: Pr
                         {openItems[0].options.map((opt) => (
                           <span
                             key={opt.key}
-                            className="rounded-2xl border border-line px-4 py-3 text-[15px] text-ink-2"
+                            className="rounded-2xl border border-border px-4 py-3 text-[15px] text-muted-foreground"
                           >
                             {opt.key.toUpperCase()}. {opt.text && <MathText text={opt.text} />}
                           </span>
@@ -163,14 +163,14 @@ export default function RealLiveSession({ lesson, openItems, onEnd, onTool }: Pr
               ) : (
                 <ol className="scrollbar-thin overscroll-contain grid max-h-[360px] gap-3 overflow-y-auto pr-1 lg:grid-cols-2">
                   {openItems.map((item, idx) => (
-                    <li key={item.itemId} className="flex gap-3 rounded-2xl border border-line-2 p-4">
-                      <span className="font-serif text-lg leading-none font-semibold text-faint">
+                    <li key={item.itemId} className="flex gap-3 rounded-2xl border border-muted p-4">
+                      <span className="font-serif text-lg leading-none font-semibold text-slate-10">
                         {String(item.printedNumber ?? item.position ?? idx + 1).padStart(2, '0')}
                       </span>
                       <div className="min-w-0 flex-1">
                         <Chip>{KIND_LABEL[item.kind] ?? item.kind}</Chip>
                         {item.stem && (
-                          <div className="mt-2 line-clamp-3 text-sm leading-6 text-ink-2">
+                          <div className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">
                             <MathText text={item.stem} />
                           </div>
                         )}
@@ -211,7 +211,7 @@ export default function RealLiveSession({ lesson, openItems, onEnd, onTool }: Pr
                   <li
                     key={s.seat}
                     className={`relative flex flex-col items-center rounded-[22px] border px-3 pt-5 pb-4 text-center transition-colors duration-500 ${
-                      isDone ? 'border-correct/25 bg-surface shadow-card' : 'border-dashed border-line bg-surface/50'
+                      isDone ? 'border-green-11/25 bg-card shadow-card' : 'border-dashed border-border bg-card/50'
                     }`}
                   >
                     <span className="relative">
@@ -220,17 +220,17 @@ export default function RealLiveSession({ lesson, openItems, onEnd, onTool }: Pr
                         className={`size-14 text-base transition ${isDone ? '' : 'opacity-45 grayscale'}`}
                       />
                       {isDone && (
-                        <span className="animate-pop absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-correct text-white ring-[3px] ring-surface">
+                        <span className="animate-pop absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-green-11 text-white ring-[3px] ring-card">
                           <IconCheckmark1 className="size-3.5" strokeWidth={3} />
                         </span>
                       )}
                     </span>
                     <span
-                      className={`mt-3 truncate max-w-full text-[15px] font-medium ${isDone ? 'text-ink' : 'text-muted-foreground'}`}
+                      className={`mt-3 truncate max-w-full text-[15px] font-medium ${isDone ? 'text-foreground' : 'text-muted-foreground'}`}
                     >
                       {s.name}
                     </span>
-                    <span className={`mt-1 text-xs tabular-nums ${isDone ? 'text-correct' : 'text-faint'}`}>
+                    <span className={`mt-1 text-xs tabular-nums ${isDone ? 'text-green-11' : 'text-slate-10'}`}>
                       {isDone ? '已提交' : s.submittedOpen > 0 ? `${s.submittedOpen}/${s.openCount} 题` : '作答中'}
                     </span>
                   </li>

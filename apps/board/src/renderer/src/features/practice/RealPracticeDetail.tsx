@@ -44,9 +44,9 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
           <h1 className="font-serif text-[32px] leading-tight font-semibold md:text-[36px]">{title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
             <span>共 {total} 道题</span>
-            <span className="h-3 w-px bg-line" />
+            <span className="h-3 w-px bg-border" />
             <span>{folder.timerSeconds ? `限时 ${Math.round(folder.timerSeconds / 60)} 分钟` : '不限时'}</span>
-            <span className="h-3 w-px bg-line" />
+            <span className="h-3 w-px bg-border" />
             <span>{folder.allowChange ? '允许修改答案' : '提交后锁定'}</span>
           </div>
         </div>
@@ -61,8 +61,8 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
       )}
 
       {total === 0 && (
-        <div className="grid place-items-center rounded-[28px] border border-dashed border-line bg-surface/60 py-20 text-center">
-          <IconFileText className="size-8 text-faint" />
+        <div className="grid place-items-center rounded-[28px] border border-dashed border-border bg-card/60 py-20 text-center">
+          <IconFileText className="size-8 text-slate-10" />
           <p className="mt-3 text-sm text-muted-foreground">
             还没有题目，点击底部栏「截图加题」「从题库添加」或「无题练习」
           </p>
@@ -75,8 +75,8 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
           return (
             <li
               key={`${draft.problemId}-${k}`}
-              className={`animate-rise flex flex-wrap items-center gap-x-5 gap-y-4 rounded-[24px] border bg-surface p-4 shadow-card transition md:flex-nowrap md:py-5 md:pr-7 md:pl-3 ${
-                isSel ? 'border-primary ring-4 ring-primary/15' : 'border-line'
+              className={`animate-rise flex flex-wrap items-center gap-x-5 gap-y-4 rounded-[24px] border bg-card p-4 shadow-card transition md:flex-nowrap md:py-5 md:pr-7 md:pl-3 ${
+                isSel ? 'border-primary ring-4 ring-primary/15' : 'border-border'
               }`}
               style={{ animationDelay: `${k * 30}ms` }}
             >
@@ -92,13 +92,13 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
                     className={`grid size-6 place-items-center rounded-lg border-2 transition ${
                       isSel
                         ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-faint/70 group-hover:border-primary'
+                        : 'border-slate-10/70 group-hover:border-primary'
                     }`}
                   >
                     {isSel && <IconCheckmark1 className="size-4" strokeWidth={3.5} />}
                   </span>
                 </span>
-                <span className="font-serif text-[34px] leading-none font-semibold text-ink">
+                <span className="font-serif text-[34px] leading-none font-semibold text-foreground">
                   {String(draft.printedNumber ?? k + 1).padStart(2, '0')}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -106,7 +106,7 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
                     <Chip>{KIND_LABEL[draft.kind] ?? draft.kind}</Chip>
                     <span>答案：{formatAnswerKey(draft.key)}</span>
                   </span>
-                  <span className="mt-2 line-clamp-2 block text-[15px] leading-7 text-ink-2">
+                  <span className="mt-2 line-clamp-2 block text-[15px] leading-7 text-muted-foreground">
                     <MathText text={formatDraftStem(draft, k)} />
                   </span>
                   {draft.figureUrls.length > 0 && (
@@ -116,7 +116,7 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
                           key={`${url}-${idx}`}
                           url={url}
                           alt={`第 ${k + 1} 题缩略图`}
-                          className="h-16 rounded-xl border border-line object-contain"
+                          className="h-16 rounded-xl border border-border object-contain"
                         />
                       ))}
                     </span>
@@ -132,7 +132,7 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
                   aria-label="删除此题"
                   title="删除此题"
                   onClick={() => onRemoveDraft(draft.problemId)}
-                  className="hover:border-wrong/40 hover:bg-wrong-soft hover:text-wrong"
+                  className="hover:border-red-11/40 hover:bg-red-3 hover:text-red-11"
                 >
                   <IconTrash className="size-4" />
                 </Button>
@@ -152,7 +152,7 @@ export default function RealPracticeDetail({ title, folder, hasLive, onStart, on
 
       {selected.length > 0 && (
         <div className="pointer-events-none sticky bottom-4 z-10 flex justify-center">
-          <div className="animate-rise pointer-events-auto flex w-full max-w-[860px] flex-wrap items-center gap-x-5 gap-y-3 rounded-[24px] bg-hero px-5 py-3.5 text-hero-fg shadow-pop">
+          <div className="animate-rise pointer-events-auto flex w-full max-w-[860px] flex-wrap items-center gap-x-5 gap-y-3 rounded-[24px] bg-hero px-5 py-3.5 text-white shadow-pop">
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
                 <span className="text-lg font-semibold tabular-nums">已选 {selected.length} 题</span>

@@ -48,7 +48,7 @@ export function RealSessionBanner({
   const elapsed = useElapsed(startedAt);
   return (
     <div className="mx-auto max-w-[1180px] px-5 pt-6 md:px-8">
-      <div className="animate-rise flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[22px] bg-hero px-5 py-4 text-hero-fg shadow-card md:px-6">
+      <div className="animate-rise flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[22px] bg-hero px-5 py-4 text-white shadow-card md:px-6">
         <span className="relative flex size-2.5">
           <span className="absolute inset-0 animate-ping rounded-full bg-live-dot opacity-70" />
           <span className="relative size-2.5 rounded-full bg-live-dot" />
@@ -114,8 +114,8 @@ export default function RealPracticeList({
           ))}
         </ul>
       ) : (
-        <div className="grid place-items-center rounded-[28px] border border-dashed border-line bg-surface/60 py-20 text-center">
-          <IconFileText className="size-8 text-faint" />
+        <div className="grid place-items-center rounded-[28px] border border-dashed border-border bg-card/60 py-20 text-center">
+          <IconFileText className="size-8 text-slate-10" />
           <p className="mt-3 text-sm text-muted-foreground">暂无{module === 'quiz' ? '随堂测练' : '互动答题'}</p>
           <Button type="button" size="lg" onClick={handlers.onCreate} className="mt-5">
             <IconPlusMedium className="size-4" />
@@ -158,15 +158,15 @@ function RealPracticeCard({
   const statusTone = isLive
     ? 'bg-primary text-primary-foreground'
     : hasData
-      ? 'bg-correct-soft text-correct'
-      : 'bg-line-2 text-muted-foreground';
+      ? 'bg-green-3 text-green-11'
+      : 'bg-muted text-muted-foreground';
   const statusLabel = isLive ? '作答中' : hasData ? '已答' : '未答';
   const accuracy = run ? percentage(run.right, run.right + run.wrong + run.missing) : null;
 
   return (
     <article
-      className={`relative flex flex-wrap items-center gap-5 rounded-[24px] border bg-surface p-4 pr-5 shadow-card transition md:flex-nowrap md:gap-6 md:p-5 md:pr-6 ${
-        isLive ? 'border-primary/40 ring-4 ring-primary/10' : 'border-line'
+      className={`relative flex flex-wrap items-center gap-5 rounded-[24px] border bg-card p-4 pr-5 shadow-card transition md:flex-nowrap md:gap-6 md:p-5 md:pr-6 ${
+        isLive ? 'border-primary/40 ring-4 ring-primary/10' : 'border-border'
       } ${menu ? 'z-20' : ''}`}
     >
       <RawButton
@@ -185,7 +185,7 @@ function RealPracticeCard({
           <RawButton
             type="button"
             onClick={() => onOpenDetail(folder)}
-            className="truncate text-left text-[19px] font-semibold text-ink transition hover:text-primary"
+            className="truncate text-left text-[19px] font-semibold text-foreground transition hover:text-primary"
           >
             {folder.name}
           </RawButton>
@@ -203,9 +203,9 @@ function RealPracticeCard({
             </span>
           )}
           {run && accuracy !== null && (
-            <span className="flex items-center gap-3 text-ink-2">
-              <span className="h-3 w-px bg-line" />
-              正确率 <b className="font-semibold text-ink">{accuracy}%</b>
+            <span className="flex items-center gap-3 text-muted-foreground">
+              <span className="h-3 w-px bg-border" />
+              正确率 <b className="font-semibold text-foreground">{accuracy}%</b>
               <span className="text-muted-foreground">提交 {run.participants} 人</span>
             </span>
           )}

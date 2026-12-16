@@ -31,8 +31,8 @@ export type PracticeStatus = 'live' | 'answered' | 'unanswered';
 
 export const statusMeta: Record<PracticeStatus, { label: string; tone: string }> = {
   live: { label: '作答中', tone: 'bg-primary text-primary-foreground' },
-  answered: { label: '已答', tone: 'bg-correct-soft text-correct' },
-  unanswered: { label: '未答', tone: 'bg-line-2 text-muted-foreground' },
+  answered: { label: '已答', tone: 'bg-green-3 text-green-11' },
+  unanswered: { label: '未答', tone: 'bg-muted text-muted-foreground' },
 };
 
 export function statusOf(p: DemoPractice, session: DemoSession | null): PracticeStatus {

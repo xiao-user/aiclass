@@ -111,7 +111,7 @@ export default function AnswerGallery({
       role="dialog"
       aria-modal="true"
       aria-labelledby="gallery-title"
-      className="animate-rise fixed inset-0 z-40 flex flex-col bg-canvas"
+      className="animate-rise fixed inset-0 z-40 flex flex-col bg-background"
     >
       <main className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-[1480px] px-5 pt-8 pb-12 md:px-8">
@@ -137,13 +137,13 @@ export default function AnswerGallery({
                   aria-pressed={filter === f.key}
                   className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition ${
                     filter === f.key
-                      ? 'bg-hero text-hero-fg'
-                      : 'bg-surface text-ink-2 ring-1 ring-line ring-inset hover:ring-faint'
+                      ? 'bg-hero text-white'
+                      : 'bg-card text-muted-foreground ring-1 ring-border ring-inset hover:ring-slate-10'
                   }`}
                 >
                   {f.key === 'excellent' && (
                     <IconStar
-                      className={`size-3.5 ${filter === f.key ? 'fill-current' : 'fill-partial text-partial'}`}
+                      className={`size-3.5 ${filter === f.key ? 'fill-current' : 'fill-amber-11 text-amber-11'}`}
                     />
                   )}
                   {f.label}
@@ -163,15 +163,15 @@ export default function AnswerGallery({
                 return (
                   <li
                     key={s.name}
-                    className={`group relative overflow-hidden rounded-[22px] border bg-surface shadow-card transition ${
-                      isSel ? 'border-primary ring-4 ring-primary/20' : 'border-line hover:shadow-pop'
+                    className={`group relative overflow-hidden rounded-[22px] border bg-card shadow-card transition ${
+                      isSel ? 'border-primary ring-4 ring-primary/20' : 'border-border hover:shadow-pop'
                     }`}
                   >
                     <RawButton
                       type="button"
                       onClick={() => setViewer({ mode: 'view', viewed: s.name })}
                       aria-label={`查看 ${s.name} 的作答`}
-                      className="relative block aspect-[3/4] w-full bg-line-2"
+                      className="relative block aspect-[3/4] w-full bg-muted"
                     >
                       <OrientedImage
                         src={s.src}
@@ -194,7 +194,7 @@ export default function AnswerGallery({
                       className="absolute top-1.5 right-1.5 grid size-11 place-items-center"
                     >
                       <span
-                        className={`grid size-7 place-items-center rounded-full text-xs font-semibold ring-2 ring-surface transition ${
+                        className={`grid size-7 place-items-center rounded-full text-xs font-semibold ring-2 ring-card transition ${
                           isSel
                             ? 'bg-primary text-primary-foreground'
                             : 'bg-hero/35 text-transparent backdrop-blur-sm group-hover:bg-hero/55'
@@ -206,7 +206,7 @@ export default function AnswerGallery({
                     <div className="flex items-center gap-2.5 px-3.5 py-3">
                       <Avatar name={s.name} className="size-7 text-[11px]" />
                       <span className="flex-1 truncate text-sm font-medium">{s.name}</span>
-                      {isExc && <IconStar className="size-4 fill-partial text-partial" aria-label="优秀作答" />}
+                      {isExc && <IconStar className="size-4 fill-amber-11 text-amber-11" aria-label="优秀作答" />}
                       <span className="text-xs text-muted-foreground tabular-nums">{fmtTime(s.submittedAt)}</span>
                     </div>
                   </li>
@@ -219,13 +219,13 @@ export default function AnswerGallery({
         </div>
       </main>
 
-      <footer className="relative z-10 border-t border-line bg-paper/90 backdrop-blur-xl">
+      <footer className="relative z-10 border-t border-border bg-slate-2/90 backdrop-blur-xl">
         <div className="mx-auto flex min-h-16 max-w-[1480px] flex-wrap items-center justify-between gap-3 px-5 py-3 md:px-8">
           <div className="flex min-h-10 items-center gap-2">
             {selected.length > 0 && (
               <>
                 <span
-                  className={`text-sm tabular-nums ${limitHint ? 'font-semibold text-wrong' : 'text-muted-foreground'}`}
+                  className={`text-sm tabular-nums ${limitHint ? 'font-semibold text-red-11' : 'text-muted-foreground'}`}
                 >
                   {limitHint ? `最多同屏 ${MAX_COMPARE} 人` : `已选 ${selected.length}`}
                 </span>
@@ -233,7 +233,7 @@ export default function AnswerGallery({
                   type="button"
                   onClick={() => setSelected([])}
                   aria-label="清除选择"
-                  className="grid size-9 place-items-center rounded-full text-ink-2 transition hover:bg-line-2"
+                  className="grid size-9 place-items-center rounded-full text-muted-foreground transition hover:bg-muted"
                 >
                   <IconClose className="size-4" />
                 </RawButton>
@@ -258,7 +258,7 @@ export default function AnswerGallery({
           <RawButton
             type="button"
             onClick={onClose}
-            className="flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink-2 transition hover:bg-line-2 hover:text-ink"
+            className="flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
           >
             <IconClose className="size-4" /> 关闭
           </RawButton>
@@ -388,7 +388,7 @@ function Viewer({
       role="dialog"
       aria-modal="true"
       aria-label="作答查看"
-      className="animate-rise fixed inset-0 z-50 flex flex-col bg-viewer-bg text-white"
+      className="animate-rise fixed inset-0 z-50 flex flex-col bg-hero text-white"
     >
       <div className={`grid min-h-0 flex-1 gap-2 p-2 md:gap-3 md:p-3 ${gridFor(shown.length)}`}>
         {shown.map((name) => {
@@ -415,7 +415,7 @@ function Viewer({
                 alt={`${name} 的作答图片`}
               />
 
-              <header className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-viewer-bg/85 to-transparent p-3 md:p-4">
+              <header className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-hero/85 to-transparent p-3 md:p-4">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <Avatar name={name} className="size-8 text-xs" />
                   <div className="min-w-0">
@@ -429,7 +429,7 @@ function Viewer({
               </header>
 
               <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3">
-                <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-[22px] bg-viewer-bg/85 p-1 ring-1 ring-white/10 backdrop-blur">
+                <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-[22px] bg-hero/85 p-1 ring-1 ring-white/10 backdrop-blur">
                   <PaneIcon label="向左旋转" onClick={() => onView(name, { ...v, rot: v.rot - 90 * flipSign(v.flip) })}>
                     <IconRotateCcw className="size-4" />
                   </PaneIcon>
@@ -463,7 +463,7 @@ function Viewer({
                     aria-pressed={isExc}
                     aria-label={isExc ? '取消优秀作答' : '标为优秀'}
                     className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
-                      isExc ? 'bg-partial text-white' : 'text-white/85 hover:bg-white/10'
+                      isExc ? 'bg-amber-11 text-white' : 'text-white/85 hover:bg-white/10'
                     }`}
                   >
                     <IconStar className={`size-4 ${isExc ? 'fill-current' : ''}`} />
@@ -596,7 +596,7 @@ function Viewer({
                     className="absolute inset-0.5"
                     animate={false}
                   />
-                  <span className="absolute inset-x-0 bottom-0 truncate bg-viewer-bg/80 px-0.5 text-center text-[10px] leading-5">
+                  <span className="absolute inset-x-0 bottom-0 truncate bg-hero/80 px-0.5 text-center text-[10px] leading-5">
                     {s.name.replace('学生', '')}
                   </span>
                 </RawButton>
@@ -609,7 +609,7 @@ function Viewer({
                 >
                   <span
                     className={`grid size-5 place-items-center rounded-full text-[10px] font-bold ring-1 ring-white/70 ${
-                      isSel ? 'bg-primary text-primary-foreground' : 'bg-viewer-bg/55 text-transparent'
+                      isSel ? 'bg-primary text-primary-foreground' : 'bg-hero/55 text-transparent'
                     }`}
                   >
                     {isSel ? order + 1 : <IconCheckmark1 className="size-3 text-white/80" />}
@@ -707,7 +707,7 @@ function AngleControl({ angle, onChange }: { angle: number; onChange: (angle: nu
         {label}°
       </RawButton>
       {open && (
-        <div className="animate-rise absolute bottom-full left-1/2 z-10 mb-2 w-[min(320px,80vw)] -translate-x-1/2 rounded-2xl bg-viewer-bg p-4 shadow-pop ring-1 ring-white/10">
+        <div className="animate-rise absolute bottom-full left-1/2 z-10 mb-2 w-[min(320px,80vw)] -translate-x-1/2 rounded-2xl bg-hero p-4 shadow-pop ring-1 ring-white/10">
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold">旋转角度</span>
             <span className="text-lg font-semibold tabular-nums">{label}°</span>

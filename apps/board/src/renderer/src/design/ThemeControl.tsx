@@ -23,7 +23,7 @@ export function ThemeControl({ inline = false }: { readonly inline?: boolean }) 
   if (inline) {
     return (
       <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-        <span id="appearance-label" className="text-sm font-medium text-ink">
+        <span id="appearance-label" className="text-sm font-medium text-foreground">
           外观
         </span>
         {group}

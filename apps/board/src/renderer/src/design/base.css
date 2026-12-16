@@ -8,12 +8,12 @@ body,
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--input) transparent;
+  scrollbar-color: var(--slate-7) transparent;
 }
 
 body {
   background: var(--background);
-  color: var(--foreground);
+  color: var(--slate-12);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   line-height: 1.35;
@@ -22,11 +22,11 @@ body {
 }
 
 .muted {
-  color: var(--muted-foreground);
+  color: var(--slate-11);
 }
 
 .class-text {
-  color: var(--foreground);
+  color: var(--slate-12);
   font-size: var(--t-class);
   font-weight: 700;
   line-height: 1.1;
@@ -34,7 +34,7 @@ body {
 }
 
 .display-text {
-  color: var(--foreground);
+  color: var(--slate-12);
   font-size: var(--t-display);
   font-weight: 800;
   line-height: 1;

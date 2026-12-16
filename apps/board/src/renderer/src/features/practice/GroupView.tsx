@@ -54,7 +54,7 @@ export default function GroupView({
         <h2 id="group-title" className="sr-only">
           全部小组答题情况
         </h2>
-        <div className="grid place-items-center rounded-[28px] border border-dashed border-line bg-surface/60 py-20 text-center">
+        <div className="grid place-items-center rounded-[28px] border border-dashed border-border bg-card/60 py-20 text-center">
           <p className="text-sm text-muted-foreground">暂无小组作答数据</p>
         </div>
       </section>
@@ -72,10 +72,10 @@ export default function GroupView({
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {rows.map((r) => (
-          <article key={r.name} className="flex flex-col rounded-[28px] border border-line bg-surface p-6 shadow-card">
+          <article key={r.name} className="flex flex-col rounded-[28px] border border-border bg-card p-6 shadow-card">
             <header className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-xs font-medium tracking-[0.16em] text-faint">
+                <div className="text-xs font-medium tracking-[0.16em] text-slate-10">
                   {String(r.index).padStart(2, '0')}
                 </div>
                 <h3 className="mt-1 font-serif text-xl font-semibold">{r.name}</h3>
@@ -89,7 +89,7 @@ export default function GroupView({
                 </div>
               </div>
               {best > 0 && r.rate === best && (
-                <span className="rounded-full bg-correct-soft px-2.5 py-1 text-xs font-medium text-correct">领先</span>
+                <span className="rounded-full bg-green-3 px-2.5 py-1 text-xs font-medium text-green-11">领先</span>
               )}
             </header>
 
@@ -97,23 +97,23 @@ export default function GroupView({
               <Ring value={r.rate} />
               <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-3 text-sm">
                 <Metric label="作答题次" value={r.answered} />
-                <Metric label="答对题数" value={r.correct} color="var(--color-correct)" />
-                <Metric label="答错题数" value={r.wrong} color="var(--color-wrong)" />
+                <Metric label="答对题数" value={r.correct} color="var(--green-11)" />
+                <Metric label="答错题数" value={r.wrong} color="var(--red-11)" />
                 <Metric label="未答题数" value={r.blank} />
               </dl>
             </div>
 
-            <footer className="mt-6 flex items-center justify-between border-t border-line-2 pt-4">
+            <footer className="mt-6 flex items-center justify-between border-t border-muted pt-4">
               <div className="flex -space-x-2">
                 {r.members.slice(0, 5).map((m) => (
                   <Avatar
                     key={`${m.seat ?? ''}-${m.name}`}
                     name={m.name}
-                    className="size-7 text-[10px] ring-2 ring-surface"
+                    className="size-7 text-[10px] ring-2 ring-card"
                   />
                 ))}
                 {r.members.length > 5 && (
-                  <span className="grid size-7 place-items-center rounded-full bg-line-2 text-[10px] font-medium text-muted-foreground ring-2 ring-surface">
+                  <span className="grid size-7 place-items-center rounded-full bg-muted text-[10px] font-medium text-muted-foreground ring-2 ring-card">
                     +{r.members.length - 5}
                   </span>
                 )}
@@ -124,7 +124,7 @@ export default function GroupView({
                   <RawButton
                     type="button"
                     onClick={() => onScore(r.name)}
-                    className="rounded-full bg-ink px-4 py-1.5 text-sm font-medium text-surface transition hover:opacity-90"
+                    className="rounded-full bg-foreground px-4 py-1.5 text-sm font-medium text-card transition hover:opacity-90"
                   >
                     评分
                   </RawButton>
@@ -155,7 +155,7 @@ function Ring({ value }: { value: number }) {
   return (
     <div className="relative size-[96px] shrink-0" role="img" aria-label={`小组答题正确率 ${value}%`}>
       <svg viewBox="0 0 96 96" className="size-full -rotate-90">
-        <circle cx="48" cy="48" r={r} fill="none" stroke="var(--color-line-2)" strokeWidth="8" />
+        <circle cx="48" cy="48" r={r} fill="none" stroke="var(--slate-4)" strokeWidth="8" />
         <circle
           cx="48"
           cy="48"

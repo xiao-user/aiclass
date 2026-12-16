@@ -33,9 +33,9 @@ export function Dot({ color, className = 'size-2' }: { color: string; className?
 
 export function Chip({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'pending' | 'ink' }) {
   const tones = {
-    neutral: 'bg-line-2 text-ink-2 ring-line',
-    pending: 'bg-pending-soft text-pending ring-pending/20',
-    ink: 'bg-hero text-hero-fg ring-hero',
+    neutral: 'bg-muted text-muted-foreground ring-border',
+    pending: 'bg-violet-3 text-violet-11 ring-violet-11/20',
+    ink: 'bg-hero text-white ring-hero',
   };
   return (
     <span
@@ -47,12 +47,12 @@ export function Chip({ children, tone = 'neutral' }: { children: ReactNode; tone
 }
 
 const AVATAR_VARS = [
-  'var(--avatar-0)',
-  'var(--avatar-1)',
-  'var(--avatar-2)',
-  'var(--avatar-3)',
-  'var(--avatar-4)',
-  'var(--avatar-5)',
+  'var(--brand-3)',
+  'var(--green-3)',
+  'var(--violet-3)',
+  'var(--brand-4)',
+  'var(--slate-4)',
+  'var(--violet-4)',
 ];
 
 export function Avatar({ name, className = 'size-8 text-xs' }: { name: string; className?: string }) {
@@ -62,7 +62,7 @@ export function Avatar({ name, className = 'size-8 text-xs' }: { name: string; c
   return (
     <span
       aria-hidden="true"
-      className={`inline-grid shrink-0 place-items-center rounded-full font-semibold text-ink-2 ${className}`}
+      className={`inline-grid shrink-0 place-items-center rounded-full font-semibold text-muted-foreground ${className}`}
       style={{ background: AVATAR_VARS[n % AVATAR_VARS.length] }}
     >
       {label}
@@ -86,10 +86,10 @@ export function AiChip({
   return (
     <span
       className={`flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-        grading ? 'bg-pending-soft text-pending' : 'bg-line-2 text-ink-2'
+        grading ? 'bg-violet-3 text-violet-11' : 'bg-muted text-muted-foreground'
       }`}
     >
-      <IconSparkles className={`size-3 ${grading ? 'animate-pulse' : 'text-pending'}`} />
+      <IconSparkles className={`size-3 ${grading ? 'animate-pulse' : 'text-violet-11'}`} />
       {idle ? 'AI 批改' : grading ? `AI 批改中${total ? ` ${done}/${total}` : ''}` : 'AI 已批改'}
     </span>
   );

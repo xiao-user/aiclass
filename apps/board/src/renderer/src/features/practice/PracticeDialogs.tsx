@@ -104,11 +104,11 @@ function CreatePracticeBody({
                   onClick={() => setModule(item.id)}
                   className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition ${
                     sel
-                      ? 'border-primary bg-primary-soft/60 ring-2 ring-primary/20'
-                      : 'border-border bg-surface hover:border-faint'
+                      ? 'border-primary bg-brand-3/60 ring-2 ring-primary/20'
+                      : 'border-border bg-card hover:border-slate-10'
                   }`}
                 >
-                  <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
                     {item.title}
                     {sel && <IconCheckmark1 className="size-4 text-primary" />}
                   </span>
@@ -328,9 +328,9 @@ function SettingsBody({
           </ToggleGroup>
         </div>
 
-        <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border bg-paper px-4 py-3">
+        <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border bg-slate-2 px-4 py-3">
           <div>
-            <div className="text-sm font-medium text-ink">允许学生提交后修改答案</div>
+            <div className="text-sm font-medium text-foreground">允许学生提交后修改答案</div>
             <div className="mt-0.5 text-xs text-muted-foreground">结束答题前学生可以重新选择并覆盖提交</div>
           </div>
           <Checkbox checked={change} onCheckedChange={(checked) => setChange(checked === true)} />
@@ -432,7 +432,7 @@ function PaperPracticeBody({
 
   return (
     <>
-      <DialogHeader className="border-b border-line-2 px-6 py-4 pr-14">
+      <DialogHeader className="border-b border-muted px-6 py-4 pr-14">
         <div className="text-xs text-muted-foreground">无需截图，直接点选设置题型与答案</div>
         <DialogTitle className="text-lg">无题练习</DialogTitle>
       </DialogHeader>
@@ -446,7 +446,7 @@ function PaperPracticeBody({
         />
       </div>
       {targets && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-2 bg-paper/70 px-6 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-muted bg-slate-2/70 px-6 py-3">
           <span className="text-xs font-medium text-muted-foreground">保存位置</span>
           <div className="min-w-0 flex-1 sm:max-w-[420px]">
             <Select value={targetId} onValueChange={setTargetId}>
@@ -468,7 +468,7 @@ function PaperPracticeBody({
           </div>
         </div>
       )}
-      <DialogFooter className="mx-0 mb-0 border-t border-line-2 px-6 py-3.5">
+      <DialogFooter className="mx-0 mb-0 border-t border-muted px-6 py-3.5">
         <Button type="button" size="lg" variant="secondary" onClick={onCancel}>
           取消
         </Button>
@@ -507,7 +507,7 @@ export function RealPreviewDialog({
       >
         {folder && (
           <>
-            <DialogHeader className="border-b border-line-2 px-6 py-4 pr-14">
+            <DialogHeader className="border-b border-muted px-6 py-4 pr-14">
               <div className="text-xs text-muted-foreground">试卷预览 · {folder.drafts.length} 道题</div>
               <DialogTitle className="text-lg">{title}</DialogTitle>
             </DialogHeader>
@@ -516,8 +516,8 @@ export function RealPreviewDialog({
                 <li className="py-16 text-center text-sm text-muted-foreground">该练习暂无题目</li>
               ) : (
                 folder.drafts.map((draft: ItemDraftInput, i) => (
-                  <li key={`${draft.problemId}-${i}`} className="flex gap-4 rounded-xl border border-line-2 p-4">
-                    <span className="font-serif text-xl leading-none font-semibold text-faint">
+                  <li key={`${draft.problemId}-${i}`} className="flex gap-4 rounded-xl border border-muted p-4">
+                    <span className="font-serif text-xl leading-none font-semibold text-slate-10">
                       {String(draft.printedNumber ?? i + 1).padStart(2, '0')}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -525,7 +525,7 @@ export function RealPreviewDialog({
                         <Chip>{KIND_LABEL[draft.kind] ?? draft.kind}</Chip>
                         <span className="text-xs text-muted-foreground">答案：{formatAnswerKey(draft.key)}</span>
                       </div>
-                      <div className="mt-2 text-[15px] leading-7 text-ink-2">
+                      <div className="mt-2 text-[15px] leading-7 text-muted-foreground">
                         <MathText text={formatDraftStem(draft, i)} />
                       </div>
                       {draft.figureUrls.length > 0 && (
@@ -535,7 +535,7 @@ export function RealPreviewDialog({
                               key={`${url}-${idx}`}
                               url={url}
                               alt={`第 ${i + 1} 题配图`}
-                              className="max-h-40 rounded-lg border border-line object-contain"
+                              className="max-h-40 rounded-lg border border-border object-contain"
                             />
                           ))}
                         </div>

@@ -35,7 +35,7 @@ export default function Overview({
         整体答题情况统计
       </h1>
 
-      <div className="relative overflow-hidden rounded-[28px] bg-hero p-7 text-hero-fg shadow-card md:p-9 lg:col-span-7">
+      <div className="relative overflow-hidden rounded-[28px] bg-hero p-7 text-white shadow-card md:p-9 lg:col-span-7">
         <div
           aria-hidden="true"
           className="hero-glow pointer-events-none absolute -top-32 -right-24 size-[380px] rounded-full opacity-50 blur-3xl"
@@ -112,10 +112,10 @@ export default function Overview({
 function Progress({ value }: { value: number }) {
   return (
     <span className="flex items-center gap-2">
-      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line-2">
-        <i className="block h-full rounded-full bg-ink" style={{ width: `${value}%` }} />
+      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+        <i className="block h-full rounded-full bg-foreground" style={{ width: `${value}%` }} />
       </span>
-      <span className="text-ink-2">{value}%</span>
+      <span className="text-muted-foreground">{value}%</span>
     </span>
   );
 }
@@ -136,11 +136,11 @@ function Stat({
   tone?: 'pending' | undefined;
 }) {
   return (
-    <div className="flex flex-col rounded-[24px] border border-line bg-surface p-5 shadow-card md:p-6">
+    <div className="flex flex-col rounded-[24px] border border-border bg-card p-5 shadow-card md:p-6">
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <span
           className={`grid size-7 place-items-center rounded-full ${
-            tone === 'pending' ? 'bg-pending-soft text-pending' : 'bg-line-2 text-ink-2'
+            tone === 'pending' ? 'bg-violet-3 text-violet-11' : 'bg-muted text-muted-foreground'
           }`}
         >
           {icon}
@@ -150,7 +150,7 @@ function Stat({
       <div className="mt-auto pt-6">
         <div className="flex items-baseline gap-1.5">
           <span
-            className={`text-[40px] leading-none font-semibold tracking-[-0.03em] ${tone === 'pending' ? 'text-pending' : ''}`}
+            className={`text-[40px] leading-none font-semibold tracking-[-0.03em] ${tone === 'pending' ? 'text-violet-11' : ''}`}
           >
             {value}
           </span>

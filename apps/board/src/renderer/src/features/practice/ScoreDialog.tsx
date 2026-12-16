@@ -38,7 +38,7 @@ export default function ScoreDialog({ target, current, onClose, onConfirm }: Pro
 
   const add = kind === 'add';
   const delta = value === null ? 0 : add ? value : -value;
-  const tone = add ? 'var(--color-primary)' : 'var(--color-wrong)';
+  const tone = add ? 'var(--brand-9)' : 'var(--red-11)';
 
   const switchKind = (k: 'add' | 'sub') => {
     setDraft({ ...active, target, kind: k, reason: null });
@@ -65,7 +65,7 @@ export default function ScoreDialog({ target, current, onClose, onConfirm }: Pro
                 {target.type === 'student' ? (
                   <Avatar name={target.name} className="size-11 text-sm" />
                 ) : (
-                  <span className="grid size-11 place-items-center rounded-lg bg-primary-soft text-primary">
+                  <span className="grid size-11 place-items-center rounded-lg bg-brand-3 text-primary">
                     <IconUsers className="size-5" />
                   </span>
                 )}
@@ -113,7 +113,7 @@ export default function ScoreDialog({ target, current, onClose, onConfirm }: Pro
                     className={`aspect-[1.15] rounded-lg border text-xl font-semibold tabular-nums transition ${
                       sel
                         ? 'text-white shadow-sm'
-                        : 'border-border bg-surface text-ink-2 hover:border-faint hover:bg-paper'
+                        : 'border-border bg-card text-muted-foreground hover:border-slate-10 hover:bg-slate-2'
                     }`}
                     style={sel ? { background: tone, borderColor: tone } : undefined}
                   >
@@ -146,10 +146,10 @@ export default function ScoreDialog({ target, current, onClose, onConfirm }: Pro
 
             <DialogFooter className="items-center sm:justify-between">
               <div className="text-sm text-muted-foreground">
-                当前积分 <b className="font-semibold text-ink tabular-nums">{current}</b>
+                当前积分 <b className="font-semibold text-foreground tabular-nums">{current}</b>
                 {value !== null && (
                   <>
-                    <span className="mx-1.5 text-faint">→</span>
+                    <span className="mx-1.5 text-slate-10">→</span>
                     <b className="font-semibold tabular-nums" style={{ color: tone }}>
                       {current + delta}
                     </b>

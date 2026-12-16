@@ -52,7 +52,7 @@ export default function Header({ left, center, actions, mode, modes, onMode, sho
   return (
     <footer
       onDoubleClick={handleDoubleClick}
-      className="window-footer window-footer-flush relative z-20 border-t border-line bg-paper/85 backdrop-blur-xl"
+      className="window-footer window-footer-flush relative z-20 border-t border-border bg-slate-2/85 backdrop-blur-xl"
     >
       <div className="flex min-h-16 w-full flex-wrap items-center gap-2 px-5 py-2 md:flex-nowrap md:px-6">
         <div className="flex shrink-0 items-center gap-2">

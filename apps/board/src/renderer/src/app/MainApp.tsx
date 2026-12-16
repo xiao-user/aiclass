@@ -253,7 +253,7 @@ function LessonApp({ view }: { readonly view: BoardView }) {
       )}
       {sheet?.kind === 'report' && (
         <Panel title="课堂练习报告" onClose={() => setSheet(null)}>
-          <div className="h-[min(78dvh,760px)] overflow-hidden rounded-2xl border border-line">
+          <div className="h-[min(78dvh,760px)] overflow-hidden rounded-2xl border border-border">
             <Suspense fallback={null}>
               <PracticeReport view={view} embedded onBack={() => setSheet(null)} />
             </Suspense>

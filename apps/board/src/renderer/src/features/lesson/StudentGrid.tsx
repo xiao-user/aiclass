@@ -27,7 +27,7 @@ export function StudentGrid(props: {
           <li key={student.seat}>
             <button
               type="button"
-              className={`tile tile-${tone} flex min-h-[88px] w-full flex-col items-start justify-between rounded-2xl border border-line/60 px-3.5 py-3 text-left transition hover:border-primary/40`}
+              className={`tile tile-${tone} flex min-h-[88px] w-full flex-col items-start justify-between rounded-2xl border border-border/60 px-3.5 py-3 text-left transition hover:border-primary/40`}
               disabled={disabled}
               onClick={() => props.onPick?.(student)}
               aria-label={`${student.seat} 号 ${student.name} ${text}`.trim()}

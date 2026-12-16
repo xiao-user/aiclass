@@ -33,7 +33,7 @@ export default function DetailDialog({ index, question, counts, buckets, onClose
       >
         {question && counts && index !== null && (
           <>
-            <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line-2 px-6 py-5 pr-14 md:px-8">
+            <header className="flex flex-wrap items-center justify-between gap-4 border-b border-muted px-6 py-5 pr-14 md:px-8">
               <div className="flex items-center gap-4">
                 <span className="font-serif text-3xl leading-none font-semibold">
                   {String(question.no).padStart(2, '0')}
@@ -43,7 +43,7 @@ export default function DetailDialog({ index, question, counts, buckets, onClose
                   <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                     <Chip>{question.type}</Chip>
                     <span>
-                      本题正确率 <b className="font-semibold text-ink">{rateText(counts.correct, base)}</b>
+                      本题正确率 <b className="font-semibold text-foreground">{rateText(counts.correct, base)}</b>
                     </span>
                   </div>
                 </div>
@@ -51,7 +51,7 @@ export default function DetailDialog({ index, question, counts, buckets, onClose
             </header>
 
             <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:grid-rows-1">
-              <div className="flex min-h-0 flex-col border-b border-line-2 p-6 md:border-r md:border-b-0 md:p-8">
+              <div className="flex min-h-0 flex-col border-b border-muted p-6 md:border-r md:border-b-0 md:p-8">
                 <div className="text-xs font-semibold tracking-[0.16em] text-muted-foreground">作答分布</div>
                 <div
                   role="group"
@@ -68,7 +68,7 @@ export default function DetailDialog({ index, question, counts, buckets, onClose
                         aria-label={`${b.label}${b.correct ? '，正确选项' : ''}，${b.names.length} 人`}
                         onClick={() => setSelection({ index, key: b.key })}
                         className={`group flex min-w-0 flex-1 flex-col items-center gap-3 rounded-2xl p-2 transition ${
-                          pressed ? 'bg-line-2' : 'hover:bg-paper'
+                          pressed ? 'bg-muted' : 'hover:bg-slate-2'
                         }`}
                       >
                         <span className="relative flex w-full flex-1 items-end justify-center">
@@ -80,17 +80,17 @@ export default function DetailDialog({ index, question, counts, buckets, onClose
                               opacity: pressed ? 1 : 0.55,
                             }}
                           >
-                            <span className="absolute -top-7 left-1/2 -translate-x-1/2 text-sm font-semibold text-ink tabular-nums">
+                            <span className="absolute -top-7 left-1/2 -translate-x-1/2 text-sm font-semibold text-foreground tabular-nums">
                               {b.names.length}
                             </span>
                           </span>
                         </span>
                         <span
-                          className={`text-center text-[13px] leading-tight ${pressed ? 'font-semibold text-ink' : 'text-muted-foreground'}`}
+                          className={`text-center text-[13px] leading-tight ${pressed ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}
                         >
                           {b.label}
                           {b.correct && (
-                            <small className="mt-0.5 block text-[11px] font-medium text-correct">正确</small>
+                            <small className="mt-0.5 block text-[11px] font-medium text-green-11">正确</small>
                           )}
                         </span>
                       </RawButton>
@@ -107,7 +107,7 @@ export default function DetailDialog({ index, question, counts, buckets, onClose
                         <i className="size-2.5 rounded-full" style={{ background: current.color }} />
                         {title}
                       </h3>
-                      <span className="rounded-full bg-line-2 px-2.5 py-0.5 text-xs font-medium text-ink-2">
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                         {current.names.length} 人
                       </span>
                     </div>
@@ -116,7 +116,7 @@ export default function DetailDialog({ index, question, counts, buckets, onClose
                         {current.names.map((name) => (
                           <li
                             key={name}
-                            className="flex items-center gap-2.5 rounded-xl border border-line-2 px-2.5 py-2 text-sm"
+                            className="flex items-center gap-2.5 rounded-xl border border-muted px-2.5 py-2 text-sm"
                           >
                             <Avatar name={name} className="size-7 text-[11px]" />
                             <span className="truncate">{name}</span>

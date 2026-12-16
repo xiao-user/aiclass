@@ -93,10 +93,10 @@ export function StartLesson({ view }: { readonly view: BoardView }) {
 
   return (
     <div className="mx-auto flex h-full w-full max-w-[920px] flex-col items-center justify-center px-6 py-8">
-      <div className="w-full rounded-[28px] border border-line bg-surface p-8 shadow-card md:p-10">
+      <div className="w-full rounded-[28px] border border-border bg-card p-8 shadow-card md:p-10">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-primary-soft px-3.5 py-1 text-sm font-medium text-primary">
+            <div className="inline-flex items-center gap-2 rounded-full bg-brand-3 px-3.5 py-1 text-sm font-medium text-primary">
               <IconRadio className="size-4" aria-hidden="true" />
               {cloud ? '云课堂已就绪' : '课堂模式'}
             </div>
@@ -134,7 +134,7 @@ export function StartLesson({ view }: { readonly view: BoardView }) {
                   type="button"
                   aria-pressed={selected}
                   className={`flex flex-col items-start gap-1 rounded-2xl border p-4 text-left transition ${
-                    selected ? 'border-primary bg-primary-soft/60' : 'border-line bg-secondary/50 hover:bg-secondary'
+                    selected ? 'border-primary bg-brand-3/60' : 'border-border bg-secondary/50 hover:bg-secondary'
                   }`}
                   onClick={() =>
                     void run({

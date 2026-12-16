@@ -1,7 +1,9 @@
 import { Button } from '@/components/ui/button';
+import { Sheet } from '@/design/components';
+import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { IconEye, IconEyeOff, IconLink, IconRadio } from '@/design/icons';
+import { IconEye, IconEyeOff, IconLink } from '@/design/icons';
 import { useState, type SubmitEvent } from 'react';
 
 function parseQuickBundle(raw: string): { username: string; password: string } | null {
@@ -44,7 +46,7 @@ export function CloudSetup() {
       const clip = await navigator.clipboard.readText();
       const parsed = parseQuickBundle(clip);
       if (!parsed) {
-        setError('剪贴板中未检测到一键登录链接，请直接输入教师账号与密码');
+        setError('未识别到登录码，请输入教师账号和密码');
         return;
       }
       setUsername(parsed.username);
@@ -80,61 +82,55 @@ export function CloudSetup() {
     }
   }
 
+  const close = () => window.close();
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-8 py-10">
-      <div className="rounded-[28px] border border-line bg-surface p-8 shadow-card">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-            <IconRadio className="size-6" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="font-serif text-2xl font-semibold">登录云课堂</h1>
-            <p className="text-sm text-muted-foreground">统一账号一次登录，自动连通多房间云课堂与 AI 题库网关</p>
-          </div>
-        </div>
-
-        <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl bg-secondary/70 px-4 py-3">
-          <span className="text-sm text-muted-foreground">有一键登录配置码？</span>
-          <Button type="button" variant="secondary" onClick={() => void pasteQuickConfig()} disabled={pending}>
+    <Sheet
+      title="AIClass 云课堂"
+      size="full"
+      windowed
+      className="cloud-login"
+      onClose={close}
+      footer={
+        <div className="flex w-full justify-center">
+          <Button
+            variant="ghost"
+            className="text-muted-foreground"
+            onClick={() => void pasteQuickConfig()}
+            disabled={pending}
+          >
             <IconLink data-icon="inline-start" aria-hidden="true" />
-            一键粘贴填入
+            粘贴登录码
           </Button>
         </div>
-
-        <form className="grid gap-5" onSubmit={(event) => void submit(event)}>
-          <div className="grid gap-2">
-            <Label htmlFor="cloud-username">教师账号</Label>
+      }
+    >
+      <form onChange={() => setError(undefined)} onSubmit={(event) => void submit(event)}>
+        <div className="grid gap-(--gap)">
+          <Label htmlFor="cloud-username">教师账号</Label>
+          <Input
+            controlSize="lg"
+            variant="filled"
+            id="cloud-username"
+            type="text"
+            autoComplete="username"
+            maxLength={128}
+            placeholder="输入教师账号"
+            value={username}
+            disabled={pending}
+            onChange={(event) => handleUsernameChange(event.target.value)}
+            required
+          />
+        </div>
+        <div className="grid gap-(--gap)">
+          <Label htmlFor="cloud-password">登录密码</Label>
+          <div className="relative">
             <Input
-              id="cloud-username"
-              type="text"
-              autoComplete="username"
-              className="h-12 rounded-xl text-base"
-              maxLength={128}
-              placeholder="输入教师账号"
-              value={username}
-              disabled={pending}
-              onChange={(event) => handleUsernameChange(event.target.value)}
-              required
-            />
-          </div>
-          <div className="grid gap-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="cloud-password">登录密码</Label>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setShowSecrets((prev) => !prev)}
-                aria-label={showSecrets ? '隐藏密码' : '显示密码'}
-              >
-                {showSecrets ? <IconEyeOff className="size-4" /> : <IconEye className="size-4" />}
-                {showSecrets ? '隐藏' : '显示'}
-              </Button>
-            </div>
-            <Input
+              controlSize="lg"
+              variant="filled"
               id="cloud-password"
               type={showSecrets ? 'text' : 'password'}
               autoComplete="current-password"
-              className="h-12 rounded-xl text-base"
+              className="pr-10"
               maxLength={128}
               placeholder="输入至少 6 位密码"
               value={password}
@@ -142,22 +138,23 @@ export function CloudSetup() {
               onChange={(event) => setPassword(event.target.value)}
               required
             />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              className="absolute inset-y-0 right-0"
+              onClick={() => setShowSecrets((prev) => !prev)}
+              aria-label={showSecrets ? '隐藏密码' : '显示密码'}
+            >
+              {showSecrets ? <IconEyeOff /> : <IconEye />}
+            </Button>
           </div>
-          {error !== undefined && (
-            <p className="rounded-xl bg-destructive/10 px-4 py-2.5 text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
-          <Button
-            size="lg"
-            type="submit"
-            className="h-12 rounded-full text-base font-semibold"
-            disabled={pending || !username.trim() || password.length < 6}
-          >
-            {pending ? '正在登录并建立实时通道…' : '登录进入大屏'}
-          </Button>
-        </form>
-      </div>
-    </main>
+        </div>
+        <Button type="submit" size="lg" disabled={pending || !username.trim() || password.length < 6}>
+          {pending ? '正在登录…' : '登录'}
+        </Button>
+        <FieldError className="text-center">{error}</FieldError>
+      </form>
+    </Sheet>
   );
 }

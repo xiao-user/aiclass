@@ -43,9 +43,9 @@ interface Props {
 }
 
 const difficultyTone: Record<string, string> = {
-  容易: 'text-correct',
-  中等: 'text-partial',
-  较难: 'text-wrong',
+  容易: 'text-green-11',
+  中等: 'text-amber-11',
+  较难: 'text-red-11',
 };
 
 export default function QuestionsView({
@@ -116,7 +116,7 @@ export default function QuestionsView({
       className="grid gap-8 lg:grid-cols-[272px_minmax(0,1fr)]"
     >
       <aside className="hidden lg:block">
-        <div className="sticky top-6 rounded-[24px] border border-line bg-surface p-5 shadow-card">
+        <div className="sticky top-6 rounded-[24px] border border-border bg-card p-5 shadow-card">
           <div className="flex items-baseline justify-between">
             <h2 id="questions-title" className="font-serif text-lg font-semibold">
               各题答题情况
@@ -136,21 +136,23 @@ export default function QuestionsView({
                     onClick={() => jump(i)}
                     aria-current={isActive ? 'true' : undefined}
                     className={`group grid w-full grid-cols-[28px_1fr_auto] items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${
-                      isActive ? 'bg-hero text-hero-fg' : 'hover:bg-line-2'
+                      isActive ? 'bg-hero text-white' : 'hover:bg-muted'
                     }`}
                   >
-                    <span className={`text-xs font-semibold tabular-nums ${isActive ? 'text-white/60' : 'text-faint'}`}>
+                    <span
+                      className={`text-xs font-semibold tabular-nums ${isActive ? 'text-white/60' : 'text-slate-10'}`}
+                    >
                       {String(q.no).padStart(2, '0')}
                     </span>
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 text-[13px] font-medium">
                         {q.type}
                         {c.pending > 0 && (
-                          <IconSparkles className={`size-3 ${isActive ? 'text-pending-light' : 'text-pending'}`} />
+                          <IconSparkles className={`size-3 ${isActive ? 'text-pending-light' : 'text-violet-11'}`} />
                         )}
                       </span>
                       <span
-                        className={`mt-1.5 block h-1 overflow-hidden rounded-full ${isActive ? 'bg-white/15' : 'bg-line-2'}`}
+                        className={`mt-1.5 block h-1 overflow-hidden rounded-full ${isActive ? 'bg-white/15' : 'bg-muted'}`}
                       >
                         <i
                           className="block h-full rounded-full transition-[width] duration-500"
@@ -224,11 +226,11 @@ function QuestionCard({
     <article
       id={`question-${i}`}
       aria-labelledby={`question-heading-${i}`}
-      className="overflow-hidden rounded-[28px] border border-line bg-surface shadow-card"
+      className="overflow-hidden rounded-[28px] border border-border bg-card shadow-card"
     >
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 px-6 pt-6 md:px-8 md:pt-7">
         <h3 id={`question-heading-${i}`} tabIndex={-1} className="flex items-center gap-4 outline-none">
-          <span className="font-serif text-[44px] leading-none font-semibold tracking-tight text-ink">
+          <span className="font-serif text-[44px] leading-none font-semibold tracking-tight text-foreground">
             <span className="sr-only">第</span>
             {String(q.no).padStart(2, '0')}
             <span className="sr-only">题</span>
@@ -260,30 +262,30 @@ function QuestionCard({
           {statuses.map((s) => (
             <span
               key={s.key}
-              className={`flex items-center gap-1.5 text-[13px] ${s.key === 'pending' ? 'text-pending' : 'text-muted-foreground'}`}
+              className={`flex items-center gap-1.5 text-[13px] ${s.key === 'pending' ? 'text-violet-11' : 'text-muted-foreground'}`}
             >
               <i className="size-2 rounded-full" style={{ background: s.color }} />
               {s.label}
-              <b className={`font-semibold tabular-nums ${s.key === 'pending' ? 'text-pending' : 'text-ink'}`}>
+              <b className={`font-semibold tabular-nums ${s.key === 'pending' ? 'text-violet-11' : 'text-foreground'}`}>
                 {c[s.key]}
               </b>
-              <span className="text-faint">人</span>
+              <span className="text-slate-10">人</span>
             </span>
           ))}
         </div>
       </div>
 
-      <div className="mx-6 mt-6 border-t border-line-2 md:mx-8" />
+      <div className="mx-6 mt-6 border-t border-muted md:mx-8" />
 
       <div className="px-6 py-6 md:px-8">
         {q.custom ? (
-          <div className="text-[16px] leading-8 text-ink">
+          <div className="text-[16px] leading-8 text-foreground">
             <QuestionVisual q={q} />
           </div>
         ) : (
           <>
             {q.stem && (
-              <div className="text-[16px] leading-8 text-ink">
+              <div className="text-[16px] leading-8 text-foreground">
                 <MathText text={q.stem} />
               </div>
             )}
@@ -294,7 +296,7 @@ function QuestionCard({
                     key={`${url}-${idx}`}
                     url={url}
                     alt={`第 ${q.no} 题配图 ${idx + 1}`}
-                    className="max-h-[360px] max-w-full rounded-2xl border border-line bg-paper object-contain"
+                    className="max-h-[360px] max-w-full rounded-2xl border border-border bg-slate-2 object-contain"
                   />
                 ))}
               </div>
@@ -315,12 +317,12 @@ function QuestionCard({
                   <div
                     key={`${letter}-${k}`}
                     className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-[15px] ${
-                      correct ? 'border-correct/30 bg-correct-soft text-ink' : 'border-line text-ink-2'
+                      correct ? 'border-green-11/30 bg-green-3 text-foreground' : 'border-border text-muted-foreground'
                     }`}
                   >
                     <b
                       className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${
-                        correct ? 'bg-correct text-white' : 'bg-line-2 text-ink-2'
+                        correct ? 'bg-green-11 text-white' : 'bg-muted text-muted-foreground'
                       }`}
                     >
                       {letter}
@@ -329,7 +331,7 @@ function QuestionCard({
                       <MathText text={choice.replace(/^[A-Z]\.\s*/, '')} />
                       {correct && <span className="sr-only">（正确选项）</span>}
                     </span>
-                    {correct && <IconCheckmark1 aria-hidden="true" className="size-4 shrink-0 text-correct" />}
+                    {correct && <IconCheckmark1 aria-hidden="true" className="size-4 shrink-0 text-green-11" />}
                   </div>
                 );
               })}
@@ -339,7 +341,7 @@ function QuestionCard({
               {q.choices.map((choice) => (
                 <span
                   key={choice}
-                  className="rounded-full border border-line bg-paper px-3.5 py-1.5 text-sm text-ink-2"
+                  className="rounded-full border border-border bg-slate-2 px-3.5 py-1.5 text-sm text-muted-foreground"
                 >
                   {choice}
                 </span>
@@ -351,13 +353,13 @@ function QuestionCard({
           <RawButton
             type="button"
             onClick={onGallery}
-            className="group mt-6 flex w-full items-center gap-4 rounded-2xl border border-line p-3 pr-5 text-left transition hover:border-primary/40 hover:bg-primary-soft/40"
+            className="group mt-6 flex w-full items-center gap-4 rounded-2xl border border-border p-3 pr-5 text-left transition hover:border-primary/40 hover:bg-brand-3/40"
           >
             <span className="flex -space-x-3">
               {gallery.submissions.slice(0, 5).map((sub) => (
                 <span
                   key={sub.name}
-                  className="relative h-16 w-12 overflow-hidden rounded-lg bg-line-2 ring-2 ring-surface"
+                  className="relative h-16 w-12 overflow-hidden rounded-lg bg-muted ring-2 ring-card"
                 >
                   <OrientedImage
                     src={sub.src}
@@ -370,26 +372,26 @@ function QuestionCard({
               ))}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 font-medium text-ink">
+              <span className="flex items-center gap-2 font-medium text-foreground">
                 <IconImages className="size-4 text-primary" /> 全部作答
                 <span className="text-sm font-normal text-muted-foreground">{gallery.submissions.length} 份图片</span>
               </span>
               {gallery.excellent > 0 && (
-                <span className="mt-1 flex items-center gap-1 text-xs text-partial">
+                <span className="mt-1 flex items-center gap-1 text-xs text-amber-11">
                   <IconStar className="size-3 fill-current" /> 优秀 {gallery.excellent}
                 </span>
               )}
             </span>
-            <IconChevronRight className="size-5 text-faint transition group-hover:translate-x-0.5 group-hover:text-primary" />
+            <IconChevronRight className="size-5 text-slate-10 transition group-hover:translate-x-0.5 group-hover:text-primary" />
           </RawButton>
         )}
 
         {answerLabel(q) && (
-          <div className="mt-6 rounded-2xl bg-paper p-5 ring-1 ring-line-2 ring-inset">
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-correct">
+          <div className="mt-6 rounded-2xl bg-slate-2 p-5 ring-1 ring-muted ring-inset">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-green-11">
               <IconCheckmark1 className="size-3.5" /> 参考答案
             </div>
-            <p className="text-[15px] leading-7 text-ink-2">
+            <p className="text-[15px] leading-7 text-muted-foreground">
               <MathText text={answerLabel(q)} />
             </p>
           </div>
@@ -401,24 +403,24 @@ function QuestionCard({
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-xs font-semibold tracking-[0.12em] text-muted-foreground">知识点</span>
                 {q.knowledge.split(/[，、]/).map((k) => (
-                  <span key={k} className="rounded-full bg-line-2 px-3 py-1 text-[13px] text-ink-2">
+                  <span key={k} className="rounded-full bg-muted px-3 py-1 text-[13px] text-muted-foreground">
                     {k}
                   </span>
                 ))}
               </div>
             )}
-            <div className="rounded-2xl border border-line p-5">
-              <div className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-partial">
+            <div className="rounded-2xl border border-border p-5">
+              <div className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-amber-11">
                 <IconLightbulb className="size-3.5" /> 解析
               </div>
-              <div className="space-y-3 text-[15px] leading-7 text-ink-2">
+              <div className="space-y-3 text-[15px] leading-7 text-muted-foreground">
                 {q.analysis.map((p, k) => {
                   const m = p.match(/^(示例[一二]：)(.*)$/s);
                   return (
                     <p key={k}>
                       {m ? (
                         <>
-                          <strong className="font-semibold text-ink">{m[1]}</strong>
+                          <strong className="font-semibold text-foreground">{m[1]}</strong>
                           {m[2]}
                         </>
                       ) : (
@@ -433,7 +435,7 @@ function QuestionCard({
         )}
       </div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line-2 bg-paper/60 px-6 py-3.5 md:px-8">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-muted bg-slate-2/60 px-6 py-3.5 md:px-8">
         <div className="flex flex-wrap items-center gap-2">
           {q.analysis.length > 0 && (
             <RawButton
@@ -441,7 +443,7 @@ function QuestionCard({
               onClick={onToggle}
               aria-expanded={open}
               aria-controls={panelId}
-              className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-ink-2 transition hover:bg-line-2 hover:text-ink"
+              className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
             >
               {open ? '收起解析' : '展开解析'}
               <IconChevronDown className={`size-4 transition ${open ? 'rotate-180' : ''}`} />
@@ -454,7 +456,7 @@ function QuestionCard({
           aria-haspopup="dialog"
           aria-label={`查看第 ${q.no} 题答题详情`}
           onClick={(e) => onDetail(i, e.currentTarget)}
-          className="group flex items-center gap-1.5 rounded-full bg-ink py-2 pr-3 pl-4 text-sm font-medium text-surface transition hover:opacity-90"
+          className="group flex items-center gap-1.5 rounded-full bg-foreground py-2 pr-3 pl-4 text-sm font-medium text-card transition hover:opacity-90"
         >
           查看答题详情
           <IconChevronRight className="size-4 transition group-hover:translate-x-0.5" />

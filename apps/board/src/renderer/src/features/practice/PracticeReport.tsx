@@ -116,11 +116,11 @@ export function PracticeReport({
   };
 
   return (
-    <div className="flex h-full flex-col bg-canvas text-ink">
+    <div className="flex h-full flex-col bg-background text-foreground">
       <main ref={mainRef} className="scrollbar-thin overscroll-contain relative min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1480px] space-y-8 px-5 pt-6 pb-16 md:px-8 md:pt-8">
           {exerciseOptions.length > 1 && activeExercise && (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-line bg-surface px-5 py-3.5 shadow-card">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-border bg-card px-5 py-3.5 shadow-card">
               <FilterSelect
                 label="练习轮次"
                 value={activeExercise.id}
@@ -159,8 +159,8 @@ export function PracticeReport({
                         </Button>
                       )}
                       {q.revealed && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-line-2 px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                          <IconCheckmark1 className="size-3.5 text-correct" /> 已公布
+                        <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                          <IconCheckmark1 className="size-3.5 text-green-11" /> 已公布
                         </span>
                       )}
                       {q.canVoid && (
@@ -192,8 +192,8 @@ export function PracticeReport({
               )}
             </>
           ) : (
-            <div className="grid place-items-center rounded-[28px] border border-dashed border-line bg-surface/60 py-24 text-center">
-              <p className="text-base font-medium text-ink-2">暂无练习报告</p>
+            <div className="grid place-items-center rounded-[28px] border border-dashed border-border bg-card/60 py-24 text-center">
+              <p className="text-base font-medium text-muted-foreground">暂无练习报告</p>
               <p className="mt-1.5 text-sm text-muted-foreground">发布并结束一次练习后，将在此生成完整班级报告</p>
             </div>
           )}
@@ -220,7 +220,7 @@ export function PracticeReport({
       )}
 
       {embedded && (
-        <div className="flex items-center justify-center border-t border-line bg-paper/90 px-5 py-3 backdrop-blur-xl">
+        <div className="flex items-center justify-center border-t border-border bg-slate-2/90 px-5 py-3 backdrop-blur-xl">
           <ToggleGroup
             type="single"
             variant="outline"

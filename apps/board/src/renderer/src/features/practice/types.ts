@@ -55,11 +55,11 @@ export interface StatusDef {
 }
 
 export const statusDefs: StatusDef[] = [
-  { key: 'correct', label: '答对', color: 'var(--color-correct)' },
-  { key: 'partial', label: '部分对', color: 'var(--color-partial)' },
-  { key: 'wrong', label: '答错', color: 'var(--color-wrong)' },
-  { key: 'blank', label: '未提交', color: 'var(--color-blank)' },
-  { key: 'pending', label: 'AI批改中', color: 'var(--color-pending)' },
+  { key: 'correct', label: '答对', color: 'var(--green-11)' },
+  { key: 'partial', label: '部分对', color: 'var(--amber-11)' },
+  { key: 'wrong', label: '答错', color: 'var(--red-11)' },
+  { key: 'blank', label: '未提交', color: 'var(--slate-8)' },
+  { key: 'pending', label: 'AI批改中', color: 'var(--violet-11)' },
 ];
 
 export type Counts = Record<Status, number>;
@@ -90,7 +90,7 @@ export const answerLabel = (q: QuestionDef): string =>
 export const percentage = (a: number, b: number): number => (b ? Math.round((a / b) * 100) : 0);
 export const rateText = (a: number, b: number): string => (b ? `${percentage(a, b)}%` : '--');
 export const rateColor = (r: number): string =>
-  r >= 80 ? 'var(--color-correct)' : r >= 60 ? 'var(--color-partial)' : 'var(--color-wrong)';
+  r >= 80 ? 'var(--green-11)' : r >= 60 ? 'var(--amber-11)' : 'var(--red-11)';
 
 export const fmtTime = (s: number): string =>
   `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;

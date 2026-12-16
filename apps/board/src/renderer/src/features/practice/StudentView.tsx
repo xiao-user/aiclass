@@ -36,11 +36,11 @@ export default function StudentView({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-[28px] border border-line bg-surface shadow-card">
+      <div className="overflow-hidden rounded-[28px] border border-border bg-card shadow-card">
         <div className="scrollbar-thin overflow-x-auto overscroll-x-contain">
           <table className="w-full min-w-[780px] text-left text-sm">
             <thead>
-              <tr className="border-b border-line-2 text-xs text-muted-foreground">
+              <tr className="border-b border-muted text-xs text-muted-foreground">
                 <th scope="col" className="py-4 pr-4 pl-6 font-medium md:pl-8">
                   学生
                 </th>
@@ -72,12 +72,12 @@ export default function StudentView({
                 const rate = answered > pending && base ? percentage(correct, base) : null;
                 const unstarted = answered === 0;
                 return (
-                  <tr key={s.name} className="border-b border-line-2 transition last:border-0 hover:bg-paper">
+                  <tr key={s.name} className="border-b border-muted transition last:border-0 hover:bg-slate-2">
                     <td className="py-3.5 pr-4 pl-6 md:pl-8">
                       <div className="flex items-center gap-3">
                         <Avatar name={s.seat || s.name} />
                         <div>
-                          <div className="font-medium text-ink">{s.name}</div>
+                          <div className="font-medium text-foreground">{s.name}</div>
                           {s.group > 0 ? (
                             <div className="text-xs text-muted-foreground">第{s.group}小组</div>
                           ) : (
@@ -106,22 +106,22 @@ export default function StudentView({
                           <span className="font-semibold tabular-nums">{answered === pending ? '--' : correct}</span>
                         )}
                         {pending > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-pending-soft px-2 py-0.5 text-xs text-pending">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-3 px-2 py-0.5 text-xs text-violet-11">
                             <IconSparkles className="size-3" />
                             AI批改中 <b className="font-semibold">{pending} 题</b>
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="px-4 text-ink-2 tabular-nums">
-                      {unstarted || s.seconds <= 0 ? <span className="text-faint">--</span> : fmtDuration(s.seconds)}
+                    <td className="px-4 text-muted-foreground tabular-nums">
+                      {unstarted || s.seconds <= 0 ? <span className="text-slate-10">--</span> : fmtDuration(s.seconds)}
                     </td>
                     <td className="px-4">
                       {rate === null ? (
-                        <span className="text-faint">--</span>
+                        <span className="text-slate-10">--</span>
                       ) : (
                         <div className="flex items-center gap-3">
-                          <span className="h-1.5 w-24 overflow-hidden rounded-full bg-line-2">
+                          <span className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
                             <i
                               className="block h-full rounded-full"
                               style={{ width: `${rate}%`, background: rateColor(rate) }}
@@ -138,7 +138,7 @@ export default function StudentView({
                           <RawButton
                             type="button"
                             onClick={() => onScore(s.name)}
-                            className="rounded-full border border-line px-4 py-1.5 text-sm font-medium text-ink-2 transition hover:border-ink hover:bg-ink hover:text-surface"
+                            className="rounded-full border border-border px-4 py-1.5 text-sm font-medium text-muted-foreground transition hover:border-foreground hover:bg-foreground hover:text-card"
                           >
                             评分
                           </RawButton>
@@ -164,7 +164,7 @@ export function ScoreBadge({ value }: { value: number }) {
       key={value}
       title="课堂积分"
       className={`animate-pop rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
-        pos ? 'bg-primary-soft text-primary' : 'bg-wrong-soft text-wrong'
+        pos ? 'bg-brand-3 text-primary' : 'bg-red-3 text-red-11'
       }`}
     >
       {pos ? '+' : ''}

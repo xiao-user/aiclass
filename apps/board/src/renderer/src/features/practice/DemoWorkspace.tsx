@@ -319,8 +319,8 @@ export default function DemoWorkspace({
       tone: 'info',
       body: (
         <>
-          「{sp.title}」{sessionLabel(sp, session)}正在作答，已提交 <b className="text-ink">{done}</b>/{roster.length}{' '}
-          人。同一时间只能进行一场作答，开始「{p.title}」{sessionLabel(p, next)}前需要先结束当前作答。
+          「{sp.title}」{sessionLabel(sp, session)}正在作答，已提交 <b className="text-foreground">{done}</b>/
+          {roster.length} 人。同一时间只能进行一场作答，开始「{p.title}」{sessionLabel(p, next)}前需要先结束当前作答。
         </>
       ),
       actions: [
@@ -358,7 +358,7 @@ export default function DemoWorkspace({
       body: (
         <>
           第 {nos(answered)} 题已经作答过。重新作答会清空这些题的作答记录、上传图片与「优秀作答」标记，且
-          <b className="text-wrong">无法恢复</b>。
+          <b className="text-red-11">无法恢复</b>。
           {fresh.length > 0 && <>你也可以只作答其余未答的第 {nos(fresh)} 题，已有数据不受影响。</>}
         </>
       ),
@@ -418,8 +418,8 @@ export default function DemoWorkspace({
       tone: 'danger',
       body: (
         <>
-          将删除{everything ? `${target.length} 道题、` : ''}约 <b className="text-ink">{affected}</b>{' '}
-          名学生的作答记录、上传图片与「优秀作答」标记，报告统计会同步更新，且<b className="text-wrong">无法恢复</b>。
+          将删除{everything ? `${target.length} 道题、` : ''}约 <b className="text-foreground">{affected}</b>{' '}
+          名学生的作答记录、上传图片与「优秀作答」标记，报告统计会同步更新，且<b className="text-red-11">无法恢复</b>。
           {thenStart && ' 清空后将立即开始新一轮作答。'}
         </>
       ),
@@ -590,12 +590,12 @@ export default function DemoWorkspace({
       <RawButton
         type="button"
         onClick={() => handleOpenDemoPaper(page === 'pick')}
-        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink-2 transition hover:border-faint hover:bg-line-2/50 hover:text-ink"
+        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-medium whitespace-nowrap text-muted-foreground transition hover:border-slate-10 hover:bg-muted/50 hover:text-foreground"
       >
         <IconFileText className="size-4" />
         无题练习
       </RawButton>
-      <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+      <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
     </div>
   );
 
@@ -603,7 +603,7 @@ export default function DemoWorkspace({
     <RawButton
       type="button"
       onClick={onExitDemo}
-      className="mr-1 flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-pending/60 bg-pending-soft px-3.5 text-xs font-semibold whitespace-nowrap text-pending transition hover:brightness-95"
+      className="mr-1 flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-violet-11/60 bg-violet-3 px-3.5 text-xs font-semibold whitespace-nowrap text-violet-11 transition hover:brightness-95"
     >
       <IconBeaker className="size-3.5" />
       演示模式 · 退出
@@ -611,7 +611,7 @@ export default function DemoWorkspace({
   );
 
   return (
-    <div className="h-full bg-canvas text-ink">
+    <div className="h-full bg-background text-foreground">
       {page === 'live' && session && sessionPractice ? (
         <DemoLiveSession
           practice={sessionPractice}
@@ -634,7 +634,7 @@ export default function DemoWorkspace({
                     <h1 className="font-serif text-[34px] leading-tight font-semibold md:text-[40px]">
                       {moduleMeta[surface].label}
                     </h1>
-                    <span className="rounded-full bg-pending-soft px-3 py-1 text-xs font-semibold text-pending">
+                    <span className="rounded-full bg-violet-3 px-3 py-1 text-xs font-semibold text-violet-11">
                       只读演示数据
                     </span>
                   </div>
@@ -660,8 +660,8 @@ export default function DemoWorkspace({
                       ))}
                     </ul>
                   ) : (
-                    <div className="grid place-items-center rounded-[28px] border border-dashed border-line bg-surface/60 py-20 text-center">
-                      <IconFileText className="size-8 text-faint" />
+                    <div className="grid place-items-center rounded-[28px] border border-dashed border-border bg-card/60 py-20 text-center">
+                      <IconFileText className="size-8 text-slate-10" />
                       <p className="mt-3 text-sm text-muted-foreground">没有符合筛选条件的练习</p>
                     </div>
                   )}
@@ -766,7 +766,7 @@ export default function DemoWorkspace({
                       <RawButton
                         type="button"
                         onClick={() => void captureScreen(true, false)}
-                        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink-2 transition hover:border-faint hover:text-ink"
+                        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-medium whitespace-nowrap text-muted-foreground transition hover:border-slate-10 hover:text-foreground"
                       >
                         <IconScreenCapture className="size-4" />
                         截图加题
@@ -774,7 +774,7 @@ export default function DemoWorkspace({
                       <RawButton
                         type="button"
                         onClick={() => handleOpenDemoPaper(true)}
-                        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink-2 transition hover:border-faint hover:text-ink"
+                        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-medium whitespace-nowrap text-muted-foreground transition hover:border-slate-10 hover:text-foreground"
                       >
                         <IconFileText className="size-4" />
                         无题练习
@@ -786,7 +786,7 @@ export default function DemoWorkspace({
                       type="button"
                       disabled={session?.practiceId === current.id}
                       onClick={() => askClear(current)}
-                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-wrong transition hover:bg-wrong-soft disabled:opacity-40"
+                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-red-11 transition hover:bg-red-3 disabled:opacity-40"
                     >
                       <IconTrash className="size-4" />
                       清除全部
@@ -796,7 +796,7 @@ export default function DemoWorkspace({
                     <RawButton
                       type="button"
                       onClick={() => openReport(current, null, 'pick')}
-                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-medium whitespace-nowrap text-surface transition hover:opacity-90"
+                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-medium whitespace-nowrap text-card transition hover:opacity-90"
                     >
                       <IconBarChart className="size-4" />
                       查看报告
@@ -923,7 +923,7 @@ export default function DemoWorkspace({
         {toastMsg && (
           <div
             key={toastMsg.id}
-            className="animate-rise rounded-full bg-hero px-5 py-2.5 text-sm text-hero-fg shadow-pop"
+            className="animate-rise rounded-full bg-hero px-5 py-2.5 text-sm text-white shadow-pop"
           >
             {toastMsg.text}
           </div>
@@ -949,7 +949,7 @@ function DemoSessionBanner({
   const scope = sessionLabel(practice, session);
   return (
     <div className="mx-auto max-w-[1180px] px-5 pt-6 md:px-8">
-      <div className="animate-rise flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[22px] bg-hero px-5 py-4 text-hero-fg shadow-card md:px-6">
+      <div className="animate-rise flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[22px] bg-hero px-5 py-4 text-white shadow-card md:px-6">
         <span className="relative flex size-2.5">
           <span className="absolute inset-0 animate-ping rounded-full bg-live-dot opacity-70" />
           <span className="relative size-2.5 rounded-full bg-live-dot" />
@@ -1022,8 +1022,8 @@ function DemoPracticeCard({
 
   return (
     <article
-      className={`relative flex flex-wrap items-center gap-5 rounded-[24px] border bg-surface p-4 pr-5 shadow-card transition md:flex-nowrap md:gap-6 md:p-5 md:pr-6 ${
-        live ? 'border-primary/40 ring-4 ring-primary/10' : 'border-line'
+      className={`relative flex flex-wrap items-center gap-5 rounded-[24px] border bg-card p-4 pr-5 shadow-card transition md:flex-nowrap md:gap-6 md:p-5 md:pr-6 ${
+        live ? 'border-primary/40 ring-4 ring-primary/10' : 'border-border'
       } ${menu ? 'z-20' : ''}`}
     >
       <div
@@ -1052,9 +1052,9 @@ function DemoPracticeCard({
             {p.time}
           </span>
           {summary && (
-            <span className="flex items-center gap-3 text-ink-2">
-              <span className="h-3 w-px bg-line" />
-              正确率 <b className="font-semibold text-ink">{summary.accuracy}%</b>
+            <span className="flex items-center gap-3 text-muted-foreground">
+              <span className="h-3 w-px bg-border" />
+              正确率 <b className="font-semibold text-foreground">{summary.accuracy}%</b>
               <span className="text-muted-foreground">提交 {summary.submitted} 人</span>
             </span>
           )}
@@ -1067,7 +1067,7 @@ function DemoPracticeCard({
                 return (
                   <i
                     key={id}
-                    className={`block h-1.5 w-6 rounded-full ${isLive ? 'animate-pulse bg-primary' : p.answered.includes(id) ? 'bg-correct' : 'bg-line'}`}
+                    className={`block h-1.5 w-6 rounded-full ${isLive ? 'animate-pulse bg-primary' : p.answered.includes(id) ? 'bg-green-11' : 'bg-border'}`}
                   />
                 );
               })}
@@ -1109,20 +1109,20 @@ function DemoPracticeCard({
             aria-haspopup="menu"
             aria-expanded={menu}
             onClick={() => setMenu((v) => !v)}
-            className="grid size-10 place-items-center rounded-full text-ink-2 transition hover:bg-line-2"
+            className="grid size-10 place-items-center rounded-full text-muted-foreground transition hover:bg-muted"
           >
             <IconMoreHorizontal className="size-5" />
           </RawButton>
           {menu && (
             <div
               role="menu"
-              className="animate-rise absolute top-full right-0 mt-2 w-52 rounded-2xl border border-line bg-surface p-1.5 shadow-pop"
+              className="animate-rise absolute top-full right-0 mt-2 w-52 rounded-2xl border border-border bg-card p-1.5 shadow-pop"
             >
               <RawButton
                 role="menuitem"
                 type="button"
                 onClick={item(() => onPreview(p))}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-ink-2 transition hover:bg-line-2"
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-muted-foreground transition hover:bg-muted"
               >
                 <IconEye className="size-4" />
                 预览题目
@@ -1133,7 +1133,7 @@ function DemoPracticeCard({
                   type="button"
                   disabled={live}
                   onClick={item(() => onRestart(p))}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-ink-2 transition hover:bg-line-2 disabled:pointer-events-none disabled:opacity-40"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-muted-foreground transition hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
                 >
                   <IconRotateCcw className="size-4" />
                   清空并重新练习
@@ -1145,7 +1145,7 @@ function DemoPracticeCard({
                   type="button"
                   disabled={live}
                   onClick={item(() => onClear(p))}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-wrong transition hover:bg-wrong-soft disabled:pointer-events-none disabled:opacity-40"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-red-11 transition hover:bg-red-3 disabled:pointer-events-none disabled:opacity-40"
                 >
                   <IconTrash className="size-4" />
                   清除作答数据
@@ -1212,14 +1212,14 @@ function DemoPracticeDetail({
                     liveIds.includes(id)
                       ? 'animate-pulse bg-primary'
                       : p.answered.includes(id)
-                        ? 'bg-correct'
-                        : 'bg-line'
+                        ? 'bg-green-11'
+                        : 'bg-border'
                   }`}
                 />
               ))}
             </div>
             <span className="text-sm text-muted-foreground tabular-nums">
-              已答 <b className="font-semibold text-ink">{done}</b> / {total} 题
+              已答 <b className="font-semibold text-foreground">{done}</b> / {total} 题
             </span>
           </div>
         </div>
@@ -1230,7 +1230,7 @@ function DemoPracticeDetail({
           type="button"
           disabled={!selectable.length}
           onClick={() => setPicked(allSelected ? [] : selectable)}
-          className="rounded-full bg-surface px-4 py-2 text-sm font-medium text-ink-2 ring-1 ring-line transition ring-inset hover:text-ink hover:ring-faint disabled:opacity-40"
+          className="rounded-full bg-card px-4 py-2 text-sm font-medium text-muted-foreground ring-1 ring-border transition ring-inset hover:text-foreground hover:ring-slate-10 disabled:opacity-40"
         >
           {allSelected ? '取消全选' : '全选'}
         </RawButton>
@@ -1238,7 +1238,7 @@ function DemoPracticeDetail({
           <RawButton
             type="button"
             onClick={() => setPicked(remaining)}
-            className="rounded-full bg-surface px-4 py-2 text-sm font-medium text-ink-2 ring-1 ring-line transition ring-inset hover:text-ink hover:ring-faint"
+            className="rounded-full bg-card px-4 py-2 text-sm font-medium text-muted-foreground ring-1 ring-border transition ring-inset hover:text-foreground hover:ring-slate-10"
           >
             选未答 {remaining.length}
           </RawButton>
@@ -1255,12 +1255,12 @@ function DemoPracticeDetail({
           return (
             <li
               key={id}
-              className={`animate-rise flex flex-wrap items-center gap-x-5 gap-y-4 rounded-[24px] border bg-surface p-4 shadow-card transition md:flex-nowrap md:py-5 md:pr-7 md:pl-3 ${
+              className={`animate-rise flex flex-wrap items-center gap-x-5 gap-y-4 rounded-[24px] border bg-card p-4 shadow-card transition md:flex-nowrap md:py-5 md:pr-7 md:pl-3 ${
                 isLive
                   ? 'border-primary/40 ring-4 ring-primary/10'
                   : isSel
                     ? 'border-primary ring-4 ring-primary/15'
-                    : 'border-line'
+                    : 'border-border'
               }`}
               style={{ animationDelay: `${k * 30}ms` }}
             >
@@ -1277,14 +1277,14 @@ function DemoPracticeDetail({
                       isSel
                         ? 'border-primary bg-primary text-primary-foreground'
                         : isLive
-                          ? 'border-line bg-line-2'
-                          : 'border-faint/70 group-hover:border-primary'
+                          ? 'border-border bg-muted'
+                          : 'border-slate-10/70 group-hover:border-primary'
                     }`}
                   >
                     {isSel && <IconCheckmark1 className="size-4" strokeWidth={3.5} />}
                   </span>
                 </span>
-                <span className="font-serif text-[34px] leading-none font-semibold text-ink">
+                <span className="font-serif text-[34px] leading-none font-semibold text-foreground">
                   {String(k + 1).padStart(2, '0')}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -1299,7 +1299,7 @@ function DemoPracticeDetail({
                       />
                     )}
                   </span>
-                  <span className="mt-2 line-clamp-2 block text-[15px] leading-7 text-ink-2">
+                  <span className="mt-2 line-clamp-2 block text-[15px] leading-7 text-muted-foreground">
                     {q.custom ? <QuestionVisual q={q} variant="thumb" /> : q.stem}
                   </span>
                 </span>
@@ -1315,7 +1315,7 @@ function DemoPracticeDetail({
                       {r.rate === null ? '--' : `${r.rate}%`}
                     </div>
                     <div className="mt-1 flex items-center justify-end gap-1 text-xs text-muted-foreground">
-                      提交 {r.submitted} 人{r.pending > 0 && <IconSparkles className="size-3 text-pending" />}
+                      提交 {r.submitted} 人{r.pending > 0 && <IconSparkles className="size-3 text-violet-11" />}
                     </div>
                   </div>
                 )}
@@ -1333,7 +1333,7 @@ function DemoPracticeDetail({
                       type="button"
                       aria-label="重新作答"
                       onClick={() => onRestart([id])}
-                      className="grid size-10 place-items-center rounded-full border border-line text-ink-2 transition hover:border-faint hover:text-ink"
+                      className="grid size-10 place-items-center rounded-full border border-border text-muted-foreground transition hover:border-slate-10 hover:text-foreground"
                     >
                       <IconRotateCcw className="size-4" />
                     </RawButton>
@@ -1348,7 +1348,7 @@ function DemoPracticeDetail({
                         type="button"
                         aria-label="删除此题"
                         onClick={() => onRemoveQuestion(id)}
-                        className="grid size-10 place-items-center rounded-full border border-line text-ink-2 transition hover:border-faint hover:text-ink"
+                        className="grid size-10 place-items-center rounded-full border border-border text-muted-foreground transition hover:border-slate-10 hover:text-foreground"
                       >
                         <IconTrash className="size-4" />
                       </RawButton>
@@ -1370,7 +1370,7 @@ function DemoPracticeDetail({
 
       {selected.length > 0 && (
         <div className="pointer-events-none sticky bottom-4 z-10 flex justify-center">
-          <div className="animate-rise pointer-events-auto flex w-full max-w-[860px] flex-wrap items-center gap-x-5 gap-y-3 rounded-[24px] bg-hero px-5 py-3.5 text-hero-fg shadow-pop">
+          <div className="animate-rise pointer-events-auto flex w-full max-w-[860px] flex-wrap items-center gap-x-5 gap-y-3 rounded-[24px] bg-hero px-5 py-3.5 text-white shadow-pop">
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
                 <span className="text-lg font-semibold tabular-nums">已选 {selected.length} 题</span>
@@ -1465,7 +1465,7 @@ function DemoLiveSession({
     <div className="flex h-full flex-col">
       <main className="scrollbar-thin overscroll-contain relative min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1480px] space-y-6 px-5 pt-6 pb-16 md:px-8 md:pt-8">
-          <section className="relative overflow-hidden rounded-[28px] bg-hero p-6 text-hero-fg shadow-card md:p-8">
+          <section className="relative overflow-hidden rounded-[28px] bg-hero p-6 text-white shadow-card md:p-8">
             <div
               aria-hidden="true"
               className="hero-glow pointer-events-none absolute -top-40 right-10 size-[420px] rounded-full opacity-50 blur-3xl"
@@ -1529,7 +1529,7 @@ function DemoLiveSession({
           {showQuestions && (
             <section
               aria-label="题目"
-              className="animate-rise rounded-[28px] border border-line bg-surface p-5 shadow-card md:p-6"
+              className="animate-rise rounded-[28px] border border-border bg-card p-5 shadow-card md:p-6"
             >
               <div className="mb-4 flex items-baseline justify-between">
                 <h2 className="font-serif text-lg font-semibold">{single ? '当前题目' : '题目'}</h2>
@@ -1537,13 +1537,13 @@ function DemoLiveSession({
               </div>
               <ol className="scrollbar-thin overscroll-contain grid max-h-[360px] gap-3 overflow-y-auto pr-1 lg:grid-cols-2">
                 {questions.map((q) => (
-                  <li key={q.no} className="flex gap-3 rounded-2xl border border-line-2 p-4">
-                    <span className="font-serif text-lg leading-none font-semibold text-faint">
+                  <li key={q.no} className="flex gap-3 rounded-2xl border border-muted p-4">
+                    <span className="font-serif text-lg leading-none font-semibold text-slate-10">
                       {String(q.no).padStart(2, '0')}
                     </span>
                     <div className="min-w-0">
                       <Chip>{q.type}</Chip>
-                      <div className="mt-2 line-clamp-3 text-sm leading-6 text-ink-2">
+                      <div className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">
                         {q.custom ? <QuestionVisual q={q} variant="thumb" /> : q.stem}
                       </div>
                     </div>
@@ -1561,7 +1561,7 @@ function DemoLiveSession({
               <div
                 role="radiogroup"
                 aria-label="筛选"
-                className="flex rounded-full bg-surface p-1 ring-1 ring-line ring-inset"
+                className="flex rounded-full bg-card p-1 ring-1 ring-border ring-inset"
               >
                 {(
                   [
@@ -1576,7 +1576,7 @@ function DemoLiveSession({
                     aria-checked={filter === f.key}
                     onClick={() => setFilter(f.key)}
                     className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                      filter === f.key ? 'bg-hero text-hero-fg' : 'text-muted-foreground hover:text-ink'
+                      filter === f.key ? 'bg-hero text-white' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {f.label} <span className="tabular-nums opacity-70">{f.n}</span>
@@ -1593,7 +1593,7 @@ function DemoLiveSession({
                   <li
                     key={name}
                     className={`relative flex flex-col items-center rounded-[22px] border px-3 pt-5 pb-4 text-center transition-colors duration-500 ${
-                      isDone ? 'border-correct/25 bg-surface shadow-card' : 'border-dashed border-line bg-surface/50'
+                      isDone ? 'border-green-11/25 bg-card shadow-card' : 'border-dashed border-border bg-card/50'
                     }`}
                   >
                     <span className="relative">
@@ -1602,15 +1602,17 @@ function DemoLiveSession({
                         className={`size-14 text-base transition ${isDone ? '' : 'opacity-45 grayscale'}`}
                       />
                       {isDone && (
-                        <span className="animate-pop absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-correct text-white ring-[3px] ring-surface">
+                        <span className="animate-pop absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-green-11 text-white ring-[3px] ring-card">
                           <IconCheckmark1 className="size-3.5" strokeWidth={3} />
                         </span>
                       )}
                     </span>
-                    <span className={`mt-3 text-[15px] font-medium ${isDone ? 'text-ink' : 'text-muted-foreground'}`}>
+                    <span
+                      className={`mt-3 text-[15px] font-medium ${isDone ? 'text-foreground' : 'text-muted-foreground'}`}
+                    >
                       {name}
                     </span>
-                    <span className={`mt-1 text-xs tabular-nums ${isDone ? 'text-correct' : 'text-faint'}`}>
+                    <span className={`mt-1 text-xs tabular-nums ${isDone ? 'text-green-11' : 'text-slate-10'}`}>
                       {isDone ? `${fmtTime(t)} 提交` : '作答中'}
                     </span>
                   </li>
@@ -1629,7 +1631,7 @@ function DemoLiveSession({
             type="button"
             onClick={() => setShowQuestions((v) => !v)}
             aria-pressed={showQuestions}
-            className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink-2 transition hover:border-faint hover:text-ink"
+            className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground transition hover:border-slate-10 hover:text-foreground"
           >
             {showQuestions ? <IconEyeOff className="size-4" /> : <IconEye className="size-4" />}
             {showQuestions ? '隐藏题目' : '显示题目'}
@@ -1640,7 +1642,7 @@ function DemoLiveSession({
             type="button"
             onClick={end}
             className={`mr-2 flex items-center gap-2 rounded-full py-2 pr-5 pl-4 text-sm font-medium text-white transition ${
-              confirming ? 'bg-wrong hover:brightness-110' : 'bg-primary shadow-accent hover:brightness-110'
+              confirming ? 'bg-red-11 hover:brightness-110' : 'bg-primary shadow-accent hover:brightness-110'
             }`}
           >
             <IconFlag className="size-4" />
@@ -1668,11 +1670,11 @@ function DemoPreviewDialog({ practice, onClose }: { practice: DemoPractice | nul
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current?.close()}
       aria-labelledby="demo-preview-title"
-      className="m-auto h-[min(720px,92dvh)] w-[min(760px,calc(100vw-32px))] overflow-hidden rounded-[28px] border border-line bg-surface p-0 text-ink shadow-pop open:flex open:flex-col"
+      className="m-auto h-[min(720px,92dvh)] w-[min(760px,calc(100vw-32px))] overflow-hidden rounded-[28px] border border-border bg-card p-0 text-foreground shadow-pop open:flex open:flex-col"
     >
       {practice && (
         <>
-          <header className="flex items-center justify-between gap-4 border-b border-line-2 px-6 py-5 md:px-8">
+          <header className="flex items-center justify-between gap-4 border-b border-muted px-6 py-5 md:px-8">
             <div>
               <div className="text-xs text-muted-foreground">试卷预览 · {list.length} 道题</div>
               <h2 id="demo-preview-title" className="mt-1 font-serif text-xl font-semibold">
@@ -1684,7 +1686,7 @@ function DemoPreviewDialog({ practice, onClose }: { practice: DemoPractice | nul
                 type="submit"
                 aria-label="关闭预览"
                 autoFocus
-                className="grid size-10 place-items-center rounded-full bg-line-2 text-ink-2 transition hover:bg-line hover:text-ink"
+                className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground transition hover:bg-border hover:text-foreground"
               >
                 <IconClose className="size-4" />
               </RawButton>
@@ -1692,13 +1694,13 @@ function DemoPreviewDialog({ practice, onClose }: { practice: DemoPractice | nul
           </header>
           <ol className="scrollbar-thin overscroll-contain min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-6 md:px-8">
             {list.map((q, i) => (
-              <li key={i} className="flex gap-4 rounded-2xl border border-line-2 p-4">
-                <span className="font-serif text-xl leading-none font-semibold text-faint">
+              <li key={i} className="flex gap-4 rounded-2xl border border-muted p-4">
+                <span className="font-serif text-xl leading-none font-semibold text-slate-10">
                   {String(i + 1).padStart(2, '0')}
                 </span>
                 <div className="min-w-0">
                   <Chip>{q.type}</Chip>
-                  <div className="mt-2 text-[15px] leading-7 text-ink-2">
+                  <div className="mt-2 text-[15px] leading-7 text-muted-foreground">
                     {q.custom ? <QuestionVisual q={q} variant="thumb" /> : q.stem}
                   </div>
                 </div>

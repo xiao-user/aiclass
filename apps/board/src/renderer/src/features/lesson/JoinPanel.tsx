@@ -89,7 +89,7 @@ export function JoinPanel({
   return (
     <div className="mx-auto grid h-full w-full max-w-[1380px] grid-cols-1 gap-6 px-5 py-4 lg:grid-cols-[340px_1fr]">
       <div className="flex flex-col gap-4">
-        <section className="rounded-[24px] bg-hero p-5 text-hero-fg shadow-card" aria-label="课堂入班口令">
+        <section className="rounded-[24px] bg-hero p-5 text-white shadow-card" aria-label="课堂入班口令">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-medium text-white/70">
               <span className="relative flex size-2">
@@ -114,7 +114,7 @@ export function JoinPanel({
         </section>
 
         <section
-          className="rounded-[24px] border border-line bg-surface p-5 shadow-card"
+          className="rounded-[24px] border border-border bg-card p-5 shadow-card"
           aria-labelledby="attendance-heading"
         >
           <h2 id="attendance-heading" className="text-sm font-semibold text-muted-foreground">
@@ -147,7 +147,7 @@ export function JoinPanel({
 
         {pendingCount > 0 && (
           <section
-            className="rounded-[24px] border border-line bg-surface p-5 shadow-card"
+            className="rounded-[24px] border border-border bg-card p-5 shadow-card"
             aria-labelledby="join-requests-heading"
           >
             <div className="mb-3 flex items-center justify-between gap-2">
@@ -191,7 +191,7 @@ export function JoinPanel({
       </div>
 
       <section
-        className="flex min-h-0 flex-col rounded-[24px] border border-line bg-surface p-5 shadow-card"
+        className="flex min-h-0 flex-col rounded-[24px] border border-border bg-card p-5 shadow-card"
         aria-labelledby="classroom-seats-heading"
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -261,7 +261,7 @@ export function JoinCodeSheet({ lesson, onClose }: { readonly lesson: LessonView
       }
     >
       <div className="flex flex-col items-center gap-5 py-2 text-center">
-        <div className="w-full rounded-2xl bg-hero px-6 py-4 text-hero-fg">
+        <div className="w-full rounded-2xl bg-hero px-6 py-4 text-white">
           <div className="text-xs text-white/70">6 位课堂口令</div>
           <div className="mt-1 font-mono text-5xl font-bold tracking-[0.18em] tabular-nums">{roomCode}</div>
         </div>

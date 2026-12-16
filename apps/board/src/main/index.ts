@@ -1,3 +1,4 @@
+import { slate, slateDark } from '@radix-ui/colors';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { PROTOCOL_VERSION, SPEC_VERSION } from '@aiclass/classroom-protocol';
@@ -122,6 +123,10 @@ if (app.requestSingleInstanceLock()) {
 }
 
 async function start(): Promise<void> {
+  if (process.platform === 'darwin' && !app.isPackaged) {
+    const logo = nativeImage.createFromPath(join(__dirname, '../../build/icon.png'));
+    if (!logo.isEmpty()) app.dock?.setIcon(logo);
+  }
   const dataDir = devEnv('AICLASS_DATA_DIR') ?? join(app.getPath('userData'), 'hub');
   logger = new RollingLogger(join(app.getPath('userData'), 'logs'));
   if (softwareGpuFallbackActive) logger.log('warn', 'gpu-fallback.enabled-at-startup');
@@ -177,7 +182,7 @@ async function start(): Promise<void> {
     preload: join(__dirname, '../preload/index.js'),
     devTools: !app.isPackaged,
     screenInches: Number.isFinite(screenInches) ? screenInches : undefined,
-    background: nativeTheme.shouldUseDarkColors ? '#0f141e' : '#eef2f8',
+    background: nativeTheme.shouldUseDarkColors ? slateDark.slate1 : slate.slate3,
     headless,
     onRendererGone: (kind, details) => logger?.log('error', 'render-process-gone', { kind, ...details }),
   });
@@ -321,7 +326,25 @@ async function openCloudSetup(dataDir: string, box: SecretBox): Promise<void> {
   let connecting = false;
   const setup = new BrowserWindow(
     secureWindowOptions(
-      { width: 560, height: 500, minWidth: 420, minHeight: 420, show: false, title: 'AIClass · 登录云课堂' },
+      {
+        width: 380,
+        height: 392,
+        minWidth: 380,
+        minHeight: 356,
+        titleBarStyle: 'hidden',
+        ...(process.platform === 'win32' && {
+          titleBarOverlay: {
+            color: '#00000000',
+            symbolColor: nativeTheme.shouldUseDarkColors ? slateDark.slate12 : slate.slate12,
+            height: 32,
+          },
+        }),
+        roundedCorners: true,
+        hasShadow: true,
+        autoHideMenuBar: true,
+        show: false,
+        title: 'AIClass · 登录云课堂',
+      },
       { preload: join(__dirname, '../preload/index.js'), devTools: !app.isPackaged },
     ),
   );

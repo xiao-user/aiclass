@@ -1,101 +1,89 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@radix-ui/colors/gray.css';
-@import '@radix-ui/colors/indigo.css';
+@import '@radix-ui/colors/slate.css';
+@import '@radix-ui/colors/violet.css';
 @import '@radix-ui/colors/green.css';
 @import '@radix-ui/colors/amber.css';
 @import '@radix-ui/colors/red.css';
-@import '@radix-ui/colors/gray-dark.css';
-@import '@radix-ui/colors/indigo-dark.css';
+@import '@radix-ui/colors/slate-dark.css';
+@import '@radix-ui/colors/violet-dark.css';
 @import '@radix-ui/colors/green-dark.css';
 @import '@radix-ui/colors/amber-dark.css';
 @import '@radix-ui/colors/red-dark.css';
 @import '@radix-ui/colors/black-alpha.css';
+@import '@radix-ui/colors/white-alpha.css';
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Radix Custom Colors · github.com/radix-ui/website/blob/main/components/generate-radix-colors.tsx
+   accent #2f6bff · neutral Slate 9 · backgrounds white / Slate Dark 1 · sRGB */
+:root {
+  --brand-1: #fcfdff;
+  --brand-2: #f6f9ff;
+  --brand-3: #ebf2ff;
+  --brand-4: #dceaff;
+  --brand-5: #cbe0ff;
+  --brand-6: #b6d2ff;
+  --brand-7: #9ec0ff;
+  --brand-8: #7ca6fd;
+  --brand-9: #2f6bff;
+  --brand-10: #2960e6;
+  --brand-11: #255be1;
+  --brand-12: #142d67;
+  --brand-a1: #0055ff03;
+  --brand-a2: #0055ff09;
+  --brand-a3: #005aff14;
+  --brand-a4: #0066ff23;
+  --brand-a5: #0067ff34;
+  --brand-a6: #0062ff49;
+  --brand-a7: #005aff61;
+  --brand-a8: #0052fc83;
+  --brand-a9: #004affd0;
+  --brand-a10: #0042e1d6;
+  --brand-a11: #003fdcda;
+  --brand-a12: #001b5aeb;
+  --brand-contrast: #fff;
+}
+
+.dark {
+  --brand-1: #0a111e;
+  --brand-2: #0f1728;
+  --brand-3: #11244f;
+  --brand-4: #132d6a;
+  --brand-5: #1a377e;
+  --brand-6: #22438f;
+  --brand-7: #2a4fa4;
+  --brand-8: #315cc0;
+  --brand-9: #2f6bff;
+  --brand-10: #235cef;
+  --brand-11: #8ab5ff;
+  --brand-12: #d0e2ff;
+  --brand-a1: #0012fd0c;
+  --brand-a2: #0054fc17;
+  --brand-a3: #115cff41;
+  --brand-a4: #165cfd5f;
+  --brand-a5: #2565ff74;
+  --brand-a6: #3271ff86;
+  --brand-a7: #3975ff9d;
+  --brand-a8: #3c77ffbb;
+  --brand-a9: #2f6bff;
+  --brand-a10: #2462ffee;
+  --brand-a11: #8ab5ff;
+  --brand-a12: #d0e2ff;
+  --brand-contrast: #fff;
+}
 
 :root {
   color-scheme: light;
-  --canvas: #eef2f8;
-  --paper: #f8fafd;
-  --surface: #ffffff;
-  --ink: #0f1b33;
-  --ink-2: #3b4a66;
-  --faint: #9aa7bd;
-  --line: #dde5f0;
-  --line-2: #e9eef6;
-  --background: var(--canvas);
-  --foreground: var(--ink);
-  --card: var(--surface);
-  --card-foreground: var(--foreground);
-  --popover: var(--surface);
-  --popover-foreground: var(--foreground);
-  --primary: #2f6bff;
-  --primary-foreground: #ffffff;
-  --primary-hover: #2157e0;
-  --primary-text: #1f4fd1;
-  --primary-soft: #e6eeff;
-  --secondary: var(--line-2);
-  --secondary-foreground: var(--foreground);
-  --muted: var(--line-2);
-  --muted-foreground: #6b7a94;
-  --accent: var(--primary-soft);
-  --accent-foreground: var(--primary-text);
-  --destructive: #e2685f;
-  --destructive-foreground: #ffffff;
-  --border: var(--line);
-  --input: #c5d0e2;
-  --ring: var(--primary);
-  --correct: #1f9d8a;
-  --correct-soft: #e1f4f0;
-  --partial: #e0a93b;
-  --partial-soft: #fbf1dc;
-  --wrong: #e2685f;
-  --wrong-soft: #fdeceb;
-  --blank: #c3ccdb;
-  --pending: #6d63e8;
-  --pending-soft: #ecebfd;
-  --live-dot: #5ee0c4;
-  --hero: #0f1b33;
-  --hero-fg: #ffffff;
-  --viewer-bg: #0a1222;
-  --viewer-card: #121c31;
-  --wrong-light: #ffb4a8;
-  --pending-light: #b7adf5;
-  --success: var(--correct);
-  --warning: var(--partial);
-  --success-soft: var(--correct-soft);
-  --warning-soft: var(--partial-soft);
-  --sidebar: var(--paper);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
-  --chart-1: var(--primary);
-  --chart-2: var(--correct);
-  --chart-3: var(--partial);
-  --chart-4: var(--muted-foreground);
-  --chart-5: var(--wrong);
-  --chart-missing: var(--blank);
-  --backdrop: rgb(15 27 51 / 0.42);
-  --elevation-color: #0f1b33;
-  --cover-zh: linear-gradient(135deg, #2f6bff 0%, #1b3fae 100%);
-  --cover-math: linear-gradient(135deg, #17a2a0 0%, #0c5f74 100%);
-  --cover-en: linear-gradient(135deg, #7a6cf0 0%, #3f35a8 100%);
-  --cover-dot: radial-gradient(circle at 1px 1px, #ffffff 1px, transparent 0);
-  --hero-glow: radial-gradient(circle, #2f6bff 0%, transparent 65%);
-  --avatar-0: #dfe8fb;
-  --avatar-1: #d9efec;
-  --avatar-2: #e6e3fa;
-  --avatar-3: #d8e9f7;
-  --avatar-4: #e3ecf3;
-  --avatar-5: #dde3f5;
-  --hero-grid: linear-gradient(to right, #ffffff 1px, transparent 1px);
-  --viewer-grid:
-    linear-gradient(to right, rgb(255 255 255 / 0.35) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.35) 1px, transparent 1px);
+  --background: var(--slate-3);
+  --card: var(--color-white);
+  --secondary: var(--slate-4);
+  --live-dot: var(--green-7);
+  --hero: var(--slate-12);
+  --viewer-card: var(--slate-11);
+  --wrong-light: var(--red-6);
+  --pending-light: var(--violet-6);
+  --backdrop: var(--black-a6);
+  --elevation-color: var(--slate-12);
   --radius: calc(var(--spacing) * 2.5);
   --radius-full: 9999px;
   --control-radius: var(--radius-full);
@@ -103,113 +91,54 @@
 
 .dark {
   color-scheme: dark;
-  --canvas: #0f141e;
-  --paper: #161d2b;
-  --surface: #1c2436;
-  --ink: #eef3ff;
-  --ink-2: #c1cde2;
-  --faint: #6e7f9c;
-  --line: #2a364d;
-  --line-2: #222d42;
-  --background: var(--canvas);
-  --foreground: var(--ink);
-  --card: var(--surface);
-  --popover: var(--surface);
-  --primary: #4d82ff;
-  --primary-hover: #3a70f2;
-  --primary-text: #94b5ff;
-  --primary-soft: #1d2e52;
-  --secondary: #222d42;
-  --muted: #222d42;
-  --muted-foreground: #96a5bf;
-  --accent: #1d2e52;
-  --accent-foreground: #94b5ff;
-  --border: var(--line);
-  --input: #3b4b69;
-  --ring: #6e9bff;
-  --correct: #38c2ab;
-  --correct-soft: #133934;
-  --partial: #ebb84d;
-  --partial-soft: #3c3018;
-  --wrong: #f07b73;
-  --wrong-soft: #432227;
-  --blank: #4a5975;
-  --pending: #9088ff;
-  --pending-soft: #262350;
-  --backdrop: rgb(5 8 15 / 0.65);
-  --elevation-color: #000000;
-  --hero: #0b1220;
-  --hero-fg: #ffffff;
-  --avatar-0: #253452;
-  --avatar-1: #1f3b3c;
-  --avatar-2: #302d50;
-  --avatar-3: #20364a;
-  --avatar-4: #263544;
-  --avatar-5: #27314a;
+  --background: var(--slate-1);
+  --card: var(--slate-3);
+  --backdrop: var(--black-a8);
+  --elevation-color: var(--black-a12);
+  --hero: var(--slate-1);
+  --viewer-card: var(--slate-3);
+  --live-dot: var(--green-10);
+  --wrong-light: var(--red-11);
+  --pending-light: var(--violet-11);
 }
 
+/* Map Tailwind utilities directly to Radix. Only theme-dependent roles live above. */
 @theme inline static {
-  --color-canvas: var(--canvas);
-  --color-paper: var(--paper);
-  --color-surface: var(--surface);
-  --color-ink: var(--ink);
-  --color-ink-2: var(--ink-2);
-  --color-faint: var(--faint);
-  --color-line: var(--line);
-  --color-line-2: var(--line-2);
+  --color-amber-11: var(--amber-11);
+  --color-amber-3: var(--amber-3);
+  --color-brand-10: var(--brand-10);
+  --color-brand-11: var(--brand-11);
+  --color-brand-3: var(--brand-3);
+  --color-green-11: var(--green-11);
+  --color-green-3: var(--green-3);
+  --color-red-11: var(--red-11);
+  --color-red-3: var(--red-3);
+  --color-violet-11: var(--violet-11);
+  --color-violet-3: var(--violet-3);
+  --color-slate-2: var(--slate-2);
+  --color-slate-10: var(--slate-10);
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-foreground: var(--slate-12);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary-hover: var(--primary-hover);
-  --color-primary-text: var(--primary-text);
-  --color-primary-soft: var(--primary-soft);
+  --color-card-foreground: var(--slate-12);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--slate-12);
+  --color-primary: var(--brand-9);
+  --color-primary-foreground: var(--brand-contrast);
   --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-correct: var(--correct);
-  --color-correct-soft: var(--correct-soft);
-  --color-partial: var(--partial);
-  --color-partial-soft: var(--partial-soft);
-  --color-wrong: var(--wrong);
-  --color-wrong-soft: var(--wrong-soft);
-  --color-blank: var(--blank);
-  --color-pending: var(--pending);
-  --color-pending-soft: var(--pending-soft);
+  --color-secondary-foreground: var(--slate-12);
+  --color-muted: var(--slate-4);
+  --color-muted-foreground: var(--slate-11);
+  --color-accent: var(--brand-3);
+  --color-destructive: var(--red-11);
+  --color-border: var(--slate-6);
+  --color-input: var(--slate-7);
+  --color-ring: var(--brand-9);
   --color-live-dot: var(--live-dot);
   --color-hero: var(--hero);
-  --color-hero-fg: var(--hero-fg);
-  --color-viewer-bg: var(--viewer-bg);
   --color-viewer-card: var(--viewer-card);
   --color-wrong-light: var(--wrong-light);
   --color-pending-light: var(--pending-light);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
   --font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
   --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
   --radius-sm: calc(var(--radius) - var(--spacing));
@@ -226,7 +155,7 @@
   --shadow-pop:
     0 24px 60px -20px color-mix(in srgb, var(--elevation-color) 35%, transparent),
     0 2px 6px color-mix(in srgb, var(--elevation-color) 6%, transparent);
-  --shadow-accent: 0 6px 16px -6px color-mix(in srgb, var(--primary) 70%, transparent);
+  --shadow-accent: 0 6px 16px -6px color-mix(in srgb, var(--brand-9) 70%, transparent);
   --shadow-2xs: 0 calc(var(--spacing) * 0.25) color-mix(in oklab, var(--elevation-color) 5%, transparent);
   --shadow-xs: 0 calc(var(--spacing) * 0.25) calc(var(--spacing) * 0.5)
     color-mix(in oklab, var(--elevation-color) 5%, transparent);
@@ -273,7 +202,7 @@
 
 @layer base {
   * {
-    border-color: var(--border);
+    border-color: var(--slate-6);
   }
   dialog::backdrop {
     background: var(--backdrop);
@@ -284,7 +213,7 @@
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: var(--input) transparent;
+    scrollbar-color: var(--slate-7) transparent;
   }
   .no-scrollbar {
     scrollbar-width: none;
@@ -296,27 +225,38 @@
     box-shadow: var(--shadow-accent);
   }
   .cover-zh {
-    background: var(--cover-zh);
+    background: linear-gradient(135deg, var(--brand-9), var(--brand-12));
+  }
+  .dark .cover-zh {
+    background: linear-gradient(135deg, var(--brand-9), var(--brand-4));
   }
   .cover-math {
-    background: var(--cover-math);
+    background: linear-gradient(135deg, var(--green-9), var(--green-12));
+  }
+  .dark .cover-math {
+    background: linear-gradient(135deg, var(--green-9), var(--green-4));
   }
   .cover-en {
-    background: var(--cover-en);
+    background: linear-gradient(135deg, var(--violet-9), var(--violet-12));
+  }
+  .dark .cover-en {
+    background: linear-gradient(135deg, var(--violet-9), var(--violet-4));
   }
   .cover-dots {
-    background-image: var(--cover-dot);
+    background-image: radial-gradient(circle at 1px 1px, var(--white-a12) 1px, transparent 0);
     background-size: 12px 12px;
   }
   .hero-glow {
-    background: var(--hero-glow);
+    background: radial-gradient(circle, var(--brand-9), transparent 65%);
   }
   .hero-grid {
-    background-image: var(--hero-grid);
+    background-image: linear-gradient(to right, var(--white-a12) 1px, transparent 1px);
     background-size: 56px 100%;
   }
   .viewer-grid {
-    background-image: var(--viewer-grid);
+    background-image:
+      linear-gradient(to right, var(--white-a5) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--white-a5) 1px, transparent 1px);
     background-size: 12.5% 12.5%;
   }
 }
@@ -376,11 +316,11 @@
 
 @utility field-focus {
   &:focus {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--brand-9);
     outline-offset: -2px;
   }
 
   &[aria-invalid='true']:focus {
-    outline-color: var(--destructive);
+    outline-color: var(--red-11);
   }
 }

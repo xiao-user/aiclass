@@ -21,7 +21,7 @@
   max-width: 100%;
   max-height: min(30dvh, calc(var(--mm) * 320));
   object-fit: contain;
-  background: var(--paper);
+  background: var(--slate-2);
 }
 
 .item-editor-toolbar,

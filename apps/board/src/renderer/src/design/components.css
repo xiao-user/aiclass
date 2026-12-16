@@ -20,7 +20,7 @@
 }
 
 .field-label {
-  color: var(--muted-foreground);
+  color: var(--slate-11);
   font-size: var(--text-xs);
 }
 
@@ -28,7 +28,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--gap-l);
-  color: var(--foreground);
+  color: var(--slate-12);
   font-size: var(--text-sm);
 }
 

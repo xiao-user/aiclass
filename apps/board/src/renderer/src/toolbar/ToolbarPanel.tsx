@@ -91,12 +91,12 @@ export function ToolbarPanel({
             : '本地模式';
   const connDotClass =
     conn === 'connected'
-      ? 'bg-correct'
+      ? 'bg-green-11'
       : conn === 'connecting' || conn === 'offline'
-        ? 'bg-partial'
+        ? 'bg-amber-11'
         : conn === 'unauthorized'
-          ? 'bg-wrong'
-          : 'bg-faint';
+          ? 'bg-red-11'
+          : 'bg-slate-10';
   return (
     <Sheet
       bodyRef={bodyRef}
@@ -123,10 +123,10 @@ export function ToolbarPanel({
       }
     >
       <div className="flex flex-col gap-3">
-        <div className="divide-y divide-line/70 overflow-hidden rounded-xl border border-line/80 bg-paper/70">
+        <div className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border/80 bg-slate-2/70">
           <ThemeControl inline />
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-            <span id="toolbar-orientation-label" className="text-sm font-medium text-ink">
+            <span id="toolbar-orientation-label" className="text-sm font-medium text-foreground">
               控制条方向
             </span>
             <ToggleGroup
@@ -145,7 +145,7 @@ export function ToolbarPanel({
             </ToggleGroup>
           </div>
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-            <span className="text-sm font-medium text-ink">停靠位置</span>
+            <span className="text-sm font-medium text-foreground">停靠位置</span>
             <div className="flex items-center gap-1.5" role="group" aria-label="控制条位置">
               {(
                 [
@@ -205,11 +205,11 @@ export function ToolbarPanel({
 
         <div className="flex flex-col gap-2">
           <span className="px-1 text-xs font-medium text-muted-foreground">系统与诊断</span>
-          <div className="divide-y divide-line/70 overflow-hidden rounded-xl border border-line/80 bg-paper/70">
+          <div className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border/80 bg-slate-2/70">
             <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-ink">软件版本</span>
+                  <span className="text-sm font-medium text-foreground">软件版本</span>
                   <span className="text-xs font-medium text-muted-foreground tabular-nums">{appVersion}</span>
                 </div>
                 <div className="truncate text-xs text-muted-foreground">{updateSubtitle}</div>
@@ -241,7 +241,7 @@ export function ToolbarPanel({
             </div>
             <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="text-sm font-medium text-ink">云端服务</span>
+                <span className="text-sm font-medium text-foreground">云端服务</span>
                 <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span className={`size-2 rounded-full ${connDotClass}`} aria-hidden="true" />
                   {connLabel}

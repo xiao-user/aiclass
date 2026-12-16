@@ -359,7 +359,7 @@ export function ZoomPane({
           <div aria-hidden="true" className="viewer-grid pointer-events-none absolute inset-0 opacity-40" />
           <div
             className={`pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-sm font-semibold tabular-nums shadow-pop backdrop-blur ${
-              near ? 'bg-primary text-primary-foreground' : 'bg-viewer-bg/80 text-white'
+              near ? 'bg-primary text-primary-foreground' : 'bg-hero/80 text-white'
             }`}
           >
             {Math.round(normalizeDeg(angle))}°
