@@ -1,6 +1,6 @@
 {
   "name": "aiclass-board",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "AIClass 课堂大屏（老师端，Windows / Electron）",
   "author": "AIClass",

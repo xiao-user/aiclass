@@ -598,6 +598,19 @@ describe('独立工具窗口', () => {
     );
     expect(mm).toBe(0.85);
   });
+  it('全部内容窗口收起后，再次点击应用图标（focusCurrent）会同时唤出控制条和主窗口', () => {
+    const windows = setup('win32');
+    windows.start();
+    const toolbar = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'toolbar')!;
+    const classroom = windows.all().find((window) => windows.kindFor(window.webContents.id) === 'classroom')!;
+    ready(toolbar);
+    ready(classroom);
+    windows.hide(classroom.webContents.id);
+    expect(classroom.isVisible()).toBe(false);
+    windows.focusCurrent();
+    expect(toolbar.isVisible()).toBe(true);
+    expect(classroom.isVisible()).toBe(true);
+  });
 });
 
 it('折叠短条居中，移动后展开以短条中心恢复', () => {

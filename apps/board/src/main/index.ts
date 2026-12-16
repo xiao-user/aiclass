@@ -1,6 +1,18 @@
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { PROTOCOL_VERSION, SPEC_VERSION } from '@aiclass/classroom-protocol';
-import { app, BrowserWindow, ipcMain, Menu, nativeTheme, powerMonitor, protocol, session } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  powerMonitor,
+  protocol,
+  session,
+  Tray,
+} from 'electron';
 import type { CommandResult } from '../shared/commands';
 import { IPC, type BoardInfo } from '../shared/ipc-contract';
 import { APP_ENTRY, APP_ORIGIN, APP_SCHEME_PRIVILEGES, registerAppProtocol } from './app-protocol';
@@ -32,6 +44,7 @@ const headless = devEnv('AICLASS_HEADLESS') === '1';
 let controller: BoardController | undefined;
 let windows: BoardWindows | undefined;
 let cloudSetup: BrowserWindow | undefined;
+let tray: Tray | undefined;
 let closing: Promise<void> | undefined;
 let readyToQuit = false;
 let logger: RollingLogger | undefined;
@@ -65,13 +78,23 @@ app.enableSandbox();
 
 if (app.requestSingleInstanceLock()) {
   app.on('web-contents-created', (_event, contents) => hardenWebContents(contents, allowedOrigins));
-  const focusCurrent = () => (cloudSetup === undefined ? windows?.focusCurrent() : cloudSetup.focus());
+  const focusCurrent = () => {
+    if (cloudSetup !== undefined) {
+      if (cloudSetup.isMinimized()) cloudSetup.restore();
+      cloudSetup.show();
+      cloudSetup.focus();
+      return;
+    }
+    windows?.focusCurrent();
+  };
   app.on('second-instance', focusCurrent);
   app.on('activate', focusCurrent);
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', (event) => {
     disposeUpdater?.();
     disposeUpdater = undefined;
+    tray?.destroy();
+    tray = undefined;
     windows?.prepareToQuit();
     if (controller === undefined || readyToQuit) {
       windows?.dispose();
@@ -192,6 +215,9 @@ async function start(): Promise<void> {
   }));
   controller.register(ipcMain, allowedOrigins);
   windows.start();
+  if (process.platform === 'win32' && !headless) {
+    setupWindowsTray();
+  }
   const updateFeedUrl = resolveUpdateFeedUrl({
     explicitUrl: process.env['AICLASS_UPDATE_URL'] ?? import.meta.env.MAIN_VITE_UPDATE_URL,
     classroomOrigin:
@@ -208,6 +234,33 @@ async function start(): Promise<void> {
     }, 400);
     handle.unref();
   }
+}
+
+function setupWindowsTray(): void {
+  if (tray !== undefined) return;
+  const iconPath = app.isPackaged ? join(process.resourcesPath, 'icon.ico') : join(__dirname, '../../build/icon.ico');
+  const icon = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
+  tray = new Tray(icon);
+  tray.setToolTip('AIClass 课堂大屏');
+  const showAll = () => {
+    windows?.focusCurrent();
+  };
+  tray.on('click', showAll);
+  tray.on('double-click', showAll);
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: '显示课堂与控制条', click: showAll },
+      {
+        label: '重置控制条位置（居中）',
+        click: () => {
+          windows?.anchorToolbar('center');
+          windows?.open('toolbar');
+        },
+      },
+      { type: 'separator' },
+      { label: '退出 AIClass 课堂大屏', click: () => app.quit() },
+    ]),
+  );
 }
 
 async function openCloudSetup(dataDir: string, box: SecretBox): Promise<void> {

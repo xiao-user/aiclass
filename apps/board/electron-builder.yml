@@ -39,6 +39,8 @@ win:
   extraResources:
     - from: out/native/ScreenCapture.exe
       to: native/ScreenCapture.exe
+    - from: build/icon.ico
+      to: icon.ico
   target:
     - target: nsis
       arch: [x64, arm64]

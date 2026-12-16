@@ -197,11 +197,21 @@ export class BoardWindows {
     if (entry.kind === 'toolbar-panel' && (this.toolbarPanelSize?.panel !== this.toolbarPanel || widthMismatch)) return;
     if (entry.kind === 'capture' && this.winCaptureExclusionSupported) entry.window.setContentProtection(true);
     if (entry.window.isMinimized()) entry.window.restore();
-    if (entry.kind === 'toolbar') entry.window.showInactive();
-    else {
+    if (entry.kind === 'toolbar') {
+      if (win32) entry.window.setAlwaysOnTop?.(true, 'floating');
+      entry.window.showInactive();
+      if (win32) entry.window.moveTop?.();
+    } else {
       if (entry.kind === 'toolbar-panel' && win32) entry.window.setAlwaysOnTop?.(true, 'pop-up-menu');
       entry.window.show();
       entry.window.focus();
+      if (win32 && entry.kind !== 'toolbar-panel' && entry.kind !== 'capture') {
+        const toolbarEntry = this.entries.get('toolbar');
+        if (toolbarEntry?.ready && toolbarEntry.visible && !this.capturePreparing) {
+          toolbarEntry.window.setAlwaysOnTop?.(true, 'floating');
+          toolbarEntry.window.moveTop?.();
+        }
+      }
     }
   }
   open(kind: WindowKind): BrowserWindow {
@@ -296,11 +306,19 @@ export class BoardWindows {
           }
         });
       }
-      window.once('ready-to-show', () => {
+      const markReady = () => {
+        if (created.ready || window.isDestroyed()) return;
         created.ready = true;
         this.show(created);
         this.changed();
-      });
+      };
+      window.once('ready-to-show', markReady);
+      if (toolbar) {
+        window.webContents.once?.('did-finish-load', () => {
+          const timer = setTimeout(markReady, 400);
+          timer.unref();
+        });
+      }
       window.on('close', (event) => {
         if (this.quitting) return;
         event.preventDefault();
@@ -711,7 +729,24 @@ export class BoardWindows {
   }
   focusCurrent(): void {
     this.open('toolbar');
-    const entry = this.entries.get(this.focused);
-    if (entry?.kind !== 'toolbar' && entry?.visible) this.show(entry);
+    const focused = this.entries.get(this.focused);
+    if (
+      focused &&
+      focused.kind !== 'toolbar' &&
+      focused.kind !== 'toolbar-panel' &&
+      focused.kind !== 'capture' &&
+      focused.visible
+    ) {
+      this.show(focused);
+      return;
+    }
+    const anyVisible = [...this.entries.values()].find(
+      (item) => item.visible && item.kind !== 'toolbar' && item.kind !== 'toolbar-panel' && item.kind !== 'capture',
+    );
+    if (anyVisible) {
+      this.show(anyVisible);
+      return;
+    }
+    this.open(this.activeTool);
   }
 }

@@ -52,7 +52,9 @@ export function isTrustedSender(
 }
 
 export function hardenWebContents(contents: WebContents, allowedOrigins: readonly string[]): void {
-  void contents.setVisualZoomLevelLimits?.(1, 1);
+  contents.on('dom-ready', () => {
+    void Promise.resolve(contents.setVisualZoomLevelLimits?.(1, 1)).catch(() => {});
+  });
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   contents.on('will-navigate', (event) => {
     if (!isAllowedUrl(event.url, allowedOrigins)) event.preventDefault();
