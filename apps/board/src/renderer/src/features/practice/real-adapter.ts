@@ -58,6 +58,12 @@ export interface AdaptedExerciseReport {
   readonly exercise: ExerciseStatistics;
 }
 
+export function groupForStudent(seat: string | undefined, index: number, groupSize = 6): number {
+  const parsed = seat ? Number.parseInt(seat.replace(/\D+/g, ''), 10) : Number.NaN;
+  const zeroBased = Number.isFinite(parsed) && parsed > 0 ? parsed - 1 : index;
+  return Math.floor(zeroBased / groupSize) + 1;
+}
+
 export function adaptExerciseReport(exercise: ExerciseStatistics, items: readonly ItemView[]): AdaptedExerciseReport {
   const itemById = new Map(items.map((item) => [item.itemId, item]));
   const questions: Question[] = exercise.questions.map((eq, idx) => {
@@ -88,7 +94,7 @@ export function adaptExerciseReport(exercise: ExerciseStatistics, items: readonl
     };
   });
 
-  const students: Student[] = exercise.students.map((st) => {
+  const students: Student[] = exercise.students.map((st, idx) => {
     const byItem = new Map<string, ExerciseResponse>(st.responses.map((r) => [r.itemId, r]));
     const results: Status[] = exercise.questions.map((eq) => {
       const resp = byItem.get(eq.itemId);
@@ -101,7 +107,7 @@ export function adaptExerciseReport(exercise: ExerciseStatistics, items: readonl
     return {
       name: st.name,
       seat: st.seat,
-      group: 0,
+      group: groupForStudent(st.seat, idx),
       seconds: totalSeconds,
       results,
       finalResults: results,

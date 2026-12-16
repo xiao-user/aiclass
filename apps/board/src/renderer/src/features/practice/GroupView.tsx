@@ -1,6 +1,5 @@
 import { RawButton } from '@/components/ui/primitives';
 import { IconClock, IconUsers } from '@/design/icons';
-import { groupSizes } from './demo-data';
 import { ScoreBadge } from './StudentView';
 import { type Student, fmtTime, percentage, rateColor } from './types';
 import { Avatar } from './ui';
@@ -10,13 +9,15 @@ function statsFor(list: Student[]) {
   const correct = r.filter((x) => x === 'correct').length;
   const wrong = r.filter((x) => x === 'wrong').length;
   const blank = r.filter((x) => x === 'blank').length;
-  const active = list.filter((s) => s.results.some((x) => x !== 'blank'));
+  const answered = r.length - blank;
+  const timed = list.filter((s) => s.seconds > 0 && s.results.some((x) => x !== 'blank'));
   return {
+    answered,
     correct,
     wrong,
     blank,
     rate: percentage(correct, r.length),
-    time: fmtTime(active.length ? Math.round(active.reduce((a, s) => a + s.seconds, 0) / active.length) : 0),
+    time: timed.length ? fmtTime(Math.round(timed.reduce((a, s) => a + s.seconds, 0) / timed.length)) : '--',
   };
 }
 
@@ -26,21 +27,39 @@ export default function GroupView({
   scores = {},
 }: {
   students: Student[];
-  onScore: (name: string) => void;
+  onScore?: (name: string) => void;
   scores?: Record<string, number>;
 }) {
-  const rows = groupSizes.map((memberCount, i) => {
-    const members = students.filter((s) => s.group === i + 1);
-    return {
-      index: i + 1,
-      name: `第${i + 1}小组`,
+  const grouped = new Map<number, Student[]>();
+  for (const s of students) {
+    const g = s.group > 0 ? s.group : 1;
+    const list = grouped.get(g) ?? [];
+    list.push(s);
+    grouped.set(g, list);
+  }
+  const rows = [...grouped.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([groupNo, members]) => ({
+      index: groupNo,
+      name: `第${groupNo}小组`,
       members,
-      memberCount,
-      interactionCount: memberCount * 2,
+      memberCount: members.length,
       ...statsFor(members),
-    };
-  });
-  const best = Math.max(...rows.map((r) => r.rate));
+    }));
+  const best = rows.length ? Math.max(...rows.map((r) => r.rate)) : 0;
+
+  if (!rows.length) {
+    return (
+      <section id="view-group" role="tabpanel" aria-labelledby="group-title">
+        <h2 id="group-title" className="sr-only">
+          全部小组答题情况
+        </h2>
+        <div className="grid place-items-center rounded-[28px] border border-dashed border-line bg-surface/60 py-20 text-center">
+          <p className="text-sm text-muted-foreground">暂无小组作答数据</p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section id="view-group" role="tabpanel" aria-labelledby="group-title">
@@ -69,7 +88,7 @@ export default function GroupView({
                   </span>
                 </div>
               </div>
-              {r.rate === best && (
+              {best > 0 && r.rate === best && (
                 <span className="rounded-full bg-correct-soft px-2.5 py-1 text-xs font-medium text-correct">领先</span>
               )}
             </header>
@@ -77,7 +96,7 @@ export default function GroupView({
             <div className="mt-6 flex items-center gap-5">
               <Ring value={r.rate} />
               <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                <Metric label="互动答题数" value={r.interactionCount} />
+                <Metric label="作答题次" value={r.answered} />
                 <Metric label="答对题数" value={r.correct} color="var(--color-correct)" />
                 <Metric label="答错题数" value={r.wrong} color="var(--color-wrong)" />
                 <Metric label="未答题数" value={r.blank} />
@@ -87,7 +106,11 @@ export default function GroupView({
             <footer className="mt-6 flex items-center justify-between border-t border-line-2 pt-4">
               <div className="flex -space-x-2">
                 {r.members.slice(0, 5).map((m) => (
-                  <Avatar key={m.name} name={m.name} className="size-7 text-[10px] ring-2 ring-surface" />
+                  <Avatar
+                    key={`${m.seat ?? ''}-${m.name}`}
+                    name={m.name}
+                    className="size-7 text-[10px] ring-2 ring-surface"
+                  />
                 ))}
                 {r.members.length > 5 && (
                   <span className="grid size-7 place-items-center rounded-full bg-line-2 text-[10px] font-medium text-muted-foreground ring-2 ring-surface">
@@ -95,16 +118,18 @@ export default function GroupView({
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2.5">
-                <ScoreBadge value={scores[r.name] ?? 0} />
-                <RawButton
-                  type="button"
-                  onClick={() => onScore(r.name)}
-                  className="rounded-full bg-ink px-4 py-1.5 text-sm font-medium text-surface transition hover:opacity-90"
-                >
-                  评分
-                </RawButton>
-              </div>
+              {onScore && (
+                <div className="flex items-center gap-2.5">
+                  <ScoreBadge value={scores[r.name] ?? 0} />
+                  <RawButton
+                    type="button"
+                    onClick={() => onScore(r.name)}
+                    className="rounded-full bg-ink px-4 py-1.5 text-sm font-medium text-surface transition hover:opacity-90"
+                  >
+                    评分
+                  </RawButton>
+                </div>
+              )}
             </footer>
           </article>
         ))}

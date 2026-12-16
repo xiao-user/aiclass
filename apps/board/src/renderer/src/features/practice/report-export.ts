@@ -21,6 +21,7 @@ export function buildReportCsv(report: {
 }): string {
   const headers = [
     '座号',
+    '小组',
     '姓名',
     '正确率',
     '答对数',
@@ -35,6 +36,7 @@ export function buildReportCsv(report: {
     const rate = judged > 0 ? `${Math.round((right / judged) * 100)}%` : '—';
     rows.push([
       student.seat ?? '',
+      student.group > 0 ? `第${student.group}小组` : '',
       student.name,
       rate,
       String(right),

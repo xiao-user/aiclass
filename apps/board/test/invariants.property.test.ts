@@ -305,7 +305,7 @@ describe('formal invariants and bug-regression property tests', () => {
           const rows = parseCsvRows(csv);
           expect(rows.length).toBe(1 + students.length);
           for (const row of rows) {
-            expect(row.length).toBe(5 + questions.length);
+            expect(row.length).toBe(6 + questions.length);
             for (const cell of row) {
               expect(/^[=+\-@\t\r]/.test(cell)).toBe(false);
             }
