@@ -2,7 +2,6 @@
 
 import asyncio
 
-import cv2
 import numpy as np
 import pytest
 
@@ -18,14 +17,14 @@ UPRIGHT = np.full((HEIGHT, WIDTH, 3), 255, dtype=np.uint8)
 UPRIGHT[:200, :300] = 0
 
 TURNED = {
-    90: cv2.ROTATE_90_CLOCKWISE,
-    180: cv2.ROTATE_180,
-    270: cv2.ROTATE_90_COUNTERCLOCKWISE,
+    90: 3,
+    180: 2,
+    270: 1,
 }
 
 
 def turned(degrees: int) -> np.ndarray:
-    return cv2.rotate(UPRIGHT, TURNED[degrees])
+    return np.ascontiguousarray(np.rot90(UPRIGHT, TURNED[degrees]))
 
 
 @pytest.mark.parametrize("degrees", [90, 180, 270])

@@ -1,11 +1,10 @@
-"""图像的读写与基本处理。内部统一用 OpenCV 的 BGR 数组。"""
+"""图像的读写与基本处理。内部统一用 BGR 数组以兼容可选的 PaddleOCR 引擎。"""
 
 from __future__ import annotations
 
 import base64
 import io
 
-import cv2
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -16,14 +15,22 @@ class InvalidImageError(ValueError):
     pass
 
 
+def _to_pil(image: np.ndarray) -> Image.Image:
+    if image.size == 0:
+        raise InvalidImageError("empty image")
+    if image.ndim == 2:
+        return Image.fromarray(image)
+    return Image.fromarray(image[:, :, ::-1])
+
+
 def decode(data: bytes) -> np.ndarray:
-    """解码并按 EXIF 方向摆正（OpenCV 解码时不一定处理 EXIF）。"""
+    """解码并按 EXIF 方向摆正。"""
     try:
         with Image.open(io.BytesIO(data)) as raw:
             image = ImageOps.exif_transpose(raw).convert("RGB")
     except (UnidentifiedImageError, OSError) as error:
         raise InvalidImageError("cannot decode image") from error
-    return cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
+    return np.asarray(image)[:, :, ::-1].copy()
 
 
 def limit(image: np.ndarray, max_side: int) -> np.ndarray:
@@ -31,19 +38,17 @@ def limit(image: np.ndarray, max_side: int) -> np.ndarray:
     scale = max_side / max(height, width)
     if scale >= 1:
         return image
-    return cv2.resize(
-        image, (round(width * scale), round(height * scale)), interpolation=cv2.INTER_AREA
+    resized = _to_pil(image).resize(
+        (round(width * scale), round(height * scale)), resample=Image.Resampling.BOX
     )
+    arr = np.asarray(resized)
+    return arr.copy() if arr.ndim == 2 else arr[:, :, ::-1].copy()
 
 
 def upright(image: np.ndarray, degrees: int) -> np.ndarray:
     """把顺时针转过 `degrees` 的图转回正的；只认 90 的倍数，其余原样返回。"""
-    code = {
-        90: cv2.ROTATE_90_COUNTERCLOCKWISE,
-        180: cv2.ROTATE_180,
-        270: cv2.ROTATE_90_CLOCKWISE,
-    }.get(degrees % 360)
-    return image if code is None else cv2.rotate(image, code)
+    turns = {90: 1, 180: 2, 270: 3}.get(degrees % 360)
+    return image if turns is None else np.ascontiguousarray(np.rot90(image, turns))
 
 
 def crop(image: np.ndarray, box: Box, pad: int = 6) -> np.ndarray:
@@ -55,17 +60,21 @@ def crop(image: np.ndarray, box: Box, pad: int = 6) -> np.ndarray:
 
 
 def encode_png(image: np.ndarray) -> bytes:
-    ok, buffer = cv2.imencode(".png", image)
-    if not ok:
-        raise InvalidImageError("cannot encode png")
-    return buffer.tobytes()
+    buf = io.BytesIO()
+    try:
+        _to_pil(image).save(buf, format="PNG")
+    except OSError as error:
+        raise InvalidImageError("cannot encode png") from error
+    return buf.getvalue()
 
 
 def encode_jpeg(image: np.ndarray, quality: int = 88) -> bytes:
-    ok, buffer = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, quality])
-    if not ok:
-        raise InvalidImageError("cannot encode jpeg")
-    return buffer.tobytes()
+    buf = io.BytesIO()
+    try:
+        _to_pil(image).save(buf, format="JPEG", quality=quality)
+    except OSError as error:
+        raise InvalidImageError("cannot encode jpeg") from error
+    return buf.getvalue()
 
 
 def data_url(image: np.ndarray, max_side: int = 1600) -> str:

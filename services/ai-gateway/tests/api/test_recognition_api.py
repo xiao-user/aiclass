@@ -3,12 +3,12 @@
 import json
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from aigateway.harness.models import ModelRouter, ScriptedModel, Tier
 from aigateway.main import create_app
 from aigateway.recognition.engines import FakeEngine, FakeLineEngine, FakeOrientationEngine
+from aigateway.recognition.imaging import decode, encode_png
 
 from ..recognition.samples import HEIGHT, LINES, MODEL_READ, WIDTH
 from .helpers import client_for
@@ -80,7 +80,7 @@ async def test_vlm_page_regions_are_refined_with_text_lines(settings):
         lines=FakeLineEngine(LINES),
         orientation=FakeOrientationEngine(),
     )
-    page = cv2.imencode(".png", np.full((HEIGHT, WIDTH, 3), 255, dtype=np.uint8))[1].tobytes()
+    page = encode_png(np.full((HEIGHT, WIDTH, 3), 255, dtype=np.uint8))
 
     async with client_for(app) as client:
         health = (await client.get("/healthz")).json()
@@ -95,7 +95,7 @@ async def test_vlm_page_regions_are_refined_with_text_lines(settings):
 async def test_a_sideways_page_comes_back_turned_upright_with_regions_relative_to_it(settings):
     upright = np.full((HEIGHT, WIDTH, 3), 255, dtype=np.uint8)
     upright[:200, :300] = 0
-    sideways = cv2.rotate(upright, cv2.ROTATE_90_CLOCKWISE)
+    sideways = np.ascontiguousarray(np.rot90(upright, 3))
     assert sideways.shape[:2] == (WIDTH, HEIGHT)
     model = ScriptedModel([json.dumps(MODEL_READ, ensure_ascii=False)], name="test:vision")
     app = create_app(
@@ -106,13 +106,13 @@ async def test_a_sideways_page_comes_back_turned_upright_with_regions_relative_t
     )
 
     async with client_for(app) as client:
-        response = await upload(client, data=cv2.imencode(".png", sideways)[1].tobytes())
+        response = await upload(client, data=encode_png(sideways))
         body = response.json()
         page = body["page"]
         assert (page["width"], page["height"]) == (WIDTH, HEIGHT)
         file = await client.get(page["url"])
 
-    served = cv2.imdecode(np.frombuffer(file.content, np.uint8), cv2.IMREAD_COLOR)
+    served = decode(file.content)
     assert served.shape[:2] == (HEIGHT, WIDTH)
     assert served[:200, :300].mean() < 40 and served[:200, -300:].mean() > 215
     first, second = (p["recognition"]["region"] for p in body["problems"])

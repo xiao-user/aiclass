@@ -25,9 +25,8 @@ COPY services/ai-gateway/src ./src
 RUN uv sync --frozen --no-dev --no-editable ${OCR:+--extra ocr}
 
 FROM python:3.12-slim-bookworm
-# opencv-python-headless 需要 libglib2.0-0
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libglib2.0-0 tzdata \
+    && apt-get install -y --no-install-recommends tzdata \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
     && mkdir -p /data /backup && chown app /data /backup
