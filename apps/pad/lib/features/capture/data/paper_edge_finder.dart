@@ -55,14 +55,17 @@ class PaperEdgeFinder {
   static const double _cornerMargin = 0.03;
 
   static const double _outsideMargin = 0.25;
+  static const double _realOutsideMargin = 0.35;
 
   static const int _maxFrameSides = 1;
 
   static const double _minVisibleSide = 0.3;
+  static const double _minRealPartialVisible = 0.15;
 
   static const double _cutPenalty = 0.8;
 
   static const double _partialSupport = 0.5;
+  static const double _realPartialSupport = 0.45;
   static const double _partialCorner = 0.4;
   static const double _partialConsistency = 0.5;
   static const double _partialArea = 0.2;
@@ -248,7 +251,12 @@ class PaperEdgeFinder {
     if (corners == null) return null;
     final w = edges.width;
     final h = edges.height;
-    final margin = (partial ? _outsideMargin : _cornerMargin) * math.max(w, h);
+    final allRealSides = sides.every((s) => !s.isFrame);
+    final margin =
+        (partial
+            ? (allRealSides ? _realOutsideMargin : _outsideMargin)
+            : _cornerMargin) *
+        math.max(w, h);
     for (final c in corners) {
       if (c.dx < -margin ||
           c.dy < -margin ||
@@ -277,6 +285,9 @@ class PaperEdgeFinder {
     }
 
     final minSide = math.min(w, h);
+    final minVisible = partial && allRealSides
+        ? _minRealPartialVisible
+        : _minVisibleSide;
     var cuts = 0;
     var product = 1.0;
     var real = 0;
@@ -292,7 +303,7 @@ class PaperEdgeFinder {
       final shown = allInside ? (a, b) : _clipSegment(a, b, w, h);
       if (shown == null) return null;
       final length = (shown.$2 - shown.$1).distance;
-      if (length < _minVisibleSide * (b - a).distance ||
+      if (length < minVisible * (b - a).distance ||
           length < _minRun * minSide) {
         return null;
       }
@@ -311,6 +322,7 @@ class PaperEdgeFinder {
         cuts++;
       }
     }
+    if (real == 0) return null;
     final edgeScore = math.pow(product, 1 / real).toDouble();
     final cornerEvidence = _cornerEvidence(
       sides,
@@ -319,15 +331,23 @@ class PaperEdgeFinder {
       partial ? h : null,
     );
     final weakestCorner = cornerEvidence.fold(1.0, math.min);
+    final strongestCorner = cornerEvidence.fold(0.0, math.max);
     final consistency = edges.innerBandConsistency(corners);
 
-    if (partial &&
-        (cuts == 0 ||
-            weakest < _partialSupport ||
-            weakestCorner < _partialCorner ||
-            consistency < _partialConsistency ||
-            fraction < _partialArea)) {
-      return null;
+    if (partial) {
+      if (cuts == 0 ||
+          consistency < _partialConsistency ||
+          fraction < _partialArea) {
+        return null;
+      }
+      if (allRealSides) {
+        if (weakest < _realPartialSupport ||
+            strongestCorner < _partialCorner) {
+          return null;
+        }
+      } else if (weakest < _partialSupport || weakestCorner < _partialCorner) {
+        return null;
+      }
     }
 
     final inside = edges.meanLuminance(corners);
