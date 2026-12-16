@@ -37,6 +37,10 @@ export function ToolbarPopupApp() {
     void perform(async () => {
       if (await close()) await run(value);
     });
+  const inlineCommand = (value: BoardCommand) =>
+    void perform(async () => {
+      await run(value);
+    });
   const panel = (next: ToolbarPanelKind) =>
     void perform(async () => {
       await run({ c: 'window.panel', open: true, panel: next });
@@ -61,6 +65,7 @@ export function ToolbarPopupApp() {
         }
         onPanel={panel}
         onCommand={command}
+        onInlineCommand={inlineCommand}
         onEnd={end}
       />
     </>

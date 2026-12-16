@@ -37,7 +37,17 @@ export interface SystemTimerState {
   readonly pausedMs?: number;
 }
 
+export interface AppUpdateView {
+  readonly supported: boolean;
+  readonly status: 'idle' | 'checking' | 'latest' | 'downloading' | 'downloaded' | 'error';
+  readonly version?: string;
+  readonly progress?: number;
+  readonly message?: string;
+}
+
 export interface BoardView {
+  readonly appVersion?: string;
+  readonly update?: AppUpdateView;
   readonly classroomConnection?: 'connecting' | 'connected' | 'offline' | 'unauthorized';
   readonly prepared?: import('./prepared').PreparedSet;
   readonly preparation?: import('./prepared').PreparedIndex;

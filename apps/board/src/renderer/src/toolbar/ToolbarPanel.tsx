@@ -15,6 +15,7 @@ export function ToolbarPanel({
   onClose,
   onPanel,
   onCommand,
+  onInlineCommand,
   onEnd,
   bodyRef,
 }: {
@@ -24,6 +25,7 @@ export function ToolbarPanel({
   readonly onClose: () => void;
   readonly onPanel: (panel: ToolbarPanelKind) => void;
   readonly onCommand: (command: BoardCommand) => void;
+  readonly onInlineCommand: (command: BoardCommand) => void;
   readonly onEnd: (quit: boolean) => void;
   readonly bodyRef: Ref<HTMLDivElement>;
 }) {
@@ -58,6 +60,43 @@ export function ToolbarPanel({
       </Sheet>
     );
   const displays = view.window?.displays ?? [];
+  const appVersion = view.appVersion ? `v${view.appVersion}` : '本地构建';
+  const update = view.update;
+  const updateSupported = update?.supported === true;
+  const updateSubtitle = !updateSupported
+    ? '当前环境手动更新'
+    : update.status === 'checking'
+      ? '正在检查更新…'
+      : update.status === 'downloading'
+        ? `正在下载${update.version ? ` v${update.version}` : ''} (${update.progress ?? 0}%)`
+        : update.status === 'downloaded'
+          ? live
+            ? `${update.version ? `v${update.version} ` : '新版本'}下课退出后生效`
+            : `新版${update.version ? ` v${update.version}` : ''}已就绪`
+          : update.status === 'error'
+            ? (update.message ?? '暂无法连接更新服务')
+            : update.status === 'latest'
+              ? '已是最新版本'
+              : '支持在线静默更新';
+  const conn = view.classroomConnection;
+  const connLabel =
+    conn === 'connected'
+      ? '已连接'
+      : conn === 'connecting'
+        ? '连接中…'
+        : conn === 'offline'
+          ? '离线重连中'
+          : conn === 'unauthorized'
+            ? '登录已过期'
+            : '本地模式';
+  const connDotClass =
+    conn === 'connected'
+      ? 'bg-correct'
+      : conn === 'connecting' || conn === 'offline'
+        ? 'bg-partial'
+        : conn === 'unauthorized'
+          ? 'bg-wrong'
+          : 'bg-faint';
   return (
     <Sheet
       bodyRef={bodyRef}
@@ -163,6 +202,66 @@ export function ToolbarPanel({
             </div>
           </div>
         )}
+
+        <div className="flex flex-col gap-2">
+          <span className="px-1 text-xs font-medium text-muted-foreground">系统与诊断</span>
+          <div className="divide-y divide-line/70 overflow-hidden rounded-xl border border-line/80 bg-paper/70">
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-ink">软件版本</span>
+                  <span className="text-xs font-medium text-muted-foreground tabular-nums">{appVersion}</span>
+                </div>
+                <div className="truncate text-xs text-muted-foreground">{updateSubtitle}</div>
+              </div>
+              {updateSupported &&
+                (update.status === 'downloaded' ? (
+                  <Button
+                    variant={live ? 'outline' : 'default'}
+                    disabled={busy || live}
+                    onClick={() => onInlineCommand({ c: 'app.update.install' })}
+                  >
+                    {live ? '上课中暂不重启' : '重启并更新'}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    disabled={busy || update.status === 'checking' || update.status === 'downloading'}
+                    onClick={() => onInlineCommand({ c: 'app.update.check' })}
+                  >
+                    {update.status === 'checking'
+                      ? '检查中…'
+                      : update.status === 'downloading'
+                        ? `下载中 ${update.progress ?? 0}%`
+                        : update.status === 'error'
+                          ? '重试检查'
+                          : '检查更新'}
+                  </Button>
+                ))}
+            </div>
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-sm font-medium text-ink">云端服务</span>
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className={`size-2 rounded-full ${connDotClass}`} aria-hidden="true" />
+                  {connLabel}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button variant="outline" disabled={busy} onClick={() => onCommand({ c: 'app.logs.open' })}>
+                  打开日志
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy || live}
+                  onClick={() => onCommand({ c: 'app.account.switch' })}
+                >
+                  切换账号
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </Sheet>
   );

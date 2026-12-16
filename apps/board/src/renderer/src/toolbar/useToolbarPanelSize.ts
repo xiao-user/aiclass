@@ -8,6 +8,7 @@ export function useToolbarPanelSize(body: HTMLDivElement | null, view: BoardView
   const displays = view?.window?.displays.length ?? 0;
   const live = view?.lesson !== null && view?.lesson !== undefined && !view.lesson.ended;
   const projecting = view?.lesson?.projecting ?? false;
+  const updateStatus = view?.update?.status ?? 'idle';
   useLayoutEffect(() => {
     const dialog = body?.parentElement;
     if (!body || !dialog || !open) return;
@@ -31,5 +32,5 @@ export function useToolbarPanelSize(body: HTMLDivElement | null, view: BoardView
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [body, open, panel, displays, live, projecting]);
+  }, [body, open, panel, displays, live, projecting, updateStatus]);
 }

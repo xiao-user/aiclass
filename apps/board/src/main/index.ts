@@ -11,12 +11,13 @@ import {
   powerMonitor,
   protocol,
   session,
+  shell,
   Tray,
 } from 'electron';
 import type { CommandResult } from '../shared/commands';
 import { IPC, type BoardInfo } from '../shared/ipc-contract';
 import { APP_ENTRY, APP_ORIGIN, APP_SCHEME_PRIVILEGES, registerAppProtocol } from './app-protocol';
-import { resolveUpdateFeedUrl, startSilentAutoUpdater } from './auto-update';
+import { createBoardAutoUpdater, resolveUpdateFeedUrl, type BoardAutoUpdater } from './auto-update';
 import { BoardController } from './board/controller';
 import { electronSecretBox } from './board/secret-box';
 import { BoardWindows } from './board/windows';
@@ -48,7 +49,7 @@ let tray: Tray | undefined;
 let closing: Promise<void> | undefined;
 let readyToQuit = false;
 let logger: RollingLogger | undefined;
-let disposeUpdater: (() => void) | undefined;
+let updater: BoardAutoUpdater | undefined;
 let softwareGpuFallbackActive = false;
 const gpuFallbackPath = join(app.getPath('userData'), 'gpu-fallback.json');
 
@@ -91,8 +92,8 @@ if (app.requestSingleInstanceLock()) {
   app.on('activate', focusCurrent);
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', (event) => {
-    disposeUpdater?.();
-    disposeUpdater = undefined;
+    updater?.dispose();
+    updater = undefined;
     tray?.destroy();
     tray = undefined;
     windows?.prepareToQuit();
@@ -191,14 +192,47 @@ async function start(): Promise<void> {
           );
         });
 
+  const updateFeedUrl = resolveUpdateFeedUrl({
+    explicitUrl: process.env['AICLASS_UPDATE_URL'] ?? import.meta.env.MAIN_VITE_UPDATE_URL,
+    classroomOrigin:
+      stored?.origin ?? process.env['AICLASS_CLASSROOM_ORIGIN'] ?? import.meta.env.MAIN_VITE_CLASSROOM_ORIGIN,
+  });
+  updater = createBoardAutoUpdater({
+    enabled: app.isPackaged && process.platform === 'win32' && !headless,
+    feedUrl: updateFeedUrl,
+    logger,
+  });
+
   controller = await BoardController.create({
     dataDir,
     ...(classroom === undefined ? {} : { classroom }),
     box,
     windows,
     selfCheck: !app.isPackaged,
+    appVersion: app.getVersion(),
+    getUpdateState: () => updater?.state() ?? { supported: false, status: 'idle' },
+    onCheckUpdate: () =>
+      updater?.checkNow() ?? Promise.resolve({ ok: false, error: '当前运行环境暂不支持自动检查更新' }),
+    onInstallUpdate: () => updater?.installNow() ?? { ok: false, error: '当前没有可安装的新版本' },
+    onOpenLogs: () => {
+      if (!logger) return Promise.resolve({ ok: false, error: '日志文件尚未初始化' });
+      logger.log('info', 'logs.opened');
+      shell.showItemInFolder(logger.logFile);
+      return Promise.resolve({ ok: true });
+    },
+    onSwitchAccount: () => {
+      app.relaunch({
+        args: [...process.argv.slice(1).filter((arg) => arg !== '--configure-cloud'), '--configure-cloud'],
+      });
+      app.quit();
+      return Promise.resolve({ ok: true });
+    },
   });
   const activeController = controller;
+  updater.onChange(() => {
+    activeController.notifyViewChanged();
+    refreshWindowsTrayMenu();
+  });
   registerAppProtocol(
     protocol,
     join(__dirname, '../renderer'),
@@ -218,16 +252,6 @@ async function start(): Promise<void> {
   if (process.platform === 'win32' && !headless) {
     setupWindowsTray();
   }
-  const updateFeedUrl = resolveUpdateFeedUrl({
-    explicitUrl: process.env['AICLASS_UPDATE_URL'] ?? import.meta.env.MAIN_VITE_UPDATE_URL,
-    classroomOrigin:
-      stored?.origin ?? process.env['AICLASS_CLASSROOM_ORIGIN'] ?? import.meta.env.MAIN_VITE_CLASSROOM_ORIGIN,
-  });
-  disposeUpdater = startSilentAutoUpdater({
-    enabled: app.isPackaged && process.platform === 'win32' && !headless,
-    ...(updateFeedUrl ? { feedUrl: updateFeedUrl } : {}),
-    logger,
-  });
   if (!headless) {
     const handle = setTimeout(() => {
       windows?.warm('capture');
@@ -236,31 +260,60 @@ async function start(): Promise<void> {
   }
 }
 
+function refreshWindowsTrayMenu(): void {
+  if (!tray) return;
+  const version = app.getVersion();
+  const update = updater?.state();
+  const showAll = () => {
+    windows?.focusCurrent();
+  };
+  const items: Electron.MenuItemConstructorOptions[] = [
+    { label: `AIClass 课堂大屏 v${version}`, enabled: false },
+    { type: 'separator' },
+    { label: '显示课堂与控制条', click: showAll },
+    {
+      label: '重置控制条位置（居中）',
+      click: () => {
+        windows?.anchorToolbar('center');
+        windows?.open('toolbar');
+      },
+    },
+  ];
+  if (update?.supported) {
+    if (update.status === 'downloaded' && update.version) {
+      items.push({
+        label: `重启并更新至 v${update.version}`,
+        enabled: !(controller?.isLessonLive() ?? false),
+        click: () => {
+          if (!(controller?.isLessonLive() ?? false)) updater?.installNow();
+        },
+      });
+    } else {
+      items.push({
+        label: update.status === 'checking' ? '正在检查更新…' : '检查更新',
+        enabled: update.status !== 'checking' && update.status !== 'downloading',
+        click: () => {
+          void updater?.checkNow();
+        },
+      });
+    }
+  }
+  items.push({ type: 'separator' }, { label: '退出 AIClass 课堂大屏', click: () => app.quit() });
+  tray.setContextMenu(Menu.buildFromTemplate(items));
+}
+
 function setupWindowsTray(): void {
   if (tray !== undefined) return;
   const iconPath = app.isPackaged ? join(process.resourcesPath, 'icon.ico') : join(__dirname, '../../build/icon.ico');
   const icon = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
   tray = new Tray(icon);
-  tray.setToolTip('AIClass 课堂大屏');
+  tray.setToolTip(`AIClass 课堂大屏 v${app.getVersion()}`);
   const showAll = () => {
     windows?.focusCurrent();
   };
   tray.on('click', showAll);
   tray.on('double-click', showAll);
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: '显示课堂与控制条', click: showAll },
-      {
-        label: '重置控制条位置（居中）',
-        click: () => {
-          windows?.anchorToolbar('center');
-          windows?.open('toolbar');
-        },
-      },
-      { type: 'separator' },
-      { label: '退出 AIClass 课堂大屏', click: () => app.quit() },
-    ]),
-  );
+  refreshWindowsTrayMenu();
 }
 
 async function openCloudSetup(dataDir: string, box: SecretBox): Promise<void> {

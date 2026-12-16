@@ -8,7 +8,7 @@ import { captureFrameForPlatform, captureRegionForPlatform } from './region-capt
 import { MacCaptureDaemon, requestRegionCaptureAccess } from './region-capture';
 import { assertCapturePlatform, supportsWindowsCaptureExclusion } from '../../shared/capture-platform';
 import { PreparedStore } from './prepared-store';
-import type { BoardView, StudentWorkFrame } from '../../shared/board-view';
+import type { AppUpdateView, BoardView, StudentWorkFrame } from '../../shared/board-view';
 import { EMPTY_PREPARED, folderModule, type PracticeModule } from '../../shared/prepared';
 import { parseCanvasImage } from '../../shared/canvas-inbox';
 import { CanvasInbox } from './canvas-inbox';
@@ -105,6 +105,12 @@ export interface ControllerOptions {
   readonly windows: BoardWindows;
   readonly selfCheck: boolean;
   readonly classroom?: ClassroomBackend;
+  readonly appVersion?: string;
+  readonly getUpdateState?: () => AppUpdateView;
+  readonly onCheckUpdate?: () => Promise<CommandResult>;
+  readonly onInstallUpdate?: () => CommandResult;
+  readonly onOpenLogs?: () => Promise<CommandResult>;
+  readonly onSwitchAccount?: () => Promise<CommandResult>;
 }
 
 export class BoardController {
@@ -204,14 +210,26 @@ export class BoardController {
     void this.classroom.refresh().then(() => this.publishView());
   }
 
+  notifyViewChanged(): void {
+    if (!this.closing) this.publishView();
+  }
+
+  isLessonLive(): boolean {
+    const lesson = this.classroom.view().lesson;
+    return lesson !== null && !lesson.ended;
+  }
+
   view(senderId?: number): BoardView {
     const settings = this.gatewayStore.settings;
     const gateway = settings === undefined ? null : { url: settings.url };
     const captureFolder = this.options.windows.kindFor(senderId) === 'capture' && this.lastCapture?.folderId;
     const base = this.classroom.view();
     const prepared = captureFolder ? this.prepared.folder(captureFolder) : this.prepared.state;
+    const update = this.options.getUpdateState?.();
     return {
       ...base,
+      ...(this.options.appVersion ? { appVersion: this.options.appVersion } : {}),
+      ...(update ? { update } : {}),
       gateway,
       lastCapture: this.lastCapture,
       window: this.options.windows.state(senderId),
@@ -698,6 +716,22 @@ export class BoardController {
       case 'window.mode':
         this.options.windows.setMode(command.mode, senderId);
         return { ok: true };
+      case 'app.update.check':
+        return this.options.onCheckUpdate
+          ? this.options.onCheckUpdate()
+          : { ok: false, error: '当前运行环境暂不支持自动检查更新' };
+      case 'app.update.install':
+        if (this.isLessonLive()) return { ok: false, error: '正在上课中，下课退出后将自动完成更新' };
+        return this.options.onInstallUpdate
+          ? this.options.onInstallUpdate()
+          : { ok: false, error: '当前没有可安装的新版本' };
+      case 'app.logs.open':
+        return this.options.onOpenLogs ? this.options.onOpenLogs() : { ok: false, error: '无法打开日志目录' };
+      case 'app.account.switch':
+        if (this.isLessonLive()) return { ok: false, error: '请先下课后再切换账号' };
+        return this.options.onSwitchAccount
+          ? this.options.onSwitchAccount()
+          : { ok: false, error: '当前模式不支持切换账号' };
       case 'view.start':
         return result(await this.classroom.startWork(command.ref, (frame) => this.sendStudentWork(frame)));
       case 'view.stop':

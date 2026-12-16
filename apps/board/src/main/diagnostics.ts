@@ -43,6 +43,10 @@ export class RollingLogger {
     this.maxFiles = Math.max(1, options?.maxFiles ?? DEFAULT_MAX_FILES);
   }
 
+  get logFile(): string {
+    return this.file;
+  }
+
   private rotateIfNeeded(incomingBytes: number): void {
     if (!existsSync(this.file)) return;
     if (statSync(this.file).size + incomingBytes <= this.maxBytes) return;

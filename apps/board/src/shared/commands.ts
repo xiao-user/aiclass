@@ -104,6 +104,10 @@ export type BoardCommand =
   | { readonly c: 'window.arrange' }
   | { readonly c: 'window.mode'; readonly mode: WindowMode }
   | { readonly c: 'window.move'; readonly displayId: number }
+  | { readonly c: 'app.update.check' }
+  | { readonly c: 'app.update.install' }
+  | { readonly c: 'app.logs.open' }
+  | { readonly c: 'app.account.switch' }
   | { readonly c: 'app.quit' };
 
 export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
@@ -323,6 +327,10 @@ export function parseCommand(value: unknown): BoardCommand | undefined {
       return typeof v['displayId'] === 'number' && Number.isSafeInteger(v['displayId'])
         ? (v as BoardCommand)
         : undefined;
+    case 'app.update.check':
+    case 'app.update.install':
+    case 'app.logs.open':
+    case 'app.account.switch':
     case 'app.quit':
       return v as BoardCommand;
     case 'window.mode':
